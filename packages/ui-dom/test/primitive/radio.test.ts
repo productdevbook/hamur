@@ -42,6 +42,7 @@ describe('radioPrimitive', () => {
   afterEach(() => {
     for (const unmount of unmounts.splice(0)) unmount()
     document.body.innerHTML = ''
+    vi.unstubAllGlobals()
   })
 
   const create = (options: Record<string, unknown> = {}, env?: 'server' | 'browser') =>
@@ -231,6 +232,7 @@ describe('radioPrimitive', () => {
   })
 
   it('enters the Indicator on a check once bound, and leaves it on an uncheck', async () => {
+    vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
     const instance = create({ value: 'a' })
     api(instance).setParent(group({ checkedValue: 'b' }))
     const { indicator } = dom(instance)

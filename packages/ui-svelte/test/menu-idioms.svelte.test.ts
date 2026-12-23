@@ -333,6 +333,32 @@ describe('ContextMenu', () => {
     expect(view.query('popup')).toBeNull()
   })
 
+  it('opens on a long touch press and marks the area while it is pending', async () => {
+    const view = await render({ variant: 'context' })
+    const area = view.get('area')
+    const pointer = (type: string) =>
+      area.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 10,
+          clientY: 10,
+        }),
+      )
+    expect(area.hasAttribute('data-pressing')).toBe(false)
+    pointer('pointerdown')
+    await until(() => area.getAttribute('data-pressing') === '')
+    expect(area.getAttribute('data-pressing')).toBe('')
+    expect(view.query('popup')).toBe(null)
+    await until(() => view.query('popup') != null)
+    expect(view.query('popup')).not.toBe(null)
+    expect(area.hasAttribute('data-pressing')).toBe(false)
+    pointer('pointerup')
+  })
+
   it('opens on mount with defaultOpen', async () => {
     const view = await render({ variant: 'context', root: { defaultOpen: true } })
     await until(() => view.query('popup') != null)

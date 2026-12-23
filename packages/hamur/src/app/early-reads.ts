@@ -2,12 +2,12 @@ import type { ResolvedRoute } from "../adapter/types.ts"
 import { hasSource, type ReadWait } from "../shared/page-reads.ts"
 import type { EarlyTarget } from "./reads.ts"
 import { readPlace } from "./read-place.ts"
-import type { LayoutMap, LayoutSetting, LazyRoute, SlotLoad, TableMatch } from "./routes.ts"
+import type { LayoutMap, LayoutSetting, LazyRoute, SlotPage, TableMatch } from "./routes.ts"
 
 /** A page the browser is about to render, as the route table has it before the page's code is there. */
 export interface EarlyPage {
   match: TableMatch
-  slots: readonly SlotLoad[]
+  slots: readonly SlotPage[]
   layouts: LayoutMap
   /** The name of the layout around the page; `undefined` for none, and where only the page's code tells. */
   layout: string | undefined

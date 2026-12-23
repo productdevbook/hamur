@@ -3,6 +3,7 @@ import {
   createActiveSectionPin,
   getActiveSection,
   getActiveSectionPosition,
+  isActiveSectionPushed,
   isActiveSectionReached,
   resolveScrollInset,
   scrollActiveSectionPin,
@@ -85,6 +86,28 @@ describe('getActiveSectionPosition', () => {
   it('is where a jump puts the target under the scroll padding and its own margin', () => {
     const input = { top: 300, scrollTop: 1000, scrollPadding: 60, scrollMargin: 8 }
     expect(getActiveSectionPosition(input)).toBe(1232)
+  })
+})
+
+describe('isActiveSectionPushed', () => {
+  // The second section started at 700 when it was taken early, at 410.
+  const at = (second: number, growth: number, scrollTop = 410) =>
+    isActiveSectionPushed([0, second, 3000], 1, second - 700, growth, {
+      scrollTop,
+      clientHeight: PORT,
+      scrollHeight: 5000,
+    })
+
+  it('is one the list moved by no more than it changed itself', () => {
+    expect(at(720, 20)).toBe(true)
+    expect(at(712, 20)).toBe(true)
+    expect(at(1200, 20)).toBe(false)
+    expect(at(700, 20)).toBe(false)
+    expect(at(720, 0)).toBe(false)
+  })
+
+  it('is no longer one where it would not be reached without the change either', () => {
+    expect(at(720, 20, 390)).toBe(false)
   })
 })
 

@@ -165,6 +165,8 @@ Toast (BN-481) is the same over `toastPrimitive` (`dom/toast`): `src/toast/` is 
 
 `src/popconfirm/` is the same one-line wrappers over `popconfirmPrimitive` (`popupParts(popconfirmPrimitive, popconfirmTags, 'Popconfirm')`): ten parts, `createHandle`/`Handle`, no Viewport, Backdrop or Close. `onConfirm` is a prop of the root like any value option; `Popconfirm.Trigger` drops `openOnHover`, `delay` and `closeDelay` with `omit`. Its tests are the neutral layer's (`NEUTRAL_COMPONENTS=popconfirm`) and the SSR composition.
 
+`src/truncated-text/` is Truncated Text (new, not in upstream) over `truncatedTextPrimitive`: the Text passes its string child as `text` and the nearest `Tooltip.Provider`, and renders the two runs of `truncate="middle"`; a Popup without children shows the whole string.
+
 `src/spotlight/` is Spotlight (new, not in upstream; decision 88, BN-541, `docs/design/log/as-built/541-solid.md`) on two instances. The Root, Trigger, Portal, Backdrop, Viewport, Popup, Title, Description and Close are `popupParts(spotlightPrimitive, spotlightTags, 'Spotlight')`; the Popup wraps its children in the command instance's Root, `popupParts(spotlightCommandPrimitive, spotlightCommandTags, 'Spotlight', undefined, comboboxRoot(autocompleteKind), fieldIdentity).Root`, whose options are `useSelect(instance, createSpotlightCommandOptions(instance))` read through getters, so a change the Root's props make reaches it and nothing else does. Input, List, Group, GroupLabel, Collection, Item, Separator and Empty are Combobox's parts, found on the command instance under the combobox context (Item takes `closeOnClick` as a slot prop); all but Separator first call `useSpotlightCommand`, so one outside the Popup throws Spotlight's error (BN-610); Status is Combobox's with its children rendered only while the state's `settled` is true. No listener, timer, frame or key check in the package: the neutral suite (`NEUTRAL_COMPONENTS=spotlight`) and `test/spotlight-idioms.test.tsx` are its tests, `test/spotlight-leak.jsdom.test.tsx` its memory check.
 
 Menu and ContextMenu (BN-491) are parts over `menuPrimitive` and `contextMenuPrimitive` (`dom/menu`): `src/menu/MenuRoot.tsx` has `parts = popupParts(menuPrimitive, menuTags, 'Menu')` and `renderMenuRoot`, which every root (Menu, SubmenuRoot, ContextMenu) renders through. It gives the Root the `renderer` option `{ parent, enclosing }` (the menu a submenu is nested in, or the Menubar link with the floating tree and its node; `enclosing` is the menu whose popup renders an independent `Menu.Root`, which receives that root's `focusin` because a portal's events follow the DOM here, not the component tree, so the enclosing popup's initial focus does not take focus the user already moved into the independent popup (BN-718); `popupParts`' Root merges a `renderer` prop into the renderer) and the `filter` option of the `Menu.FilterProvider` directly above it, then resets the submenu, group and filter contexts for its children. Menu, ContextMenu and submenus share one instance context (`nest: 'menu'`). Every item, group, indicator and group label is keyed (`key` for the slots that have one, `partKey` for the others); `src/menu/parts.tsx` holds `useMenuItemPart`, `useMenuIndicatorPart` (`useMountTransition` over the keyed `checked` state) and `useMenuGroupPart`. `Menu.Trigger` passes `keyboardEventRelay` (so the dom trigger writes no `tabindex`) whenever it sits in a composite root (Toolbar, Menubar), and a Menubar's trigger is also a `useCompositeItem` with `role="menuitem"` and the `menubar` link. The Menubar's context reaches the runtime through `menubarContext` (an untracked read of its getters, which the runtime reads from effect callbacks). A popup part's `focusout`/`blur` with no `relatedTarget` runs one microtask later and is dropped when the element is gone, because a browser blurs a focused item as its portal removes it, before the part's owner has unbound it. An item the query hides before it ever bound reads its text from `label` only (the old code did too; React also reads the children's text). Its tests are `test/menu-idioms.test.tsx` (ran on the old code first), `test/menu.test.tsx`, `test/context-menu.test.tsx` and `test/menubar.test.tsx`.
@@ -365,6 +367,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - WeekCalendar and WeekPicker (new, not in upstream; spec `docs/design/log/week-picker.md`, decision 71; parts only since BN-500, `docs/design/log/as-built/500-solid.md`): dom's `weekCalendarPrimitive` and `weekPickerPrimitive`. `createWeekCalendarRoot()` (`src/internals/week-calendar.tsx`) is `createParts(weekCalendarPrimitive, { root: 'div' }, capability, extra).Root`, `extra` giving the `direction` option. The capability runs `WeekCalendarFieldLink` (`write()` in the body and from a deferred render effect, `sync()` in an effect), provides the instance to the parts (`WeekCalendarContext`; `GridHeader`, `GridBody` and `GridRow` are its keyed slots, BN-634), renders the status region as the Root's last child and the hidden input as its next sibling (not for an internal `renderHiddenInput: false`, the WeekPicker's Calendar). Every part is `usePart` over its slot; Grid, Row and Cell provide the month, the first day and the date to the parts inside (`week-calendar/context.ts`), and `WeekCalendar.Grid` calls a function child once with a live view whose `weeks` and `weekdays` keep their identity until an entry changes, so a `<For>` keeps its rows. The Row, WeekNumber and name warnings are the primitive's. `WeekPicker.Root` (`src/internals/week-picker.tsx`) renders `Popover.Root` around the primitive's Root, hands it the Popover's open state and store, runs `api.openChange` around the author's `onOpenChange`, and renders the hidden input after the children. The Trigger and Popup take dom's `getWeekPickerTriggerAttrs` and `getWeekPickerPopupAttrs` under the author's props, the Trigger chains `onFocus` and `onBlur` and the Popup `onFocusOut` into the picker's `triggerFocus`, `triggerBlur` and `popupBlur`; a function child of `WeekPicker.Value` (one with a parameter) is called with the week; `WeekPicker.Calendar` renders the WeekCalendar Root with the Field and labelable contexts cleared.
 - Tour (new, not in upstream; spec `docs/design/log/tour.md`; on the primitive since BN-536, `docs/design/log/as-built/536-solid.md`): the parts are `popupParts(tourPrimitive, tourTags, 'Tour', undefined, tourRoot)`. `tourRoot` hands a function child one live object of getters (`step`, `index`, `count`, `first`, `last`, `open`, read from the instance) and calls `api.commit()` from an effect of the shown step, `open` and `mounted` (focus for a step change, the view reset after an unmount). Progress, Previous, Next, Skip and Close render dom's `tourText` when they have no children (`withTourText`); the pointer blocker is dom's, first in the Portal. `TourHandle` and `createTourHandle` are dom's. `test/tour-idioms.test.tsx` is the idiom audit.
 - DateField, TimeField and DateTimeField (new, not in upstream; spec `docs/design/log/date-field-research.md` section 7; parts only since BN-494 and BN-495): `createSegmentFieldRoot(primitive)` (`src/date-field/segmentField.tsx`) is `createParts(primitive, { root: 'div' }, segmentFieldCapability, extra).Root` over dom's `dateFieldPrimitive`, `timeFieldPrimitive` or `dateTimeFieldPrimitive` (the shared segment layer, `docs/design/log/as-built/494-core.md`); `extra` gives the `direction` option from `useDirection()`. The capability runs dom's `SegmentFieldLink` (`write` in the body and from a deferred render effect, `sync` in an effect), provides the instance to the shared `Input`, `Segment` and `Clear` (`usePart` over it, one set for the five fields; a function child of the Root reads the author's children inside the provider) and renders the value text and the hidden input (the Field's `validation.inputRef` and the author's `inputRef`) after the Root. `DateFieldRootImpl(props, kind)` calls the kind's Root for the pickers, `isDateUnavailable` becoming the kind's predicate. `dom`'s `DateFieldController` owns the segments' numbers, the typing and the focus; the segments' native listeners are registered by the parts' `bind`. `Input`'s children function is called untracked, again only when the segment list's structure changes (`sameStructure`), so typing never remounts the inputs; each `Segment` reads its fresh segment by `index`, an editable one as an `input` and a literal as a `span` through `Show`. A literal Segment's own children replace its text. The group carries no `aria-invalid` or `aria-describedby`; the segments get the Field's description and error ids from the link. `test/date-field-idioms.test.tsx` is the idiom audit of the five fields (it ran on the old code first); `docs/design/log/as-built/494-solid.md`, `495-solid.md`.
+- DurationField (new, not in upstream): `createSegmentFieldRoot(durationFieldPrimitive)` (`src/duration-field/`) with DateField's `Input`, `Segment` and `Clear`; the value is an ISO 8601 duration string.
 - DatePicker and DateRangePicker (new, not in upstream; spec `docs/design/log/date-picker-research.md` sections 6 and 10; parts only since BN-501, `docs/design/log/as-built/501-solid.md`): they compose Popover, DateField and Calendar over dom's shared picker layer (`definePicker`, `datePickerPrimitive`, `dateRangePickerPrimitive`). `createPickerRoot(primitive)` (`src/internals/picker.tsx`) renders `Popover.Root` around `createParts(primitive, {}, capability).Root`, hands the primitive the Popover's open state (`open`) and store (`popover`), and runs `api.openChange` before the author's `onOpenChange` (a canceled request calls no author handler) and `api.openChangeComplete` before `onOpenChangeComplete`. The capability runs `PickerFieldLink` (`write()` in the body and from a deferred render effect, `sync()` in an effect) and the parts read the instance from `PickerContext`. The single Control is the kind's segment-field Root with `getPickerFieldProps(instance)` (`follow` turns the helper's object into getters) under the author's props, its element handed to `api.setControl` and its `onKeyDown` sent to `api.controlKeyDown`; the range's Control, Separator, Clear, Preset and validity input are `usePart`, its Inputs the field Root with `getPickerFieldProps(instance, type)` in a muted Field context (`createMutedFieldContext`) and no Labelable context, registering their controller with `api.registerInput`. The Trigger, Positioner and Popup wrap Popover's parts with `getPickerTriggerProps`, `getPickerAnchor` and `getPickerPopupProps` (the Popup's `onKeyDown` goes to `api.popupKeyDown`); the Calendar is the calendar Root of the unit and mode (`CalendarRootImpl`) with `getPickerCalendarProps` under the author's props, with no Field and no Labelable context. `src/date-picker/DatePickerRootTypes.ts` holds the Props and event types.
 - MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, MonthField, YearField, MonthPicker, MonthRangePicker, YearPicker and YearRangePicker (new, not in upstream; spec `docs/design/log/month-year-picker.md`, decision 70), with Calendar's, RangeCalendar's, DatePicker's and DateRangePicker's view props: the four calendar Roots are `createCalendarRoot(monthCalendarPrimitive | monthRangeCalendarPrimitive | yearCalendarPrimitive | yearRangeCalendarPrimitive)` (BN-498 and BN-499, see Calendar above); the pickers' Calendar part renders the kind's Root through `CalendarRootImpl(props, mode, { unit, componentName })` (`as-built/502-solid.md`, `503-solid.md`). `Calendar.getMonthOptions` and `getYearOptions` are core's functions. MonthField and YearField are `createSegmentFieldRoot(monthFieldPrimitive | yearFieldPrimitive)` over the shared parts (BN-496), each Root running `useControlledCheck` (the warning for a `value` without `onValueChange`) and taking its own predicate (`isMonthUnavailable`, `isYearUnavailable`); the pickers render the kind's Root through `DateFieldRootImpl(props, 'month' | 'year')`, with the unit's predicate passed as `isDateUnavailable`. MonthPicker, MonthRangePicker, YearPicker and YearRangePicker are `createPickerRoot(<kind>Primitive)` over DatePicker's and DateRangePicker's parts (BN-502 and BN-503); the primitive reads a value, warns about a value of another unit, takes the initial, open and follow pages, holds the visible year and the view and resets the view after the popup closes, and the parts pick the field kind and the labels by the unit.
 - Tree and TreeSelect (new, not in upstream; spec `docs/design/log/tree.md`; BN-519): Tree is `createParts(treePrimitive, treeTags, treeRoot, direction)`. `treeRoot` makes `TreeFieldLink` (written in the body and from a render effect, synced in an effect that also runs `controller.syncForm` and the name check), shares the instance's Virtualizer registry with a `Virtualizer` among the children (`treeHostOf`, `useTreeRows`) and renders the `status` part, the validation input and the hidden inputs after the element. An Item makes its `key`, provides its `TreeItemRow` (key, value, depth from the enclosing Item, `active`, content id) as an accessor, and the parts inside take it as their `row`. Each `Tree.Group` is an instance of `treeGroupPrimitive` (Collapsible's runtime, as an Accordion item) and registers with the tree while it is rendered; the copy of Collapsible's panel code is gone. `TreeSelect.Root` (BN-520) is `createPickerRoot(treeSelectPrimitive, { capability, provider, modal: true, direction: true })`: a Popover Root around the primitive's Root, which provides its instance as TreeSelect's and as Tree's (so Item, Group and the parts inside an Item are Tree's). The Field side and the hidden inputs are `useTreeForm` (`internals/tree-form.tsx`, shared with Cascader); the Trigger is `PopoverTrigger` over `getTreeSelectTriggerAttrs` with the author's `onKeyDown` before `api.triggerKeyDown`, the Popup `PopoverPopup` over `getTreeSelectPopupAttrs`, `TreeSelect.Tree` is the `tree` slot with the Virtualizer host and `treeStatus` after it, and Value, Icon, Clear, Input, Empty and Status are `usePart`. A function child of `TreeSelect.Value` is called with the value. `test/tree-idioms.test.tsx` and `test/tree-select-idioms.test.tsx` are the idiom audits; `docs/design/log/as-built/519-solid.md` and `520-solid.md`.
@@ -380,6 +383,8 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
 - Loading Overlay (new, not in upstream): `createParts` over dom's `loadingOverlayPrimitive` (`src/loading-overlay/`). The Root renders the status region after its children.
 - Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
+- Drill-down Menu (new, not in upstream): `createParts` over dom's `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level, Back, Title, List, Item, Link, Trigger: each Level its own instance, given the Root's) (`src/drill-down-menu/`).
+
 - Log (new, not in upstream): `createParts` over dom's `logPrimitive` (`src/log/`). The Viewport renders the prehydration script after itself with `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`, and the Status takes no children, since the primitive writes them.
 - Link Card (new, not in upstream; spec: the primitive of `@hamur/ui-dom/link-card`): `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`). The deferral of a slot's held events knows `auxclick`, and runs a held press in the Root's own delegated handler (`replaces`), before the ancestors'.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
@@ -441,6 +446,30 @@ in the app's stylesheet:
 }
 ```
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-solid/table-of-contents'`: `Root`, `List`, `Item` and `Link`; the Root takes `value`, `defaultValue`, `onValueChange`, `focusTarget` and `labels`.
+
+```tsx
+<TableOfContents.Root>
+  <TableOfContents.List>
+    <TableOfContents.Item>
+      <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+      <TableOfContents.List>
+        <TableOfContents.Item>
+          <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+        </TableOfContents.Item>
+      </TableOfContents.List>
+    </TableOfContents.Item>
+  </TableOfContents.List>
+</TableOfContents.Root>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `import { Header } from '@hamur/ui-solid/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
@@ -489,6 +518,41 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-solid/section-nav'
+```
+
+```tsx
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>
+        Code
+      </SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
 
 ## Loading Overlay
 

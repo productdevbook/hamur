@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { watchHooks } from "../../hooks/index.ts"
 import { ask, noAnswerSteps } from "../../server/answer-mask.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
@@ -25,7 +26,7 @@ import { ready, setup } from "./setup.ts"
 
 /** A request as it came, with the mode its plan is for. */
 interface Call {
-  request: Request
+  request: RequestInput
   url: URL
   platform: Platform
   mode: Mode
@@ -34,7 +35,7 @@ interface Call {
 
 export interface Serving {
   /** With `fallthrough` the answer is `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
-  answer(request: Request, platform: Platform): MaybePromise<Response>
+  answer(request: RequestInput, platform: Platform): MaybePromise<Response>
   /** The `pages()` stage alone for a `GET` of `request`, its HTML read whole and the payload object the render built. */
   renderPage(request: Request, options?: RenderPageOptions): Promise<RenderedPage>
   /** `undefined` until the start is done. */
@@ -42,10 +43,10 @@ export interface Serving {
 }
 
 /** A request the prerender marked runs its plans, and so does one marked for the 404 page alone. */
-const modeOf = (request: Request): Mode =>
+const modeOf = (request: RequestInput): Mode =>
   isPrerender(request) || isMarkedNotFound(request) ? MODES.prerender.first : MODES.request.first
 
-const callOf = (request: Request, platform: Platform, mode: Mode, pageAsk?: PageAsk): Call => ({
+const callOf = (request: RequestInput, platform: Platform, mode: Mode, pageAsk?: PageAsk): Call => ({
   request,
   url: new URL(request.url),
   platform,
@@ -102,14 +103,14 @@ function healthOf({ healthPath, setupContext }: HandlerParts, { request, url, mo
 }
 
 const scraped = ({ setupContext: { metrics } }: HandlerParts, { request, mode }: Call): Response | undefined =>
-  metrics?.matches(request.url) && mode.from !== "renderPage" ? metrics.scrape(request) : undefined
+  metrics?.matches(request.url) && mode.from !== "renderPage" ? metrics.scrape(requestOf(request)) : undefined
 
 function reported(
   { setupContext: { reports }, startError, runsStage }: PlanFacts,
   { request, platform, mode }: Call,
 ): Promise<Response> | undefined {
   return reports?.matches(request.url) && mode.from === "request" && !startError && runsStage("serverRoutes")
-    ? reports.handle(request, platform.env)
+    ? reports.handle(requestOf(request), platform.env)
     : undefined
 }
 
@@ -118,7 +119,9 @@ function inContext(facts: PlanFacts, call: Call): MaybePromise<Response> {
   const { tracer, requestContext, noContext } = facts.setupContext
   const { request, mode } = call
   const trace =
-    tracer && mode.from !== "prerender" && !(facts.dev && isWarmup(request)) ? startTrace(tracer, request) : undefined
+    tracer && mode.from !== "prerender" && !(facts.dev && isWarmup(requestOf(request)))
+      ? startTrace(tracer, request)
+      : undefined
   if (requestContext) {
     const store = (trace ? { trace } : {}) as RequestStore
     return requestContext.run(store, () => planned(facts, call, trace, store))
@@ -137,7 +140,7 @@ function planned(
 ): MaybePromise<Response> {
   const { setupContext, log, matchContext, dev } = facts
   const { request, url, platform, mode, pageAsk } = call
-  const warmup = dev && isWarmup(request)
+  const warmup = dev && isWarmup(requestOf(request))
   const counted = warmup ? undefined : setupContext.metrics
   const start = log.requestLog || setupContext.serverTiming || setupContext.metrics ? performance.now() : 0
   counted?.begin()
@@ -196,7 +199,7 @@ function eventOf(
   if (platform.earlyHints) internals.earlyHints = platform.earlyHints
   if (setupContext.tenants) internals.tenantResolver = setupContext.tenants
   if (mode.from !== "prerender") internals.draftBuild = facts.draftBuild
-  internals.actionCall = () => actionCallOf(matchContext, request)
+  internals.actionCall = () => actionCallOf(matchContext, requestOf(request))
   internals.client = clientOf(request)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)

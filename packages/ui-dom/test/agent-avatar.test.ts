@@ -290,6 +290,8 @@ describe('AgentAvatarController', () => {
 
   it('paints nothing in a box with no size', () => {
     box = { width: 0, height: 0 }
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(0)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(0)
     setup({ motion: 'still' })
     expect(context.clearRect).not.toHaveBeenCalled()
   })

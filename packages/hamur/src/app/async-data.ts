@@ -154,12 +154,11 @@ export interface AsyncData {
   /** Plain object for `payload.data["$async"]`: `{ data }`, `{ error }` or `{ redirect }` per finished entry, `live: true` beside the data of a live handler's; idle and pending entries are skipped. Keys called only under a `"never"` component are left out. */
   dump(): Record<string, AsyncDataSaved>
   /**
-   * A static navigation's `$async` or a data answer's primed entries: each entry is stored as `initial`
+   * A static navigation's `$async`: each entry is stored as `initial`
    * stores it, replacing one of the same key (its run aborted, its subscribers notified), and `hydrating` is `true` until
-   * `endHydration()`. With `since` (a `performance.now()` time, when the answer was requested), a key whose entry started,
-   * settled or was stored after it is left as it is.
+   * `endHydration()`.
    */
-  restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+  restore(entries: Record<string, AsyncDataSaved>): void
   /**
    * The `$async` of a prerendered page a server preset navigates to. An entry a component on screen uses stays as it is; any other is
    * stored, and until `endHydration()` a component's first call of it attaches its handler without running it.
@@ -199,8 +198,6 @@ interface Slot {
   options: AsyncDataOptions<any, any>
   run: number
   controller?: AbortController
-  /** When the entry last started, settled or was stored, on the navigator's clock. */
-  changedAt?: number
   /** When what it shows or waits for was asked. */
   sent?: number | undefined
   /** What the handler or a read of the page gave, and the data `transform` and `pick` made of it. */
@@ -261,7 +258,6 @@ export function createAsyncData({
     slot.primed = false
     slot.served = false
     slot.before = undefined
-    slot.changedAt = clock()
     if (soon) notifySoon(key)
     else notify(key)
   }
@@ -370,7 +366,6 @@ export function createAsyncData({
         },
         options: {},
         run: 0,
-        changedAt: clock(),
         sent: clock(),
       }
     return {
@@ -382,7 +377,6 @@ export function createAsyncData({
       },
       options: {},
       run: 0,
-      changedAt: clock(),
       sent: clock(),
       ...(saved.live === true && !failed ? { live: true } : {}),
     }
@@ -610,7 +604,6 @@ export function createAsyncData({
             handler,
             options: rest,
             run: 0,
-            changedAt: clock(),
             sent: clock(),
           }
           slots.set(key, slot)
@@ -720,18 +713,17 @@ export function createAsyncData({
         await Promise.all(pending)
       }
     },
-    restore(entries, since) {
+    restore(entries) {
       store.hydrating = true
       for (const [key, saved] of Object.entries(entries)) {
         const previous = slots.get(key)
-        if (since !== undefined && previous?.changedAt !== undefined && previous.changedAt > since) continue
         if (previous) stop(previous)
         deferred.delete(key)
-        // Without `since` the data may be `initial` again, revived by the plugins' types.
+        // The data may be `initial` again, revived by the plugins' types.
         slots.set(key, {
           ...restored(saved),
-          primed: since === undefined && previous?.primed === true,
-          served: since === undefined,
+          primed: previous?.primed === true,
+          served: true,
         })
         notify(key)
       }

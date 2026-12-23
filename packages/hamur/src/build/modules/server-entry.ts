@@ -425,7 +425,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ...passwordEntry(view),
     ...(preset.serveStatic || preset.prerender ? [`import "#hamur/asset-reader";`] : []),
     `import routes, { notFound, notFoundHydrate } from "#hamur/routes";`,
-    `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
+    `import layouts from "#hamur/layouts";`,
     `import documents from "#hamur/documents";`,
     ...appRootImport(hamur),
     `import middleware from "#hamur/middleware";`,
@@ -459,9 +459,6 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     `const handler = createAppHandler(${objectLines([
       "routes",
       "layouts",
-      "layoutLoaders",
-      "layoutSearchKeys",
-      "layoutSharedLoaders",
       "documents",
       ...appRootOption(hamur),
       "notFound",

@@ -6,7 +6,7 @@
 
   let { app, order, ready }: { app: any; order: string[]; ready: () => void } = $props()
   setContext(APP_KEY, createSource({ app }))
-  useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data)))
+  useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data.index?.post)))
   useRuntimeHook("page:finish", () => void order.push("finish"))
   onAppReady(ready)
   onAppReady(() => {

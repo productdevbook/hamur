@@ -33,8 +33,8 @@ type Entry<N extends string, Parent extends string> =
   EntryParams<N, Parent> | { params: EntryParams<N, Parent>; cacheKey?: string }
 
 /**
- * The type of the `entries` an `x.load.ts` exports, for the route `Name`; `.hamur/types/entries.ts` checks each one with
- * `satisfies`, and the sets of a page's own `entries` with it. A nested route names its parent route with `Parent`, and returns only the params its parent does not have.
+ * The type of a function that lists the paths of the route `Name`; `.hamur/types/entries.ts` checks the sets of a page's
+ * `entries` with it. A nested route names its parent route with `Parent`, and returns only the params its parent does not have.
  */
 export type Entries<Name extends string = string, Parent extends string = never> = (ctx: {
   parent?: [Parent] extends [never] ? undefined : Params<Parent>

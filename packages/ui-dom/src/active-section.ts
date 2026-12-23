@@ -6,6 +6,7 @@ import {
   createActiveSectionPin,
   getActiveSection,
   getActiveSectionPosition,
+  isActiveSectionPushed,
   resolveScrollInset,
   scrollActiveSectionPin,
   settleActiveSectionPin,
@@ -16,7 +17,6 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import { isInteractiveElement, isTypeableElement } from './popups/element'
-import { scrollToInstantly } from './follow'
 import { isPageScroller, watchScroll } from './scroll-direction'
 import { watchScrollSettled } from './scroll-settled'
 import type { ScrollSettledWatch } from './scroll-settled'
@@ -25,13 +25,6 @@ import { findScrollableAncestor } from './scrollable'
 export interface ActiveSectionTarget {
   readonly id: string
   readonly element: Element
-  /**
-   * The px from the start of the scroll content to the target, for one that can be out of the page (a
-   * virtualized group); `element` is then its scroll container.
-   */
-  readonly offset?: number | undefined
-  /** Brings a target with an `offset` under the scroll padding, at once, in place of the tracker. */
-  scrollTo?(scrollPadding: number): void
 }
 
 export type ActiveSectionReason =
@@ -40,42 +33,31 @@ export type ActiveSectionReason =
   | typeof REASONS.linkPress
   | typeof REASONS.hashChange
 
-export interface ActiveSectionChange<Reason extends string = ActiveSectionReason> {
-  readonly reason: Reason
+export interface ActiveSectionChange {
+  readonly reason: ActiveSectionReason
   readonly event?: Event | undefined
   readonly trigger?: Element | undefined
 }
 
-type ReadReason = typeof REASONS.initial | typeof REASONS.scroll
-
-export interface ActiveSectionOptions<Reason extends string = ActiveSectionReason> {
+export interface ActiveSectionOptions {
   /** The targets, looked up at each reading; one that is not in the page is left out. */
   getTargets(): readonly ActiveSectionTarget[]
   /** Another section is current, or none for `null`. Not called before a first target is found. */
-  onChange(id: string | null, change: ActiveSectionChange<Reason | ReadReason>): void
+  onChange(id: string | null, change: ActiveSectionChange): void
   /** The scroll of a jump has ended, or the reader took over. */
   onPinSettled?(): void
 }
 
-export interface ActiveSectionTracker<Reason extends string = ActiveSectionReason> {
+export interface ActiveSectionTracker {
   /**
    * Holds the target of a jump as the current section until the next scroll after it. Without
-   * `held`, only if the scroll ends where a jump to it does.
+   * `held`, only if the scroll ends where a jump to it does. One that is not in the page yet is
+   * awaited until the reader scrolls.
    */
-  pin(id: string, change: ActiveSectionChange<Reason>, held?: boolean): void
-  /**
-   * Scrolls the container, and nothing around it, to a target at once and pins it. `false` for one
-   * that is not in the page.
-   */
-  jump(id: string, change: ActiveSectionChange<Reason>): boolean
-  /**
-   * Remembers the scroll position and the pin; the returned function puts both back. `restore`
-   * replaces the write of the position, for a container whose content changes size with it.
-   */
-  save(restore?: () => void): (change: ActiveSectionChange<Reason>) => void
+  pin(id: string, change: ActiveSectionChange, held?: boolean): void
   /** Lets go of the pin and reads again. */
-  release(change: ActiveSectionChange<Reason>): void
-  /** Reads again, now: for a change no scroll or resize tells of. */
+  release(change: ActiveSectionChange): void
+  /** Reads again, now: for a change no scroll, resize or new element tells of. */
   refresh(): void
   /** As `refresh`, in the next frame, once for every call before it. */
   refreshSoon(): void
@@ -103,25 +85,16 @@ function createPositions(scroller: HTMLElement, { scrollTop }: ActiveSectionScro
   const scale = (!isPage && scroller.offsetHeight && rect.height / scroller.offsetHeight) || 1
   const portTop = isPage ? 0 : rect.top + scroller.clientTop * scale
   const scrollPadding = readScrollPadding(scroller)
-  return ({ element, offset }: ActiveSectionTarget) =>
-    offset === undefined
-      ? getActiveSectionPosition({
-          top: (element.getBoundingClientRect().top - portTop) / scale,
-          scrollTop,
-          scrollPadding,
-          scrollMargin: resolveScrollInset(getComputedStyle(element).scrollMarginTop ?? '', 0),
-        })
-      : getActiveSectionPosition({
-          top: offset - scrollTop,
-          scrollTop,
-          scrollPadding,
-          scrollMargin: 0,
-        })
+  return (element: Element) =>
+    getActiveSectionPosition({
+      top: (element.getBoundingClientRect().top - portTop) / scale,
+      scrollTop,
+      scrollPadding,
+      scrollMargin: resolveScrollInset(getComputedStyle(element).scrollMarginTop ?? '', 0),
+    })
 }
 
-type AnyChange = ActiveSectionChange<string>
-
-class Tracker implements ActiveSectionTracker<string> {
+class Tracker implements ActiveSectionTracker {
   private readonly doc: Document
   private readonly win: Window & typeof globalThis
   private readonly frame = new AnimationFrame()
@@ -132,58 +105,45 @@ class Tracker implements ActiveSectionTracker<string> {
   private stops: (() => void)[] = []
   private inputStops: (() => void)[] = []
   private pinned: ActiveSectionPin | null = null
+  private awaited: { id: string; change: ActiveSectionChange } | undefined
   /** What was last reported; `undefined` before the first target. */
   private reported: string | null | undefined
+  /** Where the reported target and how tall the owner was before the report could change them. */
+  private mark = { position: 0, height: 0 }
+  private scrollTop = 0
 
   constructor(
-    owner: Element,
-    private readonly options: ActiveSectionOptions<string>,
+    private readonly owner: HTMLElement,
+    private readonly options: ActiveSectionOptions,
   ) {
     this.doc = ownerDocument(owner)
     this.win = ownerWindow(owner) as Window & typeof globalThis
   }
 
-  pin(id: string, change: AnyChange, held = false) {
+  pin(id: string, change: ActiveSectionChange, held = false) {
     // The `popstate` and the `hashchange` of a press come after it.
     if (this.pinned && this.pinned.id === id && !this.pinned.settled && !held) return
     const targets = this.options.getTargets()
-    if (!targets.some((target) => target.id === id)) return
+    const target = targets.find((each) => each.id === id)
+    if (!target) {
+      this.endPin(null)
+      this.read(change)
+      this.awaited = { id, change }
+      this.watchInput()
+      return
+    }
+    this.awaited = undefined
     this.follow(targets)
-    this.pinned = createActiveSectionPin(id, held, this.getScroll())
+    const scroll = this.getScroll()
+    this.pinned = createActiveSectionPin(id, held, scroll)
     this.settled!.expect()
     this.watchInput()
     // A press asks again for a section whose change was canceled.
-    this.report(id, change, true)
+    this.report(id, change, createPositions(this.scroller!, scroll)(target.element), true)
   }
 
-  jump(id: string, change: AnyChange) {
-    const targets = this.options.getTargets()
-    const target = targets.find((each) => each.id === id)
-    if (!target || !isVisible(target.element)) return false
-    this.follow(targets)
-    const scroller = this.scroller!
-    if (target.scrollTo) target.scrollTo(readScrollPadding(scroller))
-    else scrollToInstantly(scroller, createPositions(scroller, this.getScroll())(target))
-    this.pin(id, change, true)
-    return true
-  }
-
-  save(restore?: () => void) {
-    this.follow(this.options.getTargets())
-    const { pinned } = this
-    const scroller = this.scroller!
-    const { scrollTop } = scroller
-    return (change: AnyChange) => {
-      if (restore) restore()
-      else scrollToInstantly(scroller, scrollTop)
-      this.endPin(null)
-      if (pinned) this.pin(pinned.id, change, true)
-      if (!this.pinned) this.read(change)
-    }
-  }
-
-  release(change: AnyChange) {
-    if (!this.pinned) return
+  release(change: ActiveSectionChange) {
+    if (!this.pinned && !this.awaited) return
     this.endPin(null)
     this.read(change)
   }
@@ -207,43 +167,59 @@ class Tracker implements ActiveSectionTracker<string> {
     return { scrollTop, clientHeight, scrollHeight }
   }
 
-  private report(id: string | null, change: AnyChange, isForced = false) {
+  private report(id: string | null, change: ActiveSectionChange, position = 0, isForced = false) {
     if (id === this.reported && !isForced) return
     const isFirst = this.reported === undefined
     if (isFirst && id === null) return
     this.reported = id
+    this.mark = { position, height: this.owner.offsetHeight }
     this.options.onChange(
       id,
       isFirst && change.reason === REASONS.scroll ? { reason: REASONS.initial } : change,
     )
   }
 
-  private read(change: AnyChange) {
+  private read(change: ActiveSectionChange) {
     const targets = this.options.getTargets()
     this.follow(targets)
-    const { pinned } = this
-    if (pinned && targets.some((target) => target.id === pinned.id)) {
-      const scroll = this.getScroll()
+    const { pinned, awaited } = this
+    if (awaited && targets.some((target) => target.id === awaited.id)) {
+      this.pin(awaited.id, awaited.change)
+      return
+    }
+    const scroll = this.getScroll()
+    const moved = scroll.scrollTop - this.scrollTop
+    this.scrollTop = scroll.scrollTop
+    const target = pinned && targets.find((each) => each.id === pinned.id)
+    if (target && (!pinned.settled || isVisible(target.element))) {
       if (scroll.scrollHeight !== pinned.scrollHeight) {
         this.pinned = scrollActiveSectionPin(pinned, scroll)
       }
       return
     }
     if (pinned) this.endPin(null)
-    const visible = targets.filter((target) => isVisible(target.element))
+    const visible = targets.filter((each) => isVisible(each.element))
     if (visible.length === 0) {
       this.report(null, change)
       return
     }
-    const scroll = this.getScroll()
     const getPosition = createPositions(this.scroller!, scroll)
-    const index = getActiveSection(visible.map(getPosition), scroll)
-    this.report(visible[index].id, change)
+    const positions = visible.map((each) => getPosition(each.element))
+    const index = getActiveSection(positions, scroll)
+    const last = visible.findIndex((each) => each.id === this.reported)
+    // The reader's own way to a section always counts.
+    if (last !== -1 && (positions[index] - positions[last]) * moved <= 0) {
+      const shift = positions[last] - this.mark.position
+      const growth = this.owner.offsetHeight - this.mark.height
+      if (isActiveSectionPushed(positions, last, shift, growth, scroll)) return
+    }
+    this.report(visible[index].id, change, positions[index])
   }
 
   private handleScroll = (event: Event) => {
     if (this.pinned) this.pinned = scrollActiveSectionPin(this.pinned, this.getScroll())
-    if (!this.pinned) this.read({ reason: REASONS.scroll, event })
+    if (this.pinned) this.scrollTop = this.scroller!.scrollTop
+    else this.read({ reason: REASONS.scroll, event })
   }
 
   private handleSettled = () => {
@@ -252,33 +228,42 @@ class Tracker implements ActiveSectionTracker<string> {
     const target = this.options.getTargets().find(({ id }) => id === pinned.id)
     const scroll = this.getScroll()
     const next =
-      target &&
-      settleActiveSectionPin(pinned, createPositions(this.scroller!, scroll)(target), scroll)
+      target && isVisible(target.element)
+        ? settleActiveSectionPin(
+            pinned,
+            createPositions(this.scroller!, scroll)(target.element),
+            scroll,
+          )
+        : null
     if (next && !next.settled) {
       this.pinned = next
       this.settled!.expect()
       return
     }
-    this.endPin(next ?? null)
+    this.endPin(next)
     if (!next) this.refresh()
   }
 
   private endPin(next: ActiveSectionPin | null) {
     const isMoving = this.pinned && !this.pinned.settled
     this.pinned = next
+    this.awaited = undefined
     for (const stop of this.inputStops.splice(0)) stop()
     if (isMoving) this.options.onPinSettled?.()
   }
 
-  /** While the scroll of a jump runs, the reader's own scrolling takes over at once. */
+  /** While a jump runs or is to come, the reader's own scrolling takes over at once. */
   private watchInput() {
     if (this.inputStops.length > 0) return
     const scroller = this.scroller!
     const target: EventTarget = isPageScroller(scroller) ? this.win : scroller
     const release = (event: Event) => this.release({ reason: REASONS.scroll, event })
     const scrollBy = (event: Event) => {
+      if ((event as WheelEvent).ctrlKey) return
       const isInner = findScrollableAncestor(getTarget(event), scroller, 'vertical') !== null
-      if (!isInner && !(event as WheelEvent).ctrlKey) release(event)
+      if (!isInner) release(event)
+      // At the end of its range it scrolls this one, so the jump may not arrive.
+      else if (this.pinned) this.pinned = { ...this.pinned, held: false }
     }
     this.inputStops = [
       addEventListener(target, 'wheel', scrollBy, { passive: true }),
@@ -319,18 +304,18 @@ class Tracker implements ActiveSectionTracker<string> {
       addEventListener(win, 'resize', refreshSoon),
     ]
     if (win.MutationObserver) {
-      // The scroll padding is a style of the scroller: Sticky's changes with the layers.
       const mutations = new win.MutationObserver(refreshSoon)
-      mutations.observe(scroller, {
-        childList: true,
-        attributes: true,
-        attributeFilter: ['class', 'style'],
-      })
+      // The scroll padding is a style of the scroller: Sticky's changes with the layers.
+      mutations.observe(scroller, { attributeFilter: ['class', 'style'] })
+      // Targets come and go anywhere, also without a change of any size.
+      for (const root of new Set([doc, this.owner.getRootNode()])) {
+        mutations.observe(root, { childList: true, subtree: true, attributeFilter: ['id'] })
+      }
       this.stops.push(() => mutations.disconnect())
     }
     if (win.ResizeObserver) this.resizes = new win.ResizeObserver(refreshSoon)
     this.observe(container)
-    if (this.pinned && !this.pinned.settled) {
+    if (this.inputStops.length > 0) {
       for (const stop of this.inputStops.splice(0)) stop()
       this.settled.expect()
       this.watchInput()
@@ -359,12 +344,11 @@ class Tracker implements ActiveSectionTracker<string> {
 
 /**
  * Tells which of the targets the reader is at, in the scroll container of the first of them. It
- * scrolls only in `jump` and in what `save` returns: another jump is the browser's, or the caller's,
- * who pins its target.
+ * never scrolls: a jump is the browser's, or the caller's, who pins its target.
  */
-export function trackActiveSection<Reason extends string = ActiveSectionReason>(
-  owner: Element,
-  options: ActiveSectionOptions<Reason>,
-): ActiveSectionTracker<Reason> {
-  return new Tracker(owner, options as ActiveSectionOptions<string>)
+export function trackActiveSection(
+  owner: HTMLElement,
+  options: ActiveSectionOptions,
+): ActiveSectionTracker {
+  return new Tracker(owner, options)
 }

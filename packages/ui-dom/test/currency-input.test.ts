@@ -5,6 +5,9 @@ import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { CurrencyInputController, warnCurrencyInputInputProps } from '../src/currency-input'
 import type { CurrencyInputControllerParams } from '../src/currency-input'
 
+// The platform is a module namespace, which a browser lets nobody spy on.
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 let warnSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
@@ -326,17 +329,20 @@ describe('CurrencyInputController', () => {
     expect(request.mock.calls.at(-1)?.[1].reason).toBe('none')
   })
 
-  it('undoes and redoes with Ctrl+Z and Ctrl+Shift+Z outside Apple platforms', () => {
-    vi.spyOn(platform.os, 'mac', 'get').mockReturnValue(false)
-    const { input, typeText, key } = setup()
-    typeText('123')
-    expect(key({ code: 'KeyZ', key: 'z', ctrlKey: true })).toBe(true)
-    expect(input.value).toBe('$12')
-    expect(key({ code: 'KeyZ', key: 'Z', ctrlKey: true, shiftKey: true })).toBe(true)
-    expect(input.value).toBe('$123')
-  })
+  it.skipIf(!isJSDOM)(
+    'undoes and redoes with Ctrl+Z and Ctrl+Shift+Z outside Apple platforms',
+    () => {
+      vi.spyOn(platform.os, 'mac', 'get').mockReturnValue(false)
+      const { input, typeText, key } = setup()
+      typeText('123')
+      expect(key({ code: 'KeyZ', key: 'z', ctrlKey: true })).toBe(true)
+      expect(input.value).toBe('$12')
+      expect(key({ code: 'KeyZ', key: 'Z', ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(input.value).toBe('$123')
+    },
+  )
 
-  it('on Android, writes its own text back when Backspace deleted again', () => {
+  it.skipIf(!isJSDOM)('on Android, writes its own text back when Backspace deleted again', () => {
     vi.spyOn(platform.os, 'android', 'get').mockReturnValue(true)
     const { input, state, typeText, beforeInput } = setup()
     typeText('123')
@@ -390,7 +396,7 @@ describe('CurrencyInputController', () => {
     expect(second.value).toBe(server.model().text)
   })
 
-  it('derives inputmode from the device only after connecting', () => {
+  it.skipIf(!isJSDOM)('derives inputmode from the device only after connecting', () => {
     vi.spyOn(platform.os, 'ios', 'get').mockReturnValue(true)
     const controller = new CurrencyInputController(() => baseParams())
     expect(controller.model().inputMode).toBe('decimal')

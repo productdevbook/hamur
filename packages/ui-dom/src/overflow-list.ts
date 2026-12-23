@@ -454,8 +454,7 @@ export class OverflowListController {
     }
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(this.onResize)
-      this.observer.observe(root, { box: 'border-box' })
-      this.observed.add(root)
+      this.observe(root)
       this.getOrdered().forEach((record) => {
         if (!record.element.hasAttribute('hidden')) {
           this.observe(record.element)
@@ -482,7 +481,7 @@ export class OverflowListController {
       this.deferredObservations.add(element)
       return
     }
-    this.observer.observe(element)
+    this.observer.observe(element, element === this.root ? { box: 'border-box' } : undefined)
     this.observed.add(element)
   }
 
@@ -503,7 +502,7 @@ export class OverflowListController {
       const elements = Array.from(this.deferredObservations)
       this.deferredObservations.clear()
       elements.forEach((element) => {
-        if (element.isConnected && !element.hasAttribute('hidden')) {
+        if (element === this.root || (element.isConnected && !element.hasAttribute('hidden'))) {
           this.observe(element)
         }
       })
@@ -803,9 +802,17 @@ export class OverflowListController {
         this.observe(record.element)
       }
     })
-    if (indicator && changed && this.inObserverLoop) {
-      this.unobserve(indicator.element)
-      this.observe(indicator.element)
+    if (changed && this.inObserverLoop) {
+      // Showing More or hiding a tall Item can resize the Root itself. Keep the layout
+      // before paint and resume observing its border box on the next frame.
+      if (this.root) {
+        this.unobserve(this.root)
+        this.observe(this.root)
+      }
+      if (indicator) {
+        this.unobserve(indicator.element)
+        this.observe(indicator.element)
+      }
     }
   }
 

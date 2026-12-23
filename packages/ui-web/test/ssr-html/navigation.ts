@@ -194,10 +194,12 @@ function breadcrumb(): WebBuilder {
   }
 }
 
+const getPageHref = (page: number) => `#page-${page}`
+
 const paginationOptions = ({ link, roving, unknown, ...props }: Record<string, unknown>) => ({
   ...props,
   totalPages: unknown ? undefined : 10,
-  getPageHref: link ? (page: number) => `#page-${page}` : undefined,
+  getPageHref: link ? getPageHref : undefined,
   focusMode: roving ? 'roving' : 'tab',
 })
 
@@ -212,6 +214,7 @@ function pagination(): WebBuilder {
     authored: [...optionNames(target), ...slotPropNames(target)].filter(
       (name) => !name.startsWith('aria-'),
     ),
+    rootOptions: paginationOptions,
     properties: (props) => ({
       [names('root')]: authoredOf(target, paginationOptions(props)).properties,
     }),

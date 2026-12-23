@@ -126,10 +126,10 @@ A route boundary shows the error of one route inside the page, so the layout and
 
 | Question              | Answer                                                                                                                                                                                                |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| what it catches       | what the route's `load`, its middleware, `meta.params`, `meta.validate`, a `search` schema or the component's render throws                                                                           |
+| what it catches       | what the route's reads, its middleware, `meta.params`, `meta.validate`, a `search` schema or the component's render throws                                                                            |
 | where it shows        | in the place of the failing route: a failing `dash/broken` inside `dash`, a failing `dash` inside the layout                                                                                          |
 | what it never catches | a redirect, a cancelled navigation, `createError({ fatal: true })`, an error of a layout or the root component, a malformed path, its own error; the [error page](/errors#the-error-page) shows those |
-| a 404                 | the covering not-found component wins over a route boundary at any level; without one, the nearest route boundary takes it. Throw [`notFound()`](/errors#status-helpers) in a `load`                  |
+| a 404                 | the covering not-found component wins over a route boundary at any level; without one, the nearest route boundary takes it. Throw [`notFound()`](/errors#status-helpers) in the handler               |
 | several failing loads | the outermost failing route wins and the others are logged                                                                                                                                            |
 | status and hook       | the answer has the error's status; `page:error` runs before the boundary renders                                                                                                                      |
 | a URL no page matches | `app/pages/_not-found.tsx`, inside the root and the `default` layout. `app.notFoundMode: "fuzzy"` [changes that](/errors#a-url-no-page-matches)                                                       |
@@ -139,7 +139,7 @@ A route boundary shows the error of one route inside the page, so the layout and
 A pending component shows when a client navigation still loads after 1000 ms (`app.navigation.pendingMs`). It takes the place of the first page entry that is not on screen yet; the entries above it stay mounted.
 
 - It never shows for the first load, a shallow navigation, `refresh()` or on the server.
-- `useNavigation()` gives it `state: "loading"` and `to`, the target. `useRoute()` is still the page on screen and `useData()` is `null`.
+- `useNavigation()` gives it `state: "loading"` and `to`, the target. `useRoute()` is still the page on screen and `useMatches()` has its data. `useData(reads)` with the reads of the page to come throws [HAMUR_E3083](/errors/HAMUR_E3083); those of a layout above it work.
 - A newer navigation replaces it. A cancelled navigation puts the page on screen back.
 
 ### Folder config
@@ -156,7 +156,7 @@ A pending component shows when a client navigation still loads after 1000 ms (`a
 
 @include samples/routing/(app).tsx
 
-- It takes `meta`, whose `middleware` runs as a parent page's does, `(app).load.ts` for its data, and the suffix files above.
+- It takes `meta`, whose `middleware` runs as a parent page's does, `reads` for its data, and the suffix files above.
 - It is never matched alone and has no route to navigate to.
 - Below a parent page it keeps the parent's name: `admin/(tools).tsx` and `admin/(tools)/logs.tsx` are `/admin/logs`, with the names `admin`, `admin-(tools)` and `admin-logs`.
 - `useRoute().groups` lists the group folders of the page file without parentheses, outermost first.
@@ -174,15 +174,15 @@ When the URL has no page in the slot, `default.tsx` renders:
 
 @include samples/routing/dash/@team/default.tsx
 
-When the `load` of a slot page fails, its [route boundary or not-found component](#route-boundaries-and-not-found-components) shows in the outlet and the rest of the page works:
+When a read of a slot page fails, its [route boundary or not-found component](#route-boundaries-and-not-found-components) shows in the outlet and the rest of the page works:
 
 @include samples/routing/dash/@team/_error.tsx
 
 - The page keeps its status. The `error` and `page:error` hooks get the error. No cache keeps such an answer, and a prerender of the page fails.
-- A slot page without a boundary shows the error page. A redirect from its `load` redirects.
+- A slot page without a boundary shows the error page. A redirect from its reads redirects.
 - Each slot is matched against the same URL as the main page: `dash/@team/settings.tsx` renders at `/dash/settings`. The route names are `dash@team` and `dash@team-settings`.
-- A slot page's `load` runs beside the main one. `useData()` in the slot reads its own data; `useRoute()` is the main route.
-- A click does not wait for a slot page with a [pending component](#pending-components): the page shows with that component in the outlet, at once and not after `pendingMs`, and the slot's page takes its place when its `load` is done. A slot page without one is waited for.
+- A slot page's reads run beside those of the page. `useData(reads)` in the slot gives its own data; `useRoute()` is the main route.
+- A click does not wait for a slot page with a [pending component](#pending-components): the page shows with that component in the outlet, at once and not after `pendingMs`, and the slot's page takes its place when its reads are done. A slot page without one is waited for.
 - A slot with no page and no `default` renders nothing and logs [HAMUR_W2014](/errors/HAMUR_W2014) in `hamur dev`. After a client navigation it keeps its last page while the page that owns it stays on screen.
 - The name matches `/^@[a-z][a-z0-9-]*$/`. Any other `@` folder, such as `@[user]`, is a path segment.
 
@@ -234,13 +234,13 @@ app/pages/blog/
 
 `parent.tsx` next to a folder `parent/` makes the folder's routes its children. The parent renders `Outlet` where the child goes.
 
-- Without a `parent/index.tsx`, `/parent` renders the parent with an empty `Outlet`, or with the child `parent/[[view]].tsx` or `parent/[[...path]].tsx` in it, its param left out. When that child has `dynamicParams = false` and its `entries` do not list the set without the param, `/parent` answers 404.
+- Without a `parent/index.tsx`, `/parent` renders the parent with an empty `Outlet`, or with the child `parent/[[view]].tsx` or `parent/[[...path]].tsx` in it, its param left out. When that child has `meta.dynamicParams: false` and its `entries` do not list the set without the param, `/parent` answers 404.
 - A parent that renders no `Outlet` hides its children: `/parent/child` shows the parent's own page. The build warns ([HAMUR_W1238](/errors/HAMUR_W1238)) when the parent and the files it imports never mention an `Outlet`. A page that is the folder's own page, not its layout, is `parent/index.tsx`.
-- The `load` files of all matched routes start together. One that awaits `parent()` waits for it first, which can [cost a round trip](/data#a-chain-of-loads-costs-round-trips).
+- The reads of all matched routes start together. A handler that needs what another gives [calls it](/data#when-one-read-needs-another), and a child page shows the parent's data with the parent's `reads`.
 - `meta = { parents: false }` on `admin/print.tsx` still serves `/admin/print`, but without `admin.tsx` and group layouts. A layout it names with `meta.layout` still wraps it, and the error, not-found and pending files cover it.
-- `meta = { parents: "dash" }` on `dash/a/print.tsx` keeps `dash.tsx` and leaves out `dash/a.tsx`: the parents from the outermost down to the route of that name stay, with their `load` files and middleware, and those below it are dropped as `false` drops all. A group layout is named as its route is, such as `"dash-(shell)"`. A name that is none of the page's parents fails the build ([HAMUR_E1487](/errors/HAMUR_E1487)).
+- `meta = { parents: "dash" }` on `dash/a/print.tsx` keeps `dash.tsx` and leaves out `dash/a.tsx`: the parents from the outermost down to the route of that name stay, with their reads and middleware, and those below it are dropped as `false` drops all. A group layout is named as its route is, such as `"dash-(shell)"`. A name that is none of the page's parents fails the build ([HAMUR_E1487](/errors/HAMUR_E1487)).
 
-> **Warning.** The `load` files and middleware of a dropped parent do not run, so with `parents: false` none does. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
+> **Warning.** The reads and middleware of a dropped parent do not run, so with `parents: false` none does. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
 
 ## Root component
 
@@ -264,13 +264,13 @@ Angular:
 
 - It stays mounted on a client navigation, so its state survives a change of layout.
 - A page with `meta.layout: false` still has it; `meta.appRoot: false` leaves it out. The [error page](/errors) renders without it.
-- `useData()` in it is `null`. `useRoute()` is the current page's route.
+- It has no reads of its own, and `useData(reads)` in it throws [HAMUR_E3082](/errors/HAMUR_E3082): `useMatches()` has the data of the pages. `useRoute()` is the current page's route.
 - Its `useHead` is applied first, so a layout or a page wins.
 - Only the app's own `app/` folder has one; a layer cannot provide it.
 
 ## Layouts
 
-Layouts are files directly in `app/layouts/`, named by their file name. Two pages with the same layout keep its state; a change of layout unmounts the old one. An unknown layout name is a build warning and a 500 error page that names it. A layout can have [its own `load`](/data#layout-loads).
+Layouts are files directly in `app/layouts/`, named by their file name. Two pages with the same layout keep its state; a change of layout unmounts the old one. An unknown layout name is a build warning and a 500 error page that names it. A layout can have [its own reads](/data#layouts-and-slots).
 
 @include samples/react/admin-layout.tsx
 
@@ -299,7 +299,7 @@ A page exports `meta` to configure itself. `satisfies PageMeta` (from `hamur/app
 | ------------------------------------ | ------------------------------------------------ | ----------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `layout`                             | `string \| false \| { name; props? }`            | `"default"` when it exists    | run time | the [layout](#layouts)                                                                                                                              |
 | `middleware`                         | a function or an array of them                   | none                          | run time | [route middleware](#route-middleware)                                                                                                               |
-| `ssr`                                | `boolean \| "data-only" \| (ctx) => …`           | `true`                        | run time | `false` renders the page in the browser only; `"data-only"` runs the loads on the server ([Rendering modes](/rendering-modes))                      |
+| `ssr`                                | `boolean \| "data-only" \| (ctx) => …`           | `true`                        | run time | `false` renders the page in the browser only; `"data-only"` runs the reads on the server ([Rendering modes](/rendering-modes))                      |
 | `scripts`                            | `false`                                          | none                          | run time | a page with no import map, entry or payload script of Hamur's; the route rule `scripts: false` does the same for a pattern                          |
 | `searchError`                        | `"error" \| "strip"`                             | `"error"`                     | run time | what an invalid query does ([Search params](#search-params))                                                                                        |
 | `staleTime`, `gcTime`                | `number`                                         | `app.data.*`                  | run time | the [client data cache](/data#the-client-data-cache) of this page                                                                                   |
@@ -366,7 +366,7 @@ export const meta = { key: (route) => String(route.params.id) } satisfies PageMe
 
 `_template.tsx` in a pages folder wraps every page of that folder, below its layout and parent page. It mounts again whenever the path of the page below it changes: `/t/a` to `/t/b` resets it and the page, `/t/a/x` to `/t/a/y` keeps them.
 
-- It renders `Outlet`, has no `load`, `meta` or error file of its own, and reads `useData()` as `null`.
+- It renders `Outlet`, has no `reads`, `meta` or error file of its own.
 - Two in one folder are [HAMUR_E1035](/errors/HAMUR_E1035).
 - An html page is rendered again on every navigation, so it has no state to reset.
 
@@ -417,13 +417,13 @@ A redirect to another origin needs `{ external: true }`, or the visitor gets an 
 4. The `search` schemas.
 5. Middleware for every route: the modules', then those added at run time, then `app/pages/_meta.ts`, the app's before each layer's.
 6. Per page, parent first: its folder configs' middleware, outermost folder first, then its own, each array as written.
-7. The `load` files.
+7. The reads.
 
 Step 5 runs even when a route boundary has taken a failure of step 3 or 4. Step 6 is then left out for the failing route and the routes below it.
 
 ## Search params
 
-A page may export `search`, a Standard Schema (what Zod, Valibot and ArkType make) for its query string. Every reader gets the result with defaults filled in: `ctx.search` in a `load`, `to.search` in middleware and `useRoute().search` in a component.
+A page may export `search`, a Standard Schema (what Zod, Valibot and ArkType make) for its query string. Every reader gets the result with defaults filled in: [`searchParam()`](/data#read-the-query) in the page's reads, `to.search` in middleware and `useRoute().search` in a component.
 
 @include samples/forms/app/pages/products.tsx
 
@@ -433,7 +433,7 @@ A page may export `search`, a Standard Schema (what Zod, Valibot and ArkType mak
 | an invalid query         | 400 `Invalid search params`, with `data.issues` as `{ path, message }`. `meta.searchError: "strip"` drops the top-level keys the issues name and validates again. The innermost page's value wins. A page with `ssr: false` answers its shell, and the browser shows the 400 page |
 | parents                  | they validate first; each schema gets the query, and its output is merged over the earlier ones                                                                                                                                                                                   |
 | types                    | after `hamur typegen` the schema's output is the type of `search` for that route, and its input, with the input of the parents' schemas, the type of `query` in a `{ name, query }` location: `query: { page: 2 }`. A key no schema knows is a type error                         |
-| `useSearch(select?)`     | `{ value, set }`. `set(next, { replace = true })` navigates with that search and runs the guards and the `load` files whose [`searchKeys`](/data#search-keys) changed. `next` may be a function of the old value                                                                  |
+| `useSearch(select?)`     | `{ value, set }`. `set(next, { replace = true })` navigates with that search and runs the guards and the reads whose [`searchParam()`](/data#read-the-query) changed. `next` may be a function of the old value                                                                   |
 | a selected value         | compared by deep equality, so a component updates only when its part changes                                                                                                                                                                                                      |
 | without the hook         | `router.navigate({ query: (prev) => next })`, and `query={(prev) => next}` on a `Link`                                                                                                                                                                                            |
 | defaults                 | a key is left out of the URL when validating without it gives the same value. A query string you write by hand is never changed                                                                                                                                                   |
@@ -468,6 +468,6 @@ A page may export `search`, a Standard Schema (what Zod, Valibot and ArkType mak
 
 `build.serverBundles` splits the server build for serverless hosts. A key is a branch id, a value the route-rule patterns of its pages:
 
-- A branch's pages, `load` files and their boundary, template and folder-config modules go to `.output/server/<id>/index.mjs`, which loads on the first request that needs it. In a branch with a page that the server does not render (`ssr: false`), all but the `load` files are chunks in `.output/server/chunks/`, each loaded when it is needed.
+- A branch's pages and their boundary, template and folder-config modules go to `.output/server/<id>/index.mjs`, which loads on the first request that needs it. In a branch with a page that the server does not render (`ssr: false`), its modules are chunks in `.output/server/chunks/`, each loaded when it is needed.
 - A page no pattern names stays in the main bundle, with the layouts, handlers and middleware.
 - A page in two branches fails the build: `build.serverBundles: /admin/users is in "admin" and "users"`. A branch that names no page is a warning.

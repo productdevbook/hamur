@@ -1,11 +1,7 @@
-import { useData, useMatches, useRouteData } from "../index.ts"
+import { useMatches } from "../index.ts"
 
 export default function MatchesCase() {
   const matches = useMatches()
-  const other = useRouteData("other" as never)
-  const nope = useRouteData("nope" as never)
-  const child = useRouteData("child" as never)
-  const own = useData()
   const titles = () =>
     matches()
       .map((entry) => entry.data?.title)
@@ -18,7 +14,5 @@ export default function MatchesCase() {
           .join("&"),
       )
       .join(";")
-  return (
-    <p>{`${titles()}|${String(other())}|${String(nope())}|${(child() as unknown as { title: string }).title}|${JSON.stringify(own())}|${params()}`}</p>
-  )
+  return <p>{`${titles()}|${params()}`}</p>
 }

@@ -13,6 +13,7 @@ import {
   install,
   makeNavigator,
   page,
+  readPage,
   root,
   testApp,
   uninstall,
@@ -98,11 +99,8 @@ describe("rewrites in the navigator", () => {
     expect(navigator.currentRoute.mask).toBe("/admin")
   })
 
-  test("a load returns rewrite() and the navigator renders the target", async () => {
-    const legacy: LazyRoute = {
-      ...page("legacy", "/legacy", true),
-      sharedLoader: async () => ({ load: () => rewrite("/login") }),
-    }
+  test("a read returns rewrite() and the navigator renders the target", async () => {
+    const legacy = readPage("legacy", "/legacy", () => rewrite("/login"))
     const { shown, navigator } = open([page("index", "/"), page("login", "/login"), legacy])
     await navigator.navigate("/legacy")
     expect(location.href).toBe("http://localhost/legacy")

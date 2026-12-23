@@ -17,7 +17,6 @@ import {
   navigationHook,
   registerSnapshot,
   resolveRelative,
-  routeDataOf,
   routeGuard,
   equalSearch,
 } from "hamur/adapter"
@@ -33,8 +32,6 @@ import type {
   NavigationGuard,
   NavigationHookKind,
   NavigationState,
-  RouteDataName,
-  RouteDataOf,
   RouteFor,
   RouteGuardKind,
   RouteName,
@@ -52,7 +49,6 @@ import {
   HAMUR_ROOT_TREE,
   HAMUR_ROUTE,
   HAMUR_ROUTER,
-  dataOf,
   entryOf,
   levelEntryOf,
   required,
@@ -122,20 +118,12 @@ export function injectMarkdownPage(): Signal<RenderEntry["markdownPage"]> {
   return computed(() => markdownPageOf(tree()))
 }
 
-/** The matched routes, outermost first, each with its params and loader data. */
+/** The matched routes, outermost first, each with its params and the values of its reads. */
 export function injectMatches(): Signal<MatchedRoute[]> {
   assertInInjectionContext(injectMatches)
   const route = required(HAMUR_ROUTE, "injectMatches")
   const payload = required(HAMUR_PAYLOAD, "injectMatches")
-  return computed(() => matchesOf(route(), dataOf(payload), payload().reads as Record<string, unknown> | undefined))
-}
-
-/** The loader data of route `name` while it is in the matched chain, else `undefined`. */
-export function injectRouteData<N extends RouteDataName>(name: N): Signal<RouteDataOf<N>> {
-  assertInInjectionContext(injectRouteData)
-  const route = required(HAMUR_ROUTE, "injectRouteData")
-  const payload = required(HAMUR_PAYLOAD, "injectRouteData")
-  return computed(() => routeDataOf(route(), dataOf(payload), name) as RouteDataOf<N>)
+  return computed(() => matchesOf(route(), payload().reads as Record<string, unknown> | undefined))
 }
 
 /** The validated search params of the route and a setter that replaces the entry, or pushes one with `{ replace: false }`. */

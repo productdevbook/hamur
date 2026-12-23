@@ -10,8 +10,10 @@ import {
   operandEnd,
   peeled,
   returnsOf,
+  statementsOf,
   trimmed,
   usageOf,
+  usesOf,
   wordAt,
   type LoadFile,
   type Span,
@@ -19,7 +21,7 @@ import {
   type Usage,
 } from "./load-file.ts"
 import { answerHeaders } from "./load-headers.ts"
-import { isDoor, pendingOf, resultsOf, unknownIn, type AppFiles } from "./load-kinds.ts"
+import { initialOf, isDoor, pendingOf, resultsOf, unknownIn, type AppFiles } from "./load-kinds.ts"
 import { QUOTE, styleOf, type PageRead, type Shape } from "./load-page.ts"
 
 /** What the body of a load file is. */
@@ -168,7 +170,7 @@ export function kindOf(files: AppFiles, file: LoadFile): LoadKind {
   }
   if (used.some(({ specifier }) => specifier !== "hamur/app")) return "app"
   if (THROWS.test(text)) return "throws"
-  if (/(?<![\w$.])(?:await|Promise|setTimeout)(?![\w$])/.test(text)) return "local"
+  if (/(?<![\w$.])(?:await|Promise|setTimeout|useDraftMode)(?![\w$])/.test(text)) return "local"
   return named(file, "entries") ? "entries" : "constants"
 }
 
@@ -376,10 +378,14 @@ const relativeTo = (from: string, target: string): string => {
   return found.startsWith(".") ? found : `./${found}`
 }
 
+/** What a server file may take from `hamur/server`. */
+const HELPERS = ["defineHandler", "std", "useDraftMode"]
+
 /** The imports of the server file: those of the load file its code uses, from where it stands now. */
-function serverImports(file: LoadFile, place: LoadPlace, body: string, input: boolean): string[] {
+function serverImports(file: LoadFile, place: LoadPlace, body: string): string[] {
   const { quote, semicolon } = styleOf(file.source)
-  const lines = [`import { defineHandler${input ? ", std" : ""} } from ${quote}hamur/server${quote}${semicolon}`]
+  const helpers = HELPERS.filter((name) => new RegExp(`(?<![\\w$.])${name}\\s*[.(]`).test(body))
+  const lines = [`import { ${helpers.join(", ")} } from ${quote}hamur/server${quote}${semicolon}`]
   const line = (
     statement: Pick<ImportStatement, "typeOnly">,
     specifier: string,
@@ -585,7 +591,9 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
       if (direct.lazy) plan.review.push(`${name} is a lazy read: its error no longer sets the status of the page`)
     } else if (to && !place.noRedirect) {
       plan.redirect = `redirect: { to: ${to.to}, status: ${to.status} }`
-      plan.review.push("the redirect is meta.redirect now, which answers before the middleware of the page")
+      plan.review.push(
+        "the redirect is meta.redirect now, which answers before the middleware of the page, and a link to the page loads a document",
+      )
     } else {
       if (place.noHandler) throw new LeftError(place.noHandler, named(file, "load")!.start)
       checkPascal(place, named(file, "load")!.start)
@@ -682,7 +690,15 @@ function checkUsage(usage: Usage, { load }: LoadFile, { params, noParams, noQuer
 }
 
 /** The target of a load that does nothing but redirect. */
-function redirectOf({ masked, source, load }: LoadFile): { to: string; status: string } | undefined {
+function redirectOf({ masked, source, load, imports }: LoadFile): { to: string; status: string } | undefined {
+  if (
+    !imports.some(
+      ({ specifier, bindings }) =>
+        specifier === "hamur/app" &&
+        bindings.some(({ imported, local }) => imported === "redirect" && local === "redirect"),
+    )
+  )
+    return undefined
   let span = peeled(masked, load!.body)
   if (load!.block) span = trimmed(masked, { start: load!.body.start + 1, end: load!.body.end - 1 })
   const text = masked.slice(span.start, span.end)
@@ -693,6 +709,63 @@ function redirectOf({ masked, source, load }: LoadFile): { to: string; status: s
   return /^.\/(?!\/)[^:*]*$/.test(to)
     ? { to: `${QUOTE}${to.slice(1, -1)}${QUOTE}`, status: found[2] ?? "302" }
     : undefined
+}
+
+/** Whether the masked value may go: it calls nothing, writes nothing and reads no member of a value that may be missing. */
+const isInert = (code: string): boolean =>
+  !/[.`]|[\w$)\]>]\s*\(|[\w$)\]}]\s*\[|(?<![=!<>])=(?!=)|\+\+|--|(?<![\w$])(?:new|await|delete|in|instanceof|class|function|yield)(?![\w$])/.test(
+    code
+      .replace(/(?<![\w$.])(?:params|query|search)\s*\.\s*[\w$]+/g, "0")
+      .replace(/(?<![\w$.])(?:String|Number|Boolean)\s*(?=\()/g, ""),
+  )
+
+/** What goes of a declaration nothing reads: all of it, or its name when it holds a call, which may still throw; `undefined` when neither is sure to change nothing. */
+function unusedPart({ masked, source }: LoadFile, statement: Statement): Span | undefined {
+  const value = statement.many ? undefined : initialOf(masked, statement)
+  if (!value) return undefined
+  const { start, end } = trimmed(masked, {
+    start: value.start,
+    end: value.end - (masked[value.end - 1] === ";" ? 1 : 0),
+  })
+  const code = masked.slice(start, end)
+  if (functionOf(masked, statement) || isInert(code)) {
+    const from = statement.start - /[ \t]*$/.exec(source.slice(0, statement.start))![0].length
+    const rest = /^[ \t]*\r?\n/.exec(source.slice(statement.end))
+    return rest && source[from - 1] === "\n" ? { start: from, end: statement.end + rest[0].length } : statement
+  }
+  const awaited = /^await\s+/.exec(code)
+  if (!awaited && !/^(?!(?:async|class|function|new)(?![\w$]))[A-Za-z_$][^]*\)$/.test(code)) return undefined
+  return operandEnd(masked, start + (awaited?.[0].length ?? 0)) === end
+    ? { start: statement.start, end: start }
+    : undefined
+}
+
+/** What runs before the promise, for a handler that reads `uses`, without the declarations neither reads. */
+function preludeOf(file: LoadFile, prelude: Span, uses: Span[]): { text: string; spans: Span[] } {
+  const { masked, source } = file
+  const parts = statementsOf(masked.slice(prelude.start, prelude.end)).flatMap((entry) => {
+    const statement = { ...entry, start: prelude.start + entry.start, end: prelude.start + entry.end }
+    const cut = statement.name === undefined ? undefined : unusedPart(file, statement)
+    return cut ? [{ name: statement.name!, cut }] : []
+  })
+  const gone = new Set<Span>()
+  const spans = (cuts: Span[]): Span[] => {
+    const sorted = [...cuts].sort((a, b) => a.start - b.start)
+    return [prelude.start, ...sorted.map(({ end }) => end)]
+      .map((start, index) => ({ start, end: sorted[index]?.start ?? prelude.end }))
+      .filter(({ start, end }) => end > start)
+  }
+  for (let before = -1; before !== gone.size;) {
+    before = gone.size
+    for (const { name, cut } of parts)
+      if (
+        !gone.has(cut) &&
+        ![...spans([...gone, cut]), ...uses].some(({ start, end }) => usesOf(masked.slice(start, end), name).length)
+      )
+        gone.add(cut)
+  }
+  const kept = spans([...gone])
+  return { text: kept.map(({ start, end }) => source.slice(start, end)).join(""), spans: kept }
 }
 
 const CALL = /\(|(?<![\w$.])await(?![\w$])/
@@ -796,22 +869,29 @@ function splitLoad(
   const before = prelude && masked.slice(prelude.start, prelude.end).trim() ? prelude : undefined
   if (lazy.some(({ prop }) => prop === key))
     throw new LeftError(`its promise ${key} has the name of the read of its other data`, body.start)
-  const start = before ? `{${text.slice(before.start, before.end)}` : "{\n  "
-  if (held.length || before) {
+  const ranBefore = (uses: Span[]) => {
+    const found = before && preludeOf(file, before, uses)
+    return found?.text.trim() ? found : undefined
+  }
+  const own = ranBefore(held)
+  if (held.length || own) {
     const object = `{ ${held.map((entry) => text.slice(entry.start, entry.end)).join(", ")} }`.replace("{  }", "{}")
     make(
       {
         name,
         async: load!.async,
-        body: before ? `${start}return ${object}\n}` : `(${object})`,
-        spans: [...(before ? [before] : []), ...held],
+        body: own ? `{${own.text}return ${object}\n}` : `(${object})`,
+        spans: [...(own?.spans ?? []), ...held],
       },
       false,
       key,
     )
   }
   const guards = held.filter(({ value }) => CALL.test(masked.slice(value.start, value.end)))
+  let runsAgain = guards.length > 0
   for (const { prop, value } of lazy) {
+    const first = ranBefore([...guards.map((guard) => guard.value), value])
+    runsAgain ||= first !== undefined
     const lines = guards
       .map(({ value: guard }) => {
         const code = text.slice(guard.start, guard.end).replace(/^await\s+/, "")
@@ -824,17 +904,17 @@ function splitLoad(
     make(
       {
         name: `${name}${prop[0]!.toUpperCase()}${prop.slice(1)}`,
-        async: guards.length > 0 || (before !== undefined && awaitsOf(masked, before).length > 0),
-        body: before || guards.length ? `${start}${lines}return ${given}\n}` : given,
-        spans: [...(before ? [before] : []), ...guards, value],
+        async: guards.length > 0 || (first?.spans ?? []).some((span) => awaitsOf(masked, span).length > 0),
+        body: first || guards.length ? `{${first?.text ?? "\n  "}${lines}return ${given}\n}` : given,
+        spans: [...(first?.spans ?? []), ...guards, value],
       },
       true,
       prop,
     )
   }
-  plan.shape = held.length || before ? { kind: "split", key, lazy: lazy.map(({ prop }) => prop) } : { kind: "same" }
+  plan.shape = held.length || own ? { kind: "split", key, lazy: lazy.map(({ prop }) => prop) } : { kind: "same" }
   plan.review.push(
-    `${lazy.map(({ prop }) => prop).join(" and ")} is a lazy read${before || guards.length ? ", and what ran before the promise runs in its handler too" : ""}`,
+    `${lazy.map(({ prop }) => prop).join(" and ")} is a lazy read${runsAgain ? ", and what ran before the promise runs in its handler too" : ""}`,
   )
 }
 
@@ -872,7 +952,7 @@ function serverText(
   const written = handlers.map((entry) => handlerText(entry, params).replaceAll(QUOTE, quote) + semicolon)
   const body = [...own, ...written].join("\n\n")
   const masked = mask(body, { jsx: false })
-  for (const name of ["defineHandler", "std"])
+  for (const name of HELPERS)
     if (
       statements.some((entry) => entry.name === name) ||
       file.imports.some(({ bindings }) => bindings.some(({ local }) => local === name))
@@ -885,7 +965,7 @@ function serverText(
       file.imports.some(({ bindings }) => bindings.some(({ local }) => local === name && has(masked, name))),
   )
   if (clash) throw new LeftError(`${clash}, the name of its handler, is taken in the file; rename it`)
-  const imports = serverImports(file, place, masked, /(?<![\w$.])std\./.test(masked))
+  const imports = serverImports(file, place, masked)
   const result = `${imports.join("\n")}\n\n${body}\n`
   parseImports(result, mask(result, { jsx: false }))
   return { text: result, names }

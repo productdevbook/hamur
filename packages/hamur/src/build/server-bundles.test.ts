@@ -13,6 +13,8 @@ let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
 
 const page = (name: string) => `export default () => ${JSON.stringify(name)};\n`
+const reading = (value: string) =>
+  `import { read } from "hamur/app";\nconst loadFrom = () => ${JSON.stringify(value)};\nexport const reads = { from: read(loadFrom) };\n`
 const config = (serverBundles: Record<string, string[]>) =>
   `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { serverBundles: ${JSON.stringify(serverBundles)} } }));`
 
@@ -52,14 +54,12 @@ test("a branch that names no page warns and is not built", async () => {
   expect(await mjsFiles(join(app.root, ".output/server"))).not.toContain("blog/index.mjs")
 }, 60_000)
 
-test("a branch's pages and load files are only in its bundle, and the main entry still answers them", async () => {
+test("a branch's pages and the functions they read are only in its bundle, and the main entry still answers them", async () => {
   app = await createApp(
     {
       "app/pages/index.ts": page("home"),
-      "app/pages/about.ts": page("about"),
-      "app/pages/about.load.ts": `export const load = () => ({ from: "MAIN_LOAD_530" });\n`,
-      "app/pages/admin/[id].ts": `export default ({ id }) => "ADMIN_PAGE_530 " + id;\n`,
-      "app/pages/admin/[id].load.ts": `export const load = () => ({ from: "ADMIN_LOAD_530" });\n`,
+      "app/pages/about.ts": `${reading("MAIN_DATA_530")}${page("about")}`,
+      "app/pages/admin/[id].ts": `${reading("ADMIN_DATA_530")}export default ({ id }) => "ADMIN_PAGE_530 " + id;\n`,
       "/api/ping": `export default () => new Response("API_ROUTE_530");`,
     },
     config({ admin: ["/admin/**"] }),
@@ -75,9 +75,9 @@ test("a branch's pages and load files are only in its bundle, and the main entry
       if ((await readFile(join(server, file), "utf8")).includes(marker)) found.push(posix(file))
     return found
   }
-  expect(await holding("ADMIN_LOAD_530")).toEqual(["admin/index.mjs"])
+  expect(await holding("ADMIN_DATA_530")).toEqual(["admin/index.mjs"])
   expect(await holding("ADMIN_PAGE_530")).toEqual(["admin/index.mjs"])
-  expect(await holding("MAIN_LOAD_530")).not.toContain("admin/index.mjs")
+  expect(await holding("MAIN_DATA_530")).not.toContain("admin/index.mjs")
   expect(await holding("API_ROUTE_530")).not.toContain("admin/index.mjs")
 
   const handler = (await import(join(server, "index.mjs"))).default
@@ -87,21 +87,21 @@ test("a branch's pages and load files are only in its bundle, and the main entry
   expect(admin.status).toBe(200)
   const html = await admin.text()
   expect(html).toContain("ADMIN_PAGE_530 7")
-  expect(html).toContain("ADMIN_LOAD_530")
+  expect(html).toContain("ADMIN_DATA_530")
   const about = await get("/about")
   expect(about.status).toBe(200)
-  expect(await about.text()).toContain("MAIN_LOAD_530")
+  expect(await about.text()).toContain("MAIN_DATA_530")
   expect(await (await get("/api/ping")).text()).toBe("API_ROUTE_530")
 }, 60_000)
 
-test("a shell with a load file and the other pages of its branch run no module of a page that reads window at import", async () => {
+test("a shell with reads and the other pages of its branch run no module of a page that reads window at import", async () => {
   app = await createApp(
     {
       "app/pages/index.ts": page("home"),
-      "app/pages/admin/editor.ts": `export const meta = { ssr: false, head: { title: "Editor" } };\nconst width = window.innerWidth;\nexport default () => "EDITOR " + width;\n`,
-      "app/pages/admin/editor.load.ts": `export const headers = () => ({ "x-editor": "1" });\nexport const load = () => ({ from: "EDITOR_LOAD" });\n`,
-      "app/pages/admin/users.ts": page("USERS"),
-      "app/pages/admin/users.load.ts": `export const load = () => ({ from: "USERS_LOAD" });\n`,
+      "app/pages/admin/editor.ts": `import { read } from "hamur/app";\nimport { getEditor } from "#server";\nexport const meta = { ssr: false, head: { title: "Editor" } };\nexport const reads = { editor: read(getEditor) };\nconst width = window.innerWidth;\nexport default () => "EDITOR " + width;\n`,
+      "app/pages/admin/users.ts": `import { read } from "hamur/app";\nimport { getUsers } from "#server";\nexport const reads = { users: read(getUsers) };\n${page("USERS")}`,
+      "server/index.ts": `export { getEditor, getUsers } from "./admin.ts";\n`,
+      "server/admin.ts": `import { defineHandler } from "hamur/server";\nexport const getEditor = defineHandler({ method: "GET", handler: () => "EDITOR_DATA" });\nexport const getUsers = defineHandler({ method: "GET", handler: () => "USERS_DATA" });\n`,
     },
     config({ admin: ["/admin/**"] }),
   )
@@ -116,5 +116,5 @@ test("a shell with a load file and the other pages of its branch run no module o
   expect(users.status).toBe(200)
   const html = await users.text()
   expect(html).toContain("USERS")
-  expect(html).toContain("USERS_LOAD")
+  expect(html).toContain("USERS_DATA")
 }, 60_000)

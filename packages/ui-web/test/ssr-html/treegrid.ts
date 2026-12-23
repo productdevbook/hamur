@@ -33,6 +33,8 @@ const CHILDREN: Record<string, string[]> = { src: ['index.ts'] }
 /** The ids the elements generate when they upgrade, which a server template has none of. */
 const withoutId = (html: string) => html.replace(/ id="[^"]*"/g, '')
 
+const getItemChildren = (item: string) => CHILDREN[item]
+
 const options = ({
   caption: _caption,
   empty,
@@ -44,7 +46,7 @@ const options = ({
 }: Props) => ({
   ...props,
   items: empty ? [] : ['src', 'README.md'],
-  getItemChildren: (item: string) => CHILDREN[item],
+  getItemChildren,
   columnCount: columns ? 2 : undefined,
   defaultExpanded: expanded ? ['src'] : undefined,
   defaultValue: selection === undefined ? undefined : props.multiple ? [selection] : selection,
@@ -71,6 +73,7 @@ function treegrid(): WebBuilder {
     native: NATIVE.map(
       (slot) => `treegrid-${slot.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
     ),
+    rootOptions: options,
     properties: (props) => ({ [names('root')]: authoredOf(target, options(props)).properties }),
     markup(props) {
       const { caption, checkboxes, columns } = props

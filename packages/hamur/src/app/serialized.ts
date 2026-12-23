@@ -132,29 +132,6 @@ type SerializedData<T, P extends string, D extends number> = T extends Primitive
  */
 export type Serialized<T> = SerializedValue<T, "data", Fresh>
 
-type HasDeferred<T> = true extends {
-  [K in keyof T]-?: [Extract<T[K], Promise<any>>] extends [never] ? false : true
-}[keyof T]
-  ? true
-  : false
-type LoadMember<T, P extends string> =
-  T extends Promise<infer V> ? Promise<SerializedValue<V, P, Depths[Fresh]>> : SerializedValue<T, P, Depths[Fresh]>
-
-/** `Serialized` of a `load` result, whose top-level `Promise<V>` members are deferred values that arrive as `Promise<Serialized<V>>`; a `blocking = false` load's whole result is one. */
-export type SerializedLoad<T> = T extends unknown
-  ? T extends Promise<infer V>
-    ? Promise<Serialized<V>>
-    : T extends readonly unknown[] | Function
-      ? Serialized<T>
-      : unknown extends T
-        ? T
-        : HasDeferred<T> extends true
-          ? {
-              [K in keyof T as K extends symbol ? never : K]: LoadMember<T[K], At<"data", Depths[Fresh], `.${Key<K>}`>>
-            }
-          : Serialized<T>
-  : never
-
 type JsonRefusal<
   P extends string,
   What extends string,
