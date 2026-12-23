@@ -1,10 +1,6 @@
 import { error } from '@hamur/ui-utils/error'
-import {
-  createCollatorItemFilter,
-  createItemCollection,
-  createSingleSelectionCollatorFilter,
-} from '@hamur/ui-core'
-import { getFilter } from '@hamur/ui-dom'
+import { createItemCollection } from '@hamur/ui-core'
+import { liveComboboxFilter } from '@hamur/ui-dom/combobox-filter'
 import type { Filter, GetFilterParameters } from '@hamur/ui-dom'
 import { isDevelopment } from '../internals/dev'
 import { useComboboxDerivedItemsContext } from './comboboxParts.svelte'
@@ -23,22 +19,7 @@ export function useComboboxFilter(
   options: UseComboboxFilterOptions | (() => UseComboboxFilterOptions) = {},
 ): Filter {
   const read = () => (typeof options === 'function' ? options() : options) ?? {}
-  const collator = () => {
-    const { multiple: _multiple, value: _value, ...collatorOptions } = read()
-    return getFilter(collatorOptions)
-  }
-  return {
-    contains(item: any, query: string, itemToString?: (item: any) => string) {
-      const { multiple = false, value } = read()
-      const coreFilter = collator()
-      if (multiple) {
-        return createCollatorItemFilter(coreFilter, itemToString)(item, query)
-      }
-      return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query)
-    },
-    startsWith: (...args: Parameters<Filter['startsWith']>) => collator().startsWith(...args),
-    endsWith: (...args: Parameters<Filter['endsWith']>) => collator().endsWith(...args),
-  } as Filter
+  return liveComboboxFilter(read)
 }
 
 /**

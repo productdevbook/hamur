@@ -2,12 +2,8 @@ import { unref } from 'vue'
 import type { PropType as VuePropType } from 'vue'
 import type { Ref } from 'vue'
 import { error } from '@hamur/ui-utils/error'
-import {
-  createCollatorItemFilter,
-  createItemCollection,
-  createSingleSelectionCollatorFilter,
-} from '@hamur/ui-core'
-import { getFilter } from '@hamur/ui-dom'
+import { createItemCollection } from '@hamur/ui-core'
+import { liveComboboxFilter } from '@hamur/ui-dom/combobox-filter'
 import type { Filter, GetFilterParameters } from '@hamur/ui-dom'
 import { comboboxPrimitive, comboboxTags } from '@hamur/ui-dom/combobox-primitive'
 import { listSeparator } from '../valuePopup'
@@ -141,22 +137,7 @@ export function useComboboxFilter(options: MaybeGetter<UseComboboxFilterOptions>
     const resolved = typeof options === 'function' ? options() : unref(options)
     return resolved ?? {}
   }
-  const collator = () => {
-    const { multiple: _multiple, value: _value, ...collatorOptions } = read()
-    return getFilter(collatorOptions)
-  }
-  return {
-    contains(item: any, query: string, itemToString?: (item: any) => string) {
-      const { multiple = false, value } = read()
-      const coreFilter = collator()
-      if (multiple) {
-        return createCollatorItemFilter(coreFilter, itemToString)(item, query)
-      }
-      return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query)
-    },
-    startsWith: (...args: Parameters<Filter['startsWith']>) => collator().startsWith(...args),
-    endsWith: (...args: Parameters<Filter['endsWith']>) => collator().endsWith(...args),
-  } as Filter
+  return liveComboboxFilter(read)
 }
 
 /**
