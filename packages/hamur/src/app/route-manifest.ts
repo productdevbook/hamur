@@ -7,7 +7,7 @@ import type { HeadInput } from "./head.ts"
 import type { NamedRoute } from "./location.ts"
 import { routePathList } from "./route-paths.ts"
 import type { LazyRoute, LazySlot } from "./routes.ts"
-import { appGlobal } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, pagePart } from "../shared/app-id.ts"
 import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 
 /** One record of a route manifest file, what `#hamur/routes` holds on the client target with each component as its chunk specifier. */
@@ -59,10 +59,11 @@ export function routeManifestURL(baseURL: string, buildAssetsDir: string, buildI
 /** A chunk of the route manifest: through `__<appId>_import`, which resolves a chunk the import map does not name through the chunk graph. */
 function chunk<T>(specifier: string): () => Promise<T> {
   return () => {
-    const load = (globalThis as unknown as Record<string, ((specifier: string) => Promise<unknown>) | undefined>)[
-      appGlobal("_import")
-    ]
-    return (load ? load(specifier) : import(specifier)) as Promise<T>
+    const load = (
+      globalThis as unknown as Record<string, ((specifier: string, from: string) => Promise<unknown>) | undefined>
+    )[appGlobal("_import")]
+    const from = pagePart(specifier.slice(chunkPrefix().length))
+    return (load ? load(specifier, from) : import(specifier)) as Promise<T>
   }
 }
 

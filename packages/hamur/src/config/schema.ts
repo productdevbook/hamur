@@ -47,9 +47,11 @@ import {
   list,
   originOf,
   quoted,
+  redirectKeyProblems,
   show,
   showJson,
   switchObject,
+  unknownKeys,
   valueAt,
 } from "./checks.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
@@ -2683,9 +2685,7 @@ function functionRuleProblems(path: string, value: unknown, problems: string[]):
     return void problems.push(
       `${path} must be { maxDuration?: number | "max", memory?: number, regions?: string[], runtime?: "edge" } with at least one key (got ${show(value)})`,
     )
-  for (const name of Object.keys(value))
-    if (!FUNCTION_KEYS.includes(name))
-      problems.push(`${path} has no key ${JSON.stringify(name)}; use maxDuration, memory, regions or runtime`)
+  unknownKeys(path, value, FUNCTION_KEYS, problems)
   const { maxDuration, memory, regions, runtime } = value
   if (runtime !== undefined && runtime !== "edge")
     problems.push(`${path}.runtime must be "edge" (got ${show(runtime)})`)
@@ -2713,8 +2713,7 @@ export const ROUTE_RULE_KEYS = {
   /** A string or `{ to, status? }`; `:name` and `**` in the target are filled from the matched path. */
   redirect: /* @__PURE__ */ ruleKey<string | { to: string; status?: number }>((value, path, problems, scope) => {
     targetProblems("redirect", value, path, scope, problems)
-    if (isObject(value) && Object.hasOwn(value, "permanent"))
-      return void problems.push(`${path} has no key "permanent"; write status: 308`)
+    if (isObject(value)) redirectKeyProblems(path, value, ["to", "status"], problems)
     const valid =
       typeof value === "string" ||
       (isObject(value) &&

@@ -32,10 +32,13 @@ export function checkClientBundle(socket: WebSocket): void {
   // Not in the client entry: Bun disposes a module that accepts itself twice, which throws when it has an `on` handler.
   const hot = followHotUpdates()
   if (import.meta.hot) import.meta.hot.on("bun:beforeUpdate", () => void (edited ||= !hot.idle()))
-  socket.addEventListener(
-    "open",
-    () => socket.send(JSON.stringify({ type: "bundle", script: new URL(script).pathname })),
-    { once: true },
-  )
+  const check = () => socket.send(JSON.stringify({ type: "bundle", script: new URL(script).pathname }))
+  socket.addEventListener("open", check, { once: true })
+  // The reload socket can open and finish its check before Bun subscribes this document.
+  // A save between the two reaches only the server. Once a real hot update arrives the
+  // document's original script URL no longer describes the code it runs.
+  socket.addEventListener("message", ({ data }) => {
+    if (!edited && data === '{"type":"status","state":"ok"}') check()
+  })
   reloadWhenStale(socket, editedSinceLoad)
 }

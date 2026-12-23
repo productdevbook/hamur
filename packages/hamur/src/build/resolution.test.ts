@@ -207,3 +207,81 @@ test("build.optimizeImports parses fewer inputs of a 2000-export barrel", async 
   expect(optimized.result.client).toContain("ICON_7_MARKER")
   expect(optimized.result.client).not.toContain("ICON_8_MARKER")
 }, 180_000)
+
+/** What a cold import of the page loads, including shared chunks but excluding later import()s. */
+function pageInputs(build: Bun.BuildOutput, page: string): string {
+  const chunks = build.metafile!.outputs
+  const root = Object.keys(chunks).find((key) => chunks[key]!.entryPoint?.endsWith(`/app/pages/${page}.ts`))
+  expect(root).toBeDefined()
+  const queue = new Set([root!])
+  const inputs = new Set<string>()
+  for (const key of queue) {
+    const chunk = chunks[key]!
+    for (const file of Object.keys(chunk.inputs)) inputs.add(file)
+    for (const edge of chunk.imports) if (edge.kind === "import-statement" && chunks[edge.path]) queue.add(edge.path)
+  }
+  return [...inputs].join("\n")
+}
+
+test("the client and server split pure re-exports in a named app and package by lazy page", async () => {
+  const { outputs } = await built(
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", sideEffects: false }),
+      "app/lib/index.ts": `export { default as first } from "./one"; export * from "./two"; export type { T } from "./types";`,
+      "app/lib/one.ts": `export default () => "one";`,
+      "app/lib/two.ts": `export const second = () => "two";`,
+      "app/lib/types.ts": `export type T = string;`,
+      "node_modules/parts/package.json": JSON.stringify({
+        name: "parts",
+        type: "module",
+        main: "index.js",
+        sideEffects: ["./init.js"],
+      }),
+      "node_modules/parts/index.js": `export { a as default } from "./a.js"; export { b } from "./b.js"; export { init } from "./init.js";`,
+      "node_modules/parts/a.js": `export const a = () => "a";`,
+      "node_modules/parts/init.js": `globalThis.__init = 1; export const init = 1;`,
+      "node_modules/parts/b.js": `export const b = () => "b";`,
+      "app/pages/one.ts": `import { first } from "../lib"; import a from "parts"; export default () => first() + a();`,
+      "app/pages/two.ts": `import { second } from "../lib"; import { b } from "parts"; export default () => second() + b();`,
+    },
+    "{}",
+  )
+  for (const output of [outputs.client, outputs.server]) {
+    const one = pageInputs(output, "one")
+    const two = pageInputs(output, "two")
+    for (const file of ["app/lib/one.ts", "parts/a.js"]) {
+      expect(one).toContain(file)
+      expect(two).not.toContain(file)
+    }
+    for (const file of ["app/lib/two.ts", "parts/b.js"]) {
+      expect(two).toContain(file)
+      expect(one).not.toContain(file)
+    }
+    for (const files of [one, two]) {
+      expect(files).toContain("parts/init.js")
+      expect(files).not.toContain("app/lib/types.ts")
+    }
+  }
+})
+
+test("a namespace stays whole and an app's sideEffects does not skip a nested package's initialization", async () => {
+  const { outputs } = await built(
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", sideEffects: false }),
+      "app/lib/index.ts": `export * from "./one"; export * from "./two";`,
+      "app/lib/one.ts": `export const first = 1;`,
+      "app/lib/two.ts": `export const second = 2;`,
+      "app/local/package.json": JSON.stringify({ name: "local", type: "module" }),
+      "app/local/index.ts": `export * from "./cycle"; export * from "./effect"; globalThis.local = 1;`,
+      "app/local/cycle.ts": `export * from "./index"; export const local = 1;`,
+      "app/local/effect.ts": `globalThis.init = 1;`,
+      "app/pages/one.ts": `import * as values from "../lib"; import { local } from "../local"; export default () => JSON.stringify(values) + local;`,
+    },
+    "{}",
+  )
+  for (const output of [outputs.client, outputs.server]) {
+    const inputs = pageInputs(output, "one")
+    for (const file of ["lib/one.ts", "lib/two.ts", "local/index.ts", "local/cycle.ts", "local/effect.ts"])
+      expect(inputs).toContain(file)
+  }
+})

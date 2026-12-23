@@ -47,8 +47,8 @@ const HEADERS = `${SECURITY_BLOCK}/_hamur/*
 
 const REDIRECTS = `/old/special /special 301
 /go/:p1 /elsewhere 307
+/old /new 307
 /old/* /new/:splat 307
-/old /new/ 307
 `
 
 /** A server route whose body ends 30 ms after its first chunk, a storage read, and a server plugin with a memory span exporter. */
@@ -461,7 +461,7 @@ describe("one entry per path in _redirects and _headers", () => {
     const netlify = await built("netlify", rules)
     try {
       expect(await Bun.file(join(netlify.root, "dist/_redirects")).text()).toBe(
-        "/go /about 307\n/legacy /about 200\n/old/* /new/:splat 200\n/old /new/ 200\n",
+        "/go /about 307\n/legacy /about 200\n/old /new 200\n/old/* /new/:splat 200\n",
       )
     } finally {
       await netlify.cleanup()
@@ -469,7 +469,7 @@ describe("one entry per path in _redirects and _headers", () => {
     const files = await built("static", rules)
     try {
       expect(await Bun.file(join(files.root, ".output/public/_redirects")).text()).toBe(
-        "/legacy /about 200\n/go /about 307\n/old/* /new/:splat 200\n/old /new/ 200\n",
+        "/legacy /about 200\n/go /about 307\n/old /new 200\n/old/* /new/:splat 200\n",
       )
       const legacy = await Bun.file(join(files.root, ".output/public/legacy/index.html")).text()
       expect(legacy).toContain("<h1>about</h1>")
@@ -515,10 +515,10 @@ describe("rewrite and proxy lines in _redirects", () => {
         [
           "/old /about 307",
           "/p/:id /posts/:id 200",
-          "/docs/* /:splat 200",
           "/docs / 200",
-          "/up/* https://up.example.com/v1/:splat 200",
+          "/docs/* /:splat 200",
           "/up https://up.example.com/v1/ 200",
+          "/up/* https://up.example.com/v1/:splat 200",
           "",
         ].join("\n"),
       )
@@ -531,7 +531,7 @@ describe("rewrite and proxy lines in _redirects", () => {
     const app = await built("cloudflare", rules)
     try {
       expect(await Bun.file(join(app.root, ".output/public/_redirects")).text()).toBe(
-        ["/old /about 307", "/p/:id /posts/:id 200", "/docs/* /:splat 200", "/docs / 200", ""].join("\n"),
+        ["/old /about 307", "/p/:id /posts/:id 200", "/docs / 200", "/docs/* /:splat 200", ""].join("\n"),
       )
     } finally {
       await app.cleanup()

@@ -14,17 +14,18 @@ import { appWranglerConfig, selectEnvironment } from "./wrangler-config.ts"
 import { copyPublicBelowBase, projectName } from "./output.ts"
 import { vercelEntries, vercelRoutes } from "./vercel-output.ts"
 import { cdnRules } from "./cdn-rules.ts"
+import type { PresetContext } from "./types.ts"
 import { finalizeStatic, warnStatic } from "./static.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 /** `.vercel/output/` with `config.json` (`version: 3`, the header and redirect routes, then the rewrite and proxy routes a Vercel route carries) and `static/`, no function. */
-export async function finalizeVercelStatic(hamur: HamurContext): Promise<void> {
+export async function finalizeVercelStatic(hamur: PresetContext): Promise<void> {
   const out = join(hamur.options.rootDir, ".vercel/output")
   await rm(out, { recursive: true, force: true })
   await copyPublicBelowBase(hamur, join(out, "static"))
   await Bun.write(
     join(out, "config.json"),
-    `${JSON.stringify({ version: 3, routes: vercelRoutes(hamur, new Map(), true) }, null, 2)}\n`,
+    `${JSON.stringify({ version: 3, routes: vercelRoutes(hamur, new Map(), true, hamur.prerendered) }, null, 2)}\n`,
   )
   const proxied = cdnRules(hamur, "vercel", vercelEntries).flatMap(({ key, kind }) =>
     kind === "proxy" ? [key.key] : [],

@@ -347,7 +347,9 @@ describe("route rule redirects at build time", () => {
       }
     ).routes
     expect(routes.flatMap((route) => route.headers?.location ?? []).sort()).toEqual([
+      "/docs.example.com",
       "/docs.example.com/$1",
+      "https://new.example",
       "https://new.example/$1",
     ])
     const netlify = await buildWith("netlify", rules)

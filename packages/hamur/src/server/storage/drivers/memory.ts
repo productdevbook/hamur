@@ -1,5 +1,6 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2173 } from "../../../shared/diagnostics/texts/server.ts"
+import { MemoryCacheIndex } from "../../cache-generation.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 
@@ -44,12 +45,14 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
   if (maxBytes !== undefined && (!Number.isInteger(maxBytes) || maxBytes < 1))
     throw new DiagnosticError(HAMUR_E2173, { driver: "memory", option: "maxBytes", kind: "a positive integer" })
   const entries = new Map<string, Entry>()
+  const caches = new MemoryCacheIndex()
   let bytes = 0
   const drop = (key: string) => {
     const entry = entries.get(key)
     if (!entry) return
     bytes -= entry.value.byteLength
     entries.delete(key)
+    caches.drop(key)
   }
   let swept = Date.now()
   const live = (key: string): Entry | undefined => {
@@ -69,8 +72,10 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
   }
   const store = (key: string, value: Uint8Array, expires: number | undefined) => {
     sweep()
+    if (maxBytes !== undefined && value.byteLength > maxBytes) return drop(key)
+    // Retain before dropping the old copy so a rewrite keeps its expiration generation.
+    caches.add(key)
     drop(key)
-    if (maxBytes !== undefined && value.byteLength > maxBytes) return
     entries.set(key, { value, expires, mtime: Date.now() })
     bytes += value.byteLength
     for (const oldest of entries.keys()) {
