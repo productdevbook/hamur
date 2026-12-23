@@ -6,7 +6,10 @@ function textFor(button: HTMLElement): { text: string; from?: Element } {
   if ("copyLink" in button.dataset)
     return { text: `${location.origin}${location.pathname}${document.querySelector("[data-here]")?.textContent ?? ""}` }
   const box = button.closest("figure, .cmd, .term")
-  const from = box?.querySelector("[role=tabpanel]:not([hidden]) pre") ?? box?.querySelector("pre, code, .ln")
+  const from =
+    box?.querySelector("[role=tabpanel]:not([hidden]) pre") ??
+    box?.querySelector("pre") ??
+    box?.querySelector("code, .ln")
   return { text: from?.textContent ?? "", ...(from ? { from } : {}) }
 }
 

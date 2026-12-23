@@ -1,5 +1,5 @@
 /** The heading whose section is at the top: the last one that has passed this line. */
-const TOP = 130
+const TOP = 134
 /** A step of Getting started has begun when its heading is in the upper half of the screen. */
 const BEGUN = 0.55
 
