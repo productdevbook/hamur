@@ -40,6 +40,8 @@ export interface Usage {
   trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
   /** Sends the rows that are due, for as long as `goesOn`; `heard` is called for each answer of Polar. */
   sendDue(run: { goesOn(): boolean; heard(): void }): Promise<void>
+  /** Whether usage is due to be sent. */
+  isDue(): Promise<boolean>
   /** Sends what is due once the answer is sent, unless a call before does; a failure is logged. */
   sendSoon(): Promise<void>
   /** Whether Polar still has to be sent usage of the customer. */
@@ -244,6 +246,13 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       const row = await database().first<{
         id: string
       }>`select id from polar_usage where server = ${server} and customer_id = ${customer} and due_at is not null limit 1`
+      return row !== undefined
+    },
+
+    async isDue() {
+      const row = await database().first<{
+        id: string
+      }>`select id from polar_usage where server = ${server} and due_at <= ${at()} limit 1`
       return row !== undefined
     },
 

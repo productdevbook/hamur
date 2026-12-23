@@ -154,8 +154,9 @@ export const runSync = defineHandler({
   route: "/sync",
   method: "POST",
   raw: true,
-  handler: async () => {
-    await runTask("polar:sync")
+  handler: async (_, { event }) => {
+    const text = await event.request.text()
+    await runTask("polar:sync", text ? JSON.parse(text) : undefined)
     return { done: true }
   },
 })
@@ -252,6 +253,17 @@ test("polar:sync finds a payment no webhook told of", async () => {
     "polar.order.paid",
     "polar.access.granted",
   ])
+})
+
+test("polar:sync with all finds a customer the app has never heard of, and tells nobody", async () => {
+  await fakePolar.holdWebhooks()
+  await fakePolar.pay("u11", "pro-monthly")
+  await fakePolar.releaseWebhooks({ drop: true })
+  expect((await askAs("u11", "/pro")).status).toBe(403)
+  const sync = (payload: unknown) => ask("/sync", { method: "POST", body: JSON.stringify(payload) })
+  expect((await sync({ all: "yes" })).status).toBe(500)
+  expect((await sync({ all: true })).status).toBe(200)
+  expect((await askAs("u11", "/pro")).status).toBe(200)
 })
 
 test("held, repeated and reversed webhooks end in the same access", async () => {
@@ -451,6 +463,22 @@ import { fakePolar } from "@hamur/polar/test"
 import { expect, test } from "bun:test"
 
 setup({ rootDir: import.meta.dir + "/..", dev: true })
+
+test("the devtools reach the fake past the app's own guard, and take JSON alone", async () => {
+  await fakePolar.reset()
+  await fakePolar.pay("u1", "pro-monthly")
+  const api = "/_hamur/devtools/api/polar/"
+  const read = async () => (await fetch(api + "overview")).json()
+  const { customers } = await read()
+  expect(customers).toMatchObject([{ id: "u1", access: ["pro"] }])
+  const body = JSON.stringify({ action: "failPayment", id: customers[0].subscriptions[0].id })
+  expect((await fetch(api + "act", { method: "POST", body })).status).toBe(415)
+  const done = await fetch(api + "act", { method: "POST", body, headers: { "content-type": "application/json" } })
+  expect(done.status).toBe(200)
+  const after = await read()
+  expect(after.customers).toMatchObject([{ id: "u1", access: [] }])
+  expect(after.webhooks[0]).toMatchObject({ type: "customer.state_changed", status: 202, did: "stored" })
+})
 
 test("a purchase in hamur dev comes back to the server that was asked, not to site.url", async () => {
   await fakePolar.reset()

@@ -42,6 +42,14 @@ export const listValues = (values: string[]) =>
     values,
   }))
 
+/** The rows of a `values …`, at least one. */
+export const listedRows = (rows: string[][]) =>
+  createSqlFragment((dialect, index) => {
+    let at = index
+    const text = rows.map((row) => `(${row.map(() => (dialect === "postgres" ? `$${at++}` : "?")).join(", ")})`)
+    return { text: text.join(", "), values: rows.flat() }
+  })
+
 /** The statement that writes an event that is due at `due`, unless its row is there; with `state` only where that state of the customer was stored. */
 export const insertEvent = (
   server: PolarServer,

@@ -18,6 +18,7 @@
   },
   "hamur": {
     "stability": {
+      "./cli": "internal",
       "./devtools": "internal",
       "./diagnostics": "internal"
     }

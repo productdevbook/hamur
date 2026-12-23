@@ -27,7 +27,12 @@ export interface PolarRequestOptions {
 
 /** Which Polar to call: the variable that holds its token, or the function that answers in its place. */
 export type PolarAccess =
-  | { server: "production" | "sandbox"; accessToken: EnvRef | undefined }
+  | {
+      server: "production" | "sandbox"
+      accessToken: EnvRef | undefined
+      /** The values of `app/env.ts` in a process that is no server, such as a command. */
+      env?: Readonly<Record<string, unknown>>
+    }
   | {
       server: "fake"
       /** `undefined` for a request the fake has no answer to. */
@@ -128,14 +133,14 @@ function urlOf(host: string, path: string, query: PolarRequestOptions["query"] =
 }
 
 /** The access token, checked here because the error of `Headers` repeats a value it refuses. */
-export function tokenOf(ref: EnvRef | undefined): string {
+export function tokenOf(ref: EnvRef | undefined, env?: Readonly<Record<string, unknown>>): string {
   if (!ref)
     throw new DiagnosticError(HAMUR_E7201, {
       subject: "polar.accessToken",
       expected: 'env("NAME")',
       shown: "undefined",
     })
-  const value = secretValue("accessToken", ref)
+  const value = secretValue("accessToken", ref, env)
   const token = typeof value === "string" ? value.trim() : ""
   if (!/^[\x21-\x7e]+$/.test(token))
     throw new DiagnosticError(HAMUR_E7201, {
@@ -275,14 +280,14 @@ export async function callPolar(
     const wait = retryAfter(response)
     return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
   }
-  const { server, accessToken } = access
+  const { server, accessToken, env } = access
   const url = urlOf(HOSTS[server], path, query)
   const init: RequestInit = {
     method,
     redirect: "manual",
     headers: {
       accept: "application/json",
-      authorization: `Bearer ${tokenOf(accessToken)}`,
+      authorization: `Bearer ${tokenOf(accessToken, env)}`,
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },

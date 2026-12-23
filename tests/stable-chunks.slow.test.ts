@@ -28,11 +28,13 @@ async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
   const islandKeys = islandChunkEntries(hamur).map(({ key }) => key)
   const dir = join(root, ".output/public/_hamur")
   const files = new Map<string, string>()
-  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue
-    const path = join(entry.parentPath, entry.name)
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true })
+  // A recursive readdir lists a subfolder's files at a place that varies from call to call.
+  for (const path of entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort())
     files.set(relative(dir, path).replaceAll("\\", "/"), await readFile(path, "utf8"))
-  }
   return {
     files,
     manifest: JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest,

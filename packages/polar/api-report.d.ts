@@ -221,6 +221,3 @@ declare module "@hamur/polar/test" {
   type ProductName = NameOf<"product">
   export const fakePolar: FakePolar
 }
-
-// @hamur/polar/cli
-declare module "@hamur/polar/cli" {}
