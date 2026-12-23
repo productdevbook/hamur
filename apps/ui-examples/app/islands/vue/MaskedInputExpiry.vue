@@ -8,7 +8,11 @@ const validateMonth = (value: unknown) =>
     ? 'The month is 01 to 12.'
     : null
 
-const shortYear = (text: string) => text.replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')
+const shortYear = (text: string) =>
+  text
+    .replace(/^20(\d\d)\D(\d\d)$/, '$2/$1')
+    .replace(/^(\d)\D+20(\d\d)$/, '0$1/$2')
+    .replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')
 </script>
 
 <template>

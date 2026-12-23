@@ -11205,7 +11205,17 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await maskedClear(page)
     await page.keyboard.insertText('12/2029')
     await maskedIs(page, '12/29', '1229', 'inserting 12/2029')
-    return '99/99 with autocomplete cc-exp; 12 left alone says Enter the month and the year, 12/28 is valid, 13/28 says the month is 01 to 12, 12/2029 inserted gives 12/29'
+    for (const [filled, shown] of [
+      ['1/2029', '01/29'],
+      ['2029-12', '12/29'],
+      ['122029', '12/29'],
+      ['12/29', '12/29'],
+    ]) {
+      await maskedClear(page)
+      await page.keyboard.insertText(filled)
+      await maskedIs(page, shown, shown.replace('/', ''), `inserting ${filled}`)
+    }
+    return '99/99 with autocomplete cc-exp; 12 left alone says Enter the month and the year, 12/28 is valid, 13/28 says the month is 01 to 12, 12/2029 inserted gives 12/29, 1/2029 gives 01/29, 2029-12 gives 12/29'
   },
   async MaskedInputCode(page) {
     const { input } = maskedParts(page)

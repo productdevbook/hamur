@@ -1627,6 +1627,9 @@ export class ImageCropperController {
       return
     }
     let delta = event.deltaY
+    if (delta === 0) {
+      return
+    }
     if (event.deltaMode === 1) {
       delta *= 16
     } else if (event.deltaMode === 2) {

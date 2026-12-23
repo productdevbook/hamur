@@ -685,6 +685,13 @@ describe('ImageCropperController', () => {
       expect(onZoomChange).not.toHaveBeenCalled()
     })
 
+    it('leaves a horizontal wheel to the browser with Ctrl or Meta too', () => {
+      const { viewport, onZoomChange } = setup()
+      expect(wheel(viewport, { deltaX: 100, deltaY: 0, ctrlKey: true })).toBe(false)
+      expect(wheel(viewport, { deltaX: 100, deltaY: 0, metaKey: true })).toBe(false)
+      expect(onZoomChange).not.toHaveBeenCalled()
+    })
+
     it('reads a line delta as 16 px', () => {
       const { viewport, controller } = setup()
       wheel(viewport, { deltaY: -1, deltaMode: 1, ctrlKey: true })

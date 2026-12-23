@@ -1444,7 +1444,6 @@ function createSliderRuntime(context: {
       const record = recordOf(part)
       const restore = record && !matchesFocusVisible(el)
       const rootNode = el.getRootNode() as Document | ShadowRoot
-      const focused = rootNode.activeElement
       const change = () => {
         changeInput(next, index, event, REASONS.keyboard)
         instance.settle()
@@ -1453,11 +1452,13 @@ function createSliderRuntime(context: {
       if (flushSync) flushSync(change)
       else change()
       event.preventDefault()
-      // After the change, or a screen reader may read the old value on focus.
-      if (restore && !el.disabled && rootNode.activeElement === focused) {
+      if (!restore) return
+      // After Vue's render, a microtask, or a screen reader may read the old value on focus.
+      queueMicrotask(() => {
+        if (!el.isConnected || el.disabled || rootNode.activeElement !== el) return
         record.restoring = true
         restoreFocusVisible(el)
-      }
+      })
     },
     labelClick(event, part) {
       if (closest(getTarget(event) as Element | null, 'button,input,select,textarea')) return
