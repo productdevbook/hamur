@@ -622,6 +622,7 @@ test(
     const app = await appOf({
       "server/index.ts": `export { a } from "./q.ts";\n`,
       "server/q.ts": H + fn("a") + fn("hidden", `"HIDDEN_MARK"`, `route: "/v1/hidden", `),
+      "server/node_modules/pkg/templates/server/example.ts": H + fn("example", "1", `route: "/example", `),
       "server/x.ts": H + `const y = defineHandler({ route: "/v1/x", handler: () => 1 });\nexport { y };\n`,
     })
     const hamur = await createContext({ rootDir: app.root })
