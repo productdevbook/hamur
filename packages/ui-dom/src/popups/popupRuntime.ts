@@ -36,6 +36,8 @@ export interface PopupRenderer {
 export interface PopupPart {
   readonly props: Props
   watchProps?(fn: () => void): () => void
+  /** For a trigger opened by the focus of another element (a Text inside a link): that element. */
+  focusElement?(): Element | null
 }
 
 /** The kernel side a runtime writes: its state keys and options. */

@@ -148,6 +148,7 @@ const serverRendering = [
   '<Splitter.Root /> > server rendering > renders a px defaultSize as a fixed basis and px constraints with their unit on the server',
   '<Splitter.Root /> > server rendering > renders an even share of what defaultSize leaves on the server',
   '<Splitter.Root /> > server rendering > renders each panel’s size from defaultValue on the server',
+  '<Stories /> > server rendering > renders the names, the current item and the controls, and plays once hydrated',
   '<Tour.Root /> > server rendering > hydrates a closed tour without a warning or an error',
   '<Tour.Root /> > server rendering > hydrates a defaultOpen tour without a warning or an error',
   '<Tour.Root /> > server rendering > opens a defaultOpen tour after hydration',
@@ -372,6 +373,7 @@ const noControlledMode = [
   '<Splitter.Root /> > initial layout > takes value over defaultValue',
   'Carousel autoplay > initial state > follows a controlled playing',
   'Splitter keyboard > controlled value and cancel() > does not move a controlled value the app does not update',
+  '<Stories /> > controlled > keeps a full bar and reports once while value does not follow',
 ]
 
 /** A controlled key's attribute is its value from then on (`noControlledMode`): a `value` or `playing` the app does not write back still changes. Failing in Chromium only (the jsdom run skips these or cannot lay them out). */
@@ -420,6 +422,24 @@ const header = [
   '<Header /> > server rendering and hydration > ',
 ]
 
+/** AnnouncementBanner: the Region is its own element, a part has no `className` function of its state, a controlled key's attribute is its value from then on, an attribute cannot say `storageKey={null}`, and there is no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const announcementBanner = [
+  '<AnnouncementBanner /> > markup > renders a section for the Region and a native button for the Close',
+  '<AnnouncementBanner /> > markup > hands className the state of each part',
+  '<AnnouncementBanner /> > dismissing > leaves a controlled list to the app, and reads and stores nothing',
+  '<AnnouncementBanner /> > storage > keeps nothing with a storageKey of null',
+  '<AnnouncementBanner /> > server rendering > renders every message',
+  '<AnnouncementBanner /> > server rendering > renders the script as the last child',
+  '<AnnouncementBanner /> > server rendering > renders no script with ',
+  '<AnnouncementBanner /> > server rendering > gives the script the nonce',
+  '<AnnouncementBanner /> > server rendering > lets no id end the script',
+  '<AnnouncementBanner /> > server rendering > the script and the client show the same',
+  '<AnnouncementBanner /> > server rendering > hydrates after the script',
+  '<AnnouncementBanner /> > server rendering > hydrates after a reset',
+  '<AnnouncementBanner /> > server rendering > dismisses after hydration',
+  '<AnnouncementBanner /> > server rendering > renders and hydrates what the server read',
+]
+
 /** Loading Overlay: no `className` of its state. */
 const loadingOverlay = ['<LoadingOverlay /> > on a clock > markup > hands each part its state']
 
@@ -428,9 +448,29 @@ const loadingOverlayBrowser = [
   '<LoadingOverlay /> > in a browser > takes no layout but the app styles, and covers the region',
 ]
 
+/** Animated Image: its Root is a custom element, an absent part keeps its element, `hidden` (`absentPartKeepsElement`), a controlled key has no controlled mode (`noControlledMode`), and no `renderToString`. */
+const animatedImage = [
+  '<AnimatedImage /> > markup > renders a div',
+  '<AnimatedImage /> > stillSrc > needs no canvas',
+  '<AnimatedImage /> > Still > is gone after a load error, and the image says so',
+  '<AnimatedImage /> > controlled > keeps playing when the app does not follow',
+  '<AnimatedImage /> > reduced motion > asks a controlled Root to stop with reason initial',
+  '<AnimatedImage /> > server rendering > ',
+]
+
+/** Zoomable View: no `render`, no `renderToString` and no controlled mode (`noControlledMode`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const zoomableView = [
+  '<ZoomableView /> > content > fits a new image again',
+  '<ZoomableView /> > server rendering > ',
+  '<ZoomableView /> > prop: zoom > follows the app and announces a step once it is applied',
+]
+
 export const layoutDivergences: string[] = [
+  ...announcementBanner,
+  ...animatedImage,
   ...header,
   ...loadingOverlay,
+  ...zoomableView,
   ...sticky,
   ...noRender,
   ...customElementRef,

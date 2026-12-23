@@ -1,4 +1,4 @@
-import type { LoaderContext, LoaderRoute } from "../../app/loader.ts"
+import { type RequestInput } from "../../shared/request-input.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
 import type { MaybePromise } from "./compose.ts"
@@ -25,7 +25,7 @@ export interface TracingContext {
   runtime: RuntimeInfo
   lifetime: "process" | "request"
   readonly tracer: Tracer | undefined
-  routeOf: (request: Request) => string | undefined
+  routeOf: (request: RequestInput) => string | undefined
 }
 
 export async function timed<T>(event: HamurEvent, name: string, work: () => MaybePromise<T>): Promise<T> {
@@ -84,30 +84,6 @@ export function tracedMiddleware(context: TracingContext, trace: TraceState | un
   })
 }
 
-/** `loader <route name>` spans around each loader of the chain. */
-export function tracedLoaders(trace: TraceState | undefined, chain: LoaderRoute[]): LoaderRoute[] {
-  if (!trace) return chain
-  return chain.map((route) => {
-    const { loader } = route
-    if (!loader) return route
-    return {
-      ...route,
-      loader: async () => {
-        const mod = await loader()
-        const load = mod.load
-        if (typeof load !== "function") return mod
-        return {
-          ...mod,
-          load: (ctx: LoaderContext) =>
-            inSpan(trace, `loader ${route.name}`, { "hamur.route.name": route.name }, (span) =>
-              notFailedByRedirect(span, () => load(ctx)),
-            ),
-        }
-      },
-    }
-  })
-}
-
 /** `read <name>` span around one run of a read of the page; `owner` is its route or layout, `handler` the label of what it calls. */
 export function tracedRead<T>(
   event: HamurEvent,
@@ -132,7 +108,7 @@ export function endRequestSpan(
   context: TracingContext,
   span: RecordingSpan,
   event: HamurEvent,
-  request: Request,
+  request: RequestInput,
   response: Response,
   platform: Platform,
 ): Response {

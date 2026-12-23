@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { join } from "node:path"
+import { mkdir, symlink } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
+import { build } from "./build.ts"
 import { createContext, rescanSources, type HamurContext } from "./context.ts"
 import { splitInlineMap, withInlineMap, decodeInlineMap } from "../shared/sourcemap.ts"
 import { entriesSteps } from "./entries-step.ts"
 import { chainSignatures, entriesHandlers, withoutAddress } from "./functions.ts"
+import { mdxStep } from "./mdx.ts"
+import { paramsOf, readEntries } from "./entries.ts"
 import { entriesOf } from "./page-entries.ts"
 import { entryQueryNames, pageReadsChanged } from "./page-reads.ts"
 import { createInspectStore, runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
@@ -83,6 +88,7 @@ describe("what the scan reads", () => {
     expect(entriesOf(tag)).toEqual({ list: [{ tag: "x" }] })
     expect(tag.entries).toBe(true)
     expect(tag).not.toHaveProperty("fixedParams")
+    expect(tag).not.toHaveProperty("refusalNeeds")
     expect(entriesOf(recordOf(hamur, "/about"))).toBeUndefined()
   }, 60_000)
 
@@ -353,10 +359,7 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost,
     ).toBe(form('listed, imported from "../../params.ts"'))
   }, 60_000)
 
-  test("entries in the page and in its load file, and in a slot page or a group layout", async () => {
-    expect(
-      await failure({ [POST]: page("[]"), "app/pages/posts/[id].load.ts": "export const entries = () => [];" }),
-    ).toBe(`HAMUR_E1506 ${POST}:3: entries is also an export of app/pages/posts/[id].load.ts. Keep one of the two`)
+  test("entries in a slot page or a group layout", async () => {
     const board = { "app/pages/board.ts": 'export default () => "board";' }
     const side = "app/pages/board/@side/[id].ts"
     expect(
@@ -387,6 +390,210 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost,
       }),
     ).toBe(
       `HAMUR_E1361 ${POST}: reads take param("id") and searchParam("id"), and an entry cannot tell them apart; rename the query key`,
+    )
+  }, 60_000)
+})
+
+describe("an .mdx page", () => {
+  const MDX_FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/mdx-core")
+  const GUIDE = "app/pages/guide/[version].mdx"
+  const LISTED = `export const entries = [
+  // { version: "unlisted-param" },
+  { version: "alpha-param" },
+
+  { version: "beta-param" },
+]`
+  const READ =
+    "entries is read by other code of the page, and the build keeps the list from the browser. Give what the page shows a name of its own"
+
+  /** An app whose adapter compiles MDX for React and renders a page as the JSON of its elements. */
+  async function mdxApp(files: Record<string, string>, more = "") {
+    const app = await appOf({ "app/pages/index.ts": 'export default () => "home";', ...files }, more)
+    await app.write(
+      "node_modules/@hamur/adapter-fake/adapter.js",
+      `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [],
+  markdownComponent: { module: () => ({ contents: "export default () => 'text';", extension: ".js" }) },
+  mdx: { jsxImportSource: "react", componentType: "() => null", page: () => "export default (props) => JSON.stringify(MDXContent(props));" } };`,
+    )
+    await mkdir(join(app.root, "node_modules/@mdx-js"), { recursive: true })
+    for (const name of ["@mdx-js/mdx", "react"])
+      await symlink(dirname(Bun.resolveSync(name, MDX_FIXTURE)), join(app.root, "node_modules", name))
+    return app
+  }
+
+  /** What the steps of the client build around `others` make of `file`, and the code each of `others` got. */
+  async function compiled(files: Record<string, string>, file: string, compiler?: string) {
+    const app = await mdxApp(files)
+    const hamur = await createContext({ rootDir: app.root })
+    contexts.push(hamur)
+    const path = join(app.root, file)
+    const source = await Bun.file(path).text()
+    const { mdx, last } = entriesSteps(hamur)
+    const received: string[] = []
+    const other: ChainStep = {
+      name: "other",
+      files: /\.mdx$/,
+      sees: () => true,
+      transform(code) {
+        received.push(code)
+        return compiler === undefined ? undefined : { code: compiler, loader: "js" }
+      },
+    }
+    const steps = [...(compiler === undefined ? [mdxStep(hamur, "client")] : []), mdx, other, last].filter((step) =>
+      step.sees(path, "file", false),
+    )
+    const inspect = createInspectStore()
+    const out = await runChain(
+      steps,
+      source,
+      {
+        id: path,
+        path,
+        namespace: "file",
+        loader: "file",
+        target: "client",
+        dev: true,
+        rootDir: app.root,
+        source,
+      },
+      undefined,
+      inspect,
+    )
+    return {
+      code: out!.code,
+      received,
+      names: steps.map(({ name }) => name),
+      recorded: JSON.stringify([...inspect.values()]),
+    }
+  }
+
+  test("lists its paths with a literal or a handler, and no script or source map of the browser holds them", async () => {
+    const app = await mdxApp(
+      {
+        [GUIDE]: `${LISTED}\n\n# Guide\n\nguide-page-marker {props.version}\n`,
+        "app/pages/closed/[version].mdx":
+          '---\nmeta: { dynamicParams: false, props: true }\n---\n\nimport { listVersions } from "#server"\n\nexport const entries = listVersions\n\n# Closed\n',
+        "server/versions.ts":
+          'import { defineHandler } from "hamur/server";\nexport const listVersions = defineHandler({ method: "GET", handler: () => [{ version: "gamma-param" }] });\n',
+        "server/index.ts": 'export { listVersions } from "./versions.ts";\n',
+      },
+      'preset: "bun", logLevel: "silent", build: { sourcemap: { client: "linked" } }',
+    )
+    const hamur = await createContext({ rootDir: app.root })
+    contexts.push(hamur)
+    expect(entriesOf(recordOf(hamur, "/guide/:version"))).toEqual({
+      list: [{ version: "alpha-param" }, { version: "beta-param" }],
+    })
+    expect(recordOf(hamur, "/closed/:version")).toMatchObject({ entries: true, fixedParams: true })
+    await build(hamur)
+    const dir = join(app.root, ".output/public")
+    for (const path of ["guide/alpha-param", "guide/beta-param", "closed/gamma-param"])
+      expect([path, await Bun.file(join(dir, path, "index.html")).exists()]).toEqual([path, true])
+    const code = new Map<string, string>()
+    for await (const file of new Bun.Glob("**/*.{js,mjs,map}").scan({ cwd: dir, dot: true }))
+      code.set(file, await Bun.file(join(dir, file)).text())
+    const holding = (text: RegExp) => [...code].flatMap(([file, content]) => (text.test(content) ? [file] : []))
+    expect(holding(/guide-page-marker/).length).toBeGreaterThan(0)
+    expect(holding(new RegExp(`unlisted-param|alpha-param|beta-param|gamma-param|${idOf("listVersions")}`))).toEqual([])
+  }, 120_000)
+
+  test("has no entries where the step after MDX's sees it, nor in what hamur dev records", async () => {
+    const { code, received, names, recorded } = await compiled({ [GUIDE]: `${LISTED}\n\n# Guide\n` }, GUIDE)
+    expect(names).toEqual(["hamur:mdx", "hamur:entries", "other", "hamur:entries-left"])
+    expect(received).toHaveLength(1)
+    for (const text of [received[0], code]) {
+      expect(text).not.toMatch(/alpha-param|unlisted|\bentries\b/)
+      expect(text).toContain("MDXContent")
+    }
+    expect(recorded).not.toMatch(/alpha-param|unlisted/)
+  }, 60_000)
+
+  test("loses them too where a transform of the app compiles the file", async () => {
+    const { code, received, recorded } = await compiled(
+      { [GUIDE]: `${LISTED}\n\n# Guide\n` },
+      GUIDE,
+      `/*@jsxRuntime automatic*/\n// unlisted-param\n${LISTED}\nexport default () => "compiled";`,
+    )
+    expect(received.map((text) => text.trim().split(/\s*\n\s*/))).toEqual([["export {};", "# Guide"]])
+    expect(code).not.toMatch(/alpha-param|unlisted|\bentries\b/)
+    expect(code).toContain("/*@jsxRuntime automatic*/")
+    expect(code).toContain('"compiled"')
+    expect(recorded).not.toMatch(/alpha-param|unlisted/)
+  }, 60_000)
+
+  test("whose text reads the list fails, naming the file", async () => {
+    await expect(compiled({ [GUIDE]: `${LISTED}\n\n# {entries.length} versions\n` }, GUIDE)).rejects.toThrow(
+      `HAMUR_E1506 ${GUIDE}: ${READ}`,
+    )
+  }, 60_000)
+
+  test("keeps the same list where its frontmatter has it", async () => {
+    const frontmatter = "---\nentries:\n  - version: alpha-param\n  - version: beta-param\n---\n"
+    const { code } = await compiled({ [GUIDE]: `${frontmatter}\n${LISTED}\n\n# Guide\n` }, GUIDE)
+    expect(code).toContain('export const frontmatter = {"entries":[{"version":"alpha-param"}')
+    expect(code).not.toContain("export const entries")
+  }, 60_000)
+
+  test("may show the same list as text", async () => {
+    const text = "[\\{ version: 'alpha-param' \\}, \\{ version: 'beta-param' \\}]"
+    const { code } = await compiled({ [GUIDE]: `${LISTED}\n\n${text}\n` }, GUIDE)
+    expect(code).toContain("[{ version: 'alpha-param' }, { version: 'beta-param' }]")
+  }, 60_000)
+
+  test("with nothing to list fails the scan", async () => {
+    const failed = async (files: Record<string, string>) =>
+      createContext({ rootDir: (await mdxApp(files)).root }).then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    expect(await failed({ "app/pages/about.mdx": `${LISTED}\n` })).toContain(
+      "HAMUR_E1048 app/pages/about.mdx exports entries, but /about has no params and none of its reads takes a searchParam",
+    )
+  }, 60_000)
+
+  test("lists a query only where a read of its layout takes that name", async () => {
+    const read = async (files: Record<string, string>) => {
+      const app = await mdxApp({
+        [GUIDE]: 'export const entries = [{ version: "a", page: "2" }]\n\n# Guide\n',
+        ...files,
+      })
+      const hamur = await createContext({ rootDir: app.root })
+      contexts.push(hamur)
+      const route = recordOf(hamur, "/guide/:version")
+      return readEntries(
+        { entries: entriesOf(route)!.list },
+        { ...route, file: GUIDE, readNames: entryQueryNames(hamur, route) },
+        paramsOf(route.path),
+      )
+    }
+    const layout = (key: string) => ({
+      "app/layouts/default.ts": `import { read, searchParam } from "hamur/app";
+import { getPost } from "#server";
+export const reads = { post: read(getPost, { q: searchParam("${key}") }) };
+export default () => "layout";`,
+    })
+    await expect(read({})).rejects.toThrow(
+      `HAMUR_E1407 entries of ${GUIDE} lists the query "page", but no read of the page or its layout takes searchParam("page")`,
+    )
+    await expect(read(layout("lang"))).rejects.toThrow(
+      `HAMUR_E1405 entries of ${GUIDE} returned "page", which is neither a param of /guide/:version nor a searchParam of its reads (lang)`,
+    )
+    expect(await read(layout("page"))).toHaveLength(1)
+  }, 60_000)
+
+  test("is the only .mdx file that loses them: one that is imported keeps an export of that name", async () => {
+    const part = "app/parts/list.mdx"
+    const { code, names } = await compiled({ [part]: `${LISTED}\n\n# {entries.length} versions\n` }, part)
+    expect(names).toEqual(["hamur:mdx", "other"])
+    expect(code).toContain("export const entries = [")
+    expect(code).toContain("alpha-param")
+  }, 60_000)
+
+  test("a .md page with dynamicParams: false has no entries to list its params", async () => {
+    const page = "app/pages/guide/[version].md"
+    const app = await mdxApp({ [page]: "---\nmeta: { dynamicParams: false }\n---\n\nexport const entries = []\n" })
+    await expect(createContext({ rootDir: app.root })).rejects.toThrow(
+      `HAMUR_E1073 ${page} sets meta.dynamicParams: false, but has no entries to list its params`,
     )
   }, 60_000)
 })

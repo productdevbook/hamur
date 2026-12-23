@@ -21,13 +21,7 @@ try {
   out.line("hamur audit: 2 pages, 1 finding")
   out.line("/about has no <title>")
   out.detail("checked 2 pages in 0.1 s")
-  buildLogger("hamur").warn(
-    "app/pages/x.load.ts:3:14: " +
-      diagnostic(
-        "HAMUR_W1242",
-        diagnostic("HAMUR_W1242", { name: "laod", file: "app/pages/x.load.ts", hint: ' (did you mean "load"?)' }),
-      ),
-  )
+  buildLogger("hamur").warn("app/pages/x.ts:3:14: " + diagnostic("HAMUR_W1218", diagnostic("HAMUR_W1218", {})))
   buildLogger("seo").warn("sitemap.xml lists 3 pages that were not prerendered")
   out.result({ pages: 2 })
   out.next("hamur audit /work/site --strict", "exits 1 on any finding")

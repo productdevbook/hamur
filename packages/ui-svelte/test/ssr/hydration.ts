@@ -8,6 +8,11 @@ import type { Component } from 'svelte'
 import { render } from 'svelte/server'
 import { afterEach } from 'vitest'
 
+// Its docs ask for it: a static Indicator adds a line to the List once it shows, and is measured again.
+const indicatorStyle = document.createElement('style')
+indicatorStyle.textContent = '[data-slot="section-nav-indicator"] { position: absolute }'
+document.head.append(indicatorStyle)
+
 /**
  * Globals a server has no equivalent of. They are removed while the server copy renders, so a
  * part that reads the DOM during a server render throws as it would in Node.
@@ -165,6 +170,8 @@ export async function mountOnClient(
 // with any repeated prefix (`base-ui-base-ui-s1-2`), as whole tokens, so `docs1` is left as it is.
 // A Slider thumb's id ends in its part's `$props.id()` (`base-ui-s1-thumb-s2`).
 const GENERATED_ID = /(?:(?<![\w-])|(?<=-thumb-))((?:base-ui-)*)[cs]\d+(?=$|[\s-])/g
+// A Drill-down Menu Level without an id of its own gets one from `generateId` when it mounts.
+const MOUNTED_ID = /(?<![\w-])(drill-down-menu-level-)\w*-\d+(?=$|\s)/g
 
 function describeNode(node: Node): string {
   if (node.nodeType === 3) {
@@ -191,7 +198,8 @@ function describeNode(node: Node): string {
       (name !== 'value' && name !== 'checked') ||
       (tag !== 'input' && tag !== 'textarea')
     ) {
-      attributes.push(`${name}="${value.replace(GENERATED_ID, '$1<id>')}"`)
+      const text = value.replace(GENERATED_ID, '$1<id>').replace(MOUNTED_ID, '$1<id>')
+      attributes.push(`${name}="${text}"`)
     }
   }
   if (tag === 'input' || tag === 'textarea') {
@@ -202,7 +210,8 @@ function describeNode(node: Node): string {
     }
   }
   attributes.sort()
-  const children = Array.from(element.childNodes).map(describeNode).join('')
+  const children =
+    tag === 'textarea' ? '' : Array.from(element.childNodes).map(describeNode).join('')
   return `<${[tag, ...attributes].join(' ')}>${children}</${tag}>`
 }
 
@@ -216,6 +225,10 @@ function describeNode(node: Node): string {
 export function describeTree(container: Element) {
   return Array.from(container.childNodes).map(describeNode).join('').replace(/\s+/g, ' ').trim()
 }
+
+/** Markup without a textarea's text, which Svelte clears as it hydrates one with a `value`: `describeTree` reads the value. */
+const withoutTextareaText = (html: string) =>
+  html.replace(/(<textarea[^>]*>)[^<]*(?=<\/textarea>)/g, '$1')
 
 export interface ServerRenderingReport {
   /** Two server renders of the same props give the same markup. */
@@ -257,15 +270,18 @@ export async function checkServerRendering(
   clientRender.unmount()
   const parser = document.createElement('div')
   parser.innerHTML = html
-  const parsedHtml = parser.innerHTML
+  // Svelte keeps an early event of an `<img>` with spread props in these, and hydrating takes them off.
+  const parsedHtml = withoutTextareaText(parser.innerHTML).replace(
+    / on(?:load|error)="this\.__e=event"/g,
+    '',
+  )
   const hydrated = await hydrateOnClient(client, html, props)
   const hydratedTree = describeTree(document.body)
   // jsdom has no `inert` property, so Svelte writes `inert: true` as `inert="true"` where a browser
   // sets the property (`inert=""`, what the server writes).
+  const keptHtml = withoutTextareaText(hydrated.hydratedHtml)
   const hydratedHtml =
-    'inert' in HTMLElement.prototype
-      ? hydrated.hydratedHtml
-      : hydrated.hydratedHtml.replace(/ inert="true"/g, ' inert=""')
+    'inert' in HTMLElement.prototype ? keptHtml : keptHtml.replace(/ inert="true"/g, ' inert=""')
   return {
     report: {
       deterministic,

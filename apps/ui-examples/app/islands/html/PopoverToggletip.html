@@ -1,0 +1,26 @@
+<div class="toggletip-line">
+  <span>Billing date</span>
+  <hamur-popover announce>
+    <hamur-popover-trigger>
+      <button type="button" class="button toggletip-button" aria-label="More about billing">
+        i
+      </button>
+    </hamur-popover-trigger>
+    <hamur-popover-positioner side-offset="8">
+      <hamur-popover-popup class="popover toggletip-note">
+        <hamur-popover-arrow class="arrow"></hamur-popover-arrow>
+        Charged on the first of each month.
+      </hamur-popover-popup>
+    </hamur-popover-positioner>
+  </hamur-popover>
+</div>
+
+<style>
+  hamur-popover-popup {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/popover'
+</script>

@@ -229,7 +229,8 @@ export const DIAGNOSTICS = {
     message: 'useTranslation(ctx) needs the "@hamur/i18n" module: its app plugin has not run',
     cause:
       "`useTranslation(ctx)` is called where the app plugin of `@hamur/i18n` has not run: `i18n()` is not in `use`, or the call is outside a request.",
-    fix: "Add `i18n()` to `use`, and call it in a loader or a handler.",
+    fix: "Add `i18n()` to `use`, and call it in a handler.",
+    retired: true,
   },
   HAMUR_E5838: {
     title: "The file of i18n.catalog has no defineCatalog default export",

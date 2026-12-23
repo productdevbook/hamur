@@ -12,7 +12,6 @@ export interface PayloadList {
 /** The answer of a payload key the list names empty, which a navigation takes without reading its file. */
 export const EMPTY_PAYLOAD: Extract<DataResult, { type: "data" }> = Object.freeze({
   type: "data" as const,
-  data: Object.freeze({}),
   state: Object.freeze({}),
   async: Object.freeze({}),
 })

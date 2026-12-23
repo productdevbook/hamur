@@ -32,6 +32,7 @@ import {
   getFileUploadPartItemState,
 } from '@hamur/ui-dom/file-upload'
 import type {
+  FileUploadActions,
   FileUploadApi,
   FileUploadOptions,
   FileUploadPartItem,
@@ -142,6 +143,7 @@ export type FileUploadRootRejectEventDetails = ChangeEventDetails<FileUploadRoot
 export type FileUploadRootLabels = FileUploadLabels
 export type FileUploadRootRejection = FileUploadRejection
 export type FileUploadRootValidate = FileUploadValidate
+export type { FileUploadActions }
 
 const FIELD_ATTRIBUTES = {
   valid: 'data-valid',

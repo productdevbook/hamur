@@ -130,8 +130,7 @@ const PAGES: Record<string, string> = {
   "app/pages/index.ts": `export default () => "<p>fine page</p>";`,
   "app/pages/throws.ts": `export default (): string => {\n  throw Reflect.get(globalThis, "hamurThrown");\n};`,
   "app/pages/gone.ts": `import { createError } from "hamur/app";\n\nexport default (): string => {\n  throw createError({ status: 404 });\n};`,
-  "app/pages/forbidden.ts": `export default () => "<p>never</p>";`,
-  "app/pages/forbidden.load.ts": `import { createError } from "hamur/app";\n\nexport const load = (): never => {\n  throw createError({ status: 403 });\n};`,
+  "app/pages/forbidden.ts": `import { createError, read } from "hamur/app";\n\nconst refuse = async (): Promise<never> => {\n  throw createError({ status: 403 });\n};\nexport const reads = { refused: read(refuse) };\nexport default () => "<p>never</p>";`,
   "probe.ts": ERROR_PROBE,
 }
 
@@ -241,7 +240,6 @@ console.log(JSON.stringify({
   both: await reads("/posts/7", { shared: "given" }),
   layout: await reads("/posts/7", { user: "ada" }),
   slot: await reads("/shop", { tag: "new" }),
-  load: await reads("/loaded", { post: "mine" }),
   picked: await reads("/picked", { team: "blue" }),
   app: await reads("/stock/7", { stock: { left: 1 } }),
   appRuns: await reads("/stock/7"),
@@ -312,8 +310,6 @@ test(
         ),
         "app/pages/shop.ts": `export const meta = { layout: "plain" };\nexport default () => "shop";`,
         "app/pages/shop/@side/index.ts": readingPage("tag: read(getTag)"),
-        "app/pages/loaded.ts": readingPage("post: read(getTag)", 'export const meta = { layout: "plain" };'),
-        "app/pages/loaded.load.ts": `export const load = () => ({ loaded: true });`,
         "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
 export const meta = { layout: "plain", middleware: [(_to, _from, ctx) => setPageLayout("team", ctx)] };
 export default () => "picked";`,
@@ -368,7 +364,6 @@ const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " +
     expect(seen.layout.calls).not.toContain("user")
     expect(seen.slot).toMatchObject({ status: 200, calls: [] })
     expect(Object.values(seen.slot.values)).toEqual(["new"])
-    expect(seen.load).toMatchObject({ status: 200, values: { "loaded.post": "tag" }, calls: ["tag"] })
     expect(seen.picked).toEqual({ status: 200, values: { "layout:team.team": "blue" }, calls: [] })
     expect(seen.app).toEqual({
       status: 200,
@@ -402,7 +397,7 @@ const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " +
       "HAMUR_E1344 hamur/test: renderPage data must be an object of the values of reads by name (got string)",
     )
     expect(seen.bare).toBe(
-      'HAMUR_E1344 hamur/test: renderPage data replaces the loader or the reads of a page; /bare has no load and no read "post"',
+      'HAMUR_E1344 hamur/test: renderPage data replaces the reads of a page; /bare has no read "post"',
     )
   },
   TIMEOUT,

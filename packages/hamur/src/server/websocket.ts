@@ -1,3 +1,4 @@
+import { requestOf } from "../shared/request-input.ts"
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
@@ -705,7 +706,8 @@ export async function upgradeSocket(
     if (refused) return refused
   }
   const binding: SocketBinding = { hooks, event, route: eventStage(event).route, remoteAddress: getRequestIP(event) }
-  if (!upgrade(binding, headers, native)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
+  if (!upgrade(binding, headers, requestOf(native)))
+    throw createError({ status: 400, message: "WebSocket upgrade failed" })
   upgraded.add(event)
   return new Response(null, { status: 204 })
 }

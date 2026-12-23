@@ -160,9 +160,20 @@ function radioSet(owner: object, name: string, document: Document) {
   return set
 }
 
-export function detachedInput(root: HTMLElement, refresh: () => void) {
+export function detachedInput(
+  root: HTMLElement,
+  refresh: () => void,
+  tag: 'input' | 'textarea' = 'input',
+) {
   const document = root.ownerDocument
-  const input = document.createElement('input')
+  // A textarea is read and validated as the input is, and keeps line breaks.
+  const input = document.createElement(tag) as HTMLInputElement
+  if (tag === 'textarea') {
+    // The renderer writes a `value` attribute, which a textarea ignores.
+    const set = input.setAttribute.bind(input)
+    input.setAttribute = (name, value) =>
+      name === 'value' ? void (input.value = value) : set(name, value)
+  }
   let reading = false
   for (const key of STAND_IN)
     Object.defineProperty(input, key, {
@@ -260,6 +271,9 @@ export class FormControl {
   /** The input the Field validates and the form reads the validity of. */
   protected main = 'input'
 
+  /** The element of the detached inputs. */
+  protected tag: 'input' | 'textarea' = 'input'
+
   protected slots() {
     return (this.capabilities.hiddenInput?.slots ?? []) as string[]
   }
@@ -279,7 +293,7 @@ export class FormControl {
     const cleanups: (() => void)[] = []
     for (const slot of this.slots()) {
       let refresh: (() => void) | undefined
-      const input = detachedInput(this.element, () => refresh?.())
+      const input = detachedInput(this.element, () => refresh?.(), this.tag)
       this.inputs.set(slot, input)
       const unbind = bindSlot(slot, input, () => this.syncForm())
       refresh = unbind.refresh

@@ -90,7 +90,7 @@ export async function revalidated(ctx: PlanContext): Promise<Response | undefine
 
 export const lookUpFile = (ctx: PlanContext): MaybePromise<Answer> =>
   ctx.plan.route.file
-    ? staticStep(ctx.context.staticContext, ctx.request, ctx.event, ctx.url, ctx.rule, ctx.mode.target, ctx.guardsFile)
+    ? staticStep(ctx.context.staticContext, ctx.input, ctx.event, ctx.url, ctx.rule, ctx.mode.target, ctx.guardsFile)
     : undefined
 
 // A rewrite's target pass, the prerender and renderPage answer here
@@ -107,7 +107,7 @@ function notePageRoute(event: HamurEvent, found: Found): void {
 }
 
 export async function pageAnswer(ctx: PlanContext): Promise<Response> {
-  const { event, rule, request, context } = ctx
+  const { event, rule, input: request, context } = ctx
   const { pageAsk } = ctx.state
   const { cacheContext, setupContext, errorsContext, documentContext, render } = context
   // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
@@ -142,7 +142,7 @@ export async function releaseFile({ lookedUp }: PlanContext): Promise<void> {
 }
 
 export function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): MaybePromise<Response | typeof NEXT_STAGE> {
-  const { event, request, rule } = ctx
+  const { event, input: request, rule } = ctx
   const { setupContext, serverFunctionContext, cacheContext } = ctx.context
   event.params = match.params
   if (setupContext.metrics || match.route.fn.websocket) eventStage(event).route = match.route.path

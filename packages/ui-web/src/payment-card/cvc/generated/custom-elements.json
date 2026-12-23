@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card-cvc",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"text\" | \"password\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type: `password` hides the code as it is typed."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-csc\"",
+              "description": "The autofill token."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The digits of the security code."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"text\" | \"password\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type: `password` hides the code as it is typed.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-csc\"",
+              "description": "The autofill token.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired after `onValueChange` when an edit completes the value."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed, pasted or dropped text has characters the input rejects."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-cvc",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

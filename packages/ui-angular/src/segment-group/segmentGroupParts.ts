@@ -1,11 +1,11 @@
-import { ElementRef, inject } from '@angular/core'
+import { inject } from '@angular/core'
 import type { OutputEmitterRef, Provider } from '@angular/core'
 import { segmentGroupIndicatorPrehydrationScript } from '@hamur/ui-dom/segment-group-prehydration'
 import { segmentGroupItemPrimitive, segmentGroupPrimitive } from '@hamur/ui-dom/segment-group'
 import { derived, injectRoot } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { LABELABLE, Labelable } from '../internals/labelable'
-import { usePrehydrationScript } from '../internals/prehydration'
+import { usePlacedIndicator } from '../internals/prehydration'
 import { injectRadioRoot } from '../radio/radioParts'
 import { injectRadioGroup } from '../radio-group/radioGroupParts'
 
@@ -57,10 +57,8 @@ export function injectSegmentGroupIndicator(owner: {
     injectRoot(segmentGroupPrimitive),
     (instance, tracker) => instance.view(tracker).state['value'] != null,
   )
-  usePrehydrationScript(
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+  return usePlacedIndicator(
     segmentGroupIndicatorPrehydrationScript,
     () => owner.renderBeforeHydration() && checked().value,
   )
-  return {}
 }

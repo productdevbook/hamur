@@ -1,0 +1,82 @@
+/*
+ * ZoomableView: the Viewport has a size and clips; the Content fills it and takes its transform from
+ * the two pan variables and the zoom, about its centre. The step is eased, a drag or a pinch is not.
+ */
+.zoomable-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, 100vw - 48px);
+  color: var(--demo-text);
+}
+.zoomable-view-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.zoomable-view-viewport {
+  display: block;
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zoomable-view-viewport:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.zoomable-view-viewport[data-zoomed] {
+  cursor: grab;
+}
+.zoomable-view-viewport[data-panning] {
+  cursor: grabbing;
+}
+.zoomable-view-content {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: translate(var(--zoomable-view-pan-x), var(--zoomable-view-pan-y))
+    scale(var(--zoomable-view-zoom));
+}
+.zoomable-view-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.zoomable-view-content svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zoomable-view-content {
+    transition: transform 0.15s;
+  }
+  .zoomable-view-viewport[data-panning] .zoomable-view-content,
+  .zoomable-view-viewport[data-pinching] .zoomable-view-content {
+    transition: none;
+  }
+}
+.zoomable-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.zoomable-view-button {
+  min-width: 32px;
+}
+.zoomable-view-button[data-disabled] {
+  cursor: default;
+  opacity: 0.5;
+}
+.zoomable-view-value {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

@@ -60,7 +60,9 @@ import {
   listsWave5Divergences,
   listsWave5JsdomDivergences,
 } from './divergences-lists-wave5.ts'
+import { cameraCaptureDivergences } from './divergences-camera-capture.ts'
 import { logBrowserDivergences, logDivergences } from './divergences-log.ts'
+import { swipeActionsDivergences } from './divergences-swipe-actions.ts'
 import {
   searchHighlightBrowserDivergences,
   searchHighlightDivergences,
@@ -299,6 +301,7 @@ export const partWaitsForRoot = [
  */
 export const serverRendering = [
   ' > server-side rendering > ',
+  '<ReasoningDisclosure /> > server rendering > ',
   '<Avatar.Image /> > prop: keepMounted > renders the image in the server HTML and resolves cached images on hydration',
   '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=false)',
   '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=true)',
@@ -319,6 +322,7 @@ export const serverRendering = [
   '<OTPField.Root /> > value handling > prop: validationType > hidden validation input > renders the hidden validation input with an alphanumeric pattern during SSR',
   '<Accordion.Root /> > ARIA attributes > preserves generated part associations during hydration',
   '<Tabs.Indicator /> > pre-hydration rendering > ',
+  '<Slider.Root /> range variables > renders them on the server and hydrates them',
 ]
 
 /**
@@ -363,6 +367,7 @@ export const authorListenersFirst = [
  * exit animation that ends in its removal.
  */
 export const absentPartKeepsElement = [
+  '<ReasoningDisclosure /> > on a clock > markup > names the Panel by the Trigger only while open',
   '<Collapsible.Root /> > collapsible status > does not toggle or call onOpenChange when clicked while disabled',
   '<Collapsible.Root /> > BaseUIChangeEventDetails > eventDetails.cancel() prevents opening while uncontrolled',
   '<Collapsible.Root /> > open state > controlled trigger presses request open and close state changes',
@@ -784,6 +789,7 @@ export const reactOnly = [
  * five keep a controlled value until the author updates it.
  */
 export const noControlledMode = [
+  '<ReasoningDisclosure /> > on a clock > prop: open > asks for each change and follows the app',
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Select.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Combobox.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
@@ -793,6 +799,7 @@ export const noControlledMode = [
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Slider.Root /> range variables > stays with a controlled value whose owner drops the change',
   '<SegmentGroup.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Rating.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Editable.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
@@ -1032,6 +1039,8 @@ export const knownDivergences = [
   ...listsWave5Divergences,
   ...logDivergences,
   ...searchHighlightDivergences,
+  ...cameraCaptureDivergences,
+  ...swipeActionsDivergences,
   ...treesDivergences,
 ]
 

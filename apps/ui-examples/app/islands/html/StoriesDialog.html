@@ -1,0 +1,179 @@
+<hamur-dialog id="stories-dialog">
+  <div class="stories-tray">
+    <button type="button" class="stories-avatar" data-person="0" aria-label="Stories by Ana">
+      Ana
+    </button>
+    <button type="button" class="stories-avatar" data-person="1" aria-label="Stories by Bo">
+      Bo
+    </button>
+  </div>
+  <hamur-dialog-portal>
+    <hamur-dialog-backdrop class="stories-backdrop"></hamur-dialog-backdrop>
+    <hamur-dialog-popup class="stories-popup">
+      <hamur-dialog-title class="stories-title">Stories</hamur-dialog-title>
+      <div id="stories-stage"></div>
+      <hamur-dialog-close>
+        <button type="button" class="button">Close</button>
+      </hamur-dialog-close>
+    </hamur-dialog-popup>
+  </hamur-dialog-portal>
+</hamur-dialog>
+
+<template id="stories-person-0">
+  <hamur-stories class="stories" aria-label="Ana" count="2">
+    <div class="stories-chrome">
+      <hamur-stories-progress class="stories-progress">
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="0"
+        ></hamur-stories-progress-segment>
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="1"
+        ></hamur-stories-progress-segment>
+      </hamur-stories-progress>
+      <div class="stories-controls">
+        <hamur-stories-autoplay-control>
+          <button type="button" class="stories-control">
+            <svg class="stories-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3l8 5-8 5z" />
+            </svg>
+            <svg class="stories-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3v10M11 3v10" />
+            </svg>
+          </button>
+        </hamur-stories-autoplay-control>
+      </div>
+    </div>
+    <hamur-stories-viewport class="stories-view">
+      <hamur-stories-item class="stories-slide stories-slide-dusk" index="0">
+        <p class="stories-heading">Dusk at the harbor</p>
+        <p class="stories-text">The last ferry leaves late.</p>
+      </hamur-stories-item>
+      <hamur-stories-item class="stories-slide stories-slide-tram" index="1" hidden>
+        <p class="stories-heading">Trams of the old town</p>
+        <p class="stories-text">Line 28 climbs the hill.</p>
+      </hamur-stories-item>
+    </hamur-stories-viewport>
+    <hamur-stories-previous>
+      <button type="button" class="stories-zone stories-zone-back"></button>
+    </hamur-stories-previous>
+    <hamur-stories-next>
+      <button type="button" class="stories-zone stories-zone-forward"></button>
+    </hamur-stories-next>
+  </hamur-stories>
+</template>
+<template id="stories-person-1">
+  <hamur-stories class="stories" aria-label="Bo" count="2">
+    <div class="stories-chrome">
+      <hamur-stories-progress class="stories-progress">
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="0"
+        ></hamur-stories-progress-segment>
+        <hamur-stories-progress-segment
+          class="stories-segment"
+          index="1"
+        ></hamur-stories-progress-segment>
+      </hamur-stories-progress>
+      <div class="stories-controls">
+        <hamur-stories-autoplay-control>
+          <button type="button" class="stories-control">
+            <svg class="stories-icon-play" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3l8 5-8 5z" />
+            </svg>
+            <svg class="stories-icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3v10M11 3v10" />
+            </svg>
+          </button>
+        </hamur-stories-autoplay-control>
+      </div>
+    </div>
+    <hamur-stories-viewport class="stories-view">
+      <hamur-stories-item class="stories-slide stories-slide-market" index="0">
+        <p class="stories-heading">Market morning</p>
+        <p class="stories-text">Stalls open at seven.</p>
+      </hamur-stories-item>
+      <hamur-stories-item class="stories-slide stories-slide-dusk" index="1" hidden>
+        <p class="stories-heading">Lanterns by the river</p>
+        <p class="stories-text">The night market closes at one.</p>
+      </hamur-stories-item>
+    </hamur-stories-viewport>
+    <hamur-stories-previous>
+      <button type="button" class="stories-zone stories-zone-back"></button>
+    </hamur-stories-previous>
+    <hamur-stories-next>
+      <button type="button" class="stories-zone stories-zone-forward"></button>
+    </hamur-stories-next>
+  </hamur-stories>
+</template>
+
+<script type="module">
+  import '@hamur/ui-web/dialog'
+  import '@hamur/ui-web/stories'
+
+  const viewer = document.querySelector('#stories-dialog')
+  const avatars = [...document.querySelectorAll('.stories-avatar')]
+  const templates = [0, 1].map((index) => document.querySelector(`#stories-person-${index}`))
+  const seen = new Set()
+  const titlesOf = (index) =>
+    [...templates[index].content.querySelectorAll('.stories-heading')].map(
+      (title) => title.textContent,
+    )
+
+  let person = 0
+  const stage = () => document.querySelector('#stories-stage')
+
+  function setOpen(open) {
+    if (!open) stage()?.replaceChildren()
+    viewer.open = open
+  }
+
+  // Each person gets stories of their own: a new Root starts at the first one not seen.
+  function build(person) {
+    const stories = document.importNode(templates[person].content.firstElementChild, true)
+    const titles = titlesOf(person)
+    const unseen = Math.max(
+      0,
+      titles.findIndex((title) => !seen.has(title)),
+    )
+    stories.setAttribute('default-value', String(unseen))
+    stories.onItemSeen = (index) => {
+      seen.add(titles[index])
+      avatars[person].toggleAttribute(
+        'data-seen',
+        titles.every((title) => seen.has(title)),
+      )
+    }
+    stories.onComplete = () => {
+      if (person < templates.length - 1) show(person + 1)
+      else setOpen(false)
+    }
+    stories.onStartReached = () => {
+      if (person > 0) show(person - 1)
+    }
+    return stories
+  }
+
+  // A closed popup leaves the document, so the stories are put in whenever it is back.
+  function fill() {
+    const host = stage()
+    if (host && viewer.open && !host.firstElementChild) host.replaceChildren(build(person))
+  }
+  new MutationObserver(fill).observe(document.body, { subtree: true, childList: true })
+
+  function show(next) {
+    person = next
+    stage()?.replaceChildren()
+    setOpen(true)
+    fill()
+  }
+
+  viewer.open = false
+  viewer.addEventListener('openchange', (event) => setOpen(event.detail.value))
+  for (const [index, avatar] of avatars.entries()) {
+    avatar.addEventListener('click', () => {
+      show(index)
+    })
+  }
+</script>

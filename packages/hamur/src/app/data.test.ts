@@ -6,11 +6,11 @@ import {
   fetchData,
   fetchPayload,
   HELD_PARTS,
-  hasLoaders,
   payloadFile,
   payloadURL,
   setBuildId,
   setPrerenderedData,
+  type ReadValues,
 } from "./data.ts"
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
@@ -21,20 +21,7 @@ const answer =
   async () =>
     jsonResponse(body, { status })
 
-test("hasLoaders looks at every route of the chain", () => {
-  expect(hasLoaders([{}, { hasLoader: true }])).toBe(true)
-  expect(hasLoaders([{}, {}])).toBe(false)
-})
-
-test("fetchData reports a failing route and a failing response", async () => {
-  const failed = await fetchData(
-    "/d",
-    undefined,
-    answer({ data: { a: { ok: 1 }, b: { error: createError({ status: 404 }) } } }),
-  )
-  expect(failed.type).toBe("error")
-  expect((failed as { error: { status: number } }).error.status).toBe(404)
-  expect(failed).toMatchObject({ route: "b", data: { a: { ok: 1 } } })
+test("fetchData reports a failing response", async () => {
   const missing = await fetchData("/d", undefined, answer({ error: createError({ status: 404 }) }, 404))
   expect(missing.type).toBe("error")
   const unparsable = await fetchData(
@@ -54,8 +41,10 @@ test("an answer that is not JSON is a full load of the target, whatever its stat
   expect(await fetchData("/d", undefined, html(404))).toEqual({ type: "reload" })
   expect(await fetchData("/d", undefined, html(200))).toEqual({ type: "reload" })
   const vendor = async () =>
-    new Response(stringify({ data: { a: { ok: 1 } } }), { headers: { "content-type": "application/vnd.api+json" } })
-  expect(await fetchData("/d", undefined, vendor)).toMatchObject({ type: "data", data: { a: { ok: 1 } } })
+    new Response(stringify({ data: {}, reads: { a: { post: 1 } } }), {
+      headers: { "content-type": "application/vnd.api+json" },
+    })
+  expect(await fetchData("/d", undefined, vendor)).toMatchObject({ type: "data", reads: { a: { post: 1 } } })
 })
 
 test("a 401 with a challenge the browser prompts for is a full load of the target, so the login dialog shows", async () => {
@@ -84,13 +73,6 @@ test("a 401 with a challenge the browser prompts for is a full load of the targe
       headers: { "content-type": "application/json", "www-authenticate": "Basic" },
     })
   expect((await fetchData("/d", undefined, forbidden)).type).toBe("error")
-})
-
-test("a loader returning an object with an error field that is not an Error is data", async () => {
-  expect(await fetchData("/d", undefined, answer({ data: { a: { error: "none" } } }))).toMatchObject({
-    type: "data",
-    data: { a: { error: "none" } },
-  })
 })
 
 test("an aborted signal rejects fetchData", async () => {
@@ -130,10 +112,11 @@ test("payloadFile names the file of a payload key's query below _search, and pay
   }
 })
 
-test("a payload file is read as route data, $async and state; $deferred is not route data", async () => {
+test("a payload file is read as its reads, $async and state; $deferred is none of them", async () => {
   const file = {
     route: "list",
-    data: { list: { rows: [1] }, $async: { k: { data: 42 } }, $deferred: true },
+    data: { $async: { k: { data: 42 } }, $deferred: true },
+    reads: { list: { rows: [1] } },
     state: { s: "from-build" },
     buildId: "b",
   }
@@ -141,24 +124,13 @@ test("a payload file is read as route data, $async and state; $deferred is not r
   try {
     expect(await fetchData("/list/_payload.json?_b=b", undefined, answer(file))).toEqual({
       type: "data",
-      data: { list: { rows: [1] } },
+      reads: { list: { rows: [1] } },
       async: { k: { data: 42 } },
       state: { s: "from-build" },
     })
     expect(await fetchData("/about/_payload.json", undefined, answer({ route: "about", data: {}, state: {} }))).toEqual(
-      { type: "data", data: {}, async: {}, state: {} },
+      { type: "data", async: {}, state: {} },
     )
-    const reads = { list: { params: ["id"], search: true }, bad: { params: "id" } }
-    const read = await fetchData(
-      "/list/_payload.json",
-      undefined,
-      answer({ route: "list", data: { list: 1 }, urlReads: reads }),
-    )
-    expect(read.type === "data" && read.urlReads).toEqual({ list: { params: ["id"], search: true } })
-    const declared = { list: { rows: [1] } }
-    expect(
-      await fetchData("/list/_payload.json", undefined, answer({ route: "list", data: {}, reads: declared })),
-    ).toMatchObject({ reads: declared })
     const html = async () =>
       new Response("<!DOCTYPE html><h1>Not found</h1>", {
         status: 404,
@@ -171,10 +143,11 @@ test("a payload file is read as route data, $async and state; $deferred is not r
 })
 
 test("fetchPayload returns the island keys a payload file names and drops a malformed field or entry", async () => {
-  const file = (islandKeys: unknown) => answer({ route: "docs", data: { docs: 1 }, state: {}, islandKeys })
+  const file = (islandKeys: unknown) =>
+    answer({ route: "docs", data: {}, reads: { docs: { page: 1 } }, state: {}, islandKeys })
   expect(await fetchPayload("/docs/_payload.json", undefined, file(["islands/a", "islands/b"]))).toEqual({
     type: "data",
-    data: { docs: 1 },
+    reads: { docs: { page: 1 } },
     async: {},
     state: {},
     islandKeys: ["islands/a", "islands/b"],
@@ -200,7 +173,7 @@ test("fetchPayload returns the document components a payload file names", async 
 
 test("a payload file of another build is a full load once the client knows its build id", async () => {
   const file = (buildId?: string) =>
-    answer({ route: "about", data: { about: { v: 2 } }, state: {}, ...(buildId ? { buildId } : {}) })
+    answer({ route: "about", data: {}, reads: { about: { v: 2 } }, state: {}, ...(buildId ? { buildId } : {}) })
   setPrerenderedData(true)
   setBuildId("old0000000000000")
   try {
@@ -210,7 +183,7 @@ test("a payload file of another build is a full load once the client knows its b
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file())).toEqual({ type: "reload" })
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file("old0000000000000"))).toEqual({
       type: "data",
-      data: { about: { v: 2 } },
+      reads: { about: { v: 2 } },
       async: {},
       state: {},
     })
@@ -220,13 +193,19 @@ test("a payload file of another build is a full load once the client knows its b
   }
 })
 
-test("two answers that name one part get the same object, fetched and parsed once", async () => {
+test("the reads of two answers that name one part get the same object, fetched and parsed once", async () => {
   const part = stringify({ tree: [1, 2] })
   const sent: string[] = []
   const fetcher = async (url: string) => {
     sent.push(url)
     if (url === "/_hamur/payload/0123456789abcdef.json") return new Response(part)
-    return jsonResponse({ route: "docs", data: {}, parts: { docs: "0123456789abcdef" }, state: {} })
+    return jsonResponse({
+      route: "docs",
+      data: {},
+      reads: { docs: { page: url } },
+      parts: { docs: { nav: "0123456789abcdef" }, "layout:default": { nav: "0123456789abcdef" } },
+      state: {},
+    })
   }
   const read = createPartReader("/_hamur/", fetcher)
   const native = JSON.parse
@@ -240,10 +219,13 @@ test("two answers that name one part get the same object, fetched and parsed onc
       ["/a/_payload.json", "/b/_payload.json"].map((url) => fetchData(url, undefined, fetcher, undefined, read)),
     )
     const c = await fetchData("/c/_payload.json", undefined, fetcher, undefined, read)
-    const docs = (result: typeof a) => (result!.type === "data" ? result.data.docs : undefined)
-    expect(docs(a)).toEqual({ tree: [1, 2] })
-    expect(docs(b)).toBe(docs(a))
-    expect(docs(c)).toBe(docs(a))
+    const reads = (result: typeof a): ReadValues => (result!.type === "data" ? result.reads! : {})
+    const nav = { tree: [1, 2] }
+    expect(reads(a)).toEqual({ docs: { page: "/a/_payload.json", nav }, "layout:default": { nav } })
+    for (const each of [a, b, c]) {
+      expect(reads(each).docs!.nav).toBe(reads(a).docs!.nav)
+      expect(reads(each)["layout:default"]!.nav).toBe(reads(a).docs!.nav)
+    }
     expect(parsed).toBe(1)
     expect(sent.filter((url) => url.startsWith("/_hamur/payload/"))).toHaveLength(1)
   } finally {
@@ -251,7 +233,35 @@ test("two answers that name one part get the same object, fetched and parsed onc
   }
 })
 
-test("a part reader sends the caller's priority, holds the last parts read, and drops a part it could not read", async () => {
+test("a payload file with a part that cannot be read lacks its read alone on a server preset, and is a full load on a static build", async () => {
+  const fetcher = async (url: string) =>
+    url.includes("/payload/")
+      ? new Response("missing", { status: 404 })
+      : jsonResponse({
+          route: "docs",
+          data: {},
+          reads: { docs: { page: 1 } },
+          parts: { docs: { nav: "0123456789abcdef" } },
+          state: {},
+        })
+  const read = () => fetchData("/a/_payload.json", undefined, fetcher, undefined, createPartReader("/_hamur/", fetcher))
+  expect(await read()).toEqual({
+    type: "data",
+    reads: { docs: { page: 1 } },
+    unread: true,
+    async: {},
+    state: {},
+  })
+  setPrerenderedData(true)
+  try {
+    const unread = [{ level: "docs", name: "nav", hash: "0123456789abcdef", error: expect.any(Error) }]
+    expect(await read()).toEqual({ type: "reload", unread })
+  } finally {
+    setPrerenderedData(false)
+  }
+})
+
+test("a part reader sends the caller's priority, holds the last parts read, asks twice for a part that fails and then drops it", async () => {
   const sent: Array<{ url: string; priority?: RequestPriority }> = []
   const bodies: Record<string, () => Response> = {
     "/p/payload/missing.json": () => new Response("missing", { status: 404 }),
@@ -271,7 +281,8 @@ test("a part reader sends the caller's priority, holds the last parts read, and 
   expect(count("/p/payload/h0.json")).toBe(2)
   for (const hash of ["missing", "html"]) {
     await expect(read(hash)).rejects.toThrow()
-    await expect(read(hash)).rejects.toThrow()
     expect(count(`/p/payload/${hash}.json`)).toBe(2)
+    await expect(read(hash)).rejects.toThrow()
+    expect(count(`/p/payload/${hash}.json`)).toBe(4)
   }
 })

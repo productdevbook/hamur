@@ -1,3 +1,4 @@
+import type { RequestInput } from "../shared/request-input.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
@@ -328,7 +329,7 @@ export function prefersHtml(request: Request): boolean {
  * True when a page may answer the request: `Accept` is absent, or ranks no other type above HTML, and as high only when
  * it names HTML (`text/html` or `text/*`) itself. `*\/*` alone means HTML; `image/webp,*\/*` and `application/json` do not.
  */
-export function acceptsPage(request: Request): boolean {
+export function acceptsPage(request: RequestInput): boolean {
   const accept = request.headers.get("accept")
   if (!accept) return true
   const html = mediaMatch(accept, "text/html")
@@ -345,7 +346,7 @@ export function acceptsPage(request: Request): boolean {
 }
 
 /** True when `Accept` names `text/html` with a non-zero quality. */
-export function acceptsHtml(request: Request): boolean {
+export function acceptsHtml(request: RequestInput): boolean {
   const accept = request.headers.get("accept")
   return accept
     ? accept.split(",").some((part) => {

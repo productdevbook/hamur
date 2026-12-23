@@ -185,6 +185,23 @@ export function compileComponent({ path, source, ssr, dev, hot, located, imports
   // A later pass may see an edited props type while the component itself is unchanged.
   const deps = "deps" in script ? script.deps : undefined
   if (deps) for (const file of deps) invalidateTypeCache(file)
+  // Vue warns directly for destructured defaults. A new compiler worker can also warn again
+  // for macro imports it removed or a const it demoted to let for v-model.
+  const setup = descriptor.scriptSetup
+  const scriptImports = script.imports
+  const mayWarn =
+    ssr &&
+    setup &&
+    (/withDefaults|\\u/.test(setup.content) ||
+      (descriptor.template?.content.includes("v-model") &&
+        Object.values(script.bindings ?? {}).some((binding) => binding === "setup-let")) ||
+      ("scriptSetupAst" in script &&
+        script.scriptSetupAst?.some(
+          (node) =>
+            node.type === "ImportDeclaration" &&
+            node.source.value === "vue" &&
+            node.specifiers.some((spec) => !scriptImports?.[spec.local.name]),
+        )))
   const parts: Array<{ text: string; map?: MapPiece["map"]; sourceLine?: number; sourceColumn?: number }> = [
     { text: script.content, map: script.map },
   ]
@@ -257,7 +274,11 @@ export function compileComponent({ path, source, ssr, dev, hot, located, imports
     styles: descriptor.styles,
     deps,
     reusable:
-      !descriptor.styles.length && !descriptor.template?.src && !descriptor.script?.src && !descriptor.scriptSetup?.src,
+      !descriptor.template?.src &&
+      !descriptor.script?.src &&
+      !descriptor.scriptSetup?.src &&
+      descriptor.styles.every((style) => !style.src && !style.module && (!style.lang || style.lang === "css")) &&
+      !mayWarn,
     hmr: hot
       ? {
           id,

@@ -1,0 +1,63 @@
+<div
+  class="announcement-banner-frame"
+  role="region"
+  aria-label="Pinned announcement example"
+  tabindex="0"
+>
+  <hamur-sticky class="announcement-banner-layer">
+    <hamur-announcement-banner class="announcement-banner" id="announcement-banner-outage" storage-key="announcement-banner-outage-example">
+      <hamur-announcement-banner-status></hamur-announcement-banner-status>
+      <hamur-announcement-banner-region class="announcement-banner-region">
+        <hamur-announcement-banner-item class="announcement-banner-item" value="card-outage">
+          <p class="announcement-banner-text">Card payments are failing. Pay in cash.</p>
+        </hamur-announcement-banner-item>
+        <hamur-announcement-banner-item class="announcement-banner-item" value="workshop" hidden>
+          <p class="announcement-banner-text">A bread workshop opens in May.</p>
+          <hamur-announcement-banner-close>
+            <button type="button" class="announcement-banner-close">
+              <svg class="announcement-banner-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </hamur-announcement-banner-close>
+        </hamur-announcement-banner-item>
+      </hamur-announcement-banner-region>
+      <!-- prehydration: getAnnouncementBannerPrehydrationScript({ items, storageKey: 'announcement-banner-outage-example' }) from @hamur/ui-web/server, in a <script> -->
+    </hamur-announcement-banner>
+  </hamur-sticky>
+  <hamur-sticky class="announcement-banner-pinned">
+    <header class="announcement-banner-header">
+      <strong>Bakery</strong>
+    </header>
+  </hamur-sticky>
+  <div class="announcement-banner-body">
+    <p class="announcement-banner-note">Scroll this frame: the banner and the header stack. The outage has no Close.</p>
+    <button type="button" class="announcement-banner-button" id="announcement-banner-resolve">
+      Resolve the outage
+    </button>
+    <p class="announcement-banner-note">Orders leave the bakery before seven.</p>
+    <p class="announcement-banner-note">Each loaf rests overnight.</p>
+    <p class="announcement-banner-note">The rye keeps for a week in a paper bag.</p>
+    <p class="announcement-banner-note">Buns are best the day they are made.</p>
+    <p class="announcement-banner-note">Flour comes from a mill two towns away.</p>
+    <p class="announcement-banner-note">Leftover bread becomes crumbs, never waste.</p>
+  </div>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/announcement-banner'
+  import '@hamur/ui-web/sticky'
+
+  const banner = document.querySelector('#announcement-banner-outage')
+  const region = banner.querySelector('hamur-announcement-banner-region')
+  const outage = region.querySelector('[value="card-outage"]')
+  const button = document.querySelector('#announcement-banner-resolve')
+  const OUTAGE = { value: 'card-outage', priority: 1, dismissible: false }
+  const WORKSHOP = { value: 'workshop' }
+  banner.items = [OUTAGE, WORKSHOP]
+  button.addEventListener('click', () => {
+    const resolved = outage.isConnected
+    if (resolved) outage.remove()
+    else region.prepend(outage)
+    banner.items = resolved ? [WORKSHOP] : [OUTAGE, WORKSHOP]
+    button.textContent = resolved ? 'Report the outage again' : 'Resolve the outage'
+  })
+</script>

@@ -2,6 +2,7 @@ import type { FieldSegment } from '@hamur/ui-core'
 import type { AnyInstance, Primitive } from '@hamur/ui-core/primitive/index'
 import { dateFieldPrimitive, dateFieldTags } from '@hamur/ui-dom/date-field'
 import { dateTimeFieldPrimitive, dateTimeFieldTags } from '@hamur/ui-dom/date-time-field'
+import { durationFieldPrimitive, durationFieldTags } from '@hamur/ui-dom/duration-field'
 import { monthFieldPrimitive, monthFieldTags } from '@hamur/ui-dom/month-field'
 import { segmentFieldModel } from '@hamur/ui-dom/segment-field'
 import { timeFieldPrimitive, timeFieldTags } from '@hamur/ui-dom/time-field'
@@ -10,6 +11,7 @@ import { attributesOf, authoredOf, element, nameOf, optionNames, serverInstance 
 import type { WebBuilder } from './builders'
 import '../../src/date-field/index'
 import '../../src/date-time-field/index'
+import '../../src/duration-field/index'
 import '../../src/time-field/index'
 import '../../src/month-field/index'
 import '../../src/year-field/index'
@@ -69,6 +71,11 @@ function segmentField(target: Primitive, tags: Record<string, string>, label: st
 export const fieldsBuilders = (): Record<string, WebBuilder> => ({
   'date-field': segmentField(dateFieldPrimitive as unknown as Primitive, dateFieldTags, 'Birthday'),
   'time-field': segmentField(timeFieldPrimitive as unknown as Primitive, timeFieldTags, 'Start'),
+  'duration-field': segmentField(
+    durationFieldPrimitive as unknown as Primitive,
+    durationFieldTags,
+    'Length',
+  ),
   'date-time-field': segmentField(
     dateTimeFieldPrimitive as unknown as Primitive,
     dateTimeFieldTags,

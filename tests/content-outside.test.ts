@@ -65,8 +65,16 @@ async function setup(name: string) {
   return { root, outside: join(parent, "content-watch-docs"), inside: join(root, "content/in") }
 }
 
-test("hamur dev updates a page of a source outside the app as one inside it: a saved, an added and a removed file", async () => {
-  const { root, outside, inside } = await setup("dev")
+async function checkDevSources(poll: false | number) {
+  const { root, outside, inside } = await setup("dev-" + poll)
+  if (poll)
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      FILES["app/hamur.config.ts"]!.replace(
+        'framework: "html"',
+        `framework: "html", devServer: { watch: { poll: ${poll} } }`,
+      ),
+    )
   const port = freePort()
   const origin = `http://localhost:${port}`
   const proc = track(
@@ -119,26 +127,37 @@ test("hamur dev updates a page of a source outside the app as one inside it: a s
       )
 
     await writeFile(join(outside, "a.md"), "outside two\n")
+    expect(await html("/a")).toContain("outside two")
     await updated("a")
     await shows("/a", "outside two")
     await writeFile(join(inside, "b.md"), "inside two\n")
+    expect(await html("/b")).toContain("inside two")
     await updated("b")
     await shows("/b", "inside two")
 
     await writeFile(join(root, "../teams/core.yml"), "name: two\n")
+    expect(await html("/_hamur/content/dev/chunks/teams.json")).toContain("two")
     await updated("core", "teams")
 
     await writeFile(join(outside, "c.md"), "outside three\n")
+    expect(await html("/c")).toContain("outside three")
     await updated("c")
     await shows("/c", "outside three")
     await rm(join(outside, "c.md"))
-    await until(async () => !(await html("/c")).includes("outside three"), "the removed page")
+    expect(await html("/c")).not.toContain("outside three")
     expect(output).not.toContain("restarting")
   } finally {
     socket?.close()
     await stopProcess(proc)
   }
-}, 120_000)
+}
+
+test(
+  "hamur dev updates a page of a source outside the app as one inside it: a saved, an added and a removed file",
+  () => checkDevSources(false),
+  120_000,
+)
+test("the first request sees content saves before the watcher polls", () => checkDevSources(60_000), 120_000)
 
 test("with build.cache an edited, an added and a removed content file is a miss, outside and inside the app, and so is an edit of content.config.ts", async () => {
   const { root, outside, inside } = await setup("build")

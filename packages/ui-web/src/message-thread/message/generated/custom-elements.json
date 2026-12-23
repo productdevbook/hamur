@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread-message",
+          "attributes": [
+            {
+              "name": "message-id",
+              "fieldName": "messageId",
+              "type": {
+                "text": "string"
+              },
+              "description": "What names the message to `scrollToMessage`. It is unique in the thread."
+            },
+            {
+              "name": "own",
+              "fieldName": "own",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the reader wrote it. It brings the view back to the end when it is added."
+            },
+            {
+              "name": "pending",
+              "fieldName": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the message is still being written. It is announced once, when this turns `false`."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the message is announced. By default all but the reader's `own` are."
+            },
+            {
+              "name": "group-start",
+              "fieldName": "groupStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the first of its author's messages in a row. The Author of one that is not is\nhidden from sight and still names the message."
+            },
+            {
+              "name": "group-end",
+              "fieldName": "groupEnd",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the last of its author's messages in a row."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "messageId",
+              "type": {
+                "text": "string"
+              },
+              "description": "What names the message to `scrollToMessage`. It is unique in the thread.",
+              "attribute": "message-id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "own",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the reader wrote it. It brings the view back to the end when it is added.",
+              "attribute": "own",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pending",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the message is still being written. It is announced once, when this turns `false`.",
+              "attribute": "pending",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the message is announced. By default all but the reader's `own` are.",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "groupStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the first of its author's messages in a row. The Author of one that is not is\nhidden from sight and still names the message.",
+              "attribute": "group-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "groupEnd",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether it is the last of its author's messages in a row.",
+              "attribute": "group-end",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Author",
+          "tagName": "hamur-message-thread-author",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Time",
+          "tagName": "hamur-message-thread-time",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "When the message was written."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How the time is written: the hour and the minute by default."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Body",
+          "tagName": "hamur-message-thread-body",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-message",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-author",
+          "declaration": {
+            "name": "Author",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-time",
+          "declaration": {
+            "name": "Time",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-body",
+          "declaration": {
+            "name": "Body",
+            "module": "src/message-thread/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -724,11 +724,26 @@ export function scrollIntoViewIfNeeded(
   element: HTMLElement | null,
   direction: TextDirection,
   orientation: CompositeOrientation,
+  behavior: ScrollBehavior = 'auto',
 ) {
   if (!scrollContainer || !element || !element.scrollTo) {
     return
   }
 
+  const offsets = getScrollIntoViewOffsets(scrollContainer, element, direction, orientation)
+  scrollContainer.scrollTo({ ...offsets, behavior })
+}
+
+/**
+ * The scroll offsets that put `element` in view inside the scroll padding and with its scroll margin:
+ * the container's own when it is, else the nearest ones, which can be out of the container's range.
+ */
+export function getScrollIntoViewOffsets(
+  scrollContainer: HTMLElement,
+  element: HTMLElement,
+  direction: TextDirection,
+  orientation: CompositeOrientation,
+) {
   let targetX = scrollContainer.scrollLeft
   let targetY = scrollContainer.scrollTop
 
@@ -791,7 +806,7 @@ export function scrollIntoViewIfNeeded(
     }
   }
 
-  scrollContainer.scrollTo({ left: targetX, top: targetY, behavior: 'auto' })
+  return { left: targetX, top: targetY }
 }
 
 function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top') {
@@ -801,6 +816,10 @@ function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | '
     result += element[propName]
     if (element.offsetParent === ancestor) {
       break
+    }
+    // An ancestor with no position is no offset parent: both are measured from the one they share.
+    if (element.offsetParent === ancestor.offsetParent) {
+      return result - ancestor[propName] - ancestor[side === 'left' ? 'clientLeft' : 'clientTop']
     }
     element = element.offsetParent as HTMLElement
   }

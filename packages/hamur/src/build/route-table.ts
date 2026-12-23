@@ -5,8 +5,8 @@ import { shownPath } from "../config/errors.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import { show } from "../config/checks.ts"
 import { rootRoutes } from "../kit/routes.ts"
-import { LOAD_EXTENSIONS, loadFields, loadFileOf } from "../scan/page-modules.ts"
-import { checkRouteTable, ScanError } from "../scan/pages.ts"
+import { oldFileError } from "../scan/page-modules.ts"
+import { checkRouteTable, MODULE_EXTENSIONS, ScanError } from "../scan/pages.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -42,18 +42,18 @@ function checkShape(records: unknown[], shown: string): void {
   }
 }
 
-/** The `x.load.ts` beside a page file outside `app/pages/`, as the scan finds it beside a page. */
-async function loadBeside(file: string): Promise<string | undefined> {
+/** Refuses an `x.load.ts` beside a page file outside `app/pages/`, where no scan of the folder finds it. */
+async function refuseLoadBeside(file: string, rootDir: string): Promise<void> {
   const base = file.replace(/\.[^./\\]+$/, "")
-  const found = new Set<string>()
-  for (const extension of LOAD_EXTENSIONS)
-    if (await Bun.file(`${base}.load${extension}`).exists()) found.add(`${base}.load${extension}`)
-  return loadFileOf(base, found)
+  for (const extension of [...MODULE_EXTENSIONS, ".tsx", ".jsx"]) {
+    const load = `${base}.load${extension}`
+    if (await Bun.file(load).exists()) throw oldFileError(load, "page", () => shownPath(rootDir, load))!
+  }
 }
 
 /**
  * Runs the default export of `app/routes.ts` on the routes after `pages:extend` and returns its table. A record it made
- * gets its file resolved from `srcDir` and the load file beside it, and is checked as a scanned one.
+ * gets its file resolved from `srcDir`, and is checked as a scanned one.
  */
 export async function applyRouteTable(options: ResolvedConfig, scanned: RouteRecord[]): Promise<RouteRecord[]> {
   const file = routeTableFile(options)
@@ -93,9 +93,7 @@ export async function applyRouteTable(options: ResolvedConfig, scanned: RouteRec
         diagnostic("HAMUR_E1133", { route: record.path, file: shownPath(options.rootDir, record.file) }),
         { at: shown },
       )
-    if (record.loader !== undefined) continue
-    const load = await loadBeside(record.file)
-    if (load) Object.assign(record, await loadFields(load, options.rootDir))
+    await refuseLoadBeside(record.file, options.rootDir)
   }
   checkRouteTable(routes, { fresh, label: shown })
   return routes

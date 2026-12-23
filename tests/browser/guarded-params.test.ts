@@ -12,9 +12,9 @@ const files = {
   return <><h1>home</h1><a href="/admin/acme">to acme</a><a href="/admin/unlisted">to unlisted</a></>;
 }`,
   "app/pages/admin/[customer].tsx": `import { useRoute } from "@hamur/adapter-react";
+export const meta = { dynamicParams: false };
+export const entries = [{ customer: "acme" }];
 export default function Customer() { return <h1>{"customer " + useRoute().params.customer}</h1>; }`,
-  "app/pages/admin/[customer].load.ts": `export const entries = () => [{ customer: "acme" }];
-export const dynamicParams = false;`,
 }
 
 const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", preset: "bun", routeRules: {

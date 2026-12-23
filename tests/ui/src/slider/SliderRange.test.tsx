@@ -1,0 +1,202 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createRenderer, isJSDOM } from '#test-utils'
+import { act, fireEvent } from '@mui/internal-test-utils'
+import {
+  ControlledRange,
+  RangeSlider,
+  StyledRange,
+  byTestId,
+  control,
+  inputs,
+  range,
+  root,
+} from './fixtures'
+
+/** The Root's `--slider-range-start` and `--slider-range-end`, run on every framework. */
+
+async function key(input: HTMLInputElement, name: string) {
+  await act(() => input.focus())
+  await fireEvent.keyDown(input, { key: name })
+}
+
+const pointerAt = (clientX: number) => ({
+  pointerType: 'mouse',
+  isPrimary: true,
+  button: 0,
+  buttons: 1,
+  clientX,
+  clientY: 10,
+})
+
+describe('<Slider.Root /> range variables', () => {
+  const { render, renderToString } = createRenderer()
+
+  it.each([
+    { name: 'one value', rootProps: { defaultValue: 30 }, expected: ['0%', '30%'] },
+    { name: 'two values', rootProps: { defaultValue: [20, 60] }, expected: ['20%', '60%'] },
+    {
+      name: 'unsorted values on their own scale',
+      rootProps: { defaultValue: [260, 80], min: 0, max: 400 },
+      expected: ['20%', '65%'],
+    },
+    {
+      name: 'a negative min',
+      rootProps: { defaultValue: [-50, 50], min: -100, max: 100 },
+      expected: ['25%', '75%'],
+    },
+  ])('carries both for $name', async ({ rootProps, expected }) => {
+    await render(<RangeSlider rootProps={rootProps} />)
+
+    expect(range()).toEqual(expected)
+  })
+
+  it('carries 0% for both when min equals max', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await render(<RangeSlider rootProps={{ defaultValue: [5, 5], min: 5, max: 5 }} />)
+
+    expect(range()).toEqual(['0%', '0%'])
+  })
+
+  it('follows the keyboard', async () => {
+    await render(<RangeSlider rootProps={{ defaultValue: [20, 60] }} />)
+    expect(range()).toEqual(['20%', '60%'])
+
+    await key(inputs()[0], 'ArrowRight')
+    expect(range()).toEqual(['21%', '60%'])
+
+    await key(inputs()[1], 'End')
+    expect(range()).toEqual(['21%', '100%'])
+  })
+
+  it('follows a drag before the release', async () => {
+    const onValueCommitted = vi.fn()
+    await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueCommitted }} />)
+    if (isJSDOM) {
+      // jsdom has no layout and no pointer capture.
+      vi.spyOn(control(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 20))
+      control().hasPointerCapture = () => false
+    }
+    const box = control().getBoundingClientRect()
+    const at = (share: number) => ({
+      ...pointerAt(box.left + box.width * share),
+      clientY: box.top + box.height / 2,
+    })
+
+    await fireEvent.pointerDown(control(), at(0.7))
+    expect(range()).toEqual(['20%', '70%'])
+
+    await fireEvent.pointerMove(document.body, at(0.9))
+    expect(range()).toEqual(['20%', '90%'])
+    expect(onValueCommitted).not.toHaveBeenCalled()
+
+    await fireEvent.pointerUp(document.body, { ...at(0.9), buttons: 0 })
+    expect(range()).toEqual(['20%', '90%'])
+  })
+
+  it('follows a controlled value set from outside', async () => {
+    const { user } = await render(<ControlledRange />)
+    expect(range()).toEqual(['20%', '60%'])
+
+    await user.click(byTestId('set'))
+
+    expect(range()).toEqual(['30%', '90%'])
+  })
+
+  it('stays with a controlled value whose owner drops the change', async () => {
+    await render(<ControlledRange hold />)
+
+    await key(inputs()[0], 'ArrowRight')
+
+    expect(range()).toEqual(['20%', '60%'])
+  })
+
+  it("keeps the user's style on the Root, also after it changes", async () => {
+    const { user } = await render(<StyledRange />)
+    expect(root().style.width).toBe('200px')
+    expect(root().style.getPropertyValue('--own-gap')).toBe('3px')
+    expect(range()).toEqual(['20%', '60%'])
+
+    await key(inputs()[0], 'ArrowRight')
+    expect(root().style.width).toBe('200px')
+    expect(range()).toEqual(['21%', '60%'])
+
+    await user.click(byTestId('widen'))
+    expect(root().style.width).toBe('300px')
+    expect(root().style.getPropertyValue('--own-gap')).toBe('3px')
+    expect(range()).toEqual(['21%', '60%'])
+  })
+
+  it('renders them on the server and hydrates them', async () => {
+    const { container, hydrate } = await renderToString(
+      <RangeSlider rootProps={{ defaultValue: [20, 60] }} />,
+    )
+    const served = container.querySelector('[data-testid="root"]') as HTMLElement
+    expect(range(served)).toEqual(['20%', '60%'])
+
+    await hydrate()
+
+    expect(range()).toEqual(['20%', '60%'])
+  })
+
+  describe.skipIf(isJSDOM)('layout', () => {
+    it('is inherited by every part', async () => {
+      await render(<RangeSlider rootProps={{ defaultValue: [20, 60] }} />)
+
+      for (const testId of ['selected', 'control', 'indicator', 'thumb-0']) {
+        const style = getComputedStyle(byTestId(testId))
+        expect(style.getPropertyValue('--slider-range-start')).toBe('20%')
+        expect(style.getPropertyValue('--slider-range-end')).toBe('60%')
+      }
+    })
+
+    it.each([
+      { name: 'center alignment', rtl: false, edge: false },
+      { name: 'center alignment right to left', rtl: true, edge: false },
+      { name: 'edge alignment with the inset', rtl: false, edge: true },
+      { name: 'edge alignment with the inset right to left', rtl: true, edge: true },
+    ])("clips a layer at the thumbs' centres with $name", async ({ rtl, edge }) => {
+      await render(
+        <RangeSlider
+          rtl={rtl}
+          inset={edge}
+          rootProps={{ defaultValue: [20, 70], thumbAlignment: edge ? 'edge' : 'center' }}
+        />,
+      )
+      const centre = (testId: string) => {
+        const box = byTestId(testId).getBoundingClientRect()
+        return box.left + box.width / 2
+      }
+      const box = byTestId('selected').getBoundingClientRect()
+      // A clipped part of an element takes no hit, so hit testing reads the painted edges.
+      const painted = (x: number) =>
+        document.elementFromPoint(x, box.top + box.height / 2) === byTestId('selected')
+      const [left, right] = [centre('thumb-0'), centre('thumb-1')].sort((a, b) => a - b)
+
+      await vi.waitFor(() => expect(painted(left + 2)).toBe(true))
+      expect(painted(left - 2)).toBe(false)
+      expect(painted(right - 2)).toBe(true)
+      expect(painted(right + 2)).toBe(false)
+    })
+
+    it('takes a press on the Control and none on what lies beside it', async () => {
+      const onValueChange = vi.fn()
+      await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueChange }} />)
+      const press = async (testId: string) => {
+        const target = byTestId(testId)
+        const box = target.getBoundingClientRect()
+        const at = { ...pointerAt(box.left + box.width * 0.9), clientY: box.top + box.height / 2 }
+        await fireEvent.pointerDown(target, at)
+        await fireEvent.pointerUp(target, { ...at, buttons: 0 })
+      }
+
+      await press('selected')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(range()).toEqual(['20%', '60%'])
+
+      await press('control')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(range()[1]).not.toBe('60%')
+    })
+  })
+})

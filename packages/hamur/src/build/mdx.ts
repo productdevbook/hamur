@@ -12,6 +12,7 @@ import { isMdxPage, markdownPageMeta, metaExport } from "../scan/markdown-pages.
 import type { RouteRecord } from "../scan/types.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
+import { mdxPageText } from "./entries-step.ts"
 import { fromRealPath, realPath } from "./paths.ts"
 import { matches, type ChainStep, type StepContext, type TransformOptions } from "./transform-chain.ts"
 import type { BuildTarget } from "./vfs.ts"
@@ -236,7 +237,12 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
       at: shown,
     })
   const page = isPage(hamur, file)
-  const { frontmatter, body } = splitFrontmatter("app", source, (text) => Bun.YAML.parse(text), shown)
+  const { frontmatter, body } = splitFrontmatter(
+    "app",
+    page ? mdxPageText(source, file, shown) : source,
+    (text) => Bun.YAML.parse(text),
+    shown,
+  )
   const meta = page ? markdownPageMeta(frontmatter, shown) : undefined
   const { compile } = await mdxCompiler(rootDir, shown)
   const headings: MdHeading[] = []

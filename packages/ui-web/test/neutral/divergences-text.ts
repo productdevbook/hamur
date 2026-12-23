@@ -1,5 +1,5 @@
 /**
- * The divergences of PasswordInput, SearchField, MaskedInput, CurrencyInput, PhoneInput,
+ * The divergences of PasswordInput, SearchField, MaskedInput, CurrencyInput, PhoneInput, PaymentCard,
  * TextareaAutosize and Editable (BN-705, the inputs), by the reasons of `divergences.ts`. A name is
  * a fragment of the full test name.
  */
@@ -42,6 +42,7 @@ const noRender = [
 /** The adapter has no `renderToString` (`serverRendering`): the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
   'PromptInput > server render > ',
+  '<InlineCompletion /> > server > ',
   '<CurrencyInput /> > server and hydration > hydrates Accounting with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Outside with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Price with no mismatch',
@@ -76,9 +77,10 @@ const serverRendering = [
   '<TextareaAutosize /> > markup > has no inline style before mount',
   '<TextareaAutosize /> > server > hydrates with no warning or error and keeps every attribute the server rendered',
   '<TextareaAutosize /> > server > renders the textarea with rows and no style',
+  '<PaymentCard /> > server and hydration > ',
 ]
 
-/** A MaskedInput, a CurrencyInput, a PhoneInput and an Editable have no hidden input in the document: their root is a form-associated element whose value and validity reach the form through `ElementInternals` (`noHiddenInput`). The tests that read the hidden input's value, `required`, `pattern`, `min`, `max` or validity have none to find. */
+/** A MaskedInput, a CurrencyInput, a PhoneInput, a PaymentCard and an Editable have no hidden input in the document: their root is a form-associated element whose value and validity reach the form through `ElementInternals` (`noHiddenInput`). The tests that read the hidden input's value, `required`, `pattern`, `min`, `max` or validity have none to find. */
 const noHiddenInput = [
   '<PhoneInput /> > markup > renders the number in a hidden input with the name, and the region in a second one',
   '<PhoneInput /> > typing > reports E.164 as the national number is typed',
@@ -211,6 +213,23 @@ const noHiddenInput = [
   '<MaskedInput /> > undo and redo > keeps 100 entries over 101 edits, the first one gone',
   '<MaskedInput /> > undo and redo > reports undo with reason input-change; a cancel keeps the value and the history position',
   '<MaskedInput /> > undo and redo > restores the value and the caret with Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y',
+  '<PaymentCard /> > auto advance > does not move on a paste',
+  '<PaymentCard /> > auto advance > does not move on an autofill',
+  '<PaymentCard /> > auto advance > goes back from an empty input on Backspace and deletes with the next press',
+  '<PaymentCard /> > expiry > accepts this month and rejects last month',
+  '<PaymentCard /> > expiry > reads MM-YY filled in with no inputType',
+  '<PaymentCard /> > expiry > reads MM/YYYY filled in with no inputType',
+  '<PaymentCard /> > expiry > reads MMYY filled in with no inputType',
+  '<PaymentCard /> > expiry > reads YYYY-MM filled in with no inputType',
+  '<PaymentCard /> > expiry > rejects a year past maxYears',
+  '<PaymentCard /> > number > accepts a Visa number of ',
+  '<PaymentCard /> > number > groups by the brand while typing and submits digits',
+  '<PaymentCard /> > number > is not complete with a wrong check digit',
+  '<PaymentCard /> > number > refuses a digit past the longest length of the brand',
+  '<PaymentCard /> > number > removes the digit beside the separator on ',
+  '<PaymentCard /> > number > reports a rejected character and keeps the value',
+  '<PaymentCard /> > security code > takes three digits for a Visa and four for an American Express',
+  '<PaymentCard /> > takes a deletion by the browser',
 ]
 
 /** An absent part keeps its element, `hidden` (`absentPartKeepsElement`): a SearchField's Clear while empty, a Field.Error while valid, a CurrencyInput's inline Symbol, and an Editable's Input while not editing (the check that starts most of its tests) and its Preview while editing. */
@@ -335,18 +354,22 @@ const absentPartKeepsElement = [
   '<SearchField.Input /> > IME composition > holds the composing value without onValueChange or data-filled, and shows the Clear',
   '<SearchField.Root /> > prop: defaultValue > starts empty without a defaultValue',
   '<SearchField.Root /> > prop: readOnly > makes the Input readonly, sets data-readonly and renders no Clear while filled',
+  '<PaymentCard /> > validation > shows no error while the user types',
 ]
 
 /** A controlled key has no controlled mode (`noControlledMode`): the `value` or `visible` the test writes is the default, so an edit, a toggle or a form reset is not held back for the app to write it, and the controlled-without-handler warning has no case. */
 const noControlledMode = [
   '<CurrencyInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<CurrencyInput /> > forms and reset > requests null for Controlled, which has no defaultValue, and shows what its state says',
+  '<InlineCompletion /> > the suggestion > waits for the app when `suggestion` is controlled',
   '<MaskedInput /> > controlled and events > keeps the text and the caret when the controlled setter is never called',
   '<MaskedInput /> > form reset > calls PhoneControlled’s onValueChange with defaultValue and shows what its state says',
   '<PasswordInput.Root /> > prop: visible > does not change a controlled Root until visible does',
   '<SearchField.Root /> > form reset > requests its defaultValue with form-reset from a controlled Root',
   '<SearchField.Root /> > form reset > requests the default empty defaultValue with form-reset from a controlled Root',
   '<SearchField.Root /> > prop: value > does not change a controlled Root until value does',
+  '<PaymentCard /> > auto advance > moves only once the app takes the digit of a controlled value, frozen: true',
+  '<PaymentCard /> > state > undoes an edit the app did not take',
 ]
 
 /** The author's listeners run before the part's handling, which listens on the root node (`authorListenersFirst`): an ancestor's `onKeyDown`, and a Dialog's or a Popover's Escape listener, see the Escape the Input clears and stops before its handler runs. */

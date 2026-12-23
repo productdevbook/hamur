@@ -228,6 +228,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'date-field': /^(DateField|dateField\.|date-field\.)/,
   'time-field': /^(TimeField|dateField\.|date-field\.)/,
   'date-time-field': /^(DateTimeField|dateField\.|date-field\.)/,
+  'duration-field': /^(DurationField|durationField\.|duration-field\.)/,
   'date-picker': /^(DatePicker|datePicker\.|date-picker\.)/,
   'date-range-picker': /^(DateRangePicker|datePicker\.|date-picker\.|date-range-picker\.)/,
   pagination: /^(Pagination|pagination\.)/,
@@ -272,8 +273,10 @@ const TEST_FILES: Record<string, RegExp> = {
   'segment-group': /^(SegmentGroup|segment-group\.)/,
   'media-player': /^(MediaPlayer|media-player\.)/,
   'mention-input': /^(MentionInput|mention-input\.)/,
+  'token-field': /^(TokenField|token-field[.-])/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
+  'payment-card': /^(PaymentCard|payment-card\.)/,
   'currency-input': /^(CurrencyInput|currency-input\.)/,
   'month-calendar': /^(MonthCalendar|month-calendar\.|calendar\.)/,
   'month-range-calendar': /^(MonthRangeCalendar|month-range-calendar\.|calendar\.)/,
@@ -302,8 +305,17 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  'announcement-banner': /^(AnnouncementBanner|announcement-banner[.-])/,
+  'swipe-actions': /^(SwipeActions|swipe-actions\.)/,
+  'animated-image': /^(AnimatedImage|animated-image\.)/,
+  'drill-down-menu': /^(DrillDownMenu|drill-down-menu\.)/,
+  'section-nav': /^(SectionNav|section-nav\.)/,
   log: /^(Log|log\.)/,
+  'message-thread': /^(MessageThread|message-thread\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'inline-completion': /^(InlineCompletion|inline-completion\.)/,
+  'reasoning-disclosure': /^(ReasoningDisclosure|reasoning-disclosure\.)/,
+  'list-detail': /^(ListDetail|list-detail\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -313,10 +325,16 @@ const TEST_FILES: Record<string, RegExp> = {
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
   'search-highlight': /^(SearchHighlight|search-highlight\.)/,
+  'rolling-number': /^(RollingNumber|rolling-number\.)/,
+  'camera-capture': /^(CameraCapture|camera-capture\.)/,
+  stories: /^(Stories|stories\.)/,
+  'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
+  'table-of-contents': /^(TableOfContents|table-of-contents\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
   popconfirm: /^(Popconfirm|popconfirm\.)/,
+  'truncated-text': /^(TruncatedText|truncated-text\.)/,
   spotlight: /^(Spotlight|spotlight\.)/,
   // The adapters' own RangeCalendar tests live in calendar.test.ts beside Calendar's.
   'range-calendar': /^(RangeCalendar|range-calendar\.|calendar\.test\.)/,
@@ -374,6 +392,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popover: {
       file: 'packages/ui-angular/src/popover/parts/index.ts',
       insertAfter: /export class PopoverRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    'truncated-text': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
     },
     popconfirm: {
       file: 'packages/ui-angular/src/popconfirm/parts/index.ts',
@@ -509,7 +531,32 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'rolling-number': ANGULAR_PRIMITIVE_ROOT,
+    'camera-capture': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    stories: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'announcement-banner': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'loading-overlay': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'animated-image': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'zoomable-view': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'table-of-contents': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -517,11 +564,36 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'drill-down-menu': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'section-nav': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     log: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'message-thread': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'inline-completion': ANGULAR_PRIMITIVE_ROOT,
+    'reasoning-disclosure': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'swipe-actions': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'list-detail': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -611,6 +683,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/mention-input/parts/index.ts',
       insertAfter: /export class MentionInputRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
     },
+    'token-field': {
+      file: 'packages/ui-angular/src/token-field/parts/index.ts',
+      insertAfter: /export class TokenFieldRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+      tests: ['packages/ui-angular/test/token-field-idioms.test.ts'],
+    },
     'transfer-list': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -633,6 +710,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/overflow-list-idioms.test.ts'],
     },
     'visually-hidden': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'payment-card': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -720,6 +801,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
         'packages/ui-angular/test/dateField.test.ts',
         'packages/ui-angular/test/date-field-idioms.test.ts',
       ],
+    },
+    'duration-field': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+      tests: ['packages/ui-angular/test/duration-field.test.ts'],
     },
     'date-time-field': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
@@ -940,6 +1026,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/internals/segment-field/segmentField.tsx',
       'SegmentFieldRoot',
     ),
+    'duration-field': react(
+      'packages/ui-react/src/internals/segment-field/segmentField.tsx',
+      'SegmentFieldRoot',
+    ),
     'time-field': react(
       'packages/ui-react/src/internals/segment-field/segmentField.tsx',
       'SegmentFieldRoot',
@@ -1094,9 +1184,17 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/mention-input/root/MentionInputRoot.tsx',
       'MentionInputRoot',
     ),
+    'token-field': react(
+      'packages/ui-react/src/token-field/root/TokenFieldRoot.tsx',
+      'TokenFieldRoot',
+    ),
     'transfer-list': react(
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
+    ),
+    'payment-card': react(
+      'packages/ui-react/src/payment-card/brand/PaymentCardBrand.tsx',
+      'PaymentCardBrand',
     ),
     'masked-input': react(
       'packages/ui-react/src/masked-input/root/MaskedInputRoot.tsx',
@@ -1145,10 +1243,29 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/search-highlight/search/SearchHighlightSearch.tsx',
       'Boundary',
     ),
+    'inline-completion': react(
+      'packages/ui-react/src/inline-completion/input/InlineCompletionInput.tsx',
+      'InlineCompletionInput',
+    ),
+    'reasoning-disclosure': react(
+      'packages/ui-react/src/reasoning-disclosure/root/ReasoningDisclosureRoot.tsx',
+      'ReasoningDisclosureRoot',
+    ),
+    'rolling-number': react('packages/ui-react/src/rolling-number/RollingNumber.tsx', 'Places'),
+    'camera-capture': react(
+      'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
+      'CameraCaptureRoot',
+    ),
+    'drill-down-menu': react(
+      'packages/ui-react/src/drill-down-menu/level/DrillDownMenuLevel.tsx',
+      'DrillDownMenuLevel',
+    ),
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
     ),
+    stories: react('packages/ui-react/src/stories/root/StoriesRoot.tsx', 'StoriesRoot'),
+    'zoomable-view': REACT_PRIMITIVE_ROOT,
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1159,6 +1276,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popconfirm: react(
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
+    ),
+    'truncated-text': react(
+      'packages/ui-react/src/truncated-text/text/TruncatedTextText.tsx',
+      'TruncatedTextText',
     ),
     spotlight: react('packages/ui-react/src/spotlight/popup/SpotlightPopup.tsx', 'SpotlightPopup'),
   },
@@ -1183,6 +1304,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: DOM_POPOVER_RUNTIME,
     },
     popconfirm: VUE_PRIMITIVE_ROOT,
+    'truncated-text': VUE_PRIMITIVE_ROOT,
     spotlight: VUE_PRIMITIVE_ROOT,
     tooltip: VUE_PRIMITIVE_ROOT,
     'preview-card': VUE_PRIMITIVE_ROOT,
@@ -1250,12 +1372,26 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    'announcement-banner': VUE_PRIMITIVE_ROOT,
+    'animated-image': VUE_PRIMITIVE_ROOT,
+    'section-nav': VUE_PRIMITIVE_ROOT,
+    'table-of-contents': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    'drill-down-menu': VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
+    'message-thread': VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'reasoning-disclosure': VUE_PRIMITIVE_ROOT,
+    'swipe-actions': VUE_PRIMITIVE_ROOT,
+    'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
     'search-highlight': VUE_PRIMITIVE_ROOT,
+    'inline-completion': VUE_PRIMITIVE_ROOT,
+    'rolling-number': VUE_PRIMITIVE_ROOT,
+    'camera-capture': VUE_PRIMITIVE_ROOT,
+    stories: VUE_PRIMITIVE_ROOT,
+    'zoomable-view': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1291,6 +1427,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/media-player-idioms.test.ts'],
     },
     'mention-input': VUE_PRIMITIVE_ROOT,
+    'token-field': {
+      ...VUE_PRIMITIVE_ROOT,
+      tests: ['packages/ui-vue/test/token-field-idioms.test.ts'],
+    },
     'transfer-list': {
       ...VUE_PRIMITIVE_ROOT,
       tests: ['packages/ui-vue/test/transfer-list-idioms.test.ts'],
@@ -1311,6 +1451,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/json-tree-view-idioms.test.ts'],
     },
     'masked-input': VUE_PRIMITIVE_ROOT,
+    'payment-card': VUE_PRIMITIVE_ROOT,
     'currency-input': VUE_PRIMITIVE_ROOT,
     'textarea-autosize': VUE_PRIMITIVE_ROOT,
     'week-calendar': {
@@ -1342,6 +1483,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'year-range-picker': VUE_PICKER_ROOT,
     'date-time-field': VUE_SEGMENT_FIELD_ROOT,
     'time-field': VUE_SEGMENT_FIELD_ROOT,
+    'duration-field': VUE_SEGMENT_FIELD_ROOT,
     'number-field': {
       file: 'packages/ui-vue/src/primitive.ts',
       insertAfter: VUE_PARTS_ROOT_SETUP,
@@ -1436,6 +1578,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'alert-dialog': {
       file: 'packages/ui-svelte/src/alert-dialog/parts/AlertDialogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'truncated-text': {
+      file: 'packages/ui-svelte/src/truncated-text/parts/TruncatedTextRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     popconfirm: {
@@ -1579,6 +1725,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: SVELTE_SCRIPT,
       tests: SVELTE_PICKER_TESTS,
     },
+    'duration-field': {
+      file: 'packages/ui-svelte/src/duration-field/parts/DurationFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'time-field': {
       file: 'packages/ui-svelte/src/time-field/parts/TimeFieldRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1664,20 +1814,76 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/search-highlight/parts/SearchHighlightRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'inline-completion': {
+      file: 'packages/ui-svelte/src/inline-completion/parts/InlineCompletionRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'rolling-number': {
+      file: 'packages/ui-svelte/src/rolling-number/parts/RollingNumberRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'camera-capture': {
+      file: 'packages/ui-svelte/src/camera-capture/parts/CameraCaptureRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    stories: {
+      file: 'packages/ui-svelte/src/stories/parts/StoriesRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'announcement-banner': {
+      file: 'packages/ui-svelte/src/announcement-banner/parts/AnnouncementBannerRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'drill-down-menu': {
+      file: 'packages/ui-svelte/src/drill-down-menu/parts/DrillDownMenuRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'loading-overlay': {
       file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'animated-image': {
+      file: 'packages/ui-svelte/src/animated-image/parts/AnimatedImageRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'zoomable-view': {
+      file: 'packages/ui-svelte/src/zoomable-view/parts/ZoomableViewRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'table-of-contents': {
+      file: 'packages/ui-svelte/src/table-of-contents/parts/TableOfContentsRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'reasoning-disclosure': {
+      file: 'packages/ui-svelte/src/reasoning-disclosure/parts/ReasoningDisclosureRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'section-nav': {
+      file: 'packages/ui-svelte/src/section-nav/parts/SectionNavRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     log: {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'message-thread': {
+      file: 'packages/ui-svelte/src/message-thread/parts/MessageThreadRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'swipe-actions': {
+      file: 'packages/ui-svelte/src/swipe-actions/parts/SwipeActionsRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'link-card': {
       file: 'packages/ui-svelte/src/link-card/parts/LinkCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'list-detail': {
+      file: 'packages/ui-svelte/src/list-detail/parts/ListDetailRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     breadcrumb: {
@@ -1773,10 +1979,19 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: SVELTE_SCRIPT,
       tests: ['packages/ui-svelte/test/mention-input-idioms.svelte.test.ts'],
     },
+    'token-field': {
+      file: 'packages/ui-svelte/src/token-field/parts/TokenFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+      tests: ['packages/ui-svelte/test/token-field-idioms.svelte.test.ts'],
+    },
     'transfer-list': {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',
       insertAfter: /<script lang="ts" generics="[^"]*">\n/,
       tests: ['packages/ui-svelte/test/transfer-list-idioms.svelte.test.ts'],
+    },
+    'payment-card': {
+      file: 'packages/ui-svelte/src/payment-card/parts/PaymentCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
     },
     'masked-input': {
       file: 'packages/ui-svelte/src/masked-input/parts/MaskedInputRoot.svelte',

@@ -11,21 +11,21 @@ import { ConfigError } from "../config/errors.ts"
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 test("parseDiagnosticMessage reads the location, the code and the text, and the URL must be the code's own", () => {
-  const text = 'Unknown export "laod" in app/x.load.ts'
-  expect(parseDiagnosticMessage(diagnostic("HAMUR_W1242", text))).toEqual({ code: "HAMUR_W1242", text })
-  expect(parseDiagnosticMessage(`app/x.load.ts:3:14: ${diagnostic("HAMUR_W1242", text)}`)).toEqual({
-    at: "app/x.load.ts:3:14",
-    code: "HAMUR_W1242",
+  const text = "import() with a computed specifier is not bundled"
+  expect(parseDiagnosticMessage(diagnostic("HAMUR_W1218", text))).toEqual({ code: "HAMUR_W1218", text })
+  expect(parseDiagnosticMessage(`app/pages/x.ts:3:14: ${diagnostic("HAMUR_W1218", text)}`)).toEqual({
+    at: "app/pages/x.ts:3:14",
+    code: "HAMUR_W1218",
     text,
   })
   expect(
     parseDiagnosticMessage(
-      `app/x.load.ts:3:14: ${diagnostic("HAMUR_W1242", text)}\n  3 | export const laod = 1;\n    |              ^`,
+      `app/pages/x.ts:3:14: ${diagnostic("HAMUR_W1218", text)}\n  3 | export const mata = 1;\n    |              ^`,
     ),
-  ).toEqual({ at: "app/x.load.ts:3:14", code: "HAMUR_W1242", text })
-  expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see ${diagnosticURL("HAMUR_W1227")}`)).toBeUndefined()
-  expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see https://example.com/errors/HAMUR_W1242`)).toBeUndefined()
-  expect(parseDiagnosticMessage(`HAMUR_W9999 ${text}; see ${diagnosticURL("HAMUR_W1242")}`)).toBeUndefined()
+  ).toEqual({ at: "app/pages/x.ts:3:14", code: "HAMUR_W1218", text })
+  expect(parseDiagnosticMessage(`HAMUR_W1218 ${text}; see ${diagnosticURL("HAMUR_W1227")}`)).toBeUndefined()
+  expect(parseDiagnosticMessage(`HAMUR_W1218 ${text}; see https://example.com/errors/HAMUR_W1218`)).toBeUndefined()
+  expect(parseDiagnosticMessage(`HAMUR_W9999 ${text}; see ${diagnosticURL("HAMUR_W1218")}`)).toBeUndefined()
   expect(parseDiagnosticMessage(text)).toBeUndefined()
 })
 
@@ -45,8 +45,8 @@ test("a DiagnosticError gives its code, text, location, and its row's title, fix
 })
 
 test("an absolute location is made relative to the root; a coded message in a plain Error is read", () => {
-  const error = new Error(`/app/app/pages/a.tsx: ${diagnostic("HAMUR_W1242", "x")}`)
-  expect(toDiagnostic(error, "/app")).toMatchObject({ severity: "error", code: "HAMUR_W1242", file: "app/pages/a.tsx" })
+  const error = new Error(`/app/app/pages/a.tsx: ${diagnostic("HAMUR_W1218", "x")}`)
+  expect(toDiagnostic(error, "/app")).toMatchObject({ severity: "error", code: "HAMUR_W1218", file: "app/pages/a.tsx" })
 })
 
 test("a message that starts with file:line:column is located; anything else is a bare error", () => {
@@ -70,9 +70,9 @@ test("a log record's level is its severity; one without a code names its logger"
     message: "no code",
     source: "seo",
   })
-  expect(recordDiagnostic({ ...base, level: "fatal", msg: diagnostic("HAMUR_W1242", "x") }, "/app")).toMatchObject({
+  expect(recordDiagnostic({ ...base, level: "fatal", msg: diagnostic("HAMUR_W1218", "x") }, "/app")).toMatchObject({
     severity: "error",
-    code: "HAMUR_W1242",
+    code: "HAMUR_W1218",
   })
 })
 
