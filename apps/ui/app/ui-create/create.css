@@ -607,6 +607,7 @@ svg[data-uc-icons] > :not([data-uc-icon]) {
 }
 .uc-take a {
   color: var(--link);
+  text-decoration-line: underline;
   text-underline-offset: 3px;
 }
 .uc-panel {

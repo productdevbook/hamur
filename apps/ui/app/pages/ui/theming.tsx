@@ -108,7 +108,7 @@ export default function UiTheming() {
                 read from that mapping in <code>packages/ui/tokens/base.css</code>, with the neutral
                 theme&apos;s values:
               </p>
-              <ScrollBox label="Tokens">
+              <ScrollBox label="Table of tokens">
                 <table className="u-tbl ui-tokens" data-ui-tokens={names.length}>
                   <thead>
                     <tr>
@@ -159,7 +159,7 @@ export default function UiTheming() {
                 One value, <code>--radius</code>, sets every corner. The rounded utilities are steps
                 of it, so a rounder or squarer theme changes one line:
               </p>
-              <ScrollBox label="Radius">
+              <ScrollBox label="Table of radius steps">
                 <table className="u-tbl" data-ui-radii={base.radii.length}>
                   <thead>
                     <tr>

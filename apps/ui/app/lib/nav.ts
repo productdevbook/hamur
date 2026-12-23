@@ -42,6 +42,8 @@ export interface NavEntry {
   /** An entry with no `href` has no page yet: it shows, but is no link. */
   href?: string
   tag?: string
+  /** How many the page lists. */
+  count?: number
 }
 
 export interface NavGroup {
@@ -58,6 +60,8 @@ export interface UiNavItem {
   group: string
   /** Planned, not built yet: listed without a link. */
   soon?: boolean
+  /** A page of its own that is no item of the registry: Typography, the one on toasts. */
+  pointer?: boolean
 }
 
 export const START: NavEntry[] = [
@@ -129,7 +133,9 @@ export const styledNav = (items: UiNavItem[]): NavGroup[] => [
   {
     title: 'Styled layer',
     entries: STYLED.map((entry) =>
-      entry.href === '/ui/components' ? { ...entry, tag: String(items.length) } : entry,
+      entry.href === '/ui/components'
+        ? { ...entry, count: items.filter((item) => !item.soon && !item.pointer).length }
+        : entry,
     ),
   },
   {

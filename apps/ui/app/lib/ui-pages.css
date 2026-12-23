@@ -51,6 +51,11 @@
   vertical-align: -4px;
 }
 
+/* Tailwind CSS's preflight, there for the previews, takes the underline off. */
+.ui-page .u-prose :is(p, li, dd) a:not([class], .cp-mount *, .ui-surface *) {
+  text-decoration-line: underline;
+}
+
 /* The first page. */
 .ui-start > .u-wall {
   display: grid;
@@ -260,6 +265,9 @@
   gap: 16px;
   padding: 18px 20px;
 }
+.ui-cli > * {
+  min-width: 0;
+}
 .ui-cli > div {
   display: flex;
   align-items: center;
@@ -341,6 +349,16 @@
 }
 .ui-token {
   font-size: 13px;
+}
+.ui-pairs b {
+  font-size: 19px;
+}
+.ui-pairs .ui-token {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--fg);
 }
 .ui-tokens :is(td, th) {
   white-space: nowrap;
@@ -462,6 +480,11 @@
   margin: 2px 6px 2px 0;
 }
 
+@media (max-height: 720px) and (min-width: 1121px) {
+  .ui-page .cp-stage-main > .cp-mount {
+    zoom: 0.88;
+  }
+}
 @media (min-width: 1121px) {
   .ui-row[data-current] > [data-component] {
     justify-self: start;
