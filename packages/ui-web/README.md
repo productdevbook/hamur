@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -771,6 +771,13 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **List Detail.** `<hamur-list-detail>` with `-list`, `-item`, `-detail`, `-title`, `-back` and `-empty`.
+  An Item and a Back wrap your `<button>`, or your `<a href>` with `native-button="false"`; an Item's
+  `value` is an attribute. A `value` attribute on the Root is the starting value and the property
+  controls it; `valuechange` and `stackedchange` report changes, and `initialFocus` and `finalFocus`
+  are properties. Give the Root, the List and the Detail `display: block`: the panes are observed as
+  painted. The Title gets `role="heading"` with `aria-level="2"`, and the Detail is named by it only
+  with a role of its own (`role="region"`).
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.

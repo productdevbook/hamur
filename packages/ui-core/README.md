@@ -1136,6 +1136,16 @@ transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it
 animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
 development warnings. `test/animated-image.test.ts` covers them.
 
+## List Detail
+
+`list-detail.ts` holds the decisions of List Detail, a list and the item picked from it, side by side
+or one at a time: the pane a value shows (`getListDetailView`), the direction of the last change
+(`getListDetailActivationDirection`: `forward` into an item, `backward` to the list), whether the panes
+are stacked from what is painted (`getListDetailStacked`: one of the two, and `null`, no answer, for a
+hidden Root), the pane focus moves to (`getListDetailFocusMove`: stacked, the one that is shown; side
+by side, only when a change took the focused element away) and the warning about a missing pane.
+`test/list-detail.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

@@ -76,6 +76,7 @@ import { headerBuilders } from './header'
 import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
 import { swipeActionsBuilders } from './swipe-actions'
+import { listDetailBuilders } from './list-detail'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { animatedImageBuilders } from './animated-image'
 import { phoneInputBuilders } from './phone-input'
@@ -754,6 +755,7 @@ export const builders: Record<string, WebBuilder> = {
   ...logBuilders(),
   ...linkCardBuilders(),
   ...swipeActionsBuilders(),
+  ...listDetailBuilders(),
   ...loadingOverlayBuilders(),
   ...animatedImageBuilders(),
   ...phoneInputBuilders(),

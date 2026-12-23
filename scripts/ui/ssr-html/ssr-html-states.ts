@@ -560,6 +560,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
     },
   ],
+  'list-detail': [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Title takes its generated id when it binds; the server template has none, so an author who points at one writes its id',
+    },
+  ],
   'loading-overlay': [
     {
       framework: 'web',
@@ -2738,6 +2746,8 @@ export const residues: Record<string, Residue> = {
   'swipe-actions': {},
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
+  // A List of two Items and a Detail with its Back, Title and Empty (`listDetailTree`).
+  'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.

@@ -48,17 +48,20 @@ function targetsOf(primitive: Primitive) {
 /** A popup's slot props are typed through the file's `Prop` alias, which keeps each input on one line. */
 let aliasProps = false
 
+const isNullable = (descriptor: OptionDescriptor) =>
+  (descriptor as { nullable?: boolean }).nullable === true
+
 /** The TypeScript type of an option's value, from its descriptor's kind. */
 function typeOf(key: string, descriptor: OptionDescriptor, slot: string | undefined) {
   switch (descriptor.kind) {
     case 'boolean':
-    case 'string':
     case 'number':
       return descriptor.kind
     case 'enum':
       return (descriptor.values ?? []).map((value) => JSON.stringify(value)).join(' | ')
+    case 'string':
     case 'id':
-      return (descriptor as { nullable?: boolean }).nullable ? 'string | null' : 'string'
+      return isNullable(descriptor) ? 'string | null' : 'string'
     default:
       return slot
         ? aliasProps
@@ -181,9 +184,13 @@ function outputsOf(
     } else if (descriptor.kind === 'callback' && key.endsWith('Complete') && !payloads[key]) {
       lines.push(`  readonly ${key.charAt(2).toLowerCase()}${key.slice(3)} = output<${types[key] ?? 'boolean'}>()`)
     } else if (descriptor.controlled) {
+      const option = `Options[${quote(key)}]`
+      const value = isNullable(descriptor)
+        ? `Exclude<${option}, undefined>`
+        : `NonNullable<${option}>`
       lines.push(
         `  readonly ${key}Change = output<{\n` +
-          `    ${payloads[key] ?? key}: ${types[key] ?? `NonNullable<Options[${quote(key)}]>`}\n` +
+          `    ${payloads[key] ?? key}: ${types[key] ?? value}\n` +
           `    details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>[${quote(key)}]>\n` +
           `  }>()`,
       )

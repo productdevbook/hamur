@@ -217,6 +217,7 @@ const NEW_COMPONENTS = [
   'loading-overlay',
   'swipe-actions',
   'animated-image',
+  'list-detail',
   'signature-pad',
   'sortable-list',
   'splitter',

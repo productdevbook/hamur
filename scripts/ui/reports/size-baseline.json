@@ -212,6 +212,10 @@
       "min": 37414,
       "gzip": 12789
     },
+    "list-detail": {
+      "min": 48108,
+      "gzip": 16149
+    },
     "listbox": {
       "min": 116351,
       "gzip": 34683
@@ -766,6 +770,10 @@
       "min": 38798,
       "gzip": 13381
     },
+    "list-detail": {
+      "min": 49822,
+      "gzip": 16765
+    },
     "listbox": {
       "min": 116921,
       "gzip": 35233
@@ -1316,6 +1324,10 @@
       "min": 41399,
       "gzip": 13674
     },
+    "list-detail": {
+      "min": 54442,
+      "gzip": 17130
+    },
     "listbox": {
       "min": 121070,
       "gzip": 35531
@@ -1865,6 +1877,10 @@
     "link-card": {
       "min": 45367,
       "gzip": 14956
+    },
+    "list-detail": {
+      "min": 60556,
+      "gzip": 18767
     },
     "listbox": {
       "min": 153962,
@@ -2420,6 +2436,10 @@
       "min": 39655,
       "gzip": 13383
     },
+    "list-detail": {
+      "min": 50629,
+      "gzip": 16800
+    },
     "listbox": {
       "min": 115776,
       "gzip": 34667
@@ -2973,6 +2993,10 @@
     "link-card": {
       "min": 45309,
       "gzip": 14712
+    },
+    "list-detail": {
+      "min": 56282,
+      "gzip": 18126
     },
     "listbox": {
       "min": 133596,

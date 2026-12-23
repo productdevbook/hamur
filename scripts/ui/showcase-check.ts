@@ -499,6 +499,9 @@ const components = [
   'AnimatedImage',
   'AnimatedImageStill',
   'AnimatedImageControlled',
+  'ListDetail',
+  'ListDetailRouter',
+  'ListDetailSplitter',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -2079,6 +2082,40 @@ const catchQrCodeErrors = (page: Page) =>
       else error(...args)
     }
   })
+async function listDetailRoundTrip(
+  page: Page,
+  check: (step: 'open' | 'Back') => Promise<void> = async () => {},
+) {
+  const host = page.locator('.host')
+  const root = host.locator('.list-detail')
+  const list = host.locator('.list-detail-list')
+  const detail = host.locator('.list-detail-detail')
+  const focusIs = (selector: string, step: string) =>
+    until(
+      page,
+      () => page.evaluate(`!!document.activeElement?.closest('${selector}')`),
+      true,
+      () => `${step}: the focus is not on ${selector}`,
+    )
+  await countIs(host.locator('.list-detail-item'), 3, 'the Items')
+  await host.locator('.list-detail-box').evaluate((el) => {
+    ;(el as unknown as { style: { width: string } }).style.width = '340px'
+  })
+  await attributeIs(root, 'data-stacked', '', 'a narrow box')
+  if (await detail.isVisible()) throw new Error('a narrow box shows both panes')
+  await host.locator('.list-detail-item').nth(1).click()
+  await attributeIs(root, 'data-view', 'detail', 'a press on an Item')
+  await textIs(host.locator('.list-detail-title'), 'Found the fault', 'a press on an Item')
+  await focusIs('.list-detail-title', 'a press on an Item')
+  if (await list.isVisible()) throw new Error('the list stays beside the detail in a narrow box')
+  await check('open')
+  await host.locator('.list-detail-back').click()
+  await attributeIs(root, 'data-view', 'list', 'a press on Back')
+  await focusIs('li:nth-child(2) .list-detail-item', 'a press on Back')
+  if (await detail.isVisible()) throw new Error('the detail stays beside the list in a narrow box')
+  await check('Back')
+}
+
 async function qrCodeFrameIs(page: Page, value: string, size: number, step: string) {
   const frame = page.locator('.host .qr-code-frame')
   await frame.waitFor({ timeout: 3000 })
@@ -17340,6 +17377,45 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await shows('none', 'escape-key', 'Escape')
     await attributeIs(row, 'data-open', null, 'Escape')
     return 'the app opens the start; a press outside, a swipe and Escape report their side and reason and the row follows'
+  },
+  async ListDetail(page) {
+    await listDetailRoundTrip(page)
+    return 'one pane at a time in a narrow box: a press shows the detail with its Title focused, and Back shows the list with the Item focused'
+  },
+  async ListDetailRouter(page) {
+    const host = page.locator('.host')
+    const path = host.locator('.list-detail-path')
+    const url = page.url()
+    await listDetailRoundTrip(page, async (step) => {
+      await textIs(path, step === 'open' ? '/mail/grace' : '/mail', `the path after ${step}`)
+    })
+    await host.getByRole('button', { name: 'Open a deep link' }).click()
+    await textIs(path, '/mail/grace', 'the path after the deep link')
+    await attributeIs(host.locator('.list-detail'), 'data-view', 'detail', 'the deep link')
+    await host.locator('.list-detail-back').click()
+    await textIs(path, '/mail', 'the path after Back from the deep link')
+    if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
+    return 'the links change the route of the example and the page stays; Back from a deep link goes to the list'
+  },
+  async ListDetailSplitter(page) {
+    const host = page.locator('.host')
+    const separator = host.locator('.list-detail-separator')
+    const isStacked = (await host.locator('.list-detail').getAttribute('data-stacked')) !== null
+    if ((await separator.isVisible()) === isStacked) {
+      throw new Error(`the Separator is ${isStacked ? 'shown in one pane' : 'hidden between two'}`)
+    }
+    await listDetailRoundTrip(page, async (step) => {
+      if (await separator.isVisible()) throw new Error(`${step}: the Separator is shown in one pane`)
+      const shown = step === 'open' ? 'detail' : 'list'
+      const [panel, root] = await Promise.all([
+        host.locator(`.list-detail-${shown}-panel`).boundingBox(),
+        host.locator('.list-detail').boundingBox(),
+      ])
+      if (!panel || !root || Math.abs(panel.width - root.width) > 3) {
+        throw new Error(`${step}: the pane is ${panel?.width}px wide in a box of ${root?.width}px`)
+      }
+    })
+    return 'the Separator stands between two panes only, and one pane alone fills the box'
   },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')

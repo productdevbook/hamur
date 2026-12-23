@@ -210,6 +210,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'log',
   'link-card',
   'swipe-actions',
+  'list-detail',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

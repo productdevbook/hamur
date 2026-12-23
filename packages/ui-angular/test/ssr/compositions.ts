@@ -95,6 +95,7 @@ import { Header } from '../../src/header'
 import { Log } from '../../src/log'
 import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
 import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
@@ -2396,6 +2397,21 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  'list-detail': root(
+    [ListDetail],
+    `
+    <div hamurListDetailRoot defaultValue="a">
+      <div hamurListDetailList>
+        <button hamurListDetailItem value="a">First</button>
+        <button hamurListDetailItem value="b" [disabled]="true">Second</button>
+      </div>
+      <section hamurListDetailDetail aria-label="Message">
+        <button hamurListDetailBack>Back</button>
+        <h2 hamurListDetailTitle>Subject</h2>
+      </section>
+    </div>
     <p>after</p>`,
   ),
   'loading-overlay': root(

@@ -468,8 +468,9 @@ dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script 
 and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
-(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). Nothing else here differs
-from upstream's exports.
+(Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). `list-detail` (not
+upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
+(`src/list-detail/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 

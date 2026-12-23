@@ -1,4 +1,7 @@
 {
+  "list-detail": {
+    "angular:Title:id:extra": "The Title is a target of the Detail's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."
+  },
   "agent-avatar": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },

@@ -488,6 +488,7 @@ const COMPONENTS = [
   'loading-overlay',
   'swipe-actions',
   'animated-image',
+  'list-detail',
 ] as const
 
 /**
@@ -665,6 +666,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'loading-overlay',
   'swipe-actions',
   'animated-image',
+  'list-detail',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -989,6 +991,7 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { SwipeActionsContentProps, SwipeActionsContentState, SwipeActionsActionsProps, SwipeActionsActionsState, SwipeActionsActionProps, SwipeActionsActionState, SwipeActionsTriggerProps, SwipeActionsTriggerState } from '../types'",
     ],
   },
+  'list-detail': { typedRef: true },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],

@@ -1045,6 +1045,16 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
 
+### List Detail
+
+Not in upstream. `ListDetail` is the array of Root, List, Item, Detail, Title, Back and Empty, generated over
+dom's `listDetailPrimitive` (`bun scripts/ui/gen-parts.ts list-detail --framework angular`). Put the
+attributes on the elements of the anatomy: `<div hamurListDetailRoot>`, a `nav` or `div` with
+`hamurListDetailList`, `<button hamurListDetailItem value="a">` (or an `a` with `[nativeButton]="false"`), a
+`section` with `hamurListDetailDetail`, `<h2 hamurListDetailTitle>` and `<button hamurListDetailBack>`. The
+Root has `value` and `defaultValue` inputs and `valueChange` and `stackedChange` outputs. Keep the Empty
+element inside the Detail.
+
 ### Link Card
 
 Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun
