@@ -66,7 +66,7 @@ export function createEvents({
     if (name !== "polar.access.granted" && name !== "polar.access.revoked") return true
     const { customer, benefit: about } = payload as PolarAccessGranted
     const { state } = await readCopy(database(), server, customer)
-    if (state?.leaving?.some(({ benefit }) => benefit === about)) return undefined
+    if (state?.leaving?.some(({ benefit, back }) => benefit === about && !back)) return undefined
     const held = state?.benefits.some(({ benefit }) => benefit === about) ?? false
     return held === (name === "polar.access.granted")
   }

@@ -24,6 +24,17 @@ export const jsonValue = (text: string) =>
     values: [text],
   }))
 
+/** Sets when a customer is read again after a state of `asOf` is stored: at `next`, but for a buyer who is due later than `asOf`. */
+export const checkAfter = (asOf: Date, next: Date | null) =>
+  createSqlFragment((dialect, first) => {
+    const bound = (at: number) => (dialect === "postgres" ? `cast($${first + at} as timestamptz)` : "?")
+    // MySQL gives the second one the `waiting` that the first has set, which changes nothing.
+    return {
+      text: `waiting = case when waiting = 1 and check_at > ${bound(0)} then 1 else 0 end, check_at = case when waiting = 1 and check_at > ${bound(1)} then check_at else ${bound(2)} end`,
+      values: [asOf, asOf, next],
+    }
+  })
+
 /** The values of an `in (…)`, at least one. */
 export const listValues = (values: string[]) =>
   createSqlFragment((dialect, index) => ({

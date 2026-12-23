@@ -49,15 +49,16 @@ A production build has no part of the fake, and no option, variable or header tu
 
 A task of the module that runs every 5 minutes, beside the app's own tasks of that schedule, so a webhook that never comes makes the app late and not wrong. Each run
 
-- reads the buyer of a checkout that began 15 minutes ago, so one who paid and closed the browser gets in within about 20 minutes. Buyers who wait go first, at most 100 a run;
-- reads the other customers that are due, at most 100, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, and for 30 days after a customer lost everything, since a card that failed may still be charged;
+- reads the buyer of a checkout that began 15 minutes ago, so one who paid and closed the browser gets in within about 20 minutes. A buyer who waits and another customer are read in turn, at most 100 of each a run;
+- reads the buyer of an order that was paid or refunded, 2 minutes after its webhook, since the webhook with what they have may be lost;
+- reads the other customers that are due, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, 2 minutes after a benefit that was gone is back, since Polar may answer with an old state for some seconds, and for 30 days after a customer lost everything, since a card that failed may still be charged;
 - reads, once an hour, the orders of the last 3 days and tells of those no webhook told of, none older than the module's first run;
 - reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
 - warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
 - tells the [events](#events) that were not told;
 - once a day, reads the products of the options, and deletes the rows of events told 100 days ago and of customers deleted 100 days ago.
 
-An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for is asked about again an hour later, and the run goes on with the others. After three calls in a row without an answer, or a 429, the run asks Polar nothing more, does what needs no answer, and a later run goes on. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
+An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
 
 On a preset without [scheduled tasks](/tasks) nothing runs it: call it from a scheduler of your own, `runTask("polar:sync")`. Without it an event whose listener failed is not told again, and `polar.access.revoked` waits for the next state of the customer.
 

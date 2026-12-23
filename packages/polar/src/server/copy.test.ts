@@ -216,6 +216,43 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
       ])
     })
 
+    const dueOf = async () => {
+      const row = await db.first<{ check_at: Date | string }>`select check_at from polar_customers where id = ${"u1"}`
+      return new Date(row!.check_at)
+    }
+
+    test("a benefit that is back after it was gone is looked at again in 2 minutes, since Polar may have it from a cache", async () => {
+      await told(holding("pro"), at(1))
+      await told(emptyState(), at(10))
+      await told(holding("pro"), at(12))
+      expect(await dueOf()).toEqual(at(132))
+      await told(holding("pro"), at(40))
+      expect(await dueOf()).toEqual(at(132))
+      expect((await copy()).state?.leaving?.map(({ benefit }) => benefit)).toEqual(["pro"])
+      await told(emptyState(), at(132))
+      expect((await told(emptyState(), at(252))).events).toHaveLength(1)
+      expect(await kinds()).toEqual(["polar.access.granted u1 pro", "polar.access.revoked u1 pro"])
+    })
+
+    test("a benefit that is still back after 2 minutes was never lost", async () => {
+      await told(holding("pro"), at(1))
+      await told(emptyState(), at(10))
+      await told(holding("pro"), at(12))
+      await told(holding("pro"), at(132))
+      expect(await copy()).toEqual({ state: holding("pro"), asOf: at(132) })
+      expect(await dueOf()).toEqual(new Date(at(132).getTime() + 86_400_000))
+      expect(await kinds()).toEqual(["polar.access.granted u1 pro"])
+    })
+
+    test("a buyer stays due after a state from before that time, and no longer after a later one", async () => {
+      await store(emptyState(), at(1))
+      await checkBy(db, "sandbox", "u1", at(9))
+      await store(emptyState(), at(5))
+      expect(await dueOf()).toEqual(at(9))
+      await store(holding("pro"), at(10))
+      expect(await dueOf()).toEqual(new Date(at(10).getTime() + 86_400_000))
+    })
+
     test("nothing is told of a state that lost to another, nor of a customer who is about to be deleted", async () => {
       const overtaken = interrupted(db, () => told(holding("handbook"), at(9)))
       expect(await told(holding("pro"), at(5), overtaken)).toEqual({ stored: false, events: [] })

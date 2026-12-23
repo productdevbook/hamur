@@ -22,8 +22,8 @@ export interface CustomerState {
   meters: Array<{ meter: string; used: number; included: number; balance: number }>
   /** Since when a customer who had something has nothing. */
   emptySince?: string
-  /** Benefits that the last states lack and nobody was told of yet, each since when. */
-  leaving?: Array<{ benefit: string; since: string }>
+  /** Benefits that the last states lack and nobody was told of yet, each since when; with `back` one that a state has again since then. */
+  leaving?: Array<{ benefit: string; since: string; back?: string }>
 }
 
 /** A state, whose it is by Polar's own ID, and when Polar gave it. */
@@ -163,13 +163,14 @@ export function following(previous: CustomerState | undefined, next: CustomerSta
 export interface AccessChange {
   granted: string[]
   revoked: string[]
-  /** The benefits that are gone for less than `settle` ms. */
+  /** The benefits that are gone, or back, for less than `settle` ms. */
   leaving: NonNullable<CustomerState["leaving"]>
 }
 
 /**
  * Which of the `listed` benefits `next` has gained and lost. Polar can say that one is gone and seconds later that it is not, so it is
- * lost once it has been gone for `settle` ms, by Polar's clock; one that is back before that was never lost.
+ * lost once it has been gone for `settle` ms, by Polar's clock; one that is back before that was never lost. Polar also answers from a
+ * cache with a state from before the loss and a later time, so one that is back is only sure once it has been for as long.
  */
 export function accessChange(
   previous: CustomerState | undefined,
@@ -179,15 +180,19 @@ export function accessChange(
   settle: number,
 ): AccessChange {
   const held = new Set(next.benefits.map(({ benefit }) => benefit))
-  const told = new Map(previous?.leaving?.map(({ benefit, since }) => [benefit, since]))
-  for (const { benefit } of previous?.benefits ?? []) if (!told.has(benefit)) told.set(benefit, asOf.toISOString())
+  const had = new Set(previous?.benefits.map(({ benefit }) => benefit))
+  const marks = new Map(previous?.leaving?.map((mark) => [mark.benefit, mark]))
+  const isSettled = (from: string) => asOf.getTime() - Date.parse(from) >= settle
   const change: AccessChange = { granted: [], revoked: [], leaving: [] }
   for (const benefit of listed) {
-    const since = told.get(benefit)
+    const mark = marks.get(benefit)
     if (held.has(benefit)) {
-      if (since === undefined) change.granted.push(benefit)
-    } else if (since !== undefined) {
-      if (asOf.getTime() - Date.parse(since) >= settle) change.revoked.push(benefit)
+      const back = mark?.back ?? asOf.toISOString()
+      if (mark && !isSettled(back)) change.leaving.push({ benefit, since: mark.since, back })
+      else if (!mark && !had.has(benefit)) change.granted.push(benefit)
+    } else if (mark || had.has(benefit)) {
+      const since = mark && !mark.back ? mark.since : asOf.toISOString()
+      if (isSettled(since)) change.revoked.push(benefit)
       else change.leaving.push({ benefit, since })
     }
   }
@@ -197,7 +202,7 @@ export function accessChange(
 /** When the state is to be read from Polar again in case a webhook is lost; `null` for a customer with nothing to lose. */
 export function checkAt(state: CustomerState, asOf: Date, settle = 0): Date | null {
   const now = asOf.getTime()
-  const leaving = state.leaving?.map(({ since }) => Date.parse(since) + settle) ?? []
+  const leaving = state.leaving?.map(({ since, back }) => Date.parse(back ?? since) + settle) ?? []
   if (isEmpty(state)) {
     const lost = state.emptySince === undefined ? undefined : Date.parse(state.emptySince)
     const watched = lost !== undefined && now < lost + WATCHED_AFTER_LOSS ? [now + DAY] : []

@@ -10,7 +10,7 @@ import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
 import type { Products } from "./products.ts"
-import { PolarRefusedError, refused, unavailable, type PolarCall } from "./request.ts"
+import { PolarRefusedError, refused, unreadable, type PolarCall } from "./request.ts"
 import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
@@ -74,6 +74,12 @@ interface Turn {
   seenTo: Date | undefined
 }
 
+const inTurn = <T>(a: T[], b: T[]): T[] =>
+  Array.from({ length: Math.max(a.length, b.length) }, (_, at) => [
+    ...a.slice(at, at + 1),
+    ...b.slice(at, at + 1),
+  ]).flat()
+
 /** Puts right what a lost webhook left wrong, and tells the events that were not told. */
 export function createSync({ server, names, database, call, read, events, orders, products, now }: SyncOptions) {
   const at = (ms = 0) => new Date(now() + ms)
@@ -135,7 +141,7 @@ export function createSync({ server, names, database, call, read, events, orders
     const answer = await call("GET", path, { query })
     if (!answer.ok) throw refused("GET", path, answer)
     const items: unknown = isObject(answer.data) ? answer.data.items : undefined
-    if (!Array.isArray(items)) throw unavailable(`answered GET ${path} without a list`, {})
+    if (!Array.isArray(items)) throw unreadable(`answered GET ${path} without a list`)
     return items
   }
 
@@ -146,12 +152,9 @@ export function createSync({ server, names, database, call, read, events, orders
     return [...paid, ...refund]
   }
 
-  /** Writes the events of a listed order, and has its customer read. */
+  /** Writes the events of a listed order. */
   async function catchUp(order: PolarOrder, news: OrderNews, { isListed }: Run): Promise<void> {
     if (!(await isListed(order))) return
-    const { externalId, deleted } = order.customer
-    // First, since the order is not looked at again once its events are written.
-    if (externalId !== null && !deleted) await checkBy(database(), server, externalId, at())
     await orders.apply(order, news)
   }
 
@@ -169,7 +172,7 @@ export function createSync({ server, names, database, call, read, events, orders
       last = new Date(order.createdAt)
       if (facts.every((id) => told.has(id))) continue
       try {
-        await catchUp(order, { paidAt: last, refunded: true }, run)
+        await catchUp(order, { at: order.refunded > 0 ? at() : last, paidAt: last, refunded: true }, run)
       } catch (error) {
         run.asking.failed(error)
         run.log.error(`polar: order ${order.id} is not told yet, its product or its customer could not be read`)
@@ -236,7 +239,7 @@ export function createSync({ server, names, database, call, read, events, orders
         const order = await orders.read(refund.order)
         asking.heard()
         if (order && order.refunded > 0 && !(await known([refundEventId(order.id, order.refunded)])).size)
-          await catchUp(order, { refunded: true }, run)
+          await catchUp(order, { at: refund.since, refunded: true }, run)
         if (pending && now() - refund.since.getTime() < TRIED_FOR) await moveRefund(db, server, refund, at(HOUR))
         else await endRefund(db, server, refund)
       } catch (error) {
@@ -269,13 +272,16 @@ export function createSync({ server, names, database, call, read, events, orders
         await checkBy(db, server, checkout.customer, at())
   }
 
-  /** The buyers who wait first, so that many who are due for a look do not keep them waiting. */
+  /**
+   * A buyer who waits and another customer in turn, the longest due first, so that neither keeps the other from being read. Whoever
+   * cannot be read is due later than all who are due now, so each of them has a turn however many cannot be read.
+   */
   async function readCustomers({ log, asking, goesOn }: Run): Promise<void> {
     const db = database()
     const waiting = await dueCustomers(db, server, true, at(), MOST)
     const others = await dueCustomers(db, server, false, at(), MOST)
     const unread: string[] = []
-    for (const customer of [...waiting, ...others]) {
+    for (const customer of inTurn(waiting, others)) {
       if (!goesOn()) break
       if (!(await takeCustomer(db, server, customer, at(CLAIM)))) continue
       try {
@@ -292,7 +298,7 @@ export function createSync({ server, names, database, call, read, events, orders
     // What Polar says of one customer must not keep it from the others.
     const until = at(asking.answered ? UNREAD : DOWN)
     for (const id of unread)
-      await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and check_at < ${until}`
+      await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and waiting = 0 and check_at < ${until}`
   }
 
   /** Whether an order paid for the product and none of its benefits is there. A subscription that is over, or of another product by now, owes none. */
@@ -338,17 +344,19 @@ export function createSync({ server, names, database, call, read, events, orders
     async run({ signal, log }: { signal: AbortSignal; log: Logger }): Promise<void> {
       const asking = createAsking()
       const run: Run = { log, asking, goesOn: () => asking.open && !signal.aborted, isListed: createListed() }
-      const parts: Array<{ asks: boolean; work(run: Run): Promise<void> }> = [
+      const parts: Array<{ asks: boolean; again?: boolean; work(run: Run): Promise<void> }> = [
         { asks: true, work: readOrders },
         { asks: true, work: listRefunds },
         { asks: true, work: readRefunds },
         { asks: false, work: readBuyers },
-        { asks: true, work: readCustomers },
+        // Orders that cannot be read say nothing of the customers.
+        { asks: true, again: true, work: readCustomers },
         { asks: false, work: checkPaid },
         { asks: false, work: runDaily },
       ]
-      for (const { asks, work } of parts) {
+      for (const { asks, again, work } of parts) {
         if (signal.aborted) break
+        if (again) asking.again()
         if (asks && !run.goesOn()) continue
         try {
           await work(run)

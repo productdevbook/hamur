@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
-import { insertEvent, jsonValue, type NewEvent } from "./event-rows.ts"
+import { checkAfter, insertEvent, jsonValue, type NewEvent } from "./event-rows.ts"
 import {
   accessChange,
   checkAt,
@@ -80,6 +80,7 @@ const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange
  * only while `as_of` is what was read, and the events are written only where that update held, so of two states that are written at once
  * the later one stays and nothing is told of the other, without a transaction.
  * A webhook can hold a state a little older than its time, so the copy may go back for a moment; it ends at the latest state.
+ * One from before the time a customer who waits is due to be read at leaves that time: what they paid for may not be in it.
  * Of two states with one time nothing says which is the later, so the customer is then due to be read from Polar.
  */
 export async function storeState(
@@ -115,8 +116,8 @@ export async function storeState(
     const version = crypto.randomUUID()
     const update =
       read === null
-        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version}, waiting = 0 where server = ${server} and id = ${id} and as_of is null`
-        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check}, version = ${version}, waiting = 0 where server = ${server} and id = ${id} and as_of = ${read}`
+        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null`
+        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read}`
     const added = row ? [] : [newRow(db, server, id)]
     const told = events.map(
       (event) => db.run`${insertEvent(server, event, new Date(tells!.now()), { customer: id, version })}`,
@@ -149,7 +150,7 @@ export const dueCustomers = async (
   return rows.map(({ id, check_at }) => ({ id, read: check_at }))
 }
 
-/** Takes the read of a customer, who is due again at `until` if nothing is stored by then; `false` when another call has it. */
+/** Takes the read of a customer, who is due again at `until` if nothing is stored by then, and is no buyer who goes first any more; `false` when another call has it. */
 export async function takeCustomer(
   db: Database,
   server: PolarServer,
@@ -157,7 +158,7 @@ export async function takeCustomer(
   until: Date,
 ): Promise<boolean> {
   const { changes } =
-    await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and check_at = ${read}`
+    await db.run`update polar_customers set waiting = 0, check_at = ${until} where server = ${server} and id = ${id} and check_at = ${read}`
   return changes > 0
 }
 

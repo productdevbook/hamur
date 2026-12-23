@@ -220,6 +220,18 @@ const limited = new WeakSet<object>()
 /** Whether `error` is of a call that Polar answered 429: it has too many of them now, whatever is asked. */
 export const isRateLimited = (error: unknown): boolean => isObject(error) && limited.has(error)
 
+const illegible = new WeakSet<object>()
+
+/** Whether `error` is of an answer that Polar gave and that is not what it should be, so Polar is there. */
+export const isUnreadable = (error: unknown): boolean => isObject(error) && illegible.has(error)
+
+/** The 503 of an answer that is not what it should be. */
+export function unreadable(problem: string): Error {
+  const error = unavailable(problem, {})
+  illegible.add(error)
+  return error
+}
+
 /** The 503 of a call without an answer. The visitor reads no more than its status; the log has `problem` and Polar's error type. */
 export function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
   const cause = new DiagnosticError(HAMUR_E7218, { problem })

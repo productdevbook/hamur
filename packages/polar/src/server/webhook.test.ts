@@ -71,7 +71,7 @@ const events = createEvents({
   later: (work) => work(),
   log: () => createLogger({ sink: false }),
 })
-const orders = createOrders({ ...shared, externalIdOf: products.externalIdOf, events })
+const orders = createOrders({ ...shared, externalIdOf: products.externalIdOf, events, settle: 0 })
 
 const webhook = (options: Partial<WebhookOptions> = {}) => {
   const answer = createWebhook({

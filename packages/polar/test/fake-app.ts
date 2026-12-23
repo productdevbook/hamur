@@ -185,7 +185,7 @@ export async function fakeApp({
   const products = createProducts(shared)
   /** What a webhook asks Polar is not among the calls. */
   const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
-  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events })
+  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events, settle: gone })
   /** The calls of `polar:sync`. */
   const synced: string[] = []
   const syncing = {
@@ -204,7 +204,12 @@ export async function fakeApp({
       return state.answerState ? state.answerState(id) : readState(polar, id)
     },
     events: untold,
-    orders: createOrders({ ...syncing, externalIdOf: createProducts(syncing).externalIdOf, events: untold }),
+    orders: createOrders({
+      ...syncing,
+      externalIdOf: createProducts(syncing).externalIdOf,
+      events: untold,
+      settle: gone,
+    }),
     products: createProducts(syncing),
   })
   /** A visitor is who the header `x-user` names. */

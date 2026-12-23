@@ -123,7 +123,8 @@ export function createWebhook({
         if (id === undefined || Number.isNaN(told.getTime())) throw unreadable(type)
         const own = isRead(version, "the order", log)
         const order = own ? orderOf(data) : await orders.read(id)
-        if (order) return orders.apply(order, type === "order.paid" ? { paidAt: told } : { refunded: true })
+        if (order)
+          return orders.apply(order, { at: told, ...(type === "order.paid" ? { paidAt: told } : { refunded: true }) })
         if (own) throw unreadable(type)
         return "nothing to do"
       }

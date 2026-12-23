@@ -59,7 +59,7 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const products = createProducts({ ...shared, call })
 
-const ordering = { ...shared, call, externalIdOf: products.externalIdOf }
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle: SETTLE }
 
 export const orders = createOrders({ ...ordering, events })
 

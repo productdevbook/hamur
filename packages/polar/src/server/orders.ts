@@ -3,10 +3,11 @@ import type { ProductName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
 import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
+import { checkBy } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { customerPath } from "./read-state.ts"
-import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
+import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
 
 /** What is read of an order of Polar. */
@@ -31,6 +32,8 @@ export interface PolarOrder {
 
 /** What to tell of an order: that it was paid, and when, and what was given back. */
 export interface OrderNews {
+  /** When Polar did it, as far as is known. */
+  at: Date
   paidAt?: Date
   refunded?: boolean
 }
@@ -43,6 +46,8 @@ export interface OrdersOptions {
   /** The external ID of the product with Polar's ID. */
   externalIdOf(polarId: string): Promise<string | null>
   events: Pick<Events, "write">
+  /** For how many milliseconds the state Polar gives may be the one before a change. */
+  settle: number
   now(): number
 }
 
@@ -83,7 +88,7 @@ export const orderOf = (data: unknown): PolarOrder | undefined =>
   })
 
 /** What an order changes: the checkout it came from, and the events the app is told. */
-export function createOrders({ server, names, database, call, externalIdOf, events, now }: OrdersOptions) {
+export function createOrders({ server, names, database, call, externalIdOf, events, settle, now }: OrdersOptions) {
   /** The buyer by the app's ID. Polar still names a deleted customer by it when a new one has it, and the order is not the new one's. */
   async function buyerOf({ id, externalId, deleted }: PolarOrder["customer"]): Promise<string | null> {
     if (deleted || externalId === null) return null
@@ -106,14 +111,17 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     return name !== null && Object.hasOwn(names.products, name) ? (name as ProductName) : undefined
   }
 
-  async function newsOf(order: PolarOrder, { paidAt, refunded }: OrderNews): Promise<NewEvent[]> {
+  async function newsOf(order: PolarOrder, { at, paidAt, refunded }: OrderNews): Promise<NewEvent[]> {
     const paid = order.paid ? paidAt : undefined
     const givenBack = refunded === true && order.refunded > 0
     if (!paid && !givenBack) return []
     const product = await productOf(order)
     if (product === undefined) return []
-    const { id, currency } = order
-    const shared = { customer: await buyerOf(order.customer), order: id, product, currency }
+    const { id, currency, customer } = order
+    // First, since the order is not looked at again once its events are written, and whose it is may have to be asked.
+    if (customer.externalId !== null && !customer.deleted)
+      await checkBy(database(), server, customer.externalId, new Date(Math.max(now(), at.getTime() + settle)))
+    const shared = { customer: await buyerOf(customer), order: id, product, currency }
     const news: NewEvent[] = []
     if (paid)
       news.push({
@@ -163,11 +171,11 @@ export function createOrders({ server, names, database, call, externalIdOf, even
         throw refused("GET", path, answer)
       }
       const order = orderOf(answer.data)
-      if (!order) throw unavailable("answered GET /v1/orders/<id> without an order", {})
+      if (!order) throw unreadable("answered GET /v1/orders/<id> without an order")
       return order
     },
 
-    /** Marks the checkout of the order and writes the events of `news`; says what was done. */
+    /** Marks the checkout of the order, has its buyer read and writes the events of `news`; says what was done. */
     async apply(order: PolarOrder, news: OrderNews): Promise<string> {
       const marked = await markCheckout(order)
       const told = await newsOf(order, news)

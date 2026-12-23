@@ -3,7 +3,7 @@ import { DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarInterval, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
-import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
+import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { INTERVALS, isObject } from "./state.ts"
 import { HAMUR_E7217 } from "../diagnostics/HAMUR_E7217.ts"
 
@@ -120,7 +120,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
         isObject(answer.data) && Array.isArray(answer.data.items) ? answer.data.items.map(rowOf) : [undefined]
       const asOf = answer.at ?? new Date(now())
       for (const row of rows) {
-        if (!row) throw unavailable(`answered GET ${path} without a list of products`, {})
+        if (!row) throw unreadable(`answered GET ${path} without a list of products`)
         await write(row, asOf)
         found.add(row.polar_id)
       }
@@ -136,7 +136,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       throw refused("GET", path, answer)
     }
     const row = rowOf(answer.data)
-    if (!row) throw unavailable("answered GET /v1/products/<id> without a product", {})
+    if (!row) throw unreadable("answered GET /v1/products/<id> without a product")
     await write(row, answer.at ?? new Date(now()))
     return row
   }

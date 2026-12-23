@@ -5,6 +5,7 @@ import { createError } from "../../../hamur/src/server/index.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { readState } from "./read-state.ts"
 import type { PolarDeps } from "./request.ts"
+import { emptyState } from "./state.ts"
 
 const DAY = 24 * 60
 const MONTH_END = Date.parse("2027-02-10T10:00:00Z")
@@ -318,6 +319,134 @@ onEachDatabase("hamur_polar_sync", (db) => {
     await unheard(() => buy("pro-monthly"))
     await runFor(25)
     expect(await app.benefits()).toEqual(["pro"])
+  })
+
+  /** Customers who cannot be read, all due before those of `due`. */
+  async function dueUnreadable(name: string, count: number, waiting: 0 | 1): Promise<void> {
+    for (let index = 0; index < count; index++)
+      await db()
+        .run`insert into polar_customers (server, id, waiting, check_at) values ('fake', ${`${name}${index}`}, ${waiting}, ${new Date(app.state.now - 2_000_000 + index * 1_000)})`
+  }
+  const healthyRead = () => new Set(statesRead().filter((id) => id.startsWith("c")))
+
+  test("every customer is read within a few runs, however many before them Polar does not answer for", async () => {
+    await dueUnreadable("x", 12, 1)
+    await dueUnreadable("y", 12, 0)
+    await due(20)
+    app.state.answerState = (id) => (id.startsWith("c") ? app.readAt(id) : Promise.reject(createError({ status: 503 })))
+    await runFor(60)
+    expect(healthyRead().size).toBe(20)
+  })
+
+  test("answers that cannot be read end no run", async () => {
+    await dueUnreadable("x", 12, 1)
+    await dueUnreadable("y", 12, 0)
+    await due(20)
+    setEnvValues({ POLAR_ACCESS_TOKEN: "polar_oat_s3cret" })
+    try {
+      const deps = {
+        fetch: answered(200, { id: "polar-1" }),
+        sleep: async () => {},
+        timeout: () => new AbortController().signal,
+        now: () => 0,
+      }
+      app.state.answerState = (id) =>
+        id.startsWith("c")
+          ? app.readAt(id)
+          : readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps)
+      await app.sync()
+      expect(healthyRead().size).toBe(20)
+      expect(statesRead()).toHaveLength(44)
+      expect(await isDue("x0")).toBe(60)
+    } finally {
+      setEnvValues({})
+    }
+  })
+
+  /** Orders with a refund, to be read. */
+  async function dueOrders(count: number): Promise<void> {
+    const at = new Date(app.state.now)
+    for (let index = 0; index < count; index++)
+      await db()
+        .run`insert into polar_sync (server, name, due_at, since) values ('fake', ${`refund:z${index}`}, ${at}, ${at})`
+  }
+
+  test("orders that cannot be read keep no customer from being read", async () => {
+    await dueOrders(12)
+    await due(20)
+    app.state.silent = (path) => path.startsWith("/v1/orders/z")
+    await app.sync()
+    expect(healthyRead().size).toBe(20)
+  })
+
+  test("a Polar that answers nothing is asked a few times and no more", async () => {
+    await dueOrders(12)
+    await dueUnreadable("x", 12, 1)
+    await due(20)
+    app.state.silent = () => true
+    app.state.answerState = () => Promise.reject(createError({ status: 503 }))
+    await app.sync(60)
+    expect(app.synced.length).toBeLessThanOrEqual(6)
+  })
+
+  /** An app that knows Polar may be late, with the order of `work`, of which no webhook came. */
+  async function orderOfUnheard(work: () => Promise<unknown>) {
+    await unheard(work)
+    const { orders } = (await Bun.file(app.file).json()) as { orders: Array<{ id: string }> }
+    return (await app.orders.read(orders[0]!.id))!
+  }
+
+  test.each(["before", "after"])(
+    "a buyer whose first state is empty, %s the order, is read soon though the full state is lost",
+    async (when) => {
+      await app.close()
+      app = await fakeApp({ db: db(), settle: 120_000 })
+      const order = await orderOfUnheard(() => app.act("pay", "u1", "pro-monthly"))
+      const { polarId } = await app.readAt("u1")
+      const at = new Date(app.state.now)
+      const empty = () => app.events.store("u1", { state: emptyState(), polarId, asOf: at })
+      if (when === "before") await empty()
+      await app.orders.apply(order, { at, paidAt: at })
+      if (when === "after") await empty()
+      await app.settle()
+      await app.sync(1)
+      expect(await app.benefits()).toEqual([])
+      await app.sync()
+      expect(await app.benefits()).toEqual(["pro"])
+    },
+  )
+
+  test("a refund that ends access is seen soon though the state is lost", async () => {
+    await app.close()
+    app = await fakeApp({ db: db(), settle: 120_000 })
+    await act("pay", "u1", "handbook")
+    await runFor(10)
+    const order = await orderOfUnheard(() => app.act("refund", "u1", "handbook", { revoke: true }))
+    await app.orders.apply(order, { at: new Date(app.state.now), refunded: true })
+    await app.settle()
+    await runFor(10)
+    expect(await app.benefits()).toEqual([])
+    expect(lines().at(-1)).toBe("access.revoked u1 handbook")
+  })
+
+  test("access that ended and is back from Polar's cache ends again within minutes", async () => {
+    await app.close()
+    app = await fakeApp({ db: db(), settle: 120_000 })
+    await act("pay", "u1", "pro-monthly")
+    await runFor(10)
+    const cached = await app.readAt("u1")
+    await act("cancel", "u1", { now: true })
+    expect(await app.benefits()).toEqual([])
+    app.state.now += 10_000
+    await app.events.store("u1", { ...cached, asOf: new Date(app.state.now) })
+    expect(await app.benefits()).toEqual(["pro"])
+    await runFor(5)
+    expect(await app.benefits()).toEqual([])
+    await runFor(5)
+    expect(lines().filter((line) => line.startsWith("access"))).toEqual([
+      "access.granted u1 pro",
+      "access.revoked u1 pro",
+    ])
   })
 
   test("buyers who wait are read before the customers who are only due, in the same run", async () => {
