@@ -126,6 +126,10 @@ click, and `browser: true` for what only a browser lays out) and read in that sc
 `UNREACHED` with the reason a scene cannot show its value (a part that renders no `data-slot`, which
 the docs rows still name).
 
+`citation` has its fixture in `src/citation/fixtures.tsx` (two Triggers and any NoteRefs in a paragraph, a popup with
+a page per source, and the list with a back link per entry; a streaming variant and one in a Dialog) and its
+cases in `src/citation/Citation.test.tsx`; the scroll-container and Dialog cases run in the browsers only.
+
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).

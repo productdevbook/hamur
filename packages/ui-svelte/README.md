@@ -256,13 +256,13 @@ slot, props)` with `<Part {part} tag="..." />` renders a part written by hand.
   usePart(trackedPopover, null, () => ({}), uid)
 </script>
 
-{@render children?.()}
-
 <!-- OpenCount.svelte -->
 <script lang="ts">
   import { Part, usePart } from '@hamur/ui-svelte/primitive'
   const part = usePart(trackedPopover, 'count', () => ({}))
 </script>
+
+{@render children?.()}
 
 <Part {part} tag="span" />
 
@@ -948,6 +948,11 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge): `bun scripts/ui/gen-parts.ts
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
+
+`citation` is not in upstream; the neutral suite `tests/ui/src/citation/` is its spec. Its parts are
+generated over dom's `citationPrimitive` (`bun scripts/ui/gen-parts.ts citation --framework svelte`),
+with the keys and the ListItem's source in `src/citation/citationParts.svelte.ts`, the default texts in
+the `Citation*Text.svelte` files and a hand-written `CitationTrigger.svelte`, which picks its element.
 
 `log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
 --framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in

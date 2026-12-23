@@ -403,6 +403,32 @@ named `'Popconfirm'`. No line of `src/popups/` changes. Tests: `test/popconfirm.
 the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
 exports `popoverPrimitive` and `popoverTags`, which that test compares against.
 
+## Citation
+
+`src/citation.ts` is Citation, a component upstream does not have: `citationPrimitive`,
+`citationTags`, `citationDocs`, `citationSamples`, `citationTree`, `getCitationText`,
+`getCitationPages` and `getCitationTriggerTag`. It is built on `popoverPrimitive` as Popconfirm is:
+its `api` is an object inheriting Popover's runtime, one per runtime. One root holds every marker of a
+text and the one popup they share. It has no `asleep`: the back links need the mounted markers.
+
+- Numbers, names, ids and `href`s are read from `sources`, `references` and `baseId` (which the
+  renderer fills from its id helper), so they are in the server HTML. Nothing counts render order: a
+  marker's id is the author's, the one `occurrence` or `references` gives, else the renderer's `key`.
+- The Trigger is Popover's with `openOnHover` on and a `closeDelay` of 100. Its payload is its sources,
+  by number. With no known source it is text (`getCitationTriggerTag` gives `span`), is not registered
+  with Popover and has none of its attributes. It closes the popup when it leaves while open.
+- The page is kept with the Trigger it belongs to (`paged`), so another marker starts at its first
+  source; a new open clears it. Status writes its own text and is empty until the pager moves.
+- Markers register in a `CompositeListController`, which gives the back links their document order.
+- `navigate` calls `onNavigate`, closes the popup for a ListLink with reason `link-press` and no return
+  focus, focuses the target, scrolls it into view and marks the pair until the next navigation or a
+  press outside it. It never prevents the click, so the browser still follows the `href`.
+
+`src/popups/initialFocus.ts` (`withInitialFocus`) gives a popup its own default focus; Popconfirm uses
+it too. The renderer fills the `source` of a BackLink from its ListItem and a `key` for every Trigger,
+NoteRef, Page, ListItem and BackLink. Tests: `test/primitive/citation.test.ts` and
+`test/citation-browser.test.ts`.
+
 ## Spotlight
 
 `src/spotlight.ts` is Spotlight, a command palette upstream does not have

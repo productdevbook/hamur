@@ -1036,6 +1036,16 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Citation
+
+Not in upstream. `Citation` is the array of its parts, generated over dom's `citationPrimitive` (`bun
+scripts/ui/gen-parts.ts citation --framework angular`; the hooks are `src/citation/citationParts.ts`).
+Put the attributes on the elements of the anatomy: `<ng-container hamurCitationRoot [sources]>`,
+`<button hamurCitationTrigger sources="alpha"></button>`, `<a hamurCitationNoteRef source="beta"></a>`,
+the popup inside `<ng-template hamurCitationPortal>`, and `<ol hamurCitationList>` with one
+`<li hamurCitationListItem source>` per source. A marker or a link with no content of its own shows
+its default text. The Trigger stays the element you write, also while none of its sources is known.
+
 ### Log
 
 Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated

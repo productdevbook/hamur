@@ -315,6 +315,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
+  citation: /^(Citation|citation\.)/,
   popconfirm: /^(Popconfirm|popconfirm\.)/,
   spotlight: /^(Spotlight|spotlight\.)/,
   // The adapters' own RangeCalendar tests live in calendar.test.ts beside Calendar's.
@@ -373,6 +374,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popover: {
       file: 'packages/ui-angular/src/popover/parts/index.ts',
       insertAfter: /export class PopoverRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    citation: {
+      file: 'packages/ui-angular/src/citation/parts/index.ts',
+      insertAfter: /export class CitationRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
     },
     popconfirm: {
       file: 'packages/ui-angular/src/popconfirm/parts/index.ts',
@@ -1147,6 +1152,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     // The entry re-exports the dom and core functions, so the throw runs when the module loads.
     hotkeys: { file: 'packages/ui-react/src/hotkeys/index.ts', insertAfter: 'top' },
     presence: react('packages/ui-react/src/presence/Presence.tsx', 'Presence'),
+    citation: react('packages/ui-react/src/citation/root/CitationRoot.tsx', 'CitationRoot'),
     popconfirm: react(
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
@@ -1173,6 +1179,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-dom/src/popups/popoverRuntime.ts',
       insertAfter: DOM_POPOVER_RUNTIME,
     },
+    citation: VUE_PRIMITIVE_ROOT,
     popconfirm: VUE_PRIMITIVE_ROOT,
     spotlight: VUE_PRIMITIVE_ROOT,
     tooltip: VUE_PRIMITIVE_ROOT,
@@ -1426,6 +1433,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'alert-dialog': {
       file: 'packages/ui-svelte/src/alert-dialog/parts/AlertDialogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    citation: {
+      file: 'packages/ui-svelte/src/citation/parts/CitationRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     popconfirm: {

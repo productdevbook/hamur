@@ -645,6 +645,15 @@ element. `spec/presence.ts` holds `PRESENCE_DEFAULTS` (`Presence: { keepMounted:
 Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 `REASONS.confirmPress` (`'confirm-press'`). The primitive is dom's `popconfirm.ts`.
 
+## Citation
+
+`citation.ts` holds the decisions of Citation, a component upstream does not have: a source's number
+(its position in `sources`), the known sources of a marker by number (`getCitedSources`), the text of
+several numbers (`formatCitationNumbers`, a run of three or more as "1–3"), `orderSources` for a
+document numbered by first appearance, the ids of the entries and of the markers `references` declares
+(`getCitationEntryId`, `getCitationReferenceId`, `getCitationReferenceIndex`), the letters of several
+back links, the page the pager moves to, and the labels. `test/citation.test.ts` covers them.
+
 ## Spotlight
 
 `spec/spotlight.ts` holds `SPOTLIGHT_DEFAULTS` for Spotlight, a command palette upstream does not

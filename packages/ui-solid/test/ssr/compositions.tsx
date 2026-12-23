@@ -69,6 +69,7 @@ import { OTPField } from '../../src/otp-field'
 import { Pagination } from '../../src/pagination'
 import { PasswordInput } from '../../src/password-input'
 import { Popconfirm } from '../../src/popconfirm'
+import { Citation } from '../../src/citation'
 import { Popover } from '../../src/popover'
 import { PreviewCard } from '../../src/preview-card'
 import { Progress } from '../../src/progress'
@@ -1010,6 +1011,40 @@ export const compositions: Record<string, Composition> = {
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+    ),
+  },
+  Citation: {
+    covers: ['citation'],
+    render: (props) => (
+      <Citation.Root
+        sources={[
+          { id: 'alpha', title: 'Alpha report' },
+          { id: 'beta', title: 'Beta survey' },
+        ]}
+        references={['alpha', ['alpha', 'beta'], 'beta']}
+        defaultOpen={props.open}
+      >
+        <Citation.Trigger sources="alpha" />
+        <Citation.Trigger sources={['alpha', 'beta']} />
+        <Citation.NoteRef source="beta" />
+        <Citation.Portal>
+          <Citation.Positioner sideOffset={8}>
+            <Citation.Popup>
+              <Citation.Title />
+              <Citation.Page source="alpha">Alpha report</Citation.Page>
+              <Citation.ListLink />
+            </Citation.Popup>
+          </Citation.Positioner>
+        </Citation.Portal>
+        <Citation.List>
+          <Citation.ListItem source="alpha">
+            Alpha report <Citation.BackLink />
+          </Citation.ListItem>
+          <Citation.ListItem source="beta">
+            Beta survey <Citation.BackLink />
+          </Citation.ListItem>
+        </Citation.List>
+      </Citation.Root>
     ),
   },
   Popconfirm: {

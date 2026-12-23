@@ -27,6 +27,7 @@ import { metadata as phoneMetadata } from '../phone-input/fixtures'
 import { focus as focusMention, type as typeMention } from '../mention-input/fixtures'
 import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
+import { Citation } from '@base-ui/react/citation'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
 import * as React from 'react'
@@ -404,6 +405,32 @@ export const scenes: Record<string, Scene[]> = {
     {
       parts: ['Year', 'YearGrid'],
       act: async ({ user }) => user.click(slot(viewTrigger('month-range-calendar'))),
+    },
+  ],
+  citation: [
+    {
+      parts: ['Viewport', 'Previous', 'Next'],
+      tree: () => (
+        <Citation.Root
+          sources={[
+            { id: 'alpha', title: 'Alpha' },
+            { id: 'beta', title: 'Beta' },
+          ]}
+        >
+          <Citation.Trigger sources={['alpha', 'beta']} />
+          <Citation.Portal>
+            <Citation.Positioner>
+              <Citation.Popup>
+                <Citation.Viewport>
+                  <Citation.Previous />
+                  <Citation.Next />
+                </Citation.Viewport>
+              </Citation.Popup>
+            </Citation.Positioner>
+          </Citation.Portal>
+        </Citation.Root>
+      ),
+      act: async ({ user }) => user.click(slot('citation-trigger')),
     },
   ],
   popover: [

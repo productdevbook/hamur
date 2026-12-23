@@ -251,6 +251,7 @@ const SHARED: Record<string, Record<string, string>> = {
  * another state, or with no element (Angular's Portal sits on an `ng-template`).
  */
 const UNSHOWN: Record<string, string[]> = {
+  citation: ['Viewport', 'Previous', 'Next'],
   popover: ['Viewport'],
   avatar: ['Fallback', 'Image'],
   progress: ['Label'],

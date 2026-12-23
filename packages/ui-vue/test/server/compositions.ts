@@ -112,6 +112,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { Citation } from '../../src/citation'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
@@ -1068,6 +1069,42 @@ export const compositions: Composition[] = [
           bottomNavigationItem('#profile', 'Profile', false),
         ]),
       ]),
+    ],
+  },
+  {
+    name: 'Citation',
+    render: () => [
+      h(
+        Citation.Root,
+        {
+          sources: [
+            { id: 'alpha', title: 'Alpha report' },
+            { id: 'beta', title: 'Beta survey' },
+          ],
+          references: ['alpha', ['alpha', 'beta'], 'beta'],
+        },
+        () => [
+          h(Citation.Trigger, { sources: 'alpha' }),
+          h(Citation.Trigger, { sources: ['alpha', 'beta'] }),
+          h(Citation.NoteRef, { source: 'beta' }),
+          h(Citation.Portal, null, () =>
+            h(Citation.Positioner, { sideOffset: 8 }, () =>
+              h(Citation.Popup, null, () => [
+                h(Citation.Title),
+                h(Citation.Page, { source: 'alpha' }, () => 'Alpha report'),
+                h(Citation.ListLink),
+              ]),
+            ),
+          ),
+          h(Citation.List, null, () => [
+            h(Citation.ListItem, { source: 'alpha' }, () => [
+              'Alpha report ',
+              h(Citation.BackLink),
+            ]),
+            h(Citation.ListItem, { source: 'beta' }, () => ['Beta survey ', h(Citation.BackLink)]),
+          ]),
+        ],
+      ),
     ],
   },
   {

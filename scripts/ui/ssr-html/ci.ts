@@ -73,6 +73,7 @@ export const ungated = {
   calendar: 'Full adapter comparison pending',
   cascader: 'Full adapter comparison pending',
   checkbox: 'Full adapter comparison pending',
+  citation: 'Full adapter comparison pending',
   collapsible: 'Web rewrites hidden on panel',
   'color-picker': 'Full adapter comparison pending',
   combobox: 'Full adapter comparison pending',

@@ -26,6 +26,7 @@ const anatomy = {
   cascader: [K.cascaderCover, K.cascaderDrawing],
   checkbox: [K.checkboxCover, K.checkboxDrawing],
   'checkbox-group': [K.checkboxGroupCover, K.checkboxGroupDrawing],
+  citation: [K.citationCover, K.citationDrawing],
   clipboard: [K.clipboardCover, K.clipboardDrawing],
   collapsible: [K.collapsibleCover, K.collapsibleDrawing],
   'color-mode': [K.colorModeCover, K.colorModeDrawing],

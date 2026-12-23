@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'citation',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'citation',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -951,6 +953,33 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  citation: {
+    rootOptions: { from: '../citationParts.svelte', name: 'useCitationRootOptions', keys: [] },
+    skip: ['trigger'],
+    hooks: {
+      noteRef: { from: '../citationParts.svelte', name: 'useCitationNoteRef' },
+      page: { from: '../citationParts.svelte', name: 'useCitationPage' },
+      previous: { from: '../citationParts.svelte', name: 'useCitationPager' },
+      next: { from: '../citationParts.svelte', name: 'useCitationPager' },
+      listItem: { from: '../citationParts.svelte', name: 'useCitationListItem' },
+      backLink: { from: '../citationParts.svelte', name: 'useCitationBackLink' },
+    },
+    content: {
+      noteRef: {
+        from: '../CitationNoteRefText.svelte',
+        name: 'CitationNoteRefText',
+        props: ['source'],
+      },
+      title: { from: '../CitationTitleText.svelte', name: 'CitationTitleText' },
+      listLink: { from: '../CitationListLinkText.svelte', name: 'CitationListLinkText' },
+      backLink: {
+        from: '../CitationBackLinkText.svelte',
+        name: 'CitationBackLinkText',
+        props: ['reference'],
+      },
+    },
+    exports: ["export { default as Trigger } from '../CitationTrigger.svelte'"],
+  },
   'visually-hidden': {},
   sticky: {
     typedRef: true,
@@ -4112,6 +4141,45 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  citation: {
+    root: {
+      hooks: { from: '../citationParts', name: 'injectCitationRoot' },
+      types: { onNavigate: "{ value: import('@hamur/ui-core').CitationNavigateDetails }" },
+    },
+    trigger: {
+      hooks: { from: '../citationParts', name: 'injectCitationTrigger' },
+      inputs: { id: { type: 'string | undefined', initial: 'undefined' } },
+      transforms: {
+        delay: {
+          from: '../../internals/defaultInputs',
+          name: 'optionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        closeDelay: {
+          from: '../../internals/defaultInputs',
+          name: 'optionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    noteRef: {
+      hooks: { from: '../citationParts', name: 'injectCitationNoteRef' },
+      inputs: { id: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    title: { hooks: { from: '../citationParts', name: 'injectCitationTitle' } },
+    previous: { hooks: { from: '../citationParts', name: 'injectCitationPager' } },
+    next: { hooks: { from: '../citationParts', name: 'injectCitationPager' } },
+    listLink: { hooks: { from: '../citationParts', name: 'injectCitationListLink' } },
+    listItem: {
+      hooks: { from: '../citationParts', name: 'injectCitationListItem' },
+      providers: [{ from: '../citationParts', name: 'CITATION_SOURCE_PROVIDER' }],
+    },
+    backLink: { hooks: { from: '../citationParts', name: 'injectCitationBackLink' } },
   },
   'preview-card': {
     trigger: {

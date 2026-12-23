@@ -1,0 +1,54 @@
+<hamur-citation>
+  <div class="citation-demo">
+    <p class="citation-answer">
+      The platform has no element for a footnote<sup
+        ><hamur-citation-note-ref source="note-element" occurrence="1"
+          ><a class="citation-note"></a></hamur-citation-note-ref></sup
+      >, so a page links to a
+      list<sup
+        ><hamur-citation-note-ref source="note-link"
+          ><a class="citation-note"></a></hamur-citation-note-ref></sup
+      >. The list links back to each place that cites it<sup
+        ><hamur-citation-note-ref source="note-element" occurrence="2"
+          ><a class="citation-note"></a></hamur-citation-note-ref></sup
+      >.
+    </p>
+    <hamur-citation-list class="citation-list">
+      <hamur-citation-list-item class="citation-entry" source="note-element">
+        HTML has no footnote element.
+        <hamur-citation-back-link reference="1"><a class="citation-link"></a></hamur-citation-back-link>
+        <hamur-citation-back-link reference="2"><a class="citation-link"></a></hamur-citation-back-link>
+      </hamur-citation-list-item>
+      <hamur-citation-list-item class="citation-entry" source="note-link">
+        A link in superscript is the form the standard suggests.
+        <hamur-citation-back-link reference="1"><a class="citation-link"></a></hamur-citation-back-link>
+        <hamur-citation-back-link reference="2"><a class="citation-link"></a></hamur-citation-back-link>
+      </hamur-citation-list-item>
+    </hamur-citation-list>
+  </div>
+</hamur-citation>
+
+<style>
+  hamur-citation,
+  hamur-citation-popup,
+  hamur-citation-title,
+  hamur-citation-list,
+  hamur-citation-status,
+  hamur-citation-page:not([hidden]) {
+    display: block;
+  }
+  hamur-citation-list-item {
+    display: list-item;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/citation'
+
+  const citation = document.querySelector('hamur-citation')
+  citation.references = ['note-element', 'note-link', 'note-element']
+  citation.sources = [
+    { id: 'note-element', title: 'HTML has no footnote element.' },
+    { id: 'note-link', title: 'A link in superscript is the form the standard suggests.' },
+  ]
+</script>

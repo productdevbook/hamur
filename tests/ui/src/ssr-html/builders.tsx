@@ -72,6 +72,7 @@ import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { Citation } from '@base-ui/react/citation'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
 import { Tabs } from '@base-ui/react/tabs'
@@ -458,6 +459,7 @@ const components: Record<string, unknown> = {
   ImageCompare,
   PhoneInput,
   BottomNavigation,
+  Citation,
   Sticky,
   Header,
   Log,

@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { Citation } from '../../src/citation'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
@@ -2308,6 +2309,36 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
     </div>
+    <p>after</p>`,
+  ),
+  citation: root(
+    [Citation],
+    `
+    <ng-container
+      hamurCitationRoot
+      [sources]="[
+        { id: 'alpha', title: 'Alpha report' },
+        { id: 'beta', title: 'Beta survey' },
+      ]"
+      [references]="['alpha', ['alpha', 'beta'], 'beta']"
+    >
+      <button hamurCitationTrigger sources="alpha"></button>
+      <button hamurCitationTrigger [sources]="['alpha', 'beta']"></button>
+      <a hamurCitationNoteRef source="beta"></a>
+      <ng-template hamurCitationPortal>
+        <div hamurCitationPositioner [sideOffset]="8">
+          <div hamurCitationPopup>
+            <h2 hamurCitationTitle></h2>
+            <div hamurCitationPage source="alpha">Alpha report</div>
+            <a hamurCitationListLink></a>
+          </div>
+        </div>
+      </ng-template>
+      <ol hamurCitationList>
+        <li hamurCitationListItem source="alpha">Alpha report <a hamurCitationBackLink></a></li>
+        <li hamurCitationListItem source="beta">Beta survey <a hamurCitationBackLink></a></li>
+      </ol>
+    </ng-container>
     <p>after</p>`,
   ),
   'bottom-navigation': root(

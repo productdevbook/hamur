@@ -17,6 +17,7 @@ import {
   popoverTags,
 } from './popover'
 import type { ButtonProps } from './popover'
+import { withInitialFocus } from './popups/initialFocus'
 import type { PopoverPart, PopoverRuntime } from './popups/popoverRuntime'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
@@ -106,17 +107,6 @@ function createPopconfirmRuntime(runtime: PopoverRuntime, extras: Extras) {
 
   const cancelElement = (popup: HTMLElement) =>
     Array.from(extras.cancels).find((element) => element.isConnected && popup.contains(element))
-
-  /** `initialFocus` as Popover's, with Cancel, else the Popup, where Popover takes its default. */
-  function initialFocusOf(value: unknown, popup: HTMLElement) {
-    const fallback = () => cancelElement(popup) ?? popup
-    if (value === undefined || value === true) return fallback
-    if (typeof value !== 'function') return value
-    return (type: string) => {
-      const resolved = value(type)
-      return resolved === true || resolved === null ? fallback() : resolved
-    }
-  }
 
   function warnings(popup: HTMLElement) {
     if (process.env.NODE_ENV === 'production') return undefined
@@ -209,7 +199,9 @@ function createPopconfirmRuntime(runtime: PopoverRuntime, extras: Extras) {
           const props = part.props
           // A renderer's props may be non-enumerable getters (Solid): a spread would drop them.
           return Object.create(props, {
-            initialFocus: { value: initialFocusOf(props.initialFocus, element) },
+            initialFocus: {
+              value: withInitialFocus(props.initialFocus, () => cancelElement(element) ?? element),
+            },
           })
         },
         watchProps: part.watchProps && ((fn) => part.watchProps!(fn)),

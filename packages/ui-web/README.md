@@ -771,6 +771,12 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Citation.** `<hamur-citation>` takes `sources` as a property. `<hamur-citation-trigger
+  sources="alpha beta">` wraps your `<button type="button">`; `<hamur-citation-note-ref source>`, the
+  list link and a back link wrap your `<a>`. The popup's parts are the Popover's, then
+  `<hamur-citation-list>` with one `<hamur-citation-list-item source>` per source. A part with no
+  content of its own shows its default text. A Trigger none of whose sources is known stays your
+  button.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.

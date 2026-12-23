@@ -2060,6 +2060,8 @@ export const residues: Record<string, Residue> = {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  // The web server template has no builder for it yet, so the web column does not render it.
+  citation: { frameworks: FIVE },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},

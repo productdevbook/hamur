@@ -257,6 +257,23 @@
       "issues": []
     },
     {
+      "id": "citation",
+      "component": "Citation",
+      "parts": 18,
+      "props": 94,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "clipboard",
       "component": "Clipboard",
       "parts": 6,

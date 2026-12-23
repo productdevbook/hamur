@@ -591,7 +591,7 @@ export function createPopupParts(
       const part = use(
         instance,
         'trigger',
-        tags.trigger,
+        () => life?.tag?.() ?? tags.trigger,
         (value) => {
           element = value
           register()
@@ -612,7 +612,9 @@ export function createPopupParts(
           isServerRendering()
             ? (life?.attrs ?? attrs)
             : before(life?.attrs ?? attrs, 'click', prime),
-          withSlotState(slots.default as Children),
+          life?.children
+            ? life.children(slots.default as Children)
+            : withSlotState(slots.default as Children),
         )
       }
     },
@@ -728,9 +730,16 @@ export function createPopupParts(
           const instance = useInstance()
           const id = `base-ui-${useId()}`
           const part = use(instance, slot, tags[slot])
+          const life = lives[slot]?.(instance, props, attrs, () => undefined)
           return () => {
             const own = attrs.id ?? (props.render as { props?: Props } | undefined)?.props?.id
-            return part({ ...props }, own ? attrs : { ...attrs, id }, slots.default as Children)
+            return part(
+              { ...props },
+              own ? attrs : { ...attrs, id },
+              life?.children
+                ? life.children(slots.default as Children)
+                : (slots.default as Children),
+            )
           }
         },
       })

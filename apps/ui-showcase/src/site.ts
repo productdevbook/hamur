@@ -2472,6 +2472,56 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'citation',
+    label: 'Citation',
+    group: 'Overlays',
+    blurb: 'Numbered markers in running text that point at a list of sources.',
+    more: 'A marker opens its sources in one shared popup, a footnote marker is a plain link, and the list leads back to the text.',
+    parts: [
+      'Root',
+      'Trigger',
+      'NoteRef',
+      'Portal',
+      'Positioner',
+      'Popup',
+      'Arrow',
+      'Viewport',
+      'Close',
+      'Title',
+      'Page',
+      'Previous',
+      'Next',
+      'Status',
+      'ListLink',
+      'List',
+      'ListItem',
+      'BackLink',
+    ],
+    keys: [
+      ['Enter Space', 'Opens the popup of the focused marker'],
+      ['Tab', 'Moves through the popup and on past the marker'],
+      ['Esc', 'Closes and returns focus to the marker'],
+    ],
+  },
+  {
+    id: 'citation-footnote',
+    label: 'Citation Footnote',
+    group: 'Overlays',
+    blurb: 'Footnote markers that link to their notes and back.',
+    more: 'With references the back links are in the server HTML, lettered for a note cited twice.',
+    parts: ['Root', 'NoteRef', 'List', 'ListItem', 'BackLink'],
+    keys: [['Enter', 'Goes to the note or back to the text']],
+  },
+  {
+    id: 'citation-preview',
+    label: 'Citation Preview',
+    group: 'Overlays',
+    blurb: 'A footnote marker with a hover preview of its note.',
+    more: 'A PreviewCard trigger renders as the NoteRef, so the link still goes to the list.',
+    parts: ['Root', 'NoteRef', 'List', 'ListItem', 'BackLink', 'PreviewCard.Root'],
+    keys: [['Enter', 'Goes to the note']],
+  },
+  {
     id: 'bottom-navigation',
     label: 'Bottom Navigation',
     group: 'Layout',
@@ -6697,6 +6747,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'citation',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6757,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

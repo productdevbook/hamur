@@ -9599,3 +9599,72 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Citation ═══════════════════════════════════════════════════════════════════════════════
+// A line of text with a marker, the popup of the marker above it with a title, a page and the
+// pager, and the ordered list under the text with an entry and its back link
+export function citationDrawing() {
+  const x0 = 110,
+    x1 = 370,
+    pt = 44,
+    pb = 150,
+    y = 188,
+    mx = 280,
+    ly = 242
+  return frame({
+    name: 'Citation',
+    total: 18,
+    scale: 1,
+    parts: [
+      ['Trigger', 'button · data-count'],
+      ['Popup', 'role="dialog"'],
+      ['Title', 'h2 · Source 2'],
+      ['Page', 'div · data-active'],
+      ['Previous', 'aria-disabled at an end'],
+      ['Status', 'role="status"'],
+      ['ListItem', 'li · value'],
+      ['BackLink', 'a'],
+    ],
+    body: [
+      rect(x0, pt, x1 - x0, pb - pt, 8, 'part'),
+      bar(x0 + 16, pt + 16, 90, 7, 'bar dk'),
+      rect(x0 + 10, pt + 32, x1 - x0 - 20, 36, 4, 'thin dashed'),
+      bar(x0 + 18, pt + 40, 180, 5),
+      bar(x0 + 18, pt + 54, 140, 5),
+      rect(x0 + 16, pb - 28, 20, 18, 4, 'ink'),
+      rect(x0 + 40, pb - 28, 20, 18, 4, 'ink'),
+      bar(x0 + 72, pb - 21, 36, 5),
+      arrow(mx, pb, 'down'),
+      bar(x0, y, mx - x0 - 18, 6),
+      box(mx - 11, y - 12, 22, 18, 4, 'part tintp'),
+      bar(mx + 18, y, x1 - mx - 18, 6),
+      line(x0, ly - 18, x1, ly - 18, 'thin'),
+      circle(x0 + 6, ly + 3, 3, 'ink'),
+      bar(x0 + 20, ly, 150, 6),
+      text(x0 + 190, ly + 7, '↩', 'dim'),
+    ],
+    bals: [
+      [1, mx + 11, y - 8, y - 22],
+      [2, x1, pt + 14],
+      [3, x0 + 106, pt + 19],
+      [4, x1 - 10, pt + 52],
+      [5, x0 + 26, pb - 19],
+      [6, x0 + 108, pb - 19],
+      [7, x0 + 20, ly + 3, ly + 20],
+      [8, x0 + 194, ly + 4],
+    ],
+  })
+}
+export function citationCover() {
+  return cover('Citation', [
+    rect(70, 12, 140, 44, 6, 'part'),
+    bar(82, 22, 50, 5, 'bar dk'),
+    bar(82, 34, 110, 3.5),
+    bar(82, 43, 84, 3.5),
+    arrow(166, 56, 'down', 6),
+    bar(60, 76, 94, 4),
+    box(158, 68, 16, 14, 3, 'part tintp'),
+    bar(178, 76, 40, 4),
+    bar(60, 90, 120, 3.5),
+  ])
+}
