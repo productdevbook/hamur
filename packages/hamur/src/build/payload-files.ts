@@ -70,6 +70,10 @@ export function holdsNothing(text: string): boolean {
   } catch {
     return false
   }
+  return emptyPayload(file)
+}
+
+function emptyPayload(file: unknown): boolean {
   if (typeof file !== "object" || file === null) return false
   const { data, state } = file as Record<string, unknown>
   return Object.keys(file).every((key) => NOTHING_KEYS.has(key)) && emptyRecord(data) && emptyRecord(state)
@@ -128,6 +132,7 @@ function readParts({ reads = {}, ...rest }: PayloadFile): ReadPart[] {
   const holding = Object.entries(reads).flatMap(([level, values]) =>
     Object.entries(values).flatMap(([name, value]) => (value instanceof Promise ? [] : [{ level, name, value }])),
   )
+  if (!holding.length) return []
   const entangled = entangledValues(
     holding.map(({ value }) => value),
     rest,
@@ -161,12 +166,14 @@ function withParts({ reads = {}, ...payload }: PayloadFile, cut: ReadPart[]) {
  * `<buildAssetsDir>payload/<hash>.json`, and writes each such file again with its hash in `parts` (level → read → hash) in its place.
  * `documents` maps a payload file to the prerendered page it was read from, which then links the same parts instead of inlining them.
  * A file that an access rule covers, alone or with its page, and that does not cover the parts, counts for none and keeps its values.
+ * Returns the empty file names for the navigation list. Replacing reads with parts cannot make a payload empty.
  */
 export async function writePayloadParts(
   hamur: HamurContext,
   names: Iterable<string>,
   documents: ReadonlyMap<string, string> = new Map(),
-): Promise<void> {
+): Promise<Set<string>> {
+  const empty = new Set<string>()
   const publicDir = join(hamur.options.outputDir, "public")
   const read = async (name: string) =>
     parse(await Bun.file(join(publicDir, name)).text(), undefined, KEEP_PAYLOAD_TYPES) as PayloadFile
@@ -177,8 +184,13 @@ export async function writePayloadParts(
   const holders = new Map<string, number>()
   const held = new Map<string, Set<string>>()
   for (const name of new Set(names)) {
-    if (guarded(name)) continue
-    const hashes = new Set(readParts(await read(name)).map(({ hash }) => hash))
+    if (guarded(name)) {
+      if (holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.add(name)
+      continue
+    }
+    const payload = await read(name)
+    if (emptyPayload(payload)) empty.add(name)
+    const hashes = new Set(readParts(payload).map(({ hash }) => hash))
     held.set(name, hashes)
     for (const hash of hashes) holders.set(hash, (holders.get(hash) ?? 0) + 1)
   }
@@ -205,6 +217,7 @@ export async function writePayloadParts(
     const page = documents.get(name)
     if (page !== undefined) await linkParts(hamur, join(publicDir, page), next.parts)
   }
+  return empty
 }
 
 /**

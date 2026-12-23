@@ -10,6 +10,8 @@ import {
   entryScript,
   importMapTag,
   importMapText,
+  modulePreloads,
+  modulePreloadScript,
   nonceMeta,
   payloadScript,
   replaceDeferred,
@@ -25,9 +27,8 @@ import { createAppHandler, type LazyRoute } from "./handler.ts"
 
 const N = "dGVzdC1ub25jZS0xMjM0NTY3OA=="
 const imports = { "#hamur-chunk/entry": "/_hamur/entry-1.js" }
+const scripts = ["/_hamur/entry-1.js", "/_hamur/a.js"]
 const assets = {
-  entry: "/_hamur/entry-1.js",
-  js: ["/_hamur/a.js"],
   css: ["/_hamur/app.css"],
   routeCss: ["/_hamur/route.css"],
 }
@@ -42,9 +43,11 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
   expect(entryScript("/_hamur/entry-1.js", N)).toBe(
     `<script type="module" src="/_hamur/entry-1.js" nonce="${N}" fetchpriority="low"></script>`,
   )
+  expect(modulePreloads(scripts, N)).toBe(
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" nonce="${N}" fetchpriority="low">` +
+      `<link rel="modulepreload" href="/_hamur/a.js" nonce="${N}" fetchpriority="low">`,
+  )
   expect(assetTags(assets, N)).toEqual([
-    `<link rel="modulepreload" href="/_hamur/entry-1.js" nonce="${N}" fetchpriority="low">`,
-    `<link rel="modulepreload" href="/_hamur/a.js" nonce="${N}" fetchpriority="low">`,
     `<link rel="stylesheet" href="/_hamur/app.css" nonce="${N}">`,
     `<link rel="stylesheet" href="/_hamur/route.css" nonce="${N}" data-hamur-css>`,
   ])
@@ -55,15 +58,11 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
 test("the islands' CSS is linked after the global CSS and before the routes', a file of both at the route's place", () => {
   const css = (url: string, attributes = "") => `<link rel="stylesheet" href="/_hamur/${url}"${attributes}>`
   expect(
-    assetTags(
-      {
-        ...assets,
-        islandCss: ["/_hamur/card.css", "/_hamur/app.css", "/_hamur/counter.css"],
-        routeCss: ["/_hamur/root.css", "/_hamur/card.css", "/_hamur/route.css"],
-      },
-      undefined,
-      true,
-    ),
+    assetTags({
+      ...assets,
+      islandCss: ["/_hamur/card.css", "/_hamur/app.css", "/_hamur/counter.css"],
+      routeCss: ["/_hamur/root.css", "/_hamur/card.css", "/_hamur/route.css"],
+    }),
   ).toEqual([
     css("app.css"),
     css("counter.css"),
@@ -73,20 +72,38 @@ test("the islands' CSS is linked after the global CSS and before the routes', a 
   ])
 })
 
+test("an island's stylesheet whose rules one of the page's holds is linked no second time, and the page's names it", () => {
+  const css = (url: string, attributes = "") => `<link rel="stylesheet" href="/_hamur/${url}"${attributes}>`
+  const page = {
+    ...assets,
+    islandCss: ["/_hamur/card.css", "/_hamur/tabs.css", "/_hamur/only.css"],
+    routeCss: ["/_hamur/route.css"],
+    held: [
+      { css: "/_hamur/card.css", by: ["/_hamur/other.css", "/_hamur/route.css"] },
+      { css: "/_hamur/tabs.css", by: ["/_hamur/route.css"] },
+      { css: "/_hamur/only.css", by: ["/_hamur/other.css"] },
+    ],
+  }
+  expect(assetTags(page)).toEqual([
+    css("app.css"),
+    css("only.css"),
+    css("route.css", ' data-hamur-css data-hamur-holds="/_hamur/card.css /_hamur/tabs.css"'),
+  ])
+  expect(stylePreloads(page)).toEqual(
+    ["app", "only", "route"].map((name) => `<link rel="preload" as="style" href="/_hamur/${name}.css">`),
+  )
+})
+
 test("the stylesheets of document components stand between the layout's and the page's; one that is also another's keeps its place, and each is marked", () => {
   const css = (name: string, mark = "") => `<link rel="stylesheet" href="/_hamur/${name}"${mark}>`
   expect(
-    assetTags(
-      {
-        ...assets,
-        css: ["/_hamur/app.css", "/_hamur/global.css"],
-        routeCss: ["/_hamur/root.css", "/_hamur/layout.css", "/_hamur/route.css"],
-        layoutCss: 2,
-        componentCss: ["/_hamur/global.css", "/_hamur/layout.css", "/_hamur/alert.css", "/_hamur/route.css"],
-      },
-      undefined,
-      true,
-    ),
+    assetTags({
+      ...assets,
+      css: ["/_hamur/app.css", "/_hamur/global.css"],
+      routeCss: ["/_hamur/root.css", "/_hamur/layout.css", "/_hamur/route.css"],
+      layoutCss: 2,
+      componentCss: ["/_hamur/global.css", "/_hamur/layout.css", "/_hamur/alert.css", "/_hamur/route.css"],
+    }),
   ).toEqual([
     css("app.css"),
     css("global.css", " data-hamur-component"),
@@ -98,17 +115,13 @@ test("the stylesheets of document components stand between the layout's and the 
 })
 
 test("a document component's stylesheet that is also a route's does not move in front of the route around it", () => {
-  const tags = assetTags(
-    {
-      ...assets,
-      css: [],
-      routeCss: ["/_hamur/parent.css", "/_hamur/page.css"],
-      layoutCss: 0,
-      componentCss: ["/_hamur/page.css", "/_hamur/alert.css"],
-    },
-    undefined,
-    true,
-  )
+  const tags = assetTags({
+    ...assets,
+    css: [],
+    routeCss: ["/_hamur/parent.css", "/_hamur/page.css"],
+    layoutCss: 0,
+    componentCss: ["/_hamur/page.css", "/_hamur/alert.css"],
+  })
   expect(tags.map((tag) => /href="\/_hamur\/(\w+)\.css"/.exec(tag)![1])).toEqual(["alert", "parent", "page"])
   expect(tags[2]).toContain(" data-hamur-css data-hamur-component")
 })
@@ -121,8 +134,10 @@ test("without a nonce every tag is what it was", () => {
   expect(entryScript("/_hamur/entry-1.js")).toBe(
     `<script type="module" src="/_hamur/entry-1.js" fetchpriority="low"></script>`,
   )
-  expect(assetTags(assets)[0]).toBe(`<link rel="modulepreload" href="/_hamur/entry-1.js" fetchpriority="low">`)
-  expect(assetTags(assets).slice(2)).toEqual([
+  expect(modulePreloads(["/_hamur/entry-1.js", "", "/_hamur/entry-1.js"])).toBe(
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" fetchpriority="low">`,
+  )
+  expect(assetTags(assets)).toEqual([
     `<link rel="stylesheet" href="/_hamur/app.css">`,
     `<link rel="stylesheet" href="/_hamur/route.css" data-hamur-css>`,
   ])
@@ -141,19 +156,55 @@ test("integrity and crossorigin go on the entry script, each modulepreload and e
   expect(entryScript("/_hamur/entry-1.js", N, subresources)).toBe(
     `<script type="module" src="/_hamur/entry-1.js" nonce="${N}" integrity="sha384-ZW50cnk=" crossorigin="anonymous" fetchpriority="low"></script>`,
   )
-  expect(assetTags(assets, undefined, false, subresources)).toEqual([
-    `<link rel="modulepreload" href="/_hamur/entry-1.js" integrity="sha384-ZW50cnk=" crossorigin="anonymous" fetchpriority="low">`,
-    `<link rel="modulepreload" href="/_hamur/a.js" integrity="sha384-YQ==" crossorigin="anonymous" fetchpriority="low">`,
+  expect(modulePreloads(scripts, undefined, subresources)).toBe(
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" integrity="sha384-ZW50cnk=" crossorigin="anonymous" fetchpriority="low">` +
+      `<link rel="modulepreload" href="/_hamur/a.js" integrity="sha384-YQ==" crossorigin="anonymous" fetchpriority="low">`,
+  )
+  expect(assetTags(assets, undefined, subresources)).toEqual([
     `<link rel="stylesheet" href="/_hamur/app.css" integrity="sha384-Y3Nz" crossorigin="anonymous">`,
     `<link rel="stylesheet" href="/_hamur/route.css" crossorigin="anonymous" data-hamur-css>`,
   ])
-  expect(assetTags(assets, undefined, false, { crossOrigin: "use-credentials" })[0]).toBe(
+  expect(modulePreloads(["/_hamur/entry-1.js"], undefined, { crossOrigin: "use-credentials" })).toBe(
     `<link rel="modulepreload" href="/_hamur/entry-1.js" crossorigin="use-credentials" fetchpriority="low">`,
   )
   expect(importMapTag(importMapText(imports, integrity))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk=","/_hamur/a.js":"sha384-YQ==","/_hamur/app.css":"sha384-Y3Nz","/_hamur/other.js":"sha384-b3RoZXI="}}</script>`,
   )
   expect(importMapTag(importMapText(imports, {}))).toBe(importMapTag(importMapText(imports)))
+})
+
+test("modulePreloadScript adds to the head the links modulePreloads writes, and leaves nothing of itself", () => {
+  const subresources = { integrity: { "/_hamur/a.js": "sha384-YQ==" }, crossOrigin: "anonymous" as const }
+  const urls = [...scripts, "/_hamur/a.js", "/_hamur/x</script>&amp;.js"]
+  const script = modulePreloadScript(urls, N, subresources)
+  const [, nonce, text] = /^<script nonce="([^"]*)">([^<&]*)<\/script>$/.exec(script)!
+  expect(nonce).toBe(N)
+  const added: Array<Record<string, string>> = []
+  let removed = 0
+  const document = {
+    createElement: (tag: string) => {
+      const attributes: Record<string, string> = { tag }
+      return {
+        attributes,
+        set rel(value: string) {
+          attributes.rel = value
+        },
+        setAttribute: (name: string, value: string) => void (attributes[name] = value),
+      }
+    },
+    head: { append: (link: { attributes: Record<string, string> }) => void added.push(link.attributes) },
+    currentScript: { remove: () => void removed++ },
+  }
+  new Function("document", text!)(document)
+  const link = { tag: "link", rel: "modulepreload", nonce: N, crossorigin: "anonymous", fetchpriority: "low" }
+  expect(added).toEqual([
+    { ...link, href: "/_hamur/entry-1.js" },
+    { ...link, href: "/_hamur/a.js", integrity: "sha384-YQ==" },
+    { ...link, href: "/_hamur/x</script>&amp;.js" },
+  ])
+  expect(removed).toBe(1)
+  expect(modulePreloadScript(["/_hamur/a.js"])).toStartWith("<script>")
+  expect(modulePreloadScript([])).toBe("")
 })
 
 test("stylePreloads lists each linked stylesheet once, with what its link carries, and none written in the document", () => {
@@ -507,12 +558,12 @@ test("swapScript writes the template and one script with the nonce, defining sel
 test("a stylesheet with text in subresources.inline is a <style data-hamur-href> in the place of its link, with data-hamur-css where the link has it and the nonce", () => {
   const inline = { "/_hamur/app.css": "a{b:c}", "/_hamur/route.css": "p{q:r}</style><script>x</script>" }
   expect(
-    assetTags(assets, N, true, { inline, integrity: { "/_hamur/app.css": "sha384-Y3Nz" }, crossOrigin: "anonymous" }),
+    assetTags(assets, N, { inline, integrity: { "/_hamur/app.css": "sha384-Y3Nz" }, crossOrigin: "anonymous" }),
   ).toEqual([
     `<style data-hamur-href="/_hamur/app.css" nonce="${N}">a{b:c}</style>`,
     `<style data-hamur-href="/_hamur/route.css" data-hamur-css nonce="${N}">p{q:r}<\\/style><script>x</script></style>`,
   ])
-  expect(assetTags(assets, undefined, true, { inline: { "/_hamur/route.css": "p{q:r}" } })).toEqual([
+  expect(assetTags(assets, undefined, { inline: { "/_hamur/route.css": "p{q:r}" } })).toEqual([
     `<link rel="stylesheet" href="/_hamur/app.css">`,
     `<style data-hamur-href="/_hamur/route.css" data-hamur-css>p{q:r}</style>`,
   ])

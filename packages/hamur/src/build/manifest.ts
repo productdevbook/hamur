@@ -501,6 +501,31 @@ export async function unlinkRepeatedStyles(manifest: Manifest, outdir: string, p
   for (const layout of Object.values(manifest.layouts ?? {})) await unlink(layout)
 }
 
+/** For each stylesheet of an island the stylesheets of the root, a layout or a route that hold all its rules: the same inputs, each with as many bytes, as an `@import` with a condition wraps them. */
+export function heldStyles(
+  manifest: Manifest,
+  { outputs }: Bun.BuildMetafile,
+  publicPath: string,
+): NonNullable<Manifest["islands"]>["held"] {
+  const inputsOf = (url: string) => outputs[`./${url.slice(publicPath.length)}`]?.inputs
+  const pages = new Set(
+    [manifest.root, ...Object.values(manifest.layouts ?? {}), ...Object.values(manifest.routes)].flatMap(
+      (record) => record?.css ?? [],
+    ),
+  )
+  const held: Array<{ css: string; by: string[] }> = []
+  for (const url of new Set(Object.values(manifest.islands?.chunks ?? {}).flatMap(({ css }) => css))) {
+    const own = Object.entries(inputsOf(url) ?? {})
+    if (!own.length) continue
+    const by = [...pages].filter((page) => {
+      const inputs = page === url ? undefined : inputsOf(page)
+      return inputs && own.every(([input, { bytesInOutput }]) => inputs[input]?.bytesInOutput === bytesInOutput)
+    })
+    if (by.length) held.push({ css: url, by })
+  }
+  return held.length ? held : undefined
+}
+
 /** The CSS key of the app modules, the root, each layout, route, route component and document component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
 export function cssKeys(manifest: Manifest): Record<string, string> {
   const imports: Record<string, string> = {}

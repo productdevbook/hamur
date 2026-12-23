@@ -77,6 +77,8 @@ import {
   entryScript,
   envScript,
   importMapTag,
+  modulePreloads,
+  modulePreloadScript,
   lateModules,
   moduleEntries,
   modulesScript,
@@ -202,6 +204,9 @@ const noRender = (): Promise<{ html: string }> => {
 interface RouteTags {
   styles: string[]
   assets: string[]
+  /** The scripts the document preloads, and `modulePreloads` of them. */
+  modules: string[]
+  preloads: string
 }
 
 /** What a handler's form post leaves for the render of the page. */
@@ -343,6 +348,7 @@ export interface PageRenderContext {
     scripts?: () => Promise<string | undefined>,
     stop?: () => void,
     transform?: (stream: ReadableStream<Uint8Array>) => Promise<ReadableStream<Uint8Array>>,
+    preloads?: { tags: string; script: () => string },
   ) => Promise<Response>
   noPage: () => HamurError
   tracedMiddleware: (trace: TraceState | undefined) => MiddlewareRecord[]
@@ -363,14 +369,22 @@ function routeAssetTags(
   slots: string[] = [],
   islandCss: string[] = [],
   components?: DocumentComponentAssets,
+  islandPage = false,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
-    const assets = routeAssets(manifest, chain, layout, lost, slots, components)
+    const assets = {
+      ...routeAssets(manifest, chain, layout, lost, slots, components),
+      islandCss,
+      ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
+    }
+    const modules = bare ? [] : [assets.entry, ...assets.js]
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
-      assets: assetTags({ ...assets, islandCss }, nonce, bare, subresources),
+      assets: assetTags(assets, nonce, subresources),
+      modules,
+      preloads: modulePreloads(modules, nonce, subresources),
     }
   }
   if (nonce || !leaf) return tagsOf()
@@ -649,12 +663,7 @@ export async function pageResponse(
     !islandPage &&
     !isPrerender(inputOf(event)) &&
     event.method === "GET"
-      ? preloadLinks(
-          routeAssets(manifest, chain, layout, false, slotEntryNames(match)),
-          !scripts || meta.scripts === false,
-          crossOrigin,
-          manifest.inline,
-        )
+      ? preloadLinks(routeAssets(manifest, chain, layout, false, slotEntryNames(match)), crossOrigin, manifest.inline)
       : []
   if (hints.length) sendEarlyHints(event, hints)
   const data: Record<string, unknown> = {}
@@ -1202,6 +1211,7 @@ export async function pageResponse(
       slotAssets,
       (shipped ?? foreignAssets)?.css,
       components,
+      islandPage !== undefined,
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
@@ -1213,10 +1223,10 @@ export async function pageResponse(
     if (policy && policy.meta) headTags = withCspMeta(headTags, policy.meta)
     if (result.head) headTags.push(result.head)
     for (const tag of islands?.head ?? foreignRendered?.head ?? []) headTags.push(tag)
-    if (foreignAssets)
-      for (const tag of assetTags({ ...foreignAssets, css: [] }, nonce, false, subresources)) headTags.push(tag)
     for (const tag of routeTags.assets) headTags.push(tag)
-    if (shipped) for (const tag of assetTags({ ...shipped, css: [] }, nonce, false, subresources)) headTags.push(tag)
+    const islandScripts = [foreignAssets, shipped].flatMap((assets) => (assets ? [assets.entry, ...assets.js] : []))
+    const preloadURLs = islandScripts.length ? [...routeTags.modules, ...islandScripts] : routeTags.modules
+    const preloads = islandScripts.length ? modulePreloads(preloadURLs, nonce, subresources) : routeTags.preloads
     const written: DeferredWrite | undefined = deferred && {
       ids: deferred.ids,
       pending: [],
@@ -1270,6 +1280,7 @@ export async function pageResponse(
                 app,
               ),
               envScript(env, nonce, taintCheck(event, dev), appId),
+              ...(preloads ? [preloads] : []),
               entryScript(shipped.entry, nonce, subresources),
               entryScript(manifest.registerSW ?? "", nonce, subresources),
               ...documentHead.bodyClose,
@@ -1286,6 +1297,7 @@ export async function pageResponse(
                 written,
               ),
               envScript(env, nonce, taintCheck(event, dev), appId),
+              ...(preloads ? [preloads] : []),
               triggered
                 ? startTriggerScript(
                     triggered,
@@ -1335,6 +1347,7 @@ export async function pageResponse(
       app && serverRendered && streaming && hasHook(hooks, "render:stream")
         ? (stream: ReadableStream<Uint8Array>) => streamHooks(pageContext, stream, event, route)
         : undefined
+    const preloaded = { tags: preloads, script: () => modulePreloadScript(preloadURLs, nonce, subresources) }
     const held = result.deferred ?? []
     if (building) {
       const unfilled = readEntries.find((_, id) => deferred?.unsettled().has(id) && !pending.includes(id))
@@ -1373,6 +1386,7 @@ export async function pageResponse(
         undefined,
         undefined,
         transform,
+        preloaded,
       )
     owned = true
     const swaps = held.length
@@ -1416,6 +1430,7 @@ export async function pageResponse(
         sources.length === 1 ? sources[0]! : inSettleOrder(sources),
         stop,
         transform,
+        preloaded,
       )
     } catch (error) {
       stop()

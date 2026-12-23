@@ -1,4 +1,5 @@
 export const SERVER_URL = 'https://server.hamur.dev'
+export const MIGRATE_URL = 'https://migrate.hamur.dev'
 export const CI_URL = 'https://namespace.so/?utm_source=oss&utm_campaign=hamur'
 /** The address of the README's badge, on the strip above the footer. */
 export const CI_ACTIONS_URL =

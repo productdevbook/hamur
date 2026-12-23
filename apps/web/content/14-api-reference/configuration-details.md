@@ -246,7 +246,7 @@ Default: `true`.
 
 Default: `false`.
 
-- `true` sends a `103 Early Hints` on the node preset and a `Link` header on every preset for a page's stylesheets (`rel=preload; as=style`) and module chunks (`rel=modulepreload; crossorigin`); see [Early hints](/deploy/presets/node#early-hints).
+- `true` sends a `103 Early Hints` on the node preset and a `Link` header on every preset for a page's stylesheets (`rel=preload; as=style`); see [Early hints](/deploy/presets/node#early-hints).
 
 ### `server.pubsub`
 

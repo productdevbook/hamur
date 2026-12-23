@@ -36,7 +36,7 @@ export default function BottomNavigationFloatingExample() {
         class="bottom-navigation-page"
         role="region"
         aria-label="Photos"
-        tabIndex={0}
+        tabindex={0}
       >
         <h3 class="bottom-navigation-title">Photos</h3>
         <For each={CAPTIONS}>{(text) => <p class="bottom-navigation-card">{text}</p>}</For>

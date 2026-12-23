@@ -26,13 +26,13 @@
 
 <div class="grid w-full max-w-sm gap-2">
   <Label for="phone">Phone number</Label>
-  <PhoneInput {metadata} {countries} defaultCountry="US" locale="en">
+  <PhoneInput name="phone" {metadata} {countries} defaultCountry="US" locale="en">
     <PhoneInputTrigger aria-label="Country">
       <PhoneInputFlag />
       <PhoneInputCallingCode />
       <PhoneInputIcon />
     </PhoneInputTrigger>
-    <PhoneInputInput id="phone" name="phone" />
+    <PhoneInputInput id="phone" />
     <PhoneInputPortal>
       <PhoneInputPositioner align="start">
         <PhoneInputPopup>

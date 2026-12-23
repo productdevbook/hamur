@@ -75,8 +75,10 @@ export default function Opener() {
   )
 }
 `,
+      "app/pages/made.css": "#open {\n  color: rgb(4, 5, 6);\n}\n",
       "app/pages/made.tsx": `import { Island } from "@hamur/adapter-react"
 import Opener from "../islands/Opener.tsx"
+import "./made.css"
 
 ${PAGE_META}
 
@@ -329,6 +331,12 @@ for (const [host, { fixture, files }] of Object.entries(HOSTS))
           expect(await page.evaluate<string>(`getComputedStyle(document.getElementById("made")).outlineColor`)).toBe(
             "rgb(1, 2, 3)",
           )
+          if (mode === "build")
+            expect(
+              await page.evaluate<number>(
+                `[...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText === ".made").length`,
+              ),
+            ).toBe(1)
           await click(page, "made")
           await shows(page, "First 2")
           await click(page, "rename")

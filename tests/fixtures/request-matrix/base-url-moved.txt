@@ -69,9 +69,9 @@ GET /moved/about {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"34b838554b2b5c3e49bd516095c1765a"
+    etag: W/"838748a6403d45393a9e9b1fed16c269"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
-    body: 1221 bytes, sha256 34b838554b2b5c3e
+    body: 1221 bytes, sha256 838748a6403d4539
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /moved/about {accept: text/html}
@@ -79,7 +79,7 @@ HEAD /moved/about {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"34b838554b2b5c3e49bd516095c1765a"
+    etag: W/"838748a6403d45393a9e9b1fed16c269"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     body: none
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
@@ -90,7 +90,7 @@ POST /moved/about {accept: text/html}
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 607 bytes, sha256 9724ed2a10a4f675
+    body: 607 bytes, sha256 54e2d8abc301a537
     calls: hook request > file about > file about/index.html > file about.html > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /moved/shared
@@ -106,7 +106,7 @@ GET /moved/shared {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1225 bytes, sha256 decfafaee9c4ae7e
+    body: 1225 bytes, sha256 9fbe342600345899
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /moved/lost {accept: text/html}
@@ -114,7 +114,7 @@ GET /moved/lost {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 594 bytes, sha256 b0477204c0a0f539
+    body: 594 bytes, sha256 01f0c2cbe9b65a95
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /moved/broken {accept: text/html}
@@ -123,7 +123,7 @@ GET /moved/broken {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 616 bytes, sha256 826f454c68214c1e
+    body: 616 bytes, sha256 cfa5c8ed60456024
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /moved/hello.txt
@@ -161,7 +161,7 @@ GET /moved/nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 571 bytes, sha256 8688152d52e3eac8
+    body: 571 bytes, sha256 325de7ead0b9ae77
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /moved/api/nope
@@ -184,7 +184,7 @@ GET /moved/ {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1217 bytes, sha256 1113e771dd1083e2
+    body: 1217 bytes, sha256 f8c82cfc9ed04f2a
     calls: hook request > file index.html > render index > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /moved/old/a?b=1
@@ -198,7 +198,7 @@ GET /moved/r/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1301 bytes, sha256 4cc0a15c9b189262
+    body: 1301 bytes, sha256 cff5bacc9f455a5e
     calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /moved/up
@@ -220,7 +220,7 @@ GET / {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 563 bytes, sha256 f7ac734af9660441
+    body: 563 bytes, sha256 3178fad6ecf0c177
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /about {accept: text/html}
@@ -228,7 +228,7 @@ GET /about {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 573 bytes, sha256 65c0e7218153b5b6
+    body: 573 bytes, sha256 d91c8b8b1f0ad790
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/item
@@ -236,7 +236,7 @@ GET /api/item
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 579 bytes, sha256 383c3a9c9f6e0ac4
+    body: 579 bytes, sha256 73edb192692a2f6f
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /hello.txt
@@ -244,7 +244,7 @@ GET /hello.txt
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 581 bytes, sha256 4ad42c17eaa0e373
+    body: 581 bytes, sha256 c17f9e150bab65a8
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /up
@@ -252,6 +252,6 @@ GET /up
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 567 bytes, sha256 6026d000dba81c96
+    body: 567 bytes, sha256 a26560eef537f13a
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 

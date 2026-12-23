@@ -333,7 +333,11 @@ test("the node preset writes a 103 Early Hints with the page's Link before the 2
     adapter: { render: async () => ({ body: "page" }) } as never,
     rootId: "r",
     server: { earlyHints: true },
-    manifest: { entry: "/_hamur/entry.js", css: [], routes: { index: { js: ["/_hamur/index.js"], css: [] } } },
+    manifest: {
+      entry: "/_hamur/entry.js",
+      css: ["/_hamur/app.css"],
+      routes: { index: { js: ["/_hamur/index.js"], css: ["/_hamur/index.css"] } },
+    },
   })
   const port = freePort()
   const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
@@ -352,10 +356,9 @@ test("the node preset writes a 103 Early Hints with the page's Link before the 2
     const final = raw.indexOf("HTTP/1.1 200")
     expect(early).toBe(0)
     expect(final).toBeGreaterThan(early)
-    expect(raw.slice(early, final).toLowerCase()).toContain(
-      "link: </_hamur/entry.js>; rel=modulepreload; crossorigin, </_hamur/index.js>; rel=modulepreload; crossorigin",
-    )
-    expect(raw.slice(final).toLowerCase()).toContain("link: </_hamur/entry.js>; rel=modulepreload; crossorigin")
+    const link = "link: </_hamur/app.css>; rel=preload; as=style, </_hamur/index.css>; rel=preload; as=style\r\n"
+    expect(raw.slice(early, final).toLowerCase()).toContain(link)
+    expect(raw.slice(final).toLowerCase()).toContain(link)
   } finally {
     await handler.close()
     await new Promise((resolve) => server.close(resolve))

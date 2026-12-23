@@ -1190,7 +1190,12 @@ test("an element without ssr is mounted under c<n> when its directive calls for 
       return { listeners, addEventListener: (type: string, fn: () => void) => void listeners.set(type, fn) }
     }
     doc.head = { append: (link: (typeof links)[number]) => void links.push(link) }
-    doc.querySelectorAll = () => links.map((link) => ({ getAttribute: () => link.href }))
+    const marks = new Map<string, string>()
+    doc.querySelectorAll = () =>
+      links.map((link) => ({
+        getAttribute: (name: string) => (name === "href" ? link.href : (marks.get(name) ?? null)),
+        setAttribute: (name: string, value: string) => void marks.set(name, value),
+      }))
     defineIslands({ app: pageApp({ infos: [] }) }, async (specifier) => {
       if (specifier.includes("island-libraries/")) return entry as never
       if (specifier.includes("island-directives/"))
@@ -1214,6 +1219,7 @@ test("an element without ssr is mounted under c<n> when its directive calls for 
     expect(second.getAttribute("uid")).toBe("c1")
     expect(calls).toEqual(["mount c0", "mount c1"])
     expect(links).toHaveLength(1)
+    expect([...marks]).toEqual([["data-hamur-component", ""]])
   }))
 
 /** Sets the page's payload to `payload` and its import map to name the chunk graph `/_hamur/g.json`. */

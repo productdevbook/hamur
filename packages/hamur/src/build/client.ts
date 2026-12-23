@@ -46,6 +46,7 @@ import {
   entryImports,
   inlineStyleTexts,
   ROUTE_CHUNKS_INPUT,
+  heldStyles,
   unlinkRepeatedStyles,
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
@@ -555,6 +556,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   if (manifest.islands) {
     const table = islandPluginTable(hamur, metafile, publicPath(hamur))
     if (table.length) manifest.islands.plugins = table
+    const repeated = heldStyles(manifest, metafile, publicPath(hamur))
+    if (repeated) manifest.islands.held = repeated
   }
   const graphURL = await writeChunkGraph(
     hamur,

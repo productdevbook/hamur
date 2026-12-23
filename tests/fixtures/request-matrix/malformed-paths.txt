@@ -19,7 +19,7 @@ GET /api/users/% {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-rule: users
-    body: 569 bytes, sha256 9e2f7e935ccd08d2
+    body: 569 bytes, sha256 6acef22bf2298fe6
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /api/users/%zz {accept: text/html}
@@ -28,7 +28,7 @@ GET /api/users/%zz {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-rule: users
-    body: 573 bytes, sha256 efe9caf41e9aa6eb
+    body: 573 bytes, sha256 b0f25f855e59b05a
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /api/users/%E0%A4%A {accept: text/html}
@@ -37,7 +37,7 @@ GET /api/users/%E0%A4%A {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-rule: users
-    body: 583 bytes, sha256 e1a87d4b7323c7a1
+    body: 583 bytes, sha256 97fd1920bacc127b
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /api/users/%C0%AF {accept: text/html}
@@ -46,7 +46,7 @@ GET /api/users/%C0%AF {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-rule: users
-    body: 579 bytes, sha256 9aa619405b23e098
+    body: 579 bytes, sha256 59dfcd5b51691b65
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /api/users/a%2F%E0 {accept: text/html}
@@ -55,7 +55,7 @@ GET /api/users/a%2F%E0 {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-rule: users
-    body: 581 bytes, sha256 077dfeae3ce17810
+    body: 581 bytes, sha256 fbab402caa818344
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /old/%
@@ -64,7 +64,7 @@ GET /old/% {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 557 bytes, sha256 5fa016bf1fec10d9
+    body: 557 bytes, sha256 36bd9ecf77f16d02
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /old/%zz
@@ -73,7 +73,7 @@ GET /old/%zz {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 561 bytes, sha256 a99783f79ad1214d
+    body: 561 bytes, sha256 cf4a40cb3e84d1fa
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /old/%E0%A4%A
@@ -82,7 +82,7 @@ GET /old/%E0%A4%A {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 571 bytes, sha256 0f316d0d9b727f90
+    body: 571 bytes, sha256 88130db261e82963
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /old/%C0%AF
@@ -91,7 +91,7 @@ GET /old/%C0%AF {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 567 bytes, sha256 cab72025e07f4788
+    body: 567 bytes, sha256 0ad0226894586dd2
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /old/a%2F%E0
@@ -100,7 +100,7 @@ GET /old/a%2F%E0 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 569 bytes, sha256 c055e0e162ea4fd3
+    body: 569 bytes, sha256 a784fd4051c029de
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /r/%
@@ -109,7 +109,7 @@ GET /r/% {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 553 bytes, sha256 b830e8ec71da3272
+    body: 553 bytes, sha256 c470b159c6cb87f0
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /r/%zz
@@ -118,7 +118,7 @@ GET /r/%zz {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 557 bytes, sha256 87cfbf52db565ec7
+    body: 557 bytes, sha256 ceae171a1e3d8324
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /r/%E0%A4%A
@@ -127,7 +127,7 @@ GET /r/%E0%A4%A {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 567 bytes, sha256 177d16a1eb446af6
+    body: 567 bytes, sha256 2989c6cbcd3aaba7
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /r/%C0%AF
@@ -136,7 +136,7 @@ GET /r/%C0%AF {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 563 bytes, sha256 c3ae972e0313ac68
+    body: 563 bytes, sha256 8d9da39488b91431
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /r/a%2F%E0
@@ -145,7 +145,7 @@ GET /r/a%2F%E0 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 565 bytes, sha256 f0e45729fd4546f7
+    body: 565 bytes, sha256 e4f8b638dc7cd611
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /guarded/%
@@ -167,7 +167,7 @@ GET /guarded/% {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     www-authenticate: Basic realm="Hamur", charset="UTF-8"
-    body: 567 bytes, sha256 eea44e0b359bba54
+    body: 567 bytes, sha256 45b1861854a6c341
     calls: hook request > hook error request: Unauthorized > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /guarded/% {authorization: Basic YWRtaW46bWF0cml4LXBhc3N3b3Jk}
@@ -198,7 +198,7 @@ GET /guarded/%zz {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     www-authenticate: Basic realm="Hamur", charset="UTF-8"
-    body: 571 bytes, sha256 93ec3e1946c8ad68
+    body: 571 bytes, sha256 c50387736657c7a7
     calls: hook request > hook error request: Unauthorized > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /guarded/%E0%A4%A {accept: text/html}
@@ -207,7 +207,7 @@ GET /guarded/%E0%A4%A {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     www-authenticate: Basic realm="Hamur", charset="UTF-8"
-    body: 581 bytes, sha256 89ba178e621acf7c
+    body: 581 bytes, sha256 c229ed51a17d394f
     calls: hook request > hook error request: Unauthorized > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /guarded/%C0%AF {accept: text/html}
@@ -216,7 +216,7 @@ GET /guarded/%C0%AF {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     www-authenticate: Basic realm="Hamur", charset="UTF-8"
-    body: 577 bytes, sha256 2e708843f3fc1a3c
+    body: 577 bytes, sha256 142c841ac48b6aa0
     calls: hook request > hook error request: Unauthorized > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /guarded/a%2F%E0 {accept: text/html}
@@ -225,7 +225,7 @@ GET /guarded/a%2F%E0 {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     www-authenticate: Basic realm="Hamur", charset="UTF-8"
-    body: 579 bytes, sha256 018f01e12d302c08
+    body: 579 bytes, sha256 93f53ac2acb23406
     calls: hook request > hook error request: Unauthorized > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /guarded% {accept: text/html}
@@ -233,7 +233,7 @@ GET /guarded% {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 563 bytes, sha256 227f24ca500de560
+    body: 563 bytes, sha256 0ff683760de7e917
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /guarded%zz {accept: text/html}
@@ -241,7 +241,7 @@ GET /guarded%zz {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 567 bytes, sha256 004ad8d36b273758
+    body: 567 bytes, sha256 798ef1732b5fcc1a
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /guarded%E0%A4%A {accept: text/html}
@@ -249,7 +249,7 @@ GET /guarded%E0%A4%A {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 577 bytes, sha256 c1153f905e483bd4
+    body: 577 bytes, sha256 32bfdd47473f8fe6
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /guarded%C0%AF {accept: text/html}
@@ -257,7 +257,7 @@ GET /guarded%C0%AF {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 573 bytes, sha256 f6b899a268562bf1
+    body: 573 bytes, sha256 55cf28f8aeac2c7f
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
 GET /guardeda%2F%E0 {accept: text/html}
@@ -265,6 +265,6 @@ GET /guardeda%2F%E0 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 575 bytes, sha256 d35ac66a593d0b91
+    body: 575 bytes, sha256 466295fe1d5f7670
     calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 

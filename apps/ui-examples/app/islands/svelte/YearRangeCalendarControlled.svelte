@@ -1,9 +1,10 @@
 <script lang="ts">
+  import type { YearRange } from '@hamur/ui-core'
   import { YearRangeCalendar } from '@hamur/ui-svelte/year-range-calendar'
   import { play } from './_play'
 
-  let years = $state<{ start: string; end: string } | null>({ start: '2021', end: '2024' })
-  function onValueChange(next: { start: string; end: string } | null) {
+  let years = $state<YearRange | null>({ start: '2021', end: '2024' })
+  function onValueChange(next: YearRange | null) {
     if (next) years = next
   }
 </script>

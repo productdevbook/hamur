@@ -37,7 +37,7 @@ export default function BottomNavigationExample() {
         class="bottom-navigation-page"
         role="region"
         aria-label="Home feed"
-        tabIndex={0}
+        tabindex={0}
       >
         <h3 class="bottom-navigation-title">Home</h3>
         <For each={CARDS}>{(text) => <p class="bottom-navigation-card">{text}</p>}</For>

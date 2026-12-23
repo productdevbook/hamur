@@ -1721,6 +1721,10 @@ declare module "hamur" {
       >
       appLibraries: string[]
       plugins?: IslandPlugin[]
+      held?: Array<{
+        css: string
+        by: string[]
+      }>
     }
     serverStyles?: {
       components: Record<string, string[]>
@@ -20036,6 +20040,10 @@ declare module "hamur/kit" {
       >
       appLibraries: string[]
       plugins?: IslandPlugin[]
+      held?: Array<{
+        css: string
+        by: string[]
+      }>
     }
     serverStyles?: {
       components: Record<string, string[]>
@@ -33375,6 +33383,10 @@ declare module "hamur/adapter" {
       >
       appLibraries: string[]
       plugins?: IslandPlugin[]
+      held?: Array<{
+        css: string
+        by: string[]
+      }>
     }
     serverStyles?: {
       components: Record<string, string[]>
@@ -40557,6 +40569,10 @@ declare module "hamur/test" {
       >
       appLibraries: string[]
       plugins?: IslandPlugin[]
+      held?: Array<{
+        css: string
+        by: string[]
+      }>
     }
     serverStyles?: {
       components: Record<string, string[]>

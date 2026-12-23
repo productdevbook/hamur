@@ -23,6 +23,8 @@ export default defineConfig(() => ({
     uiExamples(),
     css({ postcss: { plugins: uiPostcss() } }),
     fonts({
+      // A phone with Android has no Arial: without a face for Roboto the page moves when Onest arrives.
+      fallbacks: { 'sans-serif': ['Arial', 'Roboto'] },
       families: [
         {
           name: 'Onest',

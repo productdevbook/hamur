@@ -76,7 +76,8 @@ export interface DocumentContext {
 
 /**
  * `start`, the body, `end()`, then each text `rest` gives until it gives `undefined` (the resolve scripts and the
- * document's close). `handle.cancel` stops the source and calls `done` even while the stream is locked.
+ * document's close). `handle.cancel` stops the source and calls `done` even while the stream is locked. `shell` gives what
+ * follows the first part of the body the source has to wait after, where that part ends with a tag.
  */
 export function relay(
   source: ReadableStream<Uint8Array>,
@@ -85,8 +86,10 @@ export function relay(
   done?: () => void,
   rest?: () => Promise<string | undefined>,
   handle?: { cancel?: (reason: unknown) => void },
+  shell?: () => string,
 ): ReadableStream<Uint8Array> {
   const reader = source.getReader()
+  let ahead: ReturnType<typeof reader.read> | undefined
   let started = false
   let reading = true
   let cancelled = false
@@ -107,13 +110,23 @@ export function relay(
       if (reading) {
         let chunk
         try {
-          chunk = await reader.read()
+          chunk = await (ahead ?? reader.read())
+          ahead = undefined
         } catch (error) {
           done?.()
           throw error
         }
         if (cancelled) return
-        if (!chunk.done) return controller.enqueue(chunk.value)
+        if (!chunk.done) {
+          controller.enqueue(chunk.value)
+          if (!shell || chunk.value.at(-1) !== TAG_END) return
+          ahead = reader.read()
+          if (!(await waits(ahead)) || cancelled) return
+          const text = shell()
+          shell = undefined
+          if (text) controller.enqueue(encoder.encode(text))
+          return
+        }
         reading = false
         const tail = end()
         if (tail) controller.enqueue(encoder.encode(tail))
@@ -136,6 +149,18 @@ export function relay(
       done?.()
       return reader.cancel(reason)
     },
+  })
+}
+
+const TAG_END = 62
+
+/** True when a task ran before `read` settled. */
+function waits(read: Promise<unknown>): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settled = () => resolve(false)
+    read.then(settled, settled)
+    if (typeof setImmediate === "function") setImmediate(resolve, true)
+    else setTimeout(resolve, 0, true)
   })
 }
 
@@ -256,7 +281,7 @@ async function warnUnrecorded(context: DocumentContext, html: string, policy: Do
   log.hamur.warn(diagnostic(HAMUR_W2022, { path: policy.path }))
 }
 
-/** `transform`: the `render:stream` hooks; a document sent whole is read through them to its end. */
+/** `transform`: the `render:stream` hooks; a document sent whole is read through them to its end. `preloads`: the entry of `parts.bodyAppend` that a body sent in parts has after its first part instead, and what it is there. */
 export async function respond(
   context: DocumentContext,
   result: RenderResult,
@@ -270,6 +295,7 @@ export async function respond(
   scripts?: () => Promise<string | undefined>,
   stop?: () => void,
   transform?: (stream: ReadableStream<Uint8Array>) => Promise<ReadableStream<Uint8Array>>,
+  preloads?: { tags: string; script: () => string },
 ): Promise<Response> {
   const { rootId, root, teleport, reportingHeader, answerSources } = context
   const headers = new Headers(extra)
@@ -323,7 +349,16 @@ export async function respond(
     answerSources.set(response, source.cancel!)
     return response
   }
-  if (!scripts) return answer(relay(body, start, end, undefined, undefined, source))
+  const shell =
+    preloads?.tags && typeof result.body !== "string"
+      ? () => {
+          const at = parts.bodyAppend.indexOf(preloads.tags)
+          if (at < 0) return ""
+          parts.bodyAppend.splice(at, 1)
+          return preloads.script()
+        }
+      : undefined
+  if (!scripts) return answer(relay(body, start, end, undefined, undefined, source, shell))
   let closed = false
   const rest = async () => {
     if (closed) return undefined
@@ -332,7 +367,7 @@ export async function respond(
     closed = true
     return documentClose(template)
   }
-  return answer(relay(body, start, () => end(false), stop, rest, source))
+  return answer(relay(body, start, () => end(false), stop, rest, source, shell))
 }
 
 /**

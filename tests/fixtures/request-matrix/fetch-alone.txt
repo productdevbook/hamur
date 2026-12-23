@@ -41,7 +41,7 @@ GET /api/refused
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 561 bytes, sha256 caf8c6169b5e127a
+    body: 561 bytes, sha256 3822e1882335b9d0
     calls: hook request > hook error request: Refused > render error > hook render:html > hook beforeResponse 422 > waitUntil > hook afterResponse 422
 
 GET /api/own
@@ -93,7 +93,7 @@ GET /broken {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 596 bytes, sha256 8c9556276ebd1a75
+    body: 596 bytes, sha256 6e9c9f7e59148a93
     calls: hook request > log error a detail no client may read > hook error request: a detail no client may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt

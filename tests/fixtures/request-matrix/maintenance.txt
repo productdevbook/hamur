@@ -71,7 +71,7 @@ GET /about {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 569 bytes, sha256 412c43c256691857
+    body: 569 bytes, sha256 32da19d0333ae0ca
     calls: hook request > file about > file about/index.html > file about.html > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 HEAD /about {accept: text/html}
@@ -91,7 +91,7 @@ POST /about {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 569 bytes, sha256 412c43c256691857
+    body: 569 bytes, sha256 32da19d0333ae0ca
     calls: hook request > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 GET /shared
@@ -111,7 +111,7 @@ GET /shared {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 572 bytes, sha256 d320b8fe7feb9e7a
+    body: 572 bytes, sha256 4c79a5bdf34f02a9
     calls: hook request > file shared > file shared/index.html > file shared.html > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 GET /lost {accept: text/html}
@@ -121,7 +121,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 566 bytes, sha256 c39d9dd639644040
+    body: 566 bytes, sha256 d544586232793a6c
     calls: hook request > file lost > file lost/index.html > file lost.html > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 GET /broken {accept: text/html}
@@ -131,7 +131,7 @@ GET /broken {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 572 bytes, sha256 14cbb8ad5bafe7a7
+    body: 572 bytes, sha256 b600aee894f37cc6
     calls: hook request > file broken > file broken/index.html > file broken.html > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 GET /hello.txt
@@ -184,7 +184,7 @@ GET /nope {accept: text/html}
     content-type: text/html; charset=utf-8
     retry-after: 600
     vary: accept
-    body: 551 bytes, sha256 ac520325e510b676
+    body: 551 bytes, sha256 a3256b12821a030f
     calls: hook request > file nope > file nope/index.html > file nope.html > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
 
 GET /api/nope

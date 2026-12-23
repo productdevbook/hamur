@@ -168,6 +168,8 @@ export interface Manifest {
     chunks: Record<string, { js: string[]; css: string[] }>
     appLibraries: string[]
     plugins?: IslandPlugin[]
+    /** Each island stylesheet whose rules a page's, a layout's or the root's stylesheet holds too, and the URLs of those: a page with one of them links the island's no second time. */
+    held?: Array<{ css: string; by: string[] }>
   }
   /**
    * The stylesheets of each server-only component and each server island that has some, by name, which `/_hamur/components/<Name>`
