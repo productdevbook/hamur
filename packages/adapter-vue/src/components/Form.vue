@@ -8,7 +8,6 @@ import {
   functionFormAction,
   runFunctionForm,
   routerFrom,
-  wholeApp,
 } from "hamur/adapter"
 import { AppKey, FormStatusKey, HrefKey, RouteKey, RouterKey, detachedHref } from "../keys.ts"
 
@@ -49,7 +48,7 @@ const target = computed(() => {
 })
 const status = createFormStatus()
 provide(FormStatusKey, status)
-const app = wholeApp(inject(AppKey, null))
+const app = inject(AppKey, null)
 const heldRouter = inject(RouterKey, null)
 const router = heldRouter && routerFrom(heldRouter)
 let stop: (() => void) | undefined

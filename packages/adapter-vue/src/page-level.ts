@@ -9,12 +9,12 @@ import {
   shallowRef,
   watchEffect,
 } from "vue"
-import type { PropType, VNode } from "vue"
+import type { Component, PropType, VNode } from "vue"
 import type { ErrorPageProps } from "hamur/app"
 import type { RenderEntry, RouteValue } from "hamur/adapter"
 import { EntryKey, ErrorKey, OutletKey, RouteKey, SlotTreesKey, SlotsKey } from "./keys.ts"
 
-export const Entry = defineComponent({
+export const Entry: Component = defineComponent({
   name: "HamurEntry",
   props: {
     component: { type: null, required: true },

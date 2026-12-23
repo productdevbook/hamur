@@ -5,7 +5,7 @@ import {
   serverComponentAttributes,
   serverComponentProps,
   takeServerHTML,
-  wholeApp,
+  headOf,
 } from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
@@ -17,7 +17,7 @@ export function serverComponent(name: string): Component {
     name: `${name}.server`,
     inheritAttrs: false,
     setup(_, { attrs, slots }) {
-      const app = wholeApp(inject(AppKey)!)
+      const app = inject(AppKey)!
       const uid = useId()
       const textOf = () => serverComponentProps(name, { ...attrs }, slots.default !== undefined)
       const initial = takeServerHTML(app, uid, name)
@@ -36,7 +36,7 @@ export function serverComponent(name: string): Component {
           .then((next) => {
             if (current.signal.aborted) return
             head?.dispose()
-            head = next.head ? app.head.push(next.head) : undefined
+            head = next.head ? headOf(app).push(next.head) : undefined
             view.value = next
           })
           .catch((error: unknown) => {

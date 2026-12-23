@@ -1,6 +1,12 @@
 import { defineComponent, h, inject, useId } from "vue"
 import type { PropType } from "vue"
-import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps, wholeApp } from "hamur/adapter"
+import {
+  DiagnosticError,
+  SERVER_ISLAND_ELEMENT,
+  renderServerIsland,
+  serverIslandProps,
+  asyncDataOf,
+} from "hamur/adapter"
 import { AppKey } from "./keys.ts"
 import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
 
@@ -23,7 +29,7 @@ export const ServerIsland = defineComponent({
     props: { type: Object as PropType<ServerIslandProps["props"]>, default: undefined },
   },
   setup(props, { slots }) {
-    const app = wholeApp(inject(AppKey, null))
+    const app = inject(AppKey, null)
     if (!app) throw new DiagnosticError(HAMUR_E4104, { name: "ServerIsland" })
     const id = useId()
     if (isServer)
@@ -31,7 +37,7 @@ export const ServerIsland = defineComponent({
         (attributes) => () => h(SERVER_ISLAND_ELEMENT, attributes, slots.fallback?.()),
       )
     // While hydrating, the server's element keeps its attributes and nodes: Vue patches every prop of a custom element, so it has none, and no children to compare.
-    if (app.asyncData.hydrating) return () => h(SERVER_ISLAND_ELEMENT)
+    if (asyncDataOf(app).hydrating) return () => h(SERVER_ISLAND_ELEMENT)
     const given =
       props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
     return () => h(SERVER_ISLAND_ELEMENT, { name: props.name, ...given }, slots.fallback?.())
