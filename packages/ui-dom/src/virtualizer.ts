@@ -499,6 +499,11 @@ export class VirtualizerController {
         }
         this.elementOfKey.set(key, element)
         this.keyOfElement.set(element, key)
+        // A served row can already contain focus when its measurement key first binds.
+        if (element.matches(':focus-within')) {
+          this.focusedKey = this.findRowKey(element)
+          this.resolveFocusedEntry()
+        }
         this.resizeObserver?.observe(element)
       }
       this.refs.set(key, ref)

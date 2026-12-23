@@ -139,7 +139,11 @@ const ownContent = (
   write: (element: Element, instance: AnyInstance) => void,
 ): PartHooks => ({
   bind(element, instance) {
-    if (hasChildren(element) && element.textContent !== text(element, instance)) return undefined
+    if (hasChildren(element) && element.textContent !== text(element, instance)) {
+      const list = element.closest(VIRTUALIZER)
+      const part = list && templateIn(list)?.content.querySelector(element.localName)
+      if (!part || hasChildren(part)) return undefined
+    }
     owned.add(element)
     write(element, instance)
     const stop = followSelect(
@@ -296,11 +300,8 @@ const root: PartHooks = named(TreeNameCheck, {
   // descriptions after the Root.
   bind(element, instance, { host }) {
     const removeStatus = addStatus(host, STATUS, 'after')
-    const removeDescriptions = addStatus(
-      host.nextElementSibling as HTMLElement,
-      DESCRIPTIONS,
-      'after',
-    )
+    const status = host.nextElementSibling as HTMLElement
+    const removeDescriptions = addStatus(status, DESCRIPTIONS, 'after')
     const removeEmpty = addStatus(host, EMPTY, 'append')
     let shown: boolean | undefined
     let stopRows: (() => void) | undefined

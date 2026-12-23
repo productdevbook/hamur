@@ -62,7 +62,7 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
     for (const [key, descriptor] of Object.entries(instance.primitive.options)) {
       const prop = descriptor.controlled && expected[key] === undefined ? defaultKey(key) : key
       const value = expected[prop]
-      if (value === undefined) continue
+      if (!(prop in expected) && !(key in expected)) continue
       const label = `${component} ${state.name}: ${prop}`
       if (component === 'toggle' && state.props.group && key === 'pressed') {
         const button = element.querySelector('button')
@@ -71,8 +71,16 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
       }
       const actual = options[descriptor.controlled ? defaultKey(key) : key]
       if (key === 'filter' && component === 'menu') {
-        if (value) expect(actual, label).toMatchObject({ autoHighlight: false })
-        else expect(actual, label).toBeUndefined()
+        if (value) {
+          const provider = element.closest('hamur-menu-filter-provider')!
+          expect(actual, label).toMatchObject({
+            filter: provider.filter,
+            value: provider.value,
+            defaultValue: provider.defaultValue,
+            autoHighlight: provider.autoHighlight ?? false,
+            locale: provider.locale,
+          })
+        } else expect(actual, label).toBeUndefined()
       } else if (
         key === 'picker' &&
         (component === 'color-swatch' || component === 'color-swatch-picker')
@@ -84,7 +92,10 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
           expect(actual, label).toHaveProperty('value', color)
         } else expect(actual, label).toBeUndefined()
       } else if (typeof value === 'function') expect(actual, label).toBe(value)
-      else expect(actual === undefined ? descriptor.default : actual, label).toEqual(value)
+      else {
+        const effective = (option: unknown) => (option === undefined ? descriptor.default : option)
+        expect(effective(actual), label).toEqual(effective(value))
+      }
     }
     host.remove()
     hydration[state.name] = logged
