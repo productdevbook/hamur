@@ -77,7 +77,7 @@ GET /about {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     x-hooked: 1
-    body: 1202 bytes, sha256 f118bd9bd7c41d00
+    body: 1202 bytes, sha256 c703ea91300a790c
     calls: hook request > file about > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /about {accept: text/html}
@@ -95,7 +95,7 @@ POST /about {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 587 bytes, sha256 7cf34b9724339722
+    body: 587 bytes, sha256 4b970808be18e529
     calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /shared
@@ -113,7 +113,7 @@ GET /shared {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 1205 bytes, sha256 864c5ab8f5d59009
+    body: 1205 bytes, sha256 afa8c03eee163bf1
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /lost {accept: text/html}
@@ -122,7 +122,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 574 bytes, sha256 c024caec99b64c67
+    body: 574 bytes, sha256 00ffc2c958a5d1f0
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
@@ -132,7 +132,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-hooked: 1
     x-request-id: <uuid>
-    body: 596 bytes, sha256 8c9556276ebd1a75
+    body: 596 bytes, sha256 6e9c9f7e59148a93
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
@@ -174,7 +174,7 @@ GET /nope {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope
@@ -201,7 +201,7 @@ GET /api/item {x-refuse: 1}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 555 bytes, sha256 a799bb2721afb984
+    body: 555 bytes, sha256 ccb26334a61b9b56
     calls: hook request > hook error request: Not you > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /about {accept: text/html, x-refuse: 1}
@@ -210,7 +210,7 @@ GET /about {accept: text/html, x-refuse: 1}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 565 bytes, sha256 99e64db3252a47a3
+    body: 565 bytes, sha256 e9a1299dd4b6fdfe
     calls: hook request > hook error request: Not you > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /hello.txt {x-refuse: 1}
@@ -219,7 +219,7 @@ GET /hello.txt {x-refuse: 1}
     content-type: text/html; charset=utf-8
     vary: accept
     x-hooked: 1
-    body: 557 bytes, sha256 3ae4c800d73dc9db
+    body: 557 bytes, sha256 a5319c37e1d2244c
     calls: hook request > hook error request: Not you > render error > hook render:html > hook beforeResponse 401 > waitUntil > hook afterResponse 401
 
 GET /api/item {x-fail-late: 1}

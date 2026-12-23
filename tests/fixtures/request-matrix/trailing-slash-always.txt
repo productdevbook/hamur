@@ -144,7 +144,7 @@ GET /nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope
@@ -167,7 +167,7 @@ GET /about/?a=1 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1206 bytes, sha256 f96e33ef5ad768d0
+    body: 1206 bytes, sha256 ebd49b30bbdcefc9
     calls: hook request > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 POST /about/ {accept: text/html}
@@ -176,7 +176,7 @@ POST /about/ {accept: text/html}
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 589 bytes, sha256 6d8e57d948973c4b
+    body: 589 bytes, sha256 4beba24a10ee649b
     calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /api/item/
@@ -191,13 +191,13 @@ GET /nope/ {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 553 bytes, sha256 ac6bbb2c262fc840
+    body: 553 bytes, sha256 d82d2fea50ff8b74
     calls: hook request > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET / {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1197 bytes, sha256 9b326321aaa866ae
+    body: 1197 bytes, sha256 3306e0f7c23f583d
     calls: hook request > file index.html > render index > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 

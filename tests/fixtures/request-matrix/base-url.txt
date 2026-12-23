@@ -69,9 +69,9 @@ GET /shop/about {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    etag: W/"5741183d9e542dc74faeb972df3132c2"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
-    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    body: 1201 bytes, sha256 5741183d9e542dc7
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /shop/about {accept: text/html}
@@ -79,7 +79,7 @@ HEAD /shop/about {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    etag: W/"5741183d9e542dc74faeb972df3132c2"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     body: none
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
@@ -90,7 +90,7 @@ POST /shop/about {accept: text/html}
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 587 bytes, sha256 7cf34b9724339722
+    body: 587 bytes, sha256 4b970808be18e529
     calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /shop/shared
@@ -106,7 +106,7 @@ GET /shop/shared {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1205 bytes, sha256 864c5ab8f5d59009
+    body: 1205 bytes, sha256 afa8c03eee163bf1
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /shop/lost {accept: text/html}
@@ -114,7 +114,7 @@ GET /shop/lost {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 574 bytes, sha256 c024caec99b64c67
+    body: 574 bytes, sha256 00ffc2c958a5d1f0
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /shop/broken {accept: text/html}
@@ -123,7 +123,7 @@ GET /shop/broken {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 596 bytes, sha256 8c9556276ebd1a75
+    body: 596 bytes, sha256 6e9c9f7e59148a93
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /shop/hello.txt
@@ -161,7 +161,7 @@ GET /shop/nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /shop/api/nope
@@ -185,7 +185,7 @@ GET /shop {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1197 bytes, sha256 9b326321aaa866ae
+    body: 1197 bytes, sha256 3306e0f7c23f583d
     calls: hook request > file index.html > render index > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /shop/old/a?b=1
@@ -199,7 +199,7 @@ GET /shop/r/7 {accept: text/html}
     200
     the default security headers
     content-type: text/html; charset=utf-8
-    body: 1281 bytes, sha256 a5585f3f211d1995
+    body: 1281 bytes, sha256 fd0c4822f43dff4a
     calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > read user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /shop/up
@@ -221,7 +221,7 @@ GET / {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 543 bytes, sha256 445d0604c79e7e1a
+    body: 543 bytes, sha256 32e26e3f5489c8d8
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /about {accept: text/html}
@@ -229,7 +229,7 @@ GET /about {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 553 bytes, sha256 9ea0db40bde07c88
+    body: 553 bytes, sha256 caa7482aed8b48d0
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/item
@@ -237,7 +237,7 @@ GET /api/item
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 559 bytes, sha256 21a53ec3176b9ea3
+    body: 559 bytes, sha256 f982391c8dfdf29f
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /hello.txt
@@ -245,7 +245,7 @@ GET /hello.txt
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 561 bytes, sha256 30eaf9baae323c30
+    body: 561 bytes, sha256 ecba8f158dcfc757
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /up
@@ -253,7 +253,7 @@ GET /up
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 547 bytes, sha256 8bcf88d38d763b9b
+    body: 547 bytes, sha256 1f6c7618ac6684a6
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /shopping {accept: text/html}
@@ -261,6 +261,6 @@ GET /shopping {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 559 bytes, sha256 0db216bf014522ea
+    body: 559 bytes, sha256 91a5abd08eb6f94f
     calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
