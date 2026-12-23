@@ -20,7 +20,11 @@ export default defineConfig(() => ({
     db({ migrate: "start" }),
     polar({
       customer: "server/customer.ts",
-      products: { "pro-monthly": { interval: "month", benefits: ["pro"] }, handbook: { benefits: ["handbook"] } },
+      products: {
+        "pro-monthly": { interval: "month", benefits: ["pro"] },
+        "pro-yearly": { interval: "year", benefits: ["pro"] },
+        handbook: { benefits: ["handbook"] },
+      },
       meters: ["api-calls"],
     }),
   ],
@@ -30,11 +34,11 @@ export default defineConfig(() => ({
 
 const CUSTOMER = `export default async (event) => {
   const id = event.request.headers.get("x-user")
-  return id === null ? null : { id }
+  return id === null ? null : { id, email: id + "@buyer.test" }
 }
 `
 
-const BILLING = `import { getBilling, polarRequest } from "@hamur/polar/server"
+const BILLING = `import { changePlan, getBilling, getProducts, openPortal, polarRequest, startCheckout } from "@hamur/polar/server"
 import { requireAccess } from "@hamur/polar/middleware"
 import { defineHandler } from "hamur/server"
 
@@ -53,6 +57,16 @@ export const billing = defineHandler({
   handler: (_, { event }) => getBilling(event),
 })
 
+export const prices = defineHandler({ route: "/prices", method: "GET", raw: true, handler: () => getProducts() })
+
+export const buyPro = defineHandler({ method: "POST", handler: (_, { event }) => startCheckout(event, "pro-monthly") })
+
+export const buyYearly = defineHandler({ method: "POST", handler: (_, { event }) => startCheckout(event, "pro-yearly") })
+
+export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
+
+export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
+
 export const buy = defineHandler({
   route: "/buy",
   method: "POST",
@@ -70,7 +84,7 @@ export const buy = defineHandler({
 
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
-export { billing, buy, pro } from "./billing.ts"
+export { billing, buy, buyPro, buyYearly, goYearly, manage, prices, pro } from "./billing.ts"
 
 export default defineServer({
   middleware: [
@@ -85,6 +99,18 @@ export default defineServer({
 })
 `
 
+const PRICING = `import { Form } from "@hamur/adapter-html"
+import { buyPro, buyYearly } from "#server"
+
+export default () => Form({ action: buyPro }, "<button>Monthly</button>") + Form({ action: buyYearly }, "<button>Yearly</button>")
+`
+
+const ACCOUNT = `import { Form } from "@hamur/adapter-html"
+import { goYearly, manage } from "#server"
+
+export default () => Form({ action: manage }, "<button>Manage</button>") + Form({ action: goYearly }, "<button>Yearly</button>")
+`
+
 const BUILT = `import { fetch, setup } from "hamur/test"
 import { fakePolar } from "@hamur/polar/test"
 import { beforeEach, expect, test } from "bun:test"
@@ -92,7 +118,9 @@ import { beforeEach, expect, test } from "bun:test"
 setup({ rootDir: import.meta.dir + "/..", preset: "bun", server: "bun" })
 beforeEach(() => fakePolar.reset())
 
-const ask = (path: string, init: RequestInit = {}) => fetch(path, { ...init, headers: { "x-user": "u1" } })
+const askAs = (user: string, path: string, init: RequestInit = {}) =>
+  fetch(path, { redirect: "manual", ...init, headers: { ...(init.headers as Record<string, string>), "x-user": user } })
+const ask = (path: string, init?: RequestInit) => askAs("u1", path, init)
 const status = async () => (await ask("/pro")).status
 
 test("a customer who paid gets in, until the payment fails or the subscription ends", async () => {
@@ -145,13 +173,140 @@ test("a checkout is paid on its page without a script, before the app's own guar
   expect(await status()).toBe(200)
 })
 
+/** The addresses that the forms of a page post to, below the base of the app. */
+async function formsOf(path: string): Promise<string[]> {
+  const html = await (await ask(path)).text()
+  return [...html.matchAll(/<form[^>]* action="([^"]+)"/g)].map(([, action]) =>
+    action!.replaceAll("&amp;", "&").replace("/shop", ""),
+  )
+}
+
+/** Posts a form as a browser without JavaScript does. */
+const press = (user: string, action: string) => askAs(user, action, { method: "POST", body: new URLSearchParams() })
+
+/** Posts a form as the script of the page does. */
+async function call(user: string, action: string): Promise<{ kind: string | null; status: number; answer: any }> {
+  const id = new URL(action, "http://a.test").searchParams.get("_fn")
+  const response = await askAs(user, "/_hamur/fn/" + id, {
+    method: "POST",
+    body: "{}",
+    headers: { "content-type": "application/json" },
+  })
+  return { kind: response.headers.get("x-hamur-fn"), status: response.status, answer: await response.json() }
+}
+
+const below = (url: string) => new URL(url).pathname.replace("/shop", "") + new URL(url).search
+
+test("a form with and without JavaScript ends on the account page with access, while no webhook comes", async () => {
+  await fakePolar.holdWebhooks()
+  const [monthly, yearly] = (await formsOf("/pricing")) as [string, string]
+  const posted = await press("u1", monthly)
+  expect(posted.status).toBe(303)
+  expect(posted.headers.get("cache-control")).toBe("private, no-store")
+  const called = await call("u2", monthly)
+  expect([called.kind, called.answer.external]).toEqual(["redirect", true])
+
+  for (const [user, checkout] of [
+    ["u1", posted.headers.get("location")!],
+    ["u2", called.answer.redirect as string],
+  ] as const) {
+    expect((await askAs(user, "/pro")).status).toBe(403)
+    const paid = await fetch(below(checkout), {
+      method: "POST",
+      body: new URLSearchParams({ action: "pay", email: user + "@buyer.test" }),
+      redirect: "manual",
+    })
+    const location = paid.headers.get("location")!
+    expect(location).toStartWith("https://acme.dev/shop/_hamur/polar/return?checkout_id=")
+    const stranger = await askAs("u3", below(location))
+    expect([stranger.status, stranger.headers.get("location")]).toEqual([303, "/shop/account"])
+    const nobody = await fetch(below(location), { redirect: "manual" })
+    expect([nobody.status, nobody.headers.get("location")]).toEqual([303, "/shop/account"])
+    expect((await askAs(user, "/pro")).status).toBe(403)
+
+    const back = await askAs(user, below(location))
+    expect([back.status, back.headers.get("location")]).toEqual([303, "/shop/account"])
+    expect([back.headers.get("cache-control"), back.headers.get("referrer-policy")]).toEqual([
+      "private, no-store",
+      "no-referrer",
+    ])
+    expect((await askAs(user, "/pro")).status).toBe(200)
+  }
+
+  const refused = await call("u1", yearly)
+  expect([refused.kind, refused.status, refused.answer.failure]).toEqual([
+    "failure",
+    409,
+    { reason: "subscribed", product: "pro-monthly" },
+  ])
+  expect((await press("u1", yearly)).status).toBe(409)
+})
+
+test("the plan is changed and cancelled from forms without a script", async () => {
+  const [manage, yearly] = (await formsOf("/account")) as [string, string]
+  expect((await press("u1", manage)).status).toBe(409)
+  await fakePolar.pay("u1", "pro-monthly")
+
+  const changed = await press("u1", yearly)
+  expect([changed.status, changed.headers.get("location")]).toEqual([303, "/shop/account"])
+  const billing = async () => (await (await ask("/billing")).json()).subscriptions[0]
+  const subscription = await billing()
+  expect(subscription).toMatchObject({ product: "pro-yearly", endsAt: null })
+
+  const opened = await press("u1", manage)
+  expect([opened.status, opened.headers.get("cache-control")]).toEqual([303, "private, no-store"])
+  const portal = below(opened.headers.get("location")!)
+  expect(await (await fetch(portal)).text()).toContain('href="https://acme.dev/shop/account"')
+  const body = new URLSearchParams({ action: "cancel", subscription: subscription.id })
+  await fetch(portal, { method: "POST", body, redirect: "manual" })
+  expect(await billing()).toMatchObject({ renewsAt: null, endsAt: expect.any(String) })
+  expect(await status()).toBe(200)
+  await fakePolar.renew("u1")
+  expect(await status()).toBe(403)
+
+  await fakePolar.pay("u2", "pro-monthly")
+  const called = await call("u2", manage)
+  expect([called.kind, called.answer.external]).toEqual(["redirect", true])
+})
+
+test("the prices are those of Polar", async () => {
+  const prices = (await (await ask("/prices")).json()) as Array<{ name: string; price: unknown }>
+  expect(prices.map(({ name, price }) => [name, price])).toEqual([
+    ["pro-monthly", { amount: 1000, currency: "usd" }],
+    ["pro-yearly", { amount: 1000, currency: "usd" }],
+    ["handbook", { amount: 1000, currency: "usd" }],
+  ])
+})
+
 test("control takes JSON alone, and a wrong name is an error of the test", async () => {
   const form = await fetch("/_hamur/polar/fake/control", { method: "POST", body: "{}" })
   expect(form.status).toBe(415)
   await expect(fakePolar.pay("u1", "nope" as never)).rejects.toThrow(
-    'fakePolar.pay: product must be one of polar.products ("pro-monthly", "handbook") (got "nope")',
+    'fakePolar.pay: product must be one of polar.products ("pro-monthly", "pro-yearly", "handbook") (got "nope")',
   )
   expect(await fakePolar.usage("u1", "api-calls")).toBe(0)
+})
+`
+
+const DEV = `import { fetch, setup, url } from "hamur/test"
+import { fakePolar } from "@hamur/polar/test"
+import { expect, test } from "bun:test"
+
+setup({ rootDir: import.meta.dir + "/..", dev: true })
+
+test("a purchase in hamur dev comes back to the server that was asked, not to site.url", async () => {
+  await fakePolar.reset()
+  const headers = { "x-user": "u1" }
+  const action = /<form[^>]* action="\\/shop([^"]+)"/.exec(await (await fetch("/pricing", { headers })).text())![1]!
+  const posted = await fetch(action, { method: "POST", headers, body: new URLSearchParams(), redirect: "manual" })
+  const checkout = new URL(posted.headers.get("location")!)
+  const paid = await fetch(checkout.pathname.replace("/shop", ""), {
+    method: "POST",
+    body: new URLSearchParams({ action: "pay", email: "u1@buyer.test" }),
+    redirect: "manual",
+  })
+  const back = new URL(paid.headers.get("location")!)
+  expect([back.origin, back.pathname]).toEqual([new URL(url("/")).origin, "/shop/_hamur/polar/return"])
 })
 `
 
@@ -193,7 +348,10 @@ function appRoot(): Promise<string> {
       "server/billing.ts": BILLING,
       "server/index.ts": SERVER,
       "app/pages/index.ts": `export default () => "<main>home</main>"\n`,
+      "app/pages/pricing.ts": PRICING,
+      "app/pages/account.ts": ACCOUNT,
       "test/built.test.ts": BUILT,
+      "test/dev.test.ts": DEV,
       "test/source.test.ts": SOURCE,
     }
     for (const [file, source] of Object.entries(files)) {
@@ -221,6 +379,14 @@ test(
   "fakePolar sells, renews and cancels in the app of setup",
   async () => {
     expect(await bunTest("test/built.test.ts")).toMatchObject({ code: 0 })
+  },
+  TIMEOUT,
+)
+
+test(
+  "a purchase in hamur dev comes back to it",
+  async () => {
+    expect(await bunTest("test/dev.test.ts")).toMatchObject({ code: 0 })
   },
   TIMEOUT,
 )

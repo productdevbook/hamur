@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } f
 import { isHamurError } from "hamur/server"
 import { diagnostic } from "hamur/server/internal"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
+import { readState } from "./read-state.ts"
 import {
   callPolar,
   PolarRefusedError,
@@ -55,7 +56,7 @@ function polar(...steps: Step[]) {
     callPolar(access, method, path, options, deps)
   const request = (method: PolarMethod, path: string, options?: PolarRequestOptions, access = SANDBOX) =>
     requestPolar(access, method, path, options, deps)
-  return { call, request, sent, waits, limits }
+  return { call, request, sent, waits, limits, deps }
 }
 
 const answer = (status: number, body?: unknown, headers: Record<string, string> = {}) =>
@@ -289,7 +290,7 @@ describe("a refusal", () => {
     })
   })
 
-  test("a 404 is an unknown resource only as ResourceNotFound of the pinned version, else HAMUR_E7216", async () => {
+  test("a 404 without the pinned version is HAMUR_E7216, and one with it is the caller's", async () => {
     const missing = { error: "ResourceNotFound", detail: "Not found" }
     const path = "/v1/customers/external/u1/state"
     const known = polar(answer(404, missing))
@@ -303,13 +304,15 @@ describe("a refusal", () => {
     const removed = [
       answer(404, missing, { "polar-version": "2027-04" }),
       new Response(JSON.stringify(missing), { status: 404 }),
-      answer(404, { detail: "Not Found" }),
-      new Response("Not Found", { status: 404, headers: { "polar-version": "2027-01" } }),
+      new Response(JSON.stringify({ detail: "Not Found" }), { status: 404 }),
     ]
     for (const step of removed)
       expect((await caught(polar(step).call("GET", path))).message).toBe(
         text("HAMUR_E7216", "Polar no longer answers API version 2027-01; update @hamur/polar"),
       )
+    const wrong = await caught(polar(answer(404, { detail: "Not Found" })).request("GET", "/v1/oders/"))
+    expect(wrong).toMatchObject({ status: 404, type: undefined, message: "Polar refused GET /v1/oders/ (404)" })
+    await expect(readState(SANDBOX, "u1", polar(answer(404, { detail: "Not Found" })).deps)).rejects.toThrow("(404)")
   })
 
   test("a product Polar does not sell is HAMUR_E7217, and any other 422 is the caller's", async () => {

@@ -30,6 +30,8 @@ export interface DatedState {
   /** `undefined` when Polar did not name the customer, as in a 404. */
   polarId: string | undefined
   asOf: Date
+  /** Of a customer who is deleted in Polar, whose external ID a new one may have by now. */
+  deleted?: boolean
 }
 
 const HOUR = 3_600_000
@@ -37,7 +39,7 @@ const DAY = 24 * HOUR
 /** Polar tries a failed card for up to 21 days, so a customer who lost everything may come back without a webhook. */
 const WATCHED_AFTER_LOSS = 30 * DAY
 
-const INTERVALS: ReadonlySet<unknown> = new Set<PolarInterval>(["day", "week", "month", "year"])
+export const INTERVALS: ReadonlySet<unknown> = new Set<PolarInterval>(["day", "week", "month", "year"])
 
 export const emptyState = (): CustomerState => ({ benefits: [], subscriptions: [], meters: [] })
 
@@ -121,7 +123,7 @@ export function stateOf(data: unknown): CustomerState | undefined {
   }
 }
 
-/** Polar's own ID of the customer of `data`, which stays when the customer is deleted and the external ID is taken away. */
+/** Polar's own ID of the customer of `data`. A deleted customer keeps it; the external ID can be that of a new customer at once. */
 export const polarIdOf = (data: unknown): string | undefined =>
   isObject(data) && typeof data.id === "string" && data.id !== "" ? data.id : undefined
 

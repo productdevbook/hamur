@@ -23,6 +23,7 @@ import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.t
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createAccess, type AccessOptions, type Who } from "./access.ts"
+import { claimCheckout, markPaid, recordCheckout } from "./checkouts.ts"
 import { storeState } from "./copy.ts"
 import { stateOf, type DatedState } from "./state.ts"
 
@@ -92,6 +93,7 @@ beforeEach(async () => {
   sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())
   mountStorage("cache", memoryDriver())
   await db.run`delete from polar_customers`
+  await db.run`delete from polar_checkouts`
   now = NOW
   asked = []
   polar = async () => ({ state: stateWith({ benefits: ["pro"] }), polarId: undefined, asOf: at(0) })
@@ -316,6 +318,27 @@ test("the billing of a customer holds what the config lists, and is empty withou
   })
   expect(await getBilling(visit())).toEqual(EMPTY)
   expect(await getBilling(visit("u2"))).toEqual(EMPTY)
+})
+
+test("getBilling names what is paid and not granted yet, for an hour and for its own customer and server", async () => {
+  const buy = async (customer: string, product: string, server: "sandbox" | "production" = "sandbox") => {
+    const key = { server, customer, product }
+    await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until: at(0) })
+    const id = `${server}-${customer}-${product}`
+    await recordCheckout(db, key, at(0), { id, url: `https://polar.test/${id}`, expiresAt: at(60) })
+    await markPaid(db, server, id, at(0))
+  }
+  await buy("u1", "pro-monthly")
+  await buy("u1", "team-monthly")
+  await buy("u1", "gone")
+  await buy("u1", "handbook", "production")
+  await buy("u2", "handbook")
+  const activating = async (user: string): Promise<string[]> => (await access().getBilling(visit(user))).activating
+  expect([await activating("u1"), await activating("u2")]).toEqual([["team-monthly"], ["handbook"]])
+  now += 3_599_000
+  expect(await activating("u2")).toEqual(["handbook"])
+  now += 2_000
+  expect(await activating("u2")).toEqual([])
 })
 
 describe("refreshBilling", () => {

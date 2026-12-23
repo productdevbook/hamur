@@ -149,7 +149,21 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       discount: null,
       prices: [catalog.price(row.product, data.createdAt)],
       meters: [],
-      pending_update: null,
+      pending_update:
+        row.pending === undefined
+          ? null
+          : {
+              ...dates(row.createdAt),
+              id: row.id,
+              applies_at: row.periodEnd,
+              seats: null,
+              units: null,
+              discount_id: null,
+              discount_unset: false,
+              catalog_migration_id: null,
+              ...row.pending.fields,
+              product_id: row.pending.product === null ? null : idOf(`product:${row.pending.product}`),
+            },
     }),
 
     order(data: FakeData, row: FakeOrder) {

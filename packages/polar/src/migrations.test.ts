@@ -31,6 +31,8 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "trial_days",
       "amount",
       "currency",
+      "on_sale",
+      "as_of",
     ],
     primaryKey: ["server", "polar_id"],
   },
