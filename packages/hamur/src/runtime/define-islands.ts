@@ -11,7 +11,7 @@ import { islandFailed, islandRun, noteIslandCall, noteIslandFailing, resetIsland
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
 import { cssURL, importChunk } from "./preload.ts"
 

@@ -1,4 +1,4 @@
-import { MAX_INPUT_DEPTH } from "../shared/serialize.ts"
+import { MAX_INPUT_DEPTH } from "../shared/payload-types.ts"
 import { createError } from "./error.ts"
 
 const MAX_INDEX = 1000

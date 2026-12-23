@@ -16,7 +16,7 @@ import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import type { PageScriptTag } from "../app/page-scripts.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
 /**
