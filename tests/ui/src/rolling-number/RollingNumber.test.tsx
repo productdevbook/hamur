@@ -649,6 +649,20 @@ describe.skipIf(!ported)('<RollingNumber />', () => {
       ).toBeNull()
     })
 
+    it('leaves nothing of the server’s number in a runtime locale that has no separator', async () => {
+      mockRuntimeLocale('es-ES')
+      const { hydrate, container } = await renderToString(
+        <RollingNumber data-testid="root" value={1234} />,
+      )
+      expect(container.textContent).toBe('1,2341,234')
+
+      await hydrate()
+      await settle()
+
+      expect(value().textContent).toBe('1234')
+      expect(display().textContent).toBe('1234')
+    })
+
     it('hydrates without an error or a warning, takes the runtime locale and then rolls', async () => {
       mockRuntimeLocale('de-DE')
       function Toggled() {
@@ -732,6 +746,33 @@ describe.skipIf(!ported)('<RollingNumber />', () => {
 
       await waitFor(() => expect(root()).not.toHaveAttribute('data-changing'))
       expect(marked(root())).toEqual(['2'])
+    })
+
+    it('paints no digit with two glyphs when no CSS moves them', async () => {
+      enableAnimations()
+      const { setProps } = await render(<Scene value={8} />)
+      const paint = () =>
+        new Promise<string>((resolve) => {
+          requestAnimationFrame(() => setTimeout(() => resolve(display().textContent!)))
+        })
+      const painted: string[] = []
+      let isWatching = true
+      onTestFinished(() => {
+        isWatching = false
+      })
+      const watch = async () => {
+        while (isWatching) painted.push(await paint())
+      }
+      void watch()
+      const seen = record(display())
+      await paint()
+
+      await setProps({ value: 1 })
+
+      await waitFor(() => expect(painted.slice(-3)).toEqual(['1', '1', '1']))
+      expect(painted).toContain('8')
+      expect(seen).toContain('81')
+      expect(painted).not.toContain('81')
     })
 
     it('swaps in an element without a box, and rolls once it has one again', async () => {

@@ -193,6 +193,46 @@ describe('rollRollingNumber', () => {
     expect(view.changing).toBe(false)
   })
 
+  it.each([
+    {
+      from: 1234.56,
+      to: 234,
+      gone: ['fraction:0', 'fraction:1'],
+      left: ['-1', ',!', '2', '3', '4'],
+    },
+    {
+      from: 1234.56,
+      to: 234,
+      gone: ['integer:3'],
+      left: ['2', '3', '4', '.!', '-5', '-6'],
+    },
+    {
+      from: 1234567,
+      to: 567,
+      gone: ['integer:3', 'integer:4', 'integer:5'],
+      left: ['-1', ',!', '5', '6', '7'],
+    },
+    {
+      from: 1234567,
+      to: 567,
+      gone: ['integer:6'],
+      left: ['-2', '-3', '-4', ',!', '5', '6', '7'],
+    },
+  ])(
+    'drops a separator with its own digits while others leave: $from to $to, $gone gone',
+    ({ from, to, gone, left }) => {
+      const view = rollRollingNumber(us(from), us(to), 'down')
+      expect(run(gone.reduce(finishRollingNumberDigit, view))).toEqual(left)
+    },
+  )
+
+  it('keeps a separator inside a number that no longer groups until its digits have left', () => {
+    const es = (value: number) => getRollingNumberView(value, 'es-ES')
+    const view = rollRollingNumber(es(12345), es(2345), 'down')
+    expect(run(view)).toEqual(['-1', '2', '.!', '3', '4', '5'])
+    expect(run(finishRollingNumberDigit(view, 'integer:4'))).toEqual(['2', '3', '4', '5'])
+  })
+
   it('orders and numbers the leaving fraction after the digits that stay', () => {
     const view = rollRollingNumber(us(1.25), us(2), 'up')
     expect(run(view)).toEqual(['-1+2', '.!', '-2', '-5'])

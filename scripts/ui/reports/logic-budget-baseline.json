@@ -4368,8 +4368,8 @@
     }
   },
   "rolling-number": {
-    "core": 261,
-    "dom": 411,
+    "core": 276,
+    "dom": 472,
     "packages": {
       "react-next": {
         "lines": 109,
@@ -4393,7 +4393,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 199,
+        "lines": 232,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -4407,7 +4407,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 132,
+        "lines": 134,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,

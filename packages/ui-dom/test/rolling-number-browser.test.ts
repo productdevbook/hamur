@@ -195,6 +195,60 @@ describe.skipIf(typeof document === 'undefined')('RollingNumber in a browser', (
     expect(rendered.display.textContent).toBe('2')
   })
 
+  it('paints no digit with two glyphs when no CSS moves them', async () => {
+    const rendered = render({ value: 8 })
+    const paint = () =>
+      new Promise<string>((resolve) => {
+        requestAnimationFrame(() => setTimeout(() => resolve(rendered.display.textContent!)))
+      })
+    expect(await paint()).toBe('8')
+    rendered.update({ value: 1 })
+    expect(rendered.display.textContent).toBe('81')
+    expect([await paint(), await paint(), await paint()]).toEqual(['1', '1', '1'])
+  })
+
+  it.each([{ when: 'before' }, { when: 'after' }])(
+    'does not wait for an animation that is paused $when it starts',
+    async ({ when }) => {
+      addStyle(
+        '@keyframes roll{from{opacity:0}}' +
+          '[data-changing]>[data-slot=rolling-number-glyph]{animation:roll 60s both}' +
+          '.held *{animation-play-state:paused!important}',
+      )
+      const rendered = render({ value: 1 })
+      box.classList.toggle('held', when === 'before')
+      rendered.update({ value: 2 })
+      const getStates = () =>
+        rendered.root.getAnimations({ subtree: true }).map(({ playState }) => playState)
+      if (when === 'after') {
+        await vi.waitFor(() => expect(getStates()).toEqual(['running', 'running']))
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+        expect(rendered.glyphs).toHaveLength(2)
+        box.classList.add('held')
+      }
+      expect(getStates()).toEqual(['paused', 'paused'])
+      await vi.waitFor(() => expect(rendered.glyphs).toHaveLength(1), 5000)
+      expect(rendered.root.hasAttribute('data-changing')).toBe(false)
+    },
+  )
+
+  it('looks up the animations of all the numbers that change together at once', async () => {
+    addStyle(MOTION)
+    const numbers = Array.from({ length: 20 }, () => render({ value: 1111 }))
+    const lookups = [
+      vi.spyOn(Element.prototype, 'getAnimations'),
+      vi.spyOn(Document.prototype, 'getAnimations'),
+    ]
+    cleanups.push(() => lookups.forEach((lookup) => lookup.mockRestore()))
+    for (const number of numbers) number.update({ value: 2222 })
+    await vi.waitFor(() => expect(box.querySelectorAll('[data-ending-style]')).toHaveLength(80))
+    await vi.waitFor(() => expect(box.querySelector('[data-changing]')).toBe(null))
+    expect(numbers.map(({ display }) => display.textContent)).toEqual(Array(20).fill('2,222'))
+    const count = lookups.reduce((sum, lookup) => sum + lookup.mock.calls.length, 0)
+    expect(count).toBeGreaterThan(0)
+    expect(count).toBeLessThan(20)
+  })
+
   it('does not wait for a finished animation that keeps its end style', async () => {
     addStyle(
       '@keyframes roll{from{opacity:0}}[data-slot=rolling-number-glyph]{animation:roll 50ms both}',

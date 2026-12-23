@@ -8,19 +8,19 @@ The platform alone is often enough. If the number does not have to move, `Intl.N
 
 `RollingNumber` is one part and takes no children. It draws the number and places nothing else.
 
-| Prop | Default | |
-| --- | --- | --- |
-| `value` | required | The number to show. |
-| `locale` | the runtime locale | As in `Intl.NumberFormat`. It is `en-US` on the server and until the page has hydrated. |
-| `format` | | `Intl.NumberFormatOptions`: a currency, a unit, a percentage or the compact form. |
-| `trend` | `'auto'` | The direction of the movement. `'up'` and `'down'` fix it, whatever the change. |
-| `animated` | `true` | `false` swaps at once, for a value that follows a drag or typing. |
-| `announce` | `false` | Announces a new value politely. |
-| `announceDelay` | `1000` | The milliseconds without another change before it is announced, so only the last of several is. |
+- `value` (default required): The number to show.
+- `locale` (default the runtime locale): As in `Intl.NumberFormat`. It is `en-US` on the server and until the page has hydrated.
+- `format`: `Intl.NumberFormatOptions`: a currency, a unit, a percentage or the compact form.
+- `trend` (default `'auto'`): The direction of the movement. `'up'` and `'down'` fix it, whatever the change.
+- `animated` (default `true`): `false` swaps at once, for a value that follows a drag or typing.
+- `announce` (default `false`): Announces a new value politely.
+- `announceDelay` (default `1000`): The milliseconds without another change before it is announced, so only the last of several is.
 
 Units and currencies belong to `format`; other words are your text beside the number. A server-rendered app passes `locale`, or the format can change once after the page loads.
 
 Nothing moves on the first render, when `locale` or `format` changes, when the reader prefers reduced motion, in a hidden document, or in an element that has no box.
+
+
 
 ## Pattern
 

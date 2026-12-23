@@ -1,4 +1,14 @@
-import { Component, booleanAttribute, computed, input, numberAttribute } from '@angular/core'
+import {
+  ApplicationRef,
+  Component,
+  afterRenderEffect,
+  booleanAttribute,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+  untracked,
+} from '@angular/core'
 import type {
   RollingNumberDirection,
   RollingNumberState as CoreRollingNumberState,
@@ -10,7 +20,14 @@ import {
   rollingNumberPrimitive as PRIMITIVE,
 } from '@hamur/ui-dom/rolling-number'
 import type { ClassNameInput, StyleInput } from '../internals/hostProps'
-import { derived, injectPart, injectRoot, providePrimitive } from '../internals/primitive'
+import {
+  derived,
+  injectPart,
+  injectRoot,
+  instanceOf,
+  providePrimitive,
+  renderNow,
+} from '../internals/primitive'
 import {
   RollingNumberDigitRun,
   RollingNumberDigitSlot,
@@ -112,4 +129,21 @@ several is. */
   })
   protected readonly text = computed(() => this.textOf().value)
   protected readonly display = computed(() => this.displayOf().value)
+
+  constructor() {
+    const render = renderNow(inject(ApplicationRef))
+    // Angular's own render of what is drawn may come after the frame that starts the digits.
+    afterRenderEffect((onCleanup) => {
+      const { value } = this.displayOf()
+      const instance = instanceOf(this.root)
+      const stop = untracked(() =>
+        instance.watch((tracker) => {
+          const { state, options } = instance.view(tracker)
+          if (getRollingNumberDisplay(state as never, options as never) !== value)
+            queueMicrotask(render)
+        }),
+      )
+      onCleanup(stop)
+    })
+  }
 }

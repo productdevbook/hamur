@@ -361,8 +361,8 @@
       "gzip": 12565
     },
     "rolling-number": {
-      "min": 47584,
-      "gzip": 15893
+      "min": 50098,
+      "gzip": 16661
     },
     "scheduler": {
       "min": 136159,
@@ -907,8 +907,8 @@
       "gzip": 12536
     },
     "rolling-number": {
-      "min": 47817,
-      "gzip": 16148
+      "min": 50332,
+      "gzip": 16918
     },
     "scheduler": {
       "min": 137269,
@@ -1453,8 +1453,8 @@
       "gzip": 13320
     },
     "rolling-number": {
-      "min": 53148,
-      "gzip": 17090
+      "min": 55663,
+      "gzip": 17878
     },
     "scheduler": {
       "min": 152450,
@@ -1999,8 +1999,8 @@
       "gzip": 14726
     },
     "rolling-number": {
-      "min": 61346,
-      "gzip": 18922
+      "min": 64169,
+      "gzip": 19734
     },
     "scheduler": {
       "min": 174965,
@@ -2549,8 +2549,8 @@
       "gzip": 12902
     },
     "rolling-number": {
-      "min": 49913,
-      "gzip": 16560
+      "min": 52427,
+      "gzip": 17336
     },
     "scheduler": {
       "min": 139915,
@@ -3099,8 +3099,8 @@
       "gzip": 14269
     },
     "rolling-number": {
-      "min": 56694,
-      "gzip": 18334
+      "min": 59309,
+      "gzip": 19121
     },
     "scheduler": {
       "min": 170214,

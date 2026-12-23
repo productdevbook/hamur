@@ -22,6 +22,7 @@ describe('rollingNumberPrimitive', () => {
     for (const unmount of unmounts.splice(0).toReversed()) unmount()
     document.body.innerHTML = ''
     Reflect.deleteProperty(Element.prototype, 'getAnimations')
+    Reflect.deleteProperty(document, 'getAnimations')
     Reflect.deleteProperty(Element.prototype, 'checkVisibility')
     vi.useRealTimers()
     vi.unstubAllGlobals()
@@ -58,6 +59,8 @@ describe('rollingNumberPrimitive', () => {
   const animate = () => {
     const running: { playState: string; end: () => void; finished: Promise<void> }[] = []
     let isEnded = false
+    // A browser's document does not know these animations; each element is asked for its own.
+    Object.defineProperty(document, 'getAnimations', { configurable: true, value: undefined })
     Object.defineProperty(Element.prototype, 'getAnimations', {
       configurable: true,
       value: () => {
@@ -367,6 +370,21 @@ describe('rollingNumberPrimitive', () => {
       observer.disconnect()
     })
 
+    it('empties the region while the value goes on changing', async () => {
+      const rendered = render({ announce: true })
+      rendered.update({ value: 1235 })
+      await pass(1000)
+      expect(say(rendered)).toBe('1,235')
+      for (let value = 1236; value < 1263; value += 1) {
+        rendered.update({ value })
+        await pass(250)
+      }
+      expect(say(rendered)).toBe('1,235')
+      rendered.update({ value: 1263 })
+      await pass(250)
+      expect(say(rendered)).toBe('')
+    })
+
     it('follows announceDelay', async () => {
       const rendered = render({ announce: true, announceDelay: 200 })
       rendered.update({ value: 1 })
@@ -435,11 +453,15 @@ describe('rollingNumberPrimitive', () => {
     expect(glyphs(rendered)).toEqual(['1', '2', '3', '-5+6'])
   })
 
-  it('leaves no timer behind', () => {
+  it('leaves no timer behind', async () => {
     const rendered = render({ announce: true })
     rendered.update({ value: 1235 })
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     rendered.unmount()
+    const { drawn } = rendered.instance.view(undefined).state
+    // The frame every number shares is not canceled; it runs nothing.
+    await pass(20)
     expect(vi.getTimerCount()).toBe(0)
+    expect(rendered.instance.view(undefined).state.drawn).toBe(drawn)
   })
 })

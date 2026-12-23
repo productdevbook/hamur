@@ -41,16 +41,17 @@ const toNode = (place: RollingNumberPlace, list = ''): Node => ({
         })),
 })
 
+const getKeys = ({ key, children = [] }: Node): string[] => [key, ...children.flatMap(getKeys)]
+
 /** The Root's parts, which it renders itself: a server template's elements are adopted. */
 export const placesHooks: PartHooks = {
   bind(element, instance: AnyInstance, { bindPart }) {
     const drawn = new Map<string, Drawn>()
     const slotOf = (slot: Slot) => `rolling-number-${slot}`
 
-    const patch = (parent: HTMLElement, nodes: Node[], seen: Set<string>) => {
+    const patch = (parent: HTMLElement, nodes: Node[]) => {
       let index = 0
       for (const { key, slot, props, text, children } of nodes) {
-        seen.add(key)
         const item = props && (props.place ?? props.glyph)
         let entry = drawn.get(key)
         if (!entry) {
@@ -74,9 +75,10 @@ export const placesHooks: PartHooks = {
         }
         if (text !== undefined && entry.element.textContent !== text)
           entry.element.textContent = text
-        if (children) patch(entry.element, children, seen)
+        if (children) patch(entry.element, children)
         index += 1
       }
+      while (parent.children.length > index) parent.lastElementChild!.remove()
     }
 
     const stop = instance.watch((tracker) => {
@@ -105,14 +107,15 @@ export const placesHooks: PartHooks = {
         },
         ...(options.announce ? [{ key: 'status', slot: 'status' as const }] : []),
       ]
-      const seen = new Set<string>()
-      patch(element, nodes, seen)
+      // Before the patch: a move of the elements after one that goes would restart their animations.
+      const keys = new Set(nodes.flatMap(getKeys))
       for (const [key, entry] of drawn) {
-        if (seen.has(key)) continue
+        if (keys.has(key)) continue
         entry.unbind()
         entry.element.remove()
         drawn.delete(key)
       }
+      patch(element, nodes)
     })
 
     return () => {

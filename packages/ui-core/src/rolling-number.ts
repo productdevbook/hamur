@@ -218,7 +218,7 @@ function leaveDigit(digit: RollingNumberDigit): RollingNumberDigit {
 /**
  * The view on the way from `view` to `next`, a view at rest: a digit that differs gets the new
  * glyph beside the old one, one that is no longer there leaves, and a separator goes with the last
- * of those. A change during a roll drops the older of two glyphs. Without a digit that differs,
+ * of its digits. A change during a roll drops the older of two glyphs. Without a digit that differs,
  * without digits, or when either is drawn as one text, nothing new moves.
  */
 export function rollRollingNumber(
@@ -250,11 +250,27 @@ export function rollRollingNumber(
   })
 }
 
-/** Drops the separators that no leaving digit holds, and says whether anything still moves. */
+/** Whether a digit leaves among those from `index` to the next separator. */
+function hasLeavingDigit(places: readonly RollingNumberPlace[], index: number, step: 1 | -1) {
+  for (let at = index + step; ; at += step) {
+    const place = places[at]
+    if (!isDigit(place)) return false
+    if (!getCurrentGlyph(place)) return true
+  }
+}
+
+/**
+ * Drops each leaving separator once its own digits have left (the group before it, or the
+ * fraction), and says whether anything still moves.
+ */
 function settle(view: RollingNumberView): RollingNumberView {
-  const leaves = view.number.some((place) => isDigit(place) && !getCurrentGlyph(place))
   const number = setPositions(
-    leaves ? view.number : view.number.filter((place) => isDigit(place) || !place.leaving),
+    view.number.filter(
+      (place, index) =>
+        isDigit(place) ||
+        !place.leaving ||
+        hasLeavingDigit(view.number, index, place.type === 'decimal' ? 1 : -1),
+    ),
   )
   const changing = number.some((place) => isDigit(place) && place.changing)
   return { ...view, number, changing, direction: changing ? view.direction : undefined }

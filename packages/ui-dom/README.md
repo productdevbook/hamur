@@ -1108,7 +1108,10 @@ and `getRollingNumberDisplay` (the places to render in `display`: `before`, `num
 slot, `after`). A renderer keys a place by its `key` within its list and a glyph by its `id`, and passes
 `place` to a `text` or a `digit` and `glyph` to a `glyph`. The roll follows from the Root's commit
 (`watchProps`), so a renderer calls nothing. A digit's old glyph goes when the animations of the digit
-have finished, or at once when there are none. The first render, another locale or format, reduced
+and its glyphs (not of their pseudo-elements) have finished, before the next paint when there are none,
+and when what is left of them has stood still for half a second (paused). A renderer that patches after
+the frame that starts a roll shows both glyphs until it does: Angular's renders at once for that. The
+starts of every number share a frame and the lookups of their animations one batch. The first render, another locale or format, reduced
 motion, `animated={false}`, a hidden page and an element without a box swap the glyphs with no second
 one. `display` is `dir="ltr"` and each `text` is isolated, or a separator next to a digit's box would
 take another order; a `plain` text has the direction of the page. A digit is an inline block, not a
