@@ -44,6 +44,12 @@ export const zh: Copy = {
     fonts: '字体',
     snow: '下雪吧',
   },
+  wait: {
+    slow: '仍在加载',
+    gone: '这部分未能加载。',
+    offline: '你已离线。',
+    again: '重试',
+  },
   ci: {
     label: '本站背后的 CI 运行',
     run: '重放 CI',

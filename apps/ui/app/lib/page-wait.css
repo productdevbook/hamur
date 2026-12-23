@@ -1,0 +1,148 @@
+/* A page on its way (components/PageWait.tsx): the sign under the header, and what the reader pressed. */
+.wait {
+  position: fixed;
+  top: var(--head);
+  left: 50%;
+  z-index: 39;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  padding: 8px 14px 10px;
+  border-radius: 0 0 14px 14px;
+  background: var(--case);
+  color: var(--case-fg);
+  font: 600 15px/1.3 var(--font-sans);
+  visibility: hidden;
+  translate: -50% -110%;
+  transition: 0.18s;
+}
+.wait[data-on] {
+  visibility: visible;
+  translate: -50% 0;
+}
+.wait[data-on='busy'] {
+  transition-delay: 0.15s;
+}
+.wait:not([data-live]) {
+  animation: wait-in 0.18s 3s forwards;
+}
+.wait i {
+  --side: color-mix(in srgb, var(--wall) 62%, #17181c);
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 19px;
+  border-radius: 5px;
+  background: var(--wall);
+  box-shadow: inset 0 -5px var(--side);
+  animation: wait-key 1.2s infinite;
+}
+.wait i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.wait i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.wait span {
+  margin-inline: 8px 2px;
+}
+.wait span::after {
+  content: attr(data-slow);
+}
+.wait[data-on='offline'] span::after {
+  content: attr(data-offline);
+}
+.wait:is([data-on='busy'], :not([data-on])[data-live]) span,
+.wait:not([data-on='offline']) button {
+  display: none;
+}
+.wait[data-on='offline'] i {
+  border: 2px dashed var(--case-muted);
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.wait button {
+  margin-left: 8px;
+}
+[data-wait] {
+  position: relative;
+}
+[data-wait]::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 2px;
+  width: 24px;
+  height: 9px;
+  --key: linear-gradient(currentColor 0 0) no-repeat;
+  background: var(--key), var(--key), var(--key);
+  background-position:
+    0 100%,
+    50% 100%,
+    100% 100%;
+  background-size: 6px 6px;
+  animation:
+    wait-show 0.3s 0.15s both,
+    wait-type 1.2s 0.7s infinite;
+}
+.u-cap[data-wait]::before {
+  animation: wait-press 0.05s 0.15s forwards;
+}
+@keyframes wait-in {
+  to {
+    visibility: visible;
+    translate: -50% 0;
+  }
+}
+@keyframes wait-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wait-key {
+  15%,
+  25% {
+    box-shadow: inset 0 3px var(--side);
+    translate: 0 1px;
+  }
+  45% {
+    box-shadow: inset 0 -5px var(--side);
+    translate: 0;
+  }
+}
+@keyframes wait-press {
+  to {
+    inset: calc(var(--u) * 0.135) calc(var(--u) * 0.09) calc(var(--u) * 0.065);
+  }
+}
+@keyframes wait-type {
+  15% {
+    background-position-y: 0, 100%, 100%;
+  }
+  30% {
+    background-position-y: 100%, 0, 100%;
+  }
+  45% {
+    background-position-y: 100%, 100%, 0;
+  }
+  60% {
+    background-position-y: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait {
+    transition-duration: 0s;
+  }
+  .wait i,
+  [data-wait]::after {
+    animation: none !important;
+  }
+}
+@media (scripting: none) {
+  .wait {
+    display: none;
+  }
+}

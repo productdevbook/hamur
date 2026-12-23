@@ -44,6 +44,12 @@ export const ja: Copy = {
     fonts: 'フォント',
     snow: '雪を降らせる',
   },
+  wait: {
+    slow: '読み込み中です',
+    gone: 'この部分を読み込めませんでした。',
+    offline: 'オフラインです。',
+    again: '再試行',
+  },
   ci: {
     label: 'このサイトの CI 実行',
     run: 'CI をもう一度',
