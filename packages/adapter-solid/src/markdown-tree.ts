@@ -3,7 +3,7 @@ import { dynamic, type JSX } from "@solidjs/web"
 import { markdownLink, markdownProse, markdownView, type MdView } from "hamur/adapter"
 import type { MarkdownDocument, MdNode } from "hamur/markdown"
 // Read inside render only: index.ts re-exports this module, so `Link` is not bound while it loads.
-import { Link } from "./index.ts"
+import { Link } from "./hooks/link.ts"
 
 export interface MarkdownTreeProps {
   /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */

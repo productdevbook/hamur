@@ -11,10 +11,16 @@ import {
 import type { Component } from "solid-js"
 import { dynamic } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
-import { fetchServerComponent, serverComponentAttributes, serverComponentProps, takeServerHTML } from "hamur/adapter"
+import {
+  fetchServerComponent,
+  headOf,
+  serverComponentAttributes,
+  serverComponentProps,
+  takeServerHTML,
+} from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
-import { AppContext } from "../context.ts"
+import { AppContext } from "../contexts.ts"
 
 const ServerComponentElement = dynamic(() => "hamur-component", { static: true }) as Component<Record<string, unknown>>
 
@@ -40,7 +46,7 @@ export function serverComponent(name: string): Component<Record<string, unknown>
         (next) => {
           if (controller.signal.aborted) return
           head?.dispose()
-          head = next.head ? app.head.push(next.head) : undefined
+          head = next.head ? headOf(app).push(next.head) : undefined
           requested = current
           setView(() => next.html)
         },

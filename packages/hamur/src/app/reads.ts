@@ -26,7 +26,7 @@ import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
 import { functionURL } from "../shared/function-url.ts"
 import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
-import { takePending } from "../shared/serialize.ts"
+import { takePending } from "../shared/parse.ts"
 
 type Values = Record<string, Record<string, unknown>>
 

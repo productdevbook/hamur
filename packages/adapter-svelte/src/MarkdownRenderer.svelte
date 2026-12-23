@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { getContext, type Component } from "svelte"
-  import { APP_KEY, PENDING_ISLANDS_KEY, type AppState } from "./context.ts"
+  import { APP_KEY, PENDING_ISLANDS_KEY, type AppState } from "./contexts.ts"
   import type { MarkdownRendererProps } from "./markdown.ts"
   import MarkdownTree from "./MarkdownTree.svelte"
   import type { Source } from "./store.ts"

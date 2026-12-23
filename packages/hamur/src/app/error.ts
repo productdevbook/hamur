@@ -1,5 +1,6 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { activeStore } from "./error-store.ts"
 import { warnOnce } from "../shared/deprecate.ts"
 import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { Serialized } from "./serialized.ts"
@@ -7,6 +8,8 @@ import type { Handler } from "./server-function.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3023 } from "../shared/diagnostics/client/HAMUR_E3023.ts"
 import { HAMUR_W3017 } from "../shared/diagnostics/client/HAMUR_W3017.ts"
+
+export { documentErrorOf, documentErrorStore, setErrorStore } from "./error-store.ts"
 
 export interface ErrorPageProps {
   status: number
@@ -297,26 +300,9 @@ export function toHamurError(value: unknown): HamurError {
   return createError({ status: 500, cause: value })
 }
 
-const DOCUMENT_ERROR = Symbol.for("hamur.documentError")
-
-/** The store of an island error page: the payload's error, which nothing shows or takes away in place. */
-export function documentErrorStore(error: ErrorPageProps, clear: ErrorStore["clear"]): ErrorStore {
-  return { [DOCUMENT_ERROR]: true, get: () => error, subscribe: () => () => {}, show: () => {}, clear } as ErrorStore
-}
-
-/** The error of a `documentErrorStore`, `undefined` for any other store. */
-export const documentErrorOf = (store: object | undefined): ErrorPageProps | undefined =>
-  store && DOCUMENT_ERROR in store ? (store as unknown as ErrorStore).get() : undefined
-
-let activeStore: ErrorStore | undefined
-
-export function setErrorStore(store: ErrorStore | undefined): void {
-  activeStore = store
-}
-
 /** Client: renders the error page without changing the URL. Server: throws, so the error page answers. */
 export function showError(error: unknown): void {
-  if (!activeStore) throw toHamurError(error)
+  if (!activeStore?.show) throw toHamurError(error)
   activeStore.show(error)
 }
 

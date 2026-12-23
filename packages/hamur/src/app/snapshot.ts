@@ -1,4 +1,5 @@
-import { parse, stringify } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { stringify } from "../shared/stringify.ts"
 import { logClient } from "./client-log.ts"
 import { onCookieChange } from "./data.ts"
 import { navigationHookTarget, type Navigation, type NavigationHookTarget } from "./navigation.ts"

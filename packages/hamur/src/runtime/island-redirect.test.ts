@@ -1,14 +1,8 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
 import { setIslandSwap } from "../app/island-page.ts"
-import {
-  inMiddleware,
-  isRedirect,
-  navigateTo,
-  setIslandTarget,
-  setNavigateTarget,
-  type HamurRedirect,
-} from "../app/redirect.ts"
+import { inMiddleware, isRedirect, navigateTo, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
+import { setIslandTarget } from "../app/island-target.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { HEADER } from "../app/server-function.ts"
 import { appGlobal } from "../shared/app-id.ts"

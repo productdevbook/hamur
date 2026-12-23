@@ -179,6 +179,13 @@ const partOf = (key: string | undefined, from: string | undefined): string =>
 const mapped = (specifier: string): boolean =>
   typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)
 
+/** Reads the parts of the chunk graph that list what the chunks `keys` import with `import()`. */
+export function readParts(keys: readonly string[]): void {
+  const preload = (globalThis as Record<string, unknown>)[appGlobal("_preload")] as
+    ((specifier: string, withRoot: boolean, from: string) => void) | undefined
+  for (const key of keys) preload?.(`${chunkPrefix()}${key}`, false, key)
+}
+
 /**
  * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the page's chunk table gives,
  * else by the URL the chunk graph gives, its folder, `<file>.js` and its query, preloading the chunk's static imports as it

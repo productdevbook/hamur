@@ -1,6 +1,13 @@
 import type { HamurEvent } from "../server/event.ts"
 import type { $Fetch } from "../shared/fetch.ts"
 
+declare global {
+  interface ImportMeta {
+    /** Set by the build's `define`; `undefined` where no build ran, which reads as the client. */
+    readonly server?: boolean
+  }
+}
+
 /** What `hamur/app` does on the server, registered when the server runtime loads, so no `src/app` module imports `src/server`. */
 export interface ServerSide {
   $fetch: $Fetch

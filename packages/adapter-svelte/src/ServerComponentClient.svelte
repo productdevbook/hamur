@@ -2,6 +2,7 @@
   import { getContext, onDestroy } from "svelte"
   import {
     fetchServerComponent,
+    headOf,
     serverComponentAttributes,
     serverComponentProps,
     setServerHTML,
@@ -9,8 +10,8 @@
   } from "hamur/adapter"
   import type { ServerComponentView } from "hamur/adapter"
   import type { HeadEntry } from "hamur/app"
-  import { APP_KEY } from "./context.ts"
-  import type { AppState } from "./context.ts"
+  import { APP_KEY } from "./contexts.ts"
+  import type { AppState } from "./contexts.ts"
   import type { Source } from "./store.ts"
 
   let { server, children, ...rest }: { server: { name: string }; children?: unknown } & Record<string, unknown> =
@@ -34,7 +35,7 @@
       (view) => {
         if (controller.signal.aborted) return
         head?.dispose()
-        head = view.head ? app.head.push(view.head) : undefined
+        head = view.head ? headOf(app).push(view.head) : undefined
         requested = current
         html = view.html
       },

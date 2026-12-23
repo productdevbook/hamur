@@ -5,7 +5,7 @@
   import type { RenderEntry } from "hamur/adapter"
   import { isRedirect, type ClearErrorOptions, type ErrorPageProps } from "hamur/app"
   import { isFailure, originalOf, reviveError } from "./boundary-error.ts"
-  import { useAppState } from "./context.ts"
+  import { useAppState } from "./contexts.ts"
   import Rethrow from "./Rethrow.svelte"
   import Scoped from "./Scoped.svelte"
 
