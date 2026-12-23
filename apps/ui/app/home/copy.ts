@@ -89,14 +89,7 @@ export interface Copy extends Chrome {
     notes: Record<string, string[]>
   }
   server: { lead: string; need: string; go: string; both: string }
-  move: {
-    from: string
-    other: string
-    goal: string
-    check: string
-    move: string
-    prompt: string
-  }
+  move: { ask: string; other: string; prompt: string; copy: string; more: string }
   copy: string
   copied: string
   ask: { title: string; list: [question: string, answer: string][] }

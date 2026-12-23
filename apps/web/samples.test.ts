@@ -2,7 +2,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from "bu
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { configureAppKey, createAppKey } from "../../packages/hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../packages/hamur/src/server/event.ts"
+import { useSession } from "../../packages/hamur/src/server/session.ts"
 import { memoryDriver } from "../../packages/hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../packages/hamur/src/server/storage/index.ts"
 import { linkPackages } from "../../tests/utils/app.ts"
@@ -121,6 +123,64 @@ describe("the two-instance cache sample", () => {
     expect(reread).toBe("hello v3")
     expect(await second.getTitle("hello")).toBe(reread)
     expect(loads).toBe(3)
+  })
+})
+
+describe("the guards of the migration guides", () => {
+  type Event = ReturnType<typeof createEvent>
+  type Step = {
+    server(options: { event: Event; input: undefined; context: object; next(): Promise<unknown> }): unknown
+  }
+  const request = (cookie: string) => createEvent(new Request("https://app.test/admin", { headers: { cookie } }))
+  const signedIn = async () => {
+    const event = request("")
+    await (await useSession(event)).update({ user: "ada" })
+    return event.response.headers.getSetCookie()[0]!.split(";")[0]!
+  }
+  const FORGED = ["user=ada", "session=ada", "__Host-hamur-session=ada", "hamur-session=ada"].join("; ")
+
+  beforeAll(() => configureAppKey(createAppKey(), { dev: false, warn: () => {} }))
+  afterAll(() => configureAppKey(undefined, { dev: false, warn: () => {} }))
+
+  const outcome = async (steps: Step[], event: Event) => {
+    try {
+      for (const step of steps)
+        await step.server({ event, input: undefined, context: event.context, next: async () => undefined })
+      return "next"
+    } catch {
+      return "refused"
+    }
+  }
+
+  test.each([
+    ["migrate-astro/server/middleware.ts", ["session", "admin"]],
+    ["migrate-fresh/server/middleware.ts", ["session", "admin"]],
+    ["migrate-sveltekit/server/middleware.ts", ["session", "admin"]],
+    ["migrate-vike/server/guard.ts", ["admin"]],
+  ])("%s refuses a cookie the visitor wrote and takes the one of the session", async (file, names) => {
+    const module = (await import(join(samples, file))) as Record<string, Step>
+    const steps = names.map((name) => module[name]!)
+    expect(await outcome(steps, request(FORGED))).toBe("refused")
+    expect(await outcome(steps, request(await signedIn()))).toBe("next")
+  })
+
+  test("migrate-solidstart/server/middleware.ts reads the user from the session only", async () => {
+    const { onRequest } = (await import(join(samples, "migrate-solidstart/server/middleware.ts"))) as Record<
+      string,
+      Step
+    >
+    const forged = request(FORGED)
+    await outcome([onRequest!], forged)
+    expect(forged.context.user).toBeNull()
+    const own = request(await signedIn())
+    await outcome([onRequest!], own)
+    expect(own.context.user).toBe("ada")
+  })
+
+  test("migrate-react-router/server/viewer.ts redirects a visitor who wrote the cookie", async () => {
+    const { getViewer } = await import(join(samples, "migrate-react-router/server/viewer.ts"))
+    await expect(getViewer(undefined, { event: request(FORGED) })).rejects.toMatchObject({ to: "/login" })
+    expect(await getViewer(undefined, { event: request(await signedIn()) })).toEqual({ user: "ada" })
   })
 })
 

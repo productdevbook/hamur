@@ -7,7 +7,7 @@ import react from '../../../packages/ui-react/package.json' with { type: 'json' 
 import solid from '../../../packages/ui-solid/package.json' with { type: 'json' }
 import svelte from '../../../packages/ui-svelte/package.json' with { type: 'json' }
 import vue from '../../../packages/ui-vue/package.json' with { type: 'json' }
-import { frameworks } from '../../ui-showcase/src/site'
+import { frameworks } from '../../ui-showcase/src/shared'
 import type { CodeBlock } from '../app/lib/code-blocks'
 import { readExample } from '../app/lib/examples'
 import { highlightBlocks } from '../app/lib/highlight.server'

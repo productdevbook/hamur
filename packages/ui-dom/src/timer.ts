@@ -1219,7 +1219,7 @@ export const timerPrimitive = /* @__PURE__ */ definePrimitive({
         }),
         amount: /* @__PURE__ */ opt.number({
           default: TRIGGER_ADD_AMOUNT,
-          doc: 'The milliseconds an `add` button adds.',
+          doc: 'The milliseconds an `add` button adds. A negative amount changes nothing.',
         }),
         nativeButton: /* @__PURE__ */ opt.boolean({
           default: true,

@@ -1,17 +1,8 @@
-import { createError, defineHandler } from "hamur/server"
-import { schema } from "./schema.ts"
+import { createError, defineHandler, std } from "hamur/server"
 
 const products = new Map([["1", { id: "1", name: "Lamp" }]])
 
-const idInput = schema<{ id: string }>(
-  { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-  (value) => {
-    const id = (value as { id?: unknown } | undefined)?.id
-    return typeof id === "string" && id
-      ? { value: { id } }
-      : { issues: [{ message: "An id is required", path: ["id"] }] }
-  },
-)
+const idInput = std.object({ id: std.string({ min: 1 }) })
 
 export const listProductParams = defineHandler({
   method: "GET",

@@ -103,7 +103,7 @@ export function syncDelayGroupClose(
         unsetDelayGroup(group)
       })
       return () => {
-        if (openRef.current || group.currentIdRef.current !== closingId) {
+        if (openRef.current && group.currentIdRef.current === closingId) {
           group.timeout.clear()
         }
       }

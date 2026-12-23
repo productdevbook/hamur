@@ -1,16 +1,7 @@
 import { redirect } from "hamur/app"
-import { defineHandler } from "hamur/server"
-import { schema } from "./schema.ts"
+import { defineHandler, std } from "hamur/server"
 
-const subscription = schema<{ email: string }>(
-  { type: "object", properties: { email: { type: "string" } }, required: ["email"] },
-  (value) => {
-    const email = (value as { email?: unknown } | undefined)?.email
-    return typeof email === "string" && email.includes("@")
-      ? { value: { email } }
-      : { issues: [{ message: "Enter an email address", path: ["email"] }] }
-  },
-)
+const subscription = std.object({ email: std.string({ pattern: /@/ }) })
 
 export const subscribe = defineHandler({
   input: subscription,

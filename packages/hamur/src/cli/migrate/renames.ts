@@ -13,7 +13,7 @@ interface Key {
 }
 
 /** The key a member of an object literal writes: an identifier or a quoted name, with a value or as a shorthand. */
-function keyOf(file: SourceFile, member: { start: number; end: number }): Key | undefined {
+export function keyOf(file: SourceFile, member: { start: number; end: number }): Key | undefined {
   const { source, masked } = file
   const at = masked.slice(member.start, member.end).search(/\S/)
   if (at === -1) return undefined

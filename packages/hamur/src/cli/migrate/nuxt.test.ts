@@ -129,6 +129,17 @@ test("css and plugins are manual, pointing at app imports, and the keys are not 
   ])
 })
 
+test("the config keys that Hamur has too are not removed", () => {
+  for (const key of ["dir.pages", "dir.layouts", "dir.middleware", "logLevel", "debug"]) {
+    const row = nuxt.rows.find((entry) => entry.match.kind === "config" && entry.match.key === key)
+    expect([key, row?.status, row?.rewrite?.kind === "remove"]).toEqual([
+      key,
+      key.startsWith("dir.") ? "same" : "manual",
+      false,
+    ])
+  }
+})
+
 test("routeOf reads a Nitro route file's path, method and handler name", () => {
   expect(
     [

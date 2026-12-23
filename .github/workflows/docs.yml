@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/web/**"
+      - "apps/migrate/data/**"
       - "packages/**"
       - "CHANGELOG.md"
       - "package.json"

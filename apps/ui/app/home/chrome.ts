@@ -38,6 +38,21 @@ export interface Chrome {
     fonts: string
     snow: string
   }
+  /** The run of the CI workflow above the footer. */
+  ci: {
+    label: string
+    run: string
+    playing: string
+    /** Follow the count of the tests that passed; `result` holds `{failed}`. */
+    passed: string
+    result: string
+    /** Holds `{jobs}` and `{minutes}`. */
+    jobs: string
+    /** Holds `{at}` and `{minutes}`. */
+    minute: string
+    /** Between either of the two and the name of the company whose machines ran it. */
+    on: string
+  }
 }
 
 /** The pages that are only in English say this; copy.en.ts takes it too. */
@@ -77,5 +92,15 @@ export const CHROME: Chrome = {
     brand: 'Brand',
     fonts: 'Fonts',
     snow: 'Let it snow',
+  },
+  ci: {
+    label: 'The CI run behind this site',
+    run: 'Run CI again',
+    playing: 'Playing it again',
+    passed: 'tests passed',
+    result: 'tests passed, {failed} failed',
+    jobs: '{jobs} jobs in {minutes} minutes',
+    minute: 'Minute {at} of {minutes}',
+    on: 'on',
   },
 }

@@ -8,7 +8,7 @@ import { buildFixture } from "./utils/app.ts"
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-next-in")
 const EXPECTED = join(import.meta.dir, "fixtures/migrate-next-report.md")
 const OUT = join(import.meta.dir, "fixtures/migrate-next-out")
-const SUMMARY = "hamur migrate next: 32 uses in 10 files: 7 same, 19 manual, 6 none"
+const SUMMARY = "hamur migrate next: 38 uses in 11 files: 7 same, 24 manual, 7 none"
 const made: string[] = []
 
 async function copy(fixture = FIXTURE): Promise<string> {
@@ -72,7 +72,7 @@ test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out
   const { code, out, err } = await hamur("migrate", "next", dir, "--write")
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out).toEqual([SUMMARY, "Rewrote 8 files, moved 5; 18 uses are left to do (hamur-migration.md)"])
+  expect(out).toEqual([SUMMARY, "Rewrote 8 files, moved 5; 24 uses are left to do (hamur-migration.md)"])
   const written = await contents(dir)
   expect(written).toEqual(await contents(OUT))
   expect(written["middleware.ts"]).toBe((await contents(FIXTURE))["middleware.ts"]!)
@@ -156,7 +156,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       '+export { loadPostsId } from "./pages/posts/[id].ts";',
     ]),
   )
-  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 8 files, move 5; 18 uses are left to do"])
+  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 8 files, move 5; 24 uses are left to do"])
   expect(await contents(dir, true)).toEqual(before)
 })
 

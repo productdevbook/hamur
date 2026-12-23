@@ -11,6 +11,7 @@
   --blue: light-dark(#7db4ff, #6ba4f2);
   --orange: light-dark(#ff7a4d, #f06d42);
   --grey: light-dark(#c9cfda, #a7afbd);
+  --lime: light-dark(#cbe457, #b5cd49);
   --wall: var(--pink);
   --ink: #17181c;
   /* The page. */
@@ -97,6 +98,9 @@
 }
 [data-wall='grey'] {
   --wall: var(--grey);
+}
+[data-wall='lime'] {
+  --wall: var(--lime);
 }
 /* Chinese shares its characters with Japanese: each language asks for its own faces. */
 :root:lang(ja) {

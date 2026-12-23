@@ -1,3 +1,4 @@
+import { SITE_URL as MIGRATE_URL } from "@hamur/migrate-site/data/frameworks"
 import { MARK, SOCIAL } from "./brand.ts"
 import { escapeHtml } from "./html.ts"
 import { docsConfig, link, sectionLinks } from "./nav.ts"
@@ -42,7 +43,7 @@ const ICONS = {
 export const header = (path: string): string => `<header class="mast"><div class="top wrap">
   ${link("/", `${MARK}hamur`, { class: "logo", "aria-label": "Hamur server, home" })}
   <nav class="switch" aria-label="Product"><a href="${UI_URL}">Components</a>${link("/", "Server", { "aria-current": "true" })}</nav>
-  <nav class="links" aria-label="Docs">${sectionLinks(path)}</nav>
+  <nav class="links" aria-label="Docs">${sectionLinks(path)}<a href="${MIGRATE_URL}">Migrate</a></nav>
   <span class="grow"></span>
   <button type="button" class="find" data-search-open aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${ICONS.search}<span>Search the docs</span><kbd>⌘K</kbd></button>
   <a class="ico" href="${DISCORD_URL}" aria-label="Discord" rel="noreferrer">${ICONS.discord}</a>
@@ -56,7 +57,7 @@ const CLOSE = `<button type="button" data-close>Close</button>`
 /** The menu of a narrow screen, and the two sheets that `menus.ts` fills with the page's own menu and contents. */
 export const menus = (
   path: string,
-): string => `<dialog class="sheetmenu" data-sheet="menu" aria-label="Menu">${CLOSE}${link("/getting-started", "Get started")}${sectionLinks(path)}${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="${UI_URL}">Components, on hamur.dev</a></dialog>
+): string => `<dialog class="sheetmenu" data-sheet="menu" aria-label="Menu">${CLOSE}${link("/getting-started", "Get started")}${sectionLinks(path)}<a href="${MIGRATE_URL}">Move an app</a>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="${UI_URL}">Components, on hamur.dev</a></dialog>
 <dialog class="sheetmenu left" data-sheet="side" aria-label="Docs menu">${CLOSE}<div></div></dialog>
 <dialog class="sheetmenu" data-sheet="toc" aria-label="On this page">${CLOSE}<div></div></dialog>`
 
@@ -67,7 +68,7 @@ export function searchDialog(): string {
 
 export const footer = (): string => `<footer><div class="wrap">
   <p class="say">A full-stack web framework for Bun.<br>${link("/changelog", `Version ${escapeHtml(docsConfig().docsVersion)}`)}</p>
-  <nav aria-label="Project"><h2>Project</h2>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a>${link("/#sponsors", "Sponsors")}</nav>
+  <nav aria-label="Project"><h2>Project</h2>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${MIGRATE_URL}">Move an app</a><a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a>${link("/#sponsors", "Sponsors")}</nav>
   <nav aria-label="Help"><h2>Help</h2><a href="${DISCORD_URL}" rel="noreferrer">Chat on Discord</a><a href="${GITHUB_URL}" rel="noreferrer">Source on GitHub</a><a href="${GITHUB_URL}/issues/new" rel="noreferrer">Report an issue</a></nav>
   <nav aria-label="Follow"><h2>Follow</h2><a href="${SOCIAL.x.url}" rel="noreferrer">X</a><a href="${SOCIAL.bluesky.url}" rel="noreferrer">Bluesky</a><a href="${UI_URL}">Hamur components</a></nav>
   <p class="last">MIT licensed. <a href="/fonts/Inter-OFL.txt">Fonts</a></p>

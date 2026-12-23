@@ -15,7 +15,7 @@ import { zh } from '../../../apps/ui/app/home/copy.zh.ts'
 const OUT = resolve(import.meta.dirname, '../../../apps/ui/app/assets')
 const FACES: [Copy, family: string][] = [
   [ko, 'Noto Sans KR'],
-  [ja, 'M PLUS Rounded 1c'],
+  [ja, 'Noto Sans JP'],
   [zh, 'Noto Sans SC'],
 ]
 // Google answers with woff2 only to a browser that reads it.
@@ -28,7 +28,7 @@ for (const [t, family] of FACES) {
     .filter((c) => c !== '\n')
     .toSorted()
     .join('')
-  const url = `https://fonts.googleapis.com/css2?family=${family.replaceAll(' ', '+')}:wght@900&text=${encodeURIComponent(text)}`
+  const url = `https://fonts.googleapis.com/css2?family=${family.replaceAll(' ', '+')}:wght@700&text=${encodeURIComponent(text)}`
   const css = await (await fetch(url, { headers: { 'user-agent': BROWSER } })).text()
   const sources = [...css.matchAll(/url\(([^)]+)\) format\('woff2'\)/g)]
   if (sources.length !== 1)

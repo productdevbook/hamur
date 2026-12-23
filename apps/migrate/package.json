@@ -1,0 +1,36 @@
+{
+  "name": "@hamur/migrate-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "exports": {
+    "./data/*": "./data/*.ts"
+  },
+  "scripts": {
+    "dev": "bun ../../packages/hamur/bin/hamur.ts dev .",
+    "build": "bun ../../packages/hamur/bin/hamur.ts build .",
+    "preview": "bun ../../packages/hamur/bin/hamur.ts preview .",
+    "typecheck": "bun ../../packages/hamur/bin/hamur.ts typecheck .",
+    "deploy": "bun run build && wrangler deploy --config .output/wrangler.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@hamur/adapter-react": "workspace:*",
+    "@hamur/fonts": "workspace:*",
+    "@hamur/ui-react": "workspace:*",
+    "hamur": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "takumi-js": "2.20.0",
+    "typescript": "~6.0.3",
+    "wrangler": "4.156.2"
+  }
+}
