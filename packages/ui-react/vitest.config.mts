@@ -210,6 +210,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'log',
   'link-card',
   'table-of-contents',
+  'truncated-text',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

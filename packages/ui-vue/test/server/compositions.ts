@@ -134,6 +134,7 @@ import { YearRangePicker } from '../../src/year-range-picker'
 // `src/tree.ts` is the floating tree; the component is the folder.
 import { Tree } from '../../src/tree/index'
 import { TreeSelect } from '../../src/tree-select'
+import { TruncatedText } from '../../src/truncated-text'
 import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
@@ -499,6 +500,16 @@ const tooltip = (open: boolean) => () =>
       ),
     ]),
   )
+
+const truncatedText = (open: boolean) => () =>
+  h(TruncatedText.Root, { truncate: 'middle', defaultOpen: open }, () => [
+    h(TruncatedText.Text, null, () => 'packages/app/src/components/Navigation.tsx'),
+    h(TruncatedText.Portal, null, () =>
+      h(TruncatedText.Positioner, { sideOffset: 8 }, () =>
+        h(TruncatedText.Popup, null, () => [h(TruncatedText.Arrow)]),
+      ),
+    ),
+  ])
 
 const previewCard = (open: boolean) => () =>
   h(PreviewCard.Root, { defaultOpen: open }, () => [
@@ -2484,6 +2495,8 @@ export const compositions: Composition[] = [
   },
   { name: 'Tooltip', render: tooltip(false) },
   { name: 'Tooltip (open)', render: tooltip(true) },
+  { name: 'TruncatedText', render: truncatedText(false) },
+  { name: 'TruncatedText (open)', render: truncatedText(true) },
   { name: 'Tour', render: tour(false) },
   { name: 'Tour (open)', render: tour(true) },
 ]

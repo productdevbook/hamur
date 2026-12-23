@@ -87,6 +87,7 @@ export const components = [
   'tooltip',
   'tour',
   'treegrid',
+  'truncated-text',
   'visually-hidden',
 ]
 

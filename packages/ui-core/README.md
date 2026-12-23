@@ -1142,6 +1142,19 @@ scrollport, and the last where nothing scrolls. The pin holds the target of a ju
 (`getTableOfContentsValue`: its fragment, decoded) and the development warnings (a missing section, two
 Links to one). `test/table-of-contents.test.ts` covers them.
 
+## Truncated Text
+
+`truncated-text.ts` holds the decisions of Truncated Text, a component upstream does not have:
+`TRUNCATED_TEXT_DEFAULTS`, whether a text is cut (`isInlineOverflowing`: the width of the text
+against the width of its box, with `TRUNCATED_TEXT_TOLERANCE`, because `scrollWidth` and
+`clientWidth` are rounded and hide a cut under a pixel; `isBlockOverflowing`: for more than one
+line, at least half a line is hidden), the two runs of a middle cut (`splitTruncatedText`: the last
+`endLength` graphemes and the rest, each tab or line break shown as one space so an offset in the
+runs is an offset in the text), the inline styles (`getTruncatedTextStyle`,
+`truncatedTextRunStyles`) and the development warnings
+(`canTruncateText`: a computed style that cannot cut; a middle cut without a string; `lines` with a
+middle cut). `test/truncated-text.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

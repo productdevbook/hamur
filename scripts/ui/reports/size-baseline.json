@@ -504,6 +504,10 @@
       "min": 143454,
       "gzip": 40203
     },
+    "truncated-text": {
+      "min": 186523,
+      "gzip": 55321
+    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -1053,6 +1057,10 @@
     "treegrid": {
       "min": 137921,
       "gzip": 39073
+    },
+    "truncated-text": {
+      "min": 199496,
+      "gzip": 59317
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -1604,6 +1612,10 @@
       "min": 150501,
       "gzip": 40680
     },
+    "truncated-text": {
+      "min": 197479,
+      "gzip": 57423
+    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -2153,6 +2165,10 @@
     "treegrid": {
       "min": 163697,
       "gzip": 42771
+    },
+    "truncated-text": {
+      "min": 212405,
+      "gzip": 61484
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -2708,6 +2724,10 @@
       "min": 142221,
       "gzip": 40118
     },
+    "truncated-text": {
+      "min": 194554,
+      "gzip": 57435
+    },
     "unstable-carousel-controls": {
       "min": 2098,
       "gzip": 958
@@ -3261,6 +3281,10 @@
     "treegrid": {
       "min": 145249,
       "gzip": 40828
+    },
+    "truncated-text": {
+      "min": 196033,
+      "gzip": 57452
     },
     "virtualizer": {
       "min": 98727,

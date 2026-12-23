@@ -2750,6 +2750,24 @@ element, on dom's `presencePrimitive`; its file is generated (`bun scripts/ui/ge
   binding that is `watching`, `bindSlot` adds a `write`-phase `afterRenderEffect` on the part's evaluation
   that calls `unbind.update` with a new object (a change of props keeps the props effect's call).
 
+### Truncated Text
+
+Not in upstream. `TruncatedText` is the array of Root, Text, Portal, Positioner, Popup and Arrow,
+generated over dom's `truncatedTextPrimitive` (`bun scripts/ui/gen-parts.ts truncated-text
+--framework angular`), with the hooks in `src/truncated-text/truncatedTextParts.ts`. An empty Text
+shows its `text` input, which `truncate="middle"` needs; an empty Popup shows the whole string.
+
+```html
+<ng-container hamurTruncatedTextRoot truncate="middle">
+  <span hamurTruncatedTextText [text]="path"></span>
+  <ng-template hamurTruncatedTextPortal>
+    <div hamurTruncatedTextPositioner>
+      <div hamurTruncatedTextPopup></div>
+    </div>
+  </ng-template>
+</ng-container>
+```
+
 ### Popconfirm
 
 Not in upstream: decision 87 in `docs/design/log/popconfirm.md` and

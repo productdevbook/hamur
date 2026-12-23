@@ -9715,3 +9715,60 @@ export function tableOfContentsCover() {
     ...[0, 1, 2, 3].map((k) => bar(156, 27 + k * 16, k % 2 ? 62 : 44, 3)),
   ])
 }
+
+// ════ Truncated Text ═════════════════════════════════════════════════════════════════════════
+// Text a single line cut at the end in its box, the Popup above it with the whole string
+export function truncatedTextDrawing() {
+  const x0 = 120,
+    x1 = 310,
+    ty = 214,
+    h = 34,
+    pt = 92,
+    pb = 140,
+    cx = (x0 + x1) / 2
+  return frame({
+    name: 'Truncated Text',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Arrow', 'points at the text'],
+      ['Popup', 'aria-hidden'],
+      ['Positioner', 'sideOffset 8'],
+      ['Portal', 'document.body'],
+      ['Text', 'span · data-truncated'],
+      ['Root', 'no element'],
+    ],
+    body: [
+      vline(cx, 56, 272, 'axis'),
+      rect(x0 - 34, pt - 30, x1 - x0 + 68, pb - pt + 40, 3, 'thin dashed'),
+      rect(x0 - 24, pt - 8, x1 - x0 + 48, pb - pt + 16, 3, 'thin dashed'),
+      rect(x0 - 16, pt, x1 - x0 + 32, pb - pt, 8, 'part fw'),
+      bar(x0 - 2, pt + 17, x1 - x0 + 4, 6, 'bar w'),
+      bar(x0 + 30, pt + 32, x1 - x0 - 60, 6, 'bar w'),
+      arrow(cx, pb, 'down', 7, true),
+      rect(x0, ty, x1 - x0, h, 3, 'part'),
+      bar(x0 + 10, ty + h / 2, x1 - x0 - 48, 6, 'bar dk'),
+      text(x1 - 20, ty + h / 2 + 4, '…', 'glyph', 16),
+      dimH(x0, x1, ty + h + 30, ty + h + 4, '190'),
+    ],
+    bals: [
+      [1, cx + 4, pb + 4, pb + 18],
+      [2, x1 + 16, pt + 24],
+      [3, x1 + 24, pt - 6, pt - 4],
+      [4, x1 + 34, pt - 28, pt - 36],
+      [5, x1, ty + h / 2],
+      [6, x1 + 2, ty + h + 30, 270],
+    ],
+  })
+}
+export function truncatedTextCover() {
+  return cover('Truncated Text', [
+    rect(62, 10, 156, 34, 6, 'part fw'),
+    bar(74, 22, 132, 4.5, 'bar w'),
+    bar(96, 33, 88, 4.5, 'bar w'),
+    arrow(140, 44, 'down', 6, true),
+    rect(80, 62, 120, 24, 3, 'part'),
+    bar(88, 74, 86, 5, 'bar dk'),
+    text(188, 78, '…', 'glyph', 14),
+  ])
+}

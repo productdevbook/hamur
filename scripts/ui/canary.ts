@@ -318,6 +318,7 @@ const TEST_FILES: Record<string, RegExp> = {
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
   popconfirm: /^(Popconfirm|popconfirm\.)/,
+  'truncated-text': /^(TruncatedText|truncated-text\.)/,
   spotlight: /^(Spotlight|spotlight\.)/,
   // The adapters' own RangeCalendar tests live in calendar.test.ts beside Calendar's.
   'range-calendar': /^(RangeCalendar|range-calendar\.|calendar\.test\.)/,
@@ -375,6 +376,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     popover: {
       file: 'packages/ui-angular/src/popover/parts/index.ts',
       insertAfter: /export class PopoverRoot\b[\s\S]*?\n  ngOnInit\(\) \{\n/,
+    },
+    'truncated-text': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
     },
     popconfirm: {
       file: 'packages/ui-angular/src/popconfirm/parts/index.ts',
@@ -1161,6 +1166,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
     ),
+    'truncated-text': react(
+      'packages/ui-react/src/truncated-text/text/TruncatedTextText.tsx',
+      'TruncatedTextText',
+    ),
     spotlight: react('packages/ui-react/src/spotlight/popup/SpotlightPopup.tsx', 'SpotlightPopup'),
   },
   vue: {
@@ -1184,6 +1193,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: DOM_POPOVER_RUNTIME,
     },
     popconfirm: VUE_PRIMITIVE_ROOT,
+    'truncated-text': VUE_PRIMITIVE_ROOT,
     spotlight: VUE_PRIMITIVE_ROOT,
     tooltip: VUE_PRIMITIVE_ROOT,
     'preview-card': VUE_PRIMITIVE_ROOT,
@@ -1438,6 +1448,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'alert-dialog': {
       file: 'packages/ui-svelte/src/alert-dialog/parts/AlertDialogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'truncated-text': {
+      file: 'packages/ui-svelte/src/truncated-text/parts/TruncatedTextRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     popconfirm: {

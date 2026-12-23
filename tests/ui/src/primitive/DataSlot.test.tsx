@@ -269,6 +269,7 @@ const UNSHOWN: Record<string, string[]> = {
   'number-field': ['ScrubAreaCursor'],
   'otp-field': ['Input', 'Separator'],
   tooltip: ['Viewport'],
+  'truncated-text': ['Portal', 'Positioner', 'Popup', 'Arrow'],
   'preview-card': ['Viewport'],
   'alert-dialog': ['Viewport'],
   toast: ['Arrow', 'Portal', 'Positioner'],

@@ -332,6 +332,7 @@ const COMPONENTS = [
   'switch',
   'popover',
   'popconfirm',
+  'truncated-text',
   'separator',
   'button',
   'presence',
@@ -509,6 +510,7 @@ const WEB_COMPONENTS: readonly string[] = [
   // BN-555, the popups on the `popup` capability.
   'popover',
   'popconfirm',
+  'truncated-text',
   'tooltip',
   'tooltip-provider',
   'preview-card',
@@ -2105,6 +2107,17 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: ["export { default as Provider } from '../provider/TooltipProviderRoot.svelte'"],
   },
   'tooltip-provider': { component: 'TooltipProvider' },
+  'truncated-text': {
+    hooks: { text: { from: '../truncatedTextParts.svelte', name: 'useTruncatedTextText' } },
+    content: {
+      text: {
+        from: '../TruncatedTextTextContent.svelte',
+        name: 'TruncatedTextTextContent',
+        props: ['text'],
+      },
+      popup: { from: '../TruncatedTextPopupContent.svelte', name: 'TruncatedTextPopupContent' },
+    },
+  },
   drawer: {
     hooks: { swipeArea: { from: '../drawerParts.svelte', name: 'useDrawerSwipeArea' } },
     exports: [
@@ -4107,6 +4120,21 @@ const ANGULAR_NAMES: Record<
           initial: 'undefined',
         },
       },
+    },
+  },
+  'truncated-text': {
+    root: {
+      types: {
+        onTruncatedChange: "import('../types').TruncatedTextTruncatedChangeEvent",
+      },
+    },
+    text: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextText' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
+    },
+    popup: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextPopup' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
     },
   },
   'tooltip-provider': {

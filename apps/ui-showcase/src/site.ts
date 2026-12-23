@@ -870,6 +870,39 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'truncated-text',
+    label: 'Truncated Text',
+    group: 'Overlays',
+    blurb: 'Text cut to its box, with the whole string in a tooltip only while it is cut.',
+    more: 'At the end, after some lines or in the middle. A cut text is reachable by keyboard, and copying a middle cut gives the whole string.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup', 'Arrow'],
+    keys: [
+      ['Tab', 'Focuses a cut text and shows the whole string'],
+      ['Esc', 'Hides it'],
+    ],
+  },
+  {
+    id: 'truncated-text-table',
+    label: 'Truncated Text Table',
+    group: 'Overlays',
+    blurb: 'File names inside links and keys cut in the middle, in a table.',
+    more: 'A text inside a link adds no tab stop of its own: focus on the link shows the whole name.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup'],
+    keys: [['Tab', 'Moves through the links and the cut keys; each shows its whole string']],
+  },
+  {
+    id: 'truncated-text-popover',
+    label: 'Truncated Text Popover',
+    group: 'Overlays',
+    blurb: 'A button in each row that shows the whole name in a popover, for touch.',
+    more: 'A touch opens no tooltip, so the app offers the whole string on activation.',
+    parts: ['Root', 'Text', 'Portal', 'Positioner', 'Popup', 'Popover.Root', 'Popover.Trigger'],
+    keys: [
+      ['Enter Space', 'Opens the popover from Details'],
+      ['Esc', 'Closes it and returns to Details'],
+    ],
+  },
+  {
     id: 'tooltip-detached-triggers-simple',
     label: 'Tooltip Detached Triggers Simple',
     group: 'Overlays',
@@ -6780,16 +6813,16 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'table-of-contents',
+  'truncated-text',
   'section-nav',
   'log',
   'loading-overlay',
-  'table-of-contents',
   'header',
   'color-mode',
   'sticky',
   'link-card',
   'bottom-navigation',
-  'treegrid',
 ])
 
 /** `0` -> `01` */

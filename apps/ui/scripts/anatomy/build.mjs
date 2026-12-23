@@ -136,6 +136,7 @@ const anatomy = {
   tree: [K.treeCover, K.treeDrawing],
   'tree-select': [K.treeSelectCover, K.treeSelectDrawing],
   treegrid: [K.treegridCover, K.treegridDrawing],
+  'truncated-text': [K.truncatedTextCover, K.truncatedTextDrawing],
   virtualizer: [K.virtualizerCover, K.virtualizerDrawing],
   'visually-hidden': [K.visuallyHiddenCover, K.visuallyHiddenDrawing],
   'year-calendar': [K.yearCalendarCover, K.yearCalendarDrawing],

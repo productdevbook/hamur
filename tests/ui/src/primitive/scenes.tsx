@@ -29,6 +29,7 @@ import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Tooltip } from '@base-ui/react/tooltip'
+import { TruncatedText } from '@base-ui/react/truncated-text'
 import * as React from 'react'
 import { builders } from '../ssr-html/builders'
 
@@ -420,6 +421,26 @@ export const scenes: Record<string, Scene[]> = {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
+      ),
+    },
+  ],
+  'truncated-text': [
+    {
+      parts: ['Portal', 'Positioner', 'Popup', 'Arrow'],
+      browser: true,
+      tree: () => (
+        <div style={{ width: 60 }}>
+          <TruncatedText.Root open>
+            <TruncatedText.Text>A text far too long for its box</TruncatedText.Text>
+            <TruncatedText.Portal>
+              <TruncatedText.Positioner>
+                <TruncatedText.Popup>
+                  <TruncatedText.Arrow />
+                </TruncatedText.Popup>
+              </TruncatedText.Positioner>
+            </TruncatedText.Portal>
+          </TruncatedText.Root>
+        </div>
       ),
     },
   ],

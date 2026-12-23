@@ -831,13 +831,16 @@ const WEB_POPUP_REFS =
 const WEB_PORTAL =
   "the five render a Portal's subtree on the client only; the web template is the author's portal element with its parts, which moves to its container when it upgrades (`hidden` while the popup is closed)"
 const LABELLED = ['popover', 'popconfirm']
-for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
+for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card', 'truncated-text']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])].map(
+    ...(id === 'truncated-text'
+      ? []
+      : ['id', ...(LABELLED.includes(id) ? ['aria-labelledby', 'aria-describedby'] : [])]
+    ).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+    ...(id === 'truncated-text' ? ['hidden'] : ['data-base-ui-portal', 'hidden']).map((attribute) => ({
       framework: 'web' as const,
       extra: 'div',
       attribute,
@@ -861,6 +864,13 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
     },
   ]
 }
+
+expectedLogs['truncated-text'].push({
+  match: /-(?:portal|positioner): the upgrade wrote hidden again$/,
+  states: () => true,
+  reason:
+    'a server cannot tell whether the text is cut, so the tooltip is closed there and its Portal and Positioner are written `hidden` again when they upgrade',
+})
 
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
@@ -2134,6 +2144,17 @@ export const residues: Record<string, Residue> = {
     single: ['disableHoverablePopup'],
   },
   popconfirm: {},
+  'truncated-text': {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'truncate',
+        value: 'middle',
+        reason:
+          "the web server markup is the author's string; the element splits it into the two runs of `truncate=\"middle\"` when it upgrades",
+      },
+    ],
+  },
   // The web server template has no presence builder yet (BN-554), so the web column does not render it.
   presence: { frameworks: FIVE },
   'preview-card': {},

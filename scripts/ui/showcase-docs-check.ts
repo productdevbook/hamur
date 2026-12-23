@@ -1028,6 +1028,17 @@ async function sectionOrder(page: Page, ids: string[]) {
  */
 async function webProblems(page: Page, source: string, data: Data) {
   const notes: string[] = []
+  // The example loads its entries one after another once it is mounted.
+  await page
+    .waitForFunction(
+      (prefix) =>
+        [...document.querySelectorAll('.cp-preview .cp-mount *')].every(
+          (e) => !e.localName.startsWith(prefix) || customElements.get(e.localName),
+        ),
+      `${ELEMENT_PREFIX}-`,
+      { timeout: 10000 },
+    )
+    .catch(() => {})
   const seen = await page.evaluate((prefix) => {
     const tabs = [...document.querySelectorAll('.cp-preview .u-tabs [role=tab]')].map((e) => [
       e.getAttribute('data-framework'),
@@ -2240,6 +2251,10 @@ const OPENERS: Record<string, (tile: Locator) => Promise<void>> = {
   },
   'context-menu': (t) => t.getByText('Right click here').first().click({ button: 'right' }),
   tooltip: (t) => t.locator('.host button').first().hover(),
+  'truncated-text': async (t) => {
+    await t.page().locator('[data-cmp-tile]:has([data-truncated])').nth(4).waitFor()
+    await t.locator('.host [data-truncated]').first().hover()
+  },
   'preview-card': (t) => t.locator('.host a').first().hover(),
 }
 const openTile = (id: string, tile: Locator) =>
@@ -2321,6 +2336,14 @@ export async function runCompare(o: {
             undefined,
             { timeout: 30000 },
           )
+          // An island hydrates once its tile shows, and the last tiles start below the fold at 390.
+          for (const tile of await page.locator('[data-cmp-tile]').all()) {
+            await tile.scrollIntoViewIfNeeded()
+            await page.evaluate(
+              () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+            )
+          }
+          await page.evaluate(() => scrollTo(0, 0))
           const broken = await page.locator('[data-cmp-tile] [role=alert]').count()
           if (broken) notes.push(`${broken} tile(s) did not render`)
           if ((await themeOf(page)) !== theme) notes.push('theme not applied')

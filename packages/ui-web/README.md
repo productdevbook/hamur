@@ -13,7 +13,7 @@ Status: the renderer, its server entry and its checks (BN-552), and these compon
 wave 1 (BN-554): `separator`, `button`, `toggle`, `progress`, `meter`, `direction-provider`,
 `csp-provider`, `input`, `avatar`, `switch`, `checkbox`, `checkbox-group`, `radio`, `radio-group`,
 `field`, `fieldset`, `form`, `number-field`, `slider`, `collapsible` and `otp-field`; of wave 2
-(BN-555), the popups `popover`, `popconfirm`, `tooltip` (with `tooltip/provider`),
+(BN-555), the popups `popover`, `popconfirm`, `truncated-text`, `tooltip` (with `tooltip/provider`),
 `preview-card`, `dialog`, `alert-dialog`, `drawer` (with `drawer/provider`) and `toast`; and of wave 3 (BN-556): `toggle-group`, `toolbar`, `tabs`, `accordion` and
 `scroll-area`; and of wave 4 (BN-557), the lists `listbox`, `select`, `combobox` and
 `autocomplete`, and the menus `menu`, `context-menu`, `menubar`, `navigation-menu` and `spotlight`;
@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -774,6 +774,10 @@ what the input would.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+
+- **Truncated Text.** `<hamur-truncated-text>` around `<hamur-truncated-text-text>`, whose string is
+  its content or its `text` attribute, and the portal, positioner, popup and arrow of a Tooltip. An
+  empty popup shows the whole string.
 - **Bottom Navigation.** `<hamur-bottom-navigation>` (`role="navigation"`) with
   `<hamur-bottom-navigation-list>` and one `<hamur-bottom-navigation-item>` per destination, holding
   `<hamur-bottom-navigation-link>`, which wraps your `<a>`, and its `-icon`, `-label` and `-badge`.

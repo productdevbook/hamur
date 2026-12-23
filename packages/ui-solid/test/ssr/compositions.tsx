@@ -69,6 +69,7 @@ import { OTPField } from '../../src/otp-field'
 import { Pagination } from '../../src/pagination'
 import { PasswordInput } from '../../src/password-input'
 import { Popconfirm } from '../../src/popconfirm'
+import { TruncatedText } from '../../src/truncated-text'
 import { Popover } from '../../src/popover'
 import { PreviewCard } from '../../src/preview-card'
 import { Progress } from '../../src/progress'
@@ -1031,6 +1032,21 @@ export const compositions: Record<string, Composition> = {
           </Popconfirm.Positioner>
         </Popconfirm.Portal>
       </Popconfirm.Root>
+    ),
+  },
+  TruncatedText: {
+    covers: ['truncated-text'],
+    render: (props) => (
+      <TruncatedText.Root truncate="middle" defaultOpen={props.open}>
+        <TruncatedText.Text>packages/app/src/components/Navigation.tsx</TruncatedText.Text>
+        <TruncatedText.Portal>
+          <TruncatedText.Positioner sideOffset={8}>
+            <TruncatedText.Popup>
+              <TruncatedText.Arrow />
+            </TruncatedText.Popup>
+          </TruncatedText.Positioner>
+        </TruncatedText.Portal>
+      </TruncatedText.Root>
     ),
   },
   Spotlight: {

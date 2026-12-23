@@ -500,6 +500,9 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'TruncatedText',
+  'TruncatedTextTable',
+  'TruncatedTextPopover',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17055,6 +17058,55 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(list, 'data-overflow-x-start', null, 'at the start')
     await attributeIs(list, 'data-overflow-x-end', '', 'at the start')
     return 'Security current and in view on mount with links out of view before it; Home then Enter scrolls to Code and only the end side overflows'
+  },
+  async TruncatedText(page) {
+    const texts = page.locator('.host .truncated-text-line')
+    const popup = page.locator('.truncated-text-popup')
+    await countIs(texts, 4, 'the texts')
+    for (let index = 0; index < 3; index++) {
+      await attributeIs(texts.nth(index), 'data-truncated', '', `text ${index} on mount`)
+      await attributeIs(texts.nth(index), 'tabindex', '0', `text ${index} on mount`)
+    }
+    await attributeIs(texts.nth(3), 'data-truncated', null, 'a text that fits')
+    await attributeIs(texts.nth(3), 'tabindex', null, 'a text that fits')
+    const wide = page.locator('.host .truncated-text-toggle')
+    await wide.selectOption('box-wide')
+    await attributeIs(texts.nth(0), 'data-truncated', null, 'a box wide enough')
+    await wide.selectOption('box-narrow')
+    await attributeIs(texts.nth(0), 'data-truncated', '', 'a narrow box again')
+    await texts.nth(0).focus()
+    await page.keyboard.press('Tab')
+    await popup.filter({ hasText: 'keeps the basket' }).waitFor({ timeout: 3000 })
+    await popup.filter({ hasText: 'Quarterly revenue report' }).waitFor({ state: 'detached', timeout: 3000 })
+    await attributeIs(popup, 'aria-hidden', 'true', 'the open popup')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    return 'three texts are cut and are tab stops, the one that fits is neither; Tab to the second shows its whole string and Escape hides it'
+  },
+  async TruncatedTextTable(page) {
+    const links = page.locator('.host .truncated-text-link')
+    const keys = page.locator('.host .truncated-text-line')
+    const popup = page.locator('.truncated-text-popup')
+    await countIs(links, 3, 'the links')
+    await attributeIs(keys.nth(0), 'data-truncated', '', 'a long key')
+    if ((await links.locator('[tabindex="0"]').count()) !== 0)
+      throw new Error('a text inside a link took a tab stop')
+    await links.nth(0).focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await popup.filter({ hasText: 'Quarterly revenue report' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    return 'the long key is cut, no text inside a link is a tab stop, and focus on the first link shows the whole file name'
+  },
+  async TruncatedTextPopover(page) {
+    const details = page.locator('.host button').first()
+    await details.click()
+    const card = page.locator('.truncated-text-record-popup')
+    await card.filter({ hasText: 'Annual report of the cooperative' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await card.waitFor({ state: 'detached', timeout: 3000 })
+    return 'Details opens a popover with the whole name and Escape closes it'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')

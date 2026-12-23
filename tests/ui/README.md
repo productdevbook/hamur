@@ -66,6 +66,10 @@ and helpers to type, press a key and place the caret) and its cases in
 `image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
 layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
 each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
+`truncated-text` has its fixture in `src/truncated-text/fixtures.tsx` (a Text and a Popup in a box of a
+set width between two buttons, and a stand-in for layout and `ResizeObserver` in jsdom) and its cases in
+`src/truncated-text/TruncatedText.test.tsx`; the real layout, pointer and clipboard cases run in the
+browsers only.
 `bottom-navigation` has its fixture in `src/bottom-navigation/fixtures.tsx` (a named Root of three Items, each a
 Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger and no Link, an Extra Item, a
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and

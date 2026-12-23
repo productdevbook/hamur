@@ -98,6 +98,9 @@ other frameworks:
   Confirm are generic parts, and `onConfirm` is a plain Root prop whose return value the dom
   runtime awaits. The Trigger takes no `openOnHover`, `delay` or `closeDelay`: a stray one falls
   into the spread as an attribute and does nothing. No line in the renderer.
+- Truncated Text (not in upstream) is generated parts over `truncatedTextPrimitive`
+  (`truncated-text/parts`). `truncate="middle"` needs the Text's `text` prop, because a snippet's
+  string cannot be read; `TruncatedTextTextContent.svelte` renders the two runs.
 - Spotlight (BN-541, decision 88) is generated parts over `spotlightPrimitive` (`spotlight/parts`, the
   `spotlight` target of `gen-parts.ts`; types in `spotlight/types.ts`): Dialog's nine parts on the
   `dialog` family, so a Spotlight inside a Dialog nests. Its Popup renders its children inside

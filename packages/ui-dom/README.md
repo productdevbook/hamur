@@ -1169,6 +1169,35 @@ view in its own scroll box by its `scrollTop`, within its `scroll-padding`, and 
 the focus is inside. The warnings wait a second for headings that mount late.
 `test/primitive/table-of-contents.test.ts` covers it.
 
+## Overflow measurer
+
+`overflow-measurer` exports `observeOverflow(element, read)`, one measurer per document for every
+element whose content may be cut: one `ResizeObserver`, one `MutationObserver` for the text inside
+and the fonts' `loadingdone`. `read(reason)` reads the layout and returns what to write; all the
+reads of a report run before the first write, and the writes of a resize wait for the next frame,
+outside the observer's loop. `measure()` runs at once, `schedule()` in the next frame, `stop()`
+leaves, and the last one to leave disconnects the observers.
+
+## Truncated Text
+
+`truncated-text` exports `truncatedTextPrimitive` (Text, and Tooltip's Portal, Positioner, Popup and
+Arrow), `truncatedTextTags`, `truncatedTextDocs` and `truncatedTextTree`, and what a renderer needs
+beside the slots: `getTruncatedTextRuns` (the spans a Text renders with `truncate="middle"`, from its
+`text` prop: the whole string for assistive technology, the start and end that are seen and copied,
+and an invisible copy of the end that keeps its room; `writeTruncatedTextRuns` writes them to
+elements) and `getTruncatedTextPopupText` (what a Popup without children shows). The Text is
+measured through `observeOverflow`, and again before a `pointerenter` or a `focus` opens anything.
+While it is cut it has `data-truncated`, is a tab stop (`focusable`) and opens the tooltip;
+`createTooltipRuntime` is made on the first such event, so a Text that fits, or that nobody points
+at, has no tooltip, no floating element and no document listener. A Text that is a control, or sits
+in one, in a focusable cell or row, or in a Link Card, adds no tab stop; the focus of that control
+opens the tooltip instead (`focusElement` of the popup part). When a control holds several cut Texts,
+its focus opens the first in document order, whose text is every string joined by " · "; while focus
+stays, that text follows the strings, and the tooltip moves to the next cut Text once the first fits
+or leaves. A tab stop that has focus stays until the blur. The Popup is `aria-hidden` and nothing names it, because the Text already holds the whole
+string. Copying a middle cut gives the selected part of the original string.
+`test/primitive/truncated-text.test.ts` covers both modules.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

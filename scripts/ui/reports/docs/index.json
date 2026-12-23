@@ -2127,6 +2127,23 @@
       "issues": []
     },
     {
+      "id": "truncated-text",
+      "component": "TruncatedText",
+      "parts": 6,
+      "props": 47,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "virtualizer",
       "component": "Virtualizer",
       "parts": 1,

@@ -140,6 +140,17 @@ import { Toggle } from '../../src/toggle'
 import { ToggleGroup } from '../../src/toggle-group'
 import { Toolbar } from '../../src/toolbar'
 import { Tooltip, createTooltipHandle } from '../../src/tooltip'
+import { TruncatedText } from '../../src/truncated-text'
+
+const TRUNCATED_TEXT = `
+  <ng-container hamurTruncatedTextRoot truncate="middle">
+    <span hamurTruncatedTextText text="packages/app/src/components/Navigation.tsx"></span>
+    <ng-template hamurTruncatedTextPortal>
+      <div hamurTruncatedTextPositioner [sideOffset]="8">
+        <div hamurTruncatedTextPopup><div hamurTruncatedTextArrow></div></div>
+      </div>
+    </ng-template>
+  </ng-container>`
 
 function root(imports: readonly unknown[], template: string, members: object = {}): Type<unknown> {
   class Root {
@@ -2812,6 +2823,8 @@ export const compositions: Record<string, Type<unknown>> = {
     <p>after</p>`,
   ),
   tooltip: root([Tooltip], TOOLTIP),
+  'truncated-text': root([TruncatedText], TRUNCATED_TEXT),
+  'truncated-text (open)': root([TruncatedText], open(TRUNCATED_TEXT)),
   'tooltip (open)': root([Tooltip], open(TOOLTIP)),
   'tooltip (detached trigger, open)': detached([Tooltip], 'hamurTooltip', createTooltipHandle),
 }

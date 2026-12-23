@@ -180,6 +180,7 @@ const NEW_COMPONENTS = [
   'hotkeys',
   'presence',
   'popconfirm',
+  'truncated-text',
   'spotlight',
   'listbox',
   'marquee',

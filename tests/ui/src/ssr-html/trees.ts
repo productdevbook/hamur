@@ -116,6 +116,7 @@ import { loadingOverlayTree } from '../../../../packages/ui-dom/src/loading-over
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { tableOfContentsTree } from '../../../../packages/ui-dom/src/table-of-contents'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
+import { truncatedTextTree } from '../../../../packages/ui-dom/src/truncated-text'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { logTree } from '../../../../packages/ui-dom/src/log'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
@@ -239,6 +240,7 @@ export const trees: Record<string, PartTree> = {
   'link-card': linkCardTree,
   'phone-input': phoneInputTree,
   log: logTree,
+  'truncated-text': truncatedTextTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

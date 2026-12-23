@@ -321,6 +321,11 @@ attribute and CSS variable modules. The Trigger drops `openOnHover`, `delay` and
 `popupParts`' Trigger, so React does not write Popover's hover props to the element. Its tests are
 the neutral suite in `tests/ui/src/popconfirm/`.
 
+`truncated-text` is not upstream: `TruncatedText` (Root, Text, Portal, Positioner, Popup, Arrow), the
+popup renderer's parts over dom's `truncatedTextPrimitive` (`src/truncated-text/`). The Text passes
+its string child as `text` and the nearest `Tooltip.Provider`, and renders the two runs of
+`truncate="middle"`; a Popup without children shows the whole string.
+
 `spotlight` is not upstream either (`docs/design/log/spotlight.md`, decision 88, BN-541):
 `Spotlight`, eighteen parts in `src/spotlight/`. Root, Trigger, Portal, Backdrop, Viewport, Title,
 Description and Close are dom's `spotlightPrimitive` through `popupParts`; Popup is its Popup with

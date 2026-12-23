@@ -1091,6 +1091,14 @@ export const components: Record<string, string[]> = {
     'TreegridSortIndicator',
     'TreegridSortTrigger',
   ],
+  'truncated-text': [
+    'TruncatedTextArrow',
+    'TruncatedTextPopup',
+    'TruncatedTextPortal',
+    'TruncatedTextPositioner',
+    'TruncatedTextRoot',
+    'TruncatedTextText',
+  ],
   virtualizer: ['Virtualizer'],
   'visually-hidden': ['VisuallyHidden'],
   'week-calendar': [
