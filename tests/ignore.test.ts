@@ -16,7 +16,6 @@ const FILES = {
   "app/pages/index.ts": "export default () => 'home';\n",
   "app/pages/about.ts": "export default () => 'about';\n",
   "app/pages/about.draft.ts": "export default () => 'draft';\n",
-  "app/pages/about.draft.load.ts": "export const load = () => ({});\n",
   "app/layouts/default.ts": "export default () => '';\n",
   "app/layouts/default.draft.ts": "export default () => '';\n",
 }
@@ -27,7 +26,7 @@ async function context(config: string, files: Record<string, string> = FILES) {
   return { app, hamur: await createContext({ rootDir: app.root }) }
 }
 
-test('ignore: ["**/*.draft.*"] drops a draft page and its load file from the routes, and the draft layout', async () => {
+test('ignore: ["**/*.draft.*"] drops a draft page from the routes, and the draft layout', async () => {
   const { hamur } = await context(
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ignore: ["**/*.draft.*"] }));`,
   )

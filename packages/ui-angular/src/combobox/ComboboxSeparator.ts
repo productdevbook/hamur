@@ -14,9 +14,9 @@ export interface ComboboxSeparatorState {
  */
 @Directive({
   selector:
-    '[hamurComboboxSeparator], [hamurAutocompleteSeparator], [hamurMentionInputSeparator], [hamurSpotlightSeparator], [hamurPhoneInputSeparator]',
+    '[hamurComboboxSeparator], [hamurAutocompleteSeparator], [hamurMentionInputSeparator], [hamurTokenFieldSeparator], [hamurSpotlightSeparator], [hamurPhoneInputSeparator]',
   exportAs:
-    'hamurComboboxSeparator, hamurAutocompleteSeparator, hamurMentionInputSeparator, hamurSpotlightSeparator, hamurPhoneInputSeparator',
+    'hamurComboboxSeparator, hamurAutocompleteSeparator, hamurMentionInputSeparator, hamurTokenFieldSeparator, hamurSpotlightSeparator, hamurPhoneInputSeparator',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role') ?? 'presentation'",

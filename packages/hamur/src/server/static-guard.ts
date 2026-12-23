@@ -1,3 +1,4 @@
+import { currentOf, type RequestInput } from "../shared/request-input.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { HAMUR_W2088 } from "../shared/diagnostics/texts/server.ts"
@@ -69,8 +70,11 @@ function headerRead(member: PropertyKey, args: unknown[]): string | undefined {
 const unwatched = new WeakMap<Request, Headers>()
 
 /** The request's headers without the guard: for Hamur's own reads that report themselves through `assertStaticRead`. */
-export function requestHeaders(request: Request): Headers {
-  return unwatched.get(request) ?? request.headers
+export function requestHeaders(request: Request): Headers
+export function requestHeaders(request: RequestInput): RequestInput["headers"]
+export function requestHeaders(request: RequestInput): RequestInput["headers"] {
+  const current = currentOf(request)
+  return (current && unwatched.get(current)) ?? request.headers
 }
 
 /** Shadows `request.headers` and `request.clone` until the returned release runs: a read through them, `new Request(request)` and `fetch(request)` included, calls `read`. */
@@ -108,7 +112,7 @@ export function watchRequest(request: Request, read: (what: string, stack: strin
 
 const fromApp = (file: string) => (file.includes("/app/") ? file.slice(file.lastIndexOf("/app/") + 1) : file)
 
-/** The values of the message of a read of the request while an `ensureStatic` page loads; `files` are the load files of its chain, `what` is `the cookie "x"`. */
+/** The values of the message of a read of the request while the reads of an `ensureStatic` page run; `files` are the page and its layouts, `what` is `the cookie "x"`. */
 export function staticReadValues(
   files: readonly string[],
   what: string,
@@ -118,12 +122,12 @@ export function staticReadValues(
   const named =
     (frame && files.find((file) => frame.file.endsWith(pathOf(file)))) ??
     files.at(-1) ??
-    (frame ? fromApp(frame.file) : "a page load")
+    (frame ? fromApp(frame.file) : "a read")
   const at = frame ? ` (at ${frame.name ? `${frame.name} ` : ""}${fromApp(frame.file)}:${frame.line})` : ""
   return { file: named, what, at }
 }
 
-/** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's loads. */
+/** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's reads. */
 export function assertStaticRead(event: HamurEvent, what: string): void {
   eventInternals(event).staticGuard?.(what, new Error().stack)
 }

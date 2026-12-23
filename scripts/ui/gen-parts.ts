@@ -332,6 +332,7 @@ const COMPONENTS = [
   'switch',
   'popover',
   'popconfirm',
+  'truncated-text',
   'separator',
   'button',
   'presence',
@@ -427,8 +428,10 @@ const COMPONENTS = [
   'color-picker-input',
   'file-upload',
   'mention-input',
+  'token-field',
   'date-field',
   'time-field',
+  'duration-field',
   'date-time-field',
   'month-field',
   'year-field',
@@ -480,14 +483,37 @@ const COMPONENTS = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
+  'drill-down-menu',
+  'drill-down-menu-level',
   'log',
   'link-card',
   'loading-overlay',
   'inline-completion',
   'inline-completion-input',
+  'reasoning-disclosure',
+  'rolling-number',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ] as const
 
 /**
@@ -507,6 +533,7 @@ const WEB_COMPONENTS: readonly string[] = [
   // BN-555, the popups on the `popup` capability.
   'popover',
   'popconfirm',
+  'truncated-text',
   'tooltip',
   'tooltip-provider',
   'preview-card',
@@ -601,6 +628,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'tag-group',
   'tags-input',
   'mention-input',
+  'token-field',
   'signature-pad',
   'file-upload',
   'image-cropper',
@@ -608,6 +636,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   // BN-706, the date components: the calendars lane.
@@ -657,14 +686,37 @@ const WEB_COMPONENTS: readonly string[] = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'section-nav',
+  'section-nav-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
+  'announcement-banner',
+  'announcement-banner-item',
+  'drill-down-menu',
+  'drill-down-menu-level',
   'log',
   'link-card',
   'loading-overlay',
   'inline-completion',
   'inline-completion-input',
+  'reasoning-disclosure',
+  'rolling-number',
+  'message-thread',
+  'message-thread-message',
+  'message-thread-branches',
+  'payment-card',
+  'payment-card-number',
+  'payment-card-expiry',
+  'payment-card-cvc',
+  'camera-capture',
+  'stories',
+  'swipe-actions',
+  'animated-image',
+  'list-detail',
+  'zoomable-view',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -693,12 +745,14 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'color-picker': ['hiddenInput'],
   'tags-input': ['hiddenInput', 'nameInput'],
   'mention-input': ['hiddenInput'],
+  'token-field': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
   'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
   'date-field': ['hiddenInput'],
   'date-time-field': ['hiddenInput'],
   'time-field': ['hiddenInput'],
+  'duration-field': ['hiddenInput'],
   'month-field': ['hiddenInput'],
   'year-field': ['hiddenInput'],
   calendar: CALENDAR_HIDDEN,
@@ -720,6 +774,8 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'rolling-number': ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
+  'animated-image': ['picture', 'source'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -758,10 +814,31 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
+  'announcement-banner-item': {
+    root: 'hamur-announcement-banner-item',
+    parts: 'hamur-announcement-banner',
+  },
+  'table-of-contents-item': {
+    root: 'hamur-table-of-contents-item',
+    parts: 'hamur-table-of-contents',
+  },
   'bottom-navigation-item': {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
   },
+  'message-thread-message': {
+    root: 'hamur-message-thread-message',
+    parts: 'hamur-message-thread',
+  },
+  'message-thread-branches': {
+    root: 'hamur-message-thread-branches',
+    parts: 'hamur-message-thread-branch',
+  },
+  'drill-down-menu-level': {
+    root: 'hamur-drill-down-menu-level',
+    parts: 'hamur-drill-down-menu',
+  },
+  'section-nav-item': { root: 'hamur-section-nav-item', parts: 'hamur-section-nav' },
 }
 
 const PENDING: Record<string, readonly string[]> = {
@@ -786,10 +863,14 @@ const withPhoneInput = <T extends object>(
   alsoSelectedBy: [...(entry.alsoSelectedBy ?? []), `hamurPhoneInput${part}`],
   exportAs: `${entry.exportAs ?? `hamurCombobox${own}`}, hamurPhoneInput${part}`,
 })
-/** A Combobox part that a Mention Input takes too, beside the Autocomplete: it also answers to `hamurMentionInput<Part>`. */
+/** A Combobox part that a Mention Input and a Token Field take too, beside the Autocomplete: it also answers to their selectors. */
 const sharedWithMentionInput = <T extends object = object>(part: string, rest?: T) => ({
-  alsoSelectedBy: [`hamurAutocomplete${part}`, `hamurMentionInput${part}`],
-  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}`,
+  alsoSelectedBy: [
+    `hamurAutocomplete${part}`,
+    `hamurMentionInput${part}`,
+    `hamurTokenField${part}`,
+  ],
+  exportAs: `hamurCombobox${part}, hamurAutocomplete${part}, hamurMentionInput${part}, hamurTokenField${part}`,
   ...(rest as T),
 })
 const comboboxHook = (name: string, from = '../comboboxParts') => ({ from, name })
@@ -955,7 +1036,67 @@ const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
 const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', name })
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
+  'payment-card': {
+    content: {
+      brand: { from: '../PaymentCardBrandContent.svelte', name: 'PaymentCardBrandContent' },
+    },
+  },
+  'payment-card-number': {
+    component: 'PaymentCard',
+    root: 'Number',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-expiry': {
+    component: 'PaymentCard',
+    root: 'Expiry',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'payment-card-cvc': {
+    component: 'PaymentCard',
+    root: 'Cvc',
+    typedRef: true,
+    before: {
+      from: '../paymentCardParts.svelte',
+      name: 'usePaymentCardInputRoot',
+      authored: true,
+    },
+    hooks: { root: { from: '../paymentCardParts.svelte', name: 'usePaymentCardInput' } },
+  },
+  'animated-image': {
+    typedRef: true,
+    hidden: ['picture', 'source', 'image'],
+    hooks: {
+      playControl: { from: '../animatedImageParts.svelte', name: 'useAnimatedImagePlayControl' },
+      source: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageSource' },
+      image: { from: '../animatedImageParts.svelte', name: 'useAnimatedImageImage' },
+    },
+    exports: ["export { default as Image } from '../AnimatedImageImage.svelte'"],
+  },
   'visually-hidden': {},
+  'zoomable-view': {
+    typedRef: true,
+    skip: ['instructions', 'status'],
+    hooks: { viewport: { from: '../zoomableViewParts.svelte', name: 'useZoomableViewViewport' } },
+    content: {
+      root: { from: '../ZoomableViewRootContent.svelte', name: 'ZoomableViewRootContent' },
+      value: { from: '../ZoomableViewValueText.svelte', name: 'ZoomableViewValueText' },
+    },
+    exports: [
+      "export type { ZoomableViewRootProps, ZoomableViewRootState, ZoomableViewRootActions, ZoomableViewViewportProps, ZoomableViewViewportState, ZoomableViewContentProps, ZoomableViewContentState, ZoomableViewZoomInProps, ZoomableViewZoomInState, ZoomableViewZoomOutProps, ZoomableViewZoomOutState, ZoomableViewResetProps, ZoomableViewResetState, ZoomableViewPanProps, ZoomableViewPanState, ZoomableViewValueProps, ZoomableViewValueState, ZoomableViewDirection, ZoomableViewLabels, ZoomableViewOffset, ZoomableViewWheelZoom, ZoomableViewZoomChangeEventReason, ZoomableViewZoomChangeEventDetails, ZoomableViewPanChangeEventReason, ZoomableViewPanChangeEventDetails } from '../types'",
+    ],
+  },
   sticky: {
     typedRef: true,
     preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
@@ -966,6 +1107,19 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'swipe-actions': {
+    supplied: ['key'],
+    hooks: {
+      actions: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      action: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+      trigger: { from: '../swipeActionsParts.svelte', name: 'useSwipeActionsKeyed' },
+    },
+    exports: [
+      "export type { SwipeActionsRootProps, SwipeActionsRootState, SwipeActionsRootActions, SwipeActionsRootChangeEventReason, SwipeActionsRootChangeEventDetails } from '../types'",
+      "export type { SwipeActionsContentProps, SwipeActionsContentState, SwipeActionsActionsProps, SwipeActionsActionsState, SwipeActionsActionProps, SwipeActionsActionState, SwipeActionsTriggerProps, SwipeActionsTriggerState } from '../types'",
+    ],
+  },
+  'list-detail': { typedRef: true },
   'loading-overlay': {
     typedRef: true,
     skip: ['status'],
@@ -977,9 +1131,50 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
     ],
   },
+  'rolling-number': {
+    typedRef: true,
+    skip: ['value', 'display', 'number', 'text', 'digit', 'glyph', 'status'],
+    content: {
+      root: { from: '../RollingNumberRootContent.svelte', name: 'RollingNumberRootContent' },
+    },
+    exports: [
+      "export type { RollingNumberProps, RollingNumberState, RollingNumberDirection, RollingNumberTrend } from '../types'",
+    ],
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
+  },
+  'camera-capture': {
+    typedRef: [
+      'video',
+      'preview',
+      'startTrigger',
+      'captureTrigger',
+      'retakeTrigger',
+      'confirmTrigger',
+      'stopTrigger',
+      'deviceSelect',
+    ],
+    hidden: ['status'],
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+    hooks: {
+      video: { from: '../../clipboard/labelled', name: 'useLabelled' },
+      startTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      captureTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      retakeTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      confirmTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      stopTrigger: { from: '../cameraCaptureParts.svelte', name: 'useCameraCaptureTrigger' },
+      deviceSelect: { from: '../../clipboard/labelled', name: 'useLabelled' },
+    },
+    content: {
+      root: { from: '../CameraCaptureRootContent.svelte', name: 'CameraCaptureRootContent' },
+      deviceSelect: {
+        from: '../CameraCaptureDeviceOptions.svelte',
+        name: 'CameraCaptureDeviceOptions',
+      },
+      errorMessage: { from: '../CameraCaptureErrorText.svelte', name: 'CameraCaptureErrorText' },
+    },
   },
   clipboard: {
     typedRef: ['trigger', 'input', 'label'],
@@ -1196,6 +1391,20 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     },
     after: { from: '../InlineCompletionKeyHint.svelte', name: 'InlineCompletionKeyHint' },
   },
+  'announcement-banner': {
+    content: {
+      root: {
+        from: '../AnnouncementBannerRootContent.svelte',
+        name: 'AnnouncementBannerRootContent',
+      },
+    },
+  },
+  'announcement-banner-item': {
+    component: 'AnnouncementBanner',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../announcementBannerParts.svelte', name: 'useAnnouncementBannerItem' },
+  },
   log: {
     typedRef: ['jumpToEnd'],
     skip: ['viewport'],
@@ -1210,11 +1419,87 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
     ],
   },
+  'message-thread': {
+    typedRef: ['jumpToEnd'],
+    skip: ['viewport'],
+    supplied: ['key'],
+    hooks: {
+      dateSeparator: {
+        from: '../messageThreadParts.svelte',
+        name: 'useMessageThreadDateSeparator',
+      },
+    },
+    content: {
+      dateSeparator: {
+        from: '../MessageThreadDateText.svelte',
+        name: 'MessageThreadDateText',
+        props: ['date', 'format'],
+      },
+      unreadMarker: {
+        from: '../MessageThreadUnreadText.svelte',
+        name: 'MessageThreadUnreadText',
+      },
+      jumpToEnd: { from: '../MessageThreadJumpText.svelte', name: 'MessageThreadJumpText' },
+    },
+    exports: [
+      "export { default as Viewport } from '../MessageThreadViewport.svelte'",
+      "export type { MessageThreadRootProps, MessageThreadRootState, MessageThreadRootActions, MessageThreadRootFollowingChangeEventReason, MessageThreadRootFollowingChangeEventDetails } from '../types'",
+      "export type { MessageThreadViewportProps, MessageThreadViewportState, MessageThreadContentProps, MessageThreadContentState, MessageThreadDateSeparatorProps, MessageThreadDateSeparatorState } from '../types'",
+      "export type { MessageThreadUnreadMarkerProps, MessageThreadUnreadMarkerState, MessageThreadJumpToEndProps, MessageThreadJumpToEndState, MessageThreadStatusProps, MessageThreadStatusState } from '../types'",
+    ],
+  },
+  'message-thread-message': {
+    component: 'MessageThread',
+    root: 'Message',
+    names: { root: 'Message' },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadMessage' },
+    content: {
+      time: {
+        from: '../MessageThreadTimeText.svelte',
+        name: 'MessageThreadTimeText',
+        props: ['date', 'format'],
+      },
+    },
+  },
+  'message-thread-branches': {
+    component: 'MessageThread',
+    root: 'Branches',
+    names: {
+      root: 'Branches',
+      previous: 'BranchPrevious',
+      next: 'BranchNext',
+      count: 'BranchCount',
+    },
+    before: { from: '../messageThreadParts.svelte', name: 'useMessageThreadBranches' },
+    content: {
+      count: { from: '../MessageThreadCountText.svelte', name: 'MessageThreadCountText' },
+    },
+  },
+  'table-of-contents': {
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+  },
+  'table-of-contents-item': {
+    component: 'TableOfContents',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../tableOfContentsParts.svelte', name: 'useTableOfContentsItem' },
+  },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
     root: 'Item',
     names: { root: 'Item' },
   },
+  'drill-down-menu-level': {
+    component: 'DrillDownMenu',
+    root: 'Level',
+    names: { root: 'Level' },
+    before: { from: '../drillDownMenuParts.svelte', name: 'useDrillDownMenuLevel' },
+  },
+  'section-nav': {
+    skip: ['indicator'],
+    exports: ["export { default as Indicator } from '../SectionNavIndicator.svelte'"],
+  },
+  'section-nav-item': { component: 'SectionNav', root: 'Item', names: { root: 'Item' } },
   'progress-group-item': {
     component: 'ProgressGroup',
     root: 'Item',
@@ -1238,6 +1523,19 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'checkbox-group': {
     hooks: { root: { from: '../checkboxGroupParts.svelte', name: 'useCheckboxGroup' } },
+  },
+  'reasoning-disclosure': {
+    typedRef: true,
+    hooks: {
+      panel: { from: '../reasoningDisclosureParts.svelte', name: 'useReasoningDisclosurePanel' },
+    },
+    content: {
+      time: { from: '../ReasoningDisclosureTimeText.svelte', name: 'ReasoningDisclosureTimeText' },
+    },
+    exports: [
+      "export type { ReasoningDisclosureRootProps, ReasoningDisclosureRootState, ReasoningDisclosureRootOpenChangeEventReason, ReasoningDisclosureRootOpenChangeEventDetails, ReasoningDisclosureRootDurationChangeEventDetails } from '../types'",
+      "export type { ReasoningDisclosureTriggerProps, ReasoningDisclosureTriggerState, ReasoningDisclosureTimeProps, ReasoningDisclosureTimeState, ReasoningDisclosurePanelProps, ReasoningDisclosurePanelState, ReasoningDisclosureViewportProps, ReasoningDisclosureViewportState, ReasoningDisclosureStatusProps, ReasoningDisclosureStatusState } from '../types'",
+    ],
   },
   collapsible: {
     hooks: { panel: { from: '../collapsibleParts.svelte', name: 'useCollapsiblePanel' } },
@@ -1503,6 +1801,53 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { MentionInputGroupProps, MentionInputGroupState, MentionInputGroupLabelProps, MentionInputGroupLabelState, MentionInputRowProps, MentionInputRowState } from '../types'",
       "export type { MentionInputSeparatorProps, MentionInputSeparatorState } from '../types'",
       "export type { ComboboxCollectionProps as MentionInputCollectionProps } from '../../combobox/types'",
+    ],
+  },
+  'token-field': {
+    // The parts are the Combobox's family on the Token Field's own editing host: the Input, the
+    // Positioner (aligned to the start) and the Separator are hand-written.
+    skip: [
+      'input',
+      'positioner',
+      'separator',
+      'status',
+      'tokenStatus',
+      'trigger',
+      'inputGroup',
+      'clear',
+      'label',
+      'icon',
+      'backdrop',
+      'value',
+      'hiddenInput',
+    ],
+    rootProps: ['id', 'name'],
+    rootOptions: {
+      from: '../tokenFieldParts.svelte',
+      name: 'useTokenFieldRootOptions',
+      keys: ['id', 'name'],
+    },
+    after: { from: '../TokenFieldAfter.svelte', name: 'TokenFieldAfter' },
+    hooks: {
+      root: { from: '../tokenFieldParts.svelte', name: 'useTokenFieldRoot' },
+      item: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxItem' },
+      group: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroup' },
+      groupLabel: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxGroupLabel' },
+      row: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxRow' },
+      empty: { from: '../../combobox/comboboxParts.svelte', name: 'useComboboxEmpty' },
+    },
+    exports: [
+      "export { default as Input } from '../TokenFieldInput.svelte'",
+      "export { default as Positioner } from '../TokenFieldPositioner.svelte'",
+      "export { default as Separator } from '../TokenFieldSeparator.svelte'",
+      "export { default as Collection } from '../../combobox/ComboboxCollectionView.svelte'",
+      "export type { TokenFieldRootProps, TokenFieldRootState, TokenFieldRootActions, TokenFieldRootChangeEventReason, TokenFieldRootChangeEventDetails, TokenFieldRootOpenChangeEventDetails } from '../types'",
+      "export type { TokenFieldRootInsertEventDetails, TokenFieldRootSubmitEventDetails, TokenFieldRootHighlightEventDetails, TokenFieldInputProps, TokenFieldInputState, TokenFieldPortalProps, TokenFieldPortalState } from '../types'",
+      "export type { TokenFieldPositionerProps, TokenFieldPositionerState, TokenFieldPopupProps, TokenFieldPopupState, TokenFieldArrowProps, TokenFieldArrowState } from '../types'",
+      "export type { TokenFieldListProps, TokenFieldListState, TokenFieldItemProps, TokenFieldItemState, TokenFieldEmptyProps, TokenFieldEmptyState } from '../types'",
+      "export type { TokenFieldGroupProps, TokenFieldGroupState, TokenFieldGroupLabelProps, TokenFieldGroupLabelState, TokenFieldRowProps, TokenFieldRowState } from '../types'",
+      "export type { TokenFieldSeparatorProps, TokenFieldSeparatorState } from '../types'",
+      "export type { ComboboxCollectionProps as TokenFieldCollectionProps } from '../../combobox/types'",
     ],
   },
   'phone-input': {
@@ -2025,6 +2370,12 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { AngleSliderMarkerProps, AngleSliderMarkerState, AngleSliderThumbProps, AngleSliderThumbState, AngleSliderValueProps, AngleSliderValueState } from '../types'",
     ],
   },
+  stories: {
+    exports: [
+      "export type { StoriesRootProps, StoriesRootState, StoriesRootChangeEventReason, StoriesRootChangeEventDetails, StoriesRootPlayingChangeEventReason, StoriesRootPlayingChangeEventDetails, StoriesRootMutedChangeEventReason, StoriesRootMutedChangeEventDetails, StoriesRootItemSeenEventDetails, StoriesRootCompleteEventReason, StoriesRootCompleteEventDetails, StoriesRootStartReachedEventReason, StoriesRootStartReachedEventDetails, StoriesRootActions, StoriesRootLabels } from '../types'",
+      "export type { StoriesProgressProps, StoriesProgressState, StoriesProgressSegmentProps, StoriesProgressSegmentState, StoriesAutoplayControlProps, StoriesAutoplayControlState, StoriesMuteButtonProps, StoriesMuteButtonState, StoriesViewportProps, StoriesViewportState, StoriesItemProps, StoriesItemState, StoriesPreviousProps, StoriesPreviousState, StoriesNextProps, StoriesNextState } from '../types'",
+    ],
+  },
   'image-compare': {
     sync: true,
     hidden: ['input'],
@@ -2112,6 +2463,17 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: ["export { default as Provider } from '../provider/TooltipProviderRoot.svelte'"],
   },
   'tooltip-provider': { component: 'TooltipProvider' },
+  'truncated-text': {
+    hooks: { text: { from: '../truncatedTextParts.svelte', name: 'useTruncatedTextText' } },
+    content: {
+      text: {
+        from: '../TruncatedTextTextContent.svelte',
+        name: 'TruncatedTextTextContent',
+        props: ['text'],
+      },
+      popup: { from: '../TruncatedTextPopupContent.svelte', name: 'TruncatedTextPopupContent' },
+    },
+  },
   drawer: {
     hooks: { swipeArea: { from: '../drawerParts.svelte', name: 'useDrawerSwipeArea' } },
     exports: [
@@ -2391,6 +2753,24 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: [
       "export { Input, Segment, Clear } from '../../date-field/parts/index.parts'",
       "export type { TimeFieldRootProps, TimeFieldRootState, TimeFieldRootChangeEventReason, TimeFieldRootChangeEventDetails } from '../types'",
+    ],
+  },
+  'duration-field': {
+    typedRoot: true,
+    anyOptions: true,
+    skip: ['valueText', 'hiddenInput', 'input', 'segment', 'clear'],
+    before: {
+      from: '../../date-field/segmentFieldParts.svelte',
+      name: 'useDurationFieldRootOptions',
+      rest: true,
+    },
+    after: { from: '../../date-field/SegmentFieldAfter.svelte', name: 'SegmentFieldAfter' },
+    hooks: {
+      root: { from: '../../date-field/segmentFieldParts.svelte', name: 'useSegmentFieldRoot' },
+    },
+    exports: [
+      "export { Input, Segment, Clear } from '../../date-field/parts/index.parts'",
+      "export type { DurationFieldRootProps, DurationFieldRootState, DurationFieldRootChangeEventReason, DurationFieldRootChangeEventDetails } from '../types'",
     ],
   },
   'date-time-field': {
@@ -3323,6 +3703,7 @@ const virtualizerNumber = (name: string) => ({
   type: 'number',
 })
 const mentionInputHook = (name: string) => ({ from: '../mentionInputParts', name })
+const tokenFieldHook = (name: string) => ({ from: '../tokenFieldParts', name })
 const phoneInputHook = (name: string) => ({ from: '../phoneInputParts', name })
 const defaultTrueBoolean = {
   from: '../../internals/defaultInputs',
@@ -3433,8 +3814,8 @@ function segmentFieldRoot(
     ...(!declares && { extends: segmentHook('SegmentFieldRootBase', '../../date-field/parts') }),
     providers: [{ ...segmentHook('provideSegmentFieldRoot', from), spread: 'PRIMITIVE' }],
     types: {
-      value: `${coreType(kind.value)} | null`,
-      defaultValue: `${coreType(kind.value)} | null`,
+      value: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
+      defaultValue: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
       min: kind.limit,
       max: kind.limit,
       ...(declares && { today: coreType('DateString') }),
@@ -4095,6 +4476,39 @@ const ANGULAR_NAMES: Record<
     }
   >
 > = {
+  'payment-card': {
+    brand: { hooks: { from: '../paymentCardParts', name: 'injectPaymentCardBrand' } },
+  },
+  'payment-card-number': {
+    root: {
+      class: 'PaymentCardNumber',
+      selector: 'input[hamurPaymentCardNumber]',
+      exportAs: 'hamurPaymentCardNumber',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardNumber' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-expiry': {
+    root: {
+      class: 'PaymentCardExpiry',
+      selector: 'input[hamurPaymentCardExpiry]',
+      exportAs: 'hamurPaymentCardExpiry',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardExpiry' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
+  'payment-card-cvc': {
+    root: {
+      class: 'PaymentCardCvc',
+      selector: 'input[hamurPaymentCardCvc]',
+      exportAs: 'hamurPaymentCardCvc',
+      hooks: { from: '../paymentCardParts', name: 'injectPaymentCardCvc' },
+      host: { '[attr.value]': "part.attr('value')" },
+      payloads: { onValueComplete: 'value' },
+    },
+  },
   tooltip: {
     trigger: {
       hooks: { from: '../tooltipParts', name: 'injectTooltipTrigger' },
@@ -4114,6 +4528,21 @@ const ANGULAR_NAMES: Record<
           initial: 'undefined',
         },
       },
+    },
+  },
+  'truncated-text': {
+    root: {
+      types: {
+        onTruncatedChange: "import('../types').TruncatedTextTruncatedChangeEvent",
+      },
+    },
+    text: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextText' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
+    },
+    popup: {
+      hooks: { from: '../truncatedTextParts', name: 'injectTruncatedTextPopup' },
+      afterContent: { from: '../truncatedTextParts', name: 'readTruncatedTextContent' },
     },
   },
   'tooltip-provider': {
@@ -4516,6 +4945,39 @@ const ANGULAR_NAMES: Record<
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
   },
+  'animated-image': {
+    root: {
+      transforms: {
+        playing: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../animatedImageParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    playControl: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImagePlayControl' },
+    },
+    source: {
+      inputs: { stillSrc: { type: 'string | undefined', initial: 'undefined' } },
+    },
+    image: {
+      hooks: { from: '../animatedImageParts', name: 'injectAnimatedImageImage' },
+      inputs: {
+        srcSet: { type: 'string | undefined', initial: 'undefined', alias: 'srcset' },
+        sizes: { type: 'string | undefined', initial: 'undefined' },
+      },
+    },
+  },
   'loading-overlay': {
     root: {
       hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
@@ -4589,6 +5051,38 @@ const ANGULAR_NAMES: Record<
     },
     polite: { skip: true },
     assertive: { skip: true },
+  },
+  'camera-capture': {
+    root: {
+      types: { onDetect: "{ value: Parameters<NonNullable<Options['onDetect']>>[0] }" },
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureRoot' },
+      afterContent: { from: '../cameraCaptureParts', name: 'appendCameraCaptureStatus' },
+      transforms: {
+        mirror: {
+          from: '../cameraCaptureParts',
+          name: 'toMirror',
+          input: 'unknown',
+          type: "import('@hamur/ui-core').CameraCaptureMirror",
+        },
+      },
+    },
+    video: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureVideo' } },
+    startTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    captureTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    retakeTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    confirmTrigger: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' },
+    },
+    stopTrigger: { hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureTrigger' } },
+    deviceSelect: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureDeviceSelect' },
+    },
+    errorMessage: {
+      hooks: { from: '../cameraCaptureParts', name: 'injectCameraCaptureErrorMessage' },
+    },
+    status: { skip: true },
   },
   clipboard: {
     root: {
@@ -5086,6 +5580,94 @@ const ANGULAR_NAMES: Record<
       exportAs: 'hamurSidebarSubmenu',
     },
   },
+  'announcement-banner': {
+    root: {
+      class: 'AnnouncementBannerRoot',
+      selector: 'hamurAnnouncementBannerRoot',
+      exportAs: 'hamurAnnouncementBannerRoot',
+      types: { storageKey: 'string | null' },
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerRoot' },
+      afterContent: { from: '../announcementBannerParts', name: 'appendAnnouncementBannerScript' },
+    },
+  },
+  'announcement-banner-item': {
+    root: {
+      class: 'AnnouncementBannerItem',
+      selector: 'hamurAnnouncementBannerItem',
+      exportAs: 'hamurAnnouncementBannerItem',
+      hooks: { from: '../announcementBannerParts', name: 'injectAnnouncementBannerItem' },
+    },
+    close: {
+      class: 'AnnouncementBannerClose',
+      selector: 'hamurAnnouncementBannerClose',
+      exportAs: 'hamurAnnouncementBannerClose',
+    },
+  },
+  'table-of-contents': {
+    root: {
+      class: 'TableOfContentsRoot',
+      selector: 'hamurTableOfContentsRoot',
+      exportAs: 'hamurTableOfContentsRoot',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsRoot' },
+    },
+  },
+  'table-of-contents-item': {
+    root: {
+      class: 'TableOfContentsItem',
+      selector: 'hamurTableOfContentsItem',
+      exportAs: 'hamurTableOfContentsItem',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsItem' },
+    },
+    link: {
+      class: 'TableOfContentsLink',
+      selector: 'hamurTableOfContentsLink',
+      exportAs: 'hamurTableOfContentsLink',
+    },
+  },
+  'drill-down-menu': {
+    root: {
+      payloads: { onPathChangeComplete: 'path' },
+      types: { onPathChangeComplete: 'string[]' },
+    },
+  },
+  'drill-down-menu-level': {
+    root: {
+      class: 'DrillDownMenuLevel',
+      selector: 'hamurDrillDownMenuLevel',
+      exportAs: 'hamurDrillDownMenuLevel',
+      hooks: { from: '../drillDownMenuParts', name: 'injectDrillDownMenuLevel' },
+    },
+    back: {
+      class: 'DrillDownMenuBack',
+      selector: 'hamurDrillDownMenuBack',
+      exportAs: 'hamurDrillDownMenuBack',
+    },
+    title: {
+      class: 'DrillDownMenuTitle',
+      selector: 'hamurDrillDownMenuTitle',
+      exportAs: 'hamurDrillDownMenuTitle',
+    },
+    list: {
+      class: 'DrillDownMenuList',
+      selector: 'hamurDrillDownMenuList',
+      exportAs: 'hamurDrillDownMenuList',
+    },
+    item: {
+      class: 'DrillDownMenuItem',
+      selector: 'hamurDrillDownMenuItem',
+      exportAs: 'hamurDrillDownMenuItem',
+    },
+    link: {
+      class: 'DrillDownMenuLink',
+      selector: 'hamurDrillDownMenuLink',
+      exportAs: 'hamurDrillDownMenuLink',
+    },
+    trigger: {
+      class: 'DrillDownMenuTrigger',
+      selector: 'hamurDrillDownMenuTrigger',
+      exportAs: 'hamurDrillDownMenuTrigger',
+    },
+  },
   'bottom-navigation-item': {
     root: {
       class: 'BottomNavigationItem',
@@ -5111,6 +5693,23 @@ const ANGULAR_NAMES: Record<
       class: 'BottomNavigationBadge',
       selector: 'hamurBottomNavigationBadge',
       exportAs: 'hamurBottomNavigationBadge',
+    },
+  },
+  'section-nav': {
+    indicator: {
+      hooks: { from: '../sectionNavParts', name: 'injectSectionNavIndicator' },
+    },
+  },
+  'section-nav-item': {
+    root: {
+      class: 'SectionNavItem',
+      selector: 'hamurSectionNavItem',
+      exportAs: 'hamurSectionNavItem',
+    },
+    link: {
+      class: 'SectionNavLink',
+      selector: 'hamurSectionNavLink',
+      exportAs: 'hamurSectionNavLink',
     },
   },
   'progress-group-item': {
@@ -7453,6 +8052,82 @@ const ANGULAR_NAMES: Record<
     },
     input: { skip: true },
   },
+  stories: {
+    root: {
+      hooks: { from: '../storiesParts', name: 'injectStoriesRoot' },
+      transforms: {
+        count: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        value: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        defaultValue: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        playing: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultPlaying: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        muted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+        defaultMuted: {
+          from: '../storiesParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+      payloads: { onComplete: 'details' },
+      types: {
+        onComplete: "import('@hamur/ui-core').StoriesCompleteEventDetails",
+        onStartReached: "import('@hamur/ui-core').StoriesStartReachedEventDetails",
+      },
+    },
+    progressSegment: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+      },
+    },
+    item: {
+      transforms: {
+        index: { from: '../storiesParts', name: 'toNumber', input: 'unknown', type: 'number' },
+        duration: {
+          from: '../storiesParts',
+          name: 'toOptionalNumber',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+    autoplayControl: { transforms: { nativeButton: defaultTrueBoolean } },
+    muteButton: { transforms: { nativeButton: defaultTrueBoolean } },
+    previous: { transforms: { nativeButton: defaultTrueBoolean } },
+    next: { transforms: { nativeButton: defaultTrueBoolean } },
+  },
   'image-compare': {
     root: {
       hooks: { from: '../imageCompareParts', name: 'injectImageCompareRoot' },
@@ -8077,6 +8752,72 @@ const ANGULAR_NAMES: Record<
       types: { side: "'start' | 'end'" },
     },
   },
+  'reasoning-disclosure': {
+    root: {
+      transforms: { openWhileRunning: defaultTrueBoolean, closeWhenDone: defaultTrueBoolean },
+    },
+    trigger: { transforms: { nativeButton: defaultTrueBoolean } },
+    time: { hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosureTime' } },
+    panel: {
+      hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosurePanel' },
+      transforms: {
+        keepMounted: {
+          from: '../reasoningDisclosureParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+  },
+  'swipe-actions': {
+    root: {
+      types: {
+        openSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        defaultOpenSide: "import('@hamur/ui-core').SwipeActionsOpenSide",
+        onOpenSideChangeComplete: "import('@hamur/ui-core').SwipeActionsOpenSide",
+      },
+      injected: {
+        actions: { from: '../swipeActionsParts', name: 'injectSwipeActionsRootActions' },
+      },
+    },
+    actions: { hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' } },
+    action: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { closeOnClick: defaultTrueBoolean, nativeButton: defaultTrueBoolean },
+    },
+    trigger: {
+      hooks: { from: '../swipeActionsParts', name: 'injectSwipeActionsKeyed' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'zoomable-view': {
+    root: {
+      hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewRoot' },
+      afterContent: { from: '../zoomableViewParts', name: 'appendZoomableViewRegions' },
+      transforms: { pinchZoom: defaultTrueBoolean, doubleTapZoom: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewViewport' } },
+    zoomIn: { transforms: { nativeButton: defaultTrueBoolean } },
+    zoomOut: { transforms: { nativeButton: defaultTrueBoolean } },
+    reset: { transforms: { nativeButton: defaultTrueBoolean } },
+    pan: {
+      transforms: { nativeButton: defaultTrueBoolean },
+      own: ['direction'],
+      inputs: {
+        direction: {
+          type: "'up' | 'down' | 'left' | 'right'",
+          initial: 'undefined',
+          required: true,
+          doc: 'The way the view moves over the content.',
+        },
+      },
+    },
+    value: { hooks: { from: '../zoomableViewParts', name: 'injectZoomableViewValue' } },
+    instructions: { skip: true },
+    status: { skip: true },
+  },
   log: {
     root: {
       injected: { actions: { from: '../logParts', name: 'injectLogActions' } },
@@ -8090,6 +8831,74 @@ const ANGULAR_NAMES: Record<
     jumpToEnd: {
       hooks: { from: '../logParts', name: 'injectLogJumpToEnd' },
       transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'message-thread': {
+    root: {
+      injected: { actions: { from: '../messageThreadParts', name: 'injectMessageThreadActions' } },
+      transforms: { defaultFollowing: defaultTrueBoolean, followOwn: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../messageThreadParts', name: 'injectMessageThreadViewport' } },
+    dateSeparator: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadDateSeparator' },
+    },
+    unreadMarker: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadUnreadMarker' },
+    },
+    jumpToEnd: {
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadJumpToEnd' },
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+  },
+  'message-thread-message': {
+    root: {
+      class: 'MessageThreadMessage',
+      selector: 'hamurMessageThreadMessage',
+      exportAs: 'hamurMessageThreadMessage',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadMessage' },
+      transforms: { groupStart: defaultTrueBoolean, groupEnd: defaultTrueBoolean },
+    },
+    author: {
+      class: 'MessageThreadAuthor',
+      selector: 'hamurMessageThreadAuthor',
+      exportAs: 'hamurMessageThreadAuthor',
+    },
+    time: {
+      class: 'MessageThreadTime',
+      selector: 'hamurMessageThreadTime',
+      exportAs: 'hamurMessageThreadTime',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadTime' },
+    },
+    body: {
+      class: 'MessageThreadBody',
+      selector: 'hamurMessageThreadBody',
+      exportAs: 'hamurMessageThreadBody',
+    },
+  },
+  'message-thread-branches': {
+    root: {
+      class: 'MessageThreadBranches',
+      selector: 'hamurMessageThreadBranches',
+      exportAs: 'hamurMessageThreadBranches',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranches' },
+    },
+    previous: {
+      class: 'MessageThreadBranchPrevious',
+      selector: 'hamurMessageThreadBranchPrevious',
+      exportAs: 'hamurMessageThreadBranchPrevious',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    next: {
+      class: 'MessageThreadBranchNext',
+      selector: 'hamurMessageThreadBranchNext',
+      exportAs: 'hamurMessageThreadBranchNext',
+      transforms: { nativeButton: defaultTrueBoolean },
+    },
+    count: {
+      class: 'MessageThreadBranchCount',
+      selector: 'hamurMessageThreadBranchCount',
+      exportAs: 'hamurMessageThreadBranchCount',
+      hooks: { from: '../messageThreadParts', name: 'injectMessageThreadBranchCount' },
     },
   },
   virtualizer: {
@@ -8216,6 +9025,92 @@ const ANGULAR_NAMES: Record<
     chips: { skip: true },
     hiddenInput: { skip: true },
   },
+  'token-field': {
+    root: {
+      hooks: tokenFieldHook('injectTokenFieldRoot'),
+      providers: [tokenFieldHook('provideComboboxRoot')],
+      injected: { state: { ...tokenFieldHook('injectTokenFieldRootState'), owner: true } },
+      types: {
+        value: "import('@hamur/ui-core').TokenFieldValue",
+        defaultValue: "import('@hamur/ui-core').TokenFieldValue",
+        items: 'any',
+        filteredItems: 'readonly any[]',
+        filter: '((item: any, query: string, toString?: any) => boolean) | null',
+        actionsRef: "{ current: import('../types').TokenFieldRootActions | null }",
+        trigger:
+          "string | readonly (string | import('@hamur/ui-core').MentionInputTrigger)[] | null",
+        onValueChange: "import('../types').TokenFieldValueChangeEvent",
+        onQueryChange: "import('../types').TokenFieldQueryChangeEvent",
+        onItemInsert: "import('../types').TokenFieldItemInsertEvent",
+        onItemHighlighted: "import('../types').TokenFieldItemHighlightedEvent",
+      },
+      inputs: {
+        itemToStringValue: {
+          type: '((itemValue: any) => string) | undefined',
+          initial: 'undefined',
+          doc: 'Converts an item to the string it is filtered and inserted by.',
+        },
+        itemToToken: {
+          type: "((itemValue: any, trigger: string) => import('@hamur/ui-core').TokenFieldTokenInit | string) | undefined",
+          initial: 'undefined',
+          doc: 'Converts an item to the token, or the text, that replaces the query.',
+        },
+        tokenize: {
+          type: "((text: string) => import('@hamur/ui-core').TokenFieldValue | null | undefined) | undefined",
+          initial: 'undefined',
+          doc: 'Turns typed or pasted text into segments, so that it can become tokens.',
+        },
+        getTokenProps: {
+          type: "((token: import('@hamur/ui-core').TokenFieldToken) => import('@hamur/ui-dom/token-field').TokenFieldTokenProps | undefined) | undefined",
+          initial: 'undefined',
+          doc: "The class and the data attributes of a token's element.",
+        },
+        getFormValue: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue) => string) | undefined",
+          initial: 'undefined',
+          doc: 'The text a form submits for the content.',
+        },
+        onSubmit: {
+          type: "((value: import('@hamur/ui-core').TokenFieldValue, details: import('@hamur/ui-core').TokenFieldSubmitEventDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called on Enter. A function input: with it, a multiline field breaks the line with Shift+Enter.',
+        },
+      },
+    },
+    input: {
+      hooks: tokenFieldHook('injectTokenFieldInput'),
+      inputs: ID_INPUT,
+    },
+    positioner: {
+      hooks: tokenFieldHook('injectTokenFieldPositioner'),
+      host: { '[attr.dir]': 'direction()' },
+      injected: { direction: { from: '../../internals/direction', name: 'injectDirection' } },
+    },
+    tokenStatus: { skip: true },
+    portal: { skip: true },
+    popup: { skip: true },
+    arrow: { skip: true },
+    list: { skip: true },
+    item: { skip: true },
+    empty: { skip: true },
+    group: { skip: true },
+    groupLabel: { skip: true },
+    row: { skip: true },
+    status: { skip: true },
+    trigger: { skip: true },
+    inputGroup: { skip: true },
+    clear: { skip: true },
+    label: { skip: true },
+    icon: { skip: true },
+    backdrop: { skip: true },
+    itemIndicator: { skip: true },
+    separator: { skip: true },
+    value: { skip: true },
+    chip: { skip: true },
+    chipRemove: { skip: true },
+    chips: { skip: true },
+    hiddenInput: { skip: true },
+  },
   'phone-input': {
     root: {
       hooks: phoneInputHook('injectPhoneInputRoot'),
@@ -8304,6 +9199,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldInput', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldInput',
+        'hamurDurationFieldInput',
         'hamurDateTimeFieldInput',
         'hamurMonthFieldInput',
         'hamurYearFieldInput',
@@ -8328,6 +9224,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldSegment', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldSegment',
+        'hamurDurationFieldSegment',
         'hamurDateTimeFieldSegment',
         'hamurMonthFieldSegment',
         'hamurYearFieldSegment',
@@ -8338,6 +9235,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectSegmentFieldPart', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldClear',
+        'hamurDurationFieldClear',
         'hamurDateTimeFieldClear',
         'hamurMonthFieldClear',
         'hamurYearFieldClear',
@@ -8353,6 +9251,14 @@ const ANGULAR_NAMES: Record<
       limit: coreType('TimeString'),
       step: true,
       time: true,
+    }),
+    ...SEGMENT_FIELD_SKIPPED,
+  },
+  'duration-field': {
+    root: segmentFieldRoot('injectDurationFieldRoot', SEGMENT_FIELD_PARTS, {
+      value: 'string',
+      limit: 'string',
+      step: true,
     }),
     ...SEGMENT_FIELD_SKIPPED,
   },
@@ -10150,6 +11056,24 @@ const SHARED_MODULES: Record<
     webDir?: string
   }
 > = {
+  'payment-card-number': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/number',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-expiry': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/expiry',
+    webModule: 'src/payment-card/index.ts',
+  },
+  'payment-card-cvc': {
+    module: 'payment-card',
+    types: 'payment-card',
+    dir: 'payment-card/cvc',
+    webModule: 'src/payment-card/index.ts',
+  },
   'tooltip-provider': { module: 'tooltip', types: 'tooltip', dir: 'tooltip/provider' },
   'alert-dialog': { module: 'dialog', tags: 'dialogTags' },
   'drawer-provider': { module: 'drawer', types: 'drawer', dir: 'drawer/provider' },
@@ -10165,6 +11089,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
+  'rolling-number': { module: 'rolling-number', frameworks: ['svelte', 'web'] },
   treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular', 'web'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {
@@ -10273,12 +11198,54 @@ const SHARED_MODULES: Record<
     dir: 'inline-completion/input',
     webModule: 'src/inline-completion/index.ts',
   },
+  'announcement-banner-item': {
+    module: 'announcement-banner',
+    tags: 'announcementBannerItemTags',
+    types: 'announcement-banner',
+    dir: 'announcement-banner/item',
+    webModule: 'src/announcement-banner/index.ts',
+  },
+  'table-of-contents-item': {
+    module: 'table-of-contents',
+    tags: 'tableOfContentsItemTags',
+    types: 'table-of-contents',
+    dir: 'table-of-contents/item',
+    webModule: 'src/table-of-contents/index.ts',
+  },
   'bottom-navigation-item': {
     module: 'bottom-navigation',
     tags: 'bottomNavigationItemTags',
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'message-thread-message': {
+    module: 'message-thread',
+    tags: 'messageThreadMessageTags',
+    types: 'message-thread',
+    dir: 'message-thread/message',
+    webModule: 'src/message-thread/index.ts',
+  },
+  'message-thread-branches': {
+    module: 'message-thread',
+    tags: 'messageThreadBranchesTags',
+    types: 'message-thread',
+    dir: 'message-thread/branches',
+    webModule: 'src/message-thread/index.ts',
+  },
+  'drill-down-menu-level': {
+    module: 'drill-down-menu',
+    tags: 'drillDownMenuLevelTags',
+    types: 'drill-down-menu',
+    dir: 'drill-down-menu/level',
+    webModule: 'src/drill-down-menu/index.ts',
+  },
+  'section-nav-item': {
+    module: 'section-nav',
+    tags: 'sectionNavItemTags',
+    types: 'section-nav',
+    dir: 'section-nav/item',
+    webModule: 'src/section-nav/index.ts',
   },
   'header-row': {
     module: 'header',

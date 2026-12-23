@@ -19,8 +19,6 @@ import type {
   GetCachedDataCause,
   Handler,
   HandlerReference,
-  RouteLoaderData,
-  UseDataArgs,
 } from "hamur/adapter"
 import { callOnce as callOnceOf, clearAsyncData, clearState as clearStateOf } from "hamur/app"
 import type {
@@ -41,7 +39,6 @@ import {
   HAMUR_PAYLOAD,
   HAMUR_ROOT_TREE,
   HAMUR_ROUTE,
-  dataOf,
   entryOf,
   onServer,
   required,
@@ -378,26 +375,20 @@ export function injectNuxtData<T = unknown>(target: string | HandlerReference, i
   ) as unknown as AsyncDataResource<T>
 }
 
-/** The loader data of the page or layout the component belongs to, `null` for a route with no loader. */
-export function injectData<R extends Reads>(reads: R): Signal<DataOf<R>>
-export function injectData<T = unknown>(...unknownRoute: UseDataArgs<T>): Signal<RouteLoaderData<T>>
-export function injectData(...args: unknown[]): unknown {
+/** The values of `reads` for the page or layout the component belongs to. */
+export function injectData<R extends Reads>(reads: R): Signal<DataOf<R>> {
   assertInInjectionContext(injectData)
   const payload = required(HAMUR_PAYLOAD, "injectData")
   const entry = entryOf("injectData")
-  if (args.length > 0) {
-    const tree = required(HAMUR_ROOT_TREE, "injectData")
-    const route = required(HAMUR_ROUTE, "injectData")
-    // Another entry mounts another instance, so the id stays the call's own while its page is being left.
-    const id = inject(HAMUR_COVERING, { optional: true }) ?? untracked(entry)
-    const last = {}
-    return computed(() => {
-      const reads = payload().reads as Record<string, unknown> | undefined
-      const source = { tree: tree(), id, reads, route: route() }
-      return dataOfLevel("injectData", args[0] as Reads, source, last)
-    })
-  }
-  return computed(() => dataOf(payload)[entry() as string] ?? null)
+  const tree = required(HAMUR_ROOT_TREE, "injectData")
+  const route = required(HAMUR_ROUTE, "injectData")
+  // Another entry mounts another instance, so the id stays the call's own while its page is being left.
+  const id = inject(HAMUR_COVERING, { optional: true }) ?? untracked(entry)
+  const last = {}
+  return computed(() => {
+    const held = payload().reads as Record<string, unknown> | undefined
+    return dataOfLevel("injectData", reads, { tree: tree(), id, reads: held, route: route() }, last)
+  })
 }
 
 export function clearState(keys?: Parameters<typeof clearStateOf>[1], options?: { reset?: boolean }): void {

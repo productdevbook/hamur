@@ -410,7 +410,7 @@ test("an MDX page that exports load or head fails the scan as a page file does; 
   expect(await scanPages({ pagesDir, extensions: [".tsx"], rootDir: root, markdown: true })).toHaveLength(1)
   await writeFile(join(pagesDir, "guide.mdx"), "export async function load() {\n  return {}\n}\n\n# Guide\n")
   await expect(scanPages({ pagesDir, extensions: [".tsx"], rootDir: root, markdown: true })).rejects.toThrow(
-    "app/pages/guide.mdx exports load, which never runs and reaches the browser: load goes in app/pages/guide.load.ts",
+    "app/pages/guide.mdx exports load, which never runs and reaches the browser: name what it calls in export const reads = { … }",
   )
 })
 
@@ -449,15 +449,11 @@ test("frontmatter errors and MDX's own errors name the .mdx file, at the file's 
 const FAKE_ADAPTER = (mdx: string) =>
   `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: []${mdx} };`
 
-test("an app with an .mdx page scans it as a route, typegen declares .mdx imports when the adapter has mdx, and the page's ParentData follows its frontmatter layout", async () => {
+test("an app with an .mdx page scans it as a route, and typegen declares .mdx imports when the adapter has mdx", async () => {
   const fake = await createApp({
     "server/index.ts": "",
     "app/pages/index.ts": `export default () => "home";`,
-    "app/layouts/default.ts": `export default (props) => props.children;`,
-    "app/layouts/default.load.ts": `export const load = () => ({ theme: 1 });`,
-    "app/layouts/docs.ts": `export default (props) => props.children;`,
-    "app/layouts/docs.load.ts": `export const load = () => ({ nav: [] });`,
-    "app/pages/guide.mdx": "---\nlayout: docs\n---\n\n# Guide\n",
+    "app/pages/guide.mdx": "# Guide\n",
   })
   fakes.push(fake)
   await fake.write(
@@ -475,8 +471,6 @@ test("an app with an .mdx page scans it as a route, typegen declares .mdx import
   expect(types).toContain(
     "export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };",
   )
-  const guideTypes = await Bun.file(join(fake.root, ".hamur/types/pages/app/pages/+types/guide.d.ts")).text()
-  expect(guideTypes.match(/ {2}type ParentData = (.*);\n/)?.[1]).toBe(`LoaderData<"layout:docs"> | undefined`)
 })
 
 test("an .mdx import of a server-only file fails the client build as a .ts import does", async () => {

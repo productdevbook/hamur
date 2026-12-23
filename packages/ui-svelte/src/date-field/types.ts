@@ -103,7 +103,7 @@ export interface DateFieldRootBaseProps extends PartProps<DateFieldRootState> {
 /** The props of the three fields' impl: the kind and the value in the kind's string form. */
 export interface DateFieldRootImplProps extends Omit<DateFieldRootBaseProps, 'class'> {
   class?: any
-  kind: DateFieldKind
+  kind: Exclude<DateFieldKind, 'duration'>
   value?: string | null | undefined
   defaultValue?: string | null | undefined
   onValueChange?: ((value: any, details: DateFieldRootChangeEventDetails) => void) | undefined

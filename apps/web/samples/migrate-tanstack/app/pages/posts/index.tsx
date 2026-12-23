@@ -1,4 +1,5 @@
-import { Link, useData, useSearch } from "@hamur/adapter-react"
+import { Link, read, useData, useSearch } from "@hamur/adapter-react"
+import { listPosts } from "#server"
 import { schema } from "../../utils/standard-schema.ts"
 
 export const search = schema<{ page: number }>(
@@ -11,8 +12,10 @@ export const search = schema<{ page: number }>(
   },
 )
 
+export const reads = { posts: read(listPosts) }
+
 export default function Posts() {
-  const { posts } = useData<{ page: number; posts: { id: string; title: string }[] }>()
+  const { posts } = useData(reads)
   const page = useSearch((current) => Number(current.page))
   return (
     <section>

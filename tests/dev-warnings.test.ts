@@ -28,10 +28,9 @@ async function start(devServer: string): Promise<{ base: string; root: string; o
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-warnings-"))
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
-  await writeFile(join(root, "app/pages/slow.ts"), `export default (): string => "<main><h1>Slow</h1></main>";\n`)
   await writeFile(
-    join(root, "app/pages/slow.load.ts"),
-    `export const load = async () => {\n  await Bun.sleep(1200);\n  return {};\n};\n`,
+    join(root, "app/pages/slow.ts"),
+    `import { read } from "hamur/app";\nconst rest = () => new Promise<object>((resolve) => setTimeout(() => resolve({}), 1200));\nexport const reads = { rest: read(rest) };\nexport default (): string => "<main><h1>Slow</h1></main>";\n`,
   )
   await mkdir(join(root, "app/layouts"), { recursive: true })
   for (const name of ["default", "wide", "admin"]) await writeFile(join(root, `app/layouts/${name}.ts`), LAYOUT)
@@ -70,16 +69,16 @@ const count = (text: string, line: string) => text.split(line).length - 1
 const get = (base: string, path: string) =>
   fetch(`${base}${path}`, { headers: { accept: "text/html" } }).then((response) => response.text())
 
-test("a loader still running after devServer.slowWarning logs one line in the terminal", async () => {
+test("a read still running after devServer.slowWarning logs one line in the terminal", async () => {
   const { base, output } = await start("{ slowWarning: 300 }")
   await get(base, "/slow")
   await Bun.sleep(500)
   expect(
-    count(output(), "[hamur] " + diagnostic("HAMUR_W1239", "loader of slow is still running after 0.3 s (/slow)")),
+    count(output(), "[hamur] " + diagnostic("HAMUR_W1239", "read rest of slow is still running after 0.3 s (/slow)")),
   ).toBe(1)
 }, 60_000)
 
-test("slowWarning false logs nothing for the same loader", async () => {
+test("slowWarning false logs nothing for the same read", async () => {
   const { base, output } = await start("{ slowWarning: false }")
   await get(base, "/slow")
   await Bun.sleep(500)

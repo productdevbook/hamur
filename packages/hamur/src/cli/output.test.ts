@@ -103,7 +103,7 @@ describe("the agent report", () => {
     for (let index = 0; index < 300; index++)
       out.diagnostic({
         severity: "warning",
-        code: index % 2 ? "HAMUR_W1242" : "HAMUR_W1227",
+        code: index % 2 ? "HAMUR_W1218" : "HAMUR_W1227",
         message: `warning number ${index} `.padEnd(60, "x"),
         file: `app/pages/p${index}.tsx`,
       })
@@ -113,7 +113,7 @@ describe("the agent report", () => {
     expect(text.length).toBeLessThanOrEqual(AGENT_BUDGET)
     expect(stdout[0]).toBe("hamur build: ok. 300 warnings.")
     expect(stdout[1]).toStartWith("warning HAMUR_W1227 app/pages/p0.tsx warning number 0 ")
-    expect(stdout[2]).toStartWith("warning HAMUR_W1242 app/pages/p1.tsx warning number 1 ")
+    expect(stdout[2]).toStartWith("warning HAMUR_W1218 app/pages/p1.tsx warning number 1 ")
     expect(stdout.at(-1)).toMatch(/^hidden: \d+ warnings, 1 line\. rerun: hamur build site --format json$/)
     expect(stdout).not.toContain("Built .output")
   })

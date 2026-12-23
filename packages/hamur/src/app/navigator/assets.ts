@@ -10,8 +10,6 @@ import { setHeadNoindex } from "../head-noindex.ts"
 import type { NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 
-/** The mark of the prefetch links `forwardPreloads` adds, which the next head sync removes. */
-export const PREFETCHED_MARK = "data-hamur-prefetched"
 /** A stylesheet is a link or an inlined `<style data-hamur-href>`; route CSS carries `data-hamur-css` on either. */
 const STYLESHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const ROUTE_SHEETS = "link[data-hamur-css], style[data-hamur-css]"
@@ -27,13 +25,12 @@ export interface AssetsContext {
   readonly trailingSlash: TrailingSlash
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly subresource: NavigatorOptions["subresource"]
-  readonly prefetchPreloadTags: boolean
   appPathname(url: URL): string
   appRule(path: string): { noindex?: true }
 }
 
 export function createAssets(context: AssetsContext) {
-  const { app, baseURL, trailingSlash, cssURL, subresource, prefetchPreloadTags, appPathname, appRule } = context
+  const { app, baseURL, trailingSlash, cssURL, subresource, appPathname, appRule } = context
 
   let errorTitle: HeadEntry | undefined
   // Read on the first navigation, before it adds a link: the stylesheets of the page the document was loaded with.
@@ -167,11 +164,9 @@ export function createAssets(context: AssetsContext) {
     }
   }
 
-  /** The load heads and the site defaults of the page at `url`; true when the document needs `apply()`. */
-  function syncHead(url: URL, loadHeads: HeadInput[], error = false, files?: HeadInput): boolean {
-    if (prefetchPreloadTags)
-      for (const hint of Array.from(document.querySelectorAll(`link[${PREFETCHED_MARK}]`))) hint.remove()
-    const routed = setRouteHeads(app.head as Partial<Head> | undefined, loadHeads)
+  /** The `heads` of the route at `url` and the site defaults; true when the document needs `apply()`. */
+  function syncHead(url: URL, heads: HeadInput[], error = false, files?: HeadInput): boolean {
+    const routed = setRouteHeads(app.head as Partial<Head> | undefined, heads)
     const filed = setFilesHead(app.head as Partial<Head> | undefined, files)
     const site =
       !!app.head &&

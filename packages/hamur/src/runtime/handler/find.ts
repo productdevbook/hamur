@@ -1,3 +1,4 @@
+import { type RequestInput } from "../../shared/request-input.ts"
 import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
 import { expandOptional, MalformedPathError, parsePattern } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
@@ -290,12 +291,12 @@ export function createFinder({
 }
 
 /** The handler route that answers the request: the path has one for its method, and no page of its shape takes a request that accepts HTML. */
-export function answeringRoute({ terminal }: Found, request: Request): LazyServerRoute | undefined {
+export function answeringRoute({ terminal }: Found, request: RequestInput): LazyServerRoute | undefined {
   return terminal.kind === "handler" && !(terminal.negotiates && acceptsHtml(request)) ? terminal.route : undefined
 }
 
 /** The handler pattern or the page route path that answers a request, for the request log, spans, CDN tags and error hooks. */
-export function foundRoute(found: Found, request: Request): string | undefined {
+export function foundRoute(found: Found, request: RequestInput): string | undefined {
   if (found.terminal.kind === "malformed") return undefined
   return answeringRoute(found, request)?.path ?? found.page?.chain.at(-1)?.path
 }

@@ -174,8 +174,6 @@ declare module "@hamur/adapter-solid" {
     class?: string
     style?: string | JSX.CSSProperties
   }): JSX.Element
-  export { RouteDataName } from "hamur/adapter"
-  export { RouteDataOf } from "hamur/adapter"
   export { RouteValue } from "hamur/adapter"
   export { RouterApi } from "hamur/adapter"
   type ServerHeadInput = Omit<HeadInput, "title" | "titleTemplate">
@@ -377,7 +375,6 @@ declare module "@hamur/adapter-solid" {
     options?: Omit<UseCookieOptions<T>, "app">,
   ): [Accessor<T | undefined>, (next: T | undefined) => void]
   export function useData<R extends Reads>(reads: R): Accessor<DataOf<R>>
-  export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Accessor<RouteLoaderData<T>>
   export function useDeferred<T>(promise: T): Accessor<Awaited<T> | undefined>
   export function useError(): Accessor<RouteError | undefined>
   export function useFetch<
@@ -489,7 +486,6 @@ declare module "@hamur/adapter-solid" {
     message: Accessor<string>
     politeness: Accessor<RouteAnnouncerPoliteness>
   } & RouteAnnouncerActions
-  export function useRouteData<N extends RouteDataName>(name: N): Accessor<RouteDataOf<N>>
   export function useRouter(): RouterApi
   export function useRuntimeConfig(): ClientRuntimeConfig
   export function useRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void

@@ -20,9 +20,15 @@ for (const entry of await readdir(join(adapter, "node_modules")))
   if (!entry.startsWith(".")) await symlink(join(adapter, "node_modules", entry), join(root, "node_modules", entry))
 for (const name of linked) await symlink(join(repo, "packages", name), join(root, "node_modules/@hamur", name))
 await mkdir(join(root, "app/samples"), { recursive: true })
-const files = (await readdir(join(samples, "angular"))).filter((file) => file.endsWith(".ts"))
+const files = (await readdir(join(samples, "angular"))).filter(
+  (file) => file.endsWith(".ts") && !file.endsWith(".d.ts"),
+)
 for (const file of files)
   await writeFile(join(root, "app/samples", file), await Bun.file(join(samples, "angular", file)).text())
+await mkdir(join(root, "server"))
+await writeFile(join(root, "package.json"), JSON.stringify({ imports: { "#server": "./server/index.ts" } }))
+await writeFile(join(root, "server/index.ts"), '/// <reference path="./types.d.ts" />\nexport {}\n')
+await writeFile(join(root, "server/types.d.ts"), await Bun.file(join(samples, "angular/server.d.ts")).text())
 await writeFile(join(root, "app/samples/auth-types.ts"), await Bun.file(join(samples, "auth/types.ts")).text())
 
 const build: AdapterBuildContext = {

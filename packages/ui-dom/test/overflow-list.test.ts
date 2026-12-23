@@ -270,7 +270,7 @@ describe('observers', () => {
   it('observes the Root, the shown Items and the Indicator, and listens for fonts', () => {
     const fonts = new EventTarget()
     const add = vi.spyOn(fonts, 'addEventListener')
-    ;(document as any).fonts = fonts
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
     const { controller, root, items, indicator } = setup({ width: 210 })
     controller.mount(root)
 
@@ -284,7 +284,7 @@ describe('observers', () => {
   it('disconnects the observer and the font listener on dispose', () => {
     const fonts = new EventTarget()
     const remove = vi.spyOn(fonts, 'removeEventListener')
-    ;(document as any).fonts = fonts
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
     const { controller, root } = setup({ width: 210 })
     controller.mount(root)
     controller.dispose()
@@ -295,7 +295,7 @@ describe('observers', () => {
 
   it('measures again when the fonts load', () => {
     const fonts = new EventTarget()
-    ;(document as any).fonts = fonts
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
     const { controller, root, hidden } = setup({ width: 290 })
     controller.mount(root)
     expect(hidden()).toEqual([])

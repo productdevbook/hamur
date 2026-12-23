@@ -145,6 +145,7 @@ const sees =
     fileLibraries(hamur).sees(adapter, path, namespace)
 
 export interface ChainParts {
+  readsHot?: ChainStep
   guard: ImportGuard
   /** The build that lists a page's stylesheets: its chain keeps its output apart from the server build's, and records no steps. */
   styleMarks?: boolean
@@ -174,9 +175,9 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
 }
 
 /**
- * The transform chain on `plugins` for one build side, `hamur:entries` before it and `hamur:entries-left` before the checks: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
+ * The transform chain on `plugins` for one build side, `hamur:entries` before it (for an `.mdx` page, after `hamur:mdx`) and `hamur:entries-left` before the checks: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
  * in a server build, the adapters' transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
- * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
+ * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
  * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:import-case`, `hamur:css-imports` and `hamur:css-dir` on the client side, `hamur:react-compiler-opt-out` with `experimental.reactCompiler` and island libraries, (6) the checks, each group in registration order.
  */
 export function withTransforms(
@@ -184,7 +185,7 @@ export function withTransforms(
   target: BuildTarget,
   plugins: BunPlugin[],
   assetUrl: (file: string) => Promise<string>,
-  { guard, warn, styleMarks = false }: ChainParts,
+  { guard, warn, readsHot, styleMarks = false }: ChainParts,
 ): BunPlugin[] {
   const added = kitState(hamur).transforms.filter(
     (entry) => (entry.target ?? "both") === "both" || entry.target === target,
@@ -212,12 +213,13 @@ export function withTransforms(
     entries.first,
     guard.functions,
     mdxStep(hamur, target),
+    entries.mdx,
     ...adapterSteps(hamur, target, styleMarks),
     ...(target === "server" && !hamur.options.dev && hamur.islands?.length ? [islandOnlyStep(hamur, guard)] : []),
     ...group("pre"),
     ...group(),
     ...(hamur.options.dev && client ? [featuresStep(hamur), islandHotStep(hamur)] : []),
-    ...(guard.loadHeaders ? [guard.loadHeaders] : []),
+    ...(readsHot ? [readsHot] : []),
     dynamicImportStep(hamur, target),
     globStep(hamur),
     ...(client ? [workerStep(hamur)] : []),

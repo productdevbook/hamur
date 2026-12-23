@@ -262,6 +262,30 @@ export function getTabbableNearElement(
   return list[index]
 }
 
+/** The first element Tab reaches after `container`, or from the start of the document, outside it. */
+export function getTabbableAfter(container: Element): FocusableElement | null {
+  const before: FocusableElement[] = []
+  const after: FocusableElement[] = []
+  let list = before
+  const visit = (parent: ParentNode) => {
+    for (const child of getComposedChildren(parent)) {
+      if (child === container) {
+        list = after
+      } else {
+        if (isFocusableCandidate(child)) list.push(child)
+        visit(child)
+      }
+    }
+  }
+  visit(ownerDocument(container).body)
+  const candidates = [...after, ...before].filter(isFocusableElement)
+  return (
+    candidates.find(
+      (element) => getTabIndex(element) >= 0 && isTabbableRadio(element, candidates),
+    ) ?? null
+  )
+}
+
 export function isOutsideEvent(event: FocusEvent | SyntheticFocusEventLike, container?: Element) {
   const containerElement = container || (event.currentTarget as Element)
   const relatedTarget = event.relatedTarget as HTMLElement | null

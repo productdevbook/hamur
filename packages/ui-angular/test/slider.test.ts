@@ -273,3 +273,28 @@ describe('Slider smoke', () => {
     }
   })
 })
+
+describe('Slider.Root CSS variables', () => {
+  it('carries the range beside an author style and follows a controlled value', async () => {
+    @Component({
+      imports: [Slider],
+      template: `
+        <div hamurSliderRoot data-testid="root" style="color: red" [value]="value()"></div>
+      `,
+    })
+    class Host {
+      readonly value = signal([20, 60])
+    }
+    const { component, flush } = await render(Host)
+    const root = screen.getByTestId('root')
+    const range = () => [
+      root.style.getPropertyValue('--slider-range-start'),
+      root.style.getPropertyValue('--slider-range-end'),
+      root.style.color,
+    ]
+    expect(range()).toEqual(['20%', '60%', 'red'])
+    component.value.set([30, 90])
+    await flush()
+    expect(range()).toEqual(['30%', '90%', 'red'])
+  })
+})

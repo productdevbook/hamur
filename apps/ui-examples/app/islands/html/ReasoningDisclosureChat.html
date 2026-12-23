@@ -1,0 +1,130 @@
+<div class="stack">
+  <hamur-log class="reasoning-log" id="thread">
+    <hamur-log-viewport class="reasoning-thread" aria-label="Conversation">
+      <hamur-log-content class="reasoning-messages"></hamur-log-content>
+    </hamur-log-viewport>
+    <hamur-log-jump-to-end>
+      <button type="button" class="button reasoning-jump"></button>
+    </hamur-log-jump-to-end>
+    <hamur-log-status></hamur-log-status>
+  </hamur-log>
+  <form class="row reasoning-composer" id="ask">
+    <input class="reasoning-input" aria-label="Message" />
+    <button type="submit" class="button">Send</button>
+  </form>
+  <template id="search">
+    <hamur-reasoning-disclosure class="reasoning-box">
+      <hamur-reasoning-disclosure-trigger>
+        <button type="button" class="reasoning-trigger">
+          <span class="reasoning-label"></span>
+          <hamur-reasoning-disclosure-time class="reasoning-time"></hamur-reasoning-disclosure-time>
+        </button>
+      </hamur-reasoning-disclosure-trigger>
+      <hamur-reasoning-disclosure-panel class="reasoning-panel" hidden-until-found>
+        <hamur-reasoning-disclosure-viewport
+          class="reasoning-viewport"
+        ></hamur-reasoning-disclosure-viewport>
+      </hamur-reasoning-disclosure-panel>
+    </hamur-reasoning-disclosure>
+  </template>
+</div>
+
+<style>
+  hamur-log,
+  hamur-log-viewport,
+  hamur-log-content,
+  hamur-log-item,
+  hamur-log-status,
+  hamur-reasoning-disclosure,
+  hamur-reasoning-disclosure-panel,
+  hamur-reasoning-disclosure-viewport {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/log'
+  import '@hamur/ui-web/reasoning-disclosure'
+
+  const looked = [
+    'Opening the upload test.',
+    'It waits 500 ms for the server to answer.',
+    'On the slow runner the answer takes longer.',
+  ]
+  const reply = 'It depends on a fixed delay. Waiting for the response fixes it.'
+
+  const thread = document.querySelector('#thread')
+  const content = thread.querySelector('hamur-log-content')
+  const form = document.querySelector('#ask')
+  const template = document.querySelector('#search')
+  const logActions = { current: null }
+  thread.actionsRef = logActions
+
+  const message = (text, own = false) => {
+    const item = document.createElement('hamur-log-item')
+    item.className = 'reasoning-message'
+    if (own) {
+      item.setAttribute('data-own', '')
+      item.announce = false
+    }
+    const body = document.createElement('span')
+    body.textContent = text
+    item.append(body)
+    return item
+  }
+  const search = (status) => {
+    const block = template.content.firstElementChild.cloneNode(true)
+    block.status = status
+    block.querySelector('.reasoning-label').textContent =
+      status === 'running' ? 'Searching the tests' : 'Searched for'
+    return block
+  }
+  // A closed Panel is out of the page, with the Viewport in it.
+  const viewportOf = (block) => block.querySelector('hamur-reasoning-disclosure-viewport')
+  const write = (viewport, step) => {
+    const line = document.createElement('p')
+    line.className = 'reasoning-step'
+    line.textContent = step
+    viewport.append(line)
+  }
+
+  const stored = search('done')
+  stored.duration = 8000
+  for (const step of looked) write(viewportOf(stored), step)
+  const first = message(reply)
+  first.prepend(stored)
+  content.append(message('Why is the upload test flaky?', true), first)
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const input = form.querySelector('input')
+    const text = input.value.trim()
+    if (!text) return
+    input.value = ''
+    const answer = message('')
+    const block = search('running')
+    const viewport = viewportOf(block)
+    answer.prepend(block)
+    answer.pending = true
+    content.append(message(text, true), answer)
+    logActions.current?.scrollToEnd()
+    const words = reply.split(' ')
+    let steps = 0
+    let count = 0
+    const timer = setInterval(() => {
+      if (steps < looked.length) {
+        write(viewport, looked[steps])
+        steps += 1
+      } else {
+        count += 1
+        block.status = 'done'
+        block.querySelector('.reasoning-label').textContent = 'Searched for'
+        answer.querySelector(':scope > span').textContent = words.slice(0, count).join(' ')
+      }
+      if (count === words.length || !answer.isConnected) {
+        answer.pending = false
+        clearInterval(timer)
+      }
+    }, 300)
+  })
+</script>

@@ -627,8 +627,8 @@ export class PhoneInputController {
     }
     const { mask } = getPhoneInputMask(entry, model.country, params.metadata, params.format)
     const fallback = getMaskedInputFallback({
-      previousText: options.previousText,
       text: options.text,
+      caret: options.caret,
       typed: options.typed,
       parts: mask.parts,
       normalizeValue: params.normalizeValue,

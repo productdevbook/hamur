@@ -625,7 +625,7 @@ describe("the routing inject functions", () => {
       app,
       route: route(overrides),
       tree: { components },
-      payload: { data: { routing: { value: 1 } } },
+      payload: { reads: { routing: { value: 1 } } },
       baseURL: "/",
       href: (to) => withBase(to as string, "/"),
       navigator,
@@ -733,7 +733,6 @@ describe("the routing inject functions", () => {
     expect(run(() => routing.injectMatches())().map((match) => [match.name, match.data])).toEqual([
       ["routing", { value: 1 }],
     ])
-    expect(run(() => routing.injectRouteData("routing"))()).toEqual({ value: 1 })
     expect(run(() => routing.injectResolvedPath("../up"))()).toBe("/up")
     expect(run(() => routing.injectOutletContext())()).toBeUndefined()
     expect(state.router.currentRoute.path).toBe("/blog/hello")
@@ -798,15 +797,14 @@ describe("the routing inject functions", () => {
           fullPath: "/blog/hello",
           matched: [{ name: "routing", path: "/blog", meta: {} }],
         }),
-        payload: { data: { routing: "d" } },
+        payload: { reads: { routing: { value: "d" } } },
       },
     )
     expect(body).toContain("Path: /blog/hello")
     expect(body).toContain("Segment: hello")
     expect(body).toContain("Segments: hello")
     expect(body).toContain("Resolved: /blog/child")
-    expect(body).toContain('Matches: routing="d"')
-    expect(body).toContain("Data: d")
+    expect(body).toContain('Matches: routing={"value":"d"}')
     expect(body).toContain("Layout: default")
     expect(body).toContain("Navigation: idle")
     expect(body).toContain("Slot: /about false false false")
@@ -879,10 +877,13 @@ describe("data, state, cookies, request and response", () => {
       fetch: (async (url: string) => ({ echo: url })) as never,
     })
     ;(app as { event?: unknown }).event = event
-    const body = await bodyOf([{ id: "injects", component: await page("pages/injects") }], {
-      app,
-      payload: { data: { injects: { n: 7 } } },
-    })
+    const body = await bodyOf(
+      [{ id: "injects", component: await page("pages/injects"), reads: { n: { code: true } } }],
+      {
+        app,
+        payload: { reads: { injects: { n: 7 } } },
+      },
+    )
     return { app, event, body }
   }
 
@@ -898,8 +899,8 @@ describe("data, state, cookies, request and response", () => {
         )
   })
 
-  test("injectData reads the loader data of the entry that holds the component", async () => {
-    expect((await injected()).body).toContain("Loader: 7")
+  test("injectData(reads) reads the data of the entry that holds the component", async () => {
+    expect((await injected()).body).toContain("Data: 7")
   })
 
   test("injectAsyncData, injectLazyAsyncData and injectFetch hold the render, so the server HTML and the payload hold their data; server: false stays idle", async () => {

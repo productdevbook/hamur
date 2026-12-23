@@ -57,7 +57,7 @@ type Props = Record<string, any>
  * reads, and the Virtualizer host its list shares with a `Virtualizer`.
  */
 export const comboboxRoot =
-  (kind: ComboboxKind): RootCapability =>
+  (kind: ComboboxKind, hiddenTag: 'input' | 'textarea' = 'input'): RootCapability =>
   (instance, options, props) => {
     const field = useFieldContext()
     const form = useFormContext()
@@ -166,13 +166,15 @@ export const comboboxRoot =
     const hiddenInputProps = createMemo(() =>
       toSolidProps({
         ...validation.getValidationProps(disabled(), { onFocus: () => api.focusControl() }),
-        type: getHiddenInputType(
-          field.provided,
-          name(),
-          options.autoComplete,
-          Boolean(options.required),
-          options.inputRef,
-        ),
+        ...(hiddenTag === 'input' && {
+          type: getHiddenInputType(
+            field.provided,
+            name(),
+            options.autoComplete,
+            Boolean(options.required),
+            options.inputRef,
+          ),
+        }),
         style: (name() ? visuallyHiddenInput : visuallyHiddenInputPinned) as Record<
           string,
           unknown
@@ -225,7 +227,7 @@ export const comboboxRoot =
                 ref: setHiddenInput,
                 'aria-hidden': 'true',
               }) as UsePartProps,
-              'input',
+              hiddenTag,
             )}
             <For each={entries()}>
               {(entry) => (

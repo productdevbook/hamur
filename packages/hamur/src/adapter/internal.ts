@@ -104,3 +104,45 @@ export function serve<I, O>(compile: (input: I) => O) {
     }
   })
 }
+
+// The CLI and the app's adapter can load separate copies of hamur.
+export const devComponents = Symbol.for("hamur.dev.serverComponents")
+
+type Output = { contents: string; loader: "ts" | "js" }
+
+/** Only self-contained server results. The source and inline map both count against the limit. */
+export class ServerComponents {
+  private readonly files = new Map<string, { source: string; options: string; output: Output }>()
+  private chars = 0
+  private revision = 0
+
+  constructor(private readonly limit = 160 * 1024 * 1024) {}
+
+  delete(path: string) {
+    this.revision++
+    const file = this.files.get(path)
+    if (!file) return
+    this.chars -= file.source.length + file.output.contents.length
+    this.files.delete(path)
+  }
+
+  lookup(path: string, source: string, options: string) {
+    const file = this.files.get(path)
+    if (file?.source === source && file.options === options) return { output: { ...file.output } }
+    if (file) this.delete(path)
+    const revision = this.revision
+    return {
+      save: (output: Output) => {
+        // An older unit build can finish after a save or a newer build.
+        const size = source.length + output.contents.length
+        if (revision !== this.revision || this.files.has(path) || this.chars + size > this.limit) return
+        this.files.set(path, { source, options, output: { ...output } })
+        this.chars += size
+      },
+    }
+  }
+}
+
+export function devServerComponents(ctx: AdapterBuildContext) {
+  return (ctx as AdapterBuildContext & { [devComponents]?: ServerComponents })[devComponents]
+}

@@ -64,7 +64,7 @@ The value is stored as the session data is, so a `Date`, `Map`, `Set` or `BigInt
 
 ## Protecting a page and its data
 
-A route middleware (`app/middleware`) and a `load` run in the browser on a navigation, and a user can skip both. **A route middleware does not guard data**, and neither does a `load`: a redirect from them steers a visitor, it stops no request. The handler must check, on every call, whoever calls it. The page's own chunk is public, as it always was; what is secret is the data, and the data is behind handlers.
+A route middleware (`app/middleware`) runs in the browser on a navigation, and a user can skip it. **A route middleware does not guard data**, and neither do a page's `reads`: they name handlers, and anyone can call those by URL. A redirect from a middleware steers a visitor, it stops no request. The handler must check, on every call, whoever calls it. The page's own chunk is public, as it always was; what is secret is the data, and the data is behind handlers.
 
 Put the check in a middleware and list it where the data is read. One `defineMiddleware` object does both jobs:
 
@@ -74,10 +74,10 @@ Put the check in a middleware and list it where the data is read. One `defineMid
 | --------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | a path in the request list: `{ route: "/admin/**", handler: requireLogin }` | `middleware` of `defineServer`               | the middleware throws `redirect("/login")`: a 302, and no page HTML; with `createError({ status: 401 })` a 401 with the error page, JSON for `Accept: application/json` | 200      |
 | the handler itself: `middleware: [requireLogin]`                            | the definition                               | its endpoint answers with the error, the row never read                                                                                                                 | the row  |
-| a `load` calling a handler that holds the guard                             | `x.load.ts`                                  | the handler's status or redirect becomes the document's, before any page HTML                                                                                           | 200      |
+| a page that reads a handler which holds the guard                           | the page's `reads`                           | the handler's status or redirect becomes the document's, before any page HTML                                                                                           | 200      |
 | a route middleware that redirects                                           | `app/middleware`, named in the page's `meta` | a 302 on the server; in the browser a navigation to the target                                                                                                          | the page |
 
-The first row protects the document: it runs before the router and any render, and no client can skip it. A client navigation sends no document request, so the first row does not run for it; that is why the second row is the one that counts. It refuses each call, a kept `parent()` data and an expired session included:
+The first row protects the document: it runs before the router and any render, and no client can skip it. A client navigation sends no document request, so the first row does not run for it; that is why the second row is the one that counts. It refuses each call, one with an expired session included:
 
 @include samples/forms/server/admin.ts
 

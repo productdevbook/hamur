@@ -1,11 +1,14 @@
-import { useData } from "@hamur/adapter-react"
+import { param, read, useData } from "@hamur/adapter-react"
+import { getPost } from "#server"
+
+export const reads = { post: read(getPost, { id: param("id") }) }
 
 export default function Post() {
-  const { title, body } = useData<{ title: string; body: string }>()
+  const { post } = useData(reads)
   return (
     <article>
-      <h1>{title}</h1>
-      <p>{body}</p>
+      <h1>{post.title}</h1>
+      <p>{post.body}</p>
     </article>
   )
 }

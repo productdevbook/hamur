@@ -54,80 +54,25 @@ export function prefetchAttribute({ prefetch, prefetchOn }: PrefetchProps): stri
 
 /** What `prefetch(to, options)` did. */
 export type PrefetchResult =
-  /** The data of the `load` files that ran for this prefetch; a layout or parent route the screen keeps is not run again and is not in it. */
-  | { type: "loaded"; data: Record<string, unknown> }
+  /** The reads of the page ran, or its payload file was read; what the page on screen has already is not read again. */
+  | { type: "loaded" }
   | { type: "redirect"; location: string }
   | { type: "error"; error: HamurError }
   | { type: "chunks" }
   | { type: "skipped" }
 
 export interface PrefetchOptions {
-  /** `false` loads the chunks only and runs no `load`. Default `true`. */
+  /** `false` loads the chunks only and runs no read. Default `true`. */
   data?: boolean
 }
 
 export const DATA_PREFETCH_TTL = 30_000
 
-export interface DataCache {
-  /** Starts `load` for `url` unless a fresh entry exists; resolves to that entry's result. `load` gives `keepFor` the page's `staleTime`, which the entry lives for when it is longer than `ttl`. */
-  prefetch(url: string, load: (keepFor: (staleTime: number) => void) => Promise<DataResult>): Promise<DataResult>
-  /** Hands out and removes a fresh entry; a navigation uses prefetched data once. */
-  take(url: string): Promise<DataResult> | undefined
-  /** When the fresh entry of `url` was sent, by `now`. */
-  sentAt(url: string): number | undefined
-  /** Whether `url` has a fresh entry that already resolved to data. */
-  ready(url: string): boolean
-  clear(): void
-}
-
-export function createDataCache({
-  ttl = DATA_PREFETCH_TTL,
-  now = Date.now,
-}: { ttl?: number; now?: () => number } = {}): DataCache {
-  const entries = new Map<string, { at: number; keep: { life: number }; result: Promise<DataResult> }>()
-  const resolved = new WeakSet<Promise<DataResult>>()
-
-  function fresh(url: string) {
-    const entry = entries.get(url)
-    if (entry && now() - entry.at < entry.keep.life) return entry
-    entries.delete(url)
-    return undefined
-  }
-
-  return {
-    prefetch(url, load) {
-      const held = fresh(url)
-      if (held) return held.result
-      const keep = { life: ttl }
-      const entry = { at: now(), keep, result: load((staleTime) => void (keep.life = Math.max(ttl, staleTime))) }
-      entries.set(url, entry)
-      const drop = () => {
-        if (entries.get(url) === entry) entries.delete(url)
-      }
-      entry.result.then((result) => (result.type === "data" ? resolved.add(entry.result) : drop()), drop)
-      return entry.result
-    },
-    take(url) {
-      const entry = fresh(url)
-      entries.delete(url)
-      return entry?.result
-    },
-    sentAt: (url) => fresh(url)?.at,
-    ready(url) {
-      const entry = fresh(url)
-      return entry !== undefined && resolved.has(entry.result)
-    },
-    clear() {
-      entries.clear()
-    },
-  }
-}
-
 /** How many payload answers a navigator holds. */
 export const HELD_PAYLOADS = 100
 
 export interface HeldPayloads {
-  /** The held answer of `url`, else `fetch()`'s, held once it is `data`. */
+  /** The held answer of `url`, else `fetch()`'s, held once it is `data` with every part read. */
   read(url: string, fetch: () => Promise<DataResult>): Promise<DataResult>
   has(url: string): boolean
   /** Whether the held answer of `url` already resolved to data. */
@@ -152,7 +97,7 @@ export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {
       const drop = () => {
         if (entries.get(url) === answer) entries.delete(url)
       }
-      answer.then((result) => (result.type === "data" ? resolved.add(answer) : drop()), drop)
+      answer.then((result) => (result.type === "data" && !result.unread ? resolved.add(answer) : drop()), drop)
       while (entries.size > max) entries.delete(entries.keys().next().value!)
       return answer
     },

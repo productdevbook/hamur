@@ -266,8 +266,6 @@ declare module "@hamur/adapter-react" {
     show: (state: BoundaryState) => void
     render(): ReactNode
   }
-  export { RouteDataName } from "hamur/adapter"
-  export { RouteDataOf } from "hamur/adapter"
   export { RouteValue } from "hamur/adapter"
   export { RouterApi } from "hamur/adapter"
   type ServerHeadInput = Omit<HeadInput, "title" | "titleTemplate">
@@ -466,7 +464,6 @@ declare module "@hamur/adapter-react" {
     options?: Omit<UseCookieOptions<T>, "app">,
   ): [T | undefined, (value: T | undefined) => void]
   export function useData<R extends Reads>(reads: R): DataOf<R>
-  export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
   export function useDeferred<T>(promise: T): Awaited<T>
   export function useError(): RouteError | undefined
   export function useFetch<
@@ -562,7 +559,6 @@ declare module "@hamur/adapter-react" {
   export function useRoute<N extends RouteName = never>(): RouteFor<N>
   export function useRoute(): RouteValue
   export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions
-  export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N>
   export function useRouter(): RouterApi
   export function useRuntimeConfig(): ClientRuntimeConfig
   export function useRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void

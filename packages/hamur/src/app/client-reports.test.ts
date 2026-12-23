@@ -9,6 +9,8 @@ import { rate } from "./web-vitals.ts"
 import { createError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
 import { setNavigationTiming } from "./navigation.ts"
+import { setTiming, timedRead } from "./timing.ts"
+import { createTiming, marks } from "../adapter/timing.ts"
 
 type Entry = Record<string, unknown>
 const g = globalThis as Record<string, unknown>
@@ -523,5 +525,28 @@ test("with traces on a client navigation is one trace report: navigate, chunk an
     expect(beacons).toHaveLength(0)
   } finally {
     g.performance = realPerformance
+  }
+})
+
+test("with traces on the measure of a read names the span its request carries, which is the one of the report", async () => {
+  g.location = { pathname: "/about", href: "http://x.dev/about", origin: "http://x.dev" }
+  performance.clearMeasures()
+  setTiming(createTiming())
+  try {
+    const hooks = setup({ traces: (app, push, max) => installTraceReports(app, push, max, "/") })
+    await hooks.callHook("page:start", { name: "about" } as never, { startTime: performance.now() })
+    await timedRead("post", "about", true, (traceparent) =>
+      fetch("/_hamur/fn/abc123", { headers: { traceparent: traceparent! } }),
+    )
+    await hooks.callHook("page:finish", { name: "about" } as never, { startTime: 0, duration: 1 })
+    hide()
+    const [report] = (await sent()) as Array<Extract<ClientReport, { type: "trace" }>>
+    const { traceId: trace, spanId: span } = report!.spans.find(({ name }) => name === "handler abc123")!
+    const mark = (marks() as PerformanceMeasure[]).find(({ name }) => name === "hamur:read:post")!
+    expect(mark.detail.hamur).toEqual({ kind: "read", name: "post", level: "about", trace, span })
+    expect((fetched[0]!.init!.headers as Headers).get("traceparent")).toBe(`00-${trace}-${span}-01`)
+  } finally {
+    setTiming(undefined)
+    performance.clearMeasures()
   }
 })

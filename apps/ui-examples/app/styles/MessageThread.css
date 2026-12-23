@@ -1,0 +1,153 @@
+.thread-box {
+  position: relative;
+  width: min(520px, calc(100vw - 48px));
+}
+.thread-view {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 44px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.thread-view:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.thread-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding: 0 10px 10px;
+}
+.thread-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 0;
+  background: var(--demo-surface);
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+}
+.thread-new {
+  border-top: 1px solid var(--demo-ring);
+  padding-top: 4px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  scroll-margin-top: 28px;
+}
+.thread-message {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-self: flex-start;
+  column-gap: 8px;
+  max-width: 85%;
+  scroll-margin-top: 28px;
+}
+.thread-message:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.thread-message[data-group-start] {
+  margin-top: 6px;
+}
+.thread-message[data-own] {
+  justify-content: end;
+  align-self: flex-end;
+}
+.thread-author {
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 16px;
+}
+.thread-time {
+  grid-column: 2;
+  color: var(--demo-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.thread-body,
+.thread-actions {
+  grid-column: 1 / -1;
+}
+.thread-body {
+  padding: 6px 10px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-hover);
+  overflow-wrap: anywhere;
+}
+.thread-message[data-own] .thread-body {
+  background: transparent;
+}
+.thread-message[data-pending] .thread-body {
+  border-style: dashed;
+}
+.thread-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.thread-branches {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.thread-step {
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.thread-step[data-disabled] {
+  color: var(--demo-muted);
+  cursor: default;
+}
+.thread-edge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  color: var(--demo-muted);
+}
+.thread-box .thread-jump {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 8px;
+  width: fit-content;
+  margin-inline: auto;
+}
+.thread-composer {
+  width: min(520px, calc(100vw - 48px));
+}
+.thread-input {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+}

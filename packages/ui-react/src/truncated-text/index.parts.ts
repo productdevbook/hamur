@@ -1,0 +1,7 @@
+export type { TruncatedTextRootChangeEventDetails as TruncatedTextChangeEventDetails } from './root/TruncatedTextRoot'
+export { TruncatedTextRoot as Root } from './root/TruncatedTextRoot'
+export { TruncatedTextText as Text } from './text/TruncatedTextText'
+export { TruncatedTextPortal as Portal } from './portal/TruncatedTextPortal'
+export { TruncatedTextPositioner as Positioner } from './positioner/TruncatedTextPositioner'
+export { TruncatedTextPopup as Popup } from './popup/TruncatedTextPopup'
+export { TruncatedTextArrow as Arrow } from './arrow/TruncatedTextArrow'

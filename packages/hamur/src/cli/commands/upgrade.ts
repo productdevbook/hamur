@@ -88,7 +88,10 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
     pages: [join(given, "app/pages")],
     layouts: join(given, "app/layouts"),
   }
-  let known: Pick<AppPlaces, "static" | "unread" | "scripts" | "hydrate" | "rules" | "caseSensitive" | "layers"> = {
+  let known: Pick<
+    AppPlaces,
+    "static" | "unread" | "scripts" | "hydrate" | "rules" | "based" | "caseSensitive" | "layers"
+  > = {
     unread: true,
   }
   try {
@@ -107,6 +110,7 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
       scripts: config.app.scripts,
       hydrate: config.app.hydrate,
       rules: config.routeRules,
+      based: config.app.baseURL !== "/" || config.experimental.runtimeBaseURL,
       caseSensitive: config.app.caseSensitive,
       layers: config.layers.map((layer) => layer.srcDir),
     }
