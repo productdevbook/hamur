@@ -7,11 +7,18 @@ const validateMonth = (value: unknown) =>
     ? 'The month is 01 to 12.'
     : null
 
+const shortYear = (text: string) => text.replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')
+
 export default function MaskedInputExpiryExample() {
   return (
     <Field.Root name="expiry" class="field" validationMode="onBlur" validate={validateMonth}>
-      <Field.Label>Expiry date</Field.Label>
-      <MaskedInput.Root class="masked-input masked-input-short" mask="99/99" {...play('Root')}>
+      <Field.Label>Expiry date (MM/YY)</Field.Label>
+      <MaskedInput.Root
+        class="masked-input masked-input-short"
+        mask="99/99"
+        normalizeValue={shortYear}
+        {...play('Root')}
+      >
         <MaskedInput.Input
           class="input masked-input-input"
           autocomplete="cc-exp"

@@ -7,11 +7,18 @@
     typeof value === 'string' && value.length === 4 && !/^(0[1-9]|1[0-2])/.test(value)
       ? 'The month is 01 to 12.'
       : null
+
+  const shortYear = (text: string) => text.replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')
 </script>
 
 <Field.Root name="expiry" class="field" validationMode="onBlur" validate={validateMonth}>
-  <Field.Label>Expiry date</Field.Label>
-  <MaskedInput.Root class="masked-input masked-input-short" mask="99/99" {...play('Root')}>
+  <Field.Label>Expiry date (MM/YY)</Field.Label>
+  <MaskedInput.Root
+    class="masked-input masked-input-short"
+    mask="99/99"
+    normalizeValue={shortYear}
+    {...play('Root')}
+  >
     <MaskedInput.Input class="input masked-input-input" autoComplete="cc-exp" {...play('Input')} />
     <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
   </MaskedInput.Root>

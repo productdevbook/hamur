@@ -678,9 +678,11 @@ describe('ImageCropperController', () => {
       )
     })
 
-    it('does not prevent a wheel at the zoom limit', () => {
-      const { viewport } = setup()
-      expect(wheel(viewport, { deltaY: 100, ctrlKey: true })).toBe(false)
+    it('takes a Ctrl wheel at the zoom limit too, and leaves a plain one to the page', () => {
+      const { viewport, onZoomChange } = setup({ wheelZoom: 'always' })
+      expect(wheel(viewport, { deltaY: 100 })).toBe(false)
+      expect(wheel(viewport, { deltaY: 100, ctrlKey: true })).toBe(true)
+      expect(onZoomChange).not.toHaveBeenCalled()
     })
 
     it('reads a line delta as 16 px', () => {

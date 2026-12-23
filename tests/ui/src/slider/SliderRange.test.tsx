@@ -58,6 +58,20 @@ describe('<Slider.Root /> range variables', () => {
     expect(range()).toEqual(['0%', '0%'])
   })
 
+  it.skipIf(isJSDOM)('holds the new value when a key focuses the thumb again', async () => {
+    await render(<RangeSlider rootProps={{ defaultValue: 30 }} />)
+    const input = inputs()[0]
+    await act(() => input.focus({ focusVisible: false } as FocusOptions))
+    expect(input.matches(':focus-visible')).toBe(false)
+    const seen: string[] = []
+    // Capture: a restoring focus stops the listeners after it.
+    input.addEventListener('focus', () => seen.push(input.value), true)
+
+    await fireEvent.keyDown(input, { key: 'ArrowRight' })
+
+    expect(seen).toEqual(['31'])
+  })
+
   it('follows the keyboard', async () => {
     await render(<RangeSlider rootProps={{ defaultValue: [20, 60] }} />)
     expect(range()).toEqual(['20%', '60%'])

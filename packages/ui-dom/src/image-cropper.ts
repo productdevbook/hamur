@@ -1635,10 +1635,13 @@ export class ImageCropperController {
     const factor = (1 + params.zoomStep) ** (-delta / 100)
     const zoom = this.state.zoom
     const nextZoom = clampImageCropperZoom(zoom * factor, model.zoomRange)
+    // At a limit too, or the browser zooms the page.
+    if (nextZoom !== zoom || event.ctrlKey || event.metaKey) {
+      event.preventDefault()
+    }
     if (nextZoom === zoom) {
       return
     }
-    event.preventDefault()
     const point = this.getLocalPoint(event)
     this.changedFlag = false
     this.zoomAbout(nextZoom, model.view, zoom, point, point, REASONS.wheel, event)

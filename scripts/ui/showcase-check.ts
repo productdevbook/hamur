@@ -11202,7 +11202,10 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await maskedIs(page, '13/28', '1328', 'typing 1328')
     await page.keyboard.press('Tab')
     await maskedErrorsAre(page, ['The month is 01 to 12.'], 'leaving 13/28')
-    return '99/99 with autocomplete cc-exp; 12 left alone says Enter the month and the year, 12/28 is valid, 13/28 says the month is 01 to 12'
+    await maskedClear(page)
+    await page.keyboard.insertText('12/2029')
+    await maskedIs(page, '12/29', '1229', 'inserting 12/2029')
+    return '99/99 with autocomplete cc-exp; 12 left alone says Enter the month and the year, 12/28 is valid, 13/28 says the month is 01 to 12, 12/2029 inserted gives 12/29'
   },
   async MaskedInputCode(page) {
     const { input } = maskedParts(page)

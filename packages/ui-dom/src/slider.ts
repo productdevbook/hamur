@@ -1442,12 +1442,22 @@ function createSliderRuntime(context: {
       if (next === null) return
       const el = part.el as HTMLInputElement
       const record = recordOf(part)
-      if (record && !matchesFocusVisible(el)) {
+      const restore = record && !matchesFocusVisible(el)
+      const rootNode = el.getRootNode() as Document | ShadowRoot
+      const focused = rootNode.activeElement
+      const change = () => {
+        changeInput(next, index, event, REASONS.keyboard)
+        instance.settle()
+      }
+      const flushSync = options.renderer?.flushSync
+      if (flushSync) flushSync(change)
+      else change()
+      event.preventDefault()
+      // After the change, or a screen reader may read the old value on focus.
+      if (restore && !el.disabled && rootNode.activeElement === focused) {
         record.restoring = true
         restoreFocusVisible(el)
       }
-      changeInput(next, index, event, REASONS.keyboard)
-      event.preventDefault()
     },
     labelClick(event, part) {
       if (closest(getTarget(event) as Element | null, 'button,input,select,textarea')) return
