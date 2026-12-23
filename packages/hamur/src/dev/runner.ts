@@ -61,7 +61,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
-import { middlewareFiles, pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
+import { middlewareFiles, pageReadsChanged, readsHotStep, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -395,7 +395,7 @@ export async function runDev(
         queryGuard(hamur),
       ],
       assets.url,
-      { guard, warn },
+      { guard, warn, readsHot: readsHotStep(hamur) },
     ),
   ]
   ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = placedHooks(
