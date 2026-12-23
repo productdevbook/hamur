@@ -1,4 +1,5 @@
 import type { AdapterServerEntry, RenderContext } from "../../adapter/types.ts"
+import { REPLAY_TAPS_CHUNK } from "../../app/island-keys.ts"
 import type { KeepAliveOption } from "../../app/keepalive-key.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { HeadInput, SpeculationRules, PubsubConfig, ResolvedCsp } from "../../config/types.ts"
@@ -92,6 +93,7 @@ import {
   startTriggerScript,
   startTriggerText,
   earlyImportText,
+  earlyTapsText,
   importMapTag,
   importMapText,
   speculationRulesText,
@@ -279,6 +281,8 @@ export interface AppHandlerOptions {
   renderPreload?: boolean
   /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
   earlyImport?: string
+  /** The minified `earlyTaps`: a document that hydrates holds the visitor's taps with it until it did. */
+  earlyTaps?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
   resourceInfo?: ResourceInfo
   /** `hamur dev` only: exporters added to the tracer when tracing is on. */
@@ -460,6 +464,7 @@ export function handlerOptions({
   entryImports = [],
   renderPreload = false,
   earlyImport,
+  earlyTaps,
   resourceInfo = {},
   spanExporters = [],
   createMetrics,
@@ -577,6 +582,7 @@ export function handlerOptions({
     entryImports,
     renderPreload,
     earlyImport,
+    earlyTaps,
     resourceInfo,
     spanExporters,
     createMetrics,
@@ -628,6 +634,7 @@ export function derivedOptions(options: HandlerOptions) {
     entryImports,
     renderPreload,
     earlyImport,
+    earlyTaps,
     baseURL,
     deploymentId,
     manifest,
@@ -682,6 +689,13 @@ export function derivedOptions(options: HandlerOptions) {
   const graphURL = manifest.importMap?.[graphSpecifier(appId)]
   const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId, crossOrigin) : ""
   const earlyTag = earlyText ? startTriggerScript(earlyText) : ""
+  const replay = manifest.islands?.chunks[REPLAY_TAPS_CHUNK]?.js[0]
+  const heldTaps = earlyTaps
+    ? {
+        page: earlyTapsText(earlyTaps, appId, { rootId }),
+        islands: replay && earlyTapsText(earlyTaps, appId, { replay }),
+      }
+    : undefined
   const buildIntegrity = manifest.integrity
   const headSubresource =
     buildIntegrity &&
@@ -791,6 +805,7 @@ export function derivedOptions(options: HandlerOptions) {
     importMap,
     earlyText,
     earlyTag,
+    heldTaps,
     headSubresource,
     securityHeaders,
     csp,

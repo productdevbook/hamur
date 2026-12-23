@@ -90,6 +90,7 @@ import {
   type SpeculationKind,
   speculationRulesTag,
   startTriggerScript,
+  type HeldTapsTexts,
   stylePreloads,
   type Subresources,
   swapScript,
@@ -275,6 +276,7 @@ export interface PageRenderContext {
   warnedSsr: Set<string>
   triggerText: string | undefined
   triggerHash?: Promise<string>
+  heldTaps: HeldTapsTexts | undefined
   restoreText?: string
   speculation: Record<SpeculationKind, string> | undefined
   speculationHashes: Partial<Record<SpeculationKind, Promise<string>>>
@@ -325,7 +327,7 @@ export interface PageRenderContext {
     head: string[],
     nonce: string | undefined,
     bare?: boolean,
-    speculationTag?: string,
+    ...more: string[]
   ) => string[]
   payloadTag: (
     event: HamurEvent,
@@ -1182,6 +1184,11 @@ export async function pageResponse(
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    const tapsText =
+      unscripted || triggered || !(serverRendered || islandPage)
+        ? undefined
+        : pageContext.heldTaps?.[islandPage ? "islands" : "page"]
+    if (tapsText && scriptHashes) scriptHashes.push(await scrollRestoreHash(tapsText))
     const policyAssets = () => {
       const { entry, js } = islandPage
         ? (shipped ?? { entry: "", js: [] })
@@ -1215,7 +1222,14 @@ export async function pageResponse(
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
-      documentTags(event, documentHead.head, nonce, unscripted, speculationRulesTag(rulesText, nonce)),
+      documentTags(
+        event,
+        documentHead.head,
+        nonce,
+        unscripted,
+        tapsText ? startTriggerScript(tapsText, nonce) : "",
+        speculationRulesTag(rulesText, nonce),
+      ),
       ...(unscripted ? [] : routeTags.styles),
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
       trace && !cached && !bare ? traceMeta(trace) : "",
