@@ -1,7 +1,7 @@
 import type { Accessor, Component } from "solid-js"
-import { createComponent, merge, untrack } from "solid-js"
+import { createComponent, merge } from "solid-js"
 import type { JSX } from "@solidjs/web"
-import { dynamic, isServer } from "@solidjs/web"
+import { Dynamic, dynamic, isServer } from "@solidjs/web"
 import type { AppContext as HamurApp } from "hamur/app"
 import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, setServerHTML, SLOT_ELEMENT, islandHref } from "hamur/adapter"
@@ -87,8 +87,12 @@ export function IslandRoot(props: { state: Accessor<AppState> }): JSX.Element {
         value: { state: props.state, index: 0 },
         get children() {
           return createComponent(
-            untrack(entry)!.component as Component<Record<string, unknown>>,
-            merge(() => entry()?.props ?? {}),
+            Dynamic as Component<Record<string, unknown>>,
+            merge(() => entry()?.props ?? {}, {
+              get component() {
+                return entry()?.component
+              },
+            }),
           )
         },
       })
