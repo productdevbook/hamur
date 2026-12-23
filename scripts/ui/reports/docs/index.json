@@ -87,6 +87,24 @@
       "issues": []
     },
     {
+      "id": "availability-grid",
+      "component": "AvailabilityGrid",
+      "parts": 12,
+      "props": 63,
+      "ported": [
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [
+        "vue"
+      ],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "avatar",
       "component": "Avatar",
       "parts": 3,

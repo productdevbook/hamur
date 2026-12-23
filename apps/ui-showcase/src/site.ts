@@ -2472,6 +2472,70 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'availability-grid',
+    label: 'Availability Grid',
+    group: 'Inputs',
+    blurb: 'Working hours painted on a week: days as columns, times as rows.',
+    more: 'Drag to add or remove, press a header for a whole day or time; the value is a merged list of ranges.',
+    parts: ['Root', 'Grid', 'GridHeader', 'GridBody', 'GridRow', 'DayHeader', 'TimeHeader', 'Cell'],
+    keys: [
+      ['↑ ↓ ← →', 'Moves a slot or a day'],
+      ['Space Enter', 'Toggles the slot'],
+      ['Shift+↑ ↓ ← →', 'Paints a rectangle'],
+      ['Ctrl+A ⌘A', 'Selects or clears every slot'],
+    ],
+  },
+  {
+    id: 'availability-grid-poll',
+    label: 'Availability Grid Poll',
+    group: 'Inputs',
+    blurb: 'Five answers to a meeting poll read back as a heat view.',
+    more: 'responses and readOnly give each slot a level and name who is free; the ActiveCell and the Legend show it.',
+    parts: [
+      'Root',
+      'Grid',
+      'GridHeader',
+      'GridBody',
+      'GridRow',
+      'DayHeader',
+      'TimeHeader',
+      'Cell',
+      'ActiveCell',
+      'Legend',
+      'LegendItem',
+    ],
+    keys: [
+      ['↑ ↓ ← →', 'Moves a slot or a day'],
+      ['PageUp PageDown', 'Moves an hour'],
+    ],
+  },
+  {
+    id: 'availability-grid-actions',
+    label: 'Availability Grid Actions',
+    group: 'Inputs',
+    blurb:
+      'A paint and erase switch, a lunch break that cannot be painted, and buttons on the value.',
+    more: 'paintMode from a Toggle Group, isSlotUnavailable for lunch, and addAvailabilityRanges to copy Monday.',
+    parts: ['Root', 'Grid', 'GridHeader', 'GridBody', 'GridRow', 'DayHeader', 'TimeHeader', 'Cell'],
+    keys: [
+      ['Shift+Space', 'Toggles the time on every day'],
+      ['Ctrl+Space', 'Toggles the whole day'],
+      ['Delete Backspace', 'Erases'],
+    ],
+  },
+  {
+    id: 'availability-grid-form',
+    label: 'Availability Grid Form',
+    group: 'Inputs',
+    blurb: 'A required grid in a form, sent as JSON.',
+    more: 'The Field’s name names the value; an empty grid shows the Field error and Reset puts it back.',
+    parts: ['Root', 'Grid', 'GridHeader', 'GridBody', 'GridRow', 'DayHeader', 'TimeHeader', 'Cell'],
+    keys: [
+      ['Space Enter', 'Toggles the slot'],
+      ['Escape', 'Undoes the rectangle just painted'],
+    ],
+  },
+  {
     id: 'bottom-navigation',
     label: 'Bottom Navigation',
     group: 'Layout',
@@ -6697,6 +6761,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'availability-grid',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6771,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

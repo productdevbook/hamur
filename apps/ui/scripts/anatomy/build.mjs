@@ -16,6 +16,7 @@ const anatomy = {
   'alert-dialog': [K.alertDialogCover, K.alertDialogDrawing],
   'angle-slider': [K.angleSliderCover, K.angleSliderDrawing],
   autocomplete: [K.autocompleteCover, K.autocompleteDrawing],
+  'availability-grid': [K.availabilityGridCover, K.availabilityGridDrawing],
   avatar: [K.avatarCover, K.avatarDrawing],
   'bottom-navigation': [K.bottomNavigationCover, K.bottomNavigationDrawing],
   breadcrumb: [K.breadcrumbCover, K.breadcrumbDrawing],

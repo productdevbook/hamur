@@ -9599,3 +9599,94 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Availability Grid ══════════════════════════════════════════════════════════════════════
+// Root around the Grid: a Caption, a header row of DayHeaders, rows of a TimeHeader and Cells with a
+// painted rectangle, then the ActiveCell text and a Legend of five levels
+export function availabilityGridDrawing() {
+  const x0 = 84,
+    top = 64,
+    side = 52,
+    cw = 58,
+    ch = 24,
+    days = 5,
+    rows = 6,
+    x1 = x0 + side + cw * days,
+    by = top + 24,
+    bottom = by + ch * rows
+  const heads = [...Array(days).keys()].map((d) => bar(x0 + side + cw * d + 17, top + 12, 24, 4))
+  const times = [...Array(rows).keys()].map((r) => bar(x0 + 14, by + ch * r + 12, 24, 4))
+  const slots = [...Array(days * rows).keys()].map((i) => {
+    const d = i % days,
+      r = Math.floor(i / days)
+    const painted = d >= 1 && d <= 2 && r >= 1 && r <= 3
+    return rect(
+      x0 + side + cw * d + 2,
+      by + ch * r + 2,
+      cw - 4,
+      ch - 4,
+      3,
+      painted ? 'part tintp' : 'thin dashed',
+    )
+  })
+  return frame({
+    name: 'Availability Grid',
+    total: 12,
+    scale: 1,
+    rowH: 13,
+    parts: [
+      ['Root', 'div · form'],
+      ['Caption', 'names the grid'],
+      ['Grid', 'table · grid'],
+      ['GridHeader', 'thead'],
+      ['GridBody', 'tbody'],
+      ['GridRow', 'tr'],
+      ['DayHeader', 'th · button'],
+      ['TimeHeader', 'th · button'],
+      ['Cell', 'td · gridcell'],
+      ['ActiveCell', 'aria-hidden'],
+      ['Legend', 'div'],
+      ['LegendItem', 'data-level'],
+    ],
+    body: [
+      rect(x0 - 8, 30, x1 - x0 + 16, bottom + 56 - 30, 8, 'thin dashed'),
+      bar(x0, 46, 96, 5),
+      rect(x0, top, x1 - x0, bottom - top, 4, 'part'),
+      line(x0, by, x1, by),
+      ...heads,
+      ...times,
+      ...slots,
+      bar(x0, bottom + 32, 120, 4),
+      ...[0, 1, 2, 3, 4].map((k) => rect(x1 - 92 + k * 19, bottom + 25, 14, 14, 3, 'part')),
+    ],
+    bals: [
+      [x1 + 8, 34],
+      [x0 + 96, 46],
+      [x1, top + 2],
+      [x0 + side + cw * 4 + 4, top + 6],
+      [x1 - 6, by + ch * 1 + 4],
+      [x1 - 8, by + ch * 2 + 12],
+      [x0 + side + cw * 4 + 41, top + 12],
+      [x0 + 26, by + ch * 3 + 12],
+      [x0 + side + cw * 3 - 6, by + ch * 3 + 14],
+      [x0 + 120, bottom + 32],
+      [x1 - 92, bottom + 25],
+      [x1 - 2, bottom + 32],
+    ].map(([x, y], i) => [i + 1, x, y, 28 + i * 23]),
+  })
+}
+export function availabilityGridCover() {
+  const x0 = 80,
+    top = 18,
+    cw = 24,
+    ch = 14
+  return cover(
+    'Availability Grid',
+    [...Array(20).keys()].map((i) => {
+      const d = i % 5,
+        r = Math.floor(i / 5)
+      const painted = d >= 1 && d <= 3 && r >= 1 && r <= 2
+      return rect(x0 + cw * d + 1, top + ch * r + 4, cw - 2, ch - 2, 2, painted ? 'part tintp' : 'ink')
+    }),
+  )
+}

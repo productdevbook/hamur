@@ -69,6 +69,7 @@ import { treesBuilders } from './trees'
 import { sidebarBuilders } from './sidebar'
 import { lightboxBuilders } from './lightbox'
 import { calendarHeatmapBuilders } from './calendar-heatmap'
+import { availabilityGridBuilders } from './availability-grid'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
@@ -745,6 +746,7 @@ export const builders: Record<string, WebBuilder> = {
   ...sidebarBuilders(),
   ...lightboxBuilders(),
   ...calendarHeatmapBuilders(),
+  ...availabilityGridBuilders(),
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
   ...bottomNavigationBuilders(),

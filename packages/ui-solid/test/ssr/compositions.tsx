@@ -9,6 +9,7 @@ import { Breadcrumb } from '../../src/breadcrumb'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
 import { CalendarHeatmap } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
 import { Button } from '../../src/button'
 import { Calendar } from '../../src/calendar'
 import { Carousel } from '../../src/carousel'
@@ -2153,6 +2154,52 @@ export const compositions: Record<string, Composition> = {
           </Lightbox.Popup>
         </Lightbox.Portal>
       </Lightbox.Root>
+    ),
+  },
+  AvailabilityGrid: {
+    covers: ['availability-grid'],
+    render: () => (
+      <AvailabilityGrid.Root
+        minTime="09:00"
+        maxTime="12:00"
+        slotDuration={60}
+        days={[1, 2]}
+        defaultValue={[{ day: 1, start: '09:00', end: '11:00' }]}
+        name="times"
+      >
+        <AvailabilityGrid.Grid>
+          {(layout) => (
+            <>
+              <AvailabilityGrid.GridHeader>
+                <AvailabilityGrid.GridRow>
+                  <td />
+                  <For each={layout.days}>
+                    {(day) => <AvailabilityGrid.DayHeader day={day.day} />}
+                  </For>
+                </AvailabilityGrid.GridRow>
+              </AvailabilityGrid.GridHeader>
+              <AvailabilityGrid.GridBody>
+                <For each={layout.rows}>
+                  {(row) => (
+                    <AvailabilityGrid.GridRow>
+                      <AvailabilityGrid.TimeHeader time={row.time} />
+                      <For each={layout.days}>
+                        {(day) => <AvailabilityGrid.Cell day={day.day} time={row.time} />}
+                      </For>
+                    </AvailabilityGrid.GridRow>
+                  )}
+                </For>
+              </AvailabilityGrid.GridBody>
+            </>
+          )}
+        </AvailabilityGrid.Grid>
+        <AvailabilityGrid.ActiveCell />
+        <AvailabilityGrid.Legend>
+          <For each={[0, 1, 2, 3, 4]}>
+            {(level) => <AvailabilityGrid.LegendItem level={level} />}
+          </For>
+        </AvailabilityGrid.Legend>
+      </AvailabilityGrid.Root>
     ),
   },
   CalendarHeatmap: {

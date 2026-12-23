@@ -1007,6 +1007,23 @@ formats, with the slots up to the longest possible length), the E.164 value with
 `Intl`, and the static helpers `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries`.
 `test/phone-input.test.ts` covers them on thirteen regions of the generated data.
 
+## Availability Grid
+
+`availability-grid.ts` holds the decisions of Availability Grid, a component upstream does not have.
+The value is ranges of minutes per day (`AvailabilityRange`: a weekday or a date, `start` and an
+exclusive `end`); `normalizeAvailabilityRanges`, `addAvailabilityRanges`,
+`removeAvailabilityRanges`, `isSameAvailability` and `getAvailabilityFormValue` work on it without a
+grid. `resolveAvailabilityGridModel` reads the options into days and rows (the same layout object
+while they do not change), the intervals and the responses. Painting is a rectangle of slots
+(`getAvailabilityRectangle`, `getAvailabilityBand`) with a direction (`getAvailabilityPaint`), and
+`paintAvailability` changes only the minutes of its slots, so ranges the grid does not show stay.
+Beside them: the state and attributes of a slot, the key map, the texts, the legend and the
+warnings. No `Date`, clock or time zone is read. `test/availability-grid.test.ts` covers them.
+
+Two modules are shared: `time-of-day.ts` (`parseTimeOfDay`, `toTimeOfDay`, `formatTimeOfDay`, with
+Scheduler) and `heat-level.ts` (the levels of a heat scale and the values each covers, with Calendar
+Heatmap).
+
 ## Bottom Navigation
 
 `bottom-navigation.ts` holds the decisions of Bottom Navigation, a component upstream does not have:

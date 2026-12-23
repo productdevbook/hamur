@@ -917,6 +917,12 @@ while hydrating.
 (`LightboxViewport.svelte`) renders its `item` snippet `(item, index)` once per index it keeps
 rendered, and the Value (`LightboxValueContent.svelte`) renders "2 of 5" when it has no children.
 
+`availability-grid` is not in upstream. Its 12 parts are generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework svelte`); the
+hooks are `src/availability-grid/availabilityGridParts.svelte.ts`. The Grid's `children` snippet gets
+the layout and ActiveCell's the slot shown; DayHeader and TimeHeader render their content in a
+`<button>`.
+
 `calendar-heatmap` is not in upstream. Its 14 parts are generated over dom's
 `calendarHeatmapPrimitive` (`bun scripts/ui/gen-parts.ts calendar-heatmap --framework svelte`); the
 Grid renders its `children` snippet with the layout, ActiveDay with the day it shows, and a

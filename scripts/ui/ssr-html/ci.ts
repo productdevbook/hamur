@@ -5,6 +5,7 @@ import { enumerateStates, stateSpaces } from './ssr-html-states'
 export const components = [
   'angle-slider',
   'avatar',
+  'availability-grid',
   'bottom-navigation',
   'breadcrumb',
   'button',

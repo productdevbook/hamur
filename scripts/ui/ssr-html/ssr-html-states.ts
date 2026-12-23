@@ -2689,6 +2689,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Three hours of seven days with the header rows, ActiveCell and a Legend of five (`availabilityGridTree`).
+  'availability-grid': {},
   // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
   log: {
     unrendered: [

@@ -67,6 +67,7 @@ import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
+import { AvailabilityGrid } from '@base-ui/react/availability-grid'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
@@ -457,6 +458,7 @@ const components: Record<string, unknown> = {
   PromptInput,
   ImageCompare,
   PhoneInput,
+  AvailabilityGrid,
   BottomNavigation,
   Sticky,
   Header,

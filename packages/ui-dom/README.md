@@ -912,6 +912,28 @@ popup, plus the Root (`root`, a group), the Input (`control`, the Field's contro
 CallingCode and the hidden inputs of the number and the region. `ComboboxKind.field` lets a kind
 keep the Combobox's Field link off its parts. `test/phone-input.test.ts` covers the controller.
 
+## Availability Grid
+
+`availability-grid` exports `availabilityGridPrimitive`, `availabilityGridTags`,
+`availabilityGridTree`, `availabilityGridSamples` and `AvailabilityGridFieldLink`. The renderer
+renders `dayButton` inside a DayHeader and `timeButton` inside a TimeHeader, and `hiddenInput` and
+`status` as the Root's last children. `AvailabilityGridController` paints: a press previews a
+rectangle in the instance's state and the release commits it once, on the value of that moment; the
+slot is the one nearest to the pointer, so a drag that leaves the grid paints to its edge. A keyboard
+rectangle (Shift and the arrows) paints each step over the value it started from. The preview, the
+tab stop and the focused slot are keyed state, so a drag renders only the slots it changes.
+`getAvailabilityGridData` gives a Grid's layout, `getAvailabilityGridActiveCell` what ActiveCell
+shows, and the `get…Text` helpers the default texts. `test/primitive/availability-grid.test.ts`
+covers it in jsdom and `test/availability-grid-browser.test.ts` with layout.
+
+`hold-drag` exports `HoldDrag`, the gesture of a drag that leaves scrolling to the finger: a mouse
+drags at once, a touch after a hold, and a touch that moves first scrolls. Scheduler, Sortable List
+and Availability Grid use it. `watchTouch(element)` must run while the element is bound, not from the
+press: a browser may settle whether a touch scrolls when it starts.
+
+`drag-auto-scroll` takes an `inset`, how far a sticky header covers an edge, and exports
+`getDragScrollport`, the scroll container and the edges a drag is measured against.
+
 ## Bottom Navigation
 
 `bottom-navigation` exports `bottomNavigationPrimitive` (Root, List) and

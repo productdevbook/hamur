@@ -475,6 +475,7 @@ const COMPONENTS = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'prompt-input-input',
   'image-compare',
@@ -650,6 +651,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'prompt-input-input',
   'image-compare',
@@ -690,6 +692,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'tags-input': ['hiddenInput', 'nameInput'],
   'mention-input': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
+  'availability-grid': ['hiddenInput'],
   'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
   'date-field': ['hiddenInput'],
@@ -716,6 +719,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
  * binds: the HTML parser moves a custom element out of a `<table>`.
  */
 const WEB_NATIVE: Record<string, readonly string[]> = {
+  'availability-grid': ['dayButton', 'timeButton'],
   virtualizer: ['padding'],
   'data-table': [
     'caption',
@@ -935,6 +939,13 @@ const pickerRoot = (skip: string[]) => ({
 const PICKER_OWN = ['preset', 'control', 'hiddenInput', 'separator', 'clear']
 /** A time picker's own parts: written by hand, as they render their options. */
 const TIME_PICKER_OWN = ['list', 'option', 'columns', 'column', 'columnLabel']
+/** The hooks of AvailabilityGrid's parts (`availability-grid/availabilityGridParts.svelte.ts`). */
+const AVAILABILITY_GRID_PARTS = '../availabilityGridParts.svelte'
+const AVAILABILITY_GRID_HEADER_BUTTON = {
+  from: '../AvailabilityGridHeaderButton.svelte',
+  name: 'AvailabilityGridHeaderButton',
+}
+
 /** The hooks of CalendarHeatmap's parts (`calendar-heatmap/calendarHeatmapParts.svelte.ts`). */
 const CALENDAR_HEATMAP_PARTS = '../calendarHeatmapParts.svelte'
 /** The default text of a MonthHeader, a WeekdayHeader and a LegendItem. */
@@ -1077,6 +1088,39 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   sidebar: {
     content: {
       root: { from: '../SidebarRootContent.svelte', name: 'SidebarRootContent' },
+    },
+  },
+  'availability-grid': {
+    skip: ['dayButton', 'timeButton', 'hiddenInput', 'status'],
+    before: { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridRootOptions' },
+    hooks: {
+      root: { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridRoot' },
+      ...Object.fromEntries(
+        ['gridHeader', 'gridBody', 'gridRow', 'dayHeader', 'timeHeader', 'cell', 'legendItem'].map(
+          (slot) => [slot, { from: AVAILABILITY_GRID_PARTS, name: 'useAvailabilityGridKeyed' }],
+        ),
+      ),
+    },
+    content: {
+      root: {
+        from: '../AvailabilityGridRootContent.svelte',
+        name: 'AvailabilityGridRootContent',
+      },
+      grid: {
+        from: '../AvailabilityGridGridContent.svelte',
+        name: 'AvailabilityGridGridContent',
+      },
+      dayHeader: { ...AVAILABILITY_GRID_HEADER_BUTTON, props: ['day'] },
+      timeHeader: { ...AVAILABILITY_GRID_HEADER_BUTTON, props: ['time'] },
+      activeCell: {
+        from: '../AvailabilityGridActiveCellContent.svelte',
+        name: 'AvailabilityGridActiveCellContent',
+      },
+      legendItem: {
+        from: '../AvailabilityGridLegendText.svelte',
+        name: 'AvailabilityGridLegendText',
+        props: ['level'],
+      },
     },
   },
   'calendar-heatmap': {
@@ -3987,6 +4031,7 @@ const WEEK_PREDICATES = {
 }
 
 const ngHeatmapHook = (name: string) => ({ from: '../calendarHeatmapParts', name })
+const ngAvailabilityHook = (name: string) => ({ from: '../availabilityGridParts', name })
 const TOUR_PARTS = '../tourParts'
 const MEDIA_PLAYER_PARTS = '../mediaPlayerParts'
 const SPOTLIGHT_PARTS = '../spotlightParts'
@@ -4844,6 +4889,82 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  'availability-grid': {
+    root: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridRoot'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridTail'),
+      types: {
+        value: `readonly ${coreType('AvailabilityRange')}[]`,
+        defaultValue: `readonly ${coreType('AvailabilityRange')}[]`,
+        days: `readonly ${coreType('AvailabilityDay')}[] | undefined`,
+        responses: `readonly ${coreType('AvailabilityResponse')}[] | undefined`,
+        labels: `Partial<${coreType('AvailabilityGridLabels')}> | undefined`,
+      },
+      inputs: {
+        isSlotUnavailable: {
+          type: `((day: ${coreType('AvailabilityDay')}, time: string) => boolean) | undefined`,
+          initial: 'undefined',
+          doc: 'Whether the slot of a day that starts at a time cannot be painted.',
+        },
+        getLevel: {
+          type: `((count: number, scale: { max: number; levels: number }) => number) | undefined`,
+          initial: 'undefined',
+          doc: 'Maps how many are free to a level, replacing the linear mapping.',
+        },
+      },
+    },
+    grid: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridGrid'),
+      injected: {
+        layout: {
+          ...ngAvailabilityHook('injectAvailabilityGridLayout'),
+          owner: true,
+          doc: 'The layout of the grid: `days` and `rows`.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((layout: ${coreType('AvailabilityGridLayout')}) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: "A function of the layout whose result is rendered as the grid's content (the children function of the other adapters). In a template, use the directive's `layout` signal instead.",
+        },
+      },
+    },
+    gridHeader: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    gridBody: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    gridRow: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    dayHeader: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridDayHeader'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridHeaderButton'),
+    },
+    timeHeader: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridTimeHeader'),
+      afterContent: ngAvailabilityHook('appendAvailabilityGridHeaderButton'),
+    },
+    cell: { hooks: ngAvailabilityHook('injectAvailabilityGridKeyed') },
+    legendItem: { hooks: ngAvailabilityHook('injectAvailabilityGridLegendItem') },
+    activeCell: {
+      hooks: ngAvailabilityHook('injectAvailabilityGridActiveCell'),
+      injected: {
+        cell: {
+          ...ngAvailabilityHook('injectAvailabilityGridActiveCellData'),
+          owner: true,
+          doc: 'The slot shown, or `null` while no slot is hovered or focused.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((cell: ${coreType('AvailabilityActiveCell')} | null) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: "A function of the slot whose result is the content (the children function of the other adapters). In a template, use the directive's `cell` signal instead.",
+        },
+      },
+    },
+    dayButton: { skip: true },
+    timeButton: { skip: true },
+    hiddenInput: { skip: true },
+    status: { skip: true },
   },
   'calendar-heatmap': {
     root: {

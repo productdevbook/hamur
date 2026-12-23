@@ -203,6 +203,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'sidebar',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'image-compare',
   'bottom-navigation',

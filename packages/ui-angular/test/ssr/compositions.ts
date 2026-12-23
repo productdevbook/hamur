@@ -111,6 +111,7 @@ import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
 import { CalendarHeatmap } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
@@ -2106,6 +2107,40 @@ export const compositions: Record<string, Type<unknown>> = {
       <p hamurFieldDescription>In US dollars</p>
     </div>
     <p>after</p>`,
+  ),
+  'availability-grid': root(
+    [AvailabilityGrid],
+    `
+    <div hamurAvailabilityGridRoot minTime="09:00" maxTime="12:00" [slotDuration]="60" [days]="[1, 2]" [defaultValue]="value" name="times">
+      <table hamurAvailabilityGridGrid #grid="hamurAvailabilityGridGrid">
+        <thead hamurAvailabilityGridGridHeader>
+          <tr hamurAvailabilityGridGridRow>
+            <td></td>
+            @for (day of grid.layout().days; track day.day) {
+              <th hamurAvailabilityGridDayHeader [day]="day.day"></th>
+            }
+          </tr>
+        </thead>
+        <tbody hamurAvailabilityGridGridBody>
+          @for (row of grid.layout().rows; track row.time) {
+            <tr hamurAvailabilityGridGridRow>
+              <th hamurAvailabilityGridTimeHeader [time]="row.time"></th>
+              @for (day of grid.layout().days; track day.day) {
+                <td hamurAvailabilityGridCell [day]="day.day" [time]="row.time"></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div hamurAvailabilityGridActiveCell></div>
+      <div hamurAvailabilityGridLegend>
+        @for (level of [0, 1, 2, 3, 4]; track level) {
+          <span hamurAvailabilityGridLegendItem [level]="level"></span>
+        }
+      </div>
+    </div>
+    <p>after</p>`,
+    { value: [{ day: 1, start: '09:00', end: '11:00' }] },
   ),
   'calendar-heatmap': root(
     [CalendarHeatmap],

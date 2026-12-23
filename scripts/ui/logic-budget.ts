@@ -205,6 +205,7 @@ const NEW_COMPONENTS = [
   'sidebar',
   'lightbox',
   'calendar-heatmap',
+  'availability-grid',
   'prompt-input',
   'image-compare',
   'phone-input',

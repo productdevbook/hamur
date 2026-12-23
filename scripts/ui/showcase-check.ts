@@ -464,6 +464,10 @@ const components = [
   'PhoneInputForm',
   'PhoneInputCountries',
   'BottomNavigation',
+  'AvailabilityGrid',
+  'AvailabilityGridPoll',
+  'AvailabilityGridActions',
+  'AvailabilityGridForm',
   'Sticky',
   'StickyStacked',
   'StickySidebar',
@@ -4037,6 +4041,9 @@ async function sidebarDrawer(
   if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
     throw new Error('Escape did not return focus to the Trigger')
 }
+/** An AvailabilityGrid's slot. */
+const availabilityCell = (page: Page) => (day: number | string, time: string) =>
+  page.locator(`.host [role=gridcell][data-day="${day}"][data-time="${time}"]`)
 /** A CalendarHeatmap's day cell, padding included. */
 const heatmapCell = (page: Page, date: string) =>
   page.locator(`.host [role=grid] [role=gridcell][data-date="${date}"]`)
@@ -16967,6 +16974,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.insertText('+39 06 1234567')
     await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
     return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
+  },
+  async AvailabilityGrid(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    const total = host.locator('.availability-stack > .muted')
+    await textIs(total, '13 hours a week', 'on mount')
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'true', 'on mount')
+    await attributeIs(cell(2, '09:00'), 'aria-selected', 'false', 'on mount')
+    await cell(2, '09:00').hover()
+    await page.mouse.down()
+    await cell(2, '09:30').hover()
+    await attributeIs(cell(2, '09:30'), 'data-preview', 'add', 'during a drag')
+    await textIs(total, '13 hours a week', 'during a drag')
+    await page.mouse.up()
+    await textIs(total, '14 hours a week', 'after the release')
+    await cell(2, '09:00').focus()
+    await page.keyboard.press('Delete')
+    await textIs(total, '13.5 hours a week', 'Delete')
+    return 'thirteen hours painted; a drag previews two slots and adds an hour on release, and Delete takes half of it back'
+  },
+  async AvailabilityGridPoll(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    await attributeIs(cell('2026-03-12', '16:00'), 'data-level', '3', 'on mount')
+    await attributeIs(cell('2026-03-12', '09:00'), 'data-level', '0', 'on mount')
+    await attributeIs(cell('2026-03-12', '16:00'), 'aria-selected', null, 'on mount')
+    await attributeIs(cell('2026-03-12', '16:00'), 'aria-description', 'Ben, Dee, Eve', 'on mount')
+    await cell('2026-03-12', '16:00').hover()
+    const active = (await host.locator('.availability-active').textContent()) ?? ''
+    if (!active.includes('3 of 5 available')) throw new Error(`the ActiveCell says "${active}"`)
+    if ((await host.locator('.availability-level').count()) !== 5)
+      throw new Error('the Legend does not have five levels')
+    return 'three of five free on Thursday at 16:00, named and shown in the ActiveCell, with five legend levels'
+  },
+  async AvailabilityGridActions(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    await attributeIs(cell(1, '12:00'), 'aria-disabled', 'true', 'lunch')
+    await host.getByRole('button', { name: 'Copy Monday to the week' }).click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'true', 'after Copy Monday')
+    await host.getByRole('button', { name: 'Erase' }).click()
+    await cell(5, '09:00').click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'false', 'a click with Erase')
+    await cell(5, '09:00').click()
+    await attributeIs(cell(5, '09:00'), 'aria-selected', 'false', 'a second click with Erase')
+    await host.getByRole('button', { name: 'Clear' }).click()
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'false', 'after Clear')
+    return 'lunch cannot be painted; Copy Monday fills Friday, Erase only removes, and Clear empties the grid'
+  },
+  async AvailabilityGridForm(page) {
+    const host = page.locator('.host')
+    const cell = availabilityCell(page)
+    const send = host.getByRole('button', { name: 'Send' })
+    await send.click()
+    await host.getByText('Paint at least one time.').waitFor()
+    await cell(1, '09:00').click()
+    await send.click()
+    await textIs(host.locator('.output'), '[{"day":1,"start":"09:00","end":"10:00"}]', 'after Send')
+    await host.getByRole('button', { name: 'Reset' }).click()
+    await attributeIs(cell(1, '09:00'), 'aria-selected', 'false', 'after Reset')
+    return 'an empty Send shows the error; one slot is sent as JSON and Reset empties it'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')

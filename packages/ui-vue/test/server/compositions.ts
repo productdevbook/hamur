@@ -136,6 +136,8 @@ import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
 import type { CalendarHeatmapLayout } from '../../src/calendar-heatmap'
+import { AvailabilityGrid } from '../../src/availability-grid'
+import type { AvailabilityGridLayout } from '@hamur/ui-core'
 import { WeekPicker } from '../../src/week-picker'
 
 export interface Composition {
@@ -321,6 +323,47 @@ const dialog = (open: boolean) => () =>
       ]),
     ]),
   ])
+
+const availabilityGrid = () =>
+  h(
+    AvailabilityGrid.Root,
+    {
+      minTime: '09:00',
+      maxTime: '12:00',
+      slotDuration: 60,
+      days: [1, 2],
+      defaultValue: [{ day: 1, start: '09:00', end: '11:00' }],
+      name: 'times',
+    },
+    () => [
+      h(AvailabilityGrid.Grid, null, {
+        default: (layout: AvailabilityGridLayout) => [
+          h(AvailabilityGrid.GridHeader, null, () =>
+            h(AvailabilityGrid.GridRow, null, () => [
+              h('td'),
+              ...layout.days.map((day) =>
+                h(AvailabilityGrid.DayHeader, { key: day.day, day: day.day }),
+              ),
+            ]),
+          ),
+          h(AvailabilityGrid.GridBody, null, () =>
+            layout.rows.map((row) =>
+              h(AvailabilityGrid.GridRow, { key: row.time }, () => [
+                h(AvailabilityGrid.TimeHeader, { time: row.time }),
+                ...layout.days.map((day) =>
+                  h(AvailabilityGrid.Cell, { key: day.day, day: day.day, time: row.time }),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      }),
+      h(AvailabilityGrid.ActiveCell),
+      h(AvailabilityGrid.Legend, null, () =>
+        [0, 1, 2, 3, 4].map((level) => h(AvailabilityGrid.LegendItem, { key: level, level })),
+      ),
+    ],
+  )
 
 const calendarHeatmap = () =>
   h(
@@ -977,6 +1020,7 @@ export const compositions: Composition[] = [
       ),
   },
   { name: 'CalendarHeatmap', render: calendarHeatmap },
+  { name: 'AvailabilityGrid', render: availabilityGrid },
   {
     name: 'PromptInput',
     render: () => [

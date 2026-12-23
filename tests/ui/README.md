@@ -60,6 +60,9 @@ two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and
 `src/lightbox/Lightbox.test.tsx`. `calendar-heatmap` has its fixture in
 `src/calendar-heatmap/fixtures.tsx` (March 2026 from the Grid's layout, a Legend of five levels and
 the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
+`availability-grid` has its fixture in `src/availability-grid/fixtures.tsx` (Monday to Wednesday,
+09:00 to 12:00, a Legend of five and the ActiveCell, with stubbed cell rects in jsdom for pointer
+drags) and its cases in `src/availability-grid/AvailabilityGrid.test.tsx`.
 `prompt-input` has its fixture in `src/prompt-input/fixtures.tsx` (a Root with an Input and a Submit,
 and helpers to type, press a key and place the caret) and its cases in
 `src/prompt-input/PromptInput.test.tsx`.

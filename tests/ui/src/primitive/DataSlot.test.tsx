@@ -379,6 +379,7 @@ const UNSHOWN: Record<string, string[]> = {
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
   'calendar-heatmap': ['Caption'],
+  'availability-grid': ['Caption'],
   'loading-overlay': ['Overlay'],
 }
 

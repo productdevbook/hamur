@@ -1007,6 +1007,16 @@ hooks are `src/calendar-heatmap/calendarHeatmapParts.ts`). `hamurCalendarHeatmap
 for the `@for` of its rows, and ActiveDay `day`; a MonthHeader, WeekdayHeader, LegendItem and
 ActiveDay without content show their default text.
 
+### Availability Grid
+
+Not in upstream. `AvailabilityGrid` is the array of its 12 parts, generated over dom's
+`availabilityGridPrimitive` (`bun scripts/ui/gen-parts.ts availability-grid --framework angular`; the
+hooks are `src/availability-grid/availabilityGridParts.ts`). `hamurAvailabilityGridRoot` emits
+`valueChange` and appends the hidden input and the status region. The Grid exports `layout`
+(`#grid="hamurAvailabilityGridGrid"`) for the `@for` of its rows, and ActiveCell `cell`. A DayHeader
+and a TimeHeader put their content in a `<button>`; without content they, a LegendItem and
+ActiveCell show their default text.
+
 ### Prompt Input
 
 Not in upstream. `PromptInput` is the array of Root, Input and Submit, generated over dom's

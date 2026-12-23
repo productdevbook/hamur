@@ -298,6 +298,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sidebar: /^(Sidebar|sidebar\.)/,
   lightbox: /^(Lightbox|lightbox\.)/,
   'calendar-heatmap': /^(CalendarHeatmap|calendar-heatmap\.)/,
+  'availability-grid': /^(AvailabilityGrid|availability-grid\.)/,
   'prompt-input': /^(PromptInput|prompt-input\.)/,
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
@@ -545,6 +546,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/cascader-idioms.test.ts'],
     },
     'image-cropper': ANGULAR_PRIMITIVE_ROOT,
+    'availability-grid': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'signature-pad': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1046,6 +1051,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'tag-group': react('packages/ui-react/src/tag-group/root/TagGroupRoot.tsx', 'TagGroupRoot'),
     editable: react('packages/ui-react/src/editable/root/EditableRoot.tsx', 'EditableRoot'),
     cascader: react('packages/ui-react/src/cascader/root/CascaderRoot.tsx', 'CascaderRoot'),
+    'availability-grid': react(
+      'packages/ui-react/src/availability-grid/root/AvailabilityGridRoot.tsx',
+      'AvailabilityGridRoot',
+    ),
     'signature-pad': react(
       'packages/ui-react/src/signature-pad/root/SignaturePadRoot.tsx',
       'SignaturePadRoot',
@@ -1261,6 +1270,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'image-cropper': VUE_PRIMITIVE_ROOT,
     'signature-pad': VUE_PRIMITIVE_ROOT,
+    'availability-grid': VUE_PRIMITIVE_ROOT,
     composite: VUE_PRIMITIVE_ROOT,
     'focus-trap': VUE_PRIMITIVE_ROOT,
     'angle-slider': VUE_PRIMITIVE_ROOT,
@@ -1705,6 +1715,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'focus-trap': {
       file: 'packages/ui-svelte/src/focus-trap/parts/FocusTrapRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'availability-grid': {
+      file: 'packages/ui-svelte/src/availability-grid/parts/AvailabilityGridRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'signature-pad': {

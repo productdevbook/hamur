@@ -18,6 +18,15 @@ import {
   startOfWeek,
 } from './date'
 import type { DateRange, DateString, MonthString, Weekday } from './date'
+import {
+  HEAT_LEVELS,
+  formatHeatNumber as formatCalendarHeatmapNumber,
+  getDefaultHeatLevel as getDefaultCalendarHeatmapLevel,
+  getHeatLegend,
+  getHeatLevel as getCalendarHeatmapLevel,
+  getHeatLevelCount as getCalendarHeatmapLevelCount,
+} from './heat-level'
+import type { GetHeatLevel } from './heat-level'
 import type { Props } from './props'
 
 /**
@@ -34,10 +43,7 @@ export type CalendarHeatmapValue = DateString | DateRange | null
 export type CalendarHeatmapData = Readonly<Record<string, number>>
 
 /** Maps a day's value to its level, `0` to `levels - 1`; `max` is the range's largest value. */
-export type CalendarHeatmapGetLevel = (
-  value: number,
-  context: { max: number; levels: number },
-) => number
+export type CalendarHeatmapGetLevel = GetHeatLevel
 
 /** The text of a day's value in its name, the tooltip and ActiveDay. */
 export type CalendarHeatmapGetAriaValueText = (value: number, date: DateString) => string
@@ -96,7 +102,7 @@ export function getCalendarHeatmapLabels(
 export const CALENDAR_HEATMAP_DEFAULTS = {
   locale: 'en-US',
   orientation: 'horizontal' as CalendarHeatmapOrientation,
-  levels: 5,
+  levels: HEAT_LEVELS,
   selectionMode: 'none' as CalendarHeatmapSelectionMode,
 }
 
@@ -110,8 +116,7 @@ export const CALENDAR_HEATMAP_WARNINGS = {
     'CalendarHeatmap got a `start` after its `end`, so it renders no weeks. ' +
     'Pass a `start` on or before the `end`.',
   levels:
-    'CalendarHeatmap needs at least 2 `levels`, so it uses 2. ' +
-    'Pass an integer of 2 or more.',
+    'CalendarHeatmap needs at least 2 `levels`, so it uses 2. ' + 'Pass an integer of 2 or more.',
   getLevel:
     'CalendarHeatmap `getLevel` returned {level} for {value}, outside 0 to {top}, so ' +
     'the level was clamped. Return an integer from 0 to `levels - 1`.',
@@ -181,8 +186,7 @@ export function getCalendarHeatmapValue(
   data: CalendarHeatmapData | undefined,
   date: string,
 ): number | null {
-  const value =
-    data && Object.prototype.hasOwnProperty.call(data, date) ? data[date] : undefined
+  const value = data && Object.prototype.hasOwnProperty.call(data, date) ? data[date] : undefined
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
@@ -217,52 +221,14 @@ export function getCalendarHeatmapStats(
   return { max: count ? max : 0, total, count, integer }
 }
 
-/** `levels` read as an integer of at least 2. */
-export function getCalendarHeatmapLevelCount(levels: number | undefined) {
-  const count = Math.floor(Number(levels ?? CALENDAR_HEATMAP_DEFAULTS.levels))
-  return Number.isFinite(count) && count >= 2 ? count : 2
-}
-
-/** The default mapping: 0 at or below 0, else linear to the range's largest value. */
-export function getDefaultCalendarHeatmapLevel(value: number, max: number, levels: number) {
-  if (!(value > 0) || !(max > 0)) return 0
-  return Math.min(levels - 1, 1 + Math.floor((value / max) * (levels - 1)))
-}
-
-/**
- * A value's level: `getLevel`'s result rounded and clamped to `0..levels - 1`, else the default
- * mapping. `clamped` tells that `getLevel` returned a level outside.
- */
-export function getCalendarHeatmapLevel(
-  value: number,
-  max: number,
-  levels: number,
-  getLevel?: CalendarHeatmapGetLevel,
-): { level: number; clamped: boolean } {
-  if (!getLevel) return { level: getDefaultCalendarHeatmapLevel(value, max, levels), clamped: false }
-  const raw = Math.round(Number(getLevel(value, { max, levels })))
-  const level = Number.isFinite(raw) ? Math.min(levels - 1, Math.max(0, raw)) : 0
-  return { level, clamped: level !== raw }
-}
-
-const numberFormatters = new Map<string, Intl.NumberFormat>()
-
-/** A number in the locale's format, as `Intl.NumberFormat(locale)` writes it. */
-export function formatCalendarHeatmapNumber(locale: string, value: number) {
-  let formatter = numberFormatters.get(locale)
-  if (!formatter) {
-    try {
-      formatter = new Intl.NumberFormat(locale)
-    } catch {
-      formatter = new Intl.NumberFormat('en-US')
-    }
-    numberFormatters.set(locale, formatter)
-  }
-  return formatter.format(value)
+export {
+  formatCalendarHeatmapNumber,
+  getCalendarHeatmapLevel,
+  getCalendarHeatmapLevelCount,
+  getDefaultCalendarHeatmapLevel,
 }
 
 const rangeFormatters = new Map<string, Intl.DateTimeFormat>()
-
 
 function utc(date: DateString) {
   const parsed = parseDate(date)!
@@ -443,7 +409,10 @@ export function resolveCalendarHeatmapModel(
   return model
 }
 
-const inRange = (model: CalendarHeatmapModel, date: string | null | undefined): date is DateString =>
+const inRange = (
+  model: CalendarHeatmapModel,
+  date: string | null | undefined,
+): date is DateString =>
   model.range != null &&
   isValidDate(date) &&
   compareDates(date, model.range.start) >= 0 &&
@@ -491,7 +460,10 @@ const spansYears = (model: CalendarHeatmapModel) =>
   model.range != null && model.range.start.slice(0, 4) !== model.range.end.slice(0, 4)
 
 /** The month of a week: the month of its first day inside the range. */
-export function getCalendarHeatmapWeekMonth(model: CalendarHeatmapModel, week: CalendarHeatmapWeek) {
+export function getCalendarHeatmapWeekMonth(
+  model: CalendarHeatmapModel,
+  week: CalendarHeatmapWeek,
+) {
   const first = week.days.find((day) => !day.padding)
   return first ? getMonthOf(first.date) : null
 }
@@ -516,7 +488,9 @@ export function getCalendarHeatmapMonths(
       start: index,
       span: 1,
       short: formatMonthCell(model.locale, month, 'short'),
-      long: years ? formatMonthName(model.locale, month) : formatMonthCell(model.locale, month, 'long'),
+      long: years
+        ? formatMonthName(model.locale, month)
+        : formatMonthCell(model.locale, month, 'long'),
     })
   })
   return months
@@ -578,37 +552,20 @@ export function getCalendarHeatmapLayout(model: CalendarHeatmapModel): CalendarH
 }
 
 /** The level and the bounds of every level, with the legend's texts. */
-export function getCalendarHeatmapLegend(model: CalendarHeatmapModel): CalendarHeatmapLegendLevel[] {
-  const { levels, stats, labels, locale } = model
+export function getCalendarHeatmapLegend(
+  model: CalendarHeatmapModel,
+): CalendarHeatmapLegendLevel[] {
+  const { levels, stats, labels, locale, getLevel } = model
   const format = (value: number) => formatCalendarHeatmapNumber(locale, value)
-  const known = !model.getLevel && stats.max > 0
-  const level = (value: number) => getDefaultCalendarHeatmapLevel(value, stats.max, levels)
-  return Array.from({ length: levels }, (_, index) => {
-    if (index === 0) return { level: 0, min: null, max: 0, text: labels.levelEmpty }
-    if (!known) return { level: index, min: null, max: null, text: format(index) }
-    const low = ((index - 1) * stats.max) / (levels - 1)
-    const high = index === levels - 1 ? stats.max : (index * stats.max) / (levels - 1)
-    let min = low
-    let max = high
-    if (stats.integer) {
-      let first = Math.max(1, Math.ceil(low))
-      while (first > 1 && level(first - 1) >= index) first -= 1
-      while (first <= stats.max && level(first) < index) first += 1
-      let last = index === levels - 1 ? stats.max : Math.max(first, Math.ceil(high) - 1)
-      while (last > first && level(last) > index) last -= 1
-      while (last < stats.max && level(last + 1) === index) last += 1
-      if (first <= last && level(first) === index && level(last) === index) {
-        min = first
-        max = last
-      }
-    }
-    return {
-      level: index,
-      min,
-      max,
-      text: labels.level.replace('{min}', format(min)).replace('{max}', format(max)),
-    }
-  })
+  return getHeatLegend({ levels, max: stats.max, integer: stats.integer, getLevel }).map(
+    (entry) => {
+      const { level, min, max } = entry
+      if (level === 0) return { ...entry, text: labels.levelEmpty }
+      if (min === null || max === null) return { ...entry, text: format(level) }
+      const text = labels.level.replace('{min}', format(min)).replace('{max}', format(max))
+      return { ...entry, text }
+    },
+  )
 }
 
 /** The state of one day, the data its Cell and ActiveDay show. */
@@ -639,7 +596,10 @@ export interface CalendarHeatmapDayState {
 export function getCalendarHeatmapDayLevel(model: CalendarHeatmapModel, date: string) {
   const value = inRange(model, date) ? getCalendarHeatmapValue(model.data, date) : null
   if (value === null) return { value, level: 0, clamped: false }
-  return { value, ...getCalendarHeatmapLevel(value, model.stats.max, model.levels, model.getLevel) }
+  return {
+    value,
+    ...getCalendarHeatmapLevel(value, model.stats.max, model.levels, model.getLevel),
+  }
 }
 
 /** The text of a day: the value, then the full date, then the state words. */
@@ -656,7 +616,8 @@ export function getCalendarHeatmapDayText(
       : model.labels.cell
           .replace(
             '{value}',
-            model.getAriaValueText?.(value, date) ?? formatCalendarHeatmapNumber(model.locale, value),
+            model.getAriaValueText?.(value, date) ??
+              formatCalendarHeatmapNumber(model.locale, value),
           )
           .replace('{date}', full),
   ]
@@ -711,7 +672,9 @@ export interface CalendarHeatmapCellState {
   preview: boolean
 }
 
-export function getCalendarHeatmapCellState(day: CalendarHeatmapDayState): CalendarHeatmapCellState {
+export function getCalendarHeatmapCellState(
+  day: CalendarHeatmapDayState,
+): CalendarHeatmapCellState {
   return {
     date: day.date,
     value: day.value,
@@ -797,7 +760,10 @@ export function getCalendarHeatmapMonthHeaderAttributes(
 }
 
 /** The visible text of a MonthHeader without children: the short month name. */
-export function getCalendarHeatmapMonthText(model: CalendarHeatmapModel, month: string | undefined) {
+export function getCalendarHeatmapMonthText(
+  model: CalendarHeatmapModel,
+  month: string | undefined,
+) {
   const valid = month ? getMonthOf(month) : null
   return valid ? formatMonthCell(model.locale, valid, 'short') : ''
 }
@@ -819,7 +785,10 @@ export function getCalendarHeatmapWeekdayHeaderAttributes(
 }
 
 /** The visible text of a WeekdayHeader without children: the short weekday name. */
-export function getCalendarHeatmapWeekdayText(model: CalendarHeatmapModel, weekday: number | undefined) {
+export function getCalendarHeatmapWeekdayText(
+  model: CalendarHeatmapModel,
+  weekday: number | undefined,
+) {
   return typeof weekday === 'number' && weekday >= 0 && weekday <= 6
     ? getWeekdayName(model.locale, weekday, 'short')
     : ''
