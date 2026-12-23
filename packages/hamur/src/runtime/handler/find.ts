@@ -176,10 +176,14 @@ export function createFinder({
     if (PLAIN.test(pattern)) statics.add(`${base}${pattern}`)
   }
   for (const route of serverRoutes) addStatic(route.path)
+  const addPage = (pattern: string) => {
+    for (const path of expandOptional(pattern)) addStatic(path)
+  }
   const visit = (list: readonly LazyRoute[]) => {
     for (const page of list) {
-      for (const path of [page.path, ...(page.aliases ?? [])].flatMap(expandOptional)) addStatic(path)
-      visit(page.children)
+      addPage(page.path)
+      for (const alias of page.aliases ?? []) addPage(alias)
+      if (page.children.length) visit(page.children)
     }
   }
   visit(routes)

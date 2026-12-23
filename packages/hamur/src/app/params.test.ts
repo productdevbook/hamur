@@ -62,3 +62,22 @@ describe("param matchers", () => {
     setRoutePaths([], "/")
   })
 })
+
+test("matcher order and the original alias survive expansion of an inner optional param", () => {
+  setParamMatchers({
+    z: { file: "z.ts", match: () => true },
+    a: { file: "a.ts", match: (value) => value === "yes" },
+  })
+  const table = createRouteTable(
+    ["z", "a"].map((name) => ({
+      ...page(name, `/${name}/:lang?/post/:id`, { id: name }),
+      aliases: ["/alias/:lang?/post/:id"],
+    })),
+  )
+  for (const prefix of ["/alias", "/alias/en"]) {
+    const found = table.match(`${prefix}/post/yes`)!
+    expect(found.alias).toBe("/alias/:lang?/post/:id")
+    expect(found.chain[0]!.name).toBe("a")
+    expect(table.match(`${prefix}/post/no`)?.chain[0]!.name).toBe("z")
+  }
+})
