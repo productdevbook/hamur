@@ -519,6 +519,9 @@
   }
 }
 @media (max-width: 720px) {
+  .ui-theme-stage {
+    min-height: 270px;
+  }
   .ui-start > .u-wall,
   .ui-split > .u-wall,
   .ui-story-keys,
