@@ -9,6 +9,7 @@ const enabled = process.platform === "darwin" && hasBrowser("webkit")
 async function heldApp(library: string) {
   const { origin } = await preview(library)
   let gate = Promise.withResolvers<void>()
+  let asked = Promise.withResolvers<void>()
   let entry: string | undefined
   const server = Bun.serve({
     port: 0,
@@ -16,16 +17,27 @@ async function heldApp(library: string) {
     fetch: async (request) => {
       const { pathname, search } = new URL(request.url)
       if (pathname === "/blank") return new Response("<!doctype html>", { headers: { "content-type": "text/html" } })
-      if (pathname === entry) await gate.promise
+      if (pathname === entry) {
+        asked.resolve()
+        await gate.promise
+      }
       const answer = await fetch(new URL(pathname + search, origin), { redirect: "manual", decompress: false })
-      return new Response(answer.body, answer)
+      const held = new Response(answer.body, answer)
+      held.headers.set("cache-control", "no-store")
+      return held
     },
   })
   const open = async (page: TestPage, path: string) => {
     gate = Promise.withResolvers()
+    asked = Promise.withResolvers()
     const html = await (await fetch(new URL(path, origin))).text()
     entry = new URL(html.match(/<script type="module" src="([^"]+)"/)![1]!, origin).pathname
     await page.evaluate(`void setTimeout(() => (location.href = ${JSON.stringify(path)}))`)
+    // An evaluate WebKit is running as the document changes may never answer, and the next one waits for it.
+    await Promise.race([
+      asked.promise,
+      Bun.sleep(15_000).then(() => Promise.reject(new Error(`WebKit never asked for the client entry of ${path}`))),
+    ])
     await until(page, `location.pathname === ${JSON.stringify(path)} && document.readyState !== "loading"`)
   }
   return { url: server.url.href, open, release: () => gate.resolve(), stop: () => server.stop(true) }
@@ -41,9 +53,10 @@ async function until(page: TestPage, condition: string): Promise<void> {
   }
 }
 
-const out = (page: TestPage) => page.evaluate<string | null>(`document.getElementById("out")?.textContent ?? null`)
+const out = (page: TestPage) =>
+  page.evaluate<string | null>(`document.getElementById("out")?.textContent.trim() ?? null`)
 const says = (page: TestPage, value: string) =>
-  until(page, `document.getElementById("out")?.textContent === ${JSON.stringify(value)}`)
+  until(page, `document.getElementById("out")?.textContent.trim() === ${JSON.stringify(value)}`)
 /** A press and its click; `element.click()` alone has no press. */
 const tap = (page: TestPage, ...ids: string[]) =>
   page.evaluate(`void ${JSON.stringify(ids)}.forEach((id) => {
