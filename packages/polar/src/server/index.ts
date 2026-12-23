@@ -8,13 +8,15 @@ import type { Billing } from "./billing.ts"
 import type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 import type { Product } from "./products.ts"
 import type { PlanFailure, PortalFailure } from "./portal.ts"
-import { access, checkout, portal, products, usage } from "./runtime.ts"
+import type { ClaimOptions, ClaimResult } from "./claim.ts"
+import { access, checkout, claimPurchases as claim, deletions, portal, products, usage } from "./runtime.ts"
 import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./request.ts"
 import type { TrackOptions } from "./usage.ts"
 
 export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
+export type { ClaimOptions, ClaimResult } from "./claim.ts"
 export type { PlanFailure, PortalFailure } from "./portal.ts"
 export type { Product } from "./products.ts"
 export { PolarRefusedError } from "./request.ts"
@@ -66,6 +68,22 @@ export function changePlan(
  */
 export function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void> {
   return usage.trackUsage(who, meter, options)
+}
+
+/**
+ * Gives the customer of the request what a guest bought with `verifiedEmail`: `"claimed"`, `"none"` without such a guest, or `"taken"`, which
+ * changes nothing. Whoever has the address gets the purchases, so call it only once the app has proved that it is the visitor's.
+ */
+export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult> {
+  return claim(event, options)
+}
+
+/**
+ * Ends what the customer with your ID `id` has, at once, and has them deleted at Polar after the answer, which ends their subscriptions and
+ * refunds nothing. Call it when you delete the account, and give its ID to nobody else.
+ */
+export function deleteCustomer(id: string | number): Promise<void> {
+  return deletions.deleteCustomer(id)
 }
 
 /** The products of the config in its order, with the name, the text and the price they have in Polar, out of the copy in the database. */

@@ -4,8 +4,9 @@ import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
 import { createAsking, isAboutOne, type Asking } from "./asking.ts"
 import type { Names } from "./billing.ts"
-import { dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
+import { deleteGuestCheckouts, dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
+import type { Deletions } from "./deletions.ts"
 import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
@@ -28,6 +29,7 @@ export interface SyncOptions {
   orders: Orders
   products: Pick<Products, "refreshAll">
   usage: Pick<Usage, "sendDue">
+  deletions: Pick<Deletions, "sendDue">
   now(): number
 }
 
@@ -53,7 +55,7 @@ const TRIED_FOR = 30 * DAY
 const OVERLAP = 5 * MINUTE
 const PAGE = 100
 const MOST_PAGES = 10
-/** How long the rows of told events and of deleted customers stay. */
+/** How long the rows of told events, of deleted customers and of the checkouts of guests stay. */
 const KEPT = 100 * DAY
 const ORDERS = "/v1/orders/"
 const REFUNDS = "/v1/refunds/"
@@ -93,6 +95,7 @@ export function createSync({
   orders,
   products,
   usage,
+  deletions,
   now,
 }: SyncOptions) {
   const at = (ms = 0) => new Date(now() + ms)
@@ -346,7 +349,8 @@ export function createSync({
     const db = database()
     const before = at(-KEPT)
     await db.run`delete from polar_events where server = ${server} and emitted_at < ${before}`
-    await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before}`
+    await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before} and delete_at is null`
+    await deleteGuestCheckouts(db, server, before)
     if (!goesOn()) return
     await products.refreshAll()
     await finish("daily", at(DAY))
@@ -365,8 +369,11 @@ export function createSync({
         // Orders that cannot be read say nothing of the customers.
         { asks: true, again: true, work: readCustomers },
         { asks: false, work: checkPaid },
+        // Before a deletion, after which Polar has nobody to count it for.
         { asks: true, work: ({ goesOn, asking }) => usage.sendDue({ goesOn, heard: () => asking.heard() }) },
         { asks: false, work: runDaily },
+        // After the daily work, so that the row outlives the last webhook of a customer who is deleted at Polar only now.
+        { asks: true, work: (run) => deletions.sendDue(run) },
       ]
       for (const { asks, again, work } of parts) {
         if (signal.aborted) break

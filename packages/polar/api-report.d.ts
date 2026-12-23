@@ -103,7 +103,12 @@ declare module "@hamur/polar/server" {
     discount?: string
     metadata?: Record<string, string | number | boolean>
     additional?: boolean
+    guest?: boolean
   }
+  export interface ClaimOptions {
+    verifiedEmail: string
+  }
+  export type ClaimResult = "claimed" | "none" | "taken"
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
@@ -138,6 +143,11 @@ declare module "@hamur/polar/server" {
   }
   type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
+  export interface TrackOptions {
+    id?: string
+    amount?: number
+    at?: Date
+  }
   export type Who =
     | HamurEvent
     | {
@@ -147,6 +157,8 @@ declare module "@hamur/polar/server" {
     event: HamurEvent,
     product: ProductName,
   ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+  export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
+  export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
   export function getProducts(): Promise<Product[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
@@ -158,6 +170,7 @@ declare module "@hamur/polar/server" {
     product: ProductName,
     options?: CheckoutOptions,
   ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
+  export function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
 }
 
 // @hamur/polar/middleware

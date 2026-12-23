@@ -21,7 +21,9 @@ export interface StoredCheckout {
 }
 
 export interface ReturningCheckout {
+  /** A random ID for a guest. */
   customer: string
+  guest: boolean
   product: string
   to: string
   back: string
@@ -106,6 +108,26 @@ export async function releaseCheckout(
   await db.run`update polar_checkouts set expires_at = ${FREE} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
 }
 
+/** Writes down the checkout of a guest. A random ID stands for the customer, since guests share no checkout, and none of it is looked at again. */
+export async function addGuestCheckout(
+  db: Database,
+  server: PolarServer,
+  {
+    id,
+    url,
+    product,
+    to,
+    back,
+    expiresAt,
+  }: Omit<ReturningCheckout, "customer" | "guest"> & { id: string; url: string; expiresAt: Date },
+): Promise<void> {
+  await db.run`insert into polar_checkouts (server, customer_id, product, guest, checkout_id, url, to_path, back_path, expires_at) values (${server}, ${crypto.randomUUID()}, ${product}, 1, ${id}, ${url}, ${to}, ${back}, ${expiresAt})`
+}
+
+export async function deleteGuestCheckouts(db: Database, server: PolarServer, before: Date): Promise<void> {
+  await db.run`delete from polar_checkouts where server = ${server} and guest = 1 and expires_at < ${before}`
+}
+
 export async function checkoutById(
   db: Database,
   server: PolarServer,
@@ -113,11 +135,19 @@ export async function checkoutById(
 ): Promise<ReturningCheckout | undefined> {
   const row = await db.first<{
     customer_id: string
+    guest: number
     product: string
     to_path: string
     back_path: string
-  }>`select customer_id, product, to_path, back_path from polar_checkouts where server = ${server} and checkout_id = ${id}`
-  return row && { customer: row.customer_id, product: row.product, to: row.to_path, back: row.back_path }
+  }>`select customer_id, guest, product, to_path, back_path from polar_checkouts where server = ${server} and checkout_id = ${id}`
+  if (!row) return undefined
+  return {
+    customer: row.customer_id,
+    guest: Number(row.guest) === 1,
+    product: row.product,
+    to: row.to_path,
+    back: row.back_path,
+  }
 }
 
 /** The first time stays, whoever says it: the way back, a webhook or the next checkout. One that was given back stays unpaid. */

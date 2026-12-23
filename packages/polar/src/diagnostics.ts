@@ -142,10 +142,9 @@ export const DIAGNOSTICS = {
   HAMUR_W7222: {
     title: "A deleted account has paid",
     message:
-      "order {order} was paid for a deleted account; its subscription is cancelled and the payment is not refunded",
+      "order {order} was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded",
     cause: "A checkout that was open when the account was deleted was paid afterwards.",
     fix: "Refund the order in Polar.",
-    retired: true,
   },
   HAMUR_W7223: {
     title: "Polar refuses a usage row",

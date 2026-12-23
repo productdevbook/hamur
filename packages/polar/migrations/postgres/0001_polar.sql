@@ -39,6 +39,7 @@ create table polar_checkouts (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   customer_id text not null,
   product text not null,
+  guest integer not null default 0,
   checkout_id text,
   url text,
   to_path text not null,

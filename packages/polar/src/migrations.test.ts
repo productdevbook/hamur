@@ -52,6 +52,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "server",
       "customer_id",
       "product",
+      "guest",
       "checkout_id",
       "url",
       "to_path",

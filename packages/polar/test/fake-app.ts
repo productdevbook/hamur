@@ -5,12 +5,16 @@ import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../db/src/runtime/database.ts"
 import type { Database } from "../../db/src/types.ts"
 import { createLogger, type LogRecord } from "../../hamur/src/log/logger.ts"
+import { createError } from "../../hamur/src/app/error.ts"
 import { createEvent, type HamurEvent } from "../../hamur/src/server/event.ts"
+import { getRequestIP } from "../../hamur/src/server/utils.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createClaim } from "../src/server/claim.ts"
+import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
 import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
@@ -78,6 +82,8 @@ interface FakeAppState {
   silent: ((path: string) => boolean) | undefined
   /** What happens to a request with usage, in the place of the answer of the fake. */
   ingest: ((events: UsageEvent[], send: () => Promise<PolarAnswer>) => Promise<PolarAnswer>) | undefined
+  /** The addresses of the guests who asked for a checkout. */
+  guests: string[]
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -121,6 +127,7 @@ export async function fakeApp({
     answerState: undefined,
     silent: undefined,
     ingest: undefined,
+    guests: [],
     sleep: undefined,
     slept: [],
   }
@@ -196,7 +203,13 @@ export async function fakeApp({
   const products = createProducts(shared)
   /** What a webhook asks Polar is not among the calls. */
   const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
-  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events, settle: gone })
+  const orders = createOrders({
+    ...quiet,
+    externalIdOf: createProducts(quiet).externalIdOf,
+    events,
+    settle: gone,
+    log: () => log,
+  })
   /** The calls of `polar:sync`. */
   const synced: string[] = []
   const syncing = {
@@ -253,9 +266,11 @@ export async function fakeApp({
       externalIdOf: createProducts(syncing).externalIdOf,
       events: untold,
       settle: gone,
+      log: () => log,
     }),
     products: createProducts(syncing),
     usage,
+    deletions: createDeletions({ ...syncing, later: () => {}, log: () => log }),
   })
   const shop = createShop({
     ...shared,
@@ -263,6 +278,10 @@ export async function fakeApp({
     externalIdOf: products.externalIdOf,
     redirect: { pricing: "/pricing", account: "/account" },
     customer: access.customer,
+    async limitGuest(event) {
+      state.guests.push(getRequestIP(event) ?? "unknown")
+      if (state.guests.length > 10) throw createError({ status: 429 })
+    },
     origin: () => ORIGIN,
     sleep,
   })
@@ -308,6 +327,12 @@ export async function fakeApp({
     access,
     checkout: createCheckout(shop),
     portal: createPortal(shop),
+    claimPurchases: createClaim(shop),
+    deleteCustomer: createDeletions({
+      ...base,
+      later: (work) => void afterwards.push(work),
+      log: () => log,
+    }).deleteCustomer,
     usage,
     /** Another process of the app. */
     usageOf,

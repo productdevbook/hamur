@@ -3,10 +3,12 @@ import { polar } from "#hamur/polar/access"
 import { baseURL, meters, products as listed, redirect, siteUrl } from "#hamur/polar/config"
 import { customerFile, sessionUser } from "#hamur/polar/customer"
 import { useDatabase } from "@hamur/db/server"
-import { after, emitAppEvent, useLogger, useSiteConfig, type HamurEvent } from "hamur/server"
+import { after, emitAppEvent, rateLimit, useLogger, useSiteConfig, type HamurEvent } from "hamur/server"
 import { DiagnosticError, ownRequestURL } from "hamur/server/internal"
 import { createAccess, runningEvent } from "./access.ts"
 import { createCheckout } from "./checkout.ts"
+import { createClaim } from "./claim.ts"
+import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
 import { createOrders } from "./orders.ts"
 import { createPortal } from "./portal.ts"
@@ -61,9 +63,11 @@ export const access = createAccess({ ...shared, customerFile, sessionUser })
 
 export const usage = createUsage({ ...telling, call, asked: access.asked, later, sleep })
 
+export const deletions = createDeletions({ ...telling, call, later })
+
 export const products = createProducts({ ...shared, call })
 
-const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle: SETTLE }
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle: SETTLE, log: telling.log }
 
 export const orders = createOrders({ ...ordering, events })
 
@@ -77,7 +81,10 @@ export const sync = createSync({
   orders: createOrders({ ...ordering, events: untold }),
   products,
   usage,
+  deletions,
 })
+
+const guestLimit = rateLimit({ limit: 10, window: 60 })
 
 const shop = createShop({
   ...shared,
@@ -86,6 +93,9 @@ const shop = createShop({
   call,
   externalIdOf: products.externalIdOf,
   customer: access.customer,
+  async limitGuest(event) {
+    await guestLimit({ event, input: undefined, context: {}, next: async () => undefined })
+  },
   origin,
   sleep,
 })
@@ -93,3 +103,5 @@ const shop = createShop({
 export const checkout = createCheckout(shop)
 
 export const portal = createPortal(shop)
+
+export const claimPurchases = createClaim(shop)

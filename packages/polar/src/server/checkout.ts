@@ -5,6 +5,7 @@ import { isAppPath } from "../app-path.ts"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct } from "../types.ts"
 import {
+  addGuestCheckout,
   checkoutById,
   claimCheckout,
   markPaid,
@@ -31,6 +32,8 @@ export interface CheckoutOptions {
   metadata?: Record<string, string | number | boolean>
   /** Sells beside what the customer has: no check of a subscription and of what is owned. */
   additional?: boolean
+  /** Sells to a visitor without a customer too: Polar asks for the email address. */
+  guest?: boolean
 }
 
 /** Why there is no checkout. `product` is what they are subscribed to; `null` for a product the config does not list. */
@@ -78,14 +81,17 @@ interface CheckoutState {
   customer: unknown
 }
 
-interface Sale {
+interface GuestSale {
   event: HamurEvent
-  buyer: Customer
-  name: string
-  product: PolarProduct
+  name: ProductName
   to: string
   back: string
   options: CheckoutOptions
+}
+
+interface Sale extends GuestSale {
+  buyer: Customer
+  product: PolarProduct
 }
 
 /** `startCheckout` and the address a buyer comes back to. */
@@ -171,19 +177,17 @@ export function createCheckout(shop: Shop) {
     throw refused("POST", CUSTOMERS, answer)
   }
 
-  async function create({
-    event,
-    buyer,
-    name,
-    back,
-    options,
-  }: Sale): Promise<{ id: string; url: string; expiresAt: Date } | CheckoutFailure> {
+  /** Without a buyer it is the checkout of a guest. */
+  async function create(
+    { event, name, back, options }: GuestSale,
+    buyer?: Customer,
+  ): Promise<{ id: string; url: string; expiresAt: Date } | CheckoutFailure> {
     const ip = getRequestIP(event)
     const body = {
       external_products: [name],
-      external_customer_id: buyer.id,
-      ...(text(buyer.email) ? { customer_email: buyer.email } : {}),
-      ...(text(buyer.name) ? { customer_name: buyer.name.slice(0, LONGEST_NAME) } : {}),
+      ...(buyer ? { external_customer_id: buyer.id } : {}),
+      ...(text(buyer?.email) ? { customer_email: buyer.email } : {}),
+      ...(text(buyer?.name) ? { customer_name: buyer.name.slice(0, LONGEST_NAME) } : {}),
       ...(ip !== undefined && !privateAddress(ip) ? { customer_ip_address: ip } : {}),
       // Polar puts the ID in the place of the braces, which must not be escaped.
       success_url: `${shop.addressOf(event, "/_hamur/polar/return")}?checkout_id={CHECKOUT_ID}`,
@@ -203,6 +207,26 @@ export function createCheckout(shop: Shop) {
       throw unavailable(`answered POST ${PATH} without a checkout`, {})
     const expiresAt = Date.parse(String(expires))
     return { id, url, expiresAt: new Date(Number.isNaN(expiresAt) ? now() + DAY : expiresAt) }
+  }
+
+  /** The address of a checkout of its own for each call: nothing tells a guest from the next one. */
+  async function openForGuest(sale: GuestSale): Promise<string | CheckoutFailure> {
+    const made = await create(sale)
+    if ("reason" in made) return made
+    await addGuestCheckout(database(), server, { ...made, product: sale.name, to: sale.to, back: sale.back })
+    return made.url
+  }
+
+  /** The path of the app for a guest: no copy has them, and what they paid for is Polar's to say. */
+  async function guestBack(event: HamurEvent, id: string, { to, back }: { to: string; back: string }): Promise<string> {
+    try {
+      const { status } = await readSettled(id)
+      if (status === "succeeded") await markPaid(database(), server, id, new Date(now()))
+      return status === "succeeded" || status === "confirmed" ? to : back
+    } catch (error) {
+      noteFailure(event, error)
+      return to
+    }
   }
 
   /** The address of the customer's one checkout for the product, made here or by another call; a buyer never gets one that no row has. */
@@ -249,7 +273,7 @@ export function createCheckout(shop: Shop) {
       const until = new Date(now() + CLAIM)
       if (!(await claimCheckout(database(), key, row, { to, back, until }))) continue
       try {
-        const made = await create(sale)
+        const made = await create(sale, sale.buyer)
         if ("reason" in made) {
           await releaseCheckout(database(), key, until)
           return made
@@ -296,6 +320,11 @@ export function createCheckout(shop: Shop) {
       const product = shop.productOf("startCheckout", name)
       const to = pathOf("to", options.to, targets.account)
       const back = pathOf("back", options.back, targets.pricing)
+      if (options.guest && !(await shop.customer(event))) {
+        await shop.limitGuest(event)
+        const opened = await openForGuest({ event, name, to, back, options })
+        return typeof opened === "string" ? sendTo(event, opened) : fail(409, opened)
+      }
       const buyer = await shop.buyer(event)
       const { email, emailVerified } = buyer
       // An address of someone else would take it from them at Polar. A database may have 0 or null for false.
@@ -315,9 +344,10 @@ export function createCheckout(shop: Shop) {
     async comeBack(event: HamurEvent): Promise<string> {
       const visitor = await shop.customer(event)
       const id = event.url.searchParams.get("checkout_id")
-      if (!visitor || id === null || !UUID.test(id)) return targets.account
+      if (id === null || !UUID.test(id)) return targets.account
       const row = await checkoutById(database(), server, id)
-      if (!row || row.customer !== visitor.id) return targets.account
+      if (row?.guest) return guestBack(event, id, row)
+      if (!visitor || row?.customer !== visitor.id) return targets.account
       try {
         const found = await readSettled(id)
         // The payment is still on its way, and a webhook says when it has arrived.
