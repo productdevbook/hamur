@@ -27,7 +27,6 @@
 /islands-and-streaming#deferred-values
 /islands-and-streaming#reading-one-await-and-usedeferred
 /islands-and-streaming#timeouts-and-errors
-/islands-and-streaming#blocking-false
 /islands-and-streaming#lazy-hydration
 /islands-and-streaming#server-only-components-and-pages
 /islands-and-streaming#server-only-components
@@ -125,7 +124,7 @@
 /api-reference/adapter#createrouteannouncer-createannouncer-announceractions-announcerrole-hideannouncer-resetannouncerclaims-writerouteannouncer-routeannouncerid-announcerpoliteid-announcerassertiveid
 /api-reference/adapter#routeannouncerstore-routeannouncerstate-routeannouncerpoliteness-routeannounceractions-routeannouncerprops-announcerstore-announcerstate-announcerpoliteness-announceractions
 /api-reference/adapter#resolvecalloptions-mergecalloptions-ispending
-/api-reference/adapter#matchesof-routedataof-matchedroute-routedataname-routedataof
+/api-reference/adapter#matchesof-matchedroute
 /api-reference/adapter#layoutsegments
 /api-reference/adapter#layoutof
 /api-reference/adapter#routename-routefor
@@ -168,7 +167,7 @@
 /api-reference/adapter#createblocker-blocker-blockerstore-shouldblock-useblockeroptions
 /api-reference/adapter#registersnapshot-snapshotoptions
 /api-reference/adapter#adapter-api-types
-/api-reference/adapter#routevalue-routerapi-navigateoptions-navigationstate-getcacheddata-getcacheddatacause-asyncdatahandler-fetchrequest-errorboundaryfallbackprops-routeloaderdata-usedataargs-routestate-rendermode
+/api-reference/adapter#routevalue-routerapi-navigateoptions-navigationstate-getcacheddata-getcacheddatacause-asyncdatahandler-fetchrequest-errorboundaryfallbackprops-routestate-rendermode
 /api-reference/adapter#navigation-navigationtype-beforenavigatehook-navigatehook-afternavigatehook
 /api-reference/adapter#resolvedlocation-navigationguard-navigationguardresult-navigationfailure-aftereachhook-routererrorhandler-routelistentry
 /api-reference/auth#hamurauth

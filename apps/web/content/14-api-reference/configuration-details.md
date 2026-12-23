@@ -418,7 +418,7 @@ Default: `true`.
 - A `useAsyncData` key and a `useFetch` `key` option you chose are never shared.
 - A call is not kept, and so runs for each page, when it fails, calls `taint()`, changes the status, a header or a cookie of the response, or returns a value that would not come back as it was (an `Error` inside it).
 - A `GET` handler that reads the request URL to answer shares the first page's answer; set `false` for it.
-- The loads of an `ensureStatic` page take only a value another such page's load made, so another page's call never hides a read of the request from the check; a call both kinds of page make can run once for each kind.
+- The calls of an `ensureStatic` page take only a value another such page's call made, so another page's call never hides a read of the request from the check; a call both kinds of page make can run once for each kind.
 
 ### `prerender.errorPages`
 
@@ -799,12 +799,6 @@ Default: `["http", "https", "mailto", "tel", "sms"]`.
 - The schemes that a `Link`, `navigate()`, `navigateTo()`, `redirect()` or `sendRedirect` target may carry, written without `:` and in lower case.
 - A path, `?query` or `#hash` target has no scheme and is not checked.
 - See [Routing](/routing).
-
-### `app.prefetchPreloadTags`
-
-Default: `false`.
-
-A prefetch that ran the target page's loads also runs their `head` exports and adds each `link rel="preload"` to the document as `rel="prefetch"`; the next navigation removes them.
 
 ### `app.cookieStore`
 

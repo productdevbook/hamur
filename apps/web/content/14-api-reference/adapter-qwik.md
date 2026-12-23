@@ -130,9 +130,9 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 `useMarkdownPage(): Readonly<{ value: MarkdownPage | undefined }>` is a read-only store of the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `value` is `undefined` on a page that is neither, and follows client navigations; read `value` in the render, or track it in `useTask$`. Outside an app it throws `useMarkdownPage() must be called inside a Hamur app`. `MarkdownPage` stands for `{ frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }`.
 
-### `useMatches`, `useRouteData`
+### `useMatches`
 
-`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its reads by name. `useRouteData(name)` gives the data of a load file of older apps; write `useData(reads)`.
+`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its reads by name.
 
 ### `useSearch`, `QwikSetSearch`
 

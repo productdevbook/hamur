@@ -422,9 +422,9 @@ One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `bounda
 
 `markdownPage` is set on the entry of a Markdown or MDX page: the page module's `markdownPage` export, `{ frontmatter, headings, toc }`, on the server and in the browser. `markdownPageOf(tree)` of `hamur/app` reads the deepest entry's.
 
-`pending` is set on the last entry of the tree a client navigation sends through `update` while it is still loading after 1000 ms: `{ id: "<route>:pending", component, pending: true }`, the pending component (`<page>.pending.<ext>` or `_pending.<ext>`) of the first page that is not on screen, in that page's place, below the entries on screen above it. `ctx.route` and `ctx.payload` are still those of the page on screen. Render it in that place, with no `Outlet` content and `useData()` as `null`, keep the levels above it mounted, and replace it with the page on the next `update`. The server and the first render never send one.
+`pending` is set on the last entry of the tree a client navigation sends through `update` while it is still loading after 1000 ms: `{ id: "<route>:pending", component, pending: true }`, the pending component (`<page>.pending.<ext>` or `_pending.<ext>`) of the first page that is not on screen, in that page's place, below the entries on screen above it. `ctx.route` and `ctx.payload` are still those of the page on screen. Render it in that place, with no `Outlet` content, keep the levels above it mounted, and replace it with the page on the next `update`. The server and the first render never send one.
 
-`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`. The tree of a slot with a page for the URL has `match`, the `{ path, params, matched }` of that page, which `layoutSegments` reads; a tree that stays after a navigation keeps the `match` it had.
+`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData(reads)` in it finds that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`. The tree of a slot with a page for the URL has `match`, the `{ path, params, matched }` of that page, which `layoutSegments` reads; a tree that stays after a navigation keeps the `match` it had.
 
 Wrap each entry that has `boundary` in the library's error boundary. When it catches, call `routeBoundary(ctx, entry, error)`: it returns the component to render in that place (the not-found component for a 404, else the route boundary), the masked error, which `useError()` below it returns, and the `id` and `caught` of the entry in that place; or `undefined` when nothing covers the entry for that error or the error is a redirect or `fatal`, and then rethrow. In the browser the component may be a promise: render nothing in that place until it settles, then call `routeBoundary` again, which returns the component, another one, or `undefined` when the chunk failed. On the server it also sets the answer's status and `payload.boundary` (`{ id, error, render: true }`), until the response has started streaming.
 
@@ -477,7 +477,7 @@ function prehydrate(app: AppContext, fn: (el: Element) => void): string | undefi
 
 ### `KeptUnit`
 
-A page subtree a client navigation left, kept with its component instances. When a navigation replaces a page entry whose route keeps its pages (`meta.keepalive`, else `app.keepalive`), the subtree from that entry down goes into `kept` of the entry above it (the layout for a top-level page), least recently shown first. `RenderEntry.keepalive` is the **keep-alive key** of a page entry of such a route: its id and the params of its pattern (`users-id:["7"]`), or its id and `meta.key` (`users-id#k`); the server and the first render set it too, and every update sets it from the route on screen. A unit is shown again, with its instances, when a later tree has an entry with its key at that place, and it is dropped when the entry above it leaves without being kept, when the layout or the app root changes, on the error page, and, least recently shown first, past `app.keepalive.max` units in the whole app. Render each unit of `entry.kept` hidden beside the current child of the entry's `Outlet`, keyed by `key`, with `useRoute()` inside reading `route` and `useData()` reading `payload.data`; key the current child by its `keepalive` so it keeps its instance when it turns into a unit. React renders each in `<Activity>`, Vue keeps them in `<KeepAlive>`, Preact, Solid and Svelte wrap every keep-alive page in `<div data-hamur-keepalive="<key>">`, `style="display:contents"` while shown and `hidden` while kept; the html adapter ignores `kept`. In an app with no layout and no app root the units of a top-level page are on `RenderTree.kept`; render them where the tree's first entry goes. While keep-alive is on in the app, the tree's top and every entry whose outlet renders a page level have `kept`, `[]` when they hold nothing: wrap exactly those places, so an outlet keeps its shape when its last unit goes. A unit holds the `useAsyncData` entries that were in use when it was kept until it is dropped.
+A page subtree a client navigation left, kept with its component instances. When a navigation replaces a page entry whose route keeps its pages (`meta.keepalive`, else `app.keepalive`), the subtree from that entry down goes into `kept` of the entry above it (the layout for a top-level page), least recently shown first. `RenderEntry.keepalive` is the **keep-alive key** of a page entry of such a route: its id and the params of its pattern (`users-id:["7"]`), or its id and `meta.key` (`users-id#k`); the server and the first render set it too, and every update sets it from the route on screen. A unit is shown again, with its instances, when a later tree has an entry with its key at that place, and it is dropped when the entry above it leaves without being kept, when the layout or the app root changes, on the error page, and, least recently shown first, past `app.keepalive.max` units in the whole app. Render each unit of `entry.kept` hidden beside the current child of the entry's `Outlet`, keyed by `key`, with `useRoute()` inside reading `route` and `useData(reads)` reading `payload.reads`; key the current child by its `keepalive` so it keeps its instance when it turns into a unit. React renders each in `<Activity>`, Vue keeps them in `<KeepAlive>`, Preact, Solid and Svelte wrap every keep-alive page in `<div data-hamur-keepalive="<key>">`, `style="display:contents"` while shown and `hidden` while kept; the html adapter ignores `kept`. In an app with no layout and no app root the units of a top-level page are on `RenderTree.kept`; render them where the tree's first entry goes. While keep-alive is on in the app, the tree's top and every entry whose outlet renders a page level have `kept`, `[]` when they hold nothing: wrap exactly those places, so an outlet keeps its shape when its last unit goes. A unit holds the `useAsyncData` entries that were in use when it was kept until it is dropped.
 
 ```ts
 interface RenderEntry {
@@ -1367,21 +1367,12 @@ interface LevelSource {
 }
 ```
 
-### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
+### `matchesOf`, `MatchedRoute`
 
-What `useMatches()` of every adapter is built on. `matchesOf(route, data, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload. `routeDataOf`, `RouteDataName` and `RouteDataOf`, and `RouteLoaderData` and `UseDataArgs` below, serve the load files of older apps.
+What `useMatches()` of every adapter is built on. `matchesOf(route, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload.
 
 ```ts
-function matchesOf(
-  route: Pick<ResolvedRoute, "matched" | "params">,
-  data: Record<string, unknown> | undefined,
-  reads?: Record<string, unknown>,
-): MatchedRoute[]
-function routeDataOf(
-  route: Pick<ResolvedRoute, "matched">,
-  data: Record<string, unknown> | undefined,
-  name: string,
-): unknown
+function matchesOf(route: Pick<ResolvedRoute, "matched" | "params">, reads?: Record<string, unknown>): MatchedRoute[]
 interface MatchedRoute extends RouteMatch {
   params: ResolvedRoute["params"]
   data: any
@@ -1543,11 +1534,11 @@ type PrefetchOn =
 function prefetchAttribute(props: { prefetch?: boolean; prefetchOn?: PrefetchOn }): string
 ```
 
-`PrefetchOptions` is `{ data?: boolean }` and `PrefetchResult` what `prefetch(to, options)` of the navigator and of `RouterApi` resolves to. `prefetch(to, { data? })` resolves, never rejects, to `{ type: "loaded", data }` (a read ran), `{ type: "redirect", location }` or `{ type: "error", error }` (a read redirected or failed), `{ type: "chunks" }` (the chunks are loaded and no read ran: `data: false`, no read on the route, reads that wait for the click, or a static build whose payload file says to reload) or `{ type: "skipped" }` (a target on another origin, no page, a malformed path, a route name or params that match no page, or a prefetch cancelled by a navigation to the same page); a chunk that fails to load gives `error` when no read ran. A prefetch of a URL a navigation is already loading joins that load and runs none. The values are held 30 seconds, or the page's `staleTime` when that is longer, and the next `navigate()` to the same URL uses them once and sends no second request; a `redirect` or `error` result is not held. `data: false` loads the chunks only and calls no handler.
+`PrefetchOptions` is `{ data?: boolean }` and `PrefetchResult` what `prefetch(to, options)` of the navigator and of `RouterApi` resolves to. `prefetch(to, { data? })` resolves, never rejects, to `{ type: "loaded" }` (the reads ran, or the page's payload file was read), `{ type: "redirect", location }` or `{ type: "error", error }` (a read redirected or failed), `{ type: "chunks" }` (the chunks are loaded and no read ran: `data: false`, no read on the route, reads that wait for the click, or a static build whose payload file says to reload) or `{ type: "skipped" }` (a target on another origin, no page, a malformed path, a route name or params that match no page, or a prefetch cancelled by a navigation to the same page); a chunk that fails to load gives `error` when no read ran. A prefetch of a URL a navigation is already loading joins that load and runs none. The values are held 30 seconds, or the page's `staleTime` when that is longer, and the next `navigate()` to the same URL uses them once and sends no second request; a `redirect` or `error` result is not held. `data: false` loads the chunks only and calls no handler.
 
 ```ts
 type PrefetchResult =
-  | { type: "loaded"; data: Record<string, unknown> }
+  | { type: "loaded" }
   | { type: "redirect"; location: string }
   | { type: "error"; error: HamurError }
   | { type: "chunks" }
@@ -2028,7 +2019,7 @@ function registerSnapshot<T>(key: string, options: SnapshotOptions<T>): () => vo
 
 The types that app code names and that every adapter re-exports under the same name (`import type { RouterApi } from "@hamur/adapter-react"`). They are defined here once, so an adapter imports them and never declares its own.
 
-### `RouteValue`, `RouterApi`, `NavigateOptions`, `NavigationState`, `GetCachedData`, `GetCachedDataCause`, `AsyncDataHandler`, `FetchRequest`, `ErrorBoundaryFallbackProps`, `RouteLoaderData`, `UseDataArgs`, `RouteState`, `RenderMode`
+### `RouteValue`, `RouterApi`, `NavigateOptions`, `NavigationState`, `GetCachedData`, `GetCachedDataCause`, `AsyncDataHandler`, `FetchRequest`, `ErrorBoundaryFallbackProps`, `RouteState`, `RenderMode`
 
 ```ts
 type RouteValue = {
@@ -2051,7 +2042,6 @@ type RouteValue = {
 
 type RenderMode = "ssr" | "spa" | "prerendered"
 type RouteState = Pick<RouteValue, "status" | "error" | "renderMode" | "state" | "key" | "navigationType" | "mask">
-type UseDataArgs<T> = [] | [never]
 
 interface NavigateOptions {
   replace?: boolean
@@ -2061,7 +2051,6 @@ interface NavigateOptions {
   shallow?: boolean
   state?: Record<string, unknown>
   refreshAll?: boolean
-  refresh?: string[]
   keepFocus?: boolean
   mask?: string
   unmaskOnReload?: boolean
