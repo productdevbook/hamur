@@ -26,6 +26,8 @@ create table polar_products (
   trial_days integer,
   amount integer,
   currency text,
+  on_sale integer not null,
+  as_of text not null,
   primary key (server, polar_id)
 );
 

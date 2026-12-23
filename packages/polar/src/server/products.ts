@@ -1,0 +1,175 @@
+import type { Database } from "@hamur/db"
+import { DiagnosticError } from "hamur/server/internal"
+import type { ProductName } from "../index.ts"
+import type { PolarInterval, PolarServer } from "../types.ts"
+import type { Names } from "./billing.ts"
+import { refused, unavailable, type PolarCall } from "./request.ts"
+import { INTERVALS, isObject } from "./state.ts"
+import { HAMUR_E7217 } from "../diagnostics/HAMUR_E7217.ts"
+
+/** A product of the config as Polar sells it. */
+export interface Product {
+  name: ProductName
+  title: string
+  description: string | null
+  /** `null` for a one-time purchase. */
+  interval: PolarInterval | null
+  /** `null` without a trial. */
+  trialDays: number | null
+  /** The first fixed price, in the smallest unit of its currency; `null` for a free, custom, seat or metered one. */
+  price: { amount: number; currency: string } | null
+}
+
+export interface ProductsOptions {
+  server: PolarServer
+  names: Names
+  database(): Database
+  call: PolarCall
+  now(): number
+}
+
+export interface Products {
+  getProducts(): Promise<Product[]>
+  /** The external ID of the product with Polar's ID; `null` for one without, and for one Polar does not have. */
+  externalIdOf(polarId: string): Promise<string | null>
+  /** Stores what Polar said of a product at `asOf`; `false` for what is no product. */
+  store(data: unknown, asOf: Date): Promise<boolean>
+  /** Reads a product from Polar and stores it. */
+  refresh(polarId: string): Promise<void>
+}
+
+interface Row {
+  polar_id: string
+  external_id: string | null
+  title: string
+  description: string | null
+  billing_interval: PolarInterval | null
+  trial_days: number | null
+  amount: number | string | null
+  currency: string | null
+  on_sale: number
+}
+
+const LONGEST_PAGE = 100
+const DAYS: Record<PolarInterval, number> = { day: 1, week: 7, month: 30, year: 365 }
+
+const isInterval = (value: unknown): value is PolarInterval => INTERVALS.has(value)
+
+function fixedPrice(prices: unknown): { amount: number; currency: string } | undefined {
+  if (!Array.isArray(prices)) return undefined
+  for (const price of prices) {
+    if (!isObject(price) || price.amount_type !== "fixed" || price.is_archived === true) continue
+    const { price_amount: amount, price_currency: currency } = price
+    if (typeof amount === "number" && amount > 0 && typeof currency === "string") return { amount, currency }
+  }
+  return undefined
+}
+
+function rowOf(data: unknown): Row | undefined {
+  if (!isObject(data) || typeof data.id !== "string" || typeof data.name !== "string") return undefined
+  const { external_id: externalId, description, recurring_interval: interval } = data
+  const { trial_interval: trial, trial_interval_count: count } = data
+  const price = fixedPrice(data.prices)
+  return {
+    polar_id: data.id,
+    external_id: typeof externalId === "string" ? externalId : null,
+    title: data.name,
+    description: typeof description === "string" ? description : null,
+    billing_interval: isInterval(interval) ? interval : null,
+    trial_days: isInterval(trial) && typeof count === "number" && count > 0 ? DAYS[trial] * count : null,
+    amount: price?.amount ?? null,
+    currency: price?.currency ?? null,
+    on_sale: data.is_archived === false && data.is_current === true ? 1 : 0,
+  }
+}
+
+/** `getProducts` and the names of Polar's product IDs, out of `polar_products`. A change of a product may give it a new ID, so one external ID can have several rows. */
+export function createProducts({ server, names, database, call, now }: ProductsOptions): Products {
+  async function write(row: Row, asOf: Date): Promise<void> {
+    const db = database()
+    const { polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale } = row
+    if (db.dialect === "mysql")
+      // MySQL sets the columns from left to right, so `as_of` is compared in each and set last.
+      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on duplicate key update external_id = if(values(as_of) >= as_of, values(external_id), external_id), title = if(values(as_of) >= as_of, values(title), title), description = if(values(as_of) >= as_of, values(description), description), billing_interval = if(values(as_of) >= as_of, values(billing_interval), billing_interval), trial_days = if(values(as_of) >= as_of, values(trial_days), trial_days), amount = if(values(as_of) >= as_of, values(amount), amount), currency = if(values(as_of) >= as_of, values(currency), currency), on_sale = if(values(as_of) >= as_of, values(on_sale), on_sale), as_of = greatest(values(as_of), as_of)`
+    else
+      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on conflict (server, polar_id) do update set external_id = excluded.external_id, title = excluded.title, description = excluded.description, billing_interval = excluded.billing_interval, trial_days = excluded.trial_days, amount = excluded.amount, currency = excluded.currency, on_sale = excluded.on_sale, as_of = excluded.as_of where polar_products.as_of <= excluded.as_of`
+  }
+
+  /** The rows on sale by external ID, of two the one Polar spoke of last. */
+  async function onSale(): Promise<Map<string, Row>> {
+    const rows = await database()
+      .sql<Row>`select polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale = 1 and external_id is not null order by as_of, polar_id`
+    return new Map(rows.map((row) => [row.external_id!, row]))
+  }
+
+  /** Asks Polar for the products `missing`, all in one request. */
+  async function fill(missing: string[]): Promise<void> {
+    const path = "/v1/products/"
+    for (let from = 0; from < missing.length; from += LONGEST_PAGE) {
+      const query = {
+        external_id: missing.slice(from, from + LONGEST_PAGE),
+        catalog_status: "live",
+        limit: LONGEST_PAGE,
+      }
+      const answer = await call("GET", path, { query })
+      if (!answer.ok) throw refused("GET", path, answer)
+      const rows =
+        isObject(answer.data) && Array.isArray(answer.data.items) ? answer.data.items.map(rowOf) : [undefined]
+      const asOf = answer.at ?? new Date(now())
+      for (const row of rows) {
+        if (!row) throw unavailable(`answered GET ${path} without a list of products`, {})
+        await write(row, asOf)
+      }
+    }
+  }
+
+  async function read(polarId: string): Promise<Row | undefined> {
+    const path = `/v1/products/${encodeURIComponent(polarId)}`
+    const answer = await call("GET", path)
+    if (!answer.ok) {
+      if (answer.status === 404) return undefined
+      throw refused("GET", path, answer)
+    }
+    const row = rowOf(answer.data)
+    if (!row) throw unavailable("answered GET /v1/products/<id> without a product", {})
+    await write(row, answer.at ?? new Date(now()))
+    return row
+  }
+
+  return {
+    async getProducts() {
+      const listed = Object.keys(names.products)
+      let rows = await onSale()
+      const missing = listed.filter((name) => !rows.has(name))
+      if (missing.length) {
+        await fill(missing)
+        rows = await onSale()
+      }
+      return listed.map((name) => {
+        const row = rows.get(name)
+        if (!row) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(name) })
+        const { title, description, billing_interval: interval, trial_days: trialDays, amount, currency } = row
+        const price = amount === null || currency === null ? null : { amount: Number(amount), currency }
+        return { name: name as ProductName, title, description, interval, trialDays, price }
+      })
+    },
+
+    async externalIdOf(polarId) {
+      const row = await database().first<
+        Pick<Row, "external_id">
+      >`select external_id from polar_products where server = ${server} and polar_id = ${polarId}`
+      return (row ?? (await read(polarId)))?.external_id ?? null
+    },
+
+    async store(data, asOf) {
+      const row = rowOf(data)
+      if (!row) return false
+      await write(row, asOf)
+      return true
+    },
+
+    async refresh(polarId) {
+      await read(polarId)
+    },
+  }
+}

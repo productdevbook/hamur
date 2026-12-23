@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, and a fake Polar for `hamur dev` and tests. It starts no checkout. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, and a fake Polar for `hamur dev` and tests. It starts no checkout. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -73,7 +73,7 @@ The interface behind the three names. Typegen fills it in from the options, in `
 
 ### The webhook
 
-The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed` and `customer.deleted`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created` and `product.updated`, and put its secret in the variable of `polar.webhookSecret`. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
 
 A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
 
@@ -87,7 +87,9 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 
 The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row. A customer deleted in Polar is found by that ID, since Polar takes the external one away, and has nothing from then on.
 
-An endpoint with another API version sends other fields. The module then reads the customer from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
+A product webhook changes the row of `polar_products` that [`getProducts`](#getproducts) reads.
+
+An endpoint with another API version sends other fields. The module then reads the customer or the product from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
 The log names a webhook's type, its ID and what was done, and never its body.
 
@@ -161,6 +163,35 @@ function refreshBilling(who: Who): Promise<Billing>
 ```
 
 Reads the customer from Polar, stores that and answers it, for a page that cannot wait for the webhook. Polar is asked at most once in 5 seconds for one customer; a call between answers from the copy, and so does one within 5 seconds of a stored state. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does, and the copy stays.
+
+### `getProducts`
+
+```ts
+function getProducts(): Promise<Product[]>
+```
+
+The products of the options, in their order, with what Polar says of each, for a pricing page. They come out of the database: the first call asks Polar for those that have no row there, all in one request, and [the webhook](#the-webhook) changes a row when the product changes. The price a buyer pays is the one the checkout shows.
+
+```ts
+export const listPrices = defineHandler({ method: "GET", handler: () => getProducts() })
+```
+
+A product that Polar does not sell under its name is an error that says how to correct it: `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`. The access token needs the scope `products:read`.
+
+### `Product`
+
+```ts
+interface Product {
+  name: ProductName // the key in polar.products
+  title: string
+  description: string | null
+  interval: PolarInterval | null // null for a one-time purchase
+  trialDays: number | null // null without a trial
+  price: { amount: number; currency: string } | null // in the smallest unit of the currency
+}
+```
+
+`price` is the first fixed price. It is `null` for a free product and for a price the buyer chooses or that goes by seats, units or usage; write that one on the page yourself. A month of trial counts as 30 days and a year as 365.
 
 ### `polarRequest`
 

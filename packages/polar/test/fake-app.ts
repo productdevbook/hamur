@@ -8,6 +8,7 @@ import { createEvent } from "../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createFake } from "../src/fake/fake.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
 import { callPolar, type PolarAccess, type PolarMethod, type PolarRequestOptions } from "../src/server/request.ts"
 import { createWebhook } from "../src/server/webhook.ts"
@@ -57,11 +58,25 @@ export async function fakeApp({ baseURL = "/" }: { baseURL?: string } = {}) {
     now: () => state.now,
   })
   const access: PolarAccess = { server: "fake", answer: fake.answer }
+  /** The calls of the app to the API. */
+  const calls: string[] = []
+  const call = (method: PolarMethod, path: string, options?: PolarRequestOptions) => {
+    calls.push(`${method} ${path}`)
+    return callPolar(access, method, path, options)
+  }
+  const products = createProducts({
+    server: "fake",
+    names: { products: PRODUCTS, meters: ["api-calls"] },
+    database: () => db,
+    call,
+    now: () => state.now,
+  })
   const webhook = createWebhook({
     server: "fake",
     secret: fake.secret,
     database: () => db,
     read: (id) => readState(access, id),
+    products,
     now: () => state.now,
   })
 
@@ -76,8 +91,10 @@ export async function fakeApp({ baseURL = "/" }: { baseURL?: string } = {}) {
     state,
     webhooks,
     settle,
-    call: (method: PolarMethod, path: string, options?: PolarRequestOptions) =>
-      callPolar(access, method, path, options),
+    db,
+    products,
+    calls,
+    call,
     /** The raw answer, before the client of the module reads it. */
     answer: (method: string, path: string, body?: unknown) =>
       fake.answer(

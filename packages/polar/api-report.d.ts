@@ -72,6 +72,17 @@ declare module "@hamur/polar/server" {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
   }
+  export interface Product {
+    name: ProductName
+    title: string
+    description: string | null
+    interval: PolarInterval | null
+    trialDays: number | null
+    price: {
+      amount: number
+      currency: string
+    } | null
+  }
   type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
   export type Who =
@@ -80,6 +91,7 @@ declare module "@hamur/polar/server" {
         customer: string
       }
   export function getBilling(who: Who): Promise<Billing>
+  export function getProducts(): Promise<Product[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>

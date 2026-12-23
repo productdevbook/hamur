@@ -67,6 +67,15 @@ export type PolarAnswer = {
   at: Date | undefined
 } & ({ ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown })
 
+export type PolarRefusal = Extract<PolarAnswer, { ok: false }>
+
+/** `callPolar` of the server the module talks to. */
+export type PolarCall = (method: PolarMethod, path: string, options?: PolarRequestOptions) => Promise<PolarAnswer>
+
+/** The error of a refusal that the caller has no answer of its own to. */
+export const refused = (method: PolarMethod, path: string, { status, type, detail }: PolarRefusal): PolarRefusedError =>
+  new PolarRefusedError(`${method} ${shownPath(path)}`, status, type, detail)
+
 const HOSTS = { production: "https://api.polar.sh", sandbox: "https://sandbox-api.polar.sh" }
 const TIMEOUT = 10_000
 const REPEATS = 2
@@ -306,5 +315,5 @@ export async function requestPolar(
 ): Promise<unknown> {
   const answer = await callPolar(access, method, path, options, deps)
   if (answer.ok) return answer.data
-  throw new PolarRefusedError(`${method} ${shownPath(path)}`, answer.status, answer.type, answer.detail)
+  throw refused(method, path, answer)
 }

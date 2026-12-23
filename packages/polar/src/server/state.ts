@@ -37,7 +37,7 @@ const DAY = 24 * HOUR
 /** Polar tries a failed card for up to 21 days, so a customer who lost everything may come back without a webhook. */
 const WATCHED_AFTER_LOSS = 30 * DAY
 
-const INTERVALS: ReadonlySet<unknown> = new Set<PolarInterval>(["day", "week", "month", "year"])
+export const INTERVALS: ReadonlySet<unknown> = new Set<PolarInterval>(["day", "week", "month", "year"])
 
 export const emptyState = (): CustomerState => ({ benefits: [], subscriptions: [], meters: [] })
 

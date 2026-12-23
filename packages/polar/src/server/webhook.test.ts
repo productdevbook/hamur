@@ -17,7 +17,8 @@ import { createEvent } from "../../../hamur/src/server/event.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { readCopy, storeState } from "./copy.ts"
 import { readState } from "./read-state.ts"
-import type { PolarDeps } from "./request.ts"
+import { createProducts } from "./products.ts"
+import { callPolar, type PolarDeps } from "./request.ts"
 import { createWebhook, type WebhookOptions } from "./webhook.ts"
 
 const NOW = Date.parse("2027-01-10T10:00:00Z")
@@ -46,12 +47,23 @@ const deps: PolarDeps = {
   },
 }
 
+const ACCESS = { server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } } as const
+
+const products = createProducts({
+  server: "sandbox",
+  names: { products: { handbook: { benefits: ["handbook"] } }, meters: [] },
+  database: () => db,
+  call: (method, path, options) => callPolar(ACCESS, method, path, options, deps),
+  now: () => now,
+})
+
 const webhook = (options: Partial<WebhookOptions> = {}) => {
   const answer = createWebhook({
     server: "sandbox",
     secret: () => WEBHOOK_SECRET,
     database: () => db,
-    read: (id) => readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, id, deps),
+    read: (id) => readState(ACCESS, id, deps),
+    products,
     now: () => now,
     ...options,
   })
@@ -200,7 +212,7 @@ describe("a read of the state while a customer changes", () => {
   const readEarly = async (...names: string[]) => {
     took = 600
     answers = [answer(200, customerState("u1", { benefits: names }), 2)]
-    return readState({ server: "sandbox", accessToken: { "~env": "POLAR_ACCESS_TOKEN" } }, "u1", deps)
+    return readState(ACCESS, "u1", deps)
   }
 
   test.each([
@@ -220,6 +232,52 @@ describe("a read of the state while a customer changes", () => {
       }
     },
   )
+})
+
+describe("a product", () => {
+  const handbook = (amount: number) => ({
+    id: "0b7e5a5e-0000-4000-8000-000000000002",
+    external_id: "handbook",
+    name: "The handbook",
+    description: null,
+    recurring_interval: null,
+    trial_interval: null,
+    trial_interval_count: null,
+    is_archived: false,
+    is_current: true,
+    prices: [{ amount_type: "fixed", price_amount: amount, price_currency: "usd", is_archived: false }],
+  })
+  const changed = (second: number, amount: number, type = "product.updated", version?: string) => ({
+    ...stateChanged(at(second), handbook(amount), version),
+    type,
+  })
+  const amount = async () => (await products.getProducts())[0]?.price?.amount
+  beforeEach(async () => {
+    await db.run`delete from polar_products`
+  })
+
+  test("is stored when it is made and when it changes, whichever way the webhooks come", async () => {
+    expect(await send(changed(1, 1000, "product.created"))).toBe(202)
+    expect(await amount()).toBe(1000)
+    expect(await send(changed(3, 3000))).toBe(202)
+    expect(await send(changed(2, 2000))).toBe(202)
+    expect(await amount()).toBe(3000)
+    expect(asked).toEqual([])
+  })
+
+  test("of another API version is read from Polar", async () => {
+    answers = [answer(200, handbook(4000), 2)]
+    expect(await send(changed(1, 1000, "product.updated", "2026-10"))).toBe(202)
+    expect(asked).toEqual(["https://sandbox-api.polar.sh/v1/products/0b7e5a5e-0000-4000-8000-000000000002"])
+    expect(await amount()).toBe(4000)
+    expect(warnings("HAMUR_W7220")[0]).toContain("the product was read from Polar instead")
+  })
+
+  test("that cannot be read is an error, so Polar sends it again", async () => {
+    await expect(send({ ...changed(1, 1000), data: { id: "p1" } })).rejects.toThrow(
+      "Polar sent a product.updated webhook that cannot be read",
+    )
+  })
 })
 
 describe("a payload of another API version", () => {
