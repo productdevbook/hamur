@@ -113,6 +113,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCard } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
@@ -1083,6 +1084,17 @@ export const compositions: Composition[] = [
         ),
         h(Log.JumpToEnd),
         h(Log.Status),
+      ]),
+  },
+  {
+    name: 'ReasoningDisclosure',
+    render: () =>
+      h(ReasoningDisclosure.Root, { defaultOpen: true, duration: 65000 }, () => [
+        h(ReasoningDisclosure.Trigger, null, () => ['Thinking ', h(ReasoningDisclosure.Time)]),
+        h(ReasoningDisclosure.Panel, null, () =>
+          h(ReasoningDisclosure.Viewport, null, () => 'The question asks for a list.'),
+        ),
+        h(ReasoningDisclosure.Status),
       ]),
   },
   {

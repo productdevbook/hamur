@@ -207,6 +207,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'image-compare',
   'bottom-navigation',
   'log',
+  'reasoning-disclosure',
   'link-card',
 ])
 

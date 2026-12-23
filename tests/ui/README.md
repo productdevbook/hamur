@@ -96,6 +96,11 @@ another, one in a modal Dialog, ones with a part missing or misplaced, one a but
 hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
 test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
 cases run in the browsers only.
+`reasoning-disclosure` has its fixtures in `src/reasoning-disclosure/fixtures.tsx` (a block of a Trigger
+with a Time, a Panel with a Viewport of fixed-height lines and a Status, one inside a Log, a fake
+clock of the timers, the frames, `Date` and `performance.now`, and helpers that press, focus, select
+and reveal) and its cases in `src/reasoning-disclosure/ReasoningDisclosure.test.tsx`; what reads a
+scroll position runs in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

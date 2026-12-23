@@ -5909,6 +5909,24 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'reasoning-disclosure',
+    label: 'Reasoning Disclosure',
+    group: 'Feedback',
+    blurb: 'The thinking or tool-call block of a reply: open while the output streams, closed when done.',
+    more: 'It times the work, announces the end once and never overrides the reader.',
+    parts: ['Root', 'Trigger', 'Time', 'Panel', 'Viewport', 'Status'],
+    keys: [['Enter Space', 'Opens or closes the block, and keeps it so']],
+  },
+  {
+    id: 'reasoning-disclosure-chat',
+    label: 'Reasoning Disclosure Chat',
+    group: 'Feedback',
+    blurb: 'A tool call inside a conversation.',
+    more: 'Its steps stay findable while closed, and the Log around it does not read them.',
+    parts: ['Root', 'Trigger', 'Time', 'Panel', 'Viewport'],
+    keys: [['Enter', 'Sends a message, which runs the search']],
+  },
+  {
     id: 'log-chat',
     label: 'Log Chat',
     group: 'Layout',
@@ -6697,6 +6715,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'reasoning-disclosure',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6725,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

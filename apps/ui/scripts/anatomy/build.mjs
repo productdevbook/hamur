@@ -63,6 +63,7 @@ const anatomy = {
   'link-card': [K.linkCardCover, K.linkCardDrawing],
   listbox: [K.listboxCover, K.listboxDrawing],
   log: [K.logCover, K.logDrawing],
+  'reasoning-disclosure': [K.reasoningDisclosureCover, K.reasoningDisclosureDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
   'loading-overlay': [K.loadingOverlayCover, K.loadingOverlayDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],

@@ -165,6 +165,7 @@ const viewTrigger = (id: string) => `${id}-view-trigger`
 
 export const scenes: Record<string, Scene[]> = {
   'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
+  'reasoning-disclosure': [{ parts: ['Panel', 'Viewport'], props: { defaultOpen: true } }],
   spotlight: [
     {
       parts: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],

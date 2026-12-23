@@ -9599,3 +9599,56 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Reasoning Disclosure ═══════════════════════════════════════════════════════════════════
+// Root around the Trigger, which holds the Time, and the Panel with its scrolling Viewport; the
+// Status follows, out of sight
+export function reasoningDisclosureDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w
+  return frame({
+    name: 'Reasoning Disclosure',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-status'],
+      ['Trigger', 'button · aria-expanded'],
+      ['Time', 'span · elapsed'],
+      ['Panel', 'div · data-open'],
+      ['Viewport', 'follows the end'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 34, w + 20, 258, 8, 'thin dashed'),
+      rect(x0, 48, w, 36, 6, 'part'),
+      bar(x0 + 14, 66, 70, 6, 'bar dk'),
+      rect(x0 + 96, 58, 62, 16, 3, 'part tintp'),
+      rect(x0, 92, w, 158, 6, 'part'),
+      rect(x0 + 6, 98, w - 12, 146, 4, 'thin dashed'),
+      rect(x1 - 16, 170, 5, 68, 2.5, 'thin'),
+      ...[190, 140, 214, 168].map((length, k) => bar(x0 + 18, 124 + 32 * k, length, 5)),
+      rect(x0, 260, w, 22, 4, 'thin dashed'),
+      text(x0 - 10, 24, 'data-status="running"', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 38, 44],
+      [2, x1, 56, 76],
+      [3, x0 + 158, 66, 108],
+      [4, x1, 100, 140],
+      [5, x1 - 6, 190, 172],
+      [6, x1, 271, 204],
+    ],
+  })
+}
+export function reasoningDisclosureCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Reasoning Disclosure', [
+    rect(x0, 8, w, 22, 5, 'part'),
+    bar(x0 + 10, 19, 46, 4, 'bar dk'),
+    bar(x0 + 62, 19, 24, 4),
+    rect(x0, 36, w, 56, 5, 'part'),
+    ...[110, 80, 120].flatMap((length, k) => [bar(x0 + 10, 50 + 14 * k, length, 4)]),
+  ])
+}

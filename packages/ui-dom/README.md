@@ -1052,6 +1052,29 @@ end is caught up with after that only if what was pressed stays in view (the con
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
 
+## Reasoning Disclosure
+
+`reasoning-disclosure` exports `reasoningDisclosurePrimitive` (Root, Trigger, Time, Panel, Viewport,
+Status), its tags, `reasoningDisclosureDocs`, `reasoningDisclosureTree`, `reasoningDisclosureTimeText`
+(the Time's text, which a renderer writes) and `getReasoningDisclosurePanelAnimationOverride`. The panel
+is Collapsible's runtime (`collapsibleApi`) with core's policy over it. A block that is first rendered
+`running` is open in that render, on the server too, without `onOpenChange`; while `open` is controlled
+the app is asked once the Root is bound. The status is read from the Root's commits (`watchProps`), so
+the app is never called while a renderer renders. A press and a page search are choices, and so are focus
+or a text selection in the Panel while it is open for a run, and a scroll of the Viewport away from its
+end. The Time ticks only while a run goes on and a Time is mounted. A run that ends while the parts are
+unbound has no time, and `onDurationChange` is not called for it. The Status is a `LiveStatus`, written
+once when a run ends and emptied after `LIVE_ANNOUNCER_CLEAR_DELAY` or when another run starts.
+
+The Viewport is a `FollowController` with no Content part: its children are observed for their size, and
+its whole subtree for changes, since text in an inline child resizes no box. It follows until the frame
+that shows the end of the run, so the last output is seen, and writes nothing after it. Opening the block
+during a run starts at the end, opening a finished one at its start, and a page search wherever the
+browser scrolls. `role="group"`, the name and the tab stop are there only while it overflows, and while
+it has focus. The Panel has `data-log-ignore`, so a Log around the block does not announce the trace.
+`test/primitive/reasoning-disclosure.test.ts` and, in a browser,
+`test/reasoning-disclosure-layout.test.ts` (`VITEST_ENV=all-browsers`) cover it.
+
 ## Link Card
 
 `link-card` exports `linkCardPrimitive` (Root, Link), `linkCardTags`, `linkCardDocs`,

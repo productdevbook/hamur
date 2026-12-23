@@ -752,6 +752,14 @@ export const components: Record<string, string[]> = {
   ],
   rating: ['RatingClear', 'RatingItem', 'RatingRoot', 'RatingValue'],
   'rating-display': ['RatingDisplayItem', 'RatingDisplayRoot'],
+  'reasoning-disclosure': [
+    'ReasoningDisclosurePanel',
+    'ReasoningDisclosureRoot',
+    'ReasoningDisclosureStatus',
+    'ReasoningDisclosureTime',
+    'ReasoningDisclosureTrigger',
+    'ReasoningDisclosureViewport',
+  ],
   scheduler: [
     'SchedulerAgenda',
     'SchedulerAgendaDay',

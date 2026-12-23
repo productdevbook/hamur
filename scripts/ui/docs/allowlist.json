@@ -1453,5 +1453,9 @@
     "svelte:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` names `disabled` and takes any other attribute through its index signature, so `nativeButton` is accepted but not declared.",
     "solid:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` declares the part props only and hands every prop to the Combobox Trigger, which takes `nativeButton`.",
     "angular:Collection:extra": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox."
+  },
+  "reasoning-disclosure": {
+    "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+    "angular:Trigger:id:extra": "The Trigger is a target of the Viewport's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."
   }
 }

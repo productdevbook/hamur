@@ -1089,6 +1089,20 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Reasoning Disclosure
+
+`reasoning-disclosure.ts` holds the decisions of Reasoning Disclosure, a block that opens while output
+streams in: `REASONING_DISCLOSURE_DEFAULTS`; the policy (`reduceReasoningDisclosure`: a run opens the
+block, and once it is done asks to close it after the delay, only if a run opened it, it is still open
+and the reader has not chosen; `error` leaves it open; a `choice` stays for good; an opening the app
+canceled or did not follow is not undone); the delay (`getReasoningDisclosureCloseDelay`, `null` past
+`TIMER_MAX_DELAY`); the clock (`startReasoningDisclosureClock` on the monotonic time, moved back by
+`startedAt`, `getReasoningDisclosureElapsed`, `getReasoningDisclosureTickDelay`); the time to show
+(`getReasoningDisclosureTime`: `duration`, else the measured one) and its text in whole seconds rounded
+up, with Timer's formatter; the message at the end of a run (`getReasoningDisclosureMessage`), the labels
+and the development warnings. `REASONS.runStart` and `REASONS.runEnd` are its own.
+`test/reasoning-disclosure.test.ts` covers them.
+
 ## Link Card
 
 `link-card.ts` holds the decisions of Link Card, a surface that follows its link:

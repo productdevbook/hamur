@@ -93,6 +93,7 @@ import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { ReasoningDisclosure } from '../../src/reasoning-disclosure'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
@@ -2376,6 +2377,18 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  'reasoning-disclosure': root(
+    [ReasoningDisclosure],
+    `
+    <div hamurReasoningDisclosureRoot [defaultOpen]="true" [duration]="65000">
+      <button hamurReasoningDisclosureTrigger>Thinking <span hamurReasoningDisclosureTime></span></button>
+      <div hamurReasoningDisclosurePanel>
+        <div hamurReasoningDisclosureViewport>The question asks for a list.</div>
+      </div>
+      <div hamurReasoningDisclosureStatus></div>
+    </div>
     <p>after</p>`,
   ),
   'loading-overlay': root(

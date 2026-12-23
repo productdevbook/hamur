@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'reasoning-disclosure',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'reasoning-disclosure',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1204,6 +1206,19 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'checkbox-group': {
     hooks: { root: { from: '../checkboxGroupParts.svelte', name: 'useCheckboxGroup' } },
+  },
+  'reasoning-disclosure': {
+    typedRef: true,
+    hooks: {
+      panel: { from: '../reasoningDisclosureParts.svelte', name: 'useReasoningDisclosurePanel' },
+    },
+    content: {
+      time: { from: '../ReasoningDisclosureTimeText.svelte', name: 'ReasoningDisclosureTimeText' },
+    },
+    exports: [
+      "export type { ReasoningDisclosureRootProps, ReasoningDisclosureRootState, ReasoningDisclosureRootOpenChangeEventReason, ReasoningDisclosureRootOpenChangeEventDetails, ReasoningDisclosureRootDurationChangeEventDetails } from '../types'",
+      "export type { ReasoningDisclosureTriggerProps, ReasoningDisclosureTriggerState, ReasoningDisclosureTimeProps, ReasoningDisclosureTimeState, ReasoningDisclosurePanelProps, ReasoningDisclosurePanelState, ReasoningDisclosureViewportProps, ReasoningDisclosureViewportState, ReasoningDisclosureStatusProps, ReasoningDisclosureStatusState } from '../types'",
+    ],
   },
   collapsible: {
     hooks: { panel: { from: '../collapsibleParts.svelte', name: 'useCollapsiblePanel' } },
@@ -7995,6 +8010,16 @@ const ANGULAR_NAMES: Record<
     end: {
       hooks: { from: '../infiniteScrollParts', name: 'injectInfiniteScrollEnd' },
       types: { side: "'start' | 'end'" },
+    },
+  },
+  'reasoning-disclosure': {
+    root: {
+      transforms: { openWhileRunning: defaultTrueBoolean, closeWhenDone: defaultTrueBoolean },
+    },
+    trigger: { transforms: { nativeButton: defaultTrueBoolean } },
+    time: { hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosureTime' } },
+    panel: {
+      hooks: { from: '../reasoningDisclosureParts', name: 'injectReasoningDisclosurePanel' },
     },
   },
   log: {

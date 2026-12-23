@@ -64131,6 +64131,415 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/reasoning-disclosure/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-reasoning-disclosure",
+          "attributes": [
+            {
+              "name": "status",
+              "fieldName": "status",
+              "type": {
+                "text": "\"running\" | \"done\" | \"error\""
+              },
+              "default": "\"done\"",
+              "description": "Where the work stands: `running` while output streams in, then `done` or `error`."
+            },
+            {
+              "name": "open",
+              "fieldName": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "The default of `open`."
+            },
+            {
+              "name": "open-while-running",
+              "fieldName": "openWhileRunning",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the panel opens when `status` becomes `running`, unless the reader has opened or\nclosed it before."
+            },
+            {
+              "name": "close-when-done",
+              "fieldName": "closeWhenDone",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a panel that opened by itself closes when `status` becomes `done`. It stays open on\n`error`, and once the reader has pressed the trigger, focused or selected something in the panel\nor scrolled back in the viewport."
+            },
+            {
+              "name": "close-delay",
+              "fieldName": "closeDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long the panel stays open after the work is done, in milliseconds."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "How long the work took, in milliseconds, when it is known: a stored message shows its time\nthis way. It wins over the measured time."
+            },
+            {
+              "name": "started-at",
+              "fieldName": "startedAt",
+              "type": {
+                "text": "number"
+              },
+              "description": "When the work started, in milliseconds since the epoch, for a run that began before the\ncomponent was mounted."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "status",
+              "type": {
+                "text": "\"running\" | \"done\" | \"error\""
+              },
+              "default": "\"done\"",
+              "description": "Where the work stands: `running` while output streams in, then `done` or `error`.",
+              "attribute": "status",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "The current value; a write changes it with no `openchange` event. Whether the panel is currently open."
+            },
+            {
+              "kind": "field",
+              "name": "openWhileRunning",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the panel opens when `status` becomes `running`, unless the reader has opened or\nclosed it before.",
+              "attribute": "open-while-running",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeWhenDone",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a panel that opened by itself closes when `status` becomes `done`. It stays open on\n`error`, and once the reader has pressed the trigger, focused or selected something in the panel\nor scrolled back in the viewport.",
+              "attribute": "close-when-done",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long the panel stays open after the work is done, in milliseconds.",
+              "attribute": "close-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "How long the work took, in milliseconds, when it is known: a stored message shows its time\nthis way. It wins over the measured time.",
+              "attribute": "duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "startedAt",
+              "type": {
+                "text": "number"
+              },
+              "description": "When the work started, in milliseconds since the epoch, for a run that began before the\ncomponent was mounted.",
+              "attribute": "started-at",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onDurationChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once when a run ends, with its measured time in milliseconds."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts announced when a run ends, in English by default. `{time}` is replaced; an empty\ntext announces nothing."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the time. Defaults to the runtime locale."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `open` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-reasoning-disclosure-trigger",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Time",
+          "tagName": "hamur-reasoning-disclosure-time",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Panel",
+          "tagName": "hamur-reasoning-disclosure-panel",
+          "attributes": [
+            {
+              "name": "hidden-until-found",
+              "fieldName": "hiddenUntilFound",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Allows the browser's built-in page search to find and expand the panel contents."
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the panel is hidden."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "hiddenUntilFound",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Allows the browser's built-in page search to find and expand the panel contents.",
+              "attribute": "hidden-until-found",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the panel is hidden.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-reasoning-disclosure-viewport",
+          "attributes": [
+            {
+              "name": "end-threshold",
+              "fieldName": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px.",
+              "attribute": "end-threshold",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-reasoning-disclosure-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure",
+          "declaration": {
+            "name": "Root",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure-time",
+          "declaration": {
+            "name": "Time",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure-panel",
+          "declaration": {
+            "name": "Panel",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-reasoning-disclosure-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/reasoning-disclosure/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

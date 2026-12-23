@@ -69,3 +69,5 @@ export const reducedMotion = 'reduced-motion' as const
 export const media = 'media' as const
 export const todayPress = 'today-press' as const
 export const storage = 'storage' as const
+export const runStart = 'run-start' as const
+export const runEnd = 'run-end' as const

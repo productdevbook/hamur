@@ -117,6 +117,7 @@ import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { logTree } from '../../../../packages/ui-dom/src/log'
 import { linkCardTree } from '../../../../packages/ui-dom/src/link-card'
+import { reasoningDisclosureTree } from '../../../../packages/ui-dom/src/reasoning-disclosure'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -233,6 +234,7 @@ export const trees: Record<string, PartTree> = {
   sticky: stickyTree,
   header: headerTree,
   'link-card': linkCardTree,
+  'reasoning-disclosure': reasoningDisclosureTree,
   'phone-input': phoneInputTree,
   log: logTree,
   'time-picker': timePickerTree,

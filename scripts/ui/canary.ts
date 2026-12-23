@@ -304,6 +304,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   log: /^(Log|log\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'reasoning-disclosure': /^(ReasoningDisclosure|reasoning-disclosure\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -517,6 +518,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'reasoning-disclosure': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1136,6 +1141,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'reasoning-disclosure': react(
+      'packages/ui-react/src/reasoning-disclosure/root/ReasoningDisclosureRoot.tsx',
+      'ReasoningDisclosureRoot',
+    ),
     'loading-overlay': react(
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
@@ -1245,6 +1254,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     header: VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'reasoning-disclosure': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
@@ -1656,6 +1666,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'reasoning-disclosure': {
+      file: 'packages/ui-svelte/src/reasoning-disclosure/parts/ReasoningDisclosureRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     log: {
