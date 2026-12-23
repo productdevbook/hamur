@@ -45,7 +45,8 @@ export interface StableChunks {
 
 export const WORKER_PLACEHOLDER = /(["'`])__HAMUR_WORKER_([0-9a-f]{8})__\1/g
 
-const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 8)
+// With 8 digits, two chunks of an app with some thousand chunks shared a key.
+const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12)
 
 const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
 

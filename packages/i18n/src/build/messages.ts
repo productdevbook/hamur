@@ -171,7 +171,7 @@ export function fillFromChain(
 }
 
 const chunkSpecifier = (appId: string, id: string) =>
-  `#${appId}-chunk/${createHash("sha256").update(id).digest("hex").slice(0, 8)}`
+  `#${appId}-chunk/${createHash("sha256").update(id).digest("hex").slice(0, 12)}`
 
 /** The per-locale modules `#hamur/i18n/<code>`, the loaders and the server's chunk table. */
 export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, hamur: HamurContext) => {
