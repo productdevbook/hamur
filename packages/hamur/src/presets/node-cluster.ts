@@ -4,7 +4,7 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2158 } from "../shared/diagnostics/server/HAMUR_E2158.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
-import { runScheduled } from "../server/task.ts"
+import { drainTasks, runScheduled } from "../server/task.ts"
 import type { AppHandler } from "./bun.ts"
 import { closeHandler, SHUTDOWN_TIMEOUT } from "./drain.ts"
 
@@ -92,6 +92,7 @@ export function runPrimary(size: number, handler: AppHandler, schedules: readonl
     stopping = true
     for (const slot of slots) clearTimeout(slot.timer)
     scheduler?.stop()
+    drainTasks()
     const done = new Promise<void>((resolve) => (exited = () => resolve()))
     if (!live.size) exited()
     for (const [worker, state] of live) {

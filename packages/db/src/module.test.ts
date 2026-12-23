@@ -150,6 +150,52 @@ test(
   TIMEOUT,
 )
 
+test(
+  "the database queue starts with db as the first plugin and runs the task once",
+  async () => {
+    const app = await appOf({
+      "server/index.ts": 'export { send } from "./send.ts"',
+      "server/send.ts": `import { defineHandler, enqueue } from "hamur/server"
+export const send = defineHandler({
+  route: "/send", method: "POST", raw: true,
+  async handler() {
+    await enqueue("write", "sent")
+    return "queued"
+  }
+})`,
+      "server/tasks/write.ts": `import { defineTask } from "hamur/server"
+import { useDatabase } from "@hamur/db/server"
+export default defineTask({
+  async run(value, ctx) {
+    const db = useDatabase()
+    await db.exec("create table if not exists messages (body text)")
+    await db.run\`insert into messages values (\${value})\`
+    ctx.log.info("message written")
+  }
+})`,
+    })
+    await build(await createContext({ rootDir: app.root, overrides: { tasks: { queue: { driver: "db" } } } }))
+    const served = await serveOutput(app.root, "bun")
+    try {
+      expect(await fetch(`${served.origin}/send`, { method: "POST" }).then((response) => response.text())).toBe(
+        "queued",
+      )
+      const deadline = performance.now() + 5000
+      while (!served.output().includes("message written") && performance.now() < deadline) await Bun.sleep(20)
+      expect(served.output()).toContain("message written")
+    } finally {
+      await served.stop()
+    }
+    const db = new Database(join(app.root, ".data/db.sqlite"), { readonly: true })
+    try {
+      expect(db.query("select body from messages").all()).toEqual([{ body: "sent" }])
+    } finally {
+      db.close()
+    }
+  },
+  TIMEOUT,
+)
+
 const ROUTE = {
   "server/index.ts": `export { addTodo, listTodos, other } from "./todos.ts";\n`,
   "server/todos.ts": TODOS,

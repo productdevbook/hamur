@@ -24,12 +24,30 @@ export default (event) => {
   after(event, () => void (globalThis.__afterNow = (globalThis.__afterNow ?? 0) + 1));
   return "ok";
 };`,
+  "/api/body": `import { after } from "hamur/server";
+export default (event) => {
+  const params = event.url.searchParams;
+  if (params.has("work")) after(event, () => {});
+  const text = "abc".repeat(4096);
+  switch (params.get("kind")) {
+    case "json": return Response.json({ text });
+    case "typed": return new Response(text, { headers: { "content-type": "text/plain" } });
+    case "proxy": return fetch(new URL("/api/body", event.url), { headers: { "accept-encoding": "identity" } });
+    default: return new Response(text);
+  }
+};`,
   "/api/plain": `export default () => "ok";`,
   "/api/done": `export default (event) => ({ done: globalThis.__afterDone?.[event.url.searchParams.get("id")] ?? null });`,
   "/api/stream": `import { createStream, onDispose } from "hamur/server";
 export default (event) => {
   const id = event.url.searchParams.get("id");
   onDispose(event, (...args) => (globalThis.__disposed ??= []).push({ id, args: args.length, reason: args[0] === undefined ? null : "given" }));
+  if (id === "own") {
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode("a")); },
+    });
+    return body;
+  }
   return createStream(event, async (s) => {
     for (const chunk of ["a", "b", "c"]) {
       await s.write(chunk);
@@ -57,6 +75,16 @@ const plain = await fetch(origin + "/api/plain");
 await plain.text();
 out.plain = framing(plain);
 out.early = (await json("/api/done?id=main")).done;
+out.bodies = [];
+for (const kind of ["json", "typed", "plain", "proxy"]) {
+  const read = async (suffix) => {
+    const response = await fetch(origin + "/api/body?kind=" + kind + suffix, { headers: { "accept-encoding": "identity" } });
+    const text = await response.text();
+    if (!text.includes("abc".repeat(4096))) throw new Error("wrong body for " + kind);
+    return [...framing(response), response.headers.get("content-type"), text.length];
+  };
+  out.bodies.push([kind, await read(""), await read("&work")]);
+}
 out.visible = false;
 for (const deadline = performance.now() + 15000; performance.now() < deadline; await sleep(25)) {
   if ((await json("/api/done?id=main")).done !== null) {
@@ -65,13 +93,16 @@ for (const deadline = performance.now() + 15000; performance.now() < deadline; a
   }
 }
 out.stream = await (await fetch(origin + "/api/stream?id=full")).text();
-const controller = new AbortController();
-const cut = await fetch(origin + "/api/stream?id=cut", { signal: controller.signal });
-const reader = cut.body.getReader();
-await reader.read();
-controller.abort();
-await reader.cancel().catch(() => {});
-await sleep(300);
+for (const id of ["cut", "own"]) {
+  const controller = new AbortController();
+  const cut = await fetch(origin + "/api/stream?id=" + id, { signal: controller.signal });
+  const reader = cut.body.getReader();
+  await reader.read();
+  if (id === "own") await sleep(100);
+  controller.abort();
+  await reader.cancel().catch(() => {});
+  await sleep(300);
+}
 out.disposed = (await json("/api/disposed")).disposed;
 await listening.close();
 console.log(JSON.stringify(out));
@@ -119,6 +150,7 @@ describe("after tasks and onDispose on the built output", () => {
         body: string
         framing: unknown[]
         plain: unknown[]
+        bodies: [string, unknown[], unknown[]][]
         early: unknown
         visible: boolean
         stream: string
@@ -126,12 +158,14 @@ describe("after tasks and onDispose on the built output", () => {
       }
       expect(out.body).toBe("ok")
       expect(out.framing).toEqual(out.plain)
+      for (const [kind, plain, work] of out.bodies) expect(work, kind).toEqual(plain)
       expect(out.early).toBeNull()
       expect(out.visible).toBe(true)
       expect(out.stream).toBe("abc")
       expect(out.disposed).toEqual([
         { id: "full", args: 0, reason: null },
         { id: "cut", args: 1, reason: "given" },
+        { id: "own", args: 1, reason: "given" },
       ])
     }, 120_000)
   }
