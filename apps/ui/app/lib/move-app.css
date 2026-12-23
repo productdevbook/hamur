@@ -1,0 +1,35 @@
+/* "Moving an app to it?" (components/MoveApp.tsx): the caps and the prompt are the `mv-` classes of
+   apps/migrate/app/picker.css. */
+.ma-ask {
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.ma .u-case {
+  --columns: 4;
+}
+.ma .u-case button[aria-pressed] {
+  --u: 54px;
+  justify-content: center;
+  padding-left: 15px;
+  font-size: 15px;
+}
+.ma .u-case pre {
+  flex: none;
+  height: 250px;
+}
+.ma .u-case > :last-child {
+  margin-top: 10px;
+  border-radius: 12px;
+}
+@media (max-width: 720px) {
+  .ma .u-case {
+    --columns: 3;
+    padding: 10px;
+  }
+  .ma .u-case button[aria-pressed] {
+    --u: 46px;
+    padding-left: 9px;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+}
