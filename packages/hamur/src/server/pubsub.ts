@@ -148,7 +148,6 @@ export function startPubsub(options: PubsubOptions): Pubsub {
   const pending = new Set<(count?: number) => void>()
   let pendingBytes = 0
   let saturated = false
-  let subscribed = false
   let generation = 0
   let retries = 0
   let outage = false
@@ -286,8 +285,7 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       if (own !== generation) return
       clearTimeout(heartbeat)
       watch(listening)
-      if (subscribed) expireMemoryCaches()
-      subscribed = true
+      if (outage) expireMemoryCaches()
       publisher = sending
     } catch {
       if (own === generation) lost()

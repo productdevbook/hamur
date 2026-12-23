@@ -639,7 +639,27 @@ test("the pending byte limit counts UTF-8 and releases capacity when a publish f
   }
 })
 
-test("only a resubscription expires memory entries, without scanning, broadcasting or touching shared storage", async () => {
+test("the first subscription after a failed start expires a fill that missed a peer's invalidation", async () => {
+  mountStorage("cache", memoryDriver())
+  const hub = new Hub()
+  hub.down = true
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  let value = 1
+  const get = defineCachedFunction(async () => value, { maxAge: 3600, swr: false, tags: ["posts"] })
+  expect(await get()).toBe(1)
+  expect(retries).toHaveLength(1)
+  value = 2
+  expect(hub.send("hamur:cache:invalidate", other({ call: "revalidateTag", args: [["posts"], "expire"] }))).toBe(0)
+  expect(await get()).toBe(1)
+  hub.down = false
+  retries.shift()!()
+  await pubsub.ready()
+  expect(await get()).toBe(2)
+  expect(hub.published).toHaveLength(0)
+})
+
+test("recovery but not a clean start expires memory entries, without scanning, broadcasting or touching shared storage", async () => {
   mountStorage("cache", memoryDriver())
   const local = memoryDriver()
   mountStorage("gap-local", local)
