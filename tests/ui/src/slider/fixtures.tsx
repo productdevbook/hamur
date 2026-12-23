@@ -91,6 +91,31 @@ export function ControlledRange(props: { hold?: boolean }) {
   )
 }
 
+/** A change that disables the slider, or moves the focus to the button before it. */
+export function ReactingRange(props: { to: 'disable' | 'move' }) {
+  const [disabled, setDisabled] = React.useState(false)
+  return (
+    <div>
+      <button type="button" data-testid="elsewhere">
+        elsewhere
+      </button>
+      <RangeSlider
+        rootProps={{
+          defaultValue: [20, 60],
+          disabled,
+          onValueChange: () => {
+            if (props.to === 'disable') {
+              setDisabled(true)
+            } else {
+              byTestId('elsewhere').focus()
+            }
+          },
+        }}
+      />
+    </div>
+  )
+}
+
 /** A Root with its own `style`, and a button that changes it. */
 export function StyledRange() {
   const [wide, setWide] = React.useState(false)

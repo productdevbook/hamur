@@ -4,16 +4,19 @@ import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
 import { createAsking, isAboutOne, type Asking } from "./asking.ts"
 import type { Names } from "./billing.ts"
-import { dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
+import { deleteGuestCheckouts, dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
+import type { Deletions } from "./deletions.ts"
 import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { createFill } from "./fill.ts"
+import { deleteGuestCounts } from "./guests.ts"
 import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { PolarRefusedError, refused, unreadable, type PolarCall } from "./request.ts"
 import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
+import type { Usage } from "./usage.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
 
 export interface SyncOptions {
@@ -27,6 +30,8 @@ export interface SyncOptions {
   events: Events
   orders: Orders
   products: Pick<Products, "refreshAll">
+  usage: Pick<Usage, "sendDue" | "isDue">
+  deletions: Pick<Deletions, "sendDue" | "followCheckouts" | "isDue">
   now(): number
 }
 
@@ -52,7 +57,7 @@ const TRIED_FOR = 30 * DAY
 const OVERLAP = 5 * MINUTE
 const PAGE = 100
 const MOST_PAGES = 10
-/** How long the rows of told events and of deleted customers stay. */
+/** How long the rows of told events, of deleted customers and of the checkouts of guests stay. */
 const KEPT = 100 * DAY
 const ORDERS = "/v1/orders/"
 const REFUNDS = "/v1/refunds/"
@@ -70,7 +75,7 @@ export interface SyncResult {
   /** How many customers were read, and how many could not be and are due later. */
   read: number
   unread: number
-  /** Polar answers no more for now, or not with the list of its customers. */
+  /** Polar answers no more for now, or not with the list of its customers or for the usage. */
   stopped: boolean
 }
 
@@ -97,7 +102,19 @@ const inTurn = <T>(a: T[], b: T[]): T[] =>
   ]).flat()
 
 /** Puts right what a lost webhook left wrong, and tells the events that were not told. */
-export function createSync({ server, names, database, call, read, events, orders, products, now }: SyncOptions) {
+export function createSync({
+  server,
+  names,
+  database,
+  call,
+  read,
+  events,
+  orders,
+  products,
+  usage,
+  deletions,
+  now,
+}: SyncOptions) {
   const at = (ms = 0) => new Date(now() + ms)
   const fill = createFill({ server, database, call, now })
 
@@ -360,7 +377,9 @@ export function createSync({ server, names, database, call, read, events, orders
     const db = database()
     const before = at(-KEPT)
     await db.run`delete from polar_events where server = ${server} and emitted_at < ${before}`
-    await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before}`
+    await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before} and delete_at is null`
+    await deleteGuestCheckouts(db, server, before)
+    await deleteGuestCounts(db, server, at(-HOUR))
     if (!goesOn()) return
     await products.refreshAll()
     await finish("daily", at(DAY))
@@ -373,10 +392,16 @@ export function createSync({ server, names, database, call, read, events, orders
       const asking = createAsking()
       let customers = { read: 0, unread: 0 }
       let listed = true
+      let sent = true
       const list = async ({ goesOn }: Run) => {
         listed = false
         await fill.list({ heard: () => asking.heard(), goesOn })
         listed = true
+      }
+      const send = async ({ goesOn }: Run) => {
+        sent = false
+        await usage.sendDue({ goesOn, heard: () => asking.heard() })
+        sent = true
       }
       const run: Run = { log, asking, goesOn: () => asking.open && !signal.aborted, isListed: createListed() }
       const parts: Array<{ asks: boolean; again?: boolean; work(run: Run): Promise<void> }> = [
@@ -388,7 +413,12 @@ export function createSync({ server, names, database, call, read, events, orders
         // Orders that cannot be read say nothing of the customers.
         { asks: true, again: true, work: async (own) => void (customers = await readCustomers(own)) },
         { asks: false, work: checkPaid },
+        // Before a deletion, after which Polar has nobody to count it for.
+        { asks: true, work: send },
         { asks: false, work: runDaily },
+        { asks: true, work: (run) => deletions.followCheckouts(run) },
+        // After the daily work, so that the row outlives the last webhook of a customer who is deleted at Polar only now.
+        { asks: true, work: (run) => deletions.sendDue(run) },
       ]
       for (const { asks, again, work } of parts) {
         if (signal.aborted) break
@@ -404,7 +434,7 @@ export function createSync({ server, names, database, call, read, events, orders
       await events.tellDue(signal)
       // A Polar that is down is in the log already, and the next run goes on.
       if (asking.error) throw asking.error.value
-      return { ...customers, stopped: !asking.open || !listed }
+      return { ...customers, stopped: !asking.open || !listed || !sent }
     },
 
     /** Whether a run now would find something to do. */
@@ -415,7 +445,8 @@ export function createSync({ server, names, database, call, read, events, orders
         await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' limit 1`
       if (job || (await waits(true)) || (await waits(false))) return true
       const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
-      return checkouts.some((rows) => rows.length > 0)
+      if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true
+      return deletions.isDue()
     },
 
     /** Whether the list of Polar's customers goes on in the next run, or another process is at it. */

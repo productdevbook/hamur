@@ -6,6 +6,7 @@ import { chooseServer, requireSecrets, siteUrlOf } from "./build/server.ts"
 import { resolvedOptions } from "./module.ts"
 import type { ResolvedPolarOptions } from "./options.ts"
 import { isAboutOne } from "./server/asking.ts"
+import { createDeletions } from "./server/deletions.ts"
 import { createEvents } from "./server/events.ts"
 import { createOrders } from "./server/orders.ts"
 import { createProducts } from "./server/products.ts"
@@ -13,6 +14,7 @@ import { readState } from "./server/read-state.ts"
 import { callPolar, type PolarAccess, type PolarCall, type PolarDeps } from "./server/request.ts"
 import { SETTLE } from "./server/settle.ts"
 import { createSync } from "./server/sync.ts"
+import { createUsage } from "./server/usage.ts"
 import { HAMUR_E7207 } from "./diagnostics/HAMUR_E7207.ts"
 import { HAMUR_E7228 } from "./diagnostics/HAMUR_E7228.ts"
 import { HAMUR_E7229 } from "./diagnostics/HAMUR_E7229.ts"
@@ -131,8 +133,12 @@ async function runSync({ options, hamur, access, deps, out }: Run, all: boolean)
       tellDue: async () => {},
     }
     const products = createProducts(base)
-    const orders = createOrders({ ...base, externalIdOf: products.externalIdOf, events })
-    const sync = createSync({ ...base, events, orders, products })
+    const orders = createOrders({ ...base, externalIdOf: products.externalIdOf, events, log: () => log })
+    // Nobody asks here for whom to count or to delete; the run sends what the app wrote down.
+    const sending = { ...base, later: () => {}, log: () => log }
+    const usage = createUsage({ ...sending, sleep: deps.sleep, asked: async () => undefined })
+    const deletions = createDeletions({ ...sending, usage })
+    const sync = createSync({ ...base, events, orders, products, usage, deletions })
     const pause = (ms: number) => Promise.race([deps.sleep(ms), interrupted])
     // `--all` reads those again who were read before it was stopped.
     const again = all ? "run it again without --all" : "run it again"

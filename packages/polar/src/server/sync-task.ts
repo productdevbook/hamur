@@ -18,7 +18,7 @@ function isPayload(value: unknown): value is SyncPayload | undefined | null {
 /** Puts right what a webhook that never came left wrong. */
 export default defineTask({
   description:
-    "Read from Polar the customers that are due, or with { all: true } every customer, and the orders no webhook told of, warn of a paid order that opened nothing, tell the events not told yet and delete the rows of those told 100 days ago",
+    "Read from Polar the customers that are due, or with { all: true } every customer, and the orders no webhook told of, warn of a paid order that opened nothing, send the usage not sent yet, delete at Polar the customers whose account is gone, tell the events not told yet and delete the rows of those told 100 days ago",
   async run(payload: SyncPayload | undefined, { signal, log }) {
     if (!isPayload(payload))
       throw new DiagnosticError(HAMUR_E7201, {

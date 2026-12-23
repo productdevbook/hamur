@@ -14,7 +14,7 @@ export const POLAR_FIELDS = {
     "GET /v1/customers/external/{external_id}": [],
     "GET /v1/customers/external/{external_id}/state": [],
     "DELETE /v1/customers/external/{external_id}": ["anonymize"],
-    "GET /v1/subscriptions/": ["external_customer_id", "status", "limit"],
+    "GET /v1/subscriptions/": ["external_customer_id", "customer_id", "status", "limit"],
     "PATCH /v1/subscriptions/{id}": [],
     "GET /v1/orders/": ["created_after", "page", "limit", "sorting"],
     "GET /v1/orders/{id}": [],
@@ -66,7 +66,8 @@ export const POLAR_FIELDS = {
     CustomerIndividualCreate: ["external_id", "email", "name"],
     CustomerUpdate: ["external_id", "email"],
     ListResource_Subscription_: ["items", "pagination"],
-    Subscription: ["id", "status", "cancel_at_period_end", "product", "pending_update"],
+    Subscription: ["id", "status", "cancel_at_period_end", "checkout_id", "customer", "product", "pending_update"],
+    SubscriptionCustomer: ["external_id"],
     PendingSubscriptionUpdate: [
       "product_id",
       "seats",
@@ -77,6 +78,7 @@ export const POLAR_FIELDS = {
     ],
     SubscriptionUpdateBase: ["external_product_id"],
     SubscriptionUpdateClear: ["pending_update"],
+    SubscriptionRevoke: ["revoke"],
     ListResource_Order_: ["items", "pagination"],
     Order: [
       "id",

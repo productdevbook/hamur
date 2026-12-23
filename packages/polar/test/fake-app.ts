@@ -11,7 +11,10 @@ import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
 import { readCopy } from "../src/server/copy.ts"
+import { createClaim } from "../src/server/claim.ts"
+import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
+import { createGuestLimit } from "../src/server/guests.ts"
 import type { HeardWebhook } from "../src/server/heard.ts"
 import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
@@ -21,11 +24,13 @@ import {
   callPolar,
   unavailable,
   type PolarAccess,
+  type PolarAnswer,
   type PolarMethod,
   type PolarRequestOptions,
 } from "../src/server/request.ts"
 import { createShop } from "../src/server/shop.ts"
 import { createSync } from "../src/server/sync.ts"
+import { createUsage } from "../src/server/usage.ts"
 import { createWebhook } from "../src/server/webhook.ts"
 import type { PolarEvents } from "../src/events.ts"
 import type { DatedState } from "../src/server/state.ts"
@@ -44,6 +49,12 @@ export interface SentWebhook {
   headers: Record<string, string>
   body: string
   status: number
+}
+
+export interface UsageEvent {
+  external_id: string
+  external_customer_id: string
+  [field: string]: unknown
 }
 
 interface FakeAppState {
@@ -69,6 +80,8 @@ interface FakeAppState {
   answerState: ((id: string) => Promise<DatedState>) | undefined
   /** Whether `polar:sync` gets no answer to a call of this path. */
   silent: ((path: string) => boolean) | undefined
+  /** What happens to a request with usage, in the place of the answer of the fake. */
+  ingest: ((events: UsageEvent[], send: () => Promise<PolarAnswer>) => Promise<PolarAnswer>) | undefined
   /** What waiting is, in the place of moving the clock. */
   sleep: ((ms: number) => Promise<unknown>) | undefined
   /** The milliseconds the app waited. */
@@ -111,6 +124,7 @@ export async function fakeApp({
     listener: undefined,
     answerState: undefined,
     silent: undefined,
+    ingest: undefined,
     sleep: undefined,
     slept: [],
   }
@@ -187,7 +201,13 @@ export async function fakeApp({
   const products = createProducts(shared)
   /** What a webhook asks Polar is not among the calls. */
   const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
-  const orders = createOrders({ ...quiet, externalIdOf: createProducts(quiet).externalIdOf, events, settle: gone })
+  const orders = createOrders({
+    ...quiet,
+    externalIdOf: createProducts(quiet).externalIdOf,
+    events,
+    settle: gone,
+    log: () => log,
+  })
   /** The calls of `polar:sync`. */
   const synced: string[] = []
   const syncing = {
@@ -199,6 +219,39 @@ export async function fakeApp({
     },
   }
   const untold = createEvents({ ...telling, later: () => {} })
+  /** A visitor is who the header `x-user` names. */
+  const access = createAccess({
+    ...shared,
+    customerFile: async (event) => {
+      const id = event.request.headers.get("x-user")
+      const { email = `${id}@buyer.test`, emailVerified } = state
+      return id === null ? null : { id, email, emailVerified, name: "Ada Lovelace" }
+    },
+    sessionUser: undefined,
+  })
+  const sleep = async (ms: number) => {
+    state.slept.push(ms)
+    if (state.sleep) await state.sleep(ms)
+    else state.now += ms
+  }
+  /** The usage in each request for it, and when that was sent. */
+  const ingested: Array<{ at: number; events: UsageEvent[] }> = []
+  /** One process of the app that counts usage. */
+  const usageOf = (later = (work: () => Promise<void>) => void afterwards.push(work), database = base.database) =>
+    createUsage({
+      ...telling,
+      database,
+      async call(method, path, options) {
+        const { events: sent } = options!.body as { events: UsageEvent[] }
+        ingested.push({ at: state.now, events: sent })
+        const send = () => callPolar(polar, method, path, options)
+        return state.ingest ? state.ingest(sent, send) : send()
+      },
+      asked: access.asked,
+      later,
+      sleep,
+    })
+  const usage = usageOf()
   const sync = createSync({
     ...syncing,
     async read(id) {
@@ -211,31 +264,22 @@ export async function fakeApp({
       externalIdOf: createProducts(syncing).externalIdOf,
       events: untold,
       settle: gone,
+      log: () => log,
     }),
     products: createProducts(syncing),
+    usage,
+    deletions: createDeletions({ ...syncing, usage, later: () => {}, log: () => log }),
   })
-  /** A visitor is who the header `x-user` names. */
-  const access = createAccess({
-    ...shared,
-    customerFile: async (event) => {
-      const id = event.request.headers.get("x-user")
-      const { email = `${id}@buyer.test`, emailVerified } = state
-      return id === null ? null : { id, email, emailVerified, name: "Ada Lovelace" }
-    },
-    sessionUser: undefined,
-  })
+  const limitGuest = createGuestLimit({ ...base, key: () => "key" })
   const shop = createShop({
     ...shared,
     baseURL,
     externalIdOf: products.externalIdOf,
     redirect: { pricing: "/pricing", account: "/account" },
     customer: access.customer,
+    limitGuest,
     origin: () => ORIGIN,
-    async sleep(ms) {
-      state.slept.push(ms)
-      if (state.sleep) await state.sleep(ms)
-      else state.now += ms
-    },
+    sleep,
   })
   const webhook = createWebhook({
     server: "fake",
@@ -283,6 +327,18 @@ export async function fakeApp({
     access,
     checkout: createCheckout(shop),
     portal: createPortal(shop),
+    claimPurchases: createClaim(shop),
+    limitGuest,
+    deleteCustomer: createDeletions({
+      ...base,
+      usage,
+      later: (work) => void afterwards.push(work),
+      log: () => log,
+    }).deleteCustomer,
+    usage,
+    /** Another process of the app. */
+    usageOf,
+    ingested,
     calls,
     call,
     /** The request of a visitor, `undefined` for one nobody knows. */

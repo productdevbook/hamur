@@ -1,6 +1,6 @@
 # `@hamur/polar`
 
-The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the events that tell the app of payments and access, the task that puts lost webhooks right, the commands that compare Polar with the options and fill the copy, and a fake Polar for `hamur dev` and tests, with a tab of the devtools to drive it. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
+The first-party module for payments with [Polar](https://polar.sh). It is not on npm yet: this version has the options, the types, the database tables, a client of Polar's API, the webhook that keeps a copy of what each customer has, the functions that ask that copy what a customer may open, the products with their prices, the checkout, the customer portal, the change of a plan, the count of usage, purchases without an account, the deletion of a customer, the events that tell the app of payments and access, the task that puts lost webhooks right, the commands that compare Polar with the options and fill the copy, and a fake Polar for `hamur dev` and tests, with a tab of the devtools to drive it. Add it to `use` with `db()` and `auth()`, and pass its options to its call, `polar({ … })`.
 
 ```ts
 // hamur.config.ts
@@ -25,7 +25,7 @@ export default defineConfig(() => ({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its six tables to the `default` connection of `@hamur/db` under the namespace `polar`, adds the task [`polar:sync`](#polarsync), and refuses `@hamur/polar/server` in client code.
+The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its seven tables to the `default` connection of `@hamur/db` under the namespace `polar`, adds the task [`polar:sync`](#polarsync), and refuses `@hamur/polar/server` in client code.
 
 It needs `db()` in `use`: `@hamur/polar needs db() in use: what a customer may open is kept in your database`. It also needs `auth()` or `polar.customer`: `@hamur/polar does not know who is buying: add auth() to use, or name a file in polar.customer`. `accessToken` and `webhookSecret` must be `env("NAME")`: `polar.accessToken must be env("NAME"); a secret in the config file ends up in the repository`.
 
@@ -67,10 +67,12 @@ A task of the module that runs every 5 minutes, beside the app's own tasks of th
 - reads, once an hour, the orders of the last 3 days and tells of those no webhook told of, none older than the module's first run;
 - reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
 - warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
+- sends the [usage](#trackusage) that is not sent yet, and deletes at Polar the [customers you deleted](#deletecustomer) that it still has;
+- looks once an hour at the checkouts that a deleted customer had open, until each is paid, expired or gone, and cancels what they began;
 - tells the [events](#events) that were not told;
-- once a day, reads the products of the options, and deletes the rows of events told 100 days ago and of customers deleted 100 days ago.
+- once a day, reads the products of the options, and deletes the rows of events told 100 days ago, of customers deleted 100 days ago and of the checkouts of guests that expired then, and the counts of [guests](#a-guest) that are over.
 
-An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`. Two processes that run it at once share the work.
+An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`, `events:write` for usage, and `customers:write`, `checkouts:read`, `subscriptions:read` and `subscriptions:write` for a deletion. Two processes that run it at once share the work.
 
 With the payload `{ all: true }` it first lists every customer of Polar, those with a subscription before the others, so that a new or empty database learns who has access. A run lists at most 1,000 customers and reads at most 100 that are due; the scheduled runs after it go on until all are read, so give the payload once: a run with it after the list is done lists and reads everyone again. What a customer had before the app knew them is no news, so no `polar.access.granted` is told of it. [`hamur polar sync --all`](/cli#hamur-polar) does the same from a terminal, without the wait between the runs. On Cloudflare D1, which the terminal cannot open, post to the task through [`tasks.http`](/tasks): `POST /_hamur/tasks/polar:sync` with `{ "payload": { "all": true } }`.
 
@@ -108,7 +110,7 @@ The payloads of the [events](#events). Amounts are in the smallest unit of the c
 
 ```ts
 interface PolarOrderPaid {
-  customer: string | null // the app's ID; null for a guest and for a customer deleted in Polar
+  customer: string | null // the app's ID; null for a guest and for a deleted customer
   order: string // Polar's ID of the order
   product: ProductName
   amount: number // with the tax
@@ -318,7 +320,7 @@ export const buyPro = defineHandler({
 })
 ```
 
-The buyer is the customer of the event, as for [`Who`](#who); without one it throws a 401. Polar gets their ID, the email and the name when the user or the file of `polar.customer` has them, and the visitor's address when it is a public one. The access token needs the scopes `checkouts:write`, `checkouts:read`, `subscriptions:read`, `customers:read` and `customers:write`.
+The buyer is the customer of the event, as for [`Who`](#who); without one it throws a 401, unless the call sells to [a guest](#a-guest), and so it does for a customer you [deleted](#deletecustomer). Polar gets their ID, the email and the name when the user or the file of `polar.customer` has them, and the visitor's address when it is a public one. The access token needs the scopes `checkouts:write`, `checkouts:read`, `subscriptions:read`, `customers:read` and `customers:write`.
 
 Before a checkout is made, the buyer is made a customer in Polar with their ID and email, unless Polar has that ID. Without this Polar would sell to whichever customer has the email address. So a buyer needs an address of their own: from the user, or from the file of `polar.customer`. When the app has another address than Polar, Polar's customer gets the app's.
 
@@ -342,10 +344,26 @@ interface CheckoutOptions {
   discount?: string // the ID of a discount in Polar
   metadata?: Record<string, string | number | boolean>
   additional?: boolean // sells beside what the customer has
+  guest?: boolean // sells to a visitor without a customer too
 }
 ```
 
 `to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
+
+### A guest
+
+With `guest: true` a visitor who is not signed in gets a checkout too, and Polar asks for their email address. Someone who is signed in buys as without it.
+
+```ts
+export const buyBook = defineHandler({
+  method: "POST",
+  handler: (_, { event }) => startCheckout(event, "handbook", { guest: true, to: "/thanks" }),
+})
+```
+
+The app has no customer for a guest: `hasAccess` is `false`, and `polar.order.paid` comes with `customer: null`. Polar sends the receipt and the login to its portal to the address. When they sign up later, [`claimPurchases`](#claimpurchases) gives them what they bought. A guest who enters the address of a customer you already have buys for that customer.
+
+Each call makes a checkout of its own, so one address opens at most 10 in each minute of the clock, an IPv6 one counted with its /64; the next one is a 429 with `Retry-After`. The count is a row of `polar_guests` in the app's database, one for all handlers and all instances and apart from every [`rateLimit`](/api-reference/server#ratelimit-ratelimitoptions-ratelimitkey) of the app. The row has a hash of the address made with the access token, never the address, and `polar:sync` deletes it within about a day. Visitors whose address the server does not know are counted as one. Give `to` a page that is open to everyone.
 
 ### `CheckoutFailure`
 
@@ -436,6 +454,110 @@ The data of the failure when the plan stays as it is:
 | `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
 | `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
 | `payment`   | 402    | the card was refused                                                                                                                                  |
+
+### `trackUsage`
+
+```ts
+function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
+```
+
+Counts usage of the customer on one of `polar.meters`, which Polar bills. It resolves when a row in the database has it and never waits for Polar, so a Polar that is down loses nothing and slows nothing.
+
+```ts
+export const transcribe = defineHandler({
+  method: "POST",
+  async handler(_, { event }) {
+    const job = await startJob(event)
+    await trackUsage(event, "minutes", { id: job.id, amount: job.minutes })
+    return { job: job.id }
+  },
+})
+```
+
+The rows go to Polar after the answer, up to 100 in one request and at most one request a second from one process, and [`polar:sync`](#polarsync) sends what is left. A row is deleted once Polar has it. A call without a customer, or for one you [deleted](#deletecustomer), throws a 401, so usage is never dropped in silence. The access token needs the scope `events:write`.
+
+In Polar the meter filters on the event name, which is the name in `polar.meters`, and counts the events or sums their property `amount`.
+
+Polar refuses a value it does not take, such as a name that is too long. The row then stays in `polar_usage` with its `error`, the others are sent, and the log says once: `Polar refused usage 5b0c7d1e… of "minutes": name: String should have at most 128 characters; it is kept in polar_usage and not sent again`. That is the `id` of the row; the one you gave is in its `call_id` and never in the log.
+
+It is not a limit: [`getBilling`](#getbilling) shows `used` as of the last state from Polar, some time behind, and Polar bills what goes past the included units. An app that must stop at a number counts in a table of its own.
+
+### `TrackOptions`
+
+```ts
+interface TrackOptions {
+  id?: string // your name of what is counted; the same one again counts once
+  amount?: number // more than 0 and at most 2^53 - 1, default 1
+  at?: Date // when it was used, default now
+}
+```
+
+Give an `id` wherever a call may be repeated, such as in a task that runs again after it failed: for one customer and one meter an `id` counts once, with the values of the first call. Without it each call counts.
+
+### `claimPurchases`
+
+```ts
+function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
+```
+
+Gives the customer of the event what [a guest](#a-guest) bought with an email address, with access at once.
+
+**Whoever claims an address gets its purchases.** Call it only where the app has just proved that the address is the visitor's: after they opened a link you sent there, or with an address that an OAuth provider says is verified. Never pass one that was typed into a form.
+
+```ts
+import { claimPurchases } from "@hamur/polar/server"
+import { defineHandler } from "hamur/server"
+
+export const claim = defineHandler({
+  method: "POST",
+  async handler(_, { event }) {
+    const { user } = await requireUserSession(event)
+    if (!user.emailVerified) return { result: "unverified" }
+    return { result: await claimPurchases(event, { verifiedEmail: user.email }) }
+  },
+})
+```
+
+Without a customer it throws a 401. The access token needs the scopes `customers:read` and `customers:write`.
+
+### `ClaimOptions`, `ClaimResult`
+
+```ts
+interface ClaimOptions {
+  verifiedEmail: string
+}
+type ClaimResult = "claimed" | "none" | "taken"
+```
+
+| Result    | When                                                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claimed` | the purchases are the customer's, also when they were before                                                                                                                              |
+| `none`    | nobody bought with the address                                                                                                                                                            |
+| `taken`   | they belong to another account of the app, or this account is a customer of Polar already, under another address. Nothing is changed: Polar never moves an account and does not merge two |
+
+### `deleteCustomer`
+
+```ts
+function deleteCustomer(id: string | number): Promise<void>
+```
+
+Call it when you delete an account, with the ID the customer has in the app. What they had is closed before it resolves. After the answer Polar deletes the customer and their personal data and cancels their subscriptions, so nobody pays for an account that is gone; `polar:sync` asks again until Polar has done it. Usage that is not sent yet is sent first, since Polar counts it for nobody afterwards; it holds the deletion for two hours at most.
+
+```ts
+export const deleteAccount = defineHandler({
+  method: "POST",
+  async handler(_, { event }) {
+    const { user } = await requireUserSession(event)
+    await deleteCustomer(user.id)
+    await deleteUser(user.id)
+    await clearUserSession(event)
+  },
+})
+```
+
+It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again and a subscription or a trial is cancelled. [`polar:sync`](#polarsync) looks at each such checkout until it is paid or has expired, so a trial ends before its first charge though its webhooks are lost. For a payment `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
+
+A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scope `customers:write`, and to follow an open checkout `checkouts:read` and `subscriptions:read`, which [`startCheckout`](#startcheckout) needs already, and `subscriptions:write`, which [`changePlan`](#changeplan) needs already.
 
 ### `polarRequest`
 
@@ -571,20 +693,20 @@ test("the report opens for a customer who paid, until the payment fails", async 
 
 Each method resolves once the app has answered the webhooks of what it did, so the next line of the test sees the new access.
 
-| Method            | What it does                                                                                                                                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pay`             | buys the product, for a customer Polar need not know yet, whose address is then `<id>@buyer.test`; `tax` is the cents on top of the price                                                                                                      |
-| `renew`           | ends the period of the customer's subscriptions: the next one is paid, a cancelled one is over, and a payment that had failed is paid                                                                                                          |
-| `failPayment`     | ends the period with a card that is refused; the benefits are gone until `renew`                                                                                                                                                               |
-| `cancel`          | cancels at the end of the period, which keeps the benefits until `renew`, or with `now` at once                                                                                                                                                |
-| `refund`          | gives back the last payment for the product, all of it or `amount` cents without the tax. The benefits stay, as they do in Polar; `revoke` takes those of a one-time product away and is an error for a subscription                           |
-| `deliver`         | sends the webhooks that the app answered with an error again                                                                                                                                                                                   |
-| `holdWebhooks`    | keeps webhooks back                                                                                                                                                                                                                            |
-| `releaseWebhooks` | sends those that were kept back, each `twice`, in `reversed` order, or with `drop` none of them                                                                                                                                                |
-| `usage`           | the units of the meter that the fake has counted for the customer                                                                                                                                                                              |
-| `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                                                                   |
-| `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call |
-| `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`                                                                                                              |
+| Method            | What it does                                                                                                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pay`             | buys the product, for a customer Polar need not know yet, whose address is then `<id>@buyer.test`; `tax` is the cents on top of the price                                                                                                       |
+| `renew`           | ends the period of the customer's subscriptions: the next one is paid, a cancelled one is over, and a payment that had failed is paid                                                                                                           |
+| `failPayment`     | ends the period with a card that is refused; the benefits are gone until `renew`                                                                                                                                                                |
+| `cancel`          | cancels at the end of the period, which keeps the benefits until `renew`, or with `now` at once                                                                                                                                                 |
+| `refund`          | gives back the last payment for the product, all of it or `amount` cents without the tax. The benefits stay, as they do in Polar; `revoke` takes those of a one-time product away and is an error for a subscription                            |
+| `deliver`         | sends the webhooks that the app answered with an error again                                                                                                                                                                                    |
+| `holdWebhooks`    | keeps webhooks back                                                                                                                                                                                                                             |
+| `releaseWebhooks` | sends those that were kept back, each `twice`, in `reversed` order, or with `drop` none of them                                                                                                                                                 |
+| `usage`           | the units of the meter that the fake has counted for the customer                                                                                                                                                                               |
+| `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                                                                    |
+| `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call  |
+| `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`. An ID the app passed to [`deleteCustomer`](#deletecustomer) stays deleted, so give the next test another one |
 
 A wrong argument is an error of the test: `fakePolar.pay: product must be one of polar.products ("pro-monthly") (got "pro")`. Without `setup` and without the preload every method throws `@hamur/polar/test: no app to drive; call setup() from hamur/test in this file or run the tests with the hamur/test/preload`.
 

@@ -357,6 +357,46 @@ test(
 )
 
 test(
+  "sync sends the usage that waits, and gives up on a Polar that does not take it",
+  async () => {
+    const hamur = await contextOf(true)
+    const file = await migrated(hamur)
+    await sold(1)
+    const db = new Database(file)
+    const at = "2026-01-01T00:00:00.000Z"
+    db.query(
+      "insert into polar_usage (server, id, customer_id, meter, amount, used_at, due_at) values ('production', 'a', 'u0', 'api-calls', 3, ?1, ?1)",
+    ).run(at)
+    let isAway = true
+    const posted: unknown[] = []
+    const { deps, waits } = wire(async (request) => {
+      if (new URL(request.url).pathname !== "/v1/events/ingest") return polar.fake.answer(request)
+      if (isAway) return new Response(null, { status: 503 })
+      posted.push(await request.json())
+      return Response.json({ inserted: 1, duplicates: 0 })
+    })
+    const gaveUp = await run("sync", hamur, deps)
+    expect(gaveUp).toEqual({
+      code: 1,
+      lines: expect.arrayContaining([expect.stringContaining("Polar answers no more")]),
+    })
+    expect(waits.filter((ms) => ms === 60_000)).toHaveLength(3)
+    isAway = false
+    expect((await run("sync", hamur, deps)).code).toBe(0)
+    expect(posted).toEqual([
+      {
+        events: [
+          { name: "api-calls", external_id: "a", external_customer_id: "u0", timestamp: at, metadata: { amount: 3 } },
+        ],
+      },
+    ])
+    expect(db.query("select count(*) as n from polar_usage").get()).toEqual({ n: 0 })
+    db.close()
+  },
+  TIMEOUT,
+)
+
+test(
   "sync waits while another process has the list of customers",
   async () => {
     const hamur = await contextOf(true)

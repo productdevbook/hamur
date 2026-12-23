@@ -1687,8 +1687,8 @@ their prop changes (the float crop kept for the value the application sets), the
 on the Viewport (move, resize, pan, click-to-place under 4 px, pinch with two pointers, capture,
 the focus on press (`focusingOnPress` is true while it runs, so the adapter does not count it as
 keyboard focus), Escape in the capture phase of the owner document and `pointercancel`
-restoring the start), the native `wheel` listener (`passive: false`, prevented only when it
-zooms) and WebKit's `gesture*` events, `handleKeyDown(event, part)` and `handleKeyUp(event)`
+restoring the start), the native `wheel` listener (`passive: false`, prevented when it
+zooms, and at a zoom limit too with Ctrl or Cmd held) and WebKit's `gesture*` events, `handleKeyDown(event, part)` and `handleKeyUp(event)`
 from the adapter's Area handlers (the Handles are `aria-hidden` and take no keys, decision 201), the commits (on `pointerup`, on the `keyup` of
 the keys that changed the value with a 300 ms idle fallback and on `focusout`, 300 ms after the
 last wheel or pinch event), the Status (`LiveStatus`, 500 ms, the reasons of decision 48, the

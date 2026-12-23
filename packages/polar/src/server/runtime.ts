@@ -7,15 +7,19 @@ import { after, emitAppEvent, useLogger, useSiteConfig, type HamurEvent } from "
 import { DiagnosticError, ownRequestURL } from "hamur/server/internal"
 import { createAccess, runningEvent } from "./access.ts"
 import { createCheckout } from "./checkout.ts"
+import { createClaim } from "./claim.ts"
+import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
+import { createGuestLimit } from "./guests.ts"
 import { createOrders } from "./orders.ts"
 import { createPortal } from "./portal.ts"
 import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
-import { callPolar, type PolarCall } from "./request.ts"
+import { callPolar, tokenOf, type PolarCall } from "./request.ts"
 import { SETTLE } from "./settle.ts"
 import { createShop } from "./shop.ts"
 import { createSync } from "./sync.ts"
+import { createUsage } from "./usage.ts"
 import { HAMUR_E7207 } from "../diagnostics/HAMUR_E7207.ts"
 
 /** Never the `Host` of a request to a built server, which whoever sends it chooses; `hamur dev` has no other address. */
@@ -46,21 +50,26 @@ const telling = {
   log: () => useLogger(runningEvent()).child({ name: "polar" }),
 }
 
-export const events = createEvents({
-  ...telling,
-  later(work) {
-    const event = runningEvent()
-    return event ? after(event, work) : work()
-  },
-})
+function later(work: () => Promise<void>): Promise<void> | void {
+  const event = runningEvent()
+  return event ? after(event, work) : work()
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+export const events = createEvents({ ...telling, later })
 
 const shared = { ...base, store: events.store }
 
 export const access = createAccess({ ...shared, customerFile, sessionUser })
 
+export const usage = createUsage({ ...telling, call, asked: access.asked, later, sleep })
+
+export const deletions = createDeletions({ ...telling, call, usage, later })
+
 export const products = createProducts({ ...shared, call })
 
-const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle }
+const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle, log: telling.log }
 
 export const orders = createOrders({ ...ordering, events })
 
@@ -73,6 +82,8 @@ export const sync = createSync({
   events: untold,
   orders: createOrders({ ...ordering, events: untold }),
   products,
+  usage,
+  deletions,
 })
 
 const shop = createShop({
@@ -82,10 +93,17 @@ const shop = createShop({
   call,
   externalIdOf: products.externalIdOf,
   customer: access.customer,
+  limitGuest: createGuestLimit({
+    ...base,
+    // The fake has no secret, and its app no visitor from outside.
+    key: () => (polar.server === "fake" ? "fake" : tokenOf(polar.accessToken)),
+  }),
   origin,
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep,
 })
 
 export const checkout = createCheckout(shop)
 
 export const portal = createPortal(shop)
+
+export const claimPurchases = createClaim(shop)

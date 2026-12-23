@@ -13,8 +13,8 @@ import { MaskedInput } from '@hamur/ui-angular/masked-input'
       validationMode="onBlur"
       [validate]="validateMonth"
     >
-      <label hamurFieldLabel>Expiry date</label>
-      <div hamurMaskedInputRoot class="masked-input masked-input-short" mask="99/99">
+      <label hamurFieldLabel>Expiry date (MM/YY)</label>
+      <div hamurMaskedInputRoot class="masked-input masked-input-short" mask="99/99" [normalizeValue]="shortYear">
         <input hamurMaskedInputInput class="input masked-input-input" autocomplete="cc-exp" />
         <span hamurMaskedInputGuide class="masked-input-guide"></span>
       </div>
@@ -25,6 +25,13 @@ import { MaskedInput } from '@hamur/ui-angular/masked-input'
   `,
 })
 export default class Example {
+  shortYear = (text: string) =>
+    text
+      .trim()
+      .replace(/^20(\d\d)\D(\d\d)$/, '$2/$1')
+      .replace(/^(\d)\D+20(\d\d)$/, '0$1/$2')
+      .replace(/^(\d\d)\D*20(\d\d)$/, '$1$2')
+
   validateMonth = (value: unknown) =>
     typeof value === 'string' && value.length === 4 && !/^(0[1-9]|1[0-2])/.test(value)
       ? 'The month is 01 to 12.'
