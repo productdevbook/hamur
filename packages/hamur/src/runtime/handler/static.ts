@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { RouteRule } from "../../config/types.ts"
 import type { RouteTable } from "../../app/routes.ts"
 import { MalformedPathError } from "../../router/index.ts"
@@ -63,7 +64,7 @@ export function fileNames({
 /** The file that answers the request, with the headers of the rule's `cors`, whose own step runs after the files; in a target pass (`pass`) with those the first pass set. */
 export async function staticStep(
   context: StaticContext,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
   url: URL,
   rule: RouteRule,
@@ -89,7 +90,7 @@ export function withRuleCors(answer: Response, event: HamurEvent, rule: RouteRul
  */
 async function fileAnswer(
   context: StaticContext,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
   url: URL,
   guarded: boolean,
@@ -110,7 +111,7 @@ async function fileAnswer(
   return files
     ? await fromFiles({ ...files, guarded })
     : assetsBinding
-      ? await bindingAnswer(context, request, event, url)
+      ? await bindingAnswer(context, requestOf(request), event, url)
       : undefined
 }
 
@@ -131,7 +132,7 @@ function pageMatches({ table }: StaticContext, url: URL): boolean {
  */
 async function staticAnswer(
   context: StaticContext,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
   url: URL,
   options: StaticOptions,
@@ -146,7 +147,7 @@ async function staticAnswer(
       Object.hasOwn(table, name) && HTML.test(contentType(name)) && pageMatches(context, url)
     return servePublic(request, { ...options, read: async (name) => (rendered(name) ? undefined : options.read(name)) })
   }
-  const headers = new Headers(request.headers)
+  const headers = new Headers(requestOf(request).headers)
   for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
   const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
   if (probe && HTML.test(probe.headers.get("content-type") ?? "") && pageMatches(context, url)) return undefined

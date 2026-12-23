@@ -1,3 +1,4 @@
+import { currentOf, type RequestInput } from "../shared/request-input.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { HAMUR_W2088 } from "../shared/diagnostics/texts/server.ts"
@@ -69,8 +70,11 @@ function headerRead(member: PropertyKey, args: unknown[]): string | undefined {
 const unwatched = new WeakMap<Request, Headers>()
 
 /** The request's headers without the guard: for Hamur's own reads that report themselves through `assertStaticRead`. */
-export function requestHeaders(request: Request): Headers {
-  return unwatched.get(request) ?? request.headers
+export function requestHeaders(request: Request): Headers
+export function requestHeaders(request: RequestInput): RequestInput["headers"]
+export function requestHeaders(request: RequestInput): RequestInput["headers"] {
+  const current = currentOf(request)
+  return (current && unwatched.get(current)) ?? request.headers
 }
 
 /** Shadows `request.headers` and `request.clone` until the returned release runs: a read through them, `new Request(request)` and `fetch(request)` included, calls `read`. */

@@ -21,7 +21,8 @@ import { HAMUR_E2104 } from "../shared/diagnostics/server/HAMUR_E2104.ts"
 import { HAMUR_E2488 } from "../shared/diagnostics/server/HAMUR_E2488.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
-import { isRedirect } from "../app/redirect.ts"
+import { refusingRewrite, withoutRewrite } from "../app/handler-rewrite.ts"
+import { isRedirect, isRewrite } from "../app/redirect.ts"
 import {
   CONTEXT_HEADER,
   isFunctionMiddleware,
@@ -40,7 +41,7 @@ import type { CacheOptions } from "../server/cache.ts"
 import { currentRuns, requestStore } from "../server/context.ts"
 import { signalOwner, type Deadline } from "../server/deadline.ts"
 import { isTimeout } from "../shared/rule-values.ts"
-import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
+import { inputOf, eventInternals, reportError, type HamurEvent } from "../server/event.ts"
 import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
 import { clearMemo, memoized } from "../server/memo.ts"
 import { readMultipart } from "../server/multipart.ts"
@@ -470,7 +471,7 @@ export function defineHandler(
       throw new DiagnosticError(HAMUR_E2097, { handler: label, how: "called on the server", fix: "pass { event }" })
     }
     if (live) return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => firstValue(input, event))
-    if (state.meta && isPrerender(event.request))
+    if (state.meta && isPrerender(inputOf(event)))
       recordFunctionCall(state.meta.id, input, new URL(event.request.url).pathname)
     if (options.method === "GET")
       return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => invoke(input, event))
@@ -486,7 +487,7 @@ export function defineHandler(
       if (!options.batch)
         return await sharedPrerenderRun(
           event,
-          isPrerender(event.request) ? sharedKey(state, options.method, input) : undefined,
+          isPrerender(inputOf(event)) ? sharedKey(state, options.method, input) : undefined,
           () => runServerFunction(call as never, input, event),
           () => eventInternals(event).staticGuard,
           () => currentRuns(event).some(({ checks }) => checks),
@@ -521,9 +522,10 @@ export function defineHandler(
           status: 500,
           message: `${state.meta?.label ?? "A live handler"} ended before its first value`,
         })
+      if (isRewrite(step.value)) throw step.value
       return step.value
     } catch (raw) {
-      throw await shownFailure(raw, event)
+      throw await shownFailure(withoutRewrite(raw, state.meta?.label), event)
     } finally {
       if (source) abortCalls(source)
       const opened = iterator
@@ -842,13 +844,14 @@ export async function runsPerCaller(fn: Handler<unknown, unknown>): Promise<bool
   return (await composedFunction(internals.get(fn)!)).perCaller
 }
 
-/** A `Response`, `Blob`, stream or redirect carries its own answer; a refusal is the server's bug, so it is a plain error the masking hides. */
+/** A `Response`, `Blob`, stream or redirect carries its own answer, and a rewrite is refused with its own error; a refusal is the server's bug, so it is a plain error the masking hides. */
 async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: string): Promise<unknown> {
   if (
     value instanceof Response ||
     value instanceof Blob ||
     isStreamResult(value) ||
     isRedirect(value) ||
+    isRewrite(value) ||
     isActionFailure(value)
   )
     return value
@@ -931,7 +934,7 @@ export function serverFunctionValue(
   const state = internals.get(fn)!
   const handler = state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
   return whenReady(composedFunction(state), ({ run, output }) => {
-    const signal = new CallSignal()
+    const signal = new CallSignal(state.meta?.label)
     const handle = (value: unknown, context: Record<string, unknown>) => {
       signal.start(event)
       return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
@@ -947,10 +950,15 @@ export function serverFunctionValue(
 
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
 class CallSignal {
+  readonly handler: string | undefined
   #owner: { readonly signal: AbortSignal } | undefined = undefined
   #left: AbortController | undefined = undefined
   #aborted = false
   #joined: AbortSignal | undefined = undefined
+
+  constructor(handler: string | undefined) {
+    this.handler = handler
+  }
 
   start(event: HamurEvent): void {
     this.#owner = signalOwner(event)
@@ -1079,12 +1087,17 @@ async function composeFunction({ options, meta }: Internals): Promise<ComposedFu
   const label = meta?.label ?? "A server function"
   return {
     run: parts.reduceRight<FunctionStep>(
-      (rest, { part }) => middlewareStep(part, rest),
-      checkedStep(options, meta?.source ?? label),
+      (rest, { part }) => refusingStep(middlewareStep(part, rest), label),
+      refusingStep(checkedStep(options, meta?.source ?? label), label),
     ),
     output: output ? (value) => checkedOutput(value, output, label) : (value) => value,
     perCaller: parts.some(({ given }) => isPerCaller(given)),
   }
+}
+
+/** Each step refuses a rewrite before the middleware around it sees it, which could answer with it inside its own value. */
+function refusingStep(step: FunctionStep, label: string): FunctionStep {
+  return (call, context) => refusingRewrite(() => step(call, context), label)
 }
 
 function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
@@ -1201,7 +1214,7 @@ export async function runBatchFunction(
   let waiting = inputs.length
   const callHandler = async () => {
     if (!arrived.length) return
-    const signal = new CallSignal()
+    const signal = new CallSignal(meta?.label)
     signal.start(event)
     arrived.sort((a, b) => a.index - b.index)
     try {
@@ -1221,7 +1234,8 @@ export async function runBatchFunction(
         })
       }
       arrived.forEach((entry, at) => entry.resolve(results[at]))
-    } catch (error) {
+    } catch (raw) {
+      const error = withoutRewrite(raw, meta?.label)
       for (const entry of arrived) entry.reject(error)
     }
   }
@@ -1254,7 +1268,7 @@ export async function runBatchFunction(
 
 /** The `x-hamur-context` header of a call; 400 when it is not base64url of a serialized object of at most 4096 bytes. */
 export function readClientContext(event: HamurEvent): Record<string, unknown> {
-  const header = event.request.headers.get(CONTEXT_HEADER)
+  const header = inputOf(event).headers.get(CONTEXT_HEADER)
   if (header === null) return {}
   const value = decodeSendContext(header)
   if (!value) throw createError({ status: 400, message: "Invalid function context" })
@@ -1404,6 +1418,7 @@ export function streamAnswer(
   options: StreamAnswerOptions,
 ): Response {
   const encode = options.encode ?? stringify
+  const handler = streamCalls.get(source)?.[0]?.handler
   /** A throw while writing the error itself (a tainted value in its data) sends the error made from that throw. */
   const errorEvent = async (raw: unknown, last = false): Promise<string> => {
     try {
@@ -1413,8 +1428,11 @@ export function streamAnswer(
     }
   }
   return pumpEventStream(event, () => source, {
-    message: (value) => ({ data: encode(value, "chunk") }),
-    fail: (raw) => errorEvent(raw),
+    message: (value) => {
+      if (isRewrite(value)) throw value
+      return { data: encode(value, "chunk") }
+    },
+    fail: (raw) => errorEvent(withoutRewrite(raw, handler)),
     onGone: () => abortCalls(source),
   })
 }

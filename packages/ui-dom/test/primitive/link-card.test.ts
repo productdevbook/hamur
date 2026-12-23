@@ -13,6 +13,8 @@ async function loadLinkCard(webkit = false) {
   return { ...k, kernel, ...module, reset }
 }
 
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function fire(target: EventTarget, type: string, init: MouseEventInit = {}) {
@@ -187,7 +189,8 @@ describe('linkCardPrimitive', () => {
     })
   })
 
-  describe('in WebKit, which follows a dispatched click in the same tab', () => {
+  // The module reads the engine as it loads, and a browser keeps the copy it loaded first.
+  describe.skipIf(!isJSDOM)('in WebKit, which follows a dispatched click in the same tab', () => {
     let blink: typeof s
 
     beforeAll(async () => {

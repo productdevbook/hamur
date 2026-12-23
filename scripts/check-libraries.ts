@@ -23,7 +23,7 @@ const published = FIRST_PARTY_ADAPTERS.filter((name) => !UNPUBLISHED_ADAPTERS.in
 )
 const names = Object.values(ADAPTER_NAMES).map((name) => name.replace(/^plain /, ""))
 const NAME = `(?:${[...new Set(names)].join("|")}|plain HTML)`
-const LIST = new RegExp(`\\b${NAME}(?:(?:, and | and |, )${NAME})+\\b`, "g")
+const LIST = new RegExp(`\\b${NAME}(?:(?:, and | and |, or | or |, )${NAME})+\\b`, "g")
 const WORD = new RegExp(`\\b${NAME}\\b`, "g")
 const shown = (name: string) => (name === "HTML" ? "plain HTML" : name)
 

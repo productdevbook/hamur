@@ -1,6 +1,7 @@
 import type { RenderTree } from "../../adapter/types.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads, NavigatorReads } from "./reads.ts"
+import { pagePayload } from "./state.ts"
 import { slotTree, type ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
@@ -208,6 +209,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     }
     for (;;) {
       const next = taken
+      state.shownPayload = pagePayload(state)
       state.interception = {
         owner: target.owner,
         slot: target.slot,

@@ -1,6 +1,7 @@
 import type { Hooks } from "../hooks/index.ts"
 import { REPORT_SPANS_MAX, type ClientReport, type ClientTraceSpan } from "../shared/client-reports.ts"
 import type { AppHooks } from "./hooks.ts"
+import { timedResent } from "./timing.ts"
 
 const CHUNK_FILE = /^[\w.-]+\.m?js$/
 const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}/
@@ -97,6 +98,8 @@ export function installTraceReports(
     if (!current || name === undefined) return original.call(globalThis, input, init)
     const spanId = randomId(8)
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+    const given = import.meta.dev === false ? null : headers.get("traceparent")
+    if (given) timedResent(given, current.traceId, spanId)
     headers.set("traceparent", `00-${current.traceId}-${spanId}-01`)
     const start = now()
     const request = original.call(globalThis, input, { ...init, headers })

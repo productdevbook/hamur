@@ -6,7 +6,8 @@ import { createError, setErrorStore, showError } from "../error.ts"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { AppContext } from "../app.ts"
 import { setPrerenderedData } from "../data.ts"
-import type { LazyRoute } from "../routes.ts"
+import { read } from "../read.ts"
+import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import type { LoaderContext, LoaderModule } from "../loader.ts"
 import { matchAppRule } from "../../shared/route-rules.ts"
 import { disableScrollHandling } from "../navigation.ts"
@@ -22,6 +23,7 @@ import {
   page,
   pop,
   quiet,
+  readPage,
   renderFailureSetup,
   root,
   routes,
@@ -49,7 +51,7 @@ afterEach(() => {
   navigator = undefined
 })
 
-test("a route without a loader does not fetch data", async () => {
+test("a route without reads does not fetch data", async () => {
   const { updates, requests, navigator } = setup(async () => routesAnswer({}))
   await navigator.navigate("/plain")
   expect(requests).toHaveLength(0)
@@ -350,7 +352,7 @@ test("the last record decides: a full page below an island page is a client navi
   expect(assigned).toEqual([])
 })
 
-test("a failing loader falls back to a full load of the target", async () => {
+test("a failing read falls back to a full load of the target", async () => {
   const original = console.error
   console.error = () => {}
   try {
@@ -745,8 +747,6 @@ describe("redirects that load the document or replace the entry", () => {
 describe("more navigate() options", () => {
   function loadsSetup() {
     const runs = { layout: 0, a: 0, b: 0 }
-    const refreshed: string[] = []
-    const app = testApp()
     const routes: LazyRoute[] = [
       {
         name: "a",
@@ -769,7 +769,6 @@ describe("more navigate() options", () => {
     const nav = makeNavigator({
       root,
       routes,
-      app,
       layouts: { default: async () => ({ default: "D" }) },
       layoutLoaders: ["default"],
       layoutSharedLoaders: {
@@ -797,13 +796,56 @@ describe("more navigate() options", () => {
       adapter: { update: () => {} },
     })
     navigator = nav
+    return { nav, runs }
+  }
+
+  /** `/a` is on screen; it, `/b` and their layout read one handler each, and two async-data entries are mounted. */
+  function readsSetup() {
+    const runs = { layout: 0, a: 0, b: 0 }
+    const refreshed: string[] = []
+    const app = testApp()
+    const run = read(Object.assign(async () => ({ run: ++runs.layout }), { id: "layout" }))
+    history.replaceState(null, "", "/a")
+    const nav = makeNavigator({
+      root,
+      routes: [readPage("a", "/a", () => ({ a: ++runs.a })), readPage("b", "/b", () => ({ b: ++runs.b }))],
+      app,
+      layouts: {
+        default: Object.assign(async () => ({ default: "D", reads: { run } }), {
+          reads: { run: { h: "layout", code: true } },
+        }) as LayoutLoader,
+      },
+      baseURL: "/",
+      route: {
+        name: "a",
+        path: "/a",
+        fullPath: "/a",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      payload: {
+        route: "a",
+        data: {},
+        reads: { "layout:default": { run: { run: 0 } }, a: { page: { a: 0 } } },
+        state: {},
+        config: {},
+        serverRendered: true,
+        loadedAt: Date.now(),
+      },
+      adapter: { update: () => {} },
+    })
+    navigator = nav
     app.asyncData!.onRefresh("one", async () => void refreshed.push("one"))
     app.asyncData!.onRefresh("two", async () => void refreshed.push("two"))
     return { nav, runs, refreshed }
   }
 
-  test("navigate(location.pathname, { refreshAll: true }) re-runs every loader, the kept layout's included, and refreshes every mounted async-data entry", async () => {
-    const { nav, runs, refreshed } = loadsSetup()
+  test("navigate(location.pathname, { refreshAll: true }) re-runs every read, the kept layout's included, and refreshes every mounted async-data entry", async () => {
+    const { nav, runs, refreshed } = readsSetup()
     await nav.navigate("/b")
     await settle()
     expect([runs.layout, runs.a, runs.b, refreshed.length]).toEqual([0, 0, 1, 0])

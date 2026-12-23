@@ -6,8 +6,8 @@ import { createDevFixedParams, type DevEntriesRoute } from "./fixed-params.ts"
 const SLUG: DevEntriesRoute = {
   name: "blog-slug",
   path: "/blog/:slug",
-  searchKeys: ["tab"],
-  file: "app/pages/blog/[slug].load.ts",
+  readNames: ["tab"],
+  file: "app/pages/blog/[slug].ts",
   fixed: true,
 }
 
@@ -27,11 +27,12 @@ test("a nested page's entries run once per parent set, and a page that is not fi
   const asked: EntriesAsk[] = []
   const fixed = createDevFixedParams(
     [
-      { name: "shop", path: "/:shop", searchKeys: ["tab"], file: "app/pages/[shop].load.ts" },
+      { name: "shop", path: "/:shop", readNames: ["tab"], file: "app/pages/[shop].ts" },
       {
         name: "shop-item",
         path: "/:shop/:item",
-        file: "app/pages/[shop]/[item].load.ts",
+        file: "app/pages/[shop]/[item].ts",
+        readNames: [],
         fixed: true,
         above: "shop",
       },
@@ -65,8 +66,15 @@ test("a nested page's entries run one after another, as in the build", async () 
   let most = 0
   const fixed = createDevFixedParams(
     [
-      { name: "shop", path: "/:shop", file: "app/pages/[shop].load.ts" },
-      { name: "item", path: "/:shop/:item?", file: "app/pages/[shop]/[[item]].load.ts", fixed: true, above: "shop" },
+      { name: "shop", path: "/:shop", readNames: [], file: "app/pages/[shop].ts" },
+      {
+        name: "item",
+        path: "/:shop/:item?",
+        readNames: [],
+        file: "app/pages/[shop]/[[item]].ts",
+        fixed: true,
+        above: "shop",
+      },
     ],
     "/",
     "/_hamur/",
@@ -107,7 +115,7 @@ test("entries that throw or return no array of params fail as in the build", asy
 
 test("the params file is asked below the base and buildAssetsDir, for a fixed page only", () => {
   const fixed = createDevFixedParams(
-    [SLUG, { name: "open", path: "/open/:slug", file: "app/pages/open/[slug].load.ts" }],
+    [SLUG, { name: "open", path: "/open/:slug", readNames: [], file: "app/pages/open/[slug].ts" }],
     "/app/",
     "/assets/",
     async () => ({}),

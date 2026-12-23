@@ -287,6 +287,17 @@ describe('loadingOverlayPrimitive', () => {
       expect(document.activeElement).toBe(rendered.root)
     })
 
+    it('stays where a `finalFocus` that returns nothing moved it', () => {
+      const rendered = render()
+      const city = rendered.content.querySelectorAll('input')[1]
+      rendered.update({ finalFocus: () => city.focus() })
+      block(rendered)
+      pass(500)
+      expect(document.activeElement).toBe(rendered.root)
+      rendered.update({ loading: false })
+      expect(document.activeElement).toBe(city)
+    })
+
     it.each([
       { name: 'it had focus', field: 'content' as const, options: {} },
       {
@@ -405,6 +416,173 @@ describe('loadingOverlayPrimitive', () => {
       expect(document.activeElement).toBe(outer.root)
       outer.update({ loading: false })
       expect(document.activeElement).toBe(inner.content)
+    })
+
+    it.each([
+      { name: 'the element', finalFocus: 'input' },
+      { name: 'the inner Root with `false`', finalFocus: false },
+    ])('leaves the inner `finalFocus` to the outer one: $name', ({ finalFocus }) => {
+      const { outer, inner } = nest()
+      const other = document.createElement('input')
+      inner.root.after(other)
+      const resolve = vi.fn(() => (finalFocus ? other : false))
+      inner.update({ finalFocus: resolve })
+      block(inner)
+      outer.update({ loading: true })
+      pass(700)
+      inner.update({ loading: false })
+      expect(isBlocked(inner)).toBe(false)
+      expect(document.activeElement).toBe(outer.root)
+      expect(resolve).not.toHaveBeenCalled()
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(finalFocus ? other : inner.root)
+      expect(resolve).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays where the inner `finalFocus` moved it once the outer one is given back', () => {
+      const { outer, inner } = nest()
+      const city = inner.content.querySelectorAll('input')[1]
+      inner.update({ finalFocus: () => city.focus() })
+      block(inner)
+      outer.update({ loading: true })
+      pass(700)
+      inner.update({ loading: false })
+      expect(document.activeElement).toBe(outer.root)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(city)
+    })
+
+    describe.each([
+      { blocked: 'inner, middle, outer' },
+      { blocked: 'outer, middle, inner' },
+      { blocked: 'outer, inner, middle' },
+    ])('three levels, blocked $blocked', ({ blocked }) => {
+      it.each([
+        { released: 'inner, middle, outer' },
+        { released: 'inner, outer, middle' },
+        { released: 'middle, inner, outer' },
+        { released: 'middle, outer, inner' },
+        { released: 'outer, inner, middle' },
+        { released: 'outer, middle, inner' },
+      ])('decides every `finalFocus` once, released $released', ({ released }) => {
+        const decided: string[] = []
+        const decide = (name: string) => ({
+          finalFocus: () => {
+            decided.push(name)
+            return true
+          },
+        })
+        const outer = render(decide('outer'), { content: '<div></div>' })
+        const middle = render(decide('middle'), {
+          content: '<div></div>',
+          container: outer.content.firstElementChild!,
+        })
+        const inner = render(decide('inner'), { container: middle.content.firstElementChild! })
+        const regions: Record<string, Rendered> = { outer, middle, inner }
+        inner.first.focus()
+        for (const name of blocked.split(', ')) {
+          regions[name].update({ loading: true })
+          pass(200)
+          expect(isBlocked(regions[name])).toBe(true)
+        }
+        pass(500)
+        expect(document.activeElement).toBe(outer.root)
+        for (const name of released.split(', ')) {
+          regions[name].update({ loading: false })
+          expect(isBlocked(regions[name])).toBe(false)
+          const holder = [outer, middle, inner].find(isBlocked)
+          expect(document.activeElement).toBe(holder ? holder.root : inner.first)
+        }
+        expect(decided).toEqual(['outer', 'middle', 'inner'])
+      })
+    })
+
+    it('uses the inner `finalFocus` for a load that began and ended under the outer one', () => {
+      const { outer, inner } = nest()
+      const other = document.createElement('input')
+      inner.root.after(other)
+      inner.update({ finalFocus: () => other })
+      inner.first.focus()
+      outer.update({ loading: true })
+      pass(200)
+      inner.update({ loading: true })
+      pass(700)
+      inner.update({ loading: false })
+      expect(document.activeElement).toBe(outer.root)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(other)
+    })
+
+    it.each([
+      { name: 'the element that had it', from: 'input' },
+      { name: 'the inner Root when none had', from: 'body' },
+    ])('comes back from a gone control of the inner Overlay to $name', async ({ from }) => {
+      const { outer, inner } = nest()
+      if (from === 'input') block(inner)
+      else {
+        inner.update({ loading: true })
+        pass(200)
+      }
+      cancelOf(inner).focus()
+      outer.update({ loading: true })
+      pass(700)
+      expect(document.activeElement).toBe(outer.root)
+      inner.update({ loading: false })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(inner.overlay.isConnected).toBe(false)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(from === 'input' ? inner.first : inner.root)
+    })
+
+    it('waits on the inner Root when its control is gone and it is still blocked', () => {
+      const { outer, inner } = nest()
+      block(inner)
+      cancelOf(inner).focus()
+      outer.update({ loading: true })
+      pass(700)
+      cancelOf(inner).remove()
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(inner.root)
+      inner.update({ loading: false })
+      expect(document.activeElement).toBe(inner.first)
+    })
+
+    it('returns to the control of the inner Overlay while the inner one is blocked', () => {
+      const { outer, inner } = nest()
+      block(inner)
+      cancelOf(inner).focus()
+      outer.update({ loading: true })
+      pass(700)
+      expect(document.activeElement).toBe(outer.root)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(cancelOf(inner))
+    })
+
+    it('keeps the element through a second inner load under the outer one', () => {
+      const { outer, inner } = nest()
+      block(inner)
+      outer.update({ loading: true })
+      pass(700)
+      inner.update({ loading: false })
+      inner.update({ loading: true })
+      pass(700)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(inner.root)
+      inner.update({ loading: false })
+      expect(document.activeElement).toBe(inner.first)
+    })
+
+    it('does not pull back a user who moved on while the outer one was blocked', () => {
+      const { outer, inner } = nest()
+      const outside = addButton()
+      block(inner)
+      outer.update({ loading: true })
+      pass(700)
+      outside.focus()
+      inner.update({ loading: false })
+      outer.update({ loading: false })
+      expect(isBlocked(outer)).toBe(false)
+      expect(document.activeElement).toBe(outside)
     })
   })
 

@@ -46,14 +46,14 @@ export default function CfKept() {
 }
 `
 
-const FRESH_LOAD = `export const load = () => ({ token: Math.random().toString(36).slice(2) });
-`
-
-const FRESH = `import { useAction, useData, useRoute, useRouter } from "@hamur/adapter-react";
+const FRESH = `import { read, useAction, useData, useRoute, useRouter } from "@hamur/adapter-react";
 import { addRow } from "#server";
 
+const makeToken = async () => Math.random().toString(36).slice(2);
+export const reads = { token: read(makeToken) };
+
 export default function CfFresh() {
-  const { token } = useData<{ token: string }>();
+  const { token } = useData(reads);
   const route = useRoute();
   const router = useRouter();
   const save = useAction(addRow);
@@ -82,7 +82,7 @@ const newToken = (page: Page, before: string | undefined) =>
   page.waitFor(
     () => tokenOn(page),
     (token) => token !== undefined && token !== before,
-    "the page's load run again",
+    "the page's read run again",
   )
 
 /** The written client chunk that exports `name`: a feature module the navigator loads only when a page asks for it. */
@@ -136,7 +136,6 @@ browserDescribe("a feature switched on only at run time loads where the navigato
         await writeFile(join(root, "app/pages/cf-nav.tsx"), NAV)
         await writeFile(join(root, "app/pages/cf-kept.tsx"), KEPT)
         await writeFile(join(root, "app/pages/cf-fresh.tsx"), FRESH)
-        await writeFile(join(root, "app/pages/cf-fresh.load.ts"), FRESH_LOAD)
       })
       refreshChunk = await chunkExporting(server.root, "createRefresh")
       shallowChunk = await chunkExporting(server.root, "createShallow")
@@ -201,7 +200,7 @@ browserDescribe("a feature switched on only at run time loads where the navigato
     )
 
     browserTest(
-      "useRouter().refresh() loads the refresh chunk and runs the page's load again",
+      "useRouter().refresh() loads the refresh chunk and runs the page's read again",
       target,
       async (page) => {
         await page.goto("/cf-fresh")
@@ -217,7 +216,7 @@ browserDescribe("a feature switched on only at run time loads where the navigato
     )
 
     browserTest(
-      "a function call that refreshes requests the refresh chunk before its answer, and the page's load runs after it",
+      "a function call that refreshes requests the refresh chunk before its answer, and the page's read runs after it",
       target,
       async (page) => {
         await page.goto("/cf-fresh")
@@ -238,7 +237,7 @@ browserDescribe("a feature switched on only at run time loads where the navigato
     )
 
     browserTest(
-      "navigate(to, { shallow: true }) loads the shallow chunk and shows the new query without a load",
+      "navigate(to, { shallow: true }) loads the shallow chunk and shows the new query without a read",
       target,
       async (page) => {
         await page.goto("/cf-fresh")
