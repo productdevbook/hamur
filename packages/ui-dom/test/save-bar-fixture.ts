@@ -157,6 +157,8 @@ export function renderForm(
   const submit = (event: Event) => api.submit(event)
   form.addEventListener('submit', submit)
   return {
+    api,
+    errors: () => api.context(instance.state, instance.options).errors,
     unmount() {
       form.removeEventListener('submit', submit)
       stopErrors()

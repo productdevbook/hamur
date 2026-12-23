@@ -394,6 +394,32 @@ delays (`getTimerNextChangeDelay`, `getTimerCompletionDelay`, `getTimerOverdue`,
 `isTimerTriggerNamed`, `getTimerLabels` and `timerStateAttributesMapping`. The defaults are in
 `spec/timer.ts`.
 
+## Duration
+
+`duration.ts` is the text of a length of time, shared by Timer, Media Player and Duration Field. The
+converters of an ISO 8601 duration of days, hours, minutes and seconds are
+`durationToMilliseconds(value)` (any balance; `null` for weeks, months, years, a sign or anything
+else) and `durationFromMilliseconds(ms, largestUnit = 'hours')` (`PT48H`, or `P2D` with `'days'`;
+`null` for a negative or non-finite number, or past `Number.MAX_SAFE_INTEGER`, which neither reads
+nor writes). `balanceDuration` splits milliseconds over the units,
+`formatDurationLong` says them ("1 hour, 30 minutes") and `formatDurationUnit`,
+`getDurationUnitParts`, `getDurationSeparator` and `getDurationDecimalSeparator` give the words and
+separators of a locale. `test/duration.test.ts` covers it.
+
+## Duration Field
+
+`duration-field.ts` is Duration Field as a kind of the segment engine in `dateField.ts`:
+`resolveDurationFieldConfig` makes a `FieldConfig` whose `rules` (`FieldRules`) replace the value
+string, the limits, the layout, the paste and the texts of a date or a time, so the date fields do
+not load them. The segments go from `largestUnit` down to `granularity`; the first ends at `max`, or
+`DURATION_FIELD_TOP_MAX`, and stops there, while the others wrap without carry. A typed number past
+`max` is kept for the range check to report (`typingMax`), and `step` is `null` when no segment can
+move by it. An empty segment
+counts as 0 once another is filled (`fillFieldParts` writes the zeros when focus leaves the field),
+and numbers finer than the segments stay in the value until an edit (`dropHiddenParts`). A literal is
+the unit's word for the current number, or for a number the locale writes in digits when the
+current one has none, so the segments never change place. `test/duration-field.test.ts` covers it.
+
 ## Floating Panel
 
 `floating-panel.ts` holds Floating Panel, a component upstream does not have
@@ -497,6 +523,23 @@ query (`getMentionInputQuery`, `isSameMentionInputQuery`, `shouldOpenMentionInpu
 the field's ARIA (`getMentionInputInputAria`), the key map (`getMentionInputKeyAction`) and
 `mentionInputStateAttributesMapping`. The defaults are in `spec/mention-input.ts`.
 
+## Token Field
+
+Experimental. `token-field.ts` holds Token Field, a text field whose value mixes text and tokens. It
+never reads the DOM. The value is a list of `TokenFieldSegment`s; a position counts a token as 1 and
+a text by its UTF-16 length. `normalizeTokenFieldValue`, `sliceTokenField`,
+`replaceTokenFieldRange`, `getTokenFieldRun`, `hasTokenFieldStructure`, `foldTokenFieldValue` and
+`isSameTokenFieldValue` edit and compare it; `mapTokenFieldSelection` moves a caret to a value the
+app replaced; `getTokenFieldDeletion` gives the range Backspace or Delete removes (a token whole, a
+grapheme, a word by `Intl.Segmenter`, a line). The history is immutable
+(`createTokenFieldHistory`, `recordTokenFieldHistory`, `closeTokenFieldHistory`,
+`moveTokenFieldHistory`, `getTokenFieldHistoryAction`). The clipboard is plain text beside
+`TOKEN_FIELD_CLIPBOARD_TYPE` (`serializeTokenField`; `parseTokenField` rebuilds only known fields).
+`getTokenFieldQuery` applies Mention Input's query rules to the run of text at the caret, and
+`getTokenFieldInsertion`, `tokenizeTokenFieldText`, `getTokenFieldFormValue`,
+`getTokenFieldMovedToken`, `getTokenFieldLabels`, `getTokenFieldInputAria` and
+`tokenFieldStateAttributesMapping` are the rest. `test/token-field.test.ts` covers them.
+
 ## Transfer List
 
 `transfer-list.ts` holds Transfer List, a component upstream does not have
@@ -529,6 +572,25 @@ index, over `getListMoveToIndex`, or `null`); the `canMove` walks (`getSortableL
 (`SORTABLE_LIST_DRAG_THRESHOLD`, `SORTABLE_LIST_HOLD_DISTANCE`, `SORTABLE_LIST_STEP_STATUS_DELAY`),
 `SORTABLE_LIST_INTERACTIVE_SELECTOR`; the parts' ARIA builders, the state attribute mappings and the
 warning texts. The defaults are in `spec/sortable-list.ts`.
+
+## Repeater
+
+`repeater.ts` holds Repeater, the rows of a form that the user adds, removes and moves. The value has
+one item for each row and gives it its key (`getRepeaterKey`: `getItemKey`, else the item when it is a
+string or a number, else its `id`); what is typed stays in the row's fields. `getRepeaterRows` is what
+the List renders: `{ key, item, index, removed, name(field) }`, the same objects while they are the
+same, with the removed row in the place it had and no names. `getRepeaterName` joins the names
+(`lines.0.price`) and composes for a Repeater inside a row. `addRepeaterItem`, `removeRepeaterItem`,
+`isRepeaterAtMin` and `isRepeaterAtMax` are the changes and their limits, `RepeaterRemoval` the row that
+can be brought back (`isRepeaterRemovalActive`), and `getRepeaterRename` the names of the fields after a
+change of the rows, `null` for those of a row that left. The texts are `DEFAULT_REPEATER_LABELS`, which
+extend Sortable List's, `getRepeaterRemoveLabel`, `getRepeaterLimitText` and
+`getRepeaterAnnouncement`. `test/repeater.test.ts` covers them.
+
+`renameErrors(errors, rename)` (`form-rows.ts`) moves a Form's errors to other names. `trackFormRows(form,
+rows)` tells the Form rendered as an element of rows whose places are in the names of its fields, and
+`moveFormRows(form, change)` runs a change of them: the errors follow their rows, those a pending
+`submitAction` answers with too, without the focus that new errors move. `test/primitive/form-errors.test.ts` covers it.
 
 ## JSON Tree View
 
@@ -644,6 +706,12 @@ element. `spec/presence.ts` holds `PRESENCE_DEFAULTS` (`Presence: { keepMounted:
 `getPopconfirmCancelWarning()` (a Popup opened with no Cancel) and `getPopconfirmNameWarning()` (a
 Popup opened with no Title, `aria-label` or `aria-labelledby`). `events.ts` has
 `REASONS.confirmPress` (`'confirm-press'`). The primitive is dom's `popconfirm.ts`.
+
+## Popover
+
+`popover.ts` holds the two development warnings of a Popover with `announce`:
+`getPopoverAnnounceControlWarning()` (a focusable element inside the popup) and
+`getPopoverAnnounceModalWarning()` (`modal` as well). The primitive is dom's `popover.ts`.
 
 ## Spotlight
 
@@ -855,13 +923,30 @@ position, else a page's first slide at the offset, else the nearest snap target)
 `getCarouselScrollPosition`, `measureCarouselSlide`), `getCarouselModel` with
 `getCarouselControlState` and `getCarouselPageTarget` (Previous, Next, `loop` as a rewind),
 `getCarouselAutoplayStep`, the rotation reducer (`reduceCarouselRotation`,
-`getCarouselRotationStatus`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
+`getCarouselRotationStatus`, on the rules of `rotation.ts`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
 reduced motion and the end stop it; AutoplayControl toggles it), `getCarouselTabKeyDownIndex`, the
 labels (`DEFAULT_CAROUSEL_LABELS`, `getCarouselLabels`, the "N of M" slide name, tab names, the
 autoplay control's name) and `createCarouselChangeDetails` (`page`, `pageCount`). The reasons
 `scroll`, `autoplay`, `autoplay-press` and `focus-in` are new in `REASONS`; `CAROUSEL_DEFAULTS` is
 in `spec/carousel.ts`. `test/carousel.test.ts` checks the pages of equal, variable, gapped,
 peeking and oversized slides for each `align`, with 0, 1 and N slides per move.
+
+## Rotation
+
+`rotation.ts` holds the rules of content that moves on by itself, shared by Carousel and Stories:
+`reduceRotation` (a hold, named by the component, never changes `playing`; keyboard focus stops it
+unless its control started it; the control, reduced motion, its own end, navigation and the imperative
+actions change it, each with its reason) and `getRotationStatus`. `test/rotation.test.ts` covers them.
+
+## Stories
+
+`stories.ts` holds the decisions of Stories, a component upstream does not have: `STORIES_DEFAULTS`,
+the labels (`getStoriesLabels`, `getStoriesItemName`), the current item clamped to `count`
+(`getStoriesIndex`), where a step goes (`getStoriesStep`: another item, `complete` past the last one,
+`restart` before the first), the arrow keys mirrored right to left (`getStoriesKeyDirection`), how long
+an item lasts (`getStoriesDuration`; `getStoriesMediaDuration`, which only cuts its media), the
+progress and `getStoriesStatus` (which holds freeze the item; loading alone still asks its media to
+play; the live region stays silent from one item to the next). `test/stories.test.ts` covers them.
 
 ## Splitter
 
@@ -960,6 +1045,13 @@ texts and the props.
 keeps the scaled content over the box) and `getZoomedPan` (the pan that holds a point still while
 the scale changes). Image Cropper's view calls them; its API and tests are unchanged.
 
+For a content of any size in a box that clips it (`PanZoomFrame`: both sizes and the content's
+centre at zoom 1) it has `getFramePanRange`, `clampFramePan`, `getZoomedFramePan` and
+`getFramePanDirections` (the ways a view can still move). What Lightbox and Zoomable View decide
+alike is here too: `clampPanZoom`, `getPanZoomDoubleTapZoom`, `getPanZoomSizes` (the `sizes` that
+follow the zoom) and `getPanZoomKeyAction`, which Lightbox's functions call, and
+`getPanZoomWheelZoom` with `getPanZoomWheelDistance`. `test/pan-zoom.test.ts` covers them.
+
 ## Lightbox
 
 `lightbox.ts` holds the decisions of Lightbox, a component upstream does not have: the item and
@@ -973,6 +1065,16 @@ for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction`
 `+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
 `shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
 
+## Zoomable View
+
+`zoomable-view.ts` holds the decisions of Zoomable View, a component upstream does not have:
+`ZOOMABLE_VIEW_DEFAULTS`, the reasons of a zoom and of a pan, the zoom one step away
+(`getZoomableViewStepZoom`), the Viewport's `touch-action` (`getZoomableViewTouchAction`: one
+finger is the page's while fitted, and a pinch the component does not take stays the browser's), the
+fraction a Pan button moves (`ZOOMABLE_VIEW_PAN_STEP`) and the texts (`getZoomableViewLabels`,
+`getZoomableViewPanLabel`, `getZoomableViewZoomText`). The maths and the keys are `pan-zoom.ts`'s.
+`test/zoomable-view.test.ts` covers them.
+
 ## Prompt Input
 
 `prompt-input.ts` holds the decisions of Prompt Input, a component upstream does not have: the
@@ -981,8 +1083,24 @@ message, status, submit-mode and detail types, the texts (`DEFAULT_PROMPT_INPUT_
 `mod-enter` on a coarse pointer), `getPromptInputKeyAction` (send, stop, line break or nothing, and
 never while an input method composes), the status from `submitAction`, the Submit's action and
 availability, the history step (`stepPromptInputHistory`, ArrowUp only at the start, ArrowDown only
-at the end, the draft kept) and its announcements, and the warning for a second File Upload.
+at the end, the draft kept) and its announcements.
 `test/prompt-input.test.ts` covers them.
+
+## Inline Completion
+
+`inline-completion.ts` holds the decisions of Inline Completion, a component upstream does not have:
+`INLINE_COMPLETION_DEFAULTS`, when a suggestion can be shown (`canShowInlineCompletion`: a caret at the
+end of a focused, editable field with room under `maxlength`, no password, no composition and no open
+popup) and asked for (`canRequestInlineCompletion`, the minimum length too), which edits are typing
+(`isInlineCompletionTyping`: not a deletion, an undo or a value written from script), what an edit
+leaves of a suggestion (`getInlineCompletionRest`: the rest while its next characters are typed, a
+letter kept with its marks, or `null`), the text that fits (`fitInlineCompletion`: the first line in a
+single-line field, cut at `maxlength` between characters, and nothing for spaces alone), the next word
+(`getInlineCompletionWord`, by `Intl.Segmenter` where there is one), the keys
+(`getInlineCompletionKeyAction`: Tab and the arrow toward the end of the line accept, with Ctrl, Cmd on
+Apple systems, one word; Escape dismisses; nothing while an input method composes) and the texts
+(`getInlineCompletionLabels`, `getInlineCompletionAnnouncement`, which names the keys once).
+`test/inline-completion.test.ts` covers them.
 
 ## Image Compare
 
@@ -1007,6 +1125,23 @@ formats, with the slots up to the longest possible length), the E.164 value with
 `Intl`, and the static helpers `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries`.
 `test/phone-input.test.ts` covers them on thirteen regions of the generated data.
 
+## Availability Grid
+
+`availability-grid.ts` holds the decisions of Availability Grid, a component upstream does not have.
+The value is ranges of minutes per day (`AvailabilityRange`: a weekday or a date, `start` and an
+exclusive `end`); `normalizeAvailabilityRanges`, `addAvailabilityRanges`,
+`removeAvailabilityRanges`, `isSameAvailability` and `getAvailabilityFormValue` work on it without a
+grid. `resolveAvailabilityGridModel` reads the options into days and rows (the same layout object
+while they do not change), the intervals and the responses. Painting is a rectangle of slots
+(`getAvailabilityRectangle`, `getAvailabilityBand`) with a direction (`getAvailabilityPaint`), and
+`paintAvailability` changes only the minutes of its slots, so ranges the grid does not show stay.
+Beside them: the state and attributes of a slot, the key map, the texts, the legend and the
+warnings. No `Date`, clock or time zone is read. `test/availability-grid.test.ts` covers them.
+
+Two modules are shared: `time-of-day.ts` (`parseTimeOfDay`, `toTimeOfDay`, `formatTimeOfDay`, with
+Scheduler) and `heat-level.ts` (the levels of a heat scale and the values each covers, with Calendar
+Heatmap).
+
 ## Bottom Navigation
 
 `bottom-navigation.ts` holds the decisions of Bottom Navigation, a component upstream does not have:
@@ -1018,10 +1153,49 @@ other end; `expandBottomNavigationScroll` after a focus, a press or a new active
 on-screen keyboard (`isBottomNavigationKeyboardOpen`: an editable element has focus and the
 VirtualKeyboard API reports a rect, the visual viewport is shorter than the layout viewport, or the
 layout viewport is shorter than the largest at its width, by more than 60px; `null` while
-pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`: Right and Left swapped right to left,
-Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
+pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLinkRowKeyTarget` of
+`link-row.ts`, shared with Section Nav: Right and Left swapped right to left, Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
+
+## Payment Card
+
+`payment-card.ts` holds the decisions of Payment Card, a component upstream does not have:
+`PAYMENT_CARD_BRANDS` (prefixes, lengths, gaps, code length and whether there is a check digit) and
+`detectPaymentCardBrand`, which is certain once one brand is left or the digits hold the whole prefix
+of every candidate, the longest winning; `isLuhnValid`; `getPaymentCardNumberModel`,
+`getPaymentCardCodeModel` and `getPaymentCardExpiryModel` (the text, completeness, pattern and
+whether a digit can follow); `parsePaymentCardExpiry` (`MM/YY`, `MM/YYYY`, `YYYY-MM`, `MMYY`,
+`MMYYYY`, `YYYYMM`) and `getPaymentCardExpiryError`, which is given the current month; the edits
+`editPaymentCardNumber`, `editPaymentCardCode` and `editPaymentCardExpiry`, on Masked Input's
+`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number, refuse a
+text past the limit whole and drop no digit for a shorter limit; `fitPaymentCardDigits` and
+`fitPaymentCardExpiry`, which keep every digit of a value from outside, so one that is too long is
+invalid; `getPaymentCardInputEdit` (the edit behind an `input` without a cancelled `beforeinput`, read
+from the caret the browser left); and the labels, `getPaymentCardBrandLabel` and
+`getPaymentCardErrorMessage`. `test/payment-card.test.ts` covers them.
+
+## List keys
+
+`list-keys.ts` holds the arrow keys of a list whose items are all tab stops, one function for Sidebar's
+Nav (`getSidebarNavIndex`), Bottom Navigation (`getBottomNavigationKeyTarget`) and Drill-down Menu:
+`getListKeyTarget(key, index, count, axis, rtl)` gives the next and the previous index on
+`VERTICAL_LIST_KEYS` or `HORIZONTAL_LIST_KEYS` (Left and Right swapped right to left), Home and End, with no wrap;
+`isListKey` tells the keys of an axis. `test/list-keys.test.ts` covers them.
+
+## Drill-down Menu
+
+`drill-down-menu.ts` holds the decisions of Drill-down Menu, a component upstream does not have. Its one
+state is the path, the values of the open levels below the root: `pushDrillDownMenuPath` opens a level
+from the level its Trigger is in, `popDrillDownMenuPath` and `truncateDrillDownMenuPath` go back,
+`getDrillDownMenuPosition` says where a level sits (`active`, `behind`, `ahead`) from the path alone, so
+a server renders any depth, `getDrillDownMenuDirection` which way a change slides and
+`getDrillDownMenuLeft` whose Trigger takes focus after it. `getDrillDownMenuKeyAction` maps a key to
+opening, going back, Escape or a move, right to left included; `getDrillDownMenuLabels` fills the texts
+and `getDrillDownMenuWarnings` gives the development warnings (two roots, a value given twice, a Level
+in a Level, an unknown value in the path or on a Trigger, a value twice in the path, a Level with no Back).
+A path with a value twice is read from its end, so Back and Escape agree.
+`test/drill-down-menu.test.ts` covers them.
 
 ## Scroll direction
 
@@ -1069,6 +1243,31 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
 
+## Announcement Banner
+
+`announcement-banner.ts` holds the decisions of Announcement Banner, a component upstream does not have:
+`ANNOUNCEMENT_BANNER_DEFAULTS`, the order of the messages (`getAnnouncementBannerQueue`: the higher
+`priority` first, ties as given), the one to show (`getAnnouncementBannerCurrent`: the first that is not
+dismissed and has an Item, or the one that holds focus while it is still there), the dismissed ids (added,
+reset, and stored as a JSON array of the newest `ANNOUNCEMENT_BANNER_DISMISSED_LIMIT`; a value that is not
+a list is ignored, and a stored id does not hide a message that is not `dismissible`), and
+`readAnnouncementBannerStorage`, with which a server reads them from the `Cookie` header.
+`isAnnouncementBannerArrival` tells whether the Status says a message: one that came after hydration, once,
+not one that waited behind a dismissed one or that a reset brought back. The labels and the development
+warnings (an entry without an Item, an Item without an entry, two entries with one `value`, no Status)
+are here too. `test/announcement-banner.test.ts` covers them.
+
+## Section Nav
+
+`section-nav.ts` holds the decisions of Section Nav, a component upstream does not have:
+`SECTION_NAV_DEFAULTS`, the Indicator's variables (`SECTION_NAV_INDICATOR_CSS_VARS`, `--active-link-*`, over
+Tabs' `getIndicatorRenderState`), the logical sides the row overflows (`getSectionNavEdges`, with the
+tolerance of `scroll-edges.ts`), when it scrolls to the active Link (`getSectionNavScrollBehavior`: at once
+for the first one and a resized row, as the CSS says for another active Link, and not for a label that
+changes while the reader has scrolled that Link away) and the development warnings (two active Links, a Root
+or a Link with no name, an `<a>` without `href`). The keys are `link-row.ts`. `test/section-nav.test.ts`
+covers them.
+
 ## Log
 
 `log.ts` holds the decisions of Log, a component upstream does not have: `LOG_DEFAULTS`, the texts
@@ -1089,6 +1288,58 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Voice Recorder
+
+`voice-recorder.ts` holds the decisions of Voice Recorder, a component upstream does not have: the
+types, `VOICE_RECORDER_DEFAULTS`, the state machine of one take (`reduceVoiceRecorder`, from the
+request to the delivered take; `recorded` is `idle` with a value, `getVoiceRecorderStatus`), its
+error (`getVoiceRecorderError`, `getVoiceRecorderRequestError` for what the microphone request
+rejects with, `getVoiceRecorderSupport` for a browser that cannot record), which buttons do nothing
+(`isVoiceRecorderButtonUnavailable`), the clock that leaves out the pauses and what is left of the
+limit and to its warning (`getVoiceRecorderLimit`), the level of a block of samples, the bounded
+peaks of a take of any length (`VoiceRecorderPeaks`), the bars, the slide of a held press
+(`getVoiceRecorderSlide`, mirrored right to left), the first format of a list the browser records,
+the file name by type, and the texts: the labels, names, announcements, errors and times. It never
+reads the DOM or the clock. `test/voice-recorder.test.ts` covers them.
+
+`device-errors.ts` is `DeviceErrorCode`, the errors every component that uses a device shares.
+`hold-or-latch.ts` is what the end of a held press means (`getHoldEndAction`): a release after
+`HOLD_OR_LATCH_DELAY` stops, a sooner one, or one before the capture runs, leaves it on, and each
+component says what an interruption does. `test/hold-or-latch.test.ts` covers it.
+
+## Reasoning Disclosure
+
+`reasoning-disclosure.ts` holds the decisions of Reasoning Disclosure, a block that opens while output
+streams in: `REASONING_DISCLOSURE_DEFAULTS`; the policy (`reduceReasoningDisclosure`: a run opens the
+block, and once it is done asks to close it after the delay, only if a run opened it, it is still open
+and the reader has not chosen; `error` leaves it open; a `choice` stays for good; an opening the app
+canceled or did not follow is not undone); the delay (`getReasoningDisclosureCloseDelay`, `null` past
+`TIMER_MAX_DELAY`); the clock (`startReasoningDisclosureClock` on the monotonic time, moved back by
+`startedAt`, `getReasoningDisclosureElapsed`, `getReasoningDisclosureTickDelay`); the time to show
+(`getReasoningDisclosureTime`: `duration`, else the measured one) and its text in whole seconds rounded
+up, with Timer's formatter; the message at the end of a run (`getReasoningDisclosureMessage`), the labels
+and the development warnings. `REASONS.runStart` and `REASONS.runEnd` are its own.
+`test/reasoning-disclosure.test.ts` covers them.
+
+## Message Thread
+
+`message-thread.ts` holds the decisions of Message Thread, a component upstream does not have, made on
+Log: `MESSAGE_THREAD_DEFAULTS`, the texts (`DEFAULT_MESSAGE_THREAD_LABELS`: Log's, with `{author}`,
+`{text}`, `{branch}` and `{count}` as placeholders) and the rows of a list of messages.
+`getMessageThreadRows` puts a `date` row before the first message of each day of the `timeZone`, one
+`unread` row before `unreadId`, and says of each message whether it starts and ends a group: the same
+author, no more than `groupGap` after the message before, on the same day, with no unread row between.
+Row keys are `message-<id>`, `date-<YYYY-MM-DD>` and `unread`. `getMessageThreadDate` and
+`getMessageThreadTime` write a date with its `datetime` ("Today" and "Yesterday" when `now` is known and
+the app gives no `format`; `now: null` is the server and the first client render, in `en-US` and UTC
+unless `locale` and `timeZone` are given; a `format` is written in that zone, whatever it names itself).
+`isMessageThreadMessageKey` tells a message's row by its key, the app's own keys included. The rest: the arrow keys, Home and End
+(`getMessageThreadKeyTarget`, no wrap), the branches (`clampMessageThreadBranch`,
+`getMessageThreadBranchCount`, `isMessageThreadTailReplaced`: whether a change of the list is another
+branch's replies in place of the ones after a message) and the development warnings (a repeated
+`messageId`, a message with no name, an announced one with no Body, and Log's in the thread's words).
+`test/message-thread.test.ts` covers them.
+
 ## Link Card
 
 `link-card.ts` holds the decisions of Link Card, a surface that follows its link:
@@ -1098,6 +1349,18 @@ text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the
 (`noopener`, and `noreferrer` when the link asks for it), and the warning about a second Link.
 `isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
 shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
+
+## Camera Capture
+
+`camera-capture.ts` holds the decisions of Camera Capture, a component upstream does not have: the
+status (`reduceCameraCapture`: `idle`, `starting`, `live`, `captured`, `error`, the same object for an
+event that does not apply), which parts each status shows (`isCameraCapturePartShown`) and where focus
+goes (`getCameraCaptureFocusTarget`), the error codes (`getCameraCaptureError`: `DeviceErrorCode` of
+`device-errors.ts`, `interrupted` and `failed`), what the camera is asked for
+(`getCameraCaptureConstraints`), the mirroring (`isCameraCaptureMirrored`), the photo's file name
+(`getCameraCaptureFileName`), the codes that are new in the frame (`trackCameraCaptureCodes`: a value
+is forgotten after two results in a row without it) and the texts (`getCameraCaptureLabels`).
+`test/camera-capture.test.ts` covers them.
 
 ## Loading Overlay
 
@@ -1123,6 +1386,92 @@ A Form has one hook for it, `FormFollower` in `form.ts`: `api.follow(follower)` 
 through the follower, asks it before the focus moves to an invalid field, and asks it whether an
 error stays when its field changes. Without a follower a Form does what it did.
 
+## Rolling Number
+
+`rolling-number.ts` holds the decisions of Rolling Number, a component upstream does not have:
+`ROLLING_NUMBER_DEFAULTS`, the places of a value (`getRollingNumberView`: the parts of
+`formatToParts`, with the digit run apart from what is before and after it, an integer digit keyed by
+its distance from the decimal separator, a group separator by the digits after it, a fraction digit by
+its distance on the other side), the direction (`getRollingNumberDirection`) and the steps of a roll:
+`rollRollingNumber` puts the new glyph beside the old one in each digit that differs, two at most, and
+keeps the digits that are no longer there, and the separators among them, on their way out;
+`startRollingNumber` takes the starting style away a frame later; `finishRollingNumberDigit` drops a
+digit's old glyph once it has left. A text that holds bidi controls or right-to-left letters is
+`plain`: one text, with no digits and no movement, since its order is worked out over the whole string.
+`test/rolling-number.test.ts` covers them.
+
+## Swipe Actions
+
+`swipe-actions.ts` holds the decisions of Swipe Actions, a component upstream does not have: the
+defaults, the logical sides as physical offsets (`getSwipeActionsSign`, `getSwipeActionsRest`), what a
+drag shows (`getSwipeActionsDrag`: it follows the pointer up to the width of the side, or of the Root
+with a full swipe action, and resists past that, toward a side without Actions and past the closed
+position of an open row), where a release settles (`getSwipeActionsRelease`: a flick by its direction,
+else past half of the width; a full swipe action runs by distance only, from `fullSwipeThreshold` of the
+Root and at least 30px past the side, and not on a flick back), the edge margin left to the browser's
+back gesture and the development warnings. `test/swipe-actions.test.ts` covers them.
+
+`swipe.ts` has what every swipe shares: `SWIPE_AXIS_LOCK_SLOP` and `SWIPE_AXIS_LOCK_BIAS` with
+`getSwipeAxisLock` (the axis a drag belongs to), `SWIPE_FLICK_VELOCITY` and `SWIPE_FLICK_DISTANCE`.
+Drawer's and Lightbox's constants are aliases of them.
+
+## Animated Image
+
+`animated-image.ts` holds the decisions of Animated Image, an animated GIF, WebP, APNG or AVIF with a
+button that stops it: the change an event asks for (`getAnimatedImagePlaybackChange`: a press, the
+actions, reduced motion at the start and later; nothing starts it but the user or the app), the
+PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
+(`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
+`getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
+transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it never shows the
+animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
+development warnings. `test/animated-image.test.ts` covers them.
+
+## List Detail
+
+`list-detail.ts` holds the decisions of List Detail, a list and the item picked from it, side by side
+or one at a time: the pane a value shows (`getListDetailView`), the direction of the last change
+(`getListDetailActivationDirection`: `forward` into an item, `backward` to the list), whether the panes
+are stacked from what is painted (`getListDetailStacked`: one of the two, and `null`, no answer, for a
+hidden Root), the pane focus moves to (`getListDetailFocusMove`: stacked, the one that is shown; side
+by side, only when a change took the focused element away) and the warning about a missing pane.
+`test/list-detail.test.ts` covers them.
+
+## Active section
+
+`active-section.ts` holds the rules of a list that marks the section the reader is in, for the
+components that have one. `getActiveSectionPosition` is the scroll position a jump to a target ends at,
+and `getActiveSection` picks the current target at a scroll position as CSS Overflow 5 does for scroll
+markers: the last one reached, a next one early once its own is over half a scrollport behind, and the
+targets too near an end of the range to be reached spread over the last eighth of a scrollport. Chrome's
+`:target-current` differs in two places: it takes the nearer target where the next is within half a
+scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
+`createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
+`scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
+`isActiveSectionPushed` tells a section that only its own mark in the list moved.
+`resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
+`test/active-section.test.ts` covers them.
+
+## Table of Contents
+
+`table-of-contents.ts` holds the rest of Table of Contents, a component upstream does not have:
+`TABLE_OF_CONTENTS_DEFAULTS`, the texts (`getTableOfContentsLabels`), the `id` a link points to
+(`getTableOfContentsValue`: its fragment, decoded) and the development warnings (a missing section, two
+Links to one). `test/table-of-contents.test.ts` covers them.
+
+## Truncated Text
+
+`truncated-text.ts` holds the decisions of Truncated Text, a component upstream does not have:
+`TRUNCATED_TEXT_DEFAULTS`, whether a text is cut (`isInlineOverflowing`: the width of the text
+against the width of its box, with `TRUNCATED_TEXT_TOLERANCE`, because `scrollWidth` and
+`clientWidth` are rounded and hide a cut under a pixel; `isBlockOverflowing`: for more than one
+line, at least half a line is hidden), the two runs of a middle cut (`splitTruncatedText`: the last
+`endLength` graphemes and the rest, each tab or line break shown as one space so an offset in the
+runs is an offset in the text), the inline styles (`getTruncatedTextStyle`,
+`truncatedTextRunStyles`) and the development warnings
+(`canTruncateText`: a computed style that cannot cut; a middle cut without a string; `lines` with a
+middle cut). `test/truncated-text.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:
@@ -1130,7 +1479,7 @@ the data and value types, `CALENDAR_HEATMAP_DEFAULTS`, the texts (`DEFAULT_CALEN
 `getCalendarHeatmapLabels`, `getCalendarHeatmapDayText`, `getCalendarHeatmapGridLabel`), the
 warnings, the range (`getCalendarHeatmapRange`: the year that ends on `end`, else on `today`), the
 levels (`getCalendarHeatmapStats`, `getDefaultCalendarHeatmapLevel`, `getCalendarHeatmapLevel` with
-`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers),
+`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers, `empty` for one none reaches),
 `resolveCalendarHeatmapModel` over Calendar's model (its key map, selection and status texts), the
 layout (`getCalendarHeatmapLayout`: weeks, months with their span, weekdays and the body's rows in
 either orientation), the tab stop, the cell, header and grid attributes and
@@ -1153,6 +1502,27 @@ empty), the state of the Root, Clear and Icon, the texts (`DEFAULT_SEARCH_FIELD_
 (`none`, `clear-press`, `escape-key`, `form-reset`) and `createSearchFieldSearchDetails`
 (`keyboard`). `SEARCH_FIELD_DEFAULTS` is in `spec/search-field.ts`. `test/search-field.test.ts`
 checks the props, the key action, the Clear's presence, the labels and the details.
+
+## Search Highlight
+
+`search-highlight.ts` holds the decisions of Search Highlight, a component upstream does not have:
+`SEARCH_HIGHLIGHT_DEFAULTS`, the texts (`DEFAULT_SEARCH_HIGHLIGHT_LABELS`,
+`getSearchHighlightCountText` "3/12", `getSearchHighlightResultsText` "12 results",
+`getSearchHighlightAnnouncement` "3 of 12: the text around it"; `results` and `announcement` may be
+functions, an empty text is not announced), whether a query is searched
+(`isSearchHighlightQuery`), the next match (`getSearchHighlightStep`, `-1` past an end without
+`loop`), the one that stays current when the content changes (`getSearchHighlightNearest`) and the
+rendered match that stands for one of a row's data (`getSearchHighlightOrdinal`). The reasons `query`
+and `content` are in `reasons.ts`. `test/search-highlight.test.ts` covers them.
+
+`text-match.ts` finds a query in any text. `findTextMatches(text, query, options)` returns
+`[start, end]` offsets of the text as given, whatever folding does to its length: case in `locale`
+(`toLowerCase` without one), and accents, but not the marks that make another letter (Indic vowel
+signs, kana voicing). A run of whitespace equals one space, a soft hyphen is passed, matches do not
+overlap, and none ends inside a grapheme. `wholeWord` asks `Intl.Segmenter`, so it knows the words of
+scripts without spaces. No match crosses `TEXT_BREAK`, which dom's text walk puts between blocks.
+`createTextMatcher(options)` gives the same to many queries and texts, and prepares once.
+`getTextMatchContext` is the text around a match in its block. `test/text-match.test.ts` covers both.
 
 ## Tour
 

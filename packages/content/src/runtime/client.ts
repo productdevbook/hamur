@@ -75,7 +75,7 @@ export function createClientQuery(
       )
     if (collection.basicAuth)
       throw new QueryError(
-        `queryCollection(${JSON.stringify(name)}): pages of the collection are under basicAuth, whose credentials a browser does not send to ${QUERY_PATH}; query it in a load, which runs on the server for the page's own request`,
+        `queryCollection(${JSON.stringify(name)}): pages of the collection are under basicAuth, whose credentials a browser does not send to ${QUERY_PATH}; query it in a handler that a read of the page calls, which runs on the server`,
       )
     const { load } = collection
     if (config.mode === "local" && load)

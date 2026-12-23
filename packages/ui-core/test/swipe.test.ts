@@ -5,6 +5,7 @@ import {
   getCandidateSwipeDirection,
   getDisplacement,
   getSwipeAllowance,
+  getSwipeAxisLock,
   getSwipeProgress,
   getSwipeReleaseVelocity,
   getValidTimeStamp,
@@ -197,6 +198,17 @@ describe('swipe', () => {
     expect(getCandidateSwipeDirection(3, 10)).toBe('down')
     expect(getCandidateSwipeDirection(3, -10)).toBe('up')
     expect(getCandidateSwipeDirection(5, 5)).toBe('right')
+  })
+
+  it.each([
+    { along: 5, across: 0, axis: null },
+    { along: 6, across: 0, axis: 'along' },
+    { along: -9, across: 6, axis: 'along' },
+    { along: 8, across: 6, axis: null },
+    { along: 10, across: -10, axis: null },
+    { along: 3, across: -6, axis: 'across' },
+  ] as const)('gives a drag of $along and $across to $axis', ({ along, across, axis }) => {
+    expect(getSwipeAxisLock(along, across)).toBe(axis)
   })
 
   it('moves the cancel baseline along with a reversing pointer', () => {

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
@@ -44,7 +44,7 @@ const page = (name: string) =>
   `import { ${name} } from "../utils/${name}.ts";\nexport default (): string => "<main>" + ${name} + "</main>";\n`
 
 test("a page waits for a save the watcher has not reported, while another page's save is still building", async () => {
-  root = await mkdtemp(join(tmpdir(), "hamur-dev-late-save-"))
+  root = await mkdtemp(join(await realpath(tmpdir()), "hamur-dev-late-save-"))
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
   for (const dir of ["modules", "app/utils"]) await mkdir(join(root, dir), { recursive: true })
   await writeFile(join(root, "modules/slow.ts"), MODULE)
@@ -80,7 +80,10 @@ test("a page waits for a save the watcher has not reported, while another page's
   await writeFile(join(root, "app/utils/one.ts"), source("one", "edited"))
   const one = fetch(`${base}/one`).then((response) => response.text())
   await printed("building one")
-  await writeFile(join(root, "app/utils/two.ts"), source("two", "edited"))
-  expect(await (await fetch(`${base}/two`)).text()).toContain("two edited")
+  const two = join(root, "app/utils/two.ts")
+  await writeFile(two + ".tmp", source("two", "edited"))
+  await rename(two + ".tmp", two)
+  const pages = await Promise.all(Array.from({ length: 8 }, async () => (await fetch(`${base}/two`)).text()))
+  for (const html of pages) expect(html).toContain("two edited")
   expect(await one).toContain("one edited")
 }, 120_000)

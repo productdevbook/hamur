@@ -33,7 +33,7 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === "function"
 
 /**
- * The value of a promise a loader returned, as Angular's `Resource<T>`: read with `@if (value.hasValue()) … @else if
+ * The value of a lazy read, as Angular's `Resource<T>`: read with `@if (value.hasValue()) … @else if
  * (value.error()) … @else …`. On the server the render waits for it; `value()` throws the error of a rejected promise,
  * as Angular's own resources do.
  */

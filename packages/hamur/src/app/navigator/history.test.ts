@@ -14,6 +14,7 @@ import {
   page,
   pop,
   prefetchSetup,
+  readPage,
   restoreScrollEarly,
   root,
   routes,
@@ -21,6 +22,7 @@ import {
   scrolled,
   settle,
   setup,
+  shownData,
   testApp,
   uninstall,
   until,
@@ -40,7 +42,7 @@ afterEach(() => {
   navigator = undefined
 })
 
-test("a pop back to the rendered page cancels the pending load of another pop", async () => {
+test("a pop back to the rendered page cancels the pending read of another pop", async () => {
   history.replaceState(null, "", "/slow")
   let release!: (response: Response) => void
   let held = true
@@ -55,7 +57,7 @@ test("a pop back to the rendered page cancels the pending load of another pop", 
   await navigator.navigate("/plain")
   const plainEntry = entry()
   pop("/slow", slowEntry)
-  await Bun.sleep(0)
+  await until(() => requests.length === 1)
   expect(navigator.get()).toMatchObject({ state: "loading", to: "/slow", type: "popstate" })
   pop("/plain", plainEntry)
   expect(navigator.get()).toEqual({ state: "idle", pending: false })
@@ -315,13 +317,12 @@ test("a hash-only navigate pushes one entry and loads, renders and hooks nothing
 })
 
 describe("history restore", () => {
-  /** `/slow` depends on `posts`, `/fast` on `users`. */
   function restoreSetup(extra: Partial<NavigatorOptions> = {}) {
     const answers = setup(
       async (url) =>
         url.startsWith("/slow")
-          ? jsonResponse({ routes: { slow: { n: 1 } }, deps: { slow: ["posts"] } })
-          : jsonResponse({ routes: { fast: { n: 2 } }, deps: { fast: ["users"] } }),
+          ? jsonResponse({ routes: { slow: { n: 1 } } })
+          : jsonResponse({ routes: { fast: { n: 2 } } }),
       extra,
     )
     return { ...answers, paths: () => answers.requests.map(({ url }) => url) }
@@ -352,20 +353,6 @@ describe("history restore", () => {
     pop("/slow", slow)
     await settle()
     expect(paths()).toEqual(["/slow", "/fast", "/fast", "/slow"])
-  })
-
-  test("after refresh(key) the entries that depend on the key load and the others are restored", async () => {
-    const { navigator, paths } = restoreSetup()
-    await navigator.navigate("/slow")
-    const slow = entry()
-    await navigator.navigate("/fast")
-    const fast = entry()
-    await navigator.refresh("posts")
-    pop("/slow", slow)
-    await settle()
-    pop("/fast", fast)
-    await settle()
-    expect(paths()).toEqual(["/slow", "/fast", "/slow"])
   })
 
   test("a page whose shouldRefresh answers true loads on back", async () => {
@@ -420,23 +407,20 @@ describe("back and forward between two queries of one page", () => {
   function paged(extra: Partial<NavigatorOptions> = {}) {
     const updates: unknown[] = []
     const runs: string[] = []
-    const load = ({ url }: { url: URL }) => {
-      const page = url.searchParams.get("page") ?? "1"
-      runs.push(page)
-      return { page }
-    }
+    const give = (at: string) => (runs.push(at), { page: at })
+    const list = readPage("list", "/list", ({ page = "1" }) => give(String(page)), ["page"])
     navigator = makeNavigator({
       root,
-      routes: [page("index", "/"), { ...page("list", "/list"), hasLoader: true, sharedLoader: async () => ({ load }) }],
+      routes: [page("index", "/"), list],
       baseURL: "/",
       payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
-      adapter: { update: (ctx) => void updates.push(ctx.payload.data) },
+      adapter: { update: (ctx) => void updates.push(shownData(ctx.payload)) },
       ...extra,
     })
     return { navigator, updates, runs }
   }
 
-  test("back and forward show the data of the entry they land on with no load, at staleTime 0", async () => {
+  test("back and forward show the data of the entry they land on with no read, at staleTime 0", async () => {
     const { navigator, updates, runs } = paged()
     await navigator.navigate("/list")
     const first = entry()
@@ -464,19 +448,5 @@ describe("back and forward between two queries of one page", () => {
     await settle()
     expect(JSON.stringify(updates.at(-1))).toContain('"page":"2"')
     expect(runs).toEqual(["1", "2"])
-  })
-
-  test("back after a shallow navigation, and forward again, run no load", async () => {
-    const { navigator, updates, runs } = paged()
-    await navigator.navigate("/list")
-    const first = entry()
-    await navigator.navigate("/list?page=2", { shallow: true })
-    const second = entry()
-    pop("/list", first)
-    await settle()
-    pop("/list?page=2", second)
-    await settle()
-    expect(runs).toEqual(["1"])
-    expect(updates.every((data) => JSON.stringify(data).includes('"page":"1"'))).toBe(true)
   })
 })

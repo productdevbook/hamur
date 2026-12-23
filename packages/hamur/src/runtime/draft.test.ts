@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import type { RouteRule } from "../config/types.ts"
 import type { LazyRoute } from "../app/routes.ts"
-import type { Loader } from "../app/loader.ts"
 import { configureAppKey } from "../server/crypto/app-key.ts"
 import { DRAFT_COOKIE } from "../server/draft.ts"
 import { useDraftMode } from "../server/draft-mode.ts"
@@ -11,6 +10,7 @@ import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => (i * 13 + 5) & 0xff)))
 const saved = process.env.HAMUR_KEY
@@ -25,8 +25,6 @@ afterAll(() => {
   configureAppKey(saved, silent)
 })
 
-const typedLoad = <T>(load: Loader<T>) => load
-
 function setup(routeRules: Record<string, RouteRule>, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) {
   mountStorage("cache", memoryDriver())
   const counts = { page: 0, api: 0, fn: 0 }
@@ -35,14 +33,14 @@ function setup(routeRules: Record<string, RouteRule>, options: Partial<Parameter
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({ load: typedLoad((ctx) => ({ n: ++counts.page, draft: ctx.draft })) }),
+    ...readsOf({ post: (_input, { event }) => ({ n: ++counts.page, draft: useDraftMode(event).enabled }) }),
   }
   const read = defineHandler({ method: "GET", cache: { maxAge: 60 }, handler: () => ++counts.fn })
   const handler = createAppHandler({
     routes: [post],
     adapter: {
       render: async ({ payload }) => ({
-        body: `<p>${JSON.stringify(Object.values(payload.data as Record<string, unknown>)[0])}|${String(payload.draft === true)}</p>`,
+        body: `<p>${JSON.stringify((payload.reads as Record<string, { post: unknown }> | undefined)?.post?.post)}|${String(payload.draft === true)}</p>`,
       }),
     },
     rootId: "r",
@@ -83,7 +81,7 @@ function setup(routeRules: Record<string, RouteRule>, options: Partial<Parameter
   return { get, enable, counts }
 }
 
-test("an swr page is cached; a draft request renders it fresh with ctx.draft, payload draft and private, no-store, and stores nothing", async () => {
+test("an swr page is cached; a draft request renders it fresh with useDraftMode(event).enabled in its read, payload draft and private, no-store, and stores nothing", async () => {
   const { get, enable } = setup(
     { "/post": { swr: 3600 }, "/api/count": { swr: 3600 } },
     { cdnTagHeader: "netlify-cache-tag", runtime: { name: "netlify" }, lifetime: "request", startup: "request" },

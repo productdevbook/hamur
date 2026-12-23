@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { read } from "../app/read.ts"
 import { launchChrome } from "./browser/cdp.ts"
 import { PageError, type Driver } from "./browser/driver.ts"
 import { wrap } from "./browser/page.ts"
@@ -100,6 +101,21 @@ test("registerEndpoint and createRouteStub refuse what they cannot answer or ren
     "HAMUR_E1343",
   )
   expect(await codeOf(() => createRouteStub([{ path: "a", component }] as never))).toBe("HAMUR_E1342")
+})
+
+test.each([
+  ["a value", 1],
+  ["nothing", undefined],
+  ["a function", () => 1],
+  ["a call without its input", { fn: () => 1, lazy: false }],
+])("createRouteStub refuses %s in reads, also of a child", async (_, post) => {
+  const component = () => null
+  const bad = { path: "/a", component, reads: { ok: read(() => 1), post } }
+  const problem = 'hamur/test: createRouteStub route "/a" has reads.post, which read() did not make'
+  for (const routes of [[bad], [{ path: "/", component, children: [bad] }]]) {
+    expect(await codeOf(() => createRouteStub(routes as never, { initialURL: "/a" }))).toBe("HAMUR_E1343")
+    expect(() => createRouteStub(routes as never, { initialURL: "/a" })).toThrow(problem)
+  }
 })
 
 test("a preload that serves another app", async () => {

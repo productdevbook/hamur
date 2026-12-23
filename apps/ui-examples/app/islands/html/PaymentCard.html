@@ -1,0 +1,52 @@
+<fieldset class="payment-card-group">
+  <legend>Payment card</legend>
+  <hamur-payment-card class="payment-card">
+    <hamur-field class="field" validation-mode="onBlur">
+      <hamur-field-label><label for="card-number">Card number</label></hamur-field-label>
+      <hamur-payment-card-number>
+        <input id="card-number" class="input" />
+      </hamur-payment-card-number>
+      <hamur-field-description class="muted payment-card-brand-line"
+        ><hamur-payment-card-brand></hamur-payment-card-brand
+      ></hamur-field-description>
+      <hamur-field-error class="error" match="patternMismatch"
+        >Enter the whole card number.</hamur-field-error
+      >
+      <hamur-field-error class="error" match="customError"></hamur-field-error>
+    </hamur-field>
+    <div class="payment-card-row">
+      <hamur-field class="field" validation-mode="onBlur">
+        <hamur-field-label><label for="card-expiry">Expiry date (MM/YY)</label></hamur-field-label>
+        <hamur-payment-card-expiry>
+          <input id="card-expiry" class="input" />
+        </hamur-payment-card-expiry>
+        <hamur-field-description class="muted">As printed on the card.</hamur-field-description>
+        <hamur-field-error class="error" match="patternMismatch"
+          >Enter the month and the year.</hamur-field-error
+        >
+        <hamur-field-error class="error" match="customError"></hamur-field-error>
+      </hamur-field>
+      <hamur-field class="field" validation-mode="onBlur">
+        <hamur-field-label><label for="card-cvc">Security code</label></hamur-field-label>
+        <hamur-payment-card-cvc>
+          <input id="card-cvc" class="input" />
+        </hamur-payment-card-cvc>
+        <hamur-field-description class="muted">3 or 4 digits.</hamur-field-description>
+        <hamur-field-error class="error" match="patternMismatch"
+          >Enter the whole code.</hamur-field-error
+        >
+        <hamur-field-error class="error" match="customError"></hamur-field-error>
+      </hamur-field>
+    </div>
+    <hamur-field class="field">
+      <hamur-field-label><label for="card-name">Name on card</label></hamur-field-label>
+      <hamur-input><input id="card-name" class="input" autocomplete="cc-name" /></hamur-input>
+    </hamur-field>
+  </hamur-payment-card>
+</fieldset>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/payment-card'
+</script>

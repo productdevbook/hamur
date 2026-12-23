@@ -25,6 +25,11 @@ export class FormReset {
 
   constructor(private readonly onReset: (event: Event) => void) {}
 
+  /** Whether a reset happened that an ancestor could still have canceled. */
+  get waiting() {
+    return this.timeouts.size > 0
+  }
+
   /** Watches the form that owns `input`; `null` lets go. */
   sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
     this.watch(input?.form ?? null, input)

@@ -1722,6 +1722,8 @@ function fixedDelete(
 export interface CurrencyInputFallbackOptions {
   previousText: string
   text: string
+  /** The caret the browser left in `text`. */
+  caret: number
   typed: boolean
   state: CurrencyInputState
   config: CurrencyInputConfig
@@ -1766,24 +1768,7 @@ export function getCurrencyInputFallback(
   }
   const state = fixed ? padFixed(read.state, config) : read.state
   const formatted = formatCurrencyInputText(state, config, textOptions)
-  let prefix = 0
-  while (
-    prefix < previousText.length &&
-    prefix < text.length &&
-    previousText[prefix] === text[prefix]
-  ) {
-    prefix += 1
-  }
-  let suffix = 0
-  while (
-    suffix < previousText.length - prefix &&
-    suffix < text.length - prefix &&
-    previousText[previousText.length - 1 - suffix] === text[text.length - 1 - suffix]
-  ) {
-    suffix += 1
-  }
-  const editEnd = text.length - suffix
-  const before = readCurrencyInputText(text.slice(0, editEnd), config).state
+  const before = readCurrencyInputText(text.slice(0, options.caret), config).state
   const count = before
     ? before.integer.length + (before.fraction === null ? 0 : before.fraction.length + 1)
     : 0

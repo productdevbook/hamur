@@ -31,15 +31,16 @@ export default function Why() {
 }
 `
 
-const BOOM = `export default function Boom() {
-  return <h1>boom</h1>
-}
-`
+const BOOM = `import { createError, read } from "hamur/app"
 
-const BOOM_LOAD = `import { createError } from "hamur/app"
-
-export const load = () => {
+const fail = () => {
   throw createError({ status: 500, message: "boom" })
+}
+
+export const reads = { boom: read(fail) }
+
+export default function Boom() {
+  return <h1>boom</h1>
 }
 `
 
@@ -49,7 +50,6 @@ const prepare =
     await Bun.write(join(root, "app/error.tsx"), ERROR_PAGE(meta, island))
     await Bun.write(join(root, "app/islands/Why.tsx"), WHY)
     await Bun.write(join(root, "app/pages/boom.tsx"), BOOM)
-    await Bun.write(join(root, "app/pages/boom.load.ts"), BOOM_LOAD)
   }
 
 const payloadOf = (html: string) =>
@@ -75,7 +75,7 @@ describe("an app error page with meta.hydrate islands", () => {
   }, 120_000)
   afterAll(() => app?.close())
 
-  test("a loader that throws answers 500 with the error page as an island page and no app entry", async () => {
+  test("a read that throws answers 500 with the error page as an island page and no app entry", async () => {
     const response = await app.fetch("/boom", { headers: { accept: "text/html" } })
     expect([response.status, response.headers.get("content-type")]).toEqual([500, "text/html; charset=utf-8"])
     const html = await response.text()
@@ -92,7 +92,7 @@ describe("an app error page with meta.scripts false", () => {
   }, 120_000)
   afterAll(() => app?.close())
 
-  test("a loader that throws answers 500 with no script and no payload", async () => {
+  test("a read that throws answers 500 with no script and no payload", async () => {
     const response = await app.fetch("/boom", { headers: { accept: "text/html" } })
     expect(response.status).toBe(500)
     const html = await response.text()

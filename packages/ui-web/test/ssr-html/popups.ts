@@ -9,6 +9,7 @@ import { popconfirmPrimitive, popconfirmTags } from '@hamur/ui-dom/popconfirm'
 import { popoverPrimitive, popoverTags } from '@hamur/ui-dom/popover'
 import { previewCardPrimitive, previewCardTags } from '@hamur/ui-dom/preview-card'
 import { toastPrimitive, toastTags } from '@hamur/ui-dom/toast'
+import { truncatedTextPrimitive, truncatedTextTags } from '@hamur/ui-dom/truncated-text'
 import { tooltipPrimitive, tooltipTags } from '@hamur/ui-dom/tooltip'
 import type { Primitive } from '@hamur/ui-core/primitive/index'
 import { renderAttributes } from '../../src/server'
@@ -22,6 +23,7 @@ import '../../src/dialog/index'
 import '../../src/alert-dialog/index'
 import '../../src/drawer/index'
 import '../../src/toast/index'
+import '../../src/truncated-text/index'
 
 type At = (slot: string, inner?: string, own?: string) => string
 
@@ -34,6 +36,7 @@ function popup(
   partTags: unknown,
   tree: {
     trigger: string
+    slot?: string
     own?: string
     backdrop?: boolean
     popup?(at: At): string
@@ -54,10 +57,12 @@ function popup(
     markup({ keepMounted, inPlace, ...props }) {
       // An empty `style` is no attribute in the five.
       const attributes = (slot: string) =>
-        renderAttributes(target, slot as never, props as never).replace(
-          /(?:^| )style(?:="")?(?= |$)/,
-          '',
-        )
+        renderAttributes(
+          target,
+          slot as never,
+          props as never,
+          (slot === 'portal' ? { keepMounted } : undefined) as never,
+        ).replace(/(?:^| )style(?:="")?(?= |$)/, '')
       const at: At = (slot, inner = '', own = '') =>
         element(names(slot), tags[slot], attributes(slot), inner, own)
       const positioner = () => at('positioner', at('popup', tree.popup?.(at) ?? ''))
@@ -70,9 +75,9 @@ function popup(
           )
       const root = names('root')
       return `<${root} ${authoredOf(target, props).attributes}>${element(
-        names('trigger'),
-        tags.trigger,
-        attributes('trigger') + (tree.own ? ` ${tree.own}` : ''),
+        names(tree.slot ?? 'trigger'),
+        tags[tree.slot ?? 'trigger'],
+        attributes(tree.slot ?? 'trigger') + (tree.own ? ` ${tree.own}` : ''),
         tree.trigger,
       )}${tree.after?.(at) ?? ''}${placed}</${root}>`
     },
@@ -186,6 +191,11 @@ export const popupBuilders = (): Record<string, WebBuilder> => ({
     trigger: 'Open',
     own: 'type="button"',
     popup: (at) => at('arrow') + 'Tip',
+  }),
+  'truncated-text': popup(truncatedTextPrimitive, truncatedTextTags, {
+    slot: 'text',
+    trigger: 'packages/app/src/components/Navigation.tsx',
+    popup: (at) => at('arrow') + 'packages/app/src/components/Navigation.tsx',
   }),
   'preview-card': popup(previewCardPrimitive, previewCardTags, {
     trigger: 'Open',

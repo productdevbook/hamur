@@ -1,0 +1,77 @@
+<hamur-search-highlight class="find-box" id="handbook">
+  <div class="find-bar">
+    <hamur-search-highlight-search class="find-field">
+      <hamur-search-field-input>
+        <input
+          class="input find-input"
+          aria-label="Find in the handbook"
+          placeholder="Find, for example oven"
+        />
+      </hamur-search-field-input>
+      <hamur-search-field-clear>
+        <button type="button" class="find-clear">×</button>
+      </hamur-search-field-clear>
+    </hamur-search-highlight-search>
+    <hamur-search-highlight-count class="find-count"></hamur-search-highlight-count>
+    <hamur-search-highlight-previous>
+      <button type="button" class="button find-step">↑</button>
+    </hamur-search-highlight-previous>
+    <hamur-search-highlight-next>
+      <button type="button" class="button find-step">↓</button>
+    </hamur-search-highlight-next>
+  </div>
+  <button type="button" class="button find-option" id="handbook-case" aria-pressed="false">
+    Match case
+  </button>
+  <hamur-search-highlight-content
+    class="find-document"
+    role="region"
+    aria-label="Handbook"
+    tabindex="0"
+  >
+    <section>
+      <h3>Opening</h3>
+      <p>
+        Unlock the side door and light the oven first; it needs forty minutes to reach baking heat.
+      </p>
+      <p>Take the dough out of the cold room and let it rest on the bench, covered.</p>
+    </section>
+    <section>
+      <h3>Counter</h3>
+      <p>Count the float before the door opens and write the sum in the day book.</p>
+      <p>Set out the bread baskets, the paper bags and the card reader.</p>
+    </section>
+    <section>
+      <h3>Deliveries</h3>
+      <p>Flour arrives on Tuesdays. Check each sack for tears before you sign.</p>
+      <p>Put the newest sack at the back of the store, so the oldest is used first.</p>
+    </section>
+    <section>
+      <h3>Closing</h3>
+      <p>Turn off the oven, brush out the deck and leave its door ajar.</p>
+      <p>Feed the starter, date the jar and return it to the cold room.</p>
+    </section>
+  </hamur-search-highlight-content>
+</hamur-search-highlight>
+
+<style>
+  hamur-search-highlight-content,
+  hamur-search-highlight-count {
+    display: block;
+  }
+  hamur-search-highlight {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/search-field'
+  import '@hamur/ui-web/search-highlight'
+
+  const matchCase = document.querySelector('#handbook-case')
+  matchCase.addEventListener('click', () => {
+    const pressed = matchCase.getAttribute('aria-pressed') !== 'true'
+    matchCase.setAttribute('aria-pressed', String(pressed))
+    document.querySelector('#handbook').caseSensitive = pressed
+  })
+</script>

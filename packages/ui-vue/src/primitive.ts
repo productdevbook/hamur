@@ -16,6 +16,7 @@
 import {
   camelize,
   cloneVNode,
+  Comment,
   defineComponent,
   getCurrentInstance,
   h,
@@ -483,6 +484,7 @@ export const makePart = (controls?: PartControls) =>
     let registered: string | undefined
     let unbind: Unbind | undefined
     let target: Element | undefined
+    let holder: any
 
     // Vue renders in a microtask. A `value` the primitive shows is the element's value as soon as its
     // state changes, and again after the part's `input` and `change` handling (React's controlled input); a part
@@ -586,17 +588,15 @@ export const makePart = (controls?: PartControls) =>
     })
 
     // Vue calls a function ref again on every update, so a part binds again only for a new element.
-    const setRef = (value: any) => {
-      const element: Element | undefined =
-        value?.rootRef?.current ?? value?.$el ?? value ?? undefined
+    const setRef = (value: any = holder) => {
+      holder = value
+      // A component that rendered nothing has a comment for its `$el`.
+      let tree: VNode | undefined = value?.$?.subTree
+      while (tree?.component) tree = tree.component.subTree
+      const element: Element | undefined = (tree?.type !== Comment && toElement(value)) || undefined
       if (element !== target) {
         target = element
-        if (!element) {
-          unbind?.()
-          unbind = attached = undefined
-        } else if (!committed) {
-          attach()
-        }
+        if (!element || !committed) attach()
         onElement?.(element)
       }
     }
@@ -732,6 +732,8 @@ export const makePart = (controls?: PartControls) =>
       } else if (styles.length) element.style = keepVendorDash(normalizeStyle(styles))
       else if (!server) element.style = {}
       element.ref = setRef
+      // A component given by `render` that shows or hides itself updates alone: its ref is not called.
+      if (render) element.onVnodeUpdated = () => (setRef(), attach())
       if (!render && tagName === 'button') element.type ??= 'button'
       const content = children?.({ state })
       const node =

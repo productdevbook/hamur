@@ -1,0 +1,74 @@
+<hamur-repeater class="repeater" id="teams" name="teams">
+  <hamur-repeater-list class="repeater-list" aria-label="Teams">
+    <template>
+      <hamur-repeater-item class="repeater-item">
+        <fieldset class="repeater-fields">
+          <legend class="repeater-legend" data-label="Team"></legend>
+          <hamur-field data-field="name" class="field">
+            <hamur-field-label><label>Team name</label></hamur-field-label>
+            <hamur-input><input class="input" /></hamur-input>
+          </hamur-field>
+          <hamur-repeater class="repeater-inner" data-field="members">
+            <hamur-repeater-list class="repeater-list" aria-label="Members">
+              <template>
+                <hamur-repeater-item class="repeater-item">
+                  <fieldset class="repeater-fields">
+                    <legend class="repeater-legend" data-label="Member"></legend>
+                    <hamur-field data-field="name" class="field">
+                      <hamur-field-label><label>Name</label></hamur-field-label>
+                      <hamur-input><input class="input" /></hamur-input>
+                    </hamur-field>
+                  </fieldset>
+                  <hamur-repeater-remove><button type="button" class="button repeater-remove">Remove</button></hamur-repeater-remove>
+                </hamur-repeater-item>
+              </template>
+            </hamur-repeater-list>
+            <div class="row">
+              <hamur-repeater-add><button type="button" class="button">Add member</button></hamur-repeater-add>
+              <hamur-repeater-undo><button type="button" class="button">Undo member</button></hamur-repeater-undo>
+            </div>
+          </hamur-repeater>
+        </fieldset>
+        <hamur-repeater-remove><button type="button" class="button repeater-remove">Remove team</button></hamur-repeater-remove>
+      </hamur-repeater-item>
+    </template>
+  </hamur-repeater-list>
+  <div class="row">
+    <hamur-repeater-add><button type="button" class="button">Add team</button></hamur-repeater-add>
+    <hamur-repeater-undo><button type="button" class="button">Undo team</button></hamur-repeater-undo>
+  </div>
+</hamur-repeater>
+
+<style>
+  hamur-repeater,
+  hamur-repeater-list,
+  hamur-repeater-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/repeater'
+
+  const root = document.querySelector('#teams')
+  const number = (event) => {
+    const { row, element } = event.detail
+    const legend = element.querySelector('legend')
+    legend.textContent = `${legend.dataset.label} ${row.index + 1}`
+  }
+  let added = 0
+  const createMember = () => ({ id: `member-${(added += 1)}` })
+  root.addEventListener('rowrender', (event) => {
+    number(event)
+    const { row, element } = event.detail
+    const members = element.querySelector('hamur-repeater')
+    if (!members || members.createItem) return
+    members.createItem = createMember
+    members.itemToStringLabel = (_, index) => `member ${index + 1}`
+    members.value = [{ id: `${row.item.id}-lead` }]
+  })
+  root.createItem = () => ({ id: `team-${(added += 1)}` })
+  root.value = [{ id: 'core' }]
+</script>

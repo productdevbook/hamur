@@ -1,0 +1,36 @@
+<div class="rolling-number-demo">
+  <p class="rolling-number-row">
+    <span>Share price</span>
+    <hamur-rolling-number class="rolling-number rolling-number-large rolling-number-tinted" id="quote" value="184.2" locale="en-US"></hamur-rolling-number>
+  </p>
+  <button type="button" class="button" id="quote-toggle">Start updates</button>
+</div>
+
+<style>
+  hamur-rolling-number {
+    display: inline-block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/rolling-number'
+
+  const quotes = [184.2, 184.95, 184.6, 186.1, 199.99, 200.05, 198.4, 185.7]
+  const quote = document.querySelector('#quote')
+  const toggle = document.querySelector('#quote-toggle')
+  quote.format = { style: 'currency', currency: 'USD' }
+  let tick = 0
+  let timer
+  toggle.addEventListener('click', () => {
+    if (timer) {
+      clearInterval(timer)
+      timer = undefined
+    } else {
+      timer = setInterval(() => {
+        tick = (tick + 1) % quotes.length
+        quote.value = quotes[tick]
+      }, 1500)
+    }
+    toggle.textContent = timer ? 'Pause updates' : 'Start updates'
+  })
+</script>

@@ -1,4 +1,4 @@
-import { closing, jsxOf, mask, members, parseImports } from "../../build/source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members, parseImports } from "../../build/source-scan.ts"
 import { SCRIPT_FILE } from "../../scan/pages.ts"
 import {
   awaitsOf,
@@ -26,6 +26,8 @@ export interface AppFiles {
   missing(from: string, specifier: string): boolean
   /** The paths a pattern of `import.meta.glob` stands for, each with its `*`. */
   places(from: string, pattern: string): string[]
+  /** The files such a path stands for. */
+  matching(place: string): string[]
   /** The door, `server/index.ts`. */
   door: string
 }
@@ -64,7 +66,7 @@ const PLAIN_CLASSES = new Set(
   "Array Date Error Intl.DateTimeFormat Intl.NumberFormat Map RangeError Set TypeError URL URLSearchParams".split(" "),
 )
 const PLAIN_FUNCTIONS = new Set(
-  "Array BigInt Boolean Date Error Number Object RangeError String Symbol TypeError atob btoa clearInterval clearTimeout decodeURI decodeURIComponent encodeURI encodeURIComponent isFinite isNaN parseFloat parseInt queueMicrotask setInterval setTimeout structuredClone".split(
+  "Array BigInt Boolean Date Error Number Object RangeError String Symbol TypeError atob btoa clearInterval clearTimeout decodeURI decodeURIComponent encodeURI encodeURIComponent isFinite isNaN parseFloat parseInt queueMicrotask setInterval setTimeout structuredClone useDraftMode".split(
     " ",
   ),
 )
@@ -465,7 +467,7 @@ function declarationOf(
 }
 
 /** The span of the value a `const` or `let` of the statement holds. */
-function initialOf(masked: string, statement: Span): Span | undefined {
+export function initialOf(masked: string, statement: Span): Span | undefined {
   const found = /^(?:export\s+)?(?:const|let|var)\s+[\w$]+\s*(?::(?:[^=]|=>)+)?=(?![=>])\s*/.exec(
     masked.slice(statement.start, statement.end),
   )
@@ -770,18 +772,58 @@ function isPlainBefore(
   return from !== -1 && callsPlain(files, file, method, open, { start: from, end: at + 1 }, body, depth)
 }
 
-/** Whether the file imports in a form that does not say which file: a computed name, a pattern, the `src` of a script. */
-export function hidesImports(path: string, source: string): boolean {
+/** Whether the file imports in a form that does not say which file: a computed name, a pattern that is no literal, the `src` of a script. */
+export function hidesImports(files: AppFiles, path: string, source: string): boolean {
   if (SFC_FILE.test(path) && /<script\b[^>]*\ssrc\s*=/.test(source)) return true
-  if (!SFC_FILE.test(path) && !SCRIPT_FILE.test(path)) return false
-  const code = SFC_FILE.test(path) ? scriptsOf(source) : [source]
-  return code.some((text) =>
-    /(?<![\w$.])import\s*(?:\(\s*(?!["'\s])|\.\s*meta\s*\.\s*glob)/.test(mask(text, { jsx: jsxOf(path) })),
+  return (
+    codeIn(path, source).some((text) => /(?<![\w$.])import\s*\(\s*(?!["'\s])/.test(mask(text, { jsx: jsxOf(path) }))) ||
+    globbedBy(files, path, source) === undefined
   )
+}
+
+const GLOB = "import\\s*\\.\\s*meta\\s*\\.\\s*glob"
+export const GLOBS = new RegExp(`(?<![\\w$.])${GLOB}(?![\\w$])`, "g")
+
+/** The files the `import.meta.glob` calls of the file take as modules; `undefined` when this fix cannot read one of them. */
+export function globbedBy(files: AppFiles, path: string, source: string): string[] | undefined {
+  const found = new Set<string>()
+  for (const text of codeIn(path, source)) {
+    const masked = mask(text, { jsx: jsxOf(path) })
+    const calls = findCalls(masked, [GLOB])
+    if ([...masked.matchAll(GLOBS)].length !== calls.length) return undefined
+    for (const { open } of calls) {
+      const [first, options] = argumentsOf(masked, open)
+      if (!first) return undefined
+      const isList = masked[first.start] === "[" && closing(masked, first.start) === first.end - 1
+      const patterns = (isList ? argumentsOf(masked, first.start) : [first]).map(({ start, end }) =>
+        /^(["'`])[^"'`{]*\1$/.test(masked.slice(start, end)) ? text.slice(start + 1, end - 1) : undefined,
+      )
+      const given = options
+        ? mask(text, { jsx: jsxOf(path), keepStrings: true }).slice(options.start, options.end)
+        : "{}"
+      if (!given.startsWith("{") || /\.\.\.|(?<![\w$])exhaustive(?![\w$])/.test(given)) return undefined
+      const taken: string[] = []
+      const but: Bun.Glob[] = []
+      for (const pattern of patterns) {
+        const places = pattern === undefined ? [] : files.places(path, pattern.replace(/^!/, ""))
+        if (!places.length) return undefined
+        if (pattern!.startsWith("!")) but.push(...places.map((place) => new Bun.Glob(place)))
+        else taken.push(...places)
+      }
+      // with a query it takes the text or the address of a file, not its code
+      if (/(?<![\w$])query["']?\s*:\s*(["'`])(?!\1)/.test(given)) continue
+      for (const file of taken.flatMap((place) => files.matching(place)))
+        if (file !== path && !but.some((glob) => glob.match(file))) found.add(file)
+    }
+  }
+  return [...found]
 }
 
 const scriptsOf = (source: string): string[] =>
   [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script/g)].map((found) => found[1]!)
+
+const codeIn = (path: string, source: string): string[] =>
+  SFC_FILE.test(path) ? scriptsOf(source) : SCRIPT_FILE.test(path) ? [source] : []
 
 /** The values the load gives back: that of its expression, or of each `return` of its own. */
 export const resultsOf = ({ masked, load }: LoadFile): Span[] =>
@@ -794,8 +836,7 @@ export function specifiersOf(path: string, source: string): string[] {
   if (/\.mdx?$/.test(path))
     return [...source.matchAll(/^\s*(?:import|export)\b[^\n]*?(["'])([^"'\n]+)\1\s*;?\s*$/gm)].map((found) => found[2]!)
   const jsx = jsxOf(path)
-  const code = SFC_FILE.test(path) ? scriptsOf(source) : SCRIPT_FILE.test(path) ? [source] : []
-  return code.flatMap((text) => {
+  return codeIn(path, source).flatMap((text) => {
     const masked = mask(text, { jsx })
     return [
       ...parseImports(text, masked).flatMap(({ typeOnly, specifier }) => (typeOnly ? [] : [specifier])),

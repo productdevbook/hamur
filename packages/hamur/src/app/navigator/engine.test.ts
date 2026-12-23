@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator } from "./index.ts"
-import * as loadersFeature from "./loaders.ts"
 import { startPreviewMode, type DraftPage } from "../preview.ts"
 import {
   actionSetup,
@@ -55,19 +54,20 @@ test("a navigator that does not navigate, prefetch or refresh loads no navigatio
     expect(loads()).toBe(0)
   }))
 
-test("under draft mode the chunk loads with the page, whose load data leaves out what useAsyncData read", () =>
+test("under draft mode the chunk loads with the page, whose data is the values of its reads by route and name", () =>
   counted(async (loads) => {
     const key = Symbol.for("hamur.draftPage")
     const app = testApp()
     startPreviewMode(app, true)
-    const data = { index: { title: "Home" }, $async: { list: { data: { title: "Home" } } } }
-    const payload = { route: "index", data, state: {}, config: {}, serverRendered: true }
+    const data = { $async: { list: { data: { title: "Home" } } } }
+    const reads = { index: { post: { title: "Home" } } }
+    const payload = { route: "index", data, reads, state: {}, config: {}, serverRendered: true }
     try {
       actionSetup(async () => routesAnswer({}), { ...LAZY, app, payload })
       await settle()
       expect(loads()).toBe(1)
       const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
-      expect(shared.data()).toEqual({ index: { title: "Home" } })
+      expect(shared.data()).toEqual({ index: { post: { title: "Home" } } })
     } finally {
       delete (globalThis as Record<symbol, unknown>)[key]
     }
@@ -127,33 +127,6 @@ test("a prefetch whose navigation chunk fails to load answers an error", () =>
     } finally {
       FEATURE_CHUNKS.navigate = original
     }
-  }))
-
-test("what runs the loads loads beside the navigation chunk, once, and fills the next page's data", () =>
-  counted(async (loads) => {
-    let imports = 0
-    const importLoads = () => (imports++, loadersFeature.importLoads())
-    const { updates, navigator } = setup(async () => routesAnswer({ slow: { n: 1 } }), {
-      features: { navigate: undefined, loads: undefined, loaders: { ...loadersFeature, importLoads } },
-    })
-    await settle()
-    expect([loads(), imports]).toEqual([0, 0])
-    await navigator.navigate("/slow")
-    expect(updates.at(-1)).toEqual({ route: "slow", data: { slow: { n: 1 } }, path: "/slow" })
-    await navigator.navigate("/plain")
-    await navigator.navigate("/slow")
-    expect([loads(), imports]).toEqual([1, 1])
-  }))
-
-test("a chunk of the loads that fails to load loads the target as a document", () =>
-  quiet(async () => {
-    const importLoads = flaky(await loadersFeature.importLoads(), 2)
-    const { updates, navigator } = setup(async () => routesAnswer({ slow: {} }), {
-      features: { loads: undefined, loaders: { ...loadersFeature, importLoads } },
-    })
-    await navigator.navigate("/slow")
-    expect(assigned).toEqual(["http://localhost/slow"])
-    expect(updates).toEqual([])
   }))
 
 test("Back and Forward supersede an immediate click while the navigation chunk loads", async () => {

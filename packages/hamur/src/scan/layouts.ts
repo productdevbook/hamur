@@ -1,26 +1,24 @@
 import { readdir } from "node:fs/promises"
 import { dirname, join, relative, resolve } from "node:path"
 import type { Layout, RouteRecord } from "./types.ts"
-import { loadFields, oldFileError } from "./page-modules.ts"
+import { oldFileError } from "./page-modules.ts"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
-import { exportedNames, misplacedExport, misplacedExportError, ScanError } from "./pages.ts"
+import { exportedNames, misplacedExportError, ScanError } from "./pages.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.ts$/
-const LOADER_FILE = /^(.+)\.load\.(?:ts|mts|js|mjs)$/
 const LAYOUT_NAME = /\blayout\s*:\s*(["'`])([^"'`]+)\1/g
 
 export interface ScanLayoutsOptions {
   layoutsDir: string
   extensions: string[]
-  /** The paths in layout loader errors are relative to it. */
+  /** The paths in errors are relative to it. */
   rootDir?: string
   ignore?: Ignore
 }
 
-/** `app/layouts/<name>.load.ts` beside a layout gives it a loader; that file is never a layout. */
 export async function scanLayouts({
   layoutsDir,
   extensions,
@@ -36,7 +34,6 @@ export async function scanLayouts({
   }
   const byLength = [...extensions].sort((a, b) => b.length - a.length)
   const layouts = new Map<string, Layout>()
-  const loaders: Array<{ name: string; file: string }> = []
   const shownFile = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (
@@ -47,41 +44,18 @@ export async function scanLayouts({
       ignore.ignored(join(layoutsDir, entry.name))
     )
       continue
-    const old = oldFileError(entry.name, (name) => shownFile(join(layoutsDir, name)))
+    const old = oldFileError(entry.name, "layout", (name) => shownFile(join(layoutsDir, name)))
     if (old) throw old
-    const loader = LOADER_FILE.exec(entry.name)
-    if (loader) {
-      loaders.push({ name: loader[1]!, file: join(layoutsDir, entry.name) })
-      continue
-    }
     const extension = byLength.find((ext) => entry.name.endsWith(ext))
     if (!extension) continue
     const name = entry.name.slice(0, -extension.length)
     const file = join(layoutsDir, entry.name)
-    const misplaced = misplacedExport(await exportedNames(file))
-    if (misplaced) {
-      const shown = shownFile(file)
-      throw misplacedExportError(shown, shown.slice(0, -extension.length), misplaced)
-    }
+    const misplaced = misplacedExportError(await exportedNames(file), shownFile(file))
+    if (misplaced) throw misplaced
     const existing = layouts.get(name)
     if (existing)
       throw new ScanError("HAMUR_E1086", diagnostic("HAMUR_E1086", { name, first: existing.file, second: file }))
     layouts.set(name, { name, file })
-  }
-  for (const { name, file } of loaders) {
-    const layout = layouts.get(name)
-    if (!layout) throw new ScanError("HAMUR_E1087", diagnostic("HAMUR_E1087", { file: shownFile(file) }))
-    if (layout.loader)
-      throw new ScanError(
-        "HAMUR_E1088",
-        diagnostic("HAMUR_E1088", { layout: layout.file, first: layout.loader, second: file }),
-      )
-    const { searchKeys, hasLoader, blocking } = await loadFields(file, rootDir)
-    if (!hasLoader) throw new ScanError("HAMUR_E1089", diagnostic("HAMUR_E1089", { file: shownFile(file) }))
-    layout.loader = file
-    layout.sharedLoader = true
-    if (searchKeys) layout.searchKeys = searchKeys
-    if (blocking === false) layout.blocking = blocking
   }
   return [...layouts.values()]
 }

@@ -111,7 +111,7 @@ export interface CookieChangeSource {
 /**
  * `cookieStore` is the browser's `CookieStore` (`app.cookieStore`); its `change` events call `refresh`, so another tab's write
  * reaches the subscribers. Each subscriber remembers the last value it was told, so an event for its own write notifies nobody.
- * A write that changes a cookie and `refresh` (so every `change` event) drop the client loader-data cache.
+ * A write that changes a cookie and `refresh` (so every `change` event) drop the client's kept read values.
  * `signed` holds the values the server verified and put in the payload; the client cannot sign, so a signed write throws.
  */
 export function createDocumentCookieJar(

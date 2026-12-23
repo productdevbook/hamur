@@ -359,6 +359,7 @@ export const hydrationKeepsNodes = [
   '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
   '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
   '<SaveBar /> > server rendering and hydration > hydrates without a mismatch, then counts what was typed before',
+  'is at its end: false, for a reader who scrolled before hydration',
 ]
 
 /**
@@ -474,6 +475,11 @@ export const maskedInputDivergences = [
   '<MaskedInput /> > warnings > warns for value without onValueChange',
   '<MaskedInput /> > guide > lets render and plain children replace the two spans, render getting typed and remaining',
   '<MaskedInput /> > server and hydration > conforms a text set in the server-rendered Input before hydration and reports it once with input-change',
+]
+
+/** The same new Input when hydrating; translated in `test/ssr.test.ts`. */
+export const paymentCardDivergences = [
+  '<PaymentCard /> > server and hydration > takes text put in the number before hydration',
 ]
 
 /**
@@ -989,7 +995,16 @@ export const sliderServerLabel = [
   '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
 ]
 
+/**
+ * A directive does not read the text its template writes, which is Angular's to update:
+ * `truncate="middle"` takes the string as `text`.
+ */
+export const truncatedTextDivergences = [
+  '<TruncatedText /> > truncate="middle" > reads a string child without the `text` prop',
+]
+
 export const knownDivergences = [
+  ...truncatedTextDivergences,
   ...sliderServerLabel,
   ...decision91TopLayer,
   ...spotlightDivergences,
@@ -1019,6 +1034,7 @@ export const knownDivergences = [
   ...segmentGroupDivergences,
   ...transferListDivergences,
   ...maskedInputDivergences,
+  ...paymentCardDivergences,
   ...currencyInputDivergences,
   ...monthYearDivergences,
   ...textareaAutosizeDivergences,

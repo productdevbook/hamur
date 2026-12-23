@@ -28,7 +28,7 @@ export function startDocument(
   return bridge.load?.(names)
 }
 
-/** The files of the page's document, for a part that hydrates after its loader ran: `undefined` when it has nothing to wait on. It never rejects, as the part may render no document: a file that failed leaves its name unknown. */
+/** The files of the page's document, for a part that hydrates after its data came: `undefined` when it has nothing to wait on. It never rejects, as the part may render no document: a file that failed leaves its name unknown. */
 export function documentReady(): Promise<void> | undefined {
   const { names, load } = documentBridge()
   return names && load?.(names, true)

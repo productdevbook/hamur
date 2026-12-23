@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { type LoaderContext } from "../../app/loader.ts"
+import type { AppContext } from "../../app/app.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import { bunServe } from "../../presets/bun.ts"
 import { createAppHandler, type AppHandlerOptions } from "../../runtime/handler.ts"
@@ -7,6 +7,7 @@ import type { HamurEvent } from "../event.ts"
 import { eventHandler } from "../handler.ts"
 import { getRequestId } from "./request-id.ts"
 import { rawRoutes, socket } from "../../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../../tests/utils/server-reads.ts"
 
 const stops: Array<() => void> = []
 afterEach(() => {
@@ -79,12 +80,7 @@ test("server.requestIdHeader names the header read behind a trusted proxy and an
   expect(plain.header).toBe(plain.body.id)
 })
 
-const shared = (load: (ctx: LoaderContext) => unknown) => ({
-  loader: async () => ({ load }),
-  sharedLoader: async () => ({ load }),
-})
-
-test("an in-process $fetch from a page gives the inner route the same id; a network $fetch does not send it", async () => {
+test("an in-process call of a page's fetch gives the inner route the same id; a network $fetch does not send it", async () => {
   const seen: Record<string, string | null> = {}
   const stub = Bun.serve({
     port: 0,
@@ -97,17 +93,18 @@ test("an in-process $fetch from a page gives the inner route the same id; a netw
     path: "/",
     children: [],
     component: async () => ({ default: "index" }),
-    ...shared(async (ctx: LoaderContext) => {
-      const inner = (await ctx.fetch("/api/id")) as { id: string }
-      seen.inner = inner.id
-      seen.page = getRequestId(ctx.event)
-      await ctx.fetch(`http://127.0.0.1:${stub.port}/`)
-      return {}
-    }),
+    ...readsOf({ id: (_input, { event }) => void (seen.page = getRequestId(event)) }),
   }
   const handler = createAppHandler({
     routes: [page],
-    adapter: { render: async () => ({ body: "page" }) },
+    adapter: {
+      render: async (ctx) => {
+        const fetch = (ctx.app as AppContext).fetch!
+        seen.inner = ((await fetch("/api/id")) as { id: string }).id
+        await fetch(`http://127.0.0.1:${stub.port}/`)
+        return { body: "page" }
+      },
+    },
     rootId: "r",
     serverRoutes: rawRoutes([idRoute]),
   })

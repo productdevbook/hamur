@@ -2,23 +2,19 @@
 
 Visitors comment on your posts, and nothing they write is on the page before you approve it. It works without a script, and it needs a server, so not a static build.
 
-1. Read the comments in a server route. Its answer is cached, and dropped when you approve or delete a comment:
+1. Read the comments in a handler, exported from `server/index.ts`. Its answer is cached, and dropped when you approve or delete a comment:
 
 @include samples/cms/comments.ts
 
-2. Hand them to the page in its `load`, `app/pages/[...slug].load.ts`:
-
-@include samples/cms/comments-load.ts
-
-3. Show them with `CmsComments`, from the entry of your library (`@hamur/cms/react`, `vue`, `svelte` and so on; here html). It draws the comments, a form to answer each and the form for a new one:
+2. Name the handler in the `reads` of the page, `app/pages/[...slug].ts`, and show the answer with `CmsComments`, from the entry of your library (`@hamur/cms/react`, `vue`, `svelte` and so on; here html). It draws the comments, a form to answer each and the form for a new one:
 
 @include samples/cms/comments-page.ts
 
-4. On `/admin/settings`, under "Comments", choose the collections that take comments and who may write them: signed-in users, or everyone with a name.
+3. On `/admin/settings`, under "Comments", choose the collections that take comments and who may write them: signed-in users, or everyone with a name.
 
-5. Write your address in "Send form messages to" there if you want a mail for each comment that waits. It needs `@hamur/mail` in the app.
+4. Write your address in "Send form messages to" there if you want a mail for each comment that waits. It needs `@hamur/mail` in the app.
 
-6. Open `/admin/comments`. The comments that wait are listed first: choose "Approved" or "Spam", or press "Delete".
+5. Open `/admin/comments`. The comments that wait are listed first: choose "Approved" or "Spam", or press "Delete".
 
 Someone with an account whose comment you approved is trusted from then on, when the account has a `name` in the file of [`cms.users`](/api-reference/cms#cmsuser-cmsusers): the next ones are shown at once, until you mark one as spam or the account changes its name. After that they wait until you approve one again. Without an account each comment waits, because anyone can write any name.
 

@@ -393,7 +393,7 @@ export function usePart(
                 createEffect(
                   () => source.state(),
                   (state) => {
-                    if (state !== started) unbound.update(fresh())
+                    if (state !== started) untrack(() => unbound.update(fresh()))
                   },
                   { transparent: true },
                 )

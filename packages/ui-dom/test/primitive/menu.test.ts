@@ -25,6 +25,7 @@ describe('Menu through bindPart', () => {
     for (const unmount of unmounts.splice(0).reverse()) unmount()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   const create = (options: Record<string, unknown> = {}, primitive = s.menuPrimitive) => {
@@ -327,6 +328,7 @@ describe('Menu through bindPart', () => {
     }
 
     it('hides the items the query does not match, and shows Empty when none do', async () => {
+      vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
       const { instance, trigger, input, items: entries, popup } = filterable()
       const empty = render(instance, 'empty', { tag: 'div', container: () => popup }).element
       trigger.click()
@@ -414,6 +416,7 @@ describe('Menu through bindPart', () => {
     })
 
     it('clears the query from Clear and returns focus to the input', () => {
+      vi.stubGlobal('BASE_UI_ANIMATIONS_DISABLED', true)
       const onValueChange = vi.fn()
       const {
         instance,
@@ -589,6 +592,209 @@ describe('Menu through bindPart', () => {
       expect(submenuTrigger.isConnected).toBe(false)
       type(input, 'mo')
       expect(submenuTrigger.isConnected).toBe(true)
+    })
+  })
+
+  describe('a long press on the ContextMenu area', () => {
+    const pointer = (type: string, target: EventTarget, init: PointerEventInit = {}) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 100,
+          clientY: 100,
+          ...init,
+        }),
+      )
+    const contextMenu = (target: EventTarget, pointerType = 'touch') => {
+      const event = new PointerEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        pointerType,
+        clientX: 100,
+        clientY: 100,
+      })
+      target.dispatchEvent(event)
+      return event
+    }
+    const press = (target: EventTarget, type = 'mousedown') =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+    const setupArea = (options: Record<string, unknown> = {}) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const onOpenChange = vi.fn()
+      const instance = create({ onOpenChange, ...options }, s.contextMenuPrimitive)
+      const part = render(instance, 'trigger', { tag: 'div' })
+      popupParts(instance)
+      return { instance, area: part.element, unmount: part.unmount, onOpenChange }
+    }
+    const settle = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms)
+    }
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+      'opens once for a $pointerType, and marks the area while it is pending',
+      async ({ pointerType }) => {
+        const { instance, area, onOpenChange } = setupArea()
+        expect(area.hasAttribute('data-pressing')).toBe(false)
+        pointer('pointerdown', area, { pointerType })
+        expect(area.getAttribute('data-pressing')).toBe('')
+        await settle(499)
+        expect(instance.state.open).toBe(false)
+        await settle(1)
+        expect(instance.state.open).toBe(true)
+        expect(area.hasAttribute('data-pressing')).toBe(false)
+        expect(contextMenu(area, pointerType).defaultPrevented).toBe(true)
+        await settle(1000)
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
+        expect(onOpenChange.mock.calls[0][1].reason).toBe('trigger-press')
+        expect(onOpenChange.mock.calls[0][1].event.type).toBe('pointerdown')
+      },
+    )
+
+    it('opens once when the platform menu comes before the delay', async () => {
+      const { instance, area, onOpenChange } = setupArea()
+      pointer('pointerdown', area)
+      await settle(300)
+      expect(contextMenu(area).defaultPrevented).toBe(true)
+      expect(instance.state.open).toBe(true)
+      await settle(1000)
+      press(document.body, 'mouseup')
+      expect(instance.state.open).toBe(true)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange.mock.calls[0][1].event.type).toBe('contextmenu')
+    })
+
+    it.each([
+      {
+        name: 'a move past the threshold',
+        act: (area: Element) => pointer('pointermove', area, { clientX: 120 }),
+      },
+      { name: 'the release', act: (area: Element) => pointer('pointerup', area) },
+      { name: 'a scroll', act: () => document.dispatchEvent(new Event('scroll')) },
+      {
+        name: 'a second pointer',
+        act: () => pointer('pointerdown', document.body, { pointerId: 2, isPrimary: false }),
+      },
+    ])('does not open after $name', async ({ act }) => {
+      const { instance, area, onOpenChange } = setupArea()
+      pointer('pointerdown', area)
+      act(area)
+      expect(area.hasAttribute('data-pressing')).toBe(false)
+      await settle(1000)
+      expect(onOpenChange).toHaveBeenCalledTimes(0)
+      expect(instance.state.open).toBe(false)
+    })
+
+    it('leaves a mouse to the right click', async () => {
+      const { instance, area } = setupArea()
+      pointer('pointerdown', area, { pointerType: 'mouse' })
+      await settle(1000)
+      expect(instance.state.open).toBe(false)
+      contextMenu(area, 'mouse')
+      expect(instance.state.open).toBe(true)
+      await settle(500)
+      press(document.body, 'mouseup')
+      expect(instance.state.open).toBe(false)
+    })
+
+    it('keeps the menu while the finger stays down, and for a moment after', async () => {
+      const { instance, area } = setupArea()
+      pointer('pointerdown', area)
+      await settle(500)
+      expect(instance.state.open).toBe(true)
+      await settle(3000)
+      press(document.body)
+      expect(instance.state.open).toBe(true)
+      pointer('pointerup', area)
+      press(document.body)
+      expect(instance.state.open).toBe(true)
+      await settle(500)
+      press(document.body)
+      expect(instance.state.open).toBe(false)
+    })
+
+    it('keeps the menu the platform opened while the finger stays down', async () => {
+      const { instance, area } = setupArea()
+      pointer('pointerdown', area)
+      await settle(300)
+      contextMenu(area)
+      await settle(3000)
+      press(document.body)
+      expect(instance.state.open).toBe(true)
+      pointer('pointerup', area)
+      await settle(500)
+      press(document.body)
+      expect(instance.state.open).toBe(false)
+    })
+
+    it('closes on an outside press at once after a right click', async () => {
+      const { instance, area } = setupArea()
+      contextMenu(area, 'mouse')
+      expect(instance.state.open).toBe(true)
+      press(document.body)
+      expect(instance.state.open).toBe(false)
+    })
+
+    it('swallows the click that follows, not the next one', async () => {
+      const { area } = setupArea()
+      const button = document.createElement('button')
+      const onClick = vi.fn()
+      button.addEventListener('click', onClick)
+      area.append(button)
+      const click = () =>
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+      pointer('pointerdown', button)
+      await settle(500)
+      pointer('pointerup', button)
+      click()
+      expect(onClick).toHaveBeenCalledTimes(0)
+      click()
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens only the inner menu of nested areas', async () => {
+      const outer = setupArea()
+      const inner = setupArea()
+      outer.area.append(inner.area)
+      pointer('pointerdown', inner.area)
+      expect(outer.area.hasAttribute('data-pressing')).toBe(false)
+      await settle(500)
+      expect(inner.instance.state.open).toBe(true)
+      expect(outer.instance.state.open).toBe(false)
+    })
+
+    it('does nothing while disabled, and stops a press when it becomes disabled', async () => {
+      const disabled = setupArea({ disabled: true })
+      pointer('pointerdown', disabled.area)
+      expect(disabled.area.hasAttribute('data-pressing')).toBe(false)
+      await settle(500)
+      expect(disabled.onOpenChange).toHaveBeenCalledTimes(0)
+      expect(contextMenu(disabled.area).defaultPrevented).toBe(false)
+
+      const { instance, area, onOpenChange } = setupArea()
+      pointer('pointerdown', area)
+      expect(area.hasAttribute('data-pressing')).toBe(true)
+      instance.update({ onOpenChange, disabled: true } as never)
+      await settle(0)
+      expect(area.hasAttribute('data-pressing')).toBe(false)
+      await settle(500)
+      expect(onOpenChange).toHaveBeenCalledTimes(0)
+    })
+
+    it('stops a press when the area goes away', async () => {
+      const { instance, area, unmount, onOpenChange } = setupArea()
+      pointer('pointerdown', area)
+      expect((instance.state as { pressing?: boolean }).pressing).toBe(true)
+      unmount()
+      expect((instance.state as { pressing?: boolean }).pressing).toBe(false)
+      await settle(500)
+      expect(onOpenChange).toHaveBeenCalledTimes(0)
     })
   })
 })

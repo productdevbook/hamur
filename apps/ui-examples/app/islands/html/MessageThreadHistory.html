@@ -1,0 +1,136 @@
+<div class="stack">
+  <button type="button" class="button" id="pinned">Show the pinned message</button>
+  <hamur-infinite-scroll id="history">
+    <hamur-message-thread class="thread-box" id="thread" locale="en-US" time-zone="UTC">
+      <hamur-message-thread-viewport class="thread-view" aria-label="Project history">
+        <hamur-infinite-scroll-sentinel side="start" class="thread-edge">
+          <hamur-infinite-scroll-loading>Loading older messages…</hamur-infinite-scroll-loading>
+          <hamur-infinite-scroll-end
+            >This is the start of the conversation.</hamur-infinite-scroll-end
+          >
+          <hamur-infinite-scroll-trigger>
+            <button type="button" class="button">Load older messages</button>
+          </hamur-infinite-scroll-trigger>
+        </hamur-infinite-scroll-sentinel>
+        <hamur-message-thread-content class="thread-content"></hamur-message-thread-content>
+      </hamur-message-thread-viewport>
+      <hamur-message-thread-jump-to-end>
+        <button type="button" class="button thread-jump"></button>
+      </hamur-message-thread-jump-to-end>
+      <hamur-message-thread-status></hamur-message-thread-status>
+    </hamur-message-thread>
+  </hamur-infinite-scroll>
+  <p class="muted" id="count"></p>
+</div>
+
+<style>
+  hamur-message-thread,
+  hamur-message-thread-viewport,
+  hamur-message-thread-content,
+  hamur-message-thread-status,
+  hamur-message-thread-date-separator,
+  hamur-message-thread-unread-marker,
+  hamur-message-thread-body,
+  hamur-infinite-scroll,
+  hamur-infinite-scroll-sentinel {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/infinite-scroll'
+  import { getMessageThreadRows } from '@hamur/ui-web/message-thread'
+
+  const PAGE = 20
+  const PINNED = 45
+  const authors = ['Ada', 'Grace', 'Linus']
+  const lines = [
+    'Pushed the fix, the build is running.',
+    'Can you look at the failing test?',
+    'It passes here. I will rerun it.',
+    'Merged. Thanks for the quick review.',
+  ]
+  const start = Date.UTC(2026, 2, 8, 9)
+
+  function makeMessages(from, to) {
+    return Array.from({ length: to - from + 1 }, (_, index) => {
+      const id = from + index
+      return {
+        id,
+        author: authors[Math.floor(id / 3) % authors.length],
+        text: id === PINNED ? 'Release notes are due on Friday.' : lines[id % lines.length],
+        date: start + id * 47 * 60_000,
+      }
+    })
+  }
+
+  const history = document.querySelector('#history')
+  const thread = document.querySelector('#thread')
+  const content = thread.querySelector('hamur-message-thread-content')
+  const count = document.querySelector('#count')
+  const threadHandle = { current: null }
+  const elements = new Map()
+  let messages = makeMessages(41, 60)
+  thread.actionsRef = threadHandle
+
+  const create = (tag, className, props = {}) => {
+    const element = document.createElement(tag)
+    element.className = className
+    Object.assign(element, props)
+    return element
+  }
+
+  const build = (row) => {
+    if (row.type === 'date') {
+      return create('hamur-message-thread-date-separator', 'thread-day', { date: row.date })
+    }
+    const { message } = row
+    const element = create('hamur-message-thread-message', 'thread-message', {
+      messageId: String(message.id),
+    })
+    const author = create('hamur-message-thread-author', 'thread-author')
+    author.textContent = message.author
+    const time = create('hamur-message-thread-time', 'thread-time', { date: message.date })
+    const body = create('hamur-message-thread-body', 'thread-body')
+    body.textContent = message.text
+    element.append(author, time, body)
+    return element
+  }
+
+  const render = () => {
+    const rows = getMessageThreadRows(messages, {
+      getId: (message) => String(message.id),
+      getAuthor: (message) => message.author,
+      getDate: (message) => message.date,
+      timeZone: 'UTC',
+    })
+    rows.forEach((row, index) => {
+      const element = elements.get(row.key) ?? build(row)
+      elements.set(row.key, element)
+      if (row.type === 'message') {
+        element.groupStart = row.groupStart
+        element.groupEnd = row.groupEnd
+      }
+      if (content.children[index] !== element) {
+        content.insertBefore(element, content.children[index] ?? null)
+      }
+    })
+    count.textContent = `${messages.length} of 60 messages loaded`
+    history.hasMore = false
+    history.hasMoreStart = messages[0].id > 1
+    history.itemCount = messages.length
+  }
+
+  history.onLoadMore = async () => {
+    const first = messages[0].id
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    messages = [...makeMessages(Math.max(1, first - PAGE), first - 1), ...messages]
+    render()
+  }
+
+  document.querySelector('#pinned').addEventListener('click', () => {
+    threadHandle.current?.scrollToMessage(String(PINNED), { focus: true })
+  })
+
+  render()
+</script>

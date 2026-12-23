@@ -410,6 +410,21 @@ describe('saveBarPrimitive', () => {
       expect(isShown(rendered)).toBe(false)
     })
 
+    it('clears the returned errors of rows that moved since, on a reset', async () => {
+      const rendered = await render(ONE)
+      const submitAction = async () => ({ errors: { last: 'Taken' } })
+      const form = addForm(rendered.form('profile'), { submitAction }, [
+        { name: 'first' },
+        { name: 'last' },
+      ])
+      rendered.type('last', 'Hopper')
+      await expect(rendered.api.save()).resolves.toBe(false)
+      form.api.moveErrors(() => ({ first: 'Taken' }))
+      expect(form.errors()).toEqual({ first: 'Taken' })
+      await reset(rendered.form('profile'))
+      expect(form.errors()).toEqual({})
+    })
+
     it('stays one save when the first form answers at once', async () => {
       const slow = deferred()
       const rendered = await render(BOTH)

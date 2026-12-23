@@ -1,13 +1,10 @@
 <script lang="ts">
   import { ContextMenu } from '@hamur/ui-svelte/context-menu'
   import { play } from './_play'
-
-  const areaStyle =
-    'padding: 32px 48px; border: 1px dashed var(--demo-border); border-radius: 12px; color: var(--demo-muted); font-size: 14px; user-select: none; -webkit-user-select: none;'
 </script>
 
 <ContextMenu.Root {...play('Root')}>
-  <ContextMenu.Trigger style={areaStyle} {...play('Trigger')}>Right click here</ContextMenu.Trigger>
+  <ContextMenu.Trigger class="context-area" {...play('Trigger')}>Right click here</ContextMenu.Trigger>
   <ContextMenu.Portal {...play('Portal')}>
     <ContextMenu.Positioner {...play('Positioner')}>
       <ContextMenu.Popup class="menu" {...play('Popup')}>

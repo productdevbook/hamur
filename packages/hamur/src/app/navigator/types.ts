@@ -28,7 +28,6 @@ import type {
   StandaloneMeta,
   TableMatch,
 } from "../routes.ts"
-import type { LoaderModule } from "../loader.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { ErrorPageProps } from "../error.ts"
 import type { AppContext } from "../app.ts"
@@ -51,14 +50,12 @@ export interface NavigateOptions {
   external?: boolean
   /** Load the target as a document (`location.assign`, `location.replace` with `replace`) instead of navigating inside the app. */
   document?: true
-  /** A target that is the page on screen with another query or hash only updates `useRoute()` and history: no middleware, loader, request or scroll. */
+  /** A target that is the page on screen with another query or hash only updates `useRoute()` and history: no middleware, read, request or scroll. */
   shallow?: boolean
   /** A serializable object kept in the new history entry (`history.state.hamurState`) and read as `useRoute().state`. */
   state?: Record<string, unknown>
-  /** Every loader runs (no prefetched answer, no client data cache entry) and every mounted async-data entry refreshes. */
+  /** Every read is asked again (no prefetched answer, no kept value) and every mounted async-data entry refreshes. */
   refreshAll?: boolean
-  /** Loader dependencies to treat as changed for this navigation, each matched as `refresh(key)` matches. */
-  refresh?: string[]
   /** The focus stays where it is after the navigation. */
   keepFocus?: boolean
   /** `"route"` resolves a relative string `to` against the path of the route on screen, its pattern filled with its params, not the URL. */
@@ -102,8 +99,8 @@ export interface Navigator {
   /** `history.go(delta)`. */
   go(delta: number): void
   /**
-   * Loads the chunks of `to` and, unless `data: false`, runs its `load` files and holds the result for 30 s, or the `staleTime` of the page when that is longer, used once by a navigation.
-   * Never rejects: `loaded` (the data of the `load` files that ran for this prefetch; a layout or parent the screen keeps is not run again and is not in it), `redirect` or `error` when a `load` ran, `chunks` when no `load` ran, `skipped` for a target that is no page, a bad route location or a prefetch cancelled by a navigation to the same page. A prefetch of a URL a navigation is loading joins that load.
+   * Loads the chunks of `to` and, unless `data: false`, asks for its `reads` and holds the values for 30 s, or the `staleTime` of the page when that is longer, used once by a navigation.
+   * Never rejects: `loaded`, `redirect` or `error` when a read was asked for, `chunks` when none was, `skipped` for a target that is no page, a bad route location or a prefetch cancelled by a navigation to the same page. A prefetch of a URL a navigation is loading joins its reads.
    */
   prefetch(to: string | RouteLocation, options?: PrefetchOptions): Promise<PrefetchResult>
   /** The href, app path, route name, params, query and hash of `to`, without navigating. */
@@ -120,7 +117,7 @@ export interface Navigator {
   getRoutes(): RouteListEntry[]
   /** The history entry on screen is not the first one of the session. */
   canGoBack(): boolean
-  /** A new history entry at `url` (an href; `""` keeps the URL) holding `state`, with no guard, middleware or loader; the page on screen stays. */
+  /** A new history entry at `url` (an href; `""` keeps the URL) holding `state`, with no guard, middleware or read; the page on screen stays. */
   pushState(url: string, state: Record<string, unknown>): void
   /** `pushState` that replaces the entry on screen. */
   replaceState(url: string, state: Record<string, unknown>): void
@@ -142,11 +139,11 @@ export interface Navigator {
   /** `fn` as the leave or update guard of the route record `entry` (the leaf page on screen without one); returns its remover. */
   routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
   /**
-   * re-reads the page: the `load` files and the `reads` on screen, committed with no scroll and no history entry, then
+   * Re-reads the page: the `reads` on screen, committed with no scroll and no history entry, then
    * every live async-data entry. A call while a navigation runs refreshes the entries once it settled; on the error page it does nothing.
    */
   refresh(): Promise<void>
-  /** re-runs the `load` files with that dependency and refreshes those async-data entries. */
+  /** Refreshes those async-data entries. */
   refresh(key: string | readonly string[]): Promise<void>
   /**
    * Runs the reads on screen of `fn` and `input` again, and the async-data entries when `fn` is a handler; every input of `fn` with
@@ -177,12 +174,6 @@ export interface NavigatorOptions {
   /** Under `app.routeDiscovery: "lazy"`, the route manifest files that grow `routes` before a path below an unread segment is matched. */
   discovery?: RouteDiscovery
   layouts?: LayoutMap
-  /** The layouts with an `app/layouts/<name>.load.ts`. */
-  layoutLoaders?: string[]
-  /** The `searchKeys` of each layout loader that declares them. */
-  layoutSearchKeys?: Record<string, readonly string[]>
-  /** The layouts whose loader is `<name>.load.ts`, run here as a page's shared `load`. */
-  layoutSharedLoaders?: Record<string, () => Promise<LoaderModule>>
   appRoot?: AppRootLoader
   middleware?: MiddlewareRecord[]
   baseURL: string
@@ -225,14 +216,12 @@ export interface NavigatorOptions {
   publicPath?: string
   /** The document's part reader, which already holds the parts the document linked; one of its own on `publicPath` without it. */
   readPart?: PartReader
-  /** Config `app.data`: the client loader-data cache. */
+  /** Config `app.data`: the client's cache of read values. */
   data?: DataCacheOptions
   /** `app.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
   offlineRetry?: boolean
   /** `false` (`hamur dev` without `devServer.prefetch`) turns visible prefetch off and makes hover and focus prefetch load chunks only. */
   dataPrefetch?: boolean
-  /** A prefetch that ran loads adds the `link rel="preload"` of their `head` exports as `rel="prefetch"`. */
-  prefetchPreloadTags?: boolean
   /** Config `app.pageTransition`. */
   pageTransition?: false | PageTransition
   /** Config `app.layoutTransition`. */
@@ -362,7 +351,7 @@ export interface Intercepted {
 }
 
 export interface GoOptions extends NavigateOptions {
-  /** Keeps no route's data: a redirect from `refresh()`. */
+  /** Keeps no read's value: a redirect from `refresh()`. */
   fresh?: boolean
   /** `goto` unless set; a pop is always `popstate`. */
   type?: NavigationType

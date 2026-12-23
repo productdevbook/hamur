@@ -50,6 +50,8 @@ class Probe {
 /** A part that is a component takes the host element itself; a directive is put on an empty component's. */
 const isComponent = (type: Type<unknown>) => Boolean((type as { ɵcmp?: unknown }).ɵcmp)
 
+const definitionOf = (type: Type<unknown>) => (type as any).ɵcmp ?? (type as any).ɵdir
+
 /** An empty component: only here so `createComponent` has something to put the directives on. */
 @Component({ selector: 'base-ui-test-anchor', template: '' })
 export class Anchor {}
@@ -614,7 +616,7 @@ class DirectiveBindings {
     const { directive } = this.def
     const instance = injector.get(directive)
     for (const name of this.inputNames) {
-      const entry = (directive as any).ɵdir?.inputs?.[name]
+      const entry = definitionOf(directive)?.inputs?.[name]
       const [owner, property] = entry
         ? [instance, Array.isArray(entry) ? entry[0] : entry]
         : hostDirectiveInput(directive, name, injector)
@@ -962,7 +964,7 @@ function outputsOf(directive: Type<unknown>): Set<string> {
 
 /** The directive's own names, and those its `hostDirectives` expose on it. */
 function namesOf(directive: Type<unknown>, kind: 'inputs' | 'outputs'): Set<string> {
-  const def = (directive as any).ɵdir
+  const def = definitionOf(directive)
   const names = new Set(Object.keys(def?.[kind] ?? {}))
   for (const host of def?.hostDirectives ?? []) {
     if (typeof host === 'object' && host !== null) {

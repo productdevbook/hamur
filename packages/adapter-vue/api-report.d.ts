@@ -265,8 +265,6 @@ declare module "@hamur/adapter-vue" {
     } & {},
     import("vue").PublicProps
   >
-  export { RouteDataName } from "hamur/adapter"
-  export { RouteDataOf } from "hamur/adapter"
   export { RouteValue } from "hamur/adapter"
   export { RouterApi } from "hamur/adapter"
   type ServerHeadInput = Omit<HeadInput, "title" | "titleTemplate">
@@ -513,7 +511,6 @@ declare module "@hamur/adapter-vue" {
     options?: Omit<UseCookieOptions<T>, "app"> & UseCookieWatchOptions,
   ): Ref<T | undefined>
   export function useData<R extends Reads>(reads: R): ComputedRef<DataOf<R>>
-  export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>>
   export function useDeferred<T>(promise: T): Promise<Awaited<T>>
   export function useError(): ShallowRef<RouteError | undefined>
   export function useFetch<
@@ -618,7 +615,6 @@ declare module "@hamur/adapter-vue" {
     message: Readonly<Ref<string>>
     politeness: Readonly<Ref<RouteAnnouncerPoliteness>>
   } & RouteAnnouncerActions
-  export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>>
   export function useRouter(): RouterApi
   export function useRuntimeConfig(): ClientRuntimeConfig
   export function useRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void

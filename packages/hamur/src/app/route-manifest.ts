@@ -16,9 +16,6 @@ export interface ManifestRoute {
   path: string
   file?: string
   component: string
-  hasLoader?: true
-  sharedLoader?: string
-  searchKeys?: readonly string[]
   fixedParams?: true | "document"
   error?: string
   template?: string
@@ -79,23 +76,11 @@ function lazySlot(slot: NonNullable<ManifestRoute["slots"]>[string]): LazySlot {
 
 /** The `LazyRoute` of a route manifest record, each chunk specifier loaded through `__<appId>_import`. */
 export function manifestRoute(record: ManifestRoute): LazyRoute {
-  const {
-    component,
-    sharedLoader,
-    error,
-    template,
-    folderConfig,
-    notFound,
-    outletNotFound,
-    pending,
-    slots,
-    children,
-    ...data
-  } = record
+  const { component, error, template, folderConfig, notFound, outletNotFound, pending, slots, children, ...data } =
+    record
   return {
     ...data,
     component: chunk(component),
-    ...(sharedLoader ? { sharedLoader: chunk(sharedLoader) } : {}),
     ...(error ? { error: chunk(error) } : {}),
     ...(template ? { template: chunk(template) } : {}),
     ...(folderConfig ? { folderConfig: folderConfig.map((specifier) => chunk(specifier)) } : {}),

@@ -32,6 +32,8 @@ export interface TransformOptions {
 }
 
 export interface StepContext extends TransformContext {
+  /** The loader’s original inline source map, before the chain splits it off. */
+  inlineMap?: string
   path: string
   namespace: string
   /** The file's text as read from disk when no plugin loaded it; `undefined` for a plugin's `onLoad` result. Always set for a check. */
@@ -269,6 +271,7 @@ async function apply(
   trace: InspectStep[],
 ): Promise<ChainResult> {
   const incoming = splitInlineMap(content)
+  if (ctx.dev && ctx.target === "client" && incoming.encoded) ctx = { ...ctx, inlineMap: incoming.encoded }
   let code = incoming.code
   let loader = ctx.loader
   let map: SourceMapV3 | undefined

@@ -16,7 +16,6 @@ import {
   FEATURE_CHUNKS,
   featureOf,
   keepAliveOf,
-  loadsOf,
   readsOf,
   slotsOf,
   type ClientFeatures,
@@ -35,19 +34,18 @@ import { createAppUpdate } from "../app/app-update.ts"
 import {
   cacheDrops,
   createPartReader,
-  fetchData,
   fetchPayload,
-  hasLoaders,
+  fillParts,
   isPrerenderedData,
   payloadURL,
   setBuildId,
   setDeploymentId,
   type DataResult,
-  type PartReader,
+  type ReadValues,
+  type UnreadPart,
 } from "../app/data.ts"
 import {
   CHUNK_FAILED_MESSAGE,
-  CHUNK_RETRY_DELAY,
   callChunkError,
   chunkErrorsMode,
   isChunkError,
@@ -80,7 +78,7 @@ import {
   runMiddleware,
   type MiddlewareRecord,
 } from "../app/middleware.ts"
-import { createRouteContextValues, type RouteContextValues } from "../app/route-context.ts"
+import { createRouteContextValues } from "../app/route-context.ts"
 import {
   createNavigator,
   functionPageOf,
@@ -94,7 +92,6 @@ import { createAssets } from "../app/navigator/assets.ts"
 import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { setFilesHead, setRouteHeads } from "../app/route-heads.ts"
-import type { LoaderModule } from "../app/loader.ts"
 import { runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 import { syncSiteHead } from "../app/head-defaults.ts"
 import { siteFromPayload } from "../shared/site.ts"
@@ -155,30 +152,22 @@ import {
   slotFailure,
   slotInput,
   slotKey,
-  slotLoads,
+  slotsWithReads,
   type AppRootLoader,
   type LayoutMap,
   type LayoutModule,
   type LazyRoute,
   type SlotErrors,
-  type SlotLoad,
+  type SlotPage,
 } from "../app/routes.ts"
 import { createAsyncData, type CreateAsyncDataOptions } from "../app/async-data.ts"
 import { createFixedSource, DEV_PARAMS_ID } from "../app/fixed-params.ts"
 import { customSearchCodec } from "../app/search-codec.ts"
 import { createState } from "../app/state.ts"
-import { previewDraft, startPreviewMode } from "../app/preview.ts"
+import { startPreviewMode } from "../app/preview.ts"
 import { payloadTypesOf, warnMissingReviver } from "../app/payload.ts"
 import { receiveHydration } from "../app/hydration.ts"
-import {
-  parse,
-  pendingIdOf,
-  ReducedValue,
-  reviveDeferred,
-  setAmbientPayloadTypes,
-  type DeferredRead,
-} from "../shared/serialize.ts"
-import { deferredEntries } from "../shared/deferred.ts"
+import { parse, ReducedValue, reviveDeferred, setAmbientPayloadTypes, type DeferredRead } from "../shared/serialize.ts"
 import { restoreOnce } from "../app/once.ts"
 import { timed } from "../app/timing.ts"
 import { appTarget, isExternal, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
@@ -192,13 +181,7 @@ import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 export interface ClientOptions {
   routes: LazyRoute[]
   layouts?: LayoutMap
-  /** `loaders` of `#hamur/layouts`: the layouts with a loader. */
-  layoutLoaders?: string[]
-  /** `searchKeys` of `#hamur/layouts`: the query keys of each layout loader that declares them. */
-  layoutSearchKeys?: Record<string, readonly string[]>
-  /** `sharedLoaders` of `#hamur/layouts`: the layouts whose loader is `<name>.load.ts`. */
-  layoutSharedLoaders?: Record<string, () => Promise<LoaderModule>>
-  /** Config `app.data`: the client loader-data cache. */
+  /** Config `app.data`: the client's cache of read values. */
   data?: DataCacheOptions
   appRoot?: AppRootLoader
   /** `#hamur/routes`'s `notFound`: `app/pages/_not-found.<ext>`. */
@@ -236,8 +219,6 @@ export interface ClientOptions {
   cookieStore?: boolean
   /** Config `app.crossOrigin`: the `crossorigin` of the links the client adds to the build's files, as the server writes it. */
   crossOrigin?: CrossOrigin | false
-  /** Config `app.prefetchPreloadTags`. */
-  prefetchPreloadTags?: boolean
   /** Config `app.pageTransition`. */
   pageTransition?: false | PageTransition
   /** Config `app.layoutTransition`. */
@@ -278,7 +259,7 @@ export interface ClientOptions {
   loadKeepAliveOutlet?: () => Promise<object>
   /** Config `devServer.prefetch`, written by `hamur dev` only: `false` turns visible prefetch off and keeps hover, focus and tap to chunks. */
   devPrefetch?: boolean
-  /** Called with each navigator `start` creates (the dev client uses it to re-run loaders). */
+  /** Called with each navigator `start` creates (the dev client uses it to refresh the page). */
   onNavigator?(navigator: Navigator): void
   /** Under `app.routeDiscovery: "lazy"`, adds the records of the document's first segment to `routes` and gives the navigator the other segments' files. */
   discoverRoutes?: typeof createRouteDiscovery
@@ -449,68 +430,6 @@ function receiveResolves(pending: DeferredRead): void {
   }
 }
 
-/** What the browser's run of the hole routes' loads gave: data by route, the error of each route whose load failed, and what stopped the run. */
-export interface HoleRun {
-  values: Record<string, unknown>
-  errors: Map<string, unknown>
-  failure?: unknown
-}
-
-/**
- * Static: a shell's holes are the deferred values of `data` still in `pending` once the resolve scripts ran, since a
- * written file has no request to fill them. `run` runs the loads of their routes here, and each settles from that run by
- * route and key, as the server's shell answer takes them: a plain value as settled, a missing one or a failed load as its
- * error, made a `HamurError`.
- */
-export async function fillShellHoles(
-  data: Record<string, unknown>,
-  pending: DeferredRead,
-  run: (routes: string[]) => Promise<HoleRun>,
-): Promise<void> {
-  const holes = deferredEntries(data).flatMap(({ route, key, promise }) => {
-    const id = pendingIdOf(promise)
-    const settle = id === undefined ? undefined : pending.get(id)
-    if (!settle) return []
-    pending.delete(id!)
-    return [{ route, key, settle }]
-  })
-  if (!holes.length) return
-  let ran: HoleRun
-  try {
-    ran = await run([...new Set(holes.map((hole) => hole.route))])
-  } catch (failure) {
-    ran = { values: {}, errors: new Map(), failure }
-  }
-  const { values, errors, failure } = ran
-  const entries = deferredEntries(values)
-  const valueOf = ({ route, key }: { route: string; key?: string }): Promise<unknown> => {
-    const found = entries.find((entry) => entry.route === route && entry.key === key)
-    if (found) return found.promise
-    if (Object.hasOwn(values, route)) {
-      const routeData = values[route]
-      if (key === undefined) return Promise.resolve(routeData)
-      if (typeof routeData === "object" && routeData !== null && Object.hasOwn(routeData, key))
-        return Promise.resolve((routeData as Record<string, unknown>)[key])
-    }
-    return Promise.reject(
-      errors.get(route) ??
-        failure ??
-        createError({
-          status: 500,
-          message: `The load of ${route} gave no deferred value${key === undefined ? "" : ` ${key}`} for its shell`,
-        }),
-    )
-  }
-  await Promise.all(
-    holes.map((hole) =>
-      valueOf(hole).then(
-        (value) => hole.settle({ status: "fulfilled", value }),
-        (reason: unknown) => hole.settle({ status: "rejected", reason: toHamurError(reason) }),
-      ),
-    ),
-  )
-}
-
 /** Swaps the first read's placeholders in place for what the plugins' revivers make of them, once each. */
 function reviveAfterPlugins(app: AppContext, payload: Payload): void {
   const types = payloadTypesOf(app)
@@ -574,9 +493,6 @@ async function startApp(
   {
     routes,
     layouts = {},
-    layoutLoaders,
-    layoutSearchKeys,
-    layoutSharedLoaders,
     data,
     appRoot,
     notFound,
@@ -600,7 +516,6 @@ async function startApp(
     linkProtocols,
     cookieStore = true,
     crossOrigin = false,
-    prefetchPreloadTags = false,
     pageTransition = false,
     layoutTransition = false,
     viewTransition = false,
@@ -829,9 +744,6 @@ async function startApp(
     routes,
     fixedParams,
     layouts,
-    layoutLoaders,
-    layoutSearchKeys,
-    layoutSharedLoaders,
     data,
     offlineRetry,
     dataPrefetch: devPrefetch !== false,
@@ -851,7 +763,6 @@ async function startApp(
     subresource,
     publicPath,
     readPart,
-    prefetchPreloadTags,
     pageTransition,
     layoutTransition,
     viewTransition,
@@ -968,7 +879,7 @@ async function startApp(
     }
     if (!error) {
       await app.hooks
-        .callHook("page:data", { route, data: (payload.data ?? {}) as Record<string, unknown> })
+        .callHook("page:data", { route, data: (payload.reads ?? {}) as Record<string, Record<string, unknown>> })
         .catch(logError)
       await app.hooks.callHook("page:start", route).catch(logError)
     }
@@ -1082,7 +993,6 @@ async function startApp(
   if (served && servedAt === -1)
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
   const boundaries = resumed ? [] : startBoundaries(match.chain)
-  const runsLoads = hydrating ? Array.isArray(payload.omitted) && payload.omitted.length > 0 : !isPrerenderedData()
   const middlewareBefore = middlewareAdditions()
   const middlewareChanged = () => hasRouteMiddleware(middleware, app) || middlewareAdditions() !== middlewareBefore
   /** The reads no code of the app or the page comes before, sent beside the page's modules. */
@@ -1093,7 +1003,7 @@ async function startApp(
             ? undefined
             : reads?.startEarly({
                 match: page,
-                slots: slotLoads(page, undefined, true),
+                slots: slotsWithReads(page),
                 layouts,
                 rule: toResolvedRoute(url, page, []).meta.layout,
                 layoutOf: (meta) => layoutName(meta, layouts),
@@ -1108,8 +1018,6 @@ async function startApp(
         )
       : undefined
   sentEarly?.catch(() => {})
-  // Beside the page's modules, so the loads below wait for no request of their own.
-  if (runsLoads && (layoutLoaders?.length || hasLoaders(chain))) Promise.resolve(loadsOf(features)).catch(() => {})
   let modules
   try {
     modules = resumed ? [] : await loadModules(match.chain)
@@ -1131,7 +1039,6 @@ async function startApp(
       trailingSlash: trailingSlash ?? "ignore",
       cssURL,
       subresource,
-      prefetchPreloadTags,
       appPathname: (shown) => stripBase(shown.pathname, baseURL) ?? shown.pathname,
       appRule,
     })
@@ -1156,180 +1063,79 @@ async function startApp(
     route = resumed ? resumedRoute(route, payload.route) : await resolveSearch(route, modules, caught)
     if (hydrating && payload.layout !== undefined) route.meta.layout = payload.layout as typeof route.meta.layout
     let shownTo = served ? servedAt : match.chain.length
-    const layoutChain = (): LazyRoute[] => {
-      const layoutId = layoutName(route.meta, layouts)
-      const name = layoutId !== undefined && layoutLoaders?.includes(layoutId) ? `layout:${layoutId}` : undefined
-      return name
-        ? [
-            {
-              name,
-              path: "/",
-              component: async () => ({}),
-              hasLoader: true,
-              children: [],
-              ...(layoutSharedLoaders?.[layoutId!] ? { sharedLoader: layoutSharedLoaders[layoutId!] } : {}),
-            },
-          ]
-        : []
-    }
-    let layoutRecords = layoutChain()
+    let unread: UnreadPart[] = []
     if (payload.parts !== undefined) {
-      const failed = await readLinkedParts(payload.parts, (payload.data ??= {}) as Record<string, unknown>, readPart)
+      unread = await fillParts((payload.reads ??= {}) as ReadValues, payload.parts, readPart)
       delete payload.parts
-      const unread = [...new Map(failed.map((entry) => [entry.hash, entry])).values()].map(
-        ({ hash, error }) =>
-          `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
-      )
-      if (unread.length && isPrerenderedData())
-        throw createError({ status: 503, message: `${unread.join("; ")}; a static build has no load to run instead` })
-      for (const line of unread) logClient("warn", `[hamur] ${line}; its load runs in the browser`)
-      if (failed.length)
-        payload.omitted = [
-          ...(Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []),
-          ...failed.map(({ route }) => route),
-        ]
+      if (unread.length && isPrerenderedData()) throw staticPartError(unread)
+      for (const line of unreadLines(unread)) logClient("warn", `[hamur] ${line}; its read runs in the browser`)
     }
-    const omitted = hydrating && Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []
-    const signal = new AbortController().signal
-    const loaderRecords = () => [...layoutRecords, ...match.chain.slice(0, shownTo)]
-    const runChain = (
-      records: LazyRoute[],
-      kept: Set<string>,
-      held: Record<string, unknown>,
-      context: RouteContextValues,
-      input: Pick<typeof route, "params" | "search"> = route,
-    ): Promise<DataResult> => {
-      const loads = loadsOf(features)
-      if (!loads) return Promise.resolve({ type: "data", data: {} })
-      const options: Parameters<NonNullable<ClientFeatures["loads"]>["chainData"]>[0] = {
-        chain: records,
-        kept,
-        held: (name) => held[name],
-        context: {
-          params: input.params,
-          query: route.query,
-          search: input.search,
-          url,
-          route,
-          setHeaders: () => {},
-          runtimeConfig: runtimeConfigOf(app) as never,
-          signal,
-          context,
-          draft: previewDraft(app),
-        },
-        routes: named,
-        baseURL,
-        origin: url.href,
-        shown: shownURL,
-      }
-      return loads instanceof Promise ? loads.then((part) => part.chainData(options)) : loads.chainData(options)
-    }
-    const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
-      isPrerenderedData() ? fetchData(payloadURL(baseURL, match.path)) : runChain(loaderRecords(), kept, held, context)
-    /** Each slot's loaders beside the main chain's, with the slot's own params and search; `only` limits the runs to those names, the rest read from `held`. */
-    const loadSlotData = (held: Record<string, unknown>, context: RouteContextValues, only?: string[]) =>
-      Promise.all(
-        slotLoads(match, shownTo)
-          .filter((slot) => !only || slot.match.chain.some((record) => only.includes(record.name)))
-          .map(async (slot) => {
-            const kept = new Set(
-              only ? slot.match.chain.map((record) => record.name).filter((name) => !only.includes(name)) : [],
-            )
-            return {
-              slot,
-              result: await runChain(slot.match.chain, kept, held, context, await slotInput(url, slot.match)),
-            }
-          }),
-      )
-    const failedSlots: Array<{ slot: SlotLoad; route: string | undefined; error: unknown }> = []
+    const { signal } = new AbortController()
+    const failedSlots: Array<{ slot: SlotPage; route: string | undefined; error: unknown }> = []
     /** False when the page was left for a redirect or a reload; a slot whose owner is at or after a caught failure is not shown, so its result is dropped. */
-    const slotData = async (pending: ReturnType<typeof loadSlotData>): Promise<boolean> => {
-      for (const { slot, result } of await pending) {
+    const slotReads = (loaded: Array<{ slot: SlotPage; result: DataResult }>): boolean => {
+      for (const { slot, result } of loaded) {
         if (caught.failure && slot.owner >= caught.failure.index) continue
         if (result.type === "error") failedSlots.push({ slot, route: result.route, error: result.error })
         if (result.type === "redirect") replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") refuseRewrite(result.to)
         if (result.type === "reload") reloadApp()
         if (result.type !== "data" && result.type !== "error") return false
-        payload.data = { ...(payload.data as Record<string, unknown> | undefined), ...result.data }
         if (result.reads) payload.reads = { ...(payload.reads as Record<string, unknown> | undefined), ...result.reads }
       }
       return true
     }
-    if (omitted.length) {
-      const omittedContext = createRouteContextValues("hydrating an omitted loader")
-      const slotsOmitted = loadSlotData(
-        (payload.data ?? {}) as Record<string, unknown>,
-        omittedContext,
-        isPrerenderedData() ? [] : omitted,
-      )
-      slotsOmitted.catch(() => {})
-      const keep = [
-        ...layoutRecords.map((entry) => entry.name),
-        ...match.chain.slice(0, shownTo).map((entry) => entry.name),
-      ].filter((name) => !omitted.includes(name))
-      const result = await loadChain(new Set(keep), (payload.data ?? {}) as Record<string, unknown>, omittedContext)
-      if (result.type === "redirect") return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
-      if (result.type === "rewrite") return refuseRewrite(result.to)
-      if (result.type === "reload") return void reloadApp()
-      if (result.type === "error") throw result.error
-      const data = (payload.data ?? {}) as Record<string, unknown>
-      for (const name of omitted) if (name in result.data) data[name] = result.data[name]
-      payload.data = data
-      if (result.deps) payload.deps = { ...(payload.deps as Record<string, string[]> | undefined), ...result.deps }
-      if (result.urlReads)
-        payload.urlReads = { ...(payload.urlReads as Record<string, unknown> | undefined), ...result.urlReads }
-      if (!(await slotData(slotsOmitted))) return
-    }
-    if (hydrating && isPrerenderedData() && pending.size) {
-      const held = (payload.data ?? {}) as Record<string, unknown>
-      void fillShellHoles(held, pending, async (names) => {
-        const holeContext = createRouteContextValues("filling the holes of a shell")
-        const records = loaderRecords()
-        const slotsRun = loadSlotData(held, holeContext, names)
-        slotsRun.catch(() => {})
-        const results = [
-          await runChain(
-            records,
-            new Set(records.map((record) => record.name).filter((name) => !names.includes(name))),
-            held,
-            holeContext,
-          ),
-          ...(await slotsRun).map(({ result }) => result),
-        ]
-        const run: HoleRun = { values: {}, errors: new Map() }
-        for (const result of results) {
-          if (result.type === "data") Object.assign(run.values, result.data)
-          if (result.type !== "error") continue
-          Object.assign(run.values, result.data)
-          if (result.route === undefined) run.failure ??= result.error
-          else run.errors.set(result.route, result.error)
-        }
-        return run
-      }).catch(logError)
+    if (hydrating && unread.length) {
+      const asked = await (
+        await readsOf(features)
+      )?.readUnread({
+        chain: match.chain.slice(0, shownTo),
+        layout: layoutName(route.meta, layouts),
+        layouts,
+        params: route.params,
+        search: route.search,
+        match,
+        slots: slotsWithReads(match, shownTo),
+        url,
+        shown: shownURL,
+        signal,
+        routes: named,
+        baseURL,
+        runtimeConfig: () => runtimeConfigOf(app),
+        reads: payload.reads as ReadValues,
+        levels: new Set(unread.map(({ level }) => level)),
+      })
+      if (asked) {
+        const { result } = asked
+        if (result.type === "redirect")
+          return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
+        if (result.type === "rewrite") return refuseRewrite(result.to)
+        if (result.type === "reload") return void reloadApp()
+        if (result.type === "error") throw result.error
+        payload.reads = { ...(payload.reads as ReadValues), ...result.reads }
+        if (!slotReads(asked.slots)) return
+      }
     }
     if (!hydrating) {
-      const routeContext = createRouteContextValues()
       const target = chain.length
         ? await runMiddleware(
             middleware,
             modules,
             route,
             undefined,
-            { state: app.state, app, context: routeContext },
+            { state: app.state, app, context: createRouteContextValues() },
             caught,
           )
         : undefined
       if (target === false) throw abortedError(url.pathname)
       if (isRewrite(target)) return refuseRewrite(rewriteAppPath(target, named))
       if (target) return replaceDocument(startTarget(target, named, baseURL, url, shownURL))
-      layoutRecords = layoutChain()
       // `200.html` names no route, and a host may answer with the document of another page.
       if (payload.route !== route.name) styles = linkStyles()
       if (caught.failure) shownTo = caught.failure.index
       const layout = layoutName(route.meta, layouts)
       const shownChain = match.chain.slice(0, shownTo)
-      const readingSlots = slotLoads(match, shownTo, true)
+      const readingSlots = slotsWithReads(match, shownTo)
       const reads = [
         layout === undefined ? undefined : layouts[layout],
         ...shownChain,
@@ -1337,16 +1143,7 @@ async function startApp(
       ].some((entry) => entry?.reads)
         ? await readsOf(features)
         : undefined
-      const load = () =>
-        layoutRecords.length || hasLoaders(shownChain) || (isPrerenderedData() && slotLoads(match, shownTo).length)
-          ? loadChain(new Set(), {}, routeContext)
-          : undefined
-      const loadSlots = () => loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
-      let slotsLoading: ReturnType<typeof loadSlotData>
-      let result: DataResult | undefined
       if (reads) {
-        const loading = load()
-        loading?.catch(() => {})
         const sent = await sentEarly?.catch(() => undefined)
         // A middleware the page's module added has just run, and may have changed who asks and removed itself.
         const changed = middlewareChanged()
@@ -1366,24 +1163,15 @@ async function startApp(
           routes: named,
           baseURL,
           runtimeConfig: () => runtimeConfigOf(app),
-          loading,
-          payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
-          loadSlots,
+          payloadFile: () =>
+            fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart).then(withEveryPart),
           slotInput: (slot) => slotInput(url, slot.match),
           early: sent,
           changed,
         })
-        result = started.result
-        slotsLoading = Promise.resolve(started.slots)
+        let { result } = started
         valuesAt = started.drops ?? valuesAt
         if (!isPrerenderedData()) payload.loadedAt = started.loadedAt
-      } else {
-        slotsLoading = loadSlots()
-        slotsLoading.catch(() => {})
-        result = await load()
-      }
-      earlyReads.abort()
-      if (result) {
         if (result.type === "redirect")
           return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") return refuseRewrite(result.to)
@@ -1397,15 +1185,13 @@ async function startApp(
             )
           )
             throw failed.error
-          result = { type: "data", data: failed.data ?? {}, ...(failed.reads ? { reads: failed.reads } : {}) }
+          result = { type: "data", ...(failed.reads ? { reads: failed.reads } : {}) }
         }
-        payload.data = result.data
         if (result.reads) payload.reads = result.reads
-        if (result.deps) payload.deps = result.deps
-        if (result.urlReads) payload.urlReads = result.urlReads
         if (result.status !== undefined) payload.status = result.status
+        if (!slotReads(started.slots)) return
       }
-      if (!(await slotData(slotsLoading))) return
+      earlyReads.abort()
       if (lost && !caught.failure) caught.failure = { index: chain.length, error: createError({ status: 404 }) }
       if (caught.failure) {
         const failing = caught.failure
@@ -1435,21 +1221,6 @@ async function startApp(
     setFilesHead(app.head, match.chain.at(-1)?.files)
     setHeadNoindex(match.rule?.noindex === true)
     const heads = metaHeads(route)
-    if (loaderRecords().some((record) => record.hasLoader && record.sharedLoader)) {
-      heads.push(
-        ...((await features.loads?.chainHeads(loaderRecords(), (payload.data ?? {}) as Record<string, unknown>, {
-          params: route.params,
-          query: route.query,
-          search: route.search,
-          url,
-          route,
-          setHeaders: () => {},
-          runtimeConfig: runtimeConfigOf(app) as never,
-          signal,
-          context: createRouteContextValues(),
-        })) ?? []),
-      )
-    }
     if (heads.length) {
       setRouteHeads(app.head, heads)
       if (!hydrating) app.head.apply()
@@ -1555,28 +1326,23 @@ async function startApp(
   await render(route, () => tree, undefined, boundary !== undefined, later)
 }
 
-/** Puts each payload part a prerendered document links into `data`, a part that fails read once more after `CHUNK_RETRY_DELAY`; the routes whose part still fails. */
-async function readLinkedParts(
-  parts: unknown,
-  data: Record<string, unknown>,
-  read: PartReader,
-): Promise<Array<{ route: string; hash: string; error: unknown }>> {
-  const failed: Array<{ route: string; hash: string; error: unknown }> = []
-  if (typeof parts !== "object" || parts === null) return failed
-  await Promise.all(
-    Object.entries(parts).map(async ([route, hash]) => {
-      if (typeof hash !== "string") return
-      try {
-        data[route] = await read(hash).catch(async () => {
-          await new Promise((resolve) => setTimeout(resolve, CHUNK_RETRY_DELAY))
-          return read(hash)
-        })
-      } catch (error) {
-        failed.push({ route, hash, error })
-      }
-    }),
+/** A line for each payload part of `unread`. */
+const unreadLines = (unread: UnreadPart[]): string[] =>
+  [...new Map(unread.map((entry) => [entry.hash, entry])).values()].map(
+    ({ hash, error }) =>
+      `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
   )
-  return failed
+
+const staticPartError = (unread: UnreadPart[]) =>
+  createError({
+    status: 503,
+    message: `${unreadLines(unread).join("; ")}; a static build has no server to ask instead`,
+  })
+
+/** The answer of a payload file on a static build; throws the 503 of the parts that could not be read. */
+function withEveryPart(file: DataResult): DataResult {
+  if (file.type === "reload" && file.unread) throw staticPartError(file.unread)
+  return file
 }
 
 /** `route` with the `meta`, `params` and `search` the server wrote into `payload.route` for a resumable adapter. */

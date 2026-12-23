@@ -1,11 +1,11 @@
 import type { HydrationMismatch } from "../shared/hydration.ts"
 
-/** The route on screen, each matched route with the loader data the page holds for it. */
+/** The route on screen with its matched routes, outermost first. */
 export interface DevtoolsCurrentRoute {
   name: string
   path: string
   params: Record<string, string | string[]>
-  matches: Array<{ name: string; path: string; data: unknown }>
+  matches: Array<{ name: string; path: string }>
 }
 
 /** One read of the page on screen, of its layout or of a slot. */
@@ -29,7 +29,6 @@ export interface DevtoolsRead {
 
 /** What the page holds of its payload; `bytes` is the UTF-8 size of that payload as the serializer writes it. */
 export interface DevtoolsPayload {
-  data: Record<string, unknown>
   reads: DevtoolsRead[]
   state: Record<string, unknown>
   asyncData: Array<{ key: string; status: string; error?: unknown }>

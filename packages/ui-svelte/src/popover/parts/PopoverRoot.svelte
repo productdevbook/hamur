@@ -4,9 +4,9 @@
   import type { PopoverRootProps } from '../types'
   import { popoverPrimitive as primitive } from '@hamur/ui-dom/popover'
 
-  let { open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, triggerId, defaultTriggerId, handle, children }: PopoverRootProps<any> = $props()
+  let { open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, announce, triggerId, defaultTriggerId, handle, children }: PopoverRootProps<any> = $props()
   const uid = $props.id()
-  const popup = useAnchoredPopupRoot(primitive, () => ({ open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, triggerId, defaultTriggerId, handle }), uid)
+  const popup = useAnchoredPopupRoot(primitive, () => ({ open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, announce, triggerId, defaultTriggerId, handle }), uid)
 </script>
 
 {@render children?.({ payload: popup.payload })}

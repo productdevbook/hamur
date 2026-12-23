@@ -50,9 +50,9 @@ export class FormOwner implements FormFollower {
     if (!returned) return
     const { errors, errorsFrom } = this.instance.state as unknown as FormStateInit
     if (errorsFrom !== (this.instance.options as { errors?: FormErrors }).errors) return
-    const isReturned = Object.entries(errors ?? {}).every(
-      ([name, value]) => returned[name] === value,
-    )
+    // By their texts: the rows of a Repeater may have moved to other names since.
+    const texts = new Set(Object.values(returned))
+    const isReturned = Object.values(errors ?? {}).every((value) => texts.has(value))
     if (isReturned) this.api.setErrors(undefined)
   }
 

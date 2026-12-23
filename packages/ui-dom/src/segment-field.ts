@@ -9,7 +9,10 @@ import type {
   DateFieldKind,
   DateFieldLabels,
   DateString,
+  DurationFieldUnitDisplay,
+  DurationLargestUnit,
   FieldChangeReason,
+  FieldConfig,
   FieldEditableType,
   FieldParts,
   FieldSegment,
@@ -40,7 +43,7 @@ import { GroupFieldLink } from './primitive/groupField'
 import type { GroupFieldInput, GroupFieldKind } from './primitive/groupField'
 
 /**
- * The segment layer DateField, TimeField, DateTimeField, MonthField and YearField share
+ * The segment layer DateField, TimeField, DateTimeField, MonthField, YearField and DurationField share
  * (01 · The primitive): one definition of the parts (Root, Input, Segment, Clear, and the value
  * text and the hidden input a renderer renders after the Root), their options, state and
  * attributes, made per kind by `defineSegmentField`. `DateFieldController` is the runtime: the
@@ -62,6 +65,7 @@ export interface SegmentFieldNames {
 /** What an instance keeps across a rebuilt api: the controller, its params and its commits. */
 export interface SegmentFieldBox {
   readonly kind: DateFieldKind
+  readonly resolveConfig?: ((params: DateFieldControllerParams) => FieldConfig) | undefined
   controller?: DateFieldController | undefined
   params?: DateFieldControllerParams | undefined
   key?: unknown[] | undefined
@@ -107,6 +111,8 @@ export interface SegmentFieldOptions {
   readonly step?: number | undefined
   readonly hourCycle?: 12 | 24 | undefined
   readonly granularity?: 'hour' | 'minute' | 'second' | 'millisecond' | undefined
+  readonly largestUnit?: DurationLargestUnit | undefined
+  readonly unitDisplay?: DurationFieldUnitDisplay | undefined
   readonly autoComplete?: 'off' | 'bday' | 'cc-exp' | undefined
   readonly isDateUnavailable?: ((date: string) => boolean) | undefined
   readonly isMonthUnavailable?: ((month: string) => boolean) | undefined
@@ -203,7 +209,7 @@ export const SEGMENT_FIELD_REASONS: readonly FieldChangeReason[] = [
   'blur',
 ]
 
-/** MonthField's and YearField's: the edits and a form reset. */
+/** MonthField's, YearField's and DurationField's: the edits and a form reset. */
 export const UNIT_FIELD_REASONS: readonly (FieldChangeReason | typeof REASONS.none)[] = [
   ...SEGMENT_FIELD_REASONS,
   REASONS.none,
@@ -231,7 +237,7 @@ const predicateOf = (kind: DateFieldKind, options: SegmentFieldOptions) =>
     ? options.isMonthUnavailable
     : kind === 'year'
       ? options.isYearUnavailable
-      : kind === 'time'
+      : kind === 'time' || kind === 'duration'
         ? undefined
         : options.isDateUnavailable
 
@@ -253,6 +259,8 @@ function paramsOf(state: SegmentFieldView, options: SegmentFieldOptions) {
     options.hourCycle,
     options.granularity,
     options.step,
+    options.largestUnit,
+    options.unitDisplay,
     options.forceLeadingZeros,
     disabled,
     options.readOnly,
@@ -284,6 +292,9 @@ function paramsOf(state: SegmentFieldView, options: SegmentFieldOptions) {
     hourCycle: options.hourCycle,
     granularity: options.granularity,
     step: options.step,
+    largestUnit: options.largestUnit,
+    unitDisplay: options.unitDisplay,
+    resolveConfig: box.resolveConfig,
     forceLeadingZeros: options.forceLeadingZeros,
     disabled,
     readOnly: options.readOnly,
@@ -588,16 +599,22 @@ export const segmentFieldTags = {
  * A segment field of `kind` as a primitive, its options the shared ones and the kind's own
  * (`value`, `min`, `max` and the rest). The renderer renders the Root, then `valueText` (with
  * the model's `valueText` as its text) and `hiddenInput` as the Root's next siblings; the Input
- * renders one Segment per segment of the model unless the author renders them.
+ * renders one Segment per segment of the model unless the author renders them. A kind with rules of
+ * its own gives `resolveConfig`, and `shared` when it takes only some of the shared options.
  */
-export function defineSegmentField<const O extends OptionDescriptors>(
+export function defineSegmentField<
+  const O extends OptionDescriptors,
+  const S extends OptionDescriptors = typeof segmentFieldOptions,
+>(
   name: string,
   kind: DateFieldKind,
   own: O,
+  resolveConfig?: SegmentFieldBox['resolveConfig'],
+  shared: S = segmentFieldOptions as unknown as S,
 ) {
   return definePrimitive({
     name,
-    options: { ...own, ...segmentFieldOptions },
+    options: { ...own, ...shared },
     uses: [
       /* @__PURE__ */ fieldControl({
         value: (state: SegmentFieldView) => state.value,
@@ -608,7 +625,7 @@ export function defineSegmentField<const O extends OptionDescriptors>(
     state: () => ({
       revision: 0,
       names: NO_NAMES,
-      box: { kind } as SegmentFieldBox,
+      box: { kind, resolveConfig } as SegmentFieldBox,
     }),
     api: (context): Omit<SegmentFieldApi, 'fieldScope'> => {
       const { instance } = context

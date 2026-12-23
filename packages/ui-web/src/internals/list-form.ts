@@ -12,6 +12,7 @@ export interface FormInputs {
   /** The slots bound to detached inputs: no elements of their own. */
   readonly slots?: readonly string[]
   readonly main: string
+  readonly tag?: 'textarea' | undefined
   /** An input no slot renders: written from the instance whenever it changes. */
   write?(view: { state: unknown; options: unknown }, input: HTMLInputElement): void
   /** The entries a form submits besides the input's (a multiple value's). */
@@ -22,6 +23,7 @@ export function listForm(inputs: FormInputs): typeof FormControl {
   return class extends FormControl {
     static override hidden = inputs.slots ?? []
     protected override main = inputs.main
+    protected override tag: 'input' | 'textarea' = inputs.tag ?? 'input'
 
     protected override slots() {
       return [...(inputs.slots ?? [])]

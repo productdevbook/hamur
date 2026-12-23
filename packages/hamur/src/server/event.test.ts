@@ -1,9 +1,32 @@
+import { deferred, requestOf, type DeferredRequest } from "../shared/request-input.ts"
+import {
+  cacheTagsOf,
+  collectCacheTags,
+  isPrerender,
+  markPrerender,
+  markNotFound,
+  isMarkedNotFound,
+  markFullPayload,
+  isFullPayload,
+} from "../shared/prerender.ts"
+import { callerOf, linkRequest } from "./telemetry/request-id.ts"
+import { linkTrace, startTrace, type Tracer } from "./telemetry/trace.ts"
+import { clientOf, linkTenant } from "./tenant-source.ts"
 import { expect, test } from "bun:test"
 import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { bunServe } from "../presets/bun.ts"
 import { after } from "./after.ts"
-import { createEvent, eventInternals, isEvent, writtenHeaders, type HamurEvent } from "./event.ts"
+import {
+  createEvent,
+  eventSettings,
+  requestEvent,
+  inputOf,
+  eventInternals,
+  isEvent,
+  writtenHeaders,
+  type HamurEvent,
+} from "./event.ts"
 import type { LazyServerRoute } from "./routes.ts"
 import { getRequestIP } from "./utils.ts"
 
@@ -157,10 +180,10 @@ test("getRequestIP inside after() gives the client's address", async () => {
   }
 })
 
-test("the own keys of an event are request, method and runtime", () => {
+test("the own keys of an event are method and runtime", () => {
   const event = createEvent(request())
   void [event.url, event.params, event.context, event.response, event.waitUntil]
-  expect(Object.keys(event)).toEqual(["request", "method", "runtime"])
+  expect(Object.keys(event)).toEqual(["method", "runtime"])
 })
 
 test("a plain object is an event with the default internals once they are asked for", () => {
@@ -171,4 +194,62 @@ test("a plain object is an event with the default internals once they are asked 
   expect(eventInternals(event)).toBe(eventInternals(event))
   expect([isEvent(event), isEvent(createEvent(request()))]).toEqual([true, true])
   expect(writtenHeaders(event)).toBe(headers)
+})
+
+test("the prototype gives the native request and accepts a replacement", () => {
+  const first = Object.assign(request(), { materialize: () => request("/wrong") })
+  const event = createEvent(first)
+  expect("request" in event).toBe(true)
+  expect(Object.hasOwn(event, "request")).toBe(false)
+  expect(event.request).toBe(first)
+  expect(inputOf(event)).toBe(first)
+  const other = request("/other")
+  event.request = other
+  expect(inputOf(event)).toBe(other)
+  expect(event.request).toBe(other)
+  expect(eventInternals(event).native).toBe(first)
+  expect(inputOf({ ...event, request: first })).toBe(first)
+})
+
+test("marks belong to the first real request, never its input, clone or replacement", () => {
+  let made: Request | undefined
+  const input: DeferredRequest = {
+    [deferred]: true,
+    url: "http://localhost/first",
+    method: "GET",
+    body: null,
+    headers: new Headers(),
+    signal: new AbortController().signal,
+    current: () => made,
+    materialize: () => (made ??= new Request(input.url)),
+  }
+  const event = requestEvent(input, eventSettings({}), {})
+  const tracer = { options: { sample: 0 } } as Tracer
+  const marks = (value: Request | DeferredRequest) => [
+    callerOf(value),
+    clientOf(value),
+    startTrace(tracer, value).traceId,
+    isPrerender(value),
+    isMarkedNotFound(value),
+    isFullPayload(value),
+    cacheTagsOf(value),
+  ]
+  const empty = [undefined, undefined, undefined, false, false, false, undefined]
+  expect(marks(inputOf(event))).toEqual(empty)
+  expect(made).toBeUndefined()
+  const real = requestOf(input)
+  expect(event.request).toBe(real)
+  const caller = createEvent(request())
+  linkRequest(real, caller)
+  linkTenant(real, caller)
+  linkTrace(real, { sampled: false, traceId: "parent" })
+  markPrerender(real)
+  markNotFound(real)
+  markFullPayload(real)
+  collectCacheTags(real).push("a")
+  expect(marks(inputOf(event))).toEqual([caller, caller, "parent", true, true, true, ["a"]])
+  expect(marks(real.clone())).toEqual(empty)
+  event.request = request("/other")
+  expect(marks(inputOf(event))).toEqual(empty)
+  expect(requestOf(eventInternals(event).native)).toBe(real)
 })

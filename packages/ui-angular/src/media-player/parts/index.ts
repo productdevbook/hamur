@@ -357,6 +357,11 @@ export class MediaPlayerRoot implements AfterContentInit {
   readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly ariaLabel = input<string | undefined>(undefined, { alias: 'aria-label' })
   readonly ariaLabelledBy = input<string | undefined>(undefined, { alias: 'aria-labelledby' })
+  /** The duration in seconds of a media that does not report one, such as a recorded file, which
+cannot be sought without it. Called `duration` in the other frameworks. */
+  readonly fallbackDuration = input<number | undefined, unknown>(undefined, {
+    transform: optionalNumber,
+  })
   readonly volumeChange = output<{
     volume: Parameters<NonNullable<Options['onVolumeChange']>>[0]
     details: Parameters<NonNullable<Options['onVolumeChange']>>[1]
