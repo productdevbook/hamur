@@ -347,8 +347,8 @@
 .u-prose .u-tbl th {
   min-width: 7em;
 }
-.u-prose .u-tbl :is(th, td):not(:first-child) code {
-  overflow-wrap: anywhere;
+.u-prose .u-tbl :is(th, td):first-child code:not([class]) {
+  overflow-wrap: normal;
 }
 .ds-toc a[aria-current] {
   font-weight: 600;

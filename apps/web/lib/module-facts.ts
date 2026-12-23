@@ -365,7 +365,8 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
         code: 'import { dbStorage } from "@hamur/db/storage"',
       },
     ],
-    hosts: "Bun, Node, static files, Cloudflare Workers, Netlify and Vercel. The last two need a connection of your own",
+    hosts:
+      "Bun, Node, static files, Cloudflare Workers, Netlify and Vercel. The last two need a connection of your own",
     choice: {
       id: "which",
       title: "Which database do I get?",
@@ -810,7 +811,8 @@ export const MODULE_FACTS: Record<string, ModuleFacts> = {
       },
       { name: "og-image.d.ts", kind: "types", place: ".hamur/types/", text: "The props of each template." },
     ],
-    hosts: "Every host for prerendered pages. With runtime on: PNG on Bun with Chrome or Cloudflare with a browser binding, SVG on other servers",
+    hosts:
+      "Every host for prerendered pages. With runtime on: PNG on Bun with Chrome or Cloudflare with a browser binding, SVG on other servers",
     also: { fonts: "to draw with your fonts" },
   },
   pwa: {
