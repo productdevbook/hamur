@@ -1,5 +1,5 @@
 /**
- * The site's pages (BN-256, BN-265 questions 1 and 2): one per component of
+ * The site's pages: one per component of
  * `scripts/ui/reports/docs/index.json`, A to Z. A component the showcase registers has its live example; one
  * it does not register (the providers) gets a page whose stage shows its usage code; a locked one
  * (`lockedComponents`) stays under "Coming" with no page. A showcase entry that is not a component
@@ -69,6 +69,9 @@ const groupRank = (a: string, b: string) => {
   return (i < 0 ? GROUP_ORDER.length : i) - (j < 0 ? GROUP_ORDER.length : j) || a.localeCompare(b)
 }
 
+/** A group's id on the component list. */
+export const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
 /** The pages by their showcase group, in the boards' order; each group A to Z. */
 export const groups: { name: string; pages: DocPage[] }[] = [...new Set(pages.map((p) => p.group))]
   .toSorted(groupRank)
@@ -83,7 +86,7 @@ export const extraEntries = registered.filter((c) => !dataIds.has(c.id))
 /**
  * The page an extra entry belongs on: the component its id starts with (`dialog-nested` is on
  * Dialog, `alert-dialog-open-from-menu` on Alert Dialog; the longest id wins), else the component
- * whose parts include all of its parts (Filterable Menu). Upstream's demos (BN-258) need the id:
+ * whose parts include all of its parts (Filterable Menu). Upstream's demos need the id:
  * Dialog and Alert Dialog have the same parts.
  */
 export function hostOf(entry: ComponentInfo, all: { id: string; parts: string[] }[]) {

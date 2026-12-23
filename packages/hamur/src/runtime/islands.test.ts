@@ -27,6 +27,7 @@ import {
   releaseElement,
   serverMarked,
   startIslands,
+  type ChunkGraphModule,
   type SwapHost,
 } from "./islands.ts"
 
@@ -1294,6 +1295,32 @@ test("an island chunk's own import() of a chunk the table does not name loads th
         })
         expect(fetched).toEqual(["/_hamur/g.json"])
         expect(graphs).toBe(1)
+      } finally {
+        globalThis.__hamur_import = importer
+      }
+    }),
+  ))
+
+test("after a swap to a page without islands, a chunk loads through the chunk graph module, imported by the URL an island page gave it", () =>
+  withChunkFiles(({ swap }) =>
+    onIslandPage(async () => {
+      const importer = globalThis.__hamur_import
+      globalThis.__hamur_import = undefined
+      const graph = swap.replace(/swap\.js$/, "graph.js")
+      await writeFile(
+        graph,
+        `export const importChunk = async (specifier) => ({ default: "graph gave " + specifier });\n`,
+      )
+      try {
+        islandDocument({ islands: true, chunks: { "#hamur-chunk/swap": swap, "#hamur-chunk/chunk-graph": graph } })
+        startIslands({
+          libraries: ["react"],
+          chunkGraph: () => globalThis.__hamur_import!("#hamur-chunk/chunk-graph") as Promise<ChunkGraphModule>,
+        })
+        adoptIslandChunks(undefined)
+        expect(await globalThis.__hamur_import!("#hamur-chunk/islands/Cart")).toEqual({
+          default: "graph gave #hamur-chunk/islands/Cart",
+        })
       } finally {
         globalThis.__hamur_import = importer
       }

@@ -35,6 +35,7 @@ The last title and the last `titleTemplate` set win, and the template applies to
 
 @include samples/head-config.ts
 
+- In Svelte a `<title>` in `<svelte:head>`, also in `app/error.svelte`, is a title of this list, as `HeadTitle` is. In React use `HeadTitle` or `useHead`: a `<title>` in JSX is React's own and comes beside Hamur's.
 - A template in the config applies to every title. One that only a layout sets does not reach the error page, which has no layout.
 - In `useHead` the template may be a function. It gets `undefined` when there is no title, so it can return a default.
 - A string template with no title writes a title only when it uses a [template param](#template-params).

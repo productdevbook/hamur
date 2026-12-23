@@ -1,20 +1,28 @@
 /** Reads both changelogs into receipts. Only the server imports it. */
+import ui from '../../../../packages/ui-core/CHANGELOG.md?raw'
 import server from '../../../../CHANGELOG.md?raw'
 import { readChangelog, type Change } from '../../../web/lib/changelog'
+import { inline } from '../lib/blog-posts.server'
 import type { ChangelogItem } from '../lib/changelog'
 import { loadChangelog } from '../lib/changelog-source.server'
 import { pageOf } from '../lib/pages'
-import type { Mark, Receipt, ReceiptGroup, ReceiptLine } from './receipts'
+import type { Receipt, ReceiptGroup, ReceiptLine } from './receipts'
 
-const MARKS: Partial<Record<string, Mark>> = {
-  'New components': 'new',
-  Improvements: 'better',
-  Fixes: 'fixed',
-  'Behavior changes': 'changed',
+/** A release's own text: what stands above its first `###`, and its `###` sections. */
+function sectionsOf(source: string, version: string) {
+  const part = source.split(/^## /m).find((text) => text.startsWith(`${version} `))!
+  const [lead, ...sections] = part.slice(part.indexOf('\n')).split(/^### /m)
+  return {
+    lead: lead.trim(),
+    sections: sections.map((section) => {
+      const end = section.indexOf('\n')
+      return { title: section.slice(0, end), text: section.slice(end).trim() }
+    }),
+  }
 }
-const OPEN = new Set(['Breaking Changes', 'Features'])
 
-const total = (groups: Receipt['groups']) => groups.reduce((sum, group) => sum + group.lines.length, 0)
+const line = (lead: string, groups: Receipt['groups']) =>
+  (lead ? inline(lead.split('\n\n')[0]) : groups[0].lines[0].html).replace(/<\/?a\b[^>]*>/g, '')
 
 const component = ({ name, page, html }: ChangelogItem) =>
   name
@@ -29,43 +37,45 @@ function change({ scope, text, ref }: Change): ReceiptLine {
   return { html: own ? `<code>${scope}</code> ${html}` : html, ref }
 }
 
-const ui = (): Receipt[] =>
-  loadChangelog().map((release, i) => {
-    const groups = release.groups.map(({ title, items }) => ({
+const uis = (): Receipt[] =>
+  loadChangelog().map(({ version, date, groups: found }, i) => {
+    const { lead } = sectionsOf(ui, version)
+    const groups = found.map(({ title, items }) => ({
       title: title as ReceiptGroup,
-      folded: false,
-      lines: items.map((item) => ({ html: component(item), mark: MARKS[title] })),
+      lines: items.map((item) => ({ html: component(item) })),
     }))
     return {
-      id: `ui-${release.version}`,
+      id: `ui-${version}`,
       kind: 'UI',
-      version: release.version,
-      date: release.date,
+      version,
+      date,
       latest: i === 0,
-      summary: [release.summary],
+      lead,
+      line: line(lead, groups),
       groups,
-      total: total(groups),
+      notes: [],
     }
   })
 
 const servers = (): Receipt[] =>
-  readChangelog(server).releases.map((release, i) => {
-    const groups = release.groups.map(({ title, changes }) => ({
-      title: title as ReceiptGroup,
-      folded: !OPEN.has(title),
-      lines: changes.map(change),
-    }))
+  readChangelog(server).releases.map(({ version, date, groups: found }, i) => {
+    const { lead, sections } = sectionsOf(server, version)
+    const notes = sections.filter(({ text }) => /^#### /m.test(text))
+    const groups = found
+      .filter(({ title }) => !notes.some((note) => note.title === title))
+      .map(({ title, changes }) => ({ title: title as ReceiptGroup, lines: changes.map(change) }))
     return {
-      id: `server-${release.version}`,
+      id: `server-${version}`,
       kind: 'Server',
-      version: release.version,
-      date: release.date,
+      version,
+      date,
       latest: i === 0,
-      summary: release.summary,
+      lead,
+      line: line(lead, groups),
       groups,
-      total: total(groups),
+      notes: notes.map(({ title, text }) => ({ title, text: text.replace(/^####/gm, '###') })),
     }
   })
 
 /** Each product's releases, the newest first. */
-export const loadReceipts = () => ({ ui: ui(), server: servers() })
+export const loadReceipts = () => ({ ui: uis(), server: servers() })

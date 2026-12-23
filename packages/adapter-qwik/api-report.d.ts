@@ -203,6 +203,17 @@ declare module "@hamur/adapter-qwik" {
     name?: string
     context?: unknown
   }
+  export interface QwikAction<I, O> extends Readonly<ActionSnapshot<O>> {
+    readonly run: QRL<ActionRunner<I, O>["run"]>
+    readonly reset: QRL<() => Promise<void>>
+  }
+  export interface QwikActionOptions<O> {
+    initial?: ActionValue<O>
+    instance?: string | number
+    refresh?: boolean
+    onSuccess?: QRL<(value: ActionValue<O>) => void>
+    onError?: QRL<(error: HamurError) => void>
+  }
   export interface QwikAsyncData<T, D = undefined> {
     readonly data: T | D
     readonly error: HamurError | undefined
@@ -235,6 +246,9 @@ declare module "@hamur/adapter-qwik" {
     QwikAsyncDataOptions<T, R, D> & {
       key?: string
     }
+  export type QwikForm<I, O> = HandlerFormInstance<I, O> & {
+    for(key: string | number): HandlerFormInstance<I, O>
+  }
   type QwikHeadInput = Omit<HeadInput, "titleTemplate"> & {
     titleTemplate?: string
   }
@@ -285,6 +299,10 @@ declare module "@hamur/adapter-qwik" {
       viewTransitionName: string
     }
   }
+  export function useAction<I, O>(
+    handler: QRL<Handler<I, O>>,
+    options?: QwikActionOptions<O>,
+  ): Readonly<QwikAction<I, O>>
   export function useApp(): AppContext
   export function useAsyncData<R, T = R, D = undefined>(
     key: string,
@@ -306,6 +324,7 @@ declare module "@hamur/adapter-qwik" {
     url: string,
     options?: QwikFetchOptions<T, R, D>,
   ): Readonly<QwikAsyncData<T, D>>
+  export function useForm<I, O>(handler: QRL<Handler<I, O>>): QwikForm<I, O>
   export function useHead(input: QwikHeadInput | (() => QwikHeadInput)): void
   export function useHeadSafe(input: HeadSafeInput | (() => HeadSafeInput)): void
   export function useHydrated(): Readonly<Signal<boolean>>

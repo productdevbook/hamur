@@ -20,7 +20,7 @@ import {
   SegmentGroupIndicator,
   SegmentGroupItem,
 } from '@hamur/ui/react/segment-group'
-import { useCopyText } from '../components/LivePreview'
+import { useCopyText } from '../components/Toasts'
 import { colorsOf, type Config, type CreateData, type Mode } from '../lib/ui-create'
 import { Icon } from './icons'
 
