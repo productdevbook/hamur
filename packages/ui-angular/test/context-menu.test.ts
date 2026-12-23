@@ -55,6 +55,35 @@ describe('ContextMenu smoke', () => {
     expect(trigger).not.toHaveAttribute('data-popup-open')
   })
 
+  it('opens on a long touch press and marks the area while it is pending', async () => {
+    const { Host, onOpenChange } = create()
+    await render(Host)
+    const trigger = screen.getByTestId('trigger')
+    const pointer = (type: string) =>
+      fireEvent(
+        trigger,
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 10,
+          clientY: 10,
+        }),
+      )
+    expect(trigger).not.toHaveAttribute('data-pressing')
+
+    await pointer('pointerdown')
+    await waitFor(() => expect(trigger).toHaveAttribute('data-pressing', ''))
+    expect(screen.queryByRole('menu')).toBe(null)
+
+    await screen.findByRole('menu', undefined, { timeout: 2000 })
+    await waitFor(() => expect(trigger).not.toHaveAttribute('data-pressing'))
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, 'trigger-press')
+    await pointer('pointerup')
+  })
+
   it('closes on a mouse release outside the menu after a long right press', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
