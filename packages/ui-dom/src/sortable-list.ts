@@ -92,6 +92,8 @@ export interface SortableListControllerParams {
   readOnly: boolean
   labels: Partial<SortableListLabels> | undefined
   form: string | undefined
+  /** `false` leaves the development warnings to the component that composes the controller. */
+  checks?: boolean | undefined
   setValue(value: unknown[], details: SortableListChangeEventDetails): void
 }
 
@@ -940,6 +942,8 @@ export class SortableListController {
       return false
     }
     const moved = params.value[from]
+    // Read before the write: a name can follow the item's place.
+    const name = params.itemToStringLabel(moved)
     const details = createChangeEventDetails(reason, event, undefined, {
       item: moved,
       from,
@@ -962,7 +966,7 @@ export class SortableListController {
       }
       this.focusFrame.request(() => this.flushFocus(true))
     }
-    this.announceAt(options.announce, moved, next)
+    this.announceAt(options.announce, moved, next, name)
     return true
   }
 
@@ -1405,7 +1409,18 @@ export class SortableListController {
   // -------------------------------------------------------------------------------------------
   // Status
 
-  private announceAt(kind: SortableListAnnouncementKind, item: unknown, value: readonly unknown[]) {
+  /** Writes `text` into the status region, in place of a step that waits. */
+  announce(text: string) {
+    this.stepTimeout.clear()
+    this.status.announce(text)
+  }
+
+  private announceAt(
+    kind: SortableListAnnouncementKind,
+    item: unknown,
+    value: readonly unknown[],
+    name?: string,
+  ) {
     this.stepTimeout.clear()
     const params = this.getParams()
     const index = getSortableListIndex(value, item, params.comparer)
@@ -1414,7 +1429,7 @@ export class SortableListController {
     }
     this.status.announce(
       getSortableListAnnouncement(kind, this.getLabels(), {
-        name: params.itemToStringLabel(item),
+        name: name ?? params.itemToStringLabel(item),
         position: index + 1,
         count: value.length,
       }),
@@ -1507,7 +1522,7 @@ export class SortableListController {
   // Development warnings
 
   private scheduleCheck() {
-    if (process.env.NODE_ENV === 'production') {
+    if (process.env.NODE_ENV === 'production' || this.getParams().checks === false) {
       return
     }
     this.checkTimeout.start(0, () => {

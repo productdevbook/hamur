@@ -1,5 +1,6 @@
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement } from '@hamur/ui-utils/shadowDom'
+import { tabbable } from './popups/tabbable'
 
 /** Whether `element` has focus, in a shadow tree too. */
 export function isFocused(element: HTMLElement) {
@@ -22,4 +23,25 @@ export function focusWithTabIndex(element: HTMLElement) {
   }
   element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true })
   return true
+}
+
+/** The first element inside `container` that Tab reaches and `skip` does not refuse. */
+export function getFirstControl(
+  container: Element | null | undefined,
+  skip?: (element: Element) => boolean,
+) {
+  if (!container) return null
+  return (
+    (tabbable(container).find((element) => !skip?.(element)) as HTMLElement | undefined) ?? null
+  )
+}
+
+/** Focuses the first control inside `container`, else `container` itself. Returns what has focus. */
+export function focusFirstControl(container: HTMLElement, skip?: (element: Element) => boolean) {
+  const control = getFirstControl(container, skip)
+  if (control) {
+    control.focus()
+    if (isFocused(control)) return control
+  }
+  return focusWithTabIndex(container) ? container : null
 }

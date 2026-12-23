@@ -3981,6 +3981,45 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'repeater',
+    label: 'Repeater',
+    group: 'Inputs',
+    blurb: 'Rows of the same form fields that the user adds, removes and moves.',
+    more: 'What was typed, the errors and the focus stay with their row; a removal can be undone.',
+    parts: ['Root', 'List', 'Item', 'Add', 'Remove', 'Undo', 'Handle', 'MoveButton'],
+    keys: [
+      ['Enter', 'Presses Add, Remove or Undo'],
+      ['Alt+↑ Alt+↓', 'On a handle: moves the row one place'],
+    ],
+  },
+  {
+    id: 'repeater-invoice',
+    label: 'Repeater Invoice',
+    group: 'Inputs',
+    blurb: 'Invoice lines between one and five, moved with buttons.',
+    more: 'A controlled value; Add and Remove are aria-disabled at the limits.',
+    parts: ['Root', 'List', 'Item', 'Add', 'Remove', 'Undo', 'MoveButton'],
+    keys: [['Enter', 'Presses a button']],
+  },
+  {
+    id: 'repeater-form',
+    label: 'Repeater Form',
+    group: 'Inputs',
+    blurb: 'Phone numbers in a form, with errors that follow their row.',
+    more: 'The names use the place of the row; a removed row is not sent or validated.',
+    parts: ['Root', 'List', 'Item', 'Add', 'Remove', 'Undo'],
+    keys: [['Enter', 'Submits the form from a field']],
+  },
+  {
+    id: 'repeater-nested',
+    label: 'Repeater Nested',
+    group: 'Inputs',
+    blurb: 'Teams, each with its own rows of members.',
+    more: 'The inner Repeater takes the name of the outer row.',
+    parts: ['Root', 'List', 'Item', 'Add', 'Remove', 'Undo'],
+    keys: [['Enter', 'Presses a button']],
+  },
+  {
     id: 'json-tree-view',
     label: 'Json Tree View',
     group: 'Display',
@@ -6697,6 +6736,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'repeater',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6746,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

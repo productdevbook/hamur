@@ -486,6 +486,7 @@ const COMPONENTS = [
   'log',
   'link-card',
   'loading-overlay',
+  'repeater',
 ] as const
 
 /**
@@ -661,6 +662,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'log',
   'link-card',
   'loading-overlay',
+  'repeater',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1174,6 +1176,30 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { LogRootProps, LogRootState, LogRootActions, LogRootFollowingChangeEventReason, LogRootFollowingChangeEventDetails } from '../types'",
       "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
       "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
+    ],
+  },
+  repeater: {
+    generics: 'Item',
+    anyOptions: true,
+    typedRef: true,
+    typedRoot: true,
+    skip: ['instructions', 'atMin', 'atMax', 'status'],
+    before: { from: '../repeaterParts.svelte', name: 'useRepeaterRootOptions' },
+    hooks: {
+      root: { from: '../repeaterParts.svelte', name: 'useRepeaterRoot' },
+      item: { from: '../repeaterParts.svelte', name: 'useRepeaterItem' },
+      remove: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+      handle: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+      moveButton: { from: '../repeaterParts.svelte', name: 'useRepeaterItemPart' },
+    },
+    content: {
+      root: { from: '../RepeaterRootContent.svelte', name: 'RepeaterRootContent' },
+      list: { from: '../RepeaterListContent.svelte', name: 'RepeaterListContent' },
+    },
+    exports: [
+      "export type { RepeaterRootProps, RepeaterRootState, RepeaterRootActions, RepeaterRootLabels, RepeaterRootChangeEventReason, RepeaterRootChangeEventCustomProperties, RepeaterRootChangeEventDetails } from '../types'",
+      "export type { RepeaterListProps, RepeaterListState, RepeaterItemProps, RepeaterItemState, RepeaterAddProps, RepeaterAddState, RepeaterUndoProps, RepeaterUndoState } from '../types'",
+      "export type { RepeaterRemoveProps, RepeaterRemoveState, RepeaterHandleProps, RepeaterHandleState, RepeaterMoveButtonProps, RepeaterMoveButtonState } from '../types'",
     ],
   },
   'bottom-navigation-item': {
@@ -8371,6 +8397,63 @@ const ANGULAR_NAMES: Record<
       inputs: ARIA_NAME_INPUTS,
     },
     instructions: { skip: true },
+    status: { skip: true },
+  },
+  repeater: {
+    root: {
+      generics: 'Item = any',
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterRoot' },
+      outputs: { valueChange: "import('../index').RepeaterValueChangeEvent<Item>" },
+      afterContent: { from: '../repeaterParts', name: 'appendRepeaterChildren' },
+      members: { isDisabled: 'disabled' },
+      types: { value: 'readonly Item[]', defaultValue: 'readonly Item[]' },
+      injected: { actions: { from: '../repeaterParts', name: 'injectRepeaterActions' } },
+      inputs: {
+        createItem: {
+          type: '(() => Item) | undefined',
+          initial: 'undefined',
+          doc: 'Returns the item of a new row, with a key no other item has.',
+        },
+        getItemKey: {
+          type: '((item: Item) => string | number) | undefined',
+          initial: 'undefined',
+          doc: 'Returns the key of an item, which must not change while its row is edited.',
+        },
+        itemToStringLabel: {
+          type: '((item: Item, index: number) => string) | undefined',
+          initial: 'undefined',
+          doc: 'Converts an item to the text its row is called.',
+        },
+        canMove: {
+          type: "import('@hamur/ui-core').RepeaterCanMove<Item> | undefined",
+          initial: 'undefined',
+          doc: 'Whether a row may be moved to a place.',
+        },
+      },
+    },
+    list: {
+      injected: { rows: { from: '../repeaterParts', name: 'injectRepeaterRows' } },
+    },
+    item: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItem' },
+      providers: [{ from: '../repeaterParts', name: 'provideRepeaterItem' }],
+      types: { value: 'any' },
+    },
+    remove: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    handle: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    moveButton: {
+      hooks: { from: '../repeaterParts', name: 'injectRepeaterItemPart' },
+      inputs: ARIA_NAME_INPUTS,
+    },
+    instructions: { skip: true },
+    atMin: { skip: true },
+    atMax: { skip: true },
     status: { skip: true },
   },
   'grid-list': {

@@ -71,6 +71,9 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`repeater` has its fixture in `src/repeater/fixtures.tsx` (a list of three rows, each with a Handle, a
+Fieldset with a required Field, both MoveButtons and Remove, then Add and Undo; variants with radios, a
+nested Repeater, a controlled value and a Form) and its cases in `src/repeater/Repeater.test.tsx`.
 `sticky` has its fixture in `src/sticky/fixtures.tsx` (a banner and a header above rows and a bar below,
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in

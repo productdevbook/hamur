@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; `repeater`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -1063,6 +1063,50 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
 }
+```
+
+## Repeater
+
+`import '@hamur/ui-web/repeater'` defines `<hamur-repeater>` and its `-list`, `-item`, `-add`,
+`-remove`, `-handle`, `-move-button` and `-undo`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+A `<template>` in the List is rendered once per row. A `data-field="price"` element in it is named
+after the row, each row element has the item as its `value`, and the bubbling `rowrender` event
+(`{ row, element }`) is where the app writes the item into the row. Without a template the rows are
+the ones you write.
+
+```html
+<hamur-repeater name="lines">
+  <hamur-repeater-list>
+    <template>
+      <hamur-repeater-item>
+        <input data-field="title" />
+        <hamur-repeater-remove><button>Remove</button></hamur-repeater-remove>
+      </hamur-repeater-item>
+    </template>
+  </hamur-repeater-list>
+  <hamur-repeater-add><button>Add line</button></hamur-repeater-add>
+  <hamur-repeater-undo><button>Undo remove</button></hamur-repeater-undo>
+</hamur-repeater>
 ```
 
 ## Loading Overlay

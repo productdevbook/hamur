@@ -99,6 +99,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1564,6 +1565,22 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'Repeater',
+    render: () =>
+      h(Repeater.Root, { name: 'lines', defaultValue: ['a', 'b'] }, () => [
+        h(Repeater.List, null, (line: string) =>
+          h(Repeater.Item, { value: line }, () => [
+            h(Repeater.Handle),
+            h('span', null, line),
+            h(Repeater.MoveButton, { to: 'next' }, () => 'Down'),
+            h(Repeater.Remove),
+          ]),
+        ),
+        h(Repeater.Add, null, () => 'Add line'),
+        h(Repeater.Undo, null, () => 'Undo remove'),
       ]),
   },
   {

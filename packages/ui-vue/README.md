@@ -130,6 +130,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
 | `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { LoadingOverlay } from '@hamur/ui-vue/loading-overlay'`                     | not upstream: Root, Content and Overlay                                                                                                                                                                                                                                                                                                                            |
+| `import { Repeater } from '@hamur/ui-vue/repeater'`                                  | not upstream: Root, List, Item, Add, Remove, Handle, MoveButton and Undo                                                                                                                                                                                                                                                                                           |
 | `import { Presence } from '@hamur/ui-vue/presence'`                                  | not upstream: `Presence`                                                                                                                                                                                                                                                                                                                                           |
 | `import { LiveAnnouncer } from '@hamur/ui-vue/live-announcer'`                       | not upstream: `LiveAnnouncer`; also `announce`                                                                                                                                                                                                                                                                                                                     |
 | `import { registerHotkey } from '@hamur/ui-vue/hotkeys'`                             | not upstream: no part; `registerHotkey`, `matchesHotkey`, `isValidHotkey`, `getHotkeyKeys`                                                                                                                                                                                                                                                                         |
@@ -680,6 +681,31 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Repeater
+
+`import { Repeater } from '@hamur/ui-vue/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `#item="item, row"` slot renders a row,
+and the value is `v-model:value`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
 }
 ```
 

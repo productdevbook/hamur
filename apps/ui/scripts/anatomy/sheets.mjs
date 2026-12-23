@@ -9449,6 +9449,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9507,9 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target
@@ -9597,5 +9603,78 @@ export function loadingOverlayCover() {
     bar(84, 60, 90, 4),
     rect(70, 16, 140, 68, 6, 'part tintp'),
     circle(140, 50, 10, 'part fw'),
+  ])
+}
+
+// ════ Repeater ═══════════════════════════════════════════════════════════════════════════════
+// Root round the List of two rows, each an Item with its Handle, two fields, the MoveButtons and
+// Remove; Add and Undo under the list
+export function repeaterDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w,
+    top = 56,
+    h = 58,
+    rh = 66,
+    ly = (i) => top + rh * i,
+    bottom = top + rh * 2 - 8,
+    by = bottom + 16
+  const row = (k) => [
+    rect(x0, ly(k), w, h, 6, 'part'),
+    rect(x0 + 8, ly(k) + 20, 16, 18, 4, 'thin'),
+    ...[0, 1].flatMap((i) => [
+      bar(x0 + 34 + i * 84, ly(k) + 14, 30, 4),
+      rect(x0 + 34 + i * 84, ly(k) + 24, 76, 20, 4, 'thin'),
+    ]),
+    rect(x1 - 62, ly(k) + 8, 22, 16, 3, 'thin'),
+    rect(x1 - 36, ly(k) + 8, 22, 16, 3, 'thin'),
+    rect(x1 - 62, ly(k) + 32, 48, 18, 4, 'part fw'),
+  ]
+  return frame({
+    name: 'Repeater',
+    total: 7,
+    scale: 1,
+    parts: [
+      ['Root', 'div · status region'],
+      ['List', 'ul · role list'],
+      ['Item', 'li · role listitem'],
+      ['Handle', 'button · aria-pressed'],
+      ['MoveButton', 'to previous or next'],
+      ['Remove', 'button'],
+      ['Add, Undo', 'button'],
+    ],
+    body: [
+      rect(x0 - 10, top - 18, w + 20, by + 26 - top + 24, 8, 'thin dashed'),
+      rect(x0 - 4, top - 6, w + 8, bottom - top + 12, 6, 'thin dashed'),
+      ...row(0),
+      ...row(1),
+      rect(x0, by, 64, 22, 4, 'part fw'),
+      rect(x0 + 72, by, 64, 22, 4, 'thin'),
+      text(x0, top - 24, 'name="lines" · lines.0.price', 'dim start', 6.5),
+      text(x1 + 10, by + 40, '[data-removed] · [data-at-max]', 'dim end', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, top - 14, 40],
+      [2, x1 + 4, top - 3, 72],
+      [3, x1, ly(1) + 6, 104],
+      [4, x0 + 16, ly(0) + 29, 136],
+      [5, x1 - 25, ly(0) + 16, 168],
+      [6, x1 - 38, ly(1) + 41, 196],
+      [7, x0 + 104, by + 11, 224],
+    ],
+  })
+}
+export function repeaterCover() {
+  const x0 = 70,
+    w = 140,
+    h = 24
+  return cover('Repeater', [
+    ...[0, 1].flatMap((k) => [
+      rect(x0, 8 + k * 30, w, h, 5, 'part'),
+      bar(x0 + 10, 20 + k * 30, 40, 4),
+      bar(x0 + 60, 20 + k * 30, 40, 4),
+      rect(x0 + w - 24, 13 + k * 30, 16, 14, 3, 'thin'),
+    ]),
+    rect(x0, 70, 46, 18, 4, 'part fw'),
   ])
 }

@@ -74,6 +74,7 @@ import { signaturePadTree } from '../../../../packages/ui-dom/src/signature-pad'
 import { skipNavLinkTree } from '../../../../packages/ui-dom/src/skip-nav-link'
 import { sliderTree } from '../../../../packages/ui-dom/src/slider'
 import { sortableListTree } from '../../../../packages/ui-dom/src/sortable-list'
+import { repeaterTree } from '../../../../packages/ui-dom/src/repeater'
 import { splitterTree } from '../../../../packages/ui-dom/src/splitter'
 import { spotlightTree } from '../../../../packages/ui-dom/src/spotlight'
 import { stepperTree } from '../../../../packages/ui-dom/src/stepper'
@@ -203,6 +204,7 @@ export const trees: Record<string, PartTree> = {
   'skip-nav-link': skipNavLinkTree,
   slider: sliderTree,
   'sortable-list': sortableListTree,
+  repeater: repeaterTree,
   splitter: splitterTree,
   spotlight: spotlightTree,
   stepper: stepperTree,

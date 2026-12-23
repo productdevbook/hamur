@@ -1515,6 +1515,23 @@
       "issues": []
     },
     {
+      "id": "repeater",
+      "component": "Repeater",
+      "parts": 8,
+      "props": 50,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "scheduler",
       "component": "Scheduler",
       "parts": 22,

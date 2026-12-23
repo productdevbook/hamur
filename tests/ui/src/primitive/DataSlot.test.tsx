@@ -253,6 +253,7 @@ const SHARED: Record<string, Record<string, string>> = {
 const UNSHOWN: Record<string, string[]> = {
   popover: ['Viewport'],
   avatar: ['Fallback', 'Image'],
+  repeater: ['Undo'],
   progress: ['Label'],
   meter: ['Label'],
   checkbox: ['Indicator'],
@@ -466,6 +467,9 @@ it.for(COMPONENTS.map((id) => ({ id })))(
  * leave out, and each one is in a scene's `parts` or here.
  */
 const UNREACHED: Record<string, Record<string, string>> = {
+  repeater: {
+    Undo: 'rendered only after a row is removed',
+  },
   'phone-input': {
     Group: 'the list is flat: the countries are not grouped',
     GroupLabel: 'the list is flat: the countries are not grouped',

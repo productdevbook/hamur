@@ -106,6 +106,7 @@ import { ColorSwatchPicker } from '@base-ui/react/color-swatch-picker'
 import { SignaturePad } from '@base-ui/react/signature-pad'
 import { Virtualizer } from '@base-ui/react/virtualizer'
 import { SortableList } from '@base-ui/react/sortable-list'
+import { Repeater } from '@base-ui/react/repeater'
 import { TransferList } from '@base-ui/react/transfer-list'
 import { DataTable } from '@base-ui/react/data-table'
 import { Treegrid } from '@base-ui/react/treegrid'
@@ -427,6 +428,7 @@ const components: Record<string, unknown> = {
   SignaturePad,
   Virtualizer,
   SortableList,
+  Repeater,
   TransferList,
   DataTable,
   Treegrid,

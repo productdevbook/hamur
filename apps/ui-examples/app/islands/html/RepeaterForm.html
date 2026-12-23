@@ -1,0 +1,76 @@
+<hamur-form id="phones-form">
+  <form class="stack repeater">
+    <hamur-repeater class="repeater" id="phones" name="phones" min="1">
+      <hamur-repeater-list class="repeater-list" aria-label="Phone numbers">
+        <template>
+          <hamur-repeater-item class="repeater-item">
+            <fieldset class="repeater-fields">
+              <legend class="repeater-legend" data-label="Phone"></legend>
+              <hamur-field data-field="number" class="field">
+                <hamur-field-label><label>Number</label></hamur-field-label>
+                <hamur-input><input class="input" type="tel" required /></hamur-input>
+                <hamur-field-error class="error"></hamur-field-error>
+              </hamur-field>
+              <hamur-field data-field="kind" class="field">
+                <hamur-field-label><label>Kind</label></hamur-field-label>
+                <hamur-input><input class="input" value="mobile" /></hamur-input>
+              </hamur-field>
+            </fieldset>
+            <hamur-repeater-remove><button type="button" class="button repeater-remove">Remove</button></hamur-repeater-remove>
+          </hamur-repeater-item>
+        </template>
+      </hamur-repeater-list>
+      <div class="row">
+        <hamur-repeater-add><button type="button" class="button">Add phone</button></hamur-repeater-add>
+        <hamur-repeater-undo><button type="button" class="button">Undo remove</button></hamur-repeater-undo>
+      </div>
+    </hamur-repeater>
+    <div class="row">
+      <button class="button" type="submit">Save</button>
+      <button class="button" type="reset">Reset</button>
+    </div>
+    <pre class="repeater-output" hidden></pre>
+  </form>
+</hamur-form>
+
+<style>
+  hamur-repeater,
+  hamur-repeater-list,
+  hamur-repeater-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/repeater'
+
+  const form = document.querySelector('#phones-form')
+  const root = document.querySelector('#phones')
+  const output = form.querySelector('.repeater-output')
+  const number = (event) => {
+    const { row, element } = event.detail
+    const legend = element.querySelector('legend')
+    legend.textContent = `${legend.dataset.label} ${row.index + 1}`
+  }
+  let added = 0
+  root.addEventListener('rowrender', number)
+  root.createItem = () => ({ id: `phone-${(added += 1)}` })
+  root.value = [{ id: 'first' }]
+
+  form.onFormSubmit = (values, details) => {
+    const short = Object.entries(values)
+      .filter(([, value]) => String(value).length < 7)
+      .map(([name]) => [name, 'Enter at least 7 digits.'])
+    form.errors = Object.fromEntries(short)
+    const entries = [...new FormData(details.event.target)]
+    output.hidden = short.length > 0
+    output.textContent = entries.map(([key, value]) => `${key}=${value}`).join('&')
+  }
+  form.addEventListener('reset', () => {
+    form.errors = {}
+    output.hidden = true
+  })
+</script>

@@ -90,6 +90,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
@@ -2376,6 +2377,25 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  repeater: root(
+    [Repeater],
+    `
+    <div hamurRepeaterRoot name="lines" [defaultValue]="fruits">
+      <ul hamurRepeaterList #list="hamurRepeaterList">
+        @for (row of list.rows(); track row.key) {
+          <li hamurRepeaterItem [value]="row.item">
+            <button hamurRepeaterHandle></button>
+            <span>{{ row.item }}</span>
+            <button hamurRepeaterMoveButton to="next">Down</button>
+            <button hamurRepeaterRemove></button>
+          </li>
+        }
+      </ul>
+      <button hamurRepeaterAdd>Add line</button>
+      <button hamurRepeaterUndo>Undo remove</button>
+    </div>
     <p>after</p>`,
   ),
   'loading-overlay': root(

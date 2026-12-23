@@ -752,6 +752,16 @@ export const components: Record<string, string[]> = {
   ],
   rating: ['RatingClear', 'RatingItem', 'RatingRoot', 'RatingValue'],
   'rating-display': ['RatingDisplayItem', 'RatingDisplayRoot'],
+  repeater: [
+    'RepeaterAdd',
+    'RepeaterHandle',
+    'RepeaterItem',
+    'RepeaterList',
+    'RepeaterMoveButton',
+    'RepeaterRemove',
+    'RepeaterRoot',
+    'RepeaterUndo',
+  ],
   scheduler: [
     'SchedulerAgenda',
     'SchedulerAgendaDay',

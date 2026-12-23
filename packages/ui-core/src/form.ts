@@ -113,6 +113,22 @@ export function omitFormError<Errors extends Record<string, unknown>>(
   return next
 }
 
+/** The errors under the names `rename` gives them, less those it gives `null`. */
+export function renameErrors<Errors extends Record<string, unknown>>(
+  errors: Errors | undefined,
+  rename: (name: string) => string | null,
+) {
+  if (!errors) return errors
+  let changed = false
+  const next: Record<string, unknown> = {}
+  for (const name of Object.keys(errors)) {
+    const to = rename(name)
+    changed ||= to !== name
+    if (to !== null) next[to] = errors[name]
+  }
+  return changed ? (next as Errors) : errors
+}
+
 export interface FormSubmitEventDetails {
   reason: typeof REASONS.none
   event: Event
@@ -222,6 +238,8 @@ export interface FormApi {
   commit(): void
   /** The root's `bind`: the element is `elementRef`'s. */
   attachForm(element: Element): () => void
+  /** Moves the errors to the names their fields have now; `null` drops one. */
+  renameErrors(rename: (name: string) => string | null): void
 }
 
 const formOptions = /* @__PURE__ */ defineOptions({
@@ -266,6 +284,16 @@ type FormCtx = Context<typeof formOptions, FormStateInit>
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === 'function'
+
+const attachedForms = new WeakMap<object, FormApi>()
+
+/** Moves the errors of the Form rendered as `form`; nothing for a `<form>` that is not one. */
+export function renameFormErrors(
+  form: HTMLFormElement | null | undefined,
+  rename: (name: string) => string | null,
+) {
+  if (form) attachedForms.get(form)?.renameErrors(rename)
+}
 
 function createFormApi(context: FormCtx): FormApi {
   const formRef: Ref<FormRegistry> = { current: { fields: new Map() } }
@@ -321,7 +349,7 @@ function createFormApi(context: FormCtx): FormApi {
       },
     })
   }
-  return {
+  const api: FormApi = {
     context(state, options) {
       const errors = errorsOf(state as FormStateInit, options as typeof context.options)
       const { validationMode } = options as typeof context.options
@@ -359,11 +387,24 @@ function createFormApi(context: FormCtx): FormApi {
     },
     attachForm(element) {
       elementRef.current = element as HTMLFormElement
+      attachedForms.set(element, api)
       return () => {
         if (elementRef.current === element) elementRef.current = null
+        attachedForms.delete(element)
       }
     },
+    renameErrors(rename) {
+      const { state, options } = context
+      const errors = errorsOf(state, options)
+      const next = renameErrors(errors, rename)
+      if (next === errors) return
+      // A rename is not a new answer to a submit: `commit` must not focus an invalid field for it.
+      if (committed === errors) committed = next
+      context.set('errors', next)
+      context.set('errorsFrom', options.errors)
+    },
   }
+  return api
 }
 
 const formApis = new WeakMap<object, FormApi>()

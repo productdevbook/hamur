@@ -1536,6 +1536,39 @@ options; `getSortableListInstructions` gives the instructions' text. `eventAt` m
 `event-at.ts` (`tag-list` re-exports it). `test/primitive/sortable-list.test.ts` mounts the parts
 through `bindPart`.
 
+A component that composes the controller passes `checks: false` to give the development warnings itself
+and writes its own messages with `announce(text)`.
+
+## Repeater
+
+`repeater` exports `repeaterPrimitive` (Root, List, Item, Add, Remove, Handle, MoveButton, Undo, the
+instructions, the texts of the two limits and the status region), `repeaterTags`, `repeaterDocs`,
+`repeaterTree`, `selectRepeaterRows(state, options)`, `isRepeaterItemRemoved`,
+`getRepeaterInstructions` and `RepeaterController`, which moves rows with a `SortableListController`.
+
+A renderer renders one Item for each row of `selectRepeaterRows`, keyed by `row.key`, passes the Item's
+item to Handle, MoveButton and Remove as `item` with `inItem`, renders the instructions, the limit
+texts and the status last in the Root, and calls `api.afterRender()` after every commit of the rows.
+`parentDisabled` is the disabled state of a Fieldset around it. Inside a removed Item it provides a
+disabled Fieldset, so the fields there leave the Form.
+
+A press of Add focuses the first control of the new row and a press of Remove that of the next row;
+the component's own buttons are passed over, and a row without a field takes the focus itself. The
+status says a removal `REPEATER_STATUS_DELAY` after it, once the focus has been read. A removed row
+stays in the page, `hidden`, `inert`, without names and with its controls disabled, until an undo, the
+next change of the rows, a submit or a reset; a controlled value may answer a removal or an undo
+later. When rows change their names, the Form's errors follow them, and a checked radio that the
+browser unchecks while two rows share a name is checked again.
+
+`focus-after-removal` exports `focusAfterRemoval({ entries, index, add, container, skip })`, for any
+component that removes entries: the first control of the entry at `index` or after it, else of the
+one before, else `add`, else `container`; it returns what has focus. `skip` refuses a control, such as
+the button that removes. `hold-controls` exports `holdControls(element)`, which disables the form
+controls inside an element, those added later too, and returns the release.
+
+`test/primitive/repeater.test.ts`, `test/focus-after-removal.test.ts` and `test/hold-controls.test.ts`
+run in jsdom; `test/repeater-browser.test.ts` needs a browser (`VITEST_ENV=chromium`).
+
 ## JSON Tree View
 
 `json-tree-view` exports `JsonTreeViewController` (constructed with `getParams()`: `value`,

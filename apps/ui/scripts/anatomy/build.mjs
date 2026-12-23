@@ -100,6 +100,7 @@ const anatomy = {
   'range-calendar': [K.rangeCalendarCover, K.rangeCalendarDrawing],
   rating: [K.ratingCover, K.ratingDrawing],
   'rating-display': [K.ratingDisplayCover, K.ratingDisplayDrawing],
+  repeater: [K.repeaterCover, K.repeaterDrawing],
   scheduler: [K.schedulerCover, K.schedulerDrawing],
   'scroll-area': [K.scrollAreaCover, K.scrollAreaDrawing],
   'search-field': [K.searchFieldCover, K.searchFieldDrawing],

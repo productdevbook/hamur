@@ -530,6 +530,24 @@ index, over `getListMoveToIndex`, or `null`); the `canMove` walks (`getSortableL
 `SORTABLE_LIST_INTERACTIVE_SELECTOR`; the parts' ARIA builders, the state attribute mappings and the
 warning texts. The defaults are in `spec/sortable-list.ts`.
 
+## Repeater
+
+`repeater.ts` holds Repeater, the rows of a form that the user adds, removes and moves. The value has
+one item for each row and gives it its key (`getRepeaterKey`: `getItemKey`, else the item when it is a
+string or a number, else its `id`); what is typed stays in the row's fields. `getRepeaterRows` is what
+the List renders: `{ key, item, index, removed, name(field) }`, the same objects while they are the
+same, with the removed row in the place it had and no names. `getRepeaterName` joins the names
+(`lines.0.price`) and composes for a Repeater inside a row. `addRepeaterItem`, `removeRepeaterItem`,
+`isRepeaterAtMin` and `isRepeaterAtMax` are the changes and their limits, `RepeaterRemoval` the row that
+can be brought back (`isRepeaterRemovalActive`), and `getRepeaterRename` the names of the fields after a
+change of the rows, `null` for those of a row that left. The texts are `DEFAULT_REPEATER_LABELS`, which
+extend Sortable List's, `getRepeaterRemoveLabel`, `getRepeaterLimitText` and
+`getRepeaterAnnouncement`. `test/repeater.test.ts` covers them.
+
+`renameErrors(errors, rename)` (`form.ts`) moves a Form's errors to other names, and
+`renameFormErrors(form, rename)` does it for the Form rendered as an element, without the focus that
+new errors move. `test/primitive/form-errors.test.ts` covers it.
+
 ## JSON Tree View
 
 `json-tree-view.ts` holds JSON Tree View, a component upstream does not have

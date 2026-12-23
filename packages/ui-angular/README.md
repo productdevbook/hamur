@@ -3235,6 +3235,47 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 ```
 
+## Repeater
+
+`Repeater` from `@hamur/ui-angular/repeater` is the array of `RepeaterRoot`, `RepeaterList`,
+`RepeaterItem`, `RepeaterAdd`, `RepeaterRemove`, `RepeaterHandle`, `RepeaterMoveButton` and
+`RepeaterUndo`. A directive cannot render its children from a function: render an Item for each entry
+of the List's `rows()` signal, tracked by `row.key`.
+
+An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
+fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays
+with it when rows move. `getItemKey` keys a row (by default a string or number item, else its
+`id`), `createItem` makes the item Add appends, `min` and `max` bound the count, and `actionsRef`
+has `add`, `remove`, `move` and `undo`. A removed row stays in the page, hidden, while Undo can
+bring it back: until another change of the rows, a submit or a reset. The status region announces
+each change and `labels` replaces its texts.
+
+The component writes no style of its own. A removed row has `hidden`, which a `display` of yours would override, and the moving row is the app's to draw:
+
+```css
+[data-slot='repeater-item'][hidden] {
+  display: none;
+}
+[data-slot='repeater-item'] {
+  translate: var(--sortable-item-translate-x, 0) var(--sortable-item-translate-y, 0);
+}
+```
+
+```html
+<div hamurRepeaterRoot name="lines" [defaultValue]="lines" [createItem]="newLine">
+  <ul hamurRepeaterList #list="hamurRepeaterList">
+    @for (row of list.rows(); track row.key) {
+    <li hamurRepeaterItem [value]="row.item">
+      <input [name]="row.name('title') ?? ''" [value]="row.item.title" />
+      <button hamurRepeaterRemove>Remove</button>
+    </li>
+    }
+  </ul>
+  <button hamurRepeaterAdd>Add line</button>
+  <button hamurRepeaterUndo>Undo remove</button>
+</div>
+```
+
 ## Loading Overlay
 
 `LoadingOverlay` from `@hamur/ui-angular/loading-overlay` is the array of `LoadingOverlayRoot`

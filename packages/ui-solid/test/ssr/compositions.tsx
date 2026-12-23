@@ -91,6 +91,7 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Repeater } from '../../src/repeater'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1944,6 +1945,25 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  Repeater: {
+    covers: ['repeater'],
+    render: () => (
+      <Repeater.Root name="lines" defaultValue={['a', 'b']}>
+        <Repeater.List>
+          {(line: string, row: { key: string | number }) => (
+            <Repeater.Item value={line}>
+              <Repeater.Handle />
+              <span>{row.key}</span>
+              <Repeater.MoveButton to="next">Down</Repeater.MoveButton>
+              <Repeater.Remove />
+            </Repeater.Item>
+          )}
+        </Repeater.List>
+        <Repeater.Add>Add line</Repeater.Add>
+        <Repeater.Undo>Undo remove</Repeater.Undo>
+      </Repeater.Root>
     ),
   },
   LoadingOverlay: {
