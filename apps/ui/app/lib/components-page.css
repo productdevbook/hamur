@@ -1,0 +1,224 @@
+/* `/components` (prefix `ip-`): the finder on the wall and the list. */
+.ip-finder {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 18px 28px;
+  padding: 18px;
+}
+.ip-finder > * {
+  min-width: 0;
+}
+.ip-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+}
+.ip-field:focus-within {
+  box-shadow: 0 0 0 3px var(--wall);
+}
+.ip-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  outline: 0;
+}
+.ip-field input::placeholder {
+  color: #5a606c;
+}
+.ip-letters {
+  grid-row: span 2;
+}
+.ip-letters > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.ip-letters > div > div {
+  display: flex;
+  gap: 3px;
+}
+.ip-letters .u-cap {
+  --u: 50px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: calc(var(--u) * 0.17) 0 0 calc(var(--u) * 0.22);
+}
+.ip-letters .u-cap i {
+  position: absolute;
+  right: 19%;
+  bottom: 24%;
+  font: 500 calc(var(--u) * 0.24) / 1 var(--font-sans);
+}
+.ip-letters label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--case-muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+.ip-letters input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--wall);
+}
+.ip-chips {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ip-chips button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--case-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+.ip-chips span {
+  margin-left: 4px;
+  color: var(--case-muted);
+}
+.ip-chips [aria-pressed='true'],
+.ip-chips [aria-pressed='true'] span {
+  background: var(--wall);
+  color: var(--ink);
+}
+.ip-listing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 430px);
+  gap: 44px;
+  padding: 26px var(--pad) 90px;
+}
+.ip-listing > div {
+  min-width: 0;
+}
+.ip-found {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+}
+.ip-found b {
+  color: var(--fg);
+}
+.ip-listing h2 {
+  margin: 44px 0 12px;
+  font-size: 28px;
+}
+.ip-found + section h2 {
+  margin-top: 26px;
+}
+.ip-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 32px;
+}
+.ip-part {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 13px 0 14px;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+.ip-part > :first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ip-part b {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.ip-part small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ip-part > :last-child {
+  display: block;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.45;
+}
+.ip-part:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ip-more {
+  margin-top: 44px;
+  border-top: 1px solid var(--line);
+}
+.ip-more a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+@media (min-width: 1121px) {
+  .ip-part[data-current] {
+    border-color: transparent;
+    background: var(--wall);
+    box-shadow:
+      -10px 0 0 var(--wall),
+      10px 0 0 var(--wall);
+    color: var(--ink);
+  }
+  .ip-part[data-current] :is(small, span) {
+    color: inherit;
+  }
+  .ip-part[data-current] .u-tag {
+    background: #fff;
+  }
+}
+@media (max-width: 1120px) {
+  .ip-finder,
+  .ip-listing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ip-letters {
+    grid-row: auto;
+    justify-self: start;
+  }
+  .ip-listing > div + div {
+    display: none;
+  }
+  .ip-inline {
+    grid-column: 1 / -1;
+    padding-bottom: 24px;
+  }
+}
+@media (max-width: 720px) {
+  .ip-letters {
+    width: 100%;
+  }
+  .ip-letters > div > div {
+    justify-content: center;
+    gap: 2px;
+  }
+  .ip-letters .u-cap {
+    --u: calc((100vw - 94px) / 10);
+    align-items: center;
+    justify-content: center;
+    padding: 0 0 calc(var(--u) * 0.11);
+    font-size: 17px;
+  }
+  .ip-letters i {
+    display: none;
+  }
+  .ip-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
