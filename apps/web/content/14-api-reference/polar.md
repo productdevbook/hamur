@@ -25,7 +25,7 @@ export default defineConfig(() => ({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its six tables to the `default` connection of `@hamur/db` under the namespace `polar`, adds the task [`polar:sync`](#polarsync), and refuses `@hamur/polar/server` in client code.
+The module, as `defineModule({ meta: { name: "polar" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `polar.server must be "production", "sandbox" or "fake" (got "test")`), adds its seven tables to the `default` connection of `@hamur/db` under the namespace `polar`, adds the task [`polar:sync`](#polarsync), and refuses `@hamur/polar/server` in client code.
 
 It needs `db()` in `use`: `@hamur/polar needs db() in use: what a customer may open is kept in your database`. It also needs `auth()` or `polar.customer`: `@hamur/polar does not know who is buying: add auth() to use, or name a file in polar.customer`. `accessToken` and `webhookSecret` must be `env("NAME")`: `polar.accessToken must be env("NAME"); a secret in the config file ends up in the repository`.
 
@@ -56,10 +56,11 @@ A task of the module that runs every 5 minutes, beside the app's own tasks of th
 - reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
 - warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
 - sends the [usage](#trackusage) that is not sent yet, and deletes at Polar the [customers you deleted](#deletecustomer) that it still has;
+- looks once an hour at the checkouts that a deleted customer had open, until each is paid, expired or gone, and cancels what they began;
 - tells the [events](#events) that were not told;
-- once a day, reads the products of the options, and deletes the rows of events told 100 days ago, of customers deleted 100 days ago and of the checkouts of guests that expired then.
+- once a day, reads the products of the options, and deletes the rows of events told 100 days ago, of customers deleted 100 days ago and of the checkouts of guests that expired then, and the counts of [guests](#a-guest) that are over.
 
-An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`, `events:write` for usage and `customers:write` for a deletion. Two processes that run it at once share the work.
+An answer that does not say what a customer has changes nothing: after a 401, a 403, a 5xx or a timeout everyone keeps the access they have. A customer or an order that Polar does not answer for, or whose answer cannot be read, is asked about again an hour later, after those who are due by then, and the run goes on with the others. After three customers in a row without an answer the run reads no more of them, and after three orders no more orders; after a 429 it asks Polar nothing more. It then does what needs no answer, and a later run goes on where it stopped, so every customer has a turn. The access token needs the scopes `customers:read`, `orders:read`, `refunds:read` and `products:read`, `events:write` for usage, and `customers:write`, `checkouts:read`, `subscriptions:read` and `subscriptions:write` for a deletion. Two processes that run it at once share the work.
 
 On a preset without [scheduled tasks](/tasks) nothing runs it: call it from a scheduler of your own, `runTask("polar:sync")`. Without it an event whose listener failed is not told again, and `polar.access.revoked` waits for the next state of the customer.
 
@@ -348,7 +349,7 @@ export const buyBook = defineHandler({
 
 The app has no customer for a guest: `hasAccess` is `false`, and `polar.order.paid` comes with `customer: null`. Polar sends the receipt and the login to its portal to the address. When they sign up later, [`claimPurchases`](#claimpurchases) gives them what they bought. A guest who enters the address of a customer you already have buys for that customer.
 
-Each call makes a checkout of its own, so one address opens at most 10 in a minute; the next one is a 429 with `Retry-After`. They are counted as [`rateLimit`](/api-reference/server#ratelimit-ratelimitoptions-ratelimitkey) counts, in the storage mount `ratelimit`: where each request may run in another process, mount one they share. Give `to` a page that is open to everyone.
+Each call makes a checkout of its own, so one address opens at most 10 in each minute of the clock, an IPv6 one counted with its /64; the next one is a 429 with `Retry-After`. The count is a row of `polar_guests` in the app's database, one for all handlers and all instances and apart from every [`rateLimit`](/api-reference/server#ratelimit-ratelimitoptions-ratelimitkey) of the app. The row has a hash of the address made with the access token, never the address, and `polar:sync` deletes it within about a day. Visitors whose address the server does not know are counted as one. Give `to` a page that is open to everyone.
 
 ### `CheckoutFailure`
 
@@ -459,11 +460,11 @@ export const transcribe = defineHandler({
 })
 ```
 
-The rows go to Polar after the answer, up to 100 in one request and at most one request a second from one process, and [`polar:sync`](#polarsync) sends what is left. A row is deleted once Polar has it. A call without a customer throws a 401, so usage is never dropped in silence. The access token needs the scope `events:write`.
+The rows go to Polar after the answer, up to 100 in one request and at most one request a second from one process, and [`polar:sync`](#polarsync) sends what is left. A row is deleted once Polar has it. A call without a customer, or for one you [deleted](#deletecustomer), throws a 401, so usage is never dropped in silence. The access token needs the scope `events:write`.
 
 In Polar the meter filters on the event name, which is the name in `polar.meters`, and counts the events or sums their property `amount`.
 
-Polar refuses a value it does not take, such as a name that is too long. The row then stays in `polar_usage` with its `error`, the others are sent, and the log says once: `Polar refused usage "job-7" of "minutes": name: String should have at most 128 characters; it is kept in polar_usage and not sent again`.
+Polar refuses a value it does not take, such as a name that is too long. The row then stays in `polar_usage` with its `error`, the others are sent, and the log says once: `Polar refused usage 5b0c7d1e… of "minutes": name: String should have at most 128 characters; it is kept in polar_usage and not sent again`. That is the `id` of the row; the one you gave is in its `call_id` and never in the log.
 
 It is not a limit: [`getBilling`](#getbilling) shows `used` as of the last state from Polar, some time behind, and Polar bills what goes past the included units. An app that must stop at a number counts in a table of its own.
 
@@ -526,7 +527,7 @@ type ClaimResult = "claimed" | "none" | "taken"
 function deleteCustomer(id: string | number): Promise<void>
 ```
 
-Call it when you delete an account, with the ID the customer has in the app. What they had is closed before it resolves. After the answer Polar deletes the customer and their personal data and cancels their subscriptions, so nobody pays for an account that is gone; `polar:sync` asks again until Polar has done it.
+Call it when you delete an account, with the ID the customer has in the app. What they had is closed before it resolves. After the answer Polar deletes the customer and their personal data and cancels their subscriptions, so nobody pays for an account that is gone; `polar:sync` asks again until Polar has done it. Usage that is not sent yet is sent first, since Polar counts it for nobody afterwards; it holds the deletion for two hours at most.
 
 ```ts
 export const deleteAccount = defineHandler({
@@ -540,9 +541,9 @@ export const deleteAccount = defineHandler({
 })
 ```
 
-It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again, which cancels a subscription, `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
+It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again and a subscription or a trial is cancelled. [`polar:sync`](#polarsync) looks at each such checkout until it is paid or has expired, so a trial ends before its first charge though its webhooks are lost. For a payment `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
 
-A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scope `customers:write`.
+A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scopes `customers:write`, `checkouts:read`, `subscriptions:read` and `subscriptions:write`.
 
 ### `polarRequest`
 
