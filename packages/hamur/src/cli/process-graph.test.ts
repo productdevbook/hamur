@@ -96,7 +96,7 @@ const ALLOWED: Record<string, string[]> = {
   "kit/index.ts": [
     ...CONFIG,
     "src/adapter/{load,types}.ts",
-    "src/app/{action,form,island,island-keys,island-link}.ts",
+    "src/app/{action,form,island,island-keys,island-link,parts}.ts",
     "src/build/{analyze,app-key,asset-name,door,env,functions,gzip-sizes,image-size,import-hooks,imports,layers,report,session-driver,source-scan,treemap}.ts",
     "src/dev/{bindings,protocol}.ts",
     "src/hooks/index.ts",
