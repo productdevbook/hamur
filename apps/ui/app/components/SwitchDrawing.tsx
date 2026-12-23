@@ -102,9 +102,9 @@ export function SwitchDrawing({
         {workLine}
       </text>
       <g className="sw-stem">
-        <rect x="238" y="206" width="44" height="74" rx="6" fill="#ff9fb8" />
+        <rect x="238" y="206" width="44" height="74" rx="6" />
         <rect x="268" y="206" width="14" height="74" rx="6" fill={SHADE} />
-        <rect x="206" y="262" width="108" height="120" rx="12" fill="#ff9fb8" />
+        <rect x="206" y="262" width="108" height="120" rx="12" />
         <path d="M292 262h10a12 12 0 0 1 12 12v96a12 12 0 0 1-12 12h-10z" fill={SHADE} />
       </g>
       <path d="M150 312a14 14 0 0 1 14-12h192a14 14 0 0 1 14 12l26 140H124z" fill="#dfe4ec" />
@@ -112,7 +112,7 @@ export function SwitchDrawing({
       <path d="M200 332h120v120H200z" fill="#aeb6c4" />
       <path d="M304 332h16v120h-16z" fill={SHADE} />
       <g className="sw-stem">
-        <rect x="222" y="300" width="76" height="62" rx="8" fill="#e8839f" />
+        <rect x="222" y="300" width="76" height="62" rx="8" className="sw-low-stem" />
       </g>
       <g className="sw-spring">
         {[0, 1, 2, 3, 4].map((i) => (

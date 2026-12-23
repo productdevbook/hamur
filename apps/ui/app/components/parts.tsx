@@ -111,6 +111,7 @@ export function CopyButton({
   text,
   said,
   children = 'Copy',
+  done: doneText = 'Copied',
   className = 'u-copy',
   onCopied,
   ...rest
@@ -119,6 +120,8 @@ export function CopyButton({
   /** The toast: "Install command copied". */
   said?: string
   children?: ReactNode
+  /** What the button says for a moment after the copy. */
+  done?: string
   onCopied?: () => void
 } & Omit<ComponentProps<typeof Button>, 'children' | 'className'> & { className?: string }) {
   const copy = useCopyText()
@@ -139,7 +142,7 @@ export function CopyButton({
         })
       }
     >
-      {done ? 'Copied' : children}
+      {done ? doneText : children}
     </Button>
   )
 }

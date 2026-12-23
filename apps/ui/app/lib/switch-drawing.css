@@ -23,8 +23,16 @@
   transition: transform 0.16s ease-out;
 }
 .sw-stem {
+  fill: var(--art-stem, #ff9fb8);
   transform: translateY(calc(var(--go) * 30px));
   transition: transform 0.1s;
+}
+.sw-low-stem {
+  fill: color-mix(in srgb, var(--art-stem, #ff9fb8) 88%, #17181c);
+}
+/* The stem is pink: on the pink wall it takes a darker one. */
+[data-wall='pink'] .u-wall {
+  --art-stem: color-mix(in srgb, var(--pink) 58%, #17181c);
 }
 .sw-spring {
   transform: scaleY(calc(1 - var(--go) * 0.3));
