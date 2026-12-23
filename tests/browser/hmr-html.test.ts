@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { browserDescribe, browserTest, dev, devPlayground, editFile, SERVER_TIMEOUT } from "./runner.ts"
+import { browserDescribe, browserTest, dev, devFixture, devPlayground, editFile, SERVER_TIMEOUT } from "./runner.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
@@ -139,4 +139,37 @@ browserDescribe("html script-free pages · dev", () => {
       expect(page.documents.length).toBeGreaterThan(1)
     })
   })
+})
+
+browserDescribe("hamur dev, page metadata", () => {
+  let server: Awaited<ReturnType<typeof dev>>
+  const file = "app/pages/metadata.ts"
+  beforeAll(async () => {
+    server = await devFixture("page-reads-html", "metadata", async (root) => {
+      await Bun.write(
+        join(root, file),
+        `export const meta = { layout: false, head: { title: "First title" } }
+export default function Metadata() { return "<h1>Body</h1>" }
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "an edit of meta.head changes the open document and a body edit still updates in place",
+    { label: "html-page-metadata", origin: () => server.origin, output: () => server?.output() ?? "" },
+    async (page) => {
+      await page.goto("/metadata")
+      const title = page.title
+      await page.waitFor(title, (value) => value.includes("First title"), "initial page title")
+      await editFile(server.root, file, (text) => text.replace("First title", "Second title"))
+      await page.waitFor(title, (value) => value.includes("Second title"), "updated page title")
+      await page.waitForHotSocket()
+      const before = page.documents.length
+      await editFile(server.root, file, (text) => text.replace("Body", "Updated"))
+      await page.waitForPage("Updated", "/metadata")
+      expect(page.documents).toHaveLength(before)
+    },
+  )
 })
