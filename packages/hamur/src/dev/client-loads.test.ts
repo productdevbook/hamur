@@ -30,7 +30,7 @@ for (const eager of [false, true]) {
         jest.advanceTimersByTime(100)
       }
       // Let the asynchronous file stamps resolve without advancing the clock. A count of turns can end before a slow stat.
-      for (const end = Bun.nanoseconds() + 4e9; Bun.nanoseconds() < end && !jest.getTimerCount(); ) await turn()
+      for (const end = Bun.nanoseconds() + 4e9; Bun.nanoseconds() < end && !jest.getTimerCount();) await turn()
       expect(writes).toBe(1)
       await load()
       expect(jest.getTimerCount()).toBe(1)
