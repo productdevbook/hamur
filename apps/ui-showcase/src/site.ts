@@ -7663,6 +7663,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'citation',
   'wheel-picker',
   'save-bar',
   'search-highlight',
@@ -7672,7 +7673,6 @@ export const newComponents = new Set([
   'inline-completion',
   'reasoning-disclosure',
   'token-field',
-  'rolling-number',
 ])
 
 /** `0` -> `01` */
