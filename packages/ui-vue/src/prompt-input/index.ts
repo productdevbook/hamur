@@ -24,7 +24,7 @@ import type { PromptInputActions } from '@hamur/ui-dom/prompt-input'
 import { COMPLETION_ROOT, useCompletionKeyHint } from '../completion-root'
 import { useBaseUiId } from '../internals'
 import { createParts, injectInstance, useOption, usePart } from '../primitive'
-import type { RootCapability } from '../primitive'
+import type { RootCapability, RootProps, WithProps } from '../primitive'
 import { namedButtonLife, withoutAttrs } from '../primitive-form'
 import { textareaAutosize } from '../textarea-autosize/capability'
 
@@ -139,7 +139,10 @@ const inputParts = createParts(promptInputInputPrimitive, promptInputInputTags, 
  * Groups the parts of the prompt input and sends the message: the text of the Input and the
  * files of a File Upload placed inside it. Renders a `<form>` element.
  */
-export const PromptInputRoot = rootParts.Root
+export const PromptInputRoot = rootParts.Root as WithProps<
+  typeof rootParts.Root,
+  Pick<RootProps<typeof promptInputPrimitive>, 'onSubmit'>
+>
 
 /**
  * The text field of the message: a textarea that grows with its text between `minRows` and
