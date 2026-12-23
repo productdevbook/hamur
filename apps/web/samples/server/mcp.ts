@@ -1,11 +1,6 @@
-import { createError, defineHandler, defineMiddleware, useRuntimeConfig } from "hamur/server"
+import { defineHandler } from "hamur/server"
 import { deletePost, getPost, reviewPost, searchPosts } from "./mcp-posts.ts"
-
-const requireToken = defineMiddleware(({ event, next }) => {
-  const token = useRuntimeConfig(event).mcpToken as string | undefined
-  if (!token || event.request.headers.get("authorization") !== `Bearer ${token}`) throw createError({ status: 401 })
-  return next()
-})
+import { requireToken } from "./mcp-token.ts"
 
 export const mcp = defineHandler({
   route: "/mcp",
