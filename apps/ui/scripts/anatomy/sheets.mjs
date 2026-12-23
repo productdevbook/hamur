@@ -9449,6 +9449,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
@@ -9504,6 +9507,9 @@ export function logCover() {
     ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
     rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
     bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
+  ])
+}
+
 // ════ Link Card ══════════════════════════════════════════════════════════════════════════════
 // Root a card whose whole surface follows the Link in its title; the text stays selectable and
 // the button in its footer is its own target

@@ -137,3 +137,24 @@ test("formatMs and tickStep", () => {
   expect(tickStep(7)).toBe(2)
   expect(tickStep(1000)).toBe(200)
 })
+
+test("a read is a row of its own kind with its level, and the server spans of its request nest below it", () => {
+  const events = clientEvents(
+    [
+      mark("hamur:read:post", 10, 30, { name: "post", level: "blog-slug", trace: TRACE, span: "cccccccccccccccc" }),
+      mark("hamur:read:stock", 11, 4, { name: "stock", level: "layout:default" }),
+    ],
+    [],
+    0,
+  )
+  expect(events.map(({ detail }) => detail)).toEqual([
+    { level: "blog-slug", trace: TRACE, span: "cccccccccccccccc" },
+    { level: "layout:default" },
+  ])
+  const spans = new Map([[TRACE, [span("req", "cccccccccccccccc", 12, 30, "GET")]]])
+  expect(timelineRows(events, spans).map((row) => [row.kind, row.label, row.depth])).toEqual([
+    ["read", "post", 0],
+    ["server", "GET", 1],
+    ["read", "stock", 0],
+  ])
+})

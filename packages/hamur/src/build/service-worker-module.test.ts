@@ -196,8 +196,10 @@ describe("files under an access rule", () => {
 test("immutable lists every payload part a precached document links, so the installed app hydrates offline", async () => {
   const { root } = await app({
     "app/sw.ts": SW,
-    "app/layouts/default.ts": `export default ({ children }) => children;`,
-    "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
+    "app/layouts/default.ts": `import { read } from "hamur/app";
+const tree = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(tree) };
+export default ({ children }) => children;`,
   })
   const manifest = await built(root)
   const linked = new Set<string>()
@@ -207,7 +209,8 @@ test("immutable lists every payload part a precached document links, so the inst
       join(root, ".output/public", url === "/" ? "index.html" : `${url.slice(1)}/index.html`),
     ).text()
     const text = html.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!
-    for (const hash of Object.values((parse(text) as { parts?: Record<string, string> }).parts ?? {}))
+    const { parts = {} } = parse(text) as { parts?: Record<string, Record<string, string>> }
+    for (const hash of Object.values(parts).flatMap((level) => Object.values(level)))
       linked.add(`/_hamur/payload/${hash}.json`)
   }
   expect(linked.size).toBe(1)

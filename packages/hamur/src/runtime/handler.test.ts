@@ -4111,7 +4111,7 @@ test("a route throw reaches the hook with phase function and the matched pattern
   expect(seen[0]!.ctx.requestId).toBe(response.headers.get("x-request-id")!)
 })
 
-test("a throw of a read is phase function from a handler and phase loader from a function of app/", async () => {
+test("a throw of a read is phase function from a handler and phase read from a function of app/", async () => {
   const boom = new Error("read secret")
   const own: LazyRoute = {
     ...route("own", "/own"),
@@ -4120,7 +4120,7 @@ test("a throw of a read is phase function from a handler and phase loader from a
   }
   for (const [page, phase] of [
     [readRoute("boom", "/boom", { x: throwing(boom) }), "function"],
-    [own, "loader"],
+    [own, "read"],
   ] as const) {
     const { get, seen, html } = reporting({ routes: [page] })
     const answer = await get(page.path, html)
@@ -6975,7 +6975,7 @@ test("a redirect, a cached page, a HEAD request and a no-store page get no Link 
   expect((await noStore.get("/")).headers.get("link")).toBeNull()
 })
 
-test("page:data gets the route and the loader data keyed by route name once, before page:start and the render", async () => {
+test("page:data gets the route and the values of its reads by route and name once, before page:start and the render", async () => {
   const calls: string[] = []
   const watcher = {
     name: "watcher",
@@ -6988,15 +6988,36 @@ test("page:data gets the route and the loader data keyed by route name once, bef
   }
   const adapter = { render: async () => (calls.push("render"), { body: "<p>page</p>" }) }
   const handler = createAppHandler({
-    routes: [loaderRoute("page", "/", () => ({ n: 1 }))],
+    routes: [
+      {
+        ...route("blog-slug", "/blog/:slug"),
+        reads: { post: { i: { slug: { "~p": "slug" } }, code: true }, rows: { h: "rows" } },
+        readHandlers: { rows: async () => async () => [1, 2] },
+        component: async () => ({
+          default: "page",
+          reads: { post: { fn: ({ slug }: { slug: string }) => ({ slug }) } },
+        }),
+      },
+      route("plain", "/plain"),
+    ],
     adapter,
     rootId: "r",
     manifest: ENTRY_MANIFEST,
     plugins: [watcher],
     writeLine: () => {},
   })
-  await (await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))).text()
-  expect(calls).toEqual(['data page {"page":{"n":1}}', "start", "render"])
+  const get = async (path: string) =>
+    (await handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))).text()
+  await get("/blog/a")
+  await get("/plain")
+  expect(calls).toEqual([
+    'data blog-slug {"blog-slug":{"post":{"slug":"a"},"rows":[1,2]}}',
+    "start",
+    "render",
+    "data plain {}",
+    "start",
+    "render",
+  ])
 })
 
 describe("server.health", () => {

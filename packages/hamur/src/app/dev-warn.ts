@@ -1,11 +1,11 @@
 /** `devServer.slowWarning`: the kinds of call that warn when they run long. */
-export type SlowKind = "loader" | "middleware" | "plugin" | "async data"
+export type SlowKind = "loader" | "read" | "middleware" | "plugin" | "async data"
 
 /** A client navigation that reached its page, for the page's `meta.instant` check. */
 export interface NavigationWait {
   path: string
   ms: number
-  /** The `load` file of the page, else the page file. */
+  /** The page file of the last route with a read the page waits for, else the `load` file of the page, else its page file. */
   file: string | undefined
 }
 
@@ -25,6 +25,11 @@ export function setDevWarnings(next: DevWarnings | undefined): void {
 
 export function watchSlow<T>(kind: SlowKind, name: string, where: string | undefined, work: () => T): T {
   return sink ? sink.slow(kind, name, where, work) : work()
+}
+
+/** `watchSlow` of one run of the read `name` of `level`, a route name or `layout:<name>`. */
+export function watchSlowRead<T>(name: string, level: string, where: string | undefined, work: () => T): T {
+  return sink ? sink.slow("read", `${name} of ${level}`, where, work) : work()
 }
 
 export function noteBlocked(wait: NavigationWait): void {

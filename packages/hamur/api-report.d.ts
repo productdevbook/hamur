@@ -3400,7 +3400,10 @@ declare module "hamur/app" {
     "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
     "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
     "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
+    "page:data": (ctx: {
+      route: ResolvedRoute
+      data: Record<string, Record<string, unknown>>
+    }) => void | Promise<unknown>
     "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
     "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
     "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
@@ -5895,7 +5898,10 @@ declare module "hamur/server" {
     "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
     "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
     "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
+    "page:data": (ctx: {
+      route: ResolvedRoute
+      data: Record<string, Record<string, unknown>>
+    }) => void | Promise<unknown>
     "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
     "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
     "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
@@ -6496,7 +6502,7 @@ declare module "hamur/server" {
     | "request"
     | "middleware"
     | "route"
-    | "loader"
+    | "read"
     | "function"
     | "render"
     | "error-page"
@@ -12123,8 +12129,8 @@ declare module "hamur/kit" {
       readonly fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder."
     }
     readonly HAMUR_W1239: {
-      readonly title: "A loader, middleware, plugin or async data call is still running"
-      readonly cause: "A loader, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
+      readonly title: "A read, middleware, plugin or async data call is still running"
+      readonly cause: "A read, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
       readonly fix: "Make the call faster, or raise `devServer.slowWarning`, or set it to `false`."
     }
     readonly HAMUR_W1240: {
@@ -12747,8 +12753,8 @@ declare module "hamur/kit" {
     readonly HAMUR_E1343: {
       readonly title: "A route stub is not valid"
       readonly message: "hamur/test: createRouteStub {problem}"
-      readonly cause: "The records of `createRouteStub` repeat a path, lack a component, or the stub or its start URL matches none of them."
-      readonly fix: "Give each route a different path and a component, and start at a URL one of them matches."
+      readonly cause: "The records of `createRouteStub` repeat a path, lack a component or hold a read that `read()` did not make, or the stub or its start URL matches none of them."
+      readonly fix: "Give each route a different path and a component, make its reads with `read()`, and start at a URL one of them matches."
     }
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
@@ -22793,7 +22799,10 @@ declare module "hamur/adapter" {
     "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
     "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
     "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
+    "page:data": (ctx: {
+      route: ResolvedRoute
+      data: Record<string, Record<string, unknown>>
+    }) => void | Promise<unknown>
     "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
     "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
     "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
@@ -25115,8 +25124,8 @@ declare module "hamur/adapter" {
       readonly fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder."
     }
     readonly HAMUR_W1239: {
-      readonly title: "A loader, middleware, plugin or async data call is still running"
-      readonly cause: "A loader, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
+      readonly title: "A read, middleware, plugin or async data call is still running"
+      readonly cause: "A read, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
       readonly fix: "Make the call faster, or raise `devServer.slowWarning`, or set it to `false`."
     }
     readonly HAMUR_W1240: {
@@ -25739,8 +25748,8 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1343: {
       readonly title: "A route stub is not valid"
       readonly message: "hamur/test: createRouteStub {problem}"
-      readonly cause: "The records of `createRouteStub` repeat a path, lack a component, or the stub or its start URL matches none of them."
-      readonly fix: "Give each route a different path and a component, and start at a URL one of them matches."
+      readonly cause: "The records of `createRouteStub` repeat a path, lack a component or hold a read that `read()` did not make, or the stub or its start URL matches none of them."
+      readonly fix: "Give each route a different path and a component, make its reads with `read()`, and start at a URL one of them matches."
     }
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
@@ -32053,8 +32062,8 @@ declare module "hamur/adapter" {
   }
   export interface DraftPage {
     app: AppContext
-    data(): Record<string, unknown>
-    show(data: Record<string, unknown>): Promise<void>
+    data(): Record<string, Record<string, unknown>>
+    show(data: Record<string, Record<string, unknown>>): Promise<void>
   }
   /** @experimental experimental.* */
   const EXPERIMENTAL_CONFIG: {
@@ -36413,7 +36422,10 @@ declare module "hamur/adapter/dev" {
     "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
     "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
     "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
+    "page:data": (ctx: {
+      route: ResolvedRoute
+      data: Record<string, Record<string, unknown>>
+    }) => void | Promise<unknown>
     "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
     "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
     "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
@@ -37732,7 +37744,10 @@ declare module "hamur/adapter/documents" {
     "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
     "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
     "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
+    "page:data": (ctx: {
+      route: ResolvedRoute
+      data: Record<string, Record<string, unknown>>
+    }) => void | Promise<unknown>
     "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
     "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
     "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
@@ -38936,35 +38951,6 @@ declare module "hamur/test" {
     readonly value: string
     readonly loc: Loc
   }
-  interface AppConfigs {
-    public: Record<string, unknown>
-    runtimeApp?: RuntimeApp
-    pendingWhenIdle?: boolean
-    routeAnnouncer?:
-      | false
-      | {
-          politeness?: "polite" | "assertive" | "off"
-        }
-    link?: LinkDefaults
-    site?: Record<string, unknown>
-  }
-  type AppContext = AppContextBase & HamurAppProvides
-  interface AppContextBase {
-    state: State
-    asyncData: AsyncData
-    hooks: Hooks<AppHooks>
-    config: AppConfigs
-    head: Head
-    cookies?: CookieJar
-    event?: HamurEvent
-    fetch?: $Fetch
-    error?: ErrorStore
-    maskError?: (error: unknown) => HamurError
-    adapter?: unknown
-    modulePayload: Record<string, unknown>
-    serverHTML?: Map<string, string[]>
-  }
-  type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
   interface AppEventsFile {
     file: string
     names: string[]
@@ -38973,43 +38959,6 @@ declare module "hamur/test" {
   interface AppEventsScan {
     files: AppEventsFile[]
     listeners: ListenerRecord[]
-  }
-  interface AppHooks {
-    "app:created": (app: AppContext) => void | Promise<unknown>
-    "app:adapter": (instance: unknown, app: AppContext) => void | Promise<unknown>
-    "app:mounted": (app: AppContext) => void | Promise<unknown>
-    "app:beforeMount": (app: AppContext) => void | Promise<unknown>
-    "link:prefetch": (to: string) => void | Promise<unknown>
-    "page:loading:start": () => void | Promise<unknown>
-    "page:loading:end": () => void | Promise<unknown>
-    "app:data:refresh": (keys?: string[]) => void | Promise<unknown>
-    "app:error:cleared": (options: { redirect?: string }) => void | Promise<unknown>
-    "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-    "page:data": (ctx: { route: ResolvedRoute; data: Record<string, unknown> }) => void | Promise<unknown>
-    "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>
-    "page:rendered": (route: ResolvedRoute) => void | Promise<unknown>
-    "page:transition:finish": (route: ResolvedRoute) => void | Promise<unknown>
-    "page:view-transition:start": (transition: ViewTransitionHandle) => void | Promise<unknown>
-    "tools:change": () => void | Promise<unknown>
-    "page:error": (error: HamurError) => void | Promise<unknown>
-    "app:rendered": (ctx: {
-      html?: string
-      payload: Payload
-      route: ResolvedRoute
-      islandPlugins?: readonly string[]
-    }) => void | Promise<unknown>
-    "app:error": (
-      error: HamurError,
-      info: {
-        source: AppErrorSource
-        island?: string
-      },
-    ) => void | Promise<unknown>
-    "app:ssrLogs": (records: WireLogRecord[]) => void | Promise<unknown>
-    "app:chunkError": (info: ChunkErrorInfo) => void | Promise<unknown>
-    "app:vital": (metric: WebVitalMetric) => void | Promise<unknown>
-    "app:update": (info: { buildId: string; time: number }) => void | Promise<unknown>
   }
   interface AppPlugin {
     src: string
@@ -39024,73 +38973,6 @@ declare module "hamur/test" {
     readonly name: NameNode
     readonly value: ValueNode
   }
-  interface AsyncData {
-    hydrating: boolean
-    runtimeConfig?: () => ClientRuntimeConfig
-    page?: PageValues
-    offer(key: string, value: PageValue): void
-    readonly cachedByApp: Set<string>
-    follows(key: string): boolean
-    endHydration(): void
-    hasDeferred(): boolean
-    has(key: string): boolean
-    keys(): string[]
-    get<T = unknown>(key: string): AsyncDataEntry<T> | undefined
-    isLazy(key: string): boolean
-    fetch<T = unknown, R = T>(
-      key: string,
-      handler: (ctx: ReadContext) => R | Promise<R>,
-      options?: AsyncDataOptions<T, R> & {
-        cached?: T
-      },
-    ): AsyncDataEntry<T>
-    refresh(key: string, handler?: (ctx: ReadContext) => unknown): Promise<void>
-    setData(key: string, data: unknown): void
-    clear(key?: string | string[]): void
-    onRefresh(key: string, hook: () => Promise<void>): () => void
-    refreshHook(key: string): (() => Promise<void>) | undefined
-    hookedKeys(): string[]
-    subscribe(key: string, listener: () => void): () => void
-    retain(): () => void
-    settled(): Promise<void>
-    redirected():
-      | {
-          to: string
-          status: number
-        }
-      | undefined
-    neverHydrated(key: string, inside: boolean): void
-    dump(): Record<string, AsyncDataSaved>
-    restore(entries: Record<string, AsyncDataSaved>, since?: number): void
-    prime(entries: Record<string, AsyncDataSaved>): void
-    renewPrimed(): void
-  }
-  interface AsyncDataEntry<T = unknown> {
-    data: T | undefined
-    error: HamurError | undefined
-    status: AsyncDataStatus
-    redirect?: {
-      to: string
-      status: number
-    }
-    promise: Promise<void> | undefined
-  }
-  interface AsyncDataOptions<T = unknown, R = T, D = T> {
-    server?: boolean
-    lazy?: boolean
-    default?: () => D
-    transform?: (value: R) => T | Promise<T>
-    pick?: readonly string[]
-    immediate?: boolean
-    dedupe?: "cancel" | "defer"
-  }
-  interface AsyncDataSaved {
-    data?: unknown
-    error?: unknown
-    redirect?: string
-    live?: true
-  }
-  type AsyncDataStatus = "idle" | "pending" | "success" | "error" | "redirect"
   interface AttributeType {
     readonly type: CedarType
     readonly required: boolean
@@ -39170,7 +39052,6 @@ declare module "hamur/test" {
     entities?: string
     modules: ModuleEntities[]
   }
-  const BRAND: unique symbol
   const BUILD_CONFIG: {
     readonly minify: ConfigKey<boolean, boolean, false>
     readonly bytecode: ConfigKey<"aot" | boolean, "aot" | boolean, true>
@@ -39271,11 +39152,6 @@ declare module "hamur/test" {
   interface Base<K extends string> {
     readonly kind: K
     readonly loc: Location
-  }
-  interface BeforeNavigateInfo {
-    from: ResolvedRoute | null
-    to: ResolvedRoute | null
-    type: NavigationType
   }
   type BinaryOperator = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "+" | "-" | "*"
   type BodyOk = TagOptions & {
@@ -39484,15 +39360,6 @@ declare module "hamur/test" {
       ? Literal<M>
       : false
     : false
-  interface ChunkErrorInfo {
-    error: Error
-    url: string
-    stage: "startup" | "navigation" | "lazy"
-    reload: boolean
-  }
-  interface ClearErrorOptions {
-    redirect?: string
-  }
   interface ClientComponentSource {
     name: string
     target: "client" | "server"
@@ -39506,10 +39373,6 @@ declare module "hamur/test" {
     navigations?: boolean
     chunks?: boolean
     traces?: boolean
-  }
-  interface ClientRuntimeConfig {
-    public: ConfigShape<HamurPublicRuntimeConfig>
-    app: RuntimeApp
   }
   interface CompactAppliedDirective {
     n: string
@@ -39648,7 +39511,6 @@ declare module "hamur/test" {
   } & {
     -readonly [K in keyof S as S[K] extends ConfigKey<unknown, unknown, true> ? K : never]?: ResolvedOf<S[K]>
   }
-  type ConfigShape<T> = keyof T extends never ? Record<string, unknown> : T
   interface ConsoleMessage {
     type: string
     text: string
@@ -39673,36 +39535,6 @@ declare module "hamur/test" {
     | ConstListValueNode
     | ConstObjectValueNode
   type ContextOf<A extends ActionName> = ActionPart<A, "context", Record<string, unknown>>
-  interface CookieJar {
-    get(
-      name: string,
-      options?: {
-        signed?: true
-      },
-    ): string | undefined
-    set(
-      name: string,
-      value: string | undefined,
-      options?: CookieOptions & {
-        signed?: true
-      },
-    ): void
-    subscribe(name: string, listener: (value: string | undefined) => void): () => void
-    refresh?(name: string): void
-    prepare?(): Promise<void>
-    flush?(): Promise<void>
-    signedValues?(onLate?: (name: string) => void): Record<string, string>
-  }
-  interface CookieOptions {
-    domain?: string
-    path?: string
-    expires?: Date
-    maxAge?: number
-    httpOnly?: boolean
-    secure?: boolean
-    sameSite?: "lax" | "strict" | "none"
-    partitioned?: boolean
-  }
   interface CorsOptions {
     origin?: "*" | string | RegExp | Array<string | RegExp> | ((origin: string) => boolean)
     methods?: string[]
@@ -39713,16 +39545,6 @@ declare module "hamur/test" {
     preflight?: {
       status?: 200 | 204
     }
-  }
-  interface CreateErrorOptions<D = unknown> {
-    status?: number
-    statusText?: string
-    message?: string
-    data?: D
-    fatal?: boolean
-    cause?: unknown
-    statusCode?: never
-    statusMessage?: never
   }
   export interface CreatePageOptions {
     width?: number
@@ -39909,22 +39731,6 @@ declare module "hamur/test" {
   interface EnvState {
     declarations: EnvDeclaration[]
     staticValues: Record<string, unknown>
-  }
-  interface ErrorPageProps {
-    status: number
-    statusText?: string
-    message: string
-    data?: unknown
-    route?: string
-    url: string
-    stack?: string
-    code?: string
-  }
-  interface ErrorStore {
-    get(): ErrorPageProps | undefined
-    subscribe(listener: () => void): () => void
-    show(error: unknown): void
-    clear(options?: ClearErrorOptions): Promise<void>
   }
   type ExecutableDefinitionNode = OperationDefinitionNode | FragmentDefinitionNode
   type Expr =
@@ -40253,7 +40059,6 @@ declare module "hamur/test" {
     operationErrors: string[]
     operations?: GraphQLOperation[]
   }
-  interface HamurAppProvides {}
   interface HamurConfig extends ConfigInput<typeof TOP_LEVEL_CONFIG> {
     use?: ModuleUse<any>[]
     dir?: ConfigInput<typeof DIR_CONFIG>
@@ -40345,16 +40150,6 @@ declare module "hamur/test" {
     progress: (label: string, total: number, unit?: string) => Progress
     debug: boolean
   }
-  class HamurError<D = unknown> extends Error {
-    readonly status: number
-    readonly statusText: string
-    readonly data: D | undefined
-    readonly fatal: boolean
-    readonly code?: string
-    readonly [BRAND] = true
-    constructor(options?: CreateErrorOptions<D>)
-    toJSON(): Omit<ErrorPageProps, "url">
-  }
   interface HamurEvent {
     request: Request
     url: URL
@@ -40418,17 +40213,11 @@ declare module "hamur/test" {
     "markdown:highlight": (block: HighlightBlock) => HighlightHookResult | Promise<HighlightHookResult>
     close: () => void | Promise<void>
   }
-  interface HamurLayouts {}
   interface HamurModule<T extends Record<string, any> = Record<string, any>, In = T> extends ModuleDefinition<T, In> {
     (options?: Partial<In>): ModuleUse<Partial<In>>
   }
   interface HamurModuleRouteRules {}
-  interface HamurPageMeta {}
-  interface HamurPublicRuntimeConfig {}
-  interface HamurRoutes {}
-  interface HamurRuntimeConfig {}
   interface HamurRuntimeEnv {}
-  interface HamurSearch {}
   interface Handler<I, O, Sent = unknown, Returned = unknown, Errors = {}> {
     (...args: undefined extends I ? [input?: I, init?: HandlerInit] : [input: I, init?: HandlerInit]): Promise<O>
     readonly id: string
@@ -40448,18 +40237,6 @@ declare module "hamur/test" {
     signal?: AbortSignal
     headers?: HeadersInit
     event?: HamurEvent
-  }
-  type HandlerReference = ((...args: any[]) => unknown) & {
-    readonly id: string
-  }
-  interface Head {
-    push(input: HeadInput, options?: HeadPushOptions): HeadEntry
-    render(): HeadRender
-    apply(): void
-  }
-  interface HeadEntry {
-    patch(input: HeadInput): void
-    dispose(): void
   }
   interface HeadInput {
     title?: string
@@ -40493,18 +40270,6 @@ declare module "hamur/test" {
     htmlAttrs?: Attrs
     bodyAttrs?: Attrs
     hydrationSafe?: string[]
-  }
-  type HeadLayer = "base" | "config" | "files" | "plugin" | "route" | "component"
-  interface HeadPushOptions {
-    layer?: HeadLayer
-    server?: boolean
-  }
-  interface HeadRender {
-    htmlAttrs: string
-    head: string[]
-    bodyOpen: string[]
-    bodyClose: string[]
-    bodyAttrs: string
   }
   type HeadScope =
     | {
@@ -40656,54 +40421,6 @@ declare module "hamur/test" {
     gcTime?: number
     middleware?: true
   }
-  interface KnownPageMeta {
-    layout?:
-      | LayoutName
-      | false
-      | {
-          name: LayoutName | false
-          props?: Record<string, unknown>
-        }
-    middleware?: Middleware | Middleware[]
-    ssr?:
-      | boolean
-      | "data-only"
-      | ((ctx: {
-          params: Record<string, string | string[]>
-          query: Record<string, string | string[]>
-        }) => boolean | "data-only")
-    scripts?: false
-    serverOnly?: true
-    hydrate?: "full" | "islands"
-    searchError?: "error" | "strip"
-    dynamicParams?: boolean
-    staleTime?: number
-    gcTime?: number
-    head?: HeadInput
-    key?: string | ((route: RouteValue) => string)
-    params?: Record<string, StandardSchemaV1>
-    validate?: (route: RouteValue) => boolean | HamurError | Promise<boolean | HamurError>
-    parents?: boolean | string
-    props?: boolean
-    path?: string
-    alias?: string | string[]
-    redirect?:
-      | string
-      | {
-          to: string
-          status?: 301 | 302 | 303 | 307 | 308
-        }
-    appRoot?: false
-    document?: string
-    pageTransition?: boolean | PageTransition
-    layoutTransition?: boolean | PageTransition
-    viewTransition?: ViewTransitionOption
-    keepalive?: boolean
-    pendingMs?: number
-    pendingMinMs?: number
-    instant?: boolean
-    scrollToTop?: boolean | ((to: ResolvedRoute, from: ResolvedRoute) => boolean)
-  }
   const LOCALS_CONVENTIONS: readonly ["asIs", "camelCase", "camelCaseOnly"]
   const LOG_LEVELS: {
     readonly trace: 10
@@ -40729,7 +40446,6 @@ declare module "hamur/test" {
     blocking?: false
     reads?: Record<string, ReadRecord>
   }
-  type LayoutName = NameOf<HamurLayouts>
   export type Library = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
   type LikePart =
     | {
@@ -40762,25 +40478,6 @@ declare module "hamur/test" {
     queue: boolean
   }
   type Literal<T extends string> = string extends T ? false : [T] extends [UnionToIntersection<T>] ? true : false
-  type LoadContext = SharedLoaderContext
-  interface LoaderContext {
-    params: Record<string, string | string[]>
-    query: Record<string, string | string[]>
-    search: Record<string, unknown>
-    url: URL
-    route: ResolvedRoute
-    event: HamurEvent
-    fetch: $Fetch
-    parent<T = unknown>(): Promise<T>
-    setHeaders(headers: Record<string, string>): void
-    runtimeConfig: ConfigShape<HamurRuntimeConfig>
-    context: RouteContext
-    draft: boolean
-    depends(...keys: string[]): void
-    untrack<T>(fn: () => T): T
-    prime(key: string, value: unknown): void
-    prime(fn: HandlerReference, input: unknown, value: unknown): void
-  }
   interface Loc {
     readonly file: string
     readonly line: number
@@ -41072,13 +40769,6 @@ declare module "hamur/test" {
         }
     otlp?: false | OtlpConfig
   }
-  type Middleware = (to: ResolvedRoute, from: ResolvedRoute | undefined, ctx: MiddlewareContext) => unknown
-  interface MiddlewareContext {
-    state: State
-    app: AppContext
-    event?: HamurEvent
-    context: RouteContext
-  }
   interface MiddlewareEntry {
     path: string
     readsWait?: false
@@ -41141,11 +40831,9 @@ declare module "hamur/test" {
   interface NameNode extends Base<"Name"> {
     readonly value: string
   }
-  type NameOf<T> = [keyof T] extends [never] ? string : keyof T & string
   interface NamedTypeNode extends Base<"NamedType"> {
     readonly name: NameNode
   }
-  type NavigationType = "enter" | "link" | "goto" | "popstate" | "form" | "leave"
   interface NetlifyFunctionsConfig {
     region?: string
     memory?: number | string
@@ -41256,22 +40944,6 @@ declare module "hamur/test" {
       true
     >
   }
-  interface PageAnswer {
-    gave(data: unknown): void
-    failed(error: unknown): void
-  }
-  interface PageHookInfo {
-    refresh?: true
-    action?: "push" | "replace" | "pop" | "refresh"
-    startTime?: number
-    duration?: number
-  }
-  type PageMetaRead = KnownPageMeta &
-    ([keyof HamurPageMeta] extends [never]
-      ? {
-          [key: string]: unknown
-        }
-      : Partial<HamurPageMeta>)
   interface PageRequest {
     url: string
     type: string
@@ -41296,15 +40968,6 @@ declare module "hamur/test" {
           leave: number
         }
   }
-  interface PageValue {
-    sent: number
-    data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
-  }
-  interface PageValues {
-    take(key: string): PageValue | undefined
-    asks(key: string): PageAnswer | undefined
-  }
   type PageWait = "hydration" | "load"
   interface ParamMatcherEntry {
     name: string
@@ -41315,7 +40978,6 @@ declare module "hamur/test" {
     : U extends `${infer P}#${string}`
       ? P
       : U
-  type Payload = Record<string, unknown>
   interface PhaseTime {
     start: number
     ms: number
@@ -41548,9 +41210,11 @@ declare module "hamur/test" {
     sourceRoot?: string
     mappings: string
   }
-  interface ReadContext {
-    readonly signal: AbortSignal
-    readonly runtimeConfig: ClientRuntimeConfig
+  interface Read<O, Lazy extends boolean = false> {
+    readonly fn: (...args: never[]) => unknown
+    readonly input: unknown
+    readonly lazy: Lazy
+    readonly [value]?: O
   }
   interface ReadRecord {
     h?: string
@@ -41560,6 +41224,7 @@ declare module "hamur/test" {
     prerender?: true
   }
   type ReadWait = "search" | "params" | "validate" | "middleware"
+  type Reads = Readonly<Record<string, Read<any, boolean>>>
   interface RecordEntry {
     readonly key: string
     readonly value: Expr
@@ -41582,7 +41247,6 @@ declare module "hamur/test" {
     metafile: Bun.BuildMetafile
     cwd: string
   }
-  type RenderMode = "ssr" | "spa" | "prerendered"
   export interface RenderPageTestOptions {
     data?: unknown
     state?: Record<string, unknown>
@@ -41699,45 +41363,12 @@ declare module "hamur/test" {
     heartbeat: number | false
   }
   type ResolvedOf<K> = K extends ConfigKey<unknown, infer Out> ? Out : never
-  interface ResolvedRoute {
-    name: string
-    path: string
-    fullPath: string
-    params: Record<string, string | string[]>
-    query: Record<string, string | string[]>
-    search: Record<string, unknown>
-    hash: string
-    meta: PageMetaRead
-    matched: RouteMatch[]
-    groups?: string[]
-    state?: Record<string, unknown>
-    key?: string
-    navigationType?: "initial" | "push" | "replace" | "pop"
-    mask?: string
-  }
   interface ResolvedSchema {
     readonly entityTypes: ReadonlyMap<string, ResolvedEntityType>
     readonly actions: ReadonlyMap<string, ResolvedAction>
   }
   type ResourceOf<A extends ActionName> = ActionPart<A, "resource", string>
   type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
-  interface RouteContext {
-    get<T>(key: RouteContextKey<T>): T
-    set<T>(key: RouteContextKey<T>, value: NoInfer<T>): void
-  }
-  interface RouteContextKey<T> {
-    readonly name: string
-    readonly [routeContextValue]?: (value: T) => T
-  }
-  interface RouteFields extends RouteState {
-    path: string
-    fullPath: string
-    query: ResolvedRoute["query"]
-    hash: string
-    meta: ResolvedRoute["meta"]
-    matched: RouteMatch[]
-    groups: string[]
-  }
   interface RouteFilter {
     patterns: string[]
     matches(path: string): boolean
@@ -41745,21 +41376,6 @@ declare module "hamur/test" {
     total: number
     all: RouteRecord[]
   }
-  interface RouteMatch {
-    name: string
-    path: string
-    meta: PageMetaRead
-    groups?: string[]
-    searchRetain?: readonly string[]
-  }
-  type RouteName = [keyof HamurRoutes] extends [never] ? string : keyof HamurRoutes & string
-  type RouteOf<N extends string, Name extends string = never> = N extends string
-    ? RouteFields & {
-        name: [Name] extends [never] ? N : Name
-        params: N extends keyof HamurRoutes ? HamurRoutes[N] & ResolvedRoute["params"] : ResolvedRoute["params"]
-        search: N extends keyof HamurSearch ? HamurSearch[N] : ResolvedRoute["search"]
-      }
-    : never
   interface RouteRecord {
     name: string
     path: string
@@ -41828,15 +41444,6 @@ declare module "hamur/test" {
     default?: string
     intercepts: RouteRecord[]
   }
-  interface RouteState {
-    status: number
-    error: ErrorPageProps | undefined
-    renderMode: RenderMode
-    state: Record<string, unknown>
-    key: string
-    navigationType: "initial" | "push" | "replace" | "pop"
-    mask: string | undefined
-  }
   export interface RouteStub {
     readonly id: string
     readonly routes: readonly RouteStubRecord[]
@@ -41845,19 +41452,14 @@ declare module "hamur/test" {
   export interface RouteStubRecord {
     path: string
     component: unknown
-    load?: (ctx: LoadContext) => unknown
+    reads?: Reads
     children?: RouteStubRecord[]
   }
-  type RouteValue = RouteOf<RouteName>
   type RuleEntry = RouteRule & {
     when?: {
       has?: Condition[]
       missing?: Condition[]
     }
-  }
-  interface RuntimeApp {
-    baseURL: string
-    buildAssetsDir: string
   }
   interface RuntimeCacheStorage {
     readonly default?: unknown
@@ -42226,10 +41828,6 @@ declare module "hamur/test" {
     runner?: "bun" | "vitest"
     setupTimeout?: number
   }
-  interface SharedLoaderContext extends Omit<LoaderContext, "event"> {
-    event: HamurEvent | undefined
-    signal: AbortSignal
-  }
   interface Shell {
     html: string
     end: string
@@ -42325,15 +41923,6 @@ declare module "hamur/test" {
     }
     type InferInput<Schema extends StandardTypedV1> = NonNullable<Schema["~standard"]["types"]>["input"]
     type InferOutput<Schema extends StandardTypedV1> = NonNullable<Schema["~standard"]["types"]>["output"]
-  }
-  interface State {
-    has(key: string): boolean
-    get<T = unknown>(key: string): T | undefined
-    set(key: string, value: unknown): void
-    use<T>(key: string, init?: T | (() => T)): T
-    reset(key: string): void
-    subscribe(key: string, listener: (value: unknown) => void): () => void
-    dump(): Record<string, unknown>
   }
   interface StorageMount<O = unknown> {
     driver: string
@@ -42645,12 +42234,6 @@ declare module "hamur/test" {
     source(id: string, target: BuildTarget, path?: string, build?: VirtualBuild): Promise<string>
     plugin(target: BuildTarget): BunPlugin
   }
-  interface ViewTransitionHandle {
-    readonly ready: Promise<void>
-    readonly finished: Promise<void>
-    readonly updateCallbackDone: Promise<void>
-    skipTransition(): void
-  }
   type ViewTransitionOption =
     | boolean
     | "always"
@@ -42721,32 +42304,6 @@ declare module "hamur/test" {
     description?: string
     icons?: WebAppManifestIcon[]
   }
-  interface WebVitalMetric {
-    name: WebVitalName
-    value: number
-    rating: WebVitalRating
-    delta: number
-    id: string
-    navigationType: WebVitalNavigationType
-  }
-  type WebVitalName = "LCP" | "INP" | "CLS" | "FCP" | "TTFB"
-  type WebVitalNavigationType = "navigate" | "reload" | "back-forward" | "back-forward-cache" | "prerender" | "restore"
-  type WebVitalRating = "good" | "needs-improvement" | "poor"
-  interface WireError {
-    type: string
-    message: string
-    stack?: string
-    status?: unknown
-    data?: unknown
-  }
-  interface WireLogRecord {
-    time: number
-    level: LogLevel
-    msg: string
-    bindings: LogFields
-    fields?: LogFields
-    err?: WireError | unknown
-  }
   export function buildModuleFixture(
     rootDir: string,
     options?: Omit<SetupOptions, "rootDir" | "runner" | "setupTimeout"> & {
@@ -42790,12 +42347,12 @@ declare module "hamur/test" {
   export function renderComponent(component: unknown, options?: RenderComponentOptions): Promise<RenderedComponent>
   export function renderPage(path: string, options?: RenderPageTestOptions): Promise<RenderedTestPage>
   const returned: unique symbol
-  const routeContextValue: unique symbol
   const sent: unique symbol
   export function setup(options?: SetupOptions): void
   export function url(path?: string): string
   export function useFakeTime(start?: Date | number): FakeTime
   export function useTestContext(): TestApp
+  const value: unique symbol
 }
 
 // hamur/test/preload

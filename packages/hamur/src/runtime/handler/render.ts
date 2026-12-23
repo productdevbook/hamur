@@ -116,7 +116,15 @@ import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { notesOf } from "./notes.ts"
-import { byLevel, pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import {
+  byLevel,
+  createReadClock,
+  pickReads,
+  type ReadOutcome,
+  type ReadOwner,
+  readOwners,
+  type ReadRuns,
+} from "./reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -690,7 +698,7 @@ export async function pageResponse(
   const deps: Record<string, string[]> = {}
   const urlReads: Record<string, UrlReads> = {}
   const modes = new Map<string, "never" | "auto">()
-  at(event, "loader")
+  at(event, "read")
   const loadedAt = Date.now()
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
@@ -706,9 +714,13 @@ export async function pageResponse(
     })
     return holding
   }
+  const readClock = serverTiming ? createReadClock() : undefined
+  const waitFor: typeof readsOf = readClock
+    ? (event, owners, ...rest) => readClock.wait(owners, () => readsOf(event, owners, ...rest))
+    : readsOf
   const owners = loading ? readsNow(readOwners(loaded, layout, layouts)) : []
   const reading = owners.length
-    ? readsOf(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
+    ? waitFor(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
     : undefined
   const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
@@ -724,7 +736,7 @@ export async function pageResponse(
         { ...ctx, ...input },
         app ? { shared: sharedContext(app, event) } : {},
       ),
-      slotOwners.length ? readsOf(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs) : [],
+      slotOwners.length ? waitFor(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs) : [],
     ])
     return {
       slot,
@@ -747,8 +759,15 @@ export async function pageResponse(
     : []
   const reads = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
-  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
+  const slotsEnded =
+    reading || slotPages.some(({ slotOwners }) => slotOwners.length) ? await Promise.allSettled(eachSlot) : []
   const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
+  if (readClock) {
+    const ended = slotsEnded.flatMap((slot) => (slot.status === "fulfilled" ? slot.value.outcomes : []))
+    // The page a rewrite leads to is rendered on the same event, and its reads are those of the document.
+    if (![...ran, ...ended].some(({ type }) => type === "rewrite"))
+      readClock.add(event, [...owners, ...slotPages.flatMap((page) => page.slotOwners)])
+  }
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
     if (outcome.type === "reads") {
@@ -1002,7 +1021,7 @@ export async function pageResponse(
         { errors: slotErrors },
       )
       if (dev) renderedTree = tree
-      await app.hooks.callHook("page:data", { route, data })
+      await app.hooks.callHook("page:data", { route, data: readData })
       await app.hooks.callHook("page:start", route)
       const renderContext = {
         url,

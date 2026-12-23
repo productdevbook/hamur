@@ -53,7 +53,7 @@ afterEach(() => {
   navigator = undefined
 })
 
-test("under draft mode a script of the page paints it again with other load data, with no request; a visitor's page leaves no way to", async () => {
+test("under draft mode a script of the page paints it again with other values of its reads, with no request and no history entry; a visitor's page leaves no way to", async () => {
   const key = Symbol.for("hamur.draftPage")
   const shared = () => (globalThis as Record<symbol, unknown>)[key] as DraftPage | undefined
   try {
@@ -66,17 +66,57 @@ test("under draft mode a script of the page paints it again with other load data
     startPreviewMode(app, true)
     const { sent, updates, onTodos } = actionSetup(respond, {
       app,
-      routes: [page("index", "/"), loadPage("todos", "/todos")],
+      routes: [page("index", "/"), page("todos", "/todos", true)],
     })
     await onTodos()
-    const data = { ...shared()!.data(), todos: { items: ["typed"] } }
+    expect(shared()!.data()).toEqual({ todos: { page: { items: [] } } })
+    const before = [location.href, history.state]
+    const data = { todos: { page: { items: ["typed"] } } }
     await shared()!.show(data)
     expect([sent.length, updates.at(-1)?.path, updates.at(-1)?.data, shared()!.data()]).toEqual([
       0,
       "/todos",
-      data,
+      { todos: { items: ["typed"] } },
       data,
     ])
+    expect([location.href, history.state]).toEqual(before)
+    await navigator!.refresh()
+    expect([sent.length, updates.at(-1)?.data]).toEqual([1, { todos: { items: [] } }])
+  } finally {
+    delete (globalThis as Record<symbol, unknown>)[key]
+  }
+})
+
+test("what a draft page shows keeps the other reads of the level, a lazy one as the same promise", async () => {
+  const key = Symbol.for("hamur.draftPage")
+  const app = testApp()
+  startPreviewMode(app, true)
+  const later = Promise.resolve("later")
+  const reads = { index: { post: { title: "Old" }, tags: ["a"], later }, "layout:default": { user: { id: 1 } } }
+  let painted: unknown
+  try {
+    actionSetup(async () => routesAnswer({}), {
+      app,
+      route: {
+        name: "index",
+        path: "/",
+        fullPath: "/",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      payload: { route: "index", data: {}, reads, state: {}, config: {}, serverRendered: true },
+      adapter: { update: ({ payload }) => void (painted = payload.reads) },
+    })
+    await settle()
+    const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+    await shared.show({ index: { post: { title: "New" } } })
+    expect(painted).toEqual({ ...reads, index: { ...reads.index, post: { title: "New" } } })
+    expect((painted as typeof reads).index.later).toBe(later)
+    expect(reads.index.post).toEqual({ title: "Old" })
   } finally {
     delete (globalThis as Record<symbol, unknown>)[key]
   }

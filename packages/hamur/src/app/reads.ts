@@ -3,6 +3,7 @@ import { loadChunk } from "./chunk.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { decided } from "./deciding.ts"
 import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
+import { watchSlowRead } from "./dev-warn.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { pastCache } from "./function-page.ts"
@@ -18,6 +19,7 @@ import {
 } from "./redirect.ts"
 import type { LayoutMap, LazyRoute, PageModule } from "./routes.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
+import { timedRead } from "./timing.ts"
 import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
@@ -120,13 +122,15 @@ interface Run {
   held?: Held
 }
 
-type Call = (input: unknown, init: { signal: AbortSignal } | ReadContext) => unknown
+type Call = (input: unknown, init: { signal: AbortSignal; headers?: Record<string, string> } | ReadContext) => unknown
 
 interface Wanted {
   level: string
   name: string
   key: string
   input: unknown
+  /** The path of its page, for messages. */
+  path: string
   module(): Promise<unknown>
   /** Calls the handler by its id, without the module. */
   call?: Call
@@ -148,7 +152,10 @@ interface Wanted {
 }
 
 /** A read on screen, with what sends it again; `instance` names the page it is on when that stays in memory once it is left. */
-type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "module" | "lazy"> & { held: Held; instance?: string }
+type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "path" | "module" | "lazy"> & {
+  held: Held
+  instance?: string
+}
 
 type Place = Pick<Shown, "level" | "name" | "instance">
 
@@ -330,6 +337,7 @@ function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTa
   const wanted = {
     level: level.id,
     name,
+    path: place.path,
     module: level.module,
     ...(record.lazy ? { lazy: true as const } : {}),
   }
@@ -495,11 +503,22 @@ export function createPageReads({
   /** The keys whose last run was let go because code that may change who asks came after it: the browser's HTTP cache may hold its answer. */
   const superseded = new Set<string>()
 
-  function send({ key, name, input, module, call, ahead, ...wanted }: Wanted): Run {
+  function send({ key, level, name, path, input, module, call, ahead, ...wanted }: Wanted): Run {
     const past = superseded.delete(key)
     const fresh = wanted.fresh || past || isPastDue(key)
     const controller = new AbortController()
     const { signal } = controller
+    const ofApp = isFunctionKey(key)
+    const ask = async (traceparent?: string) => {
+      // The await comes first also with `call`: the call looks its run up by the signal.
+      const fn = await (call ?? functionOf({ module, name }))
+      signal.throwIfAborted()
+      if (ofApp) note(fn, key)
+      const context = ofApp
+        ? ({ signal, runtimeConfig: runtimeConfig?.() } as ReadContext)
+        : { signal, ...(traceparent === undefined ? {} : { headers: { traceparent } }) }
+      return fresh ? pastCache(() => fn(input, context)) : fn(input, context)
+    }
     const run: Run = {
       key,
       controller,
@@ -510,15 +529,7 @@ export function createPageReads({
       order: ++sends,
       ...(fresh ? { fresh } : {}),
       ...(ahead ? { ahead } : {}),
-      value: (async () => {
-        // The await comes first also with `call`: the call looks its run up by the signal.
-        const fn = await (call ?? functionOf({ module, name }))
-        signal.throwIfAborted()
-        const ofApp = isFunctionKey(key)
-        if (ofApp) note(fn, key)
-        const context = ofApp ? ({ signal, runtimeConfig: runtimeConfig?.() } as ReadContext) : { signal }
-        return fresh ? pastCache(() => fn(input, context)) : fn(input, context)
-      })(),
+      value: watchSlowRead(name, level, path, () => timedRead(name, level, !ofApp, ask)),
     }
     runs.set(signal, run)
     running.set(key, run)
@@ -1157,7 +1168,7 @@ export function createPageReads({
 
   /** `value` of `run` for a component, which reads on until `signal` ends it; `undefined` for one of before. */
   async function joined(run: Run, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
-    const wanted: Wanted = { level: "", name: "", key: run.key, input: undefined, module: async () => ({}) }
+    const wanted: Wanted = { level: "", name: "", path: "", key: run.key, input: undefined, module: async () => ({}) }
     take(wanted, signal, new Map([[run.key, run]]))
     const data = await run.value
     return isBefore(run) || run.decided !== decided() || leaves(data) ? undefined : { sent: run.sent, data }
@@ -1268,14 +1279,14 @@ export function createPageReads({
     const opened = new Set<string>()
     const values = groups.flatMap((group) => group.given().map((each) => ({ ...each, over: group.over })))
     const released: Array<Wanted["release"]> = []
-    for (const { level, name, key, input, module, lazy, held: given, release, over } of values) {
+    for (const { level, name, key, input, path, module, lazy, held: given, release, over } of values) {
       if (!given || !has(level)) continue
       const held = current(given)
       if (!opened.has(level)) next.set(level, new Map(over ? next.get(level) : undefined))
       opened.add(level)
       if (!held.file && !isPending(held) && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
       const instance = over ? screen.get(level)?.get(name)?.instance : instances?.get(level)
-      const shown: Shown = { level, name, key, input, module, ...(lazy ? { lazy } : {}), held }
+      const shown: Shown = { level, name, key, input, path, module, ...(lazy ? { lazy } : {}), held }
       if (instance !== undefined) shown.instance = instance
       next.get(level)!.set(name, shown)
       noteShown(shown)

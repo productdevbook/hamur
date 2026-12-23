@@ -55,7 +55,7 @@ test("a component's hooks stop with it, page:data comes before page:finish, onAp
   const result = JSON.parse(out)
   expect(result.readyBefore).toBe(0)
   expect(result.ready).toBe(1)
-  expect(result.whileMounted).toEqual(['data {"index":{"n":1}}', "finish"])
+  expect(result.whileMounted).toEqual(['data {"id":1}', "finish"])
   expect(result.order).toEqual(result.whileMounted)
   expect(result.errors).toEqual(["boom"])
 })

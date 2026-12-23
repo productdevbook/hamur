@@ -537,7 +537,7 @@ function installTiming(): void
 
 ### `installDevWarnings`
 
-Import from `hamur/adapter/dev`. The `hamur dev` client entry calls `installDevWarnings(adapter, slowMs)` before `start()`, with `devServer.slowWarning` as `slowMs`, and starts with the returned entry. From then on a loader, route middleware, app plugin setup or async-data handler still running after `slowMs` milliseconds logs `[hamur] loader of blog-slug is still running after 4 s (/blog/x)` once per call as a `console.warn` (`false` sets no timer); a client navigation to a page with `meta.instant` that waits more than 200 ms with no pending component and no prefetched data logs `[hamur] /slow blocked 300 ms on app/pages/slow.load.ts` and shows it in a dismissible notice; and after each `mount` and `update` a parent route that rendered no `Outlet` while its child matched logs `[hamur] Route "parent" rendered no Outlet; "parent-child" is not shown` once per pair. `notice` replaces the function that shows the notice. No production client holds it.
+Import from `hamur/adapter/dev`. The `hamur dev` client entry calls `installDevWarnings(adapter, slowMs)` before `start()`, with `devServer.slowWarning` as `slowMs`, and starts with the returned entry. From then on a read, route middleware, app plugin setup or async-data handler still running after `slowMs` milliseconds logs `[hamur] read post of blog-slug is still running after 4 s (/blog/x)` once per call as a `console.warn` (`false` sets no timer); a client navigation to a page with `meta.instant` that waits more than 200 ms with no pending component and no prefetched data (each read it waited for sent by a prefetch counts as that) logs `[hamur] /slow blocked 300 ms on app/pages/slow.tsx` and shows it in a dismissible notice; and after each `mount` and `update` a parent route that rendered no `Outlet` while its child matched logs `[hamur] Route "parent" rendered no Outlet; "parent-child" is not shown` once per pair. `notice` replaces the function that shows the notice. No production client holds it.
 
 ```ts
 function installDevWarnings<A extends AdapterClientEntry>(
@@ -1005,13 +1005,13 @@ function previewDraft(app: AppContext): boolean
 
 ### `DraftPage`
 
-What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` when the server answered the first page as a draft request, for a script that is not part of the app's bundle, such as the [live preview](/api-reference/cms#live-preview) of `@hamur/cms`. With it the script shows other data on the page without asking the server: `app.asyncData.setData(key, data)` for what `useAsyncData` read, `show(data)` for what `load` returned. A page a visitor gets has no such global, and neither has one without an app in the browser (`app.scripts: false`, a page of islands).
+What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` when the server answered the first page as a draft request, for a script that is not part of the app's bundle, such as the [live preview](/api-reference/cms#live-preview) of `@hamur/cms`. With it the script shows other data on the page without asking the server: `app.asyncData.setData(key, data)` for what `useAsyncData` read, `show(data)` for what a read gave. `show` changes what is painted and no cached value, so the next read of the same handler and input brings the server's value back. A page a visitor gets has no such global, and neither has one without an app in the browser (`app.scripts: false`, a page of islands).
 
 ```ts
 interface DraftPage {
   app: AppContext
-  data(): Record<string, unknown> // the load data of the page on screen, without what useAsyncData read
-  show(data: Record<string, unknown>): Promise<void> // paints the page again with it: no request for data, no history entry; settles once painted
+  data(): Record<string, Record<string, unknown>> // the values of the reads on screen, by route name, slot page or "layout:<name>", then by read; a lazy read's is a promise
+  show(data: Record<string, Record<string, unknown>>): Promise<void> // paints the page again with these in place of its own: no request, no history entry; settles once painted
 }
 ```
 

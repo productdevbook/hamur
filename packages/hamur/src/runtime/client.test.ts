@@ -182,6 +182,33 @@ test("client plugins run in order on the app context before the route hydrates, 
   expect(typeof hydrated?.error?.show).toBe("function")
 })
 
+test.each([
+  ["the reads of the document by route and name", { index: { post: { title: "Home" } } }],
+  ["an empty object where the page has none", undefined],
+])("the first page:data gives %s, without what useAsyncData read", async (_, reads) => {
+  install({
+    route: "index",
+    data: { $async: { list: { data: [1] } } },
+    ...(reads ? { reads } : {}),
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const seen: unknown[] = []
+  await start({
+    routes,
+    rootId: "__hamur",
+    plugins: [
+      record(
+        "watcher",
+        (app) => void app.hooks.hook("page:data", ({ route, data }) => void seen.push([route.name, data])),
+      ),
+    ],
+    adapter: { hydrate() {}, mount() {}, update() {} },
+  })
+  expect(seen).toEqual([["index", reads ?? {}]])
+})
+
 test("start settles the deferred values queued before the entry ran, marks them before hydrate, and settles each later one as its script runs", async () => {
   const resolveQueue = globalThis as { __hamur_resolve?: Array<[number, 0 | 1, string]> }
   resolveQueue.__hamur_resolve = [
@@ -2275,42 +2302,52 @@ test("a navigation that starts while a data-only page hydrates and never paints 
 })
 
 const PART = "0123456789abcdef"
-const docsRoutes = (calls: string[]): LazyRoute[] => [
-  {
-    name: "docs",
-    path: "/docs",
-    hasLoader: true,
-    sharedLoader: async () => ({ load: () => (calls.push("load docs"), { from: "load" }) }),
-    component: async () => (calls.push("chunk docs"), { default: "docs" }),
-    children: ["a", "b"].map((page) => ({
-      name: `docs-${page}`,
-      path: `/docs/${page}`,
-      children: [],
-      component: async () => (calls.push(`chunk docs-${page}`), { default: page }),
-    })),
-  },
-]
+/** `/docs/a` and `/docs/b` below a page that reads `tree`, which takes `?v`, and `user`. */
+const docsRoutes = (calls: string[], tree: (input: unknown) => unknown = () => ({ from: "handler" })): LazyRoute[] => {
+  const handler = (id: string, run: (input: unknown) => unknown) =>
+    Object.assign(async (input: unknown) => (calls.push(`read ${id}`), run(input)), { id })
+  const reads = {
+    tree: read(handler("tree", tree) as never),
+    user: read(handler("user", () => "browser") as never),
+  } as unknown as Reads
+  return [
+    {
+      name: "docs",
+      path: "/docs",
+      reads: { tree: { h: "tree", i: { v: { "~s": "v" } }, code: true }, user: { h: "user", code: true } },
+      component: async () => (calls.push("chunk docs"), { default: "docs", reads }),
+      children: ["a", "b"].map((page) => ({
+        name: `docs-${page}`,
+        path: `/docs/${page}`,
+        children: [],
+        component: async () => (calls.push(`chunk docs-${page}`), { default: page }),
+      })),
+    },
+  ]
+}
+const readsOfDocs = (payload: Payload) => (payload.reads as Record<string, Record<string, unknown>>).docs!
 
-function linkedDocument(): void {
+function linkedDocument(query = ""): void {
   install({
     route: "docs-a",
-    data: { "docs-a": { page: "a" } },
-    parts: { docs: PART },
+    data: {},
+    reads: { docs: { user: "build" } },
+    parts: { docs: { tree: PART } },
     state: {},
     config: { public: {} },
     serverRendered: true,
     prerendered: true,
     buildId: "b1",
   })
-  ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
+  ;(location as unknown as { href: string }).href = `http://localhost/docs/a${query}`
 }
 
-test("a document that links a part reads it after the plugins and the route chunks, before hydrate; hydrate gets the data without parts, and the first navigation does not fetch the part again", async () => {
+test("a document that links a part reads it after the plugins and the route chunks, before hydrate; hydrate gets the read without parts, and the first navigation does not fetch the part again", async () => {
   linkedDocument()
   const page = clickable()
   const calls: string[] = []
   const sent: string[] = []
-  let hydrated: { data: Record<string, unknown>; parts: boolean } | undefined
+  let hydrated: { docs: Record<string, unknown>; parts: boolean } | undefined
   let navigator: Navigator | undefined
   const updates: Payload[] = []
   try {
@@ -2326,8 +2363,9 @@ test("a document that links a part reads it after the plugins and the route chun
         if (pathname === "/docs/b/_payload.json")
           return jsonResponse({
             route: "docs-b",
-            data: { "docs-b": { page: "b" } },
-            parts: { docs: PART },
+            data: {},
+            reads: { docs: { user: "build" } },
+            parts: { docs: { tree: PART } },
             state: {},
             buildId: "b1",
           })
@@ -2337,14 +2375,15 @@ test("a document that links a part reads it after the plugins and the route chun
         await start({
           routes: docsRoutes(calls),
           rootId: "__hamur",
+          features: { reads: readsFeature },
           paths: { ...emptyClientPaths(), payloads: true },
           navigation: { focus: "none" as const },
           plugins: [record("plugin", () => void calls.push("plugin"))],
           onNavigator: (made) => void (navigator = made),
           adapter: {
-            hydrate: (ctx) => {
+            hydrate: ({ payload }) => {
               calls.push("hydrate")
-              hydrated = { data: { ...(ctx.payload.data as Record<string, unknown>) }, parts: "parts" in ctx.payload }
+              hydrated = { docs: { ...readsOfDocs(payload) }, parts: "parts" in payload }
             },
             mount() {},
             update: (ctx) => void updates.push(ctx.payload),
@@ -2355,11 +2394,11 @@ test("a document that links a part reads it after the plugins and the route chun
     )
     expect(calls.slice(0, calls.indexOf("part"))).toEqual(["plugin", "chunk docs", "chunk docs-a"])
     expect(calls.indexOf("hydrate")).toBeGreaterThan(calls.indexOf("part"))
-    expect(calls.filter((call) => call === "part" || call === "load docs")).toEqual(["part"])
-    expect(hydrated).toEqual({ data: { "docs-a": { page: "a" }, docs: { tree: [1, 2] } }, parts: false })
+    expect(calls.filter((call) => call === "part" || call.startsWith("read "))).toEqual(["part"])
+    expect(hydrated).toEqual({ docs: { user: "build", tree: { tree: [1, 2] } }, parts: false })
     expect(sent.filter((path) => path.startsWith("/_hamur/payload/"))).toEqual([`/_hamur/payload/${PART}.json`])
     expect(sent).toContain("/docs/b/_payload.json")
-    expect((updates.at(-1)!.data as Record<string, unknown>).docs).toBe(hydrated!.data.docs)
+    expect(readsOfDocs(updates.at(-1)!).tree).toBe(hydrated!.docs.tree)
   } finally {
     navigator?.destroy()
     page.restore()
@@ -2367,13 +2406,14 @@ test("a document that links a part reads it after the plugins and the route chun
   }
 })
 
-test("a linked part that fails twice is read again after 250 ms, then warns, runs the route's load and hydrates without a reload", async () => {
-  linkedDocument()
+test("a linked part that fails is read again after 250 ms, then its read alone runs with the input of the build before hydrate, with a warning and no reload", async () => {
+  linkedDocument("?v=2")
   const warnings: unknown[] = []
   const original = console.warn
   console.warn = (value: unknown) => void warnings.push(value)
   let hydrated: Record<string, unknown> | undefined
   const parts: number[] = []
+  const inputs: unknown[] = []
   const calls: string[] = []
   try {
     await withFetch(
@@ -2384,10 +2424,11 @@ test("a linked part that fails twice is read again after 250 ms, then warns, run
       },
       () =>
         start({
-          routes: docsRoutes(calls),
+          routes: docsRoutes(calls, (input) => (inputs.push(input), { from: "handler" })),
           rootId: "__hamur",
+          features: { reads: readsFeature },
           adapter: {
-            hydrate: (ctx) => void (hydrated = { ...(ctx.payload.data as Record<string, unknown>) }),
+            hydrate: ({ payload }) => void (hydrated = { ...readsOfDocs(payload) }),
             mount() {},
             update() {},
           },
@@ -2400,11 +2441,81 @@ test("a linked part that fails twice is read again after 250 ms, then warns, run
   expect(parts).toHaveLength(2)
   expect(parts[1]! - parts[0]!).toBeGreaterThanOrEqual(240)
   expect(warnings).toEqual([
-    `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); its load runs in the browser`,
+    `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); its read runs in the browser`,
   ])
-  expect(calls.filter((call) => call === "load docs")).toEqual(["load docs"])
-  expect(hydrated).toEqual({ "docs-a": { page: "a" }, docs: { from: "load" } })
+  expect(calls.filter((call) => call.startsWith("read "))).toEqual(["read tree"])
+  expect(inputs).toEqual([{}])
+  expect(hydrated).toEqual({ user: "build", tree: { from: "handler" } })
   expect(reloads).toBe(0)
+})
+
+test("a handler that redirects where a linked part could not be read leaves the document without hydrating it", async () => {
+  linkedDocument()
+  const replaced: string[] = []
+  const hydrated: string[] = []
+  ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+  const original = console.warn
+  console.warn = () => {}
+  try {
+    await withFetch(
+      async () => new Response("missing", { status: 404 }),
+      () =>
+        start({
+          routes: docsRoutes([], () => redirect("/login")),
+          rootId: "__hamur",
+          features: { reads: readsFeature },
+          adapter: { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} },
+        }),
+    )
+  } finally {
+    console.warn = original
+    setBuildId(undefined)
+  }
+  expect(replaced).toEqual(["/login"])
+  expect(hydrated).toEqual([])
+})
+
+test("a part that a page and its slot link and that cannot be read is asked for both, with one warning", async () => {
+  const getMe = Object.assign(async () => "handler", { id: "me" })
+  const reading = {
+    component: async () => ({ default: "page", reads: { me: read(getMe) } as unknown as Reads }),
+    reads: { me: { h: "me", code: true as const } },
+  }
+  install({
+    route: "index",
+    data: {},
+    parts: { index: { me: PART }, "index@side": { me: PART } },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    prerendered: true,
+  })
+  const warnings: unknown[] = []
+  const original = console.warn
+  console.warn = (value: unknown) => void warnings.push(value)
+  let hydrated: unknown
+  try {
+    await withFetch(
+      async () => new Response("missing", { status: 404 }),
+      () =>
+        start({
+          routes: [
+            {
+              ...routes[0]!,
+              ...reading,
+              slots: { side: { routes: [{ name: "index@side", path: "/", children: [], ...reading }] } },
+            },
+          ],
+          rootId: "__hamur",
+          features: { reads: readsFeature },
+          adapter: { hydrate: ({ payload }) => void (hydrated = payload.reads), mount() {}, update() {} },
+        }),
+    )
+  } finally {
+    console.warn = original
+  }
+  expect(warnings).toHaveLength(1)
+  expect(hydrated).toEqual({ index: { me: "handler" }, "index@side": { me: "handler" } })
 })
 
 test("on a static build a linked part that fails twice rejects the start with the part named, without hydrate or a reload", async () => {
@@ -2420,10 +2531,11 @@ test("on a static build a linked part that fails twice rejects the start with th
           start({
             routes: docsRoutes(calls),
             rootId: "__hamur",
+            features: { reads: readsFeature },
             adapter: { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} },
           }),
         ).rejects.toThrow(
-          `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no load to run instead`,
+          `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no server to ask instead`,
         )),
     )
   } finally {
@@ -2431,9 +2543,106 @@ test("on a static build a linked part that fails twice rejects the start with th
     setBuildId(undefined)
   }
   expect(hydrated).toEqual([])
-  expect(calls.filter((call) => call === "load docs")).toEqual([])
+  expect(calls.filter((call) => call.startsWith("read "))).toEqual([])
   expect(reloads).toBe(0)
 })
+
+test("a slot whose search schema refuses the query of the URL gets the read of a part that cannot be read, asked as the build asked it", async () => {
+  const inputs: unknown[] = []
+  const getTab = Object.assign(async (input: unknown) => (inputs.push(input), "handler"), { id: "tab" })
+  const search = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) =>
+        (value as { tab?: unknown }).tab === undefined ? { value } : { issues: [{ message: "no such tab" }] },
+    },
+  }
+  const side: LazyRoute = {
+    name: "index@side",
+    path: "/",
+    children: [],
+    component: async () => ({
+      default: "side",
+      search: search as never,
+      reads: { tab: read(getTab as never) } as unknown as Reads,
+    }),
+    reads: { tab: { h: "tab", i: { tab: { "~s": "tab" } }, code: true } },
+  }
+  install({
+    route: "index",
+    data: {},
+    parts: { "index@side": { tab: PART } },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    prerendered: true,
+  })
+  ;(location as unknown as { href: string }).href = "http://localhost/?tab=bad"
+  const original = console.warn
+  console.warn = () => {}
+  let hydrated: unknown
+  try {
+    await withFetch(
+      async () => new Response("missing", { status: 404 }),
+      () =>
+        start({
+          routes: [{ ...routes[0]!, slots: { side: { routes: [side] } } }],
+          rootId: "__hamur",
+          features: { reads: readsFeature },
+          adapter: { hydrate: ({ payload }) => void (hydrated = payload.reads), mount() {}, update() {} },
+        }),
+    )
+  } finally {
+    console.warn = original
+  }
+  expect(inputs).toEqual([{}])
+  expect(hydrated).toEqual({ "index@side": { tab: "handler" } })
+})
+
+test.each([
+  ["without load files", false],
+  ["with a load file", true],
+] as const)(
+  "on a static build a shell whose payload file names a part that cannot be read fails with the part named, %s",
+  async (_, hasLoader) => {
+    install({ route: "docs-a", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
+    const mounted: string[] = []
+    const calls: string[] = []
+    setPrerenderedData(true)
+    try {
+      await withFetch(
+        async (input) =>
+          new URL(input, "http://localhost").pathname === "/docs/a/_payload.json"
+            ? jsonResponse({
+                route: "docs-a",
+                data: {},
+                reads: { docs: { user: "build" } },
+                parts: { docs: { tree: PART } },
+                state: {},
+              })
+            : new Response("missing", { status: 404 }),
+        async () =>
+          void (await expect(
+            start({
+              routes: docsRoutes(calls).map((route) => (hasLoader ? { ...route, hasLoader } : route)),
+              rootId: "__hamur",
+              features: { reads: readsFeature },
+              adapter: { hydrate() {}, mount: () => void mounted.push("mount"), update() {} },
+            }),
+          ).rejects.toThrow(
+            `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no server to ask instead`,
+          )),
+      )
+    } finally {
+      setPrerenderedData(false)
+    }
+    expect(mounted).toEqual([])
+    expect(calls.filter((call) => call.startsWith("read "))).toEqual([])
+    expect(reloads).toBe(0)
+  },
+)
 
 const resumable = (loaded: string[]) => ({
   routes: [
