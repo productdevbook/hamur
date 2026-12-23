@@ -112,13 +112,13 @@ function readOf(part: string): GraphRead {
 
 /**
  * The chunk graph's file `part`, read at the first call, which takes the start trigger's read of the entry's when it made one; a failed
- * read rejects every waiting call, and the next call reads it again, `GRAPH_ATTEMPTS` in all.
+ * read rejects every waiting call, and the next call reads it again, the entry's `GRAPH_ATTEMPTS` times in all.
  */
 function loadPart(part: string): Promise<ChunkGraph> {
   const read = readOf(part)
   if (read.graph) return Promise.resolve(read.graph)
   if (read.loading) return read.loading
-  if (read.attempts >= GRAPH_ATTEMPTS) return Promise.reject(read.failure)
+  if (part === ENTRY && read.attempts >= GRAPH_ATTEMPTS) return Promise.reject(read.failure)
   read.attempts++
   const { credentials } = source!
   const { url: entryURL, parts, query } = graphPlace()
@@ -251,7 +251,7 @@ export interface ChunkGraph {
   css: Record<string, number>
 }
 
-/** A failed read of the chunk graph is tried again at a later call, up to this many reads in all. */
+/** A failed read of the graph's one file, or of the entry's part, is tried again at a later call, up to this many reads in all. */
 const GRAPH_ATTEMPTS = 2
 
 /**
@@ -324,11 +324,11 @@ export function installPreload(
     append(key, "modulepreload")
   }
   const append = (key: string, rel: "modulepreload" | "prefetch"): void => {
+    if (rel === "modulepreload") readPart(key)
     const url = chunkURL(key)
     const selector =
       rel === "modulepreload" ? 'link[rel="modulepreload"]' : 'link[rel="modulepreload"], link[rel="prefetch"]'
     if (Array.from(document.querySelectorAll(selector)).some((link) => link.getAttribute("href") === url)) return
-    if (rel === "modulepreload") readPart(key)
     const link = document.createElement("link")
     link.rel = rel
     link.href = url
@@ -381,7 +381,8 @@ export function installPreload(
   const whenRead = (part: string, run: (graph: ChunkGraph) => void): void => {
     const read = readOf(part)
     if (read.graph) return run(read.graph)
-    if (read.attempts >= GRAPH_ATTEMPTS && !read.loading) return
+    // A link is a guess, so only an `import()` asks again for a part that failed.
+    if (!read.loading && read.attempts >= (part === ENTRY ? GRAPH_ATTEMPTS : 1)) return
     loadPart(part).then(run, () => {})
   }
   const whenListed = (specifier: string, from: string | undefined, run: () => void): void => {
@@ -412,6 +413,7 @@ export function installPreload(
         whenListed(specifier, from, () => {
           const key = keyOf(specifier)
           if (key === undefined || !chunks.has(key)) return
+          walk(staticEdges, key, new Set(), readPart)
           if (chunks.get(key)!.parted) whenRead(key, () => prefetchTargets(key))
           else prefetchTargets(key)
         })

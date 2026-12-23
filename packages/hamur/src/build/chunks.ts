@@ -6,7 +6,7 @@ import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
-import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
+import { CLIENT_ENTRY_INPUT, noVirtualOutput, ROUTE_CHUNKS_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./asset-name.ts"
@@ -14,7 +14,15 @@ import { documentChunkKey, islandChunkEntries } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
 import { createMinifiers, minifyEntry, type SourceMapFile } from "./minify.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
-import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphPart, graphSpecifier } from "../shared/app-id.ts"
+import {
+  appGlobal,
+  chunkPrefix,
+  DEFAULT_APP_ID,
+  globalReference,
+  graphPart,
+  graphSpecifier,
+  pagePart,
+} from "../shared/app-id.ts"
 
 export { graphSpecifier }
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
@@ -629,12 +637,14 @@ export async function stableChunks(
     const code = await readFile(file, "utf8")
     try {
       const framework = path === entry || outputs[path]!.entryPoint?.startsWith("hamur-virtual:")
+      // What the route manifest files name; the browser asks for their part without knowing how many there are.
+      const discovered = outputs[path]!.entryPoint === ROUTE_CHUNKS_INPUT
       const table = tabled(path)
       const partOf = (target: string) => {
         const size = table.get(target) ?? 0
-        const digits = sha(keyOf(target)).slice(0, size > LARGE_TABLE ? 2 : 1)
-        if (framework) return size > LARGE_TABLE && !render ? `${ENTRY_KEY}/${digits}` : undefined
-        return size ? `${keyOf(path)}/${digits}` : keyOf(path)
+        const key = keyOf(target)
+        if (framework) return discovered || (size > LARGE_TABLE && !render) ? pagePart(key) : undefined
+        return size ? `${keyOf(path)}/${key.slice(0, size > LARGE_TABLE ? 2 : 1)}` : keyOf(path)
       }
       const { edits, dynamic, bare } = editor(code, (url) => partOf(byURL.get(url)!))
       const loaded = [...new Set(dynamic.map((url) => byURL.get(url)!))]
@@ -880,7 +890,7 @@ const PART_ROOM = 4_096
 
 /**
  * `graph` in parts, by name. The part of a chunk with `import()`s lists the chunks they name with their static closure, those of a table
- * in 16 or 256 parts by the hash of their key; `entry` those of the entry and of the framework's own modules, the chunks nothing else lists,
+ * in 16 or 256 parts by the start of their key; `entry` those of the entry and of the framework's own modules, the chunks nothing else lists,
  * the CSS and everything the render imports reach; a `<folder>` the chunks with a `<folder>/<name>` key. A part also takes in what its
  * chunks import with `import()` in turn, nearest first, while that stays within `limit`; `parts` lists the others, whose own part the
  * browser reads as it loads them.

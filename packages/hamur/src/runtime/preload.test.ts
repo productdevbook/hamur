@@ -673,13 +673,15 @@ describe("__hamur_import and cssURL", () => {
       ...graphOf(keys),
       ...more,
     })
-    const parts: Record<string, ChunkGraph> = {
+    const shape = (): Record<string, ChunkGraph> => ({
       entry: part({ page: ["shared"], other: [] }, { parts: [1], styles: ["sheet"], css: { app: 0 } }),
       page: part({ page: [], late: ["shared"], widget: [] }, { dynamic: { "1": [0] }, parts: [3] }),
       widget: part({ deep: [] }),
       "islands/vue": part({ "islands/vue/Cart": [] }),
-    }
+    })
+    let parts = shape()
     const install = (imports: Record<string, string> = {}, query = "") => {
+      parts = shape()
       const { added } = fakeDocument()
       const map = { imports: { "#hamur-chunk/graph": `${FOLDER}entry.json${query}`, ...imports } }
       const base = globalThis.document as unknown as { querySelector(selector: string): unknown }
@@ -734,6 +736,46 @@ describe("__hamur_import and cssURL", () => {
         ["prefetch", "/_hamur/late.js"],
         ["prefetch", "/_hamur/shared.js"],
       ])
+    })
+
+    test("once a page is idle, the parts of the chunks its start imports statically are read, linked by the document or not", async () => {
+      const { added, calls } = install({ "#hamur-chunk/page": "/_hamur/page.js", "#hamur-chunk/dep": "/_hamur/dep.js" })
+      parts.entry = part({ dep: [], page: ["dep"] }, { parts: [0] })
+      parts.dep = part({ dialog: [] })
+      const link = { rel: "modulepreload", href: "/_hamur/dep.js", getAttribute: () => "/_hamur/dep.js" }
+      added.push(link)
+      await globalThis.__hamur_import!("#hamur-chunk/page")
+      globalThis.__hamur_prefetch!()
+      await settle()
+      expect(calls).toContain(`${FOLDER}dep.json`)
+      expect(added).toEqual([link])
+      const before = calls.length
+      expect(await globalThis.__hamur_import!("#hamur-chunk/dialog", "dep")).toEqual({ from: "/_hamur/dialog.js" })
+      expect(calls.slice(before)).toEqual(["/_hamur/dialog.js"])
+    })
+
+    test("a part that failed is read again at each import() that needs it, and a read ahead that failed does not count", async () => {
+      const { calls } = install()
+      let online = false
+      const served = globalThis.fetch
+      const asked: string[] = []
+      globalThis.fetch = (async (url: string, init: RequestInit) => {
+        asked.push(url)
+        if (!online && url.endsWith("late.json")) throw new TypeError("offline")
+        return served(url, init)
+      }) as unknown as typeof fetch
+      parts.late = part({ dialog: [] })
+      const dialog = () => globalThis.__hamur_import!("#hamur-chunk/dialog", "late")
+      globalThis.__hamur_preload!("#hamur-chunk/dialog", true, "late")
+      await settle()
+      for (let click = 0; click < 3; click++)
+        expect(await dialog().then(String, (error: Error) => error.message)).toBe(
+          `[hamur] The chunk graph ${FOLDER}late.json did not load: offline`,
+        )
+      expect(asked).toEqual(Array(4).fill(`${FOLDER}late.json`))
+      online = true
+      expect(await dialog()).toEqual({ from: "/_hamur/dialog.js" })
+      expect(calls).toContain("/_hamur/dialog.js")
     })
 
     test("a part that does not load rejects its own import()s only", async () => {

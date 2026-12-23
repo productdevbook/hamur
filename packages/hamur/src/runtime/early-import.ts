@@ -5,8 +5,8 @@
  * chunk graph at `graph` gives, the folder of the chunks, `<file>.js` and `graph`'s query; of a graph in parts, by the part of `from`, the
  * key of the chunk the `import()` is written in, or without one the part `preload.ts` reads.
  * The graph is read with `fetch`, the credentials `crossOrigin` gives a module script and the `integrity` the import map lists for it.
- * A key the graph lacks rejects; a failed read of a file of the graph rejects every waiting call, and the next call reads it again, twice in
- * all. The build writes this function's text, minified, into the document; it reads nothing outside itself.
+ * A key the graph lacks rejects; a failed read of a file of the graph rejects every waiting call, and the next call reads it again, the entry's
+ * part or the one file twice in all. The build writes this function's text, minified, into the document; it reads nothing outside itself.
  */
 export function earlyImport(
   name: string,
@@ -52,7 +52,7 @@ export function earlyImport(
   const chunks = (url: string): Promise<{ keys: string[]; files: string[] }> => {
     const state = (reads[url] ??= { attempts: 0 })
     if (state.loading) return state.loading
-    if (state.attempts >= 2) return Promise.reject(state.failure)
+    if (url === graph && state.attempts >= 2) return Promise.reject(state.failure)
     state.attempts++
     const integrity = maps().find((map) => map.integrity?.[url])?.integrity?.[url]
     state.loading = fetch(url, {

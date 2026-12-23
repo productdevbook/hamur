@@ -28,7 +28,7 @@ import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { createContentMemo } from "./memo.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
-import { graphPart } from "../shared/app-id.ts"
+import { graphPart, pagePart } from "../shared/app-id.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -980,16 +980,19 @@ describe("stableChunks", () => {
     expect(new Set(added.filter((name) => name.endsWith(".json")).map((name) => name.split("/")[1])).size).toBe(1)
   }, 120_000)
 
+  const manyPages = (count: number) => ({
+    ...PAGES,
+    ...Object.fromEntries(
+      Array.from({ length: count }, (_, at) => [
+        `app/pages/p${at}.ts`,
+        `import "./p.css";\nexport default () => "page ${at}";\n`,
+      ]),
+    ),
+    "app/pages/p.css": ".p { color: red }",
+  })
+
   test("the pages of an app with more than 512 of them are listed in parts of their own", async () => {
-    const pages = Array.from({ length: 520 }, (_, at) => [
-      `app/pages/p${at}.ts`,
-      `import "./p.css";\nexport default () => "page ${at}";\n`,
-    ])
-    const { manifest, hamur, dir, read } = await build({
-      ...PAGES,
-      ...Object.fromEntries(pages),
-      "app/pages/p.css": ".p { color: red }",
-    })
+    const { manifest, hamur, dir, read } = await build(manyPages(520))
     const url = manifest.importMap!["#hamur-chunk/graph"]!
     const entryPart = JSON.parse(await read(url)) as ChunkGraph
     const calls = [
@@ -1003,6 +1006,25 @@ describe("stableChunks", () => {
     }
     expect((await readdir(join(dir, url.slice("/_hamur/".length, -".json".length)))).length).toBeLessThanOrEqual(256)
   }, 120_000)
+
+  test.each([400, 520])(
+    'app.routeDiscovery "lazy" with %d pages lists each page in the part the browser asks for with its route manifest record',
+    async (count) => {
+      const { manifest, hamur, read, specifiers } = await build(
+        manyPages(count),
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { routeDiscovery: "lazy" } }));`,
+      )
+      const url = manifest.importMap!["#hamur-chunk/graph"]!
+      const pages = [...specifiers!].filter(([file]) => /\/app\/pages\/p\d+\.ts$/.test(file))
+      expect(pages).toHaveLength(count)
+      for (const [, specifier] of pages) {
+        const key = specifier.slice("#hamur-chunk/".length)
+        const part = JSON.parse(await read(url.replace(/entry\.json$/, `${pagePart(key)}.json`))) as ChunkGraph
+        expect(`/_hamur/${part.files[part.keys.indexOf(key)]}.js`).toBe(hamur.chunkURLs![specifier]!)
+      }
+    },
+    120_000,
+  )
 
   test("build.sri lists the chunk graph's file in integrity", async () => {
     const { manifest, read } = await build(
