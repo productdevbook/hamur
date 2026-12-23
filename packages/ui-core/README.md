@@ -1180,3 +1180,14 @@ and part states (`CalendarCellPartState`, `INERT_CALENDAR_CELL_PART_STATE`,
 `getDatePickerFollowPage` (each the one page key to set, or `null`), `getDatePickerViewReset` with
 the unit, `getDatePickerFieldToday` and `getDatePickerCalendarProps` (what the popup calendar takes
 by unit). `test/calendarRootRules.test.ts` and `test/datePickerRootRules.test.ts` cover them.
+
+## Wheel Picker
+
+`wheel-picker.ts` holds the decisions of Wheel Picker: the item a column shows for a value
+(`getWheelPickerIndex`: the first enabled one without a value, and when the items lost it the one at the
+same index, else the last, passing over disabled ones), the item a scroll position rests on
+(`getWheelPickerRestIndex`: the nearest row, then the nearest enabled one the way the column moved),
+where a key goes (`getWheelPickerKeyTarget`, never past an end; a page is `getWheelPickerPageSize`, the
+rows in view less one), what typing matches (`matchesWheelPickerLabel`, with or without the leading
+zeros), which label names which column (`pairWheelPickerLabels`), and the styles of the parts from
+`--wheel-picker-item-height` and `--wheel-picker-visible-count`. `test/wheel-picker.test.ts` covers them.

@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; `link-card`; `wheel-picker`; `log`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -771,6 +771,11 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **Wheel Picker.** `<hamur-wheel-picker>` with `<hamur-wheel-picker-column-label>`,
+  `<hamur-wheel-picker-indicator>` and `<hamur-wheel-picker-column>`. A column renders a
+  `<hamur-wheel-picker-item>` per entry of its `items` property; in HTML alone, write the items
+  yourself (their `value` attributes are the items) and set `default-value` on the column. A column
+  with a `name` adds a hidden input after itself. Give the columns and items `display: block`.
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.

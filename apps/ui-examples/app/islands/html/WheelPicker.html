@@ -1,0 +1,60 @@
+<div class="stack">
+  <hamur-wheel-picker class="wheel-picker" aria-label="Date">
+    <div class="wheel-picker-labels">
+      <hamur-wheel-picker-column-label class="wheel-picker-label">Month</hamur-wheel-picker-column-label>
+      <hamur-wheel-picker-column-label class="wheel-picker-label">Day</hamur-wheel-picker-column-label>
+      <hamur-wheel-picker-column-label class="wheel-picker-label">Year</hamur-wheel-picker-column-label>
+    </div>
+    <div class="wheel-picker-columns">
+      <hamur-wheel-picker-indicator class="wheel-picker-indicator"></hamur-wheel-picker-indicator>
+      <hamur-wheel-picker-column id="wheel-picker-month" class="wheel-picker-column"></hamur-wheel-picker-column>
+      <hamur-wheel-picker-column id="wheel-picker-day" class="wheel-picker-column"></hamur-wheel-picker-column>
+      <hamur-wheel-picker-column id="wheel-picker-year" class="wheel-picker-column"></hamur-wheel-picker-column>
+    </div>
+  </hamur-wheel-picker>
+  <p class="muted">Date: <span id="wheel-picker-date">January 31, 2027</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/wheel-picker'
+
+  const MONTHS = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ]
+  const YEARS = Array.from({ length: 12 }, (_, index) => 2024 + index)
+
+  const daysIn = (year, month) =>
+    Array.from(
+      { length: new Date(Date.UTC(year, MONTHS.indexOf(month) + 1, 0)).getUTCDate() },
+      (_, index) => index + 1,
+    )
+
+  const chosen = { month: 'January', day: 31, year: 2027 }
+  const columns = {
+    month: document.querySelector('#wheel-picker-month'),
+    day: document.querySelector('#wheel-picker-day'),
+    year: document.querySelector('#wheel-picker-year'),
+  }
+  const lists = { month: MONTHS, day: daysIn(chosen.year, chosen.month), year: YEARS }
+  for (const [name, column] of Object.entries(columns)) {
+    column.items = lists[name]
+    column.defaultValue = chosen[name]
+    column.addEventListener('valuechange', (event) => {
+      chosen[name] = event.detail.value
+      if (name !== 'day') columns.day.items = daysIn(chosen.year, chosen.month)
+      document.querySelector('#wheel-picker-date').textContent =
+        `${chosen.month} ${chosen.day}, ${chosen.year}`
+    })
+  }
+</script>

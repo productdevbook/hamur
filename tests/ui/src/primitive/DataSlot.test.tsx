@@ -175,6 +175,9 @@ const SHARED: Record<string, Record<string, string>> = {
     Label: 'bottom-navigation-item-label',
     Badge: 'bottom-navigation-item-badge',
   },
+  'wheel-picker': {
+    Item: 'wheel-picker-column-item',
+  },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
     MenuLabel: 'sidebar-menu-item-label',

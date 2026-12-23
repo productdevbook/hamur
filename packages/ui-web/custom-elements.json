@@ -63950,6 +63950,320 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/wheel-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-wheel-picker",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every column should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value of any column."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every column should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value of any column.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `settle()` ends the scroll of every moving column and selects\nthe item at its centre at once."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ColumnLabel",
+          "tagName": "hamur-wheel-picker-column-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-wheel-picker-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker",
+          "declaration": {
+            "name": "Root",
+            "module": "src/wheel-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-column-label",
+          "declaration": {
+            "name": "ColumnLabel",
+            "module": "src/wheel-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/wheel-picker/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/wheel-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-wheel-picker-column",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the column should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value. The column scrolls back to it."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.\nUseful when the column is rendered outside the form."
+            },
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the selected item before React hydrates,\nso server-rendered HTML shows it at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The items of the column, in order: strings, numbers or objects, each one once. When they\nchange and no longer hold the value, the item at the same position is selected, else the last."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The item at the centre of the column. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the column should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value. The column scrolls back to it.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.\nUseful when the column is rendered outside the form.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item cannot be selected. The column passes over it."
+            },
+            {
+              "kind": "field",
+              "name": "isItemEqualToValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Custom comparison logic used to determine if an item matches the current value.\nUseful when items are objects without matching referentially.\nDefaults to `Object.is` comparison."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringLabel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "When the items are objects, converts an item to the text that typing matches."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "When the items are objects, converts an item to the string a form submits."
+            },
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the selected item before React hydrates,\nso server-rendered HTML shows it at once.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-wheel-picker-item",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The item this option stands for: one of the Column's `items`."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-column",
+          "declaration": {
+            "name": "Root",
+            "module": "src/wheel-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-wheel-picker-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/wheel-picker/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/loading-overlay/index.ts",
       "declarations": [
         {

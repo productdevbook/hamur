@@ -5078,6 +5078,33 @@ const unsorted: ComponentInfo[] = [
     keys: [['Enter', 'Sets the start, then commits the range']],
   },
   {
+    id: 'wheel-picker',
+    label: 'Wheel Picker',
+    group: 'Inputs',
+    blurb: 'Columns of values that scroll, where the one at the centre is chosen.',
+    more: 'Momentum and snapping are the browser’s; the columns can depend on each other, and keys, typing and a mouse drag work too.',
+    parts: ['Root', 'ColumnLabel', 'Column', 'Item', 'Indicator'],
+    keys: [
+      ['↑ ↓', 'Selects the previous or next value'],
+      ['Page Up Page Down', 'Moves by a page'],
+      ['Home End', 'Selects the first or last value'],
+      ['← →', 'Moves to the column beside'],
+      ['Any character', 'Selects the next value that starts so'],
+    ],
+  },
+  {
+    id: 'wheel-picker-drawer',
+    label: 'Wheel Picker Drawer',
+    group: 'Inputs',
+    blurb: 'The time of an alarm, chosen in a bottom drawer.',
+    more: 'A swipe on a column scrolls it instead of closing the drawer; Done settles a moving column first.',
+    parts: ['Root', 'ColumnLabel', 'Column', 'Item', 'Indicator'],
+    keys: [
+      ['↑ ↓', 'Selects the previous or next value'],
+      ['Esc', 'Closes the drawer'],
+    ],
+  },
+  {
     id: 'week-picker',
     label: 'Week Picker',
     group: 'Inputs',
@@ -6697,6 +6724,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'wheel-picker',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6734,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

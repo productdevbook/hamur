@@ -77,6 +77,7 @@ import { logBuilders } from './log'
 import { linkCardBuilders } from './link-card'
 import { loadingOverlayBuilders } from './loading-overlay'
 import { phoneInputBuilders } from './phone-input'
+import { wheelPickerBuilders } from './wheel-picker'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
 
@@ -753,6 +754,7 @@ export const builders: Record<string, WebBuilder> = {
   ...linkCardBuilders(),
   ...loadingOverlayBuilders(),
   ...phoneInputBuilders(),
+  ...wheelPickerBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),
 }

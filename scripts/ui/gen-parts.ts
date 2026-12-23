@@ -485,6 +485,8 @@ const COMPONENTS = [
   'header-row',
   'log',
   'link-card',
+  'wheel-picker',
+  'wheel-picker-column',
   'loading-overlay',
 ] as const
 
@@ -660,6 +662,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'header-row',
   'log',
   'link-card',
+  'wheel-picker',
+  'wheel-picker-column',
   'loading-overlay',
 ]
 
@@ -676,6 +680,7 @@ const CALENDAR_HIDDEN = ['hiddenInput', 'endInput', 'entry']
 
 /** The slots whose input a web root keeps out of the document (a form value): no element of their own. */
 const WEB_HIDDEN: Record<string, readonly string[]> = {
+  'wheel-picker-column': ['hiddenInput'],
   select: ['input'],
   'masked-input': ['input'],
   'currency-input': ['input'],
@@ -751,6 +756,7 @@ const WEB_ROOT_SLOT: Record<string, string> = {
 
 /** The element names of a web component whose primitive keeps another component's name. */
 const WEB_NAMES: Record<string, { root: string; parts: string }> = {
+  'wheel-picker-column': { root: 'hamur-wheel-picker-column', parts: 'hamur-wheel-picker' },
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
@@ -1161,6 +1167,22 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'wheel-picker': {
+    typedRef: true,
+    supplied: ['key'],
+    hooks: {
+      columnLabel: {
+        from: '../wheelPickerParts.svelte',
+        name: 'useWheelPickerColumnLabel',
+      },
+    },
+    exports: [
+      "export { default as Column } from '../WheelPickerColumn.svelte'",
+      "export { default as Item } from '../WheelPickerItem.svelte'",
+      "export type { WheelPickerRootProps, WheelPickerRootState, WheelPickerRootActions, WheelPickerColumnLabelProps, WheelPickerColumnLabelState, WheelPickerIndicatorProps, WheelPickerIndicatorState } from '../types'",
+      "export type { WheelPickerColumnProps, WheelPickerColumnState, WheelPickerColumnChangeEventReason, WheelPickerColumnChangeEventDetails, WheelPickerItemProps, WheelPickerItemState } from '../types'",
+    ],
   },
   log: {
     typedRef: ['jumpToEnd'],
@@ -7997,6 +8019,54 @@ const ANGULAR_NAMES: Record<
       types: { side: "'start' | 'end'" },
     },
   },
+  'wheel-picker': {
+    columnLabel: {
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerColumnLabel' },
+    },
+  },
+  'wheel-picker-column': {
+    root: {
+      class: 'WheelPickerColumn',
+      selector: 'hamurWheelPickerColumn',
+      exportAs: 'hamurWheelPickerColumn',
+      generics: 'Value = any',
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerColumn' },
+      types: {
+        items: 'readonly Value[]',
+        value: 'Value',
+        defaultValue: 'Value',
+      },
+      inputs: {
+        isItemDisabled: {
+          type: '((item: Value) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item cannot be selected.',
+        },
+        isItemEqualToValue: {
+          type: '((item: Value, value: Value) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item is the selected value.',
+        },
+        itemToStringLabel: {
+          type: '((item: Value) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The text of an object item, which typeahead matches.',
+        },
+        itemToStringValue: {
+          type: '((item: Value) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The string of an object item that a form submits.',
+        },
+      },
+    },
+    item: {
+      class: 'WheelPickerItem',
+      selector: 'hamurWheelPickerItem',
+      exportAs: 'hamurWheelPickerItem',
+      hooks: { from: '../wheelPickerParts', name: 'injectWheelPickerItem' },
+    },
+    hiddenInput: { skip: true },
+  },
   log: {
     root: {
       injected: { actions: { from: '../logParts', name: 'injectLogActions' } },
@@ -10214,6 +10284,14 @@ const SHARED_MODULES: Record<
     types: 'meter-group',
     dir: 'meter-group/item',
     webModule: 'src/meter-group/index.ts',
+  },
+  'wheel-picker-column': {
+    module: 'wheel-picker',
+    tags: 'wheelPickerColumnTags',
+    types: 'wheel-picker',
+    dir: 'wheel-picker/column',
+    frameworks: ['angular', 'web'],
+    webModule: 'src/wheel-picker/index.ts',
   },
   'segment-group-item': {
     module: 'segment-group',

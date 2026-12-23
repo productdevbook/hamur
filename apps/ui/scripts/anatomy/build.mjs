@@ -136,6 +136,7 @@ const anatomy = {
   treegrid: [K.treegridCover, K.treegridDrawing],
   virtualizer: [K.virtualizerCover, K.virtualizerDrawing],
   'visually-hidden': [K.visuallyHiddenCover, K.visuallyHiddenDrawing],
+  'wheel-picker': [K.wheelPickerCover, K.wheelPickerDrawing],
   'year-calendar': [K.yearCalendarCover, K.yearCalendarDrawing],
   'year-field': [K.yearFieldCover, K.yearFieldDrawing],
   'year-picker': [K.yearPickerCover, K.yearPickerDrawing],

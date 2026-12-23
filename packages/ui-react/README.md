@@ -465,7 +465,11 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `headerRowPrimitive` (Row: each its own instance) (`src/header/`). `log` (not upstream) is `createParts` over
 dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script after itself with
 `renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`,
-and the Status takes no children, since the primitive writes them. `link-card` (not upstream) is
+and the Status takes no children, since the primitive writes them. `wheel-picker` (not upstream) is
+`createParts` over dom's `wheelPickerPrimitive` (Root, ColumnLabel, Indicator) and
+`wheelPickerColumnPrimitive` (Column, Item, each Column its own instance) (`src/wheel-picker/`); the
+Column's children are a function of each of `items`, and it renders its prehydration script and
+hidden input after itself. `link-card` (not upstream) is
 `createParts` over dom's `linkCardPrimitive` (Root, Link) (`src/link-card/`); the Root's handlers for a press run after
 the React handlers inside it. `loading-overlay` (not upstream) is `createParts` over dom's `loadingOverlayPrimitive`
 (Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`). Nothing else here differs

@@ -493,6 +493,8 @@ const components = [
   'LinkCard',
   'LinkCardTable',
   'LinkCardRouter',
+  'WheelPicker',
+  'WheelPickerDrawer',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17203,6 +17205,34 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await rows.nth(1).locator('td').nth(0).click()
     await hashIs('#inv-1042', 'a click on a cell of the second row')
     return 'a press on a cell follows the row and the Remind button does not'
+  },
+  async WheelPicker(page) {
+    const host = page.locator('.host')
+    const columns = host.locator('.wheel-picker-column')
+    const date = host.locator('p.muted')
+    await countIs(columns, 3, 'the columns')
+    await textIs(date, 'Date: January 31, 2027', 'on mount')
+    await columns.nth(0).getByRole('option', { name: 'February', exact: true }).click()
+    await textIs(date, 'Date: February 28, 2027', 'a click on February')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
+    await textIs(date, 'Date: February 27, 2027', 'ArrowRight and ArrowUp')
+    await columns.nth(2).hover()
+    await page.mouse.wheel(0, 36)
+    await textIs(date, 'Date: February 27, 2028', 'a turn of the wheel over the years')
+    return 'a press on February takes the day to 28, the arrows move between columns and values, and a turn of the wheel selects the next year'
+  },
+  async WheelPickerDrawer(page) {
+    const trigger = page.locator('.host button.button')
+    const sheet = page.locator('.wheel-picker-popup')
+    await textIs(trigger, 'Alarm at 09:30', 'on mount')
+    await trigger.click()
+    await sheet.waitFor({ timeout: 3000 })
+    await sheet.getByRole('option', { name: '10', exact: true }).first().click()
+    await sheet.locator('button', { hasText: 'Done' }).click()
+    await sheet.waitFor({ state: 'detached', timeout: 3000 })
+    await textIs(trigger, 'Alarm at 10:30', 'after Done')
+    return 'a press on an hour in the drawer selects it and Done closes on the new time'
   },
   async LinkCardRouter(page) {
     const host = page.locator('.host')

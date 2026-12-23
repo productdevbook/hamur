@@ -2161,6 +2161,23 @@
       "issues": []
     },
     {
+      "id": "wheel-picker",
+      "component": "WheelPicker",
+      "parts": 5,
+      "props": 32,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "year-calendar",
       "component": "YearCalendar",
       "parts": 9,

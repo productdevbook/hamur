@@ -110,6 +110,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1596,6 +1597,18 @@ export const compositions: Record<string, Composition> = {
         <Log.JumpToEnd />
         <Log.Status />
       </Log.Root>
+    ),
+  },
+  WheelPicker: {
+    covers: ['wheel-picker'],
+    render: () => (
+      <WheelPicker.Root aria-label="Time">
+        <WheelPicker.Indicator />
+        <WheelPicker.ColumnLabel>Hour</WheelPicker.ColumnLabel>
+        <WheelPicker.Column name="hour" items={['07', '08', '09']} defaultValue="08">
+          {(item) => <WheelPicker.Item value={item}>{item}</WheelPicker.Item>}
+        </WheelPicker.Column>
+      </WheelPicker.Root>
     ),
   },
   LinkCard: {

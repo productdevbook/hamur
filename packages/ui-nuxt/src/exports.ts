@@ -1106,6 +1106,13 @@ export const components: Record<string, string[]> = {
     'WeekPickerTrigger',
     'WeekPickerValue',
   ],
+  'wheel-picker': [
+    'WheelPickerColumn',
+    'WheelPickerColumnLabel',
+    'WheelPickerIndicator',
+    'WheelPickerItem',
+    'WheelPickerRoot',
+  ],
   'year-calendar': [
     'YearCalendarCell',
     'YearCalendarGridBody',

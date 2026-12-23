@@ -1045,6 +1045,25 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
 
+### Wheel Picker
+
+Not in upstream. `WheelPicker` is the array of Root, ColumnLabel, Column, Item and Indicator,
+generated over dom's `wheelPickerPrimitive` and `wheelPickerColumnPrimitive` (`bun
+scripts/ui/gen-parts.ts wheel-picker --framework angular`, and `wheel-picker-column`; the hooks are
+`src/wheel-picker/wheelPickerParts.ts`). There is no function child: the template loops over the
+Column's `items` (`@for`) and gives each `hamurWheelPickerItem` its `[value]`.
+
+```html
+<div hamurWheelPickerRoot aria-label="Time">
+  <div hamurWheelPickerColumnLabel>Hour</div>
+  <div hamurWheelPickerColumn [items]="hours" [value]="hour" (valueChange)="hour = $event.value">
+    @for (item of hours; track item) {
+    <div hamurWheelPickerItem [value]="item">{{ item }}</div>
+    }
+  </div>
+</div>
+```
+
 ### Link Card
 
 Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun

@@ -9599,3 +9599,58 @@ export function loadingOverlayCover() {
     circle(140, 50, 10, 'part fw'),
   ])
 }
+
+// ════ Wheel Picker ═══════════════════════════════════════════════════════════════════════════
+// Root two labelled columns of rows; the Indicator marks the middle row, whose Item is the value
+export function wheelPickerDrawing() {
+  const x0 = 100,
+    w = 240,
+    top = 92,
+    row = 30,
+    col = 104
+  const columns = [x0 + 12, x0 + w - 12 - col]
+  return frame({
+    name: 'Wheel Picker',
+    total: 5,
+    scale: 1,
+    parts: [
+      ['Root', 'div · role=group'],
+      ['ColumnLabel', 'div · names a column'],
+      ['Column', 'div · role=listbox'],
+      ['Item', 'div · role=option'],
+      ['Indicator', 'aria-hidden'],
+    ],
+    body: [
+      rect(x0, 44, w, top + row * 5 - 32, 6, 'part'),
+      ...columns.flatMap((x) => [
+        bar(x + col / 2 - 24, 62, 48, 5),
+        rect(x, top, col, row * 5, 3, 'thin dashed'),
+      ]),
+      rect(x0 + 6, top + row * 2, w - 12, row, 0, 'part tintp'),
+      ...columns.flatMap((x) =>
+        [20, 30, 40, 30, 20].map((length, k) =>
+          bar(x + col / 2 - length / 2, top + row * k + row / 2, length, 5, k === 2 ? 'bar dk' : 'bar'),
+        ),
+      ),
+      dimH(x0, x0 + w, top + row * 5 + 40, top + row * 5 + 12, '240'),
+    ],
+    bals: [
+      [1, x0 + w, 48],
+      [2, columns[1] + col / 2 + 24, 62],
+      [3, columns[1] + col, top + row],
+      [4, columns[1] + col / 2 + 15, top + row * 3 + row / 2],
+      [5, x0 + w - 6, top + row * 2 + row / 2],
+    ],
+  })
+}
+export function wheelPickerCover() {
+  return cover('Wheel Picker', [
+    rect(80, 8, 120, 84, 6, 'part'),
+    rect(86, 42, 108, 16, 0, 'part tintp'),
+    ...[0, 1].flatMap((column) =>
+      [16, 24, 30, 24, 16].map((length, k) =>
+        bar(110 + column * 60 - length / 2, 18 + 16 * k, length, 4, k === 2 ? 'bar dk' : 'bar'),
+      ),
+    ),
+  ])
+}

@@ -94,6 +94,7 @@ import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { WheelPicker } from '../../src/wheel-picker'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2363,6 +2364,20 @@ export const compositions: Record<string, Type<unknown>> = {
       </div>
       <button hamurLogJumpToEnd></button>
       <div hamurLogStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'wheel-picker': root(
+    [WheelPicker],
+    `
+    <div hamurWheelPickerRoot aria-label="Time">
+      <div hamurWheelPickerIndicator></div>
+      <div hamurWheelPickerColumnLabel>Hour</div>
+      <div hamurWheelPickerColumn name="hour" [items]="['07', '08', '09']" defaultValue="08">
+        @for (item of ['07', '08', '09']; track item) {
+          <div hamurWheelPickerItem [value]="item">{{ item }}</div>
+        }
+      </div>
     </div>
     <p>after</p>`,
   ),

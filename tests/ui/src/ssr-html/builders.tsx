@@ -74,6 +74,7 @@ import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
+import { WheelPicker } from '@base-ui/react/wheel-picker'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -462,6 +463,7 @@ const components: Record<string, unknown> = {
   Header,
   Log,
   LinkCard,
+  WheelPicker,
   LoadingOverlay,
 }
 

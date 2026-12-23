@@ -19,12 +19,10 @@ import {
   getCarouselValueFromScroll,
   getCarouselModel,
   getMaxScrollOffset,
-  getSwipeReleaseVelocity,
   isCarouselAxisReversed,
   isCarouselSlideInert,
   measureCarouselSlide,
   normalizeCarouselScrollOffset,
-  recordDragSample,
   reduceCarouselRotation,
 } from '@hamur/ui-core'
 import type {
@@ -43,8 +41,6 @@ import type {
   CarouselRotationState,
   CarouselSlidesPerMove,
   Props,
-  SwipeDragSample,
-  SwipePoint,
 } from '@hamur/ui-core'
 import { definePrimitive, defineOptions, opt, pressable, ref } from '@hamur/ui-core/primitive/index'
 import type { Context, ResolvedOptions, PartTree } from '@hamur/ui-core/primitive/index'
@@ -54,6 +50,13 @@ import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { matchesFocusVisible } from './popups/element'
 import { Frame, Timeout } from './popups/timeout'
+import {
+  SCROLL_DRAG_CLICK_THRESHOLD_PX,
+  SCROLL_DRAG_PROJECTION_MS,
+  ScrollDrag,
+  prefersReducedMotion,
+} from './scroll-drag'
+import { SCROLL_SETTLE_TIMEOUT, ScrollSettleDetector } from './scroll-settle'
 
 /**
  * The DOM glue of Carousel, on core's `carousel` model: the Viewport is a native scroll-snap
@@ -69,15 +72,10 @@ export type CarouselSnapType = 'mandatory' | 'proximity'
 export type CarouselScrollBehavior = 'smooth' | 'instant'
 
 /** Where `scrollend` is missing, a scroll has settled this long after its last `scroll` event. */
-export const CAROUSEL_SCROLL_END_TIMEOUT = 100
+export const CAROUSEL_SCROLL_END_TIMEOUT = SCROLL_SETTLE_TIMEOUT
 
 /** A mouse drag longer than this cancels the `click` that follows it. */
-export const CAROUSEL_DRAG_CLICK_THRESHOLD_PX = 10
-
-/** How far ahead a mouse drag's release velocity is projected to pick the snap it settles on. */
-const DRAG_PROJECTION_MS = 150
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+export const CAROUSEL_DRAG_CLICK_THRESHOLD_PX = SCROLL_DRAG_CLICK_THRESHOLD_PX
 
 /** What the Viewport shows: the normalized scroll offset and which slides have a visible part. */
 export interface CarouselView {
@@ -109,21 +107,6 @@ export interface CarouselControllerParams {
   setDragging(dragging: boolean): void
   /** The slide that holds focus, `-1` for none. */
   setFocusedSlide(index: number): void
-}
-
-interface DragSession {
-  pointerId: number
-  /** The pointer position on the axis at the press. */
-  start: number
-  /** `scrollLeft` or `scrollTop` at the press. */
-  startScroll: number
-  /** Whether the pointer moved, which starts the drag. */
-  dragging: boolean
-  distance: number
-  startTime: number | null
-  lastSample: SwipeDragSample | null
-  hasStationarySample: boolean
-  velocity: SwipePoint
 }
 
 interface TabEntry {
@@ -165,10 +148,7 @@ export function getCarouselEdges(model: CarouselModel, view: CarouselView) {
 }
 
 /** Whether `prefers-reduced-motion: reduce` matches in the element's window. */
-export function prefersCarouselReducedMotion(element: Element | null) {
-  const win = element ? ownerWindow(element) : typeof window === 'undefined' ? null : window
-  return typeof win?.matchMedia === 'function' && win.matchMedia(REDUCED_MOTION_QUERY).matches
-}
+export const prefersCarouselReducedMotion = prefersReducedMotion
 
 function sameLayout(a: CarouselLayout | null, b: CarouselLayout | null) {
   if (a === b) {
@@ -226,12 +206,26 @@ export class CarouselController {
   private scrolling = false
   /** Where an instant scroll the component made landed, so its late `scroll` event is ignored. */
   private instantRaw: number | null = null
-  private settleTimeout = new Timeout()
+  private readonly settling = new ScrollSettleDetector({
+    onScroll: () => this.handleScroll(),
+    isScrolling: () =>
+      !this.drag.active && (this.scrolling || this.programmatic !== null || this.gesture !== null),
+    onSettle: () => this.settle(),
+    isForced: () => this.programmatic !== null,
+  })
   private alignFrame = new Frame()
 
-  private drag: DragSession | null = null
-  /** The window the click after a drag is cancelled at, while armed. */
-  private suppressClickWindow: Window | null = null
+  private readonly drag = new ScrollDrag(() => {
+    const { mouseDrag, orientation, snapType } = this.getParams()
+    const vertical = orientation === 'vertical'
+    return {
+      enabled: mouseDrag,
+      vertical,
+      snapType: `${vertical ? 'y' : 'x'} ${snapType}`,
+      onStart: this.handleDragStart,
+      onEnd: this.handleDragEnd,
+    }
+  })
   private pointerPressing = false
 
   private rotationTimeout = new Timeout()
@@ -316,14 +310,8 @@ export class CarouselController {
       return
     }
     const method = on ? 'addEventListener' : 'removeEventListener'
-    element[method]('scroll', this.handleScroll)
-    element[method]('scrollend', this.handleScrollEnd)
-    element[method]('pointerdown', this.handlePointerDown as EventListener)
-    element[method]('pointermove', this.handlePointerMove as EventListener)
-    element[method]('pointerup', this.handlePointerUp as EventListener)
-    element[method]('pointercancel', this.handlePointerCancel as EventListener)
-    element[method]('lostpointercapture', this.handlePointerCancel as EventListener)
-    element[method]('dragstart', this.handleDragStart as EventListener)
+    this.settling.observe(on ? element : null)
+    this.drag.observe(on ? element : null)
     element[method]('focusin', this.handleViewportFocusIn as EventListener)
     element[method]('focusout', this.handleViewportFocusOut as EventListener)
   }
@@ -405,7 +393,7 @@ export class CarouselController {
       this.layout = layout
       this.getParams().setLayout(layout)
     }
-    if (!this.scrolling && !this.drag?.dragging) {
+    if (!this.scrolling && !this.drag.active) {
       this.publishView()
     }
   }
@@ -466,7 +454,7 @@ export class CarouselController {
     if (!this.viewport || !model.measured || model.slideCount === 0) {
       return
     }
-    if (this.drag?.dragging || this.gesture) {
+    if (this.drag.active || this.gesture) {
       return
     }
     if (this.alignedValue === model.value) {
@@ -509,13 +497,13 @@ export class CarouselController {
       }
       this.programmatic = { value }
       this.setScrolling(true)
-      this.startSettleFallback()
+      this.settling.wait(this.programmatic !== null)
       return
     }
     this.programmatic = { value }
     this.setScrolling(true)
     this.writeScroll(raw, behavior)
-    this.startSettleFallback()
+    this.settling.wait(this.programmatic !== null)
   }
 
   private writeScroll(raw: number, behavior: CarouselScrollBehavior) {
@@ -546,29 +534,15 @@ export class CarouselController {
     }
   }
 
-  private supportsScrollEnd() {
-    return this.viewport != null && 'onscrollend' in this.viewport
-  }
-
-  /**
-   * Where `scrollend` is missing, settles 100 ms after the last `scroll` event. A scroll the
-   * component started gets the timer too, in case the browser fires no `scrollend` for it.
-   */
-  private startSettleFallback() {
-    if (!this.supportsScrollEnd() || this.programmatic) {
-      this.settleTimeout.start(CAROUSEL_SCROLL_END_TIMEOUT, this.settle)
-    }
-  }
-
-  private handleScroll = () => {
-    if (this.drag?.dragging) {
-      return
+  private handleScroll() {
+    if (this.drag.active) {
+      return false
     }
     if (this.instantRaw !== null && !this.programmatic && !this.gesture) {
       const atInstant = Math.abs(this.readRawScroll() - this.instantRaw) < 1
       this.instantRaw = null
       if (atInstant) {
-        return
+        return false
       }
     }
     this.setScrolling(true)
@@ -576,19 +550,12 @@ export class CarouselController {
       this.gesture = REASONS.scroll
       this.dispatchRotation({ type: 'drag-start' })
     }
-    this.startSettleFallback()
-  }
-
-  private handleScrollEnd = () => {
-    if (this.drag?.dragging || (!this.scrolling && !this.programmatic && !this.gesture)) {
-      return
-    }
-    this.settle()
+    return true
   }
 
   /** The scroll has settled: the view is published, and a user's scroll becomes one change. */
-  private settle = () => {
-    this.settleTimeout.clear()
+  private settle() {
+    this.settling.clear()
     if (this.programmatic) {
       const { value } = this.programmatic
       this.programmatic = null
@@ -734,127 +701,21 @@ export class CarouselController {
   // Mouse drag
   // -------------------------------------------------------------------------------------------
 
-  private axisPoint(event: PointerEvent) {
-    return this.getParams().orientation === 'vertical' ? event.clientY : event.clientX
+  private handleDragStart = () => {
+    this.settling.clear()
+    this.programmatic = null
+    this.gesture = null
+    this.getParams().setDragging(true)
+    this.setScrolling(true)
+    this.dispatchRotation({ type: 'drag-start' })
   }
 
-  private handlePointerDown = (event: PointerEvent) => {
-    if (
-      !this.getParams().mouseDrag ||
-      event.pointerType !== 'mouse' ||
-      event.button !== 0 ||
-      this.drag ||
-      (event as { carouselHandled?: boolean }).carouselHandled
-    ) {
-      return
-    }
-    ;(event as { carouselHandled?: boolean }).carouselHandled = true
-    const point = this.axisPoint(event)
-    this.drag = {
-      pointerId: event.pointerId,
-      start: point,
-      startScroll: this.readRawScroll(),
-      dragging: false,
-      distance: 0,
-      startTime: event.timeStamp,
-      lastSample: null,
-      hasStationarySample: false,
-      velocity: { x: 0, y: 0 },
-    }
-    recordDragSample(this.drag, { x: point, y: 0 }, event.timeStamp)
-  }
-
-  private handlePointerMove = (event: PointerEvent) => {
-    const drag = this.drag
-    const viewport = this.viewport
-    if (!drag || !viewport || event.pointerId !== drag.pointerId) {
-      return
-    }
-    const point = this.axisPoint(event)
-    const delta = drag.start - point
-    if (!drag.dragging) {
-      if (delta === 0) {
-        return
-      }
-      drag.dragging = true
-      try {
-        viewport.setPointerCapture(drag.pointerId)
-      } catch {
-        // A pointer that is not active (a synthetic one) cannot be captured.
-      }
-      viewport.style.scrollSnapType = 'none'
-      this.settleTimeout.clear()
-      this.programmatic = null
-      this.gesture = null
-      const { setDragging } = this.getParams()
-      setDragging(true)
-      this.setScrolling(true)
-      this.dispatchRotation({ type: 'drag-start' })
-    }
-    drag.distance = Math.max(drag.distance, Math.abs(delta))
-    recordDragSample(drag, { x: point, y: 0 }, event.timeStamp)
-    const raw = drag.startScroll + delta
-    if (this.getParams().orientation === 'vertical') {
-      viewport.scrollTop = raw
-    } else {
-      viewport.scrollLeft = raw
-    }
-  }
-
-  private handlePointerUp = (event: PointerEvent) => {
-    if (this.drag && event.pointerId === this.drag.pointerId) {
-      this.endDrag(event, true)
-    }
-  }
-
-  private handlePointerCancel = (event: PointerEvent) => {
-    if (this.drag && event.pointerId === this.drag.pointerId) {
-      this.endDrag(event, false)
-    }
-  }
-
-  private handleDragStart = (event: DragEvent) => {
-    if (this.getParams().mouseDrag) {
-      event.preventDefault()
-    }
-  }
-
-  /** Ends a mouse drag: snapping comes back and the Viewport settles on a snap position. */
-  private endDrag(event: PointerEvent, release: boolean) {
-    const drag = this.drag!
-    this.drag = null
-    const viewport = this.viewport
-    if (!drag.dragging || !viewport) {
-      return
-    }
-    try {
-      if (viewport.hasPointerCapture(drag.pointerId)) {
-        viewport.releasePointerCapture(drag.pointerId)
-      }
-    } catch {
-      // Already released.
-    }
+  /** A mouse drag ended: the Viewport settles on a snap position. */
+  private handleDragEnd = (_event: PointerEvent, velocity: number) => {
     const params = this.getParams()
     const { model, orientation, rtl } = params
-    const point = this.axisPoint(event)
-    let velocity = 0
-    if (release) {
-      velocity = getSwipeReleaseVelocity({
-        startTime: drag.startTime,
-        endTime: event.timeStamp,
-        deltaX: point - drag.start,
-        deltaY: 0,
-        dragOffset: { x: point, y: 0 },
-        lastSample: drag.lastSample,
-        lastVelocity: drag.velocity,
-      }).releaseVelocityX
-    }
-    viewport.style.scrollSnapType = `${orientation === 'vertical' ? 'y' : 'x'} ${params.snapType}`
     params.setDragging(false)
     this.dispatchRotation({ type: 'drag-end' })
-    if (drag.distance > CAROUSEL_DRAG_CLICK_THRESHOLD_PX) {
-      this.armClickSuppression()
-    }
 
     this.gesture = REASONS.drag
     if (!model.measured) {
@@ -864,7 +725,7 @@ export class CarouselController {
     // The pointer moving toward the inline start scrolls forward; RTL's axis runs the other way.
     const reversed = isCarouselAxisReversed(orientation, rtl)
     const offset = this.readOffset()
-    const projected = offset + (reversed ? velocity : -velocity) * DRAG_PROJECTION_MS
+    const projected = offset + (reversed ? velocity : -velocity) * SCROLL_DRAG_PROJECTION_MS
     const position =
       params.snapType === 'proximity'
         ? Math.min(Math.max(projected, 0), model.maxScroll)
@@ -881,33 +742,7 @@ export class CarouselController {
       this.settle()
       return
     }
-    this.startSettleFallback()
-  }
-
-  private armClickSuppression() {
-    const win = this.viewport ? ownerWindow(this.viewport) : null
-    if (!win || this.suppressClickWindow) {
-      return
-    }
-    this.suppressClickWindow = win
-    win.addEventListener('click', this.handleSuppressedClick, true)
-    win.addEventListener('pointerdown', this.disarmClickSuppression, true)
-  }
-
-  private handleSuppressedClick = (event: MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    this.disarmClickSuppression()
-  }
-
-  private disarmClickSuppression = () => {
-    const win = this.suppressClickWindow
-    if (!win) {
-      return
-    }
-    this.suppressClickWindow = null
-    win.removeEventListener('click', this.handleSuppressedClick, true)
-    win.removeEventListener('pointerdown', this.disarmClickSuppression, true)
+    this.settling.wait()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1075,14 +910,11 @@ export class CarouselController {
     this.listenToRoot(this.root, false)
     this.listenToViewport(this.viewport, false)
     this.resizeObserver?.disconnect()
-    this.settleTimeout.clear()
     this.alignFrame.cancel()
     this.rotationTimeout.clear()
     this.rotationRemaining = null
     this.nameTimeout.clear()
     this.controlTimeout.clear()
-    this.disarmClickSuppression()
-    this.drag = null
     this.programmatic = null
     this.gesture = null
     this.doc?.removeEventListener('visibilitychange', this.handleVisibilityChange)

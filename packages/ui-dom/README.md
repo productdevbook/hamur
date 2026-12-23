@@ -2357,3 +2357,24 @@ group part writes `data-overflow`, and ProgressGroup's the status attributes. Th
 `value` array is kept while the array lives. In development, a mounted Item registers its index and
 the group checks the indices against `value` in a microtask after a change; an Indicator checks
 its own `index`.
+
+## Wheel Picker
+
+`wheel-picker` exports `wheelPickerPrimitive` (Root, ColumnLabel, Indicator) and
+`wheelPickerColumnPrimitive` (Column, Item, HiddenInput), `wheelPickerTags`, `wheelPickerColumnTags`,
+`wheelPickerDocs` and `wheelPickerTree`. A renderer gives each Column its root's instance in the internal
+`root` option, renders an Item with its `value` (one of `items`) and an internal `key` for each of
+`items`, and the hidden input after the Column. A Column is a native scroll-snap container: a scroll or a
+mouse drag changes the value once, when it has settled; a key, a typed match and a press change it at once
+and the column scrolls after. `api.settle()`, a press outside and the form's `submit` settle a moving
+column synchronously; the position is then held against the frames of the scroll it cut short.
+`WheelPicker.ColumnLabel` names a Column once both are bound, so server HTML has no `aria-labelledby`.
+`wheelPickerPrehydrationScript` is the script of `renderBeforeHydration`, rendered right after the Column.
+
+Two modules are shared with Carousel. `scroll-settle.ts` has `ScrollSettleDetector`, which tells when a
+scroller has settled: at `scrollend`, or `SCROLL_SETTLE_TIMEOUT` after the last `scroll` event where the
+browser has no `scrollend` (`isForced` runs that timer beside it, `waitsForTouch` keeps it waiting under a
+finger). `observe(target)` takes an element or the document. `scroll-drag.ts` has `ScrollDrag`, the mouse
+drag of a snapping scroller with its release velocity, and `prefersReducedMotion`. Tests:
+`test/scroll-settle.test.ts`, `test/primitive/wheel-picker.test.ts` and
+`test/wheel-picker-layout.test.ts` (in a browser).
