@@ -1,4 +1,5 @@
-export { getChangelog } from "./changelog.ts"
+export { apiNames } from "./api-names.ts"
+export { getChangelog, getRelease, listVersions } from "./changelog.ts"
 export { errorMessages } from "./error-messages.ts"
 export { getHome } from "./home.ts"
 export { mcp } from "./mcp.ts"

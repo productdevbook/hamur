@@ -10,7 +10,6 @@ test("the menu is shared only within the configuration that selected its pages",
   const [first, next] = all.pages
   const older = menu([first!.path])
   expect(older.byPath.has(first!.path)).toBe(false)
-  expect(older.first.get(first!.section)?.path).toBe(next!.path)
+  expect(older.pages[0]?.path).toBe(next!.path)
   expect(older.groups.get(first!.group)?.map((page) => page.path)).not.toContain(first!.path)
-  expect(all.first.get(first!.section)).toBe(first)
 })

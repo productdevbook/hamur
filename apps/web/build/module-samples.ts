@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import type { ModuleSteps } from "../lib/article.ts"
+import type { ModulePage } from "../lib/article.ts"
 import { appFile } from "../lib/app-file.ts"
 import type { CodeFile } from "../lib/code.ts"
 
@@ -26,6 +26,7 @@ export const MODULE_SAMPLES: Record<string, { configure?: string; use?: string }
   pwa: { configure: "pwa/config/pwa-config.ts", use: "pwa/react/update-prompt.tsx" },
   scripts: { configure: "scripts/registry/google-analytics.ts", use: "scripts/react/registry.tsx" },
   seo: { configure: "seo/site-config.ts", use: "seo/sitemap-source.ts" },
+  tailwind: { use: "styling/apps/tailwind/app/styles/tailwind.css" },
   "test-utils": { use: "testing/react/test/counter.test.ts" },
   "vite-compat": { configure: "vite-compat/config.ts" },
 }
@@ -49,7 +50,7 @@ async function sample(root: string, module: string, named: string): Promise<Code
 }
 
 /** The code of the steps "Configure" and "Use" of a module's page. */
-export async function moduleSteps(module: string, root: string): Promise<ModuleSteps> {
+export async function moduleSteps(module: string, root: string): Promise<Pick<ModulePage, "configure" | "use">> {
   const named = MODULE_SAMPLES[module]
   if (!named) throw new Error(`@hamur/${module} has no entry in build/module-samples.ts`)
   return {
