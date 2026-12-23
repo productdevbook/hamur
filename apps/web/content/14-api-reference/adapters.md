@@ -865,7 +865,7 @@ return (
 )
 ```
 
-`instance` keeps one store per (function id, instance); `Form action={fn} instance={key}` is the same store. `UseActionResult<I, O>` is the return type in React, Preact and Vue; Solid and Svelte return their own shapes. `run` rejects when the handler fails, so a call that does not read `error` ends with `.catch(() => {})`. On the server `state` is `initial` and `pending` is false. An html page has no component to keep the state in: `useAction(fn)` returns the same runner for the same function in one app, its options are the ones of the last call, and a script that wants to paint again calls `subscribe`.
+`instance` keeps one store per (function id, instance); `Form action={fn} instance={key}` is the same store. `UseActionResult<I, O>` is the return type in React, Preact and Vue; Solid and Svelte return their own shapes. `run` rejects when the handler fails, so a call that does not read `error` ends with `.catch(() => {})`. On the server `state` is `initial` and `pending` is false. An html page has no component to keep the state in: `useAction(fn)` returns the same runner for the same function in one app, its options are the ones of the last call, and a script that wants to paint again calls `subscribe`. Qwik takes the handler as a QRL, [`useAction($(addTodo))`](/api-reference/adapter-qwik#useaction-useform-qwikaction-qwikactionoptions-qwikform).
 
 ### `useFormStatus`
 
@@ -906,7 +906,7 @@ function useForm<I, O>(
 | `pending`, `result` | values                                          | values             | values (read in a render or a computed) | accessors          | getters            | values at render                                     |
 | attributes          | `defaultValue`, `defaultChecked` (uncontrolled) | `value`, `checked` | `value`, `checked`                      | `value`, `checked` | `value`, `checked` | `value`, `checked`, written by you as `name="value"` |
 
-React gives `defaultValue` and `defaultChecked` where the others give `value` and `checked`, because React reads a `value` without `onChange` as a read-only field; the server HTML has `value="kept"` all the same. html has no helper that writes the attributes: build the string from the object.
+React gives `defaultValue` and `defaultChecked` where the others give `value` and `checked`, because React reads a `value` without `onChange` as a read-only field; the server HTML has `value="kept"` all the same. html has no helper that writes the attributes: build the string from the object. Qwik takes the handler as a QRL, [`useForm($(signup))`](/api-reference/adapter-qwik#useaction-useform-qwikaction-qwikactionoptions-qwikform), and gives values with `value` and `checked`.
 
 ```tsx
 const form = useForm(sendContact)
