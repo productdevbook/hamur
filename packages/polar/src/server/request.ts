@@ -1,0 +1,265 @@
+import type { EnvRef } from "hamur"
+import { createError, useEvent, useLogger, type HamurEvent } from "hamur/server"
+import { DiagnosticError } from "hamur/server/internal"
+import { isAppPath } from "../app-path.ts"
+import { POLAR_VERSION } from "../polar-fields.ts"
+import type { PolarServer } from "../types.ts"
+import { secretValue } from "./secrets.ts"
+import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
+import { HAMUR_E7214 } from "../diagnostics/HAMUR_E7214.ts"
+import { HAMUR_E7215 } from "../diagnostics/HAMUR_E7215.ts"
+import { HAMUR_E7216 } from "../diagnostics/HAMUR_E7216.ts"
+import { HAMUR_E7217 } from "../diagnostics/HAMUR_E7217.ts"
+import { HAMUR_E7218 } from "../diagnostics/HAMUR_E7218.ts"
+
+export type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+
+type QueryValue = string | number | boolean
+
+export interface PolarRequestOptions {
+  /** Sent as JSON. */
+  body?: unknown
+  /** An array is sent as one parameter for each value; `undefined` is left out. */
+  query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
+}
+
+/** Which Polar to call, and the variable that holds its token. */
+export interface PolarAccess {
+  server: PolarServer
+  accessToken: EnvRef | undefined
+}
+
+/** What a test replaces. */
+export interface PolarDeps {
+  fetch(url: string, init: RequestInit): Promise<Response>
+  sleep(ms: number): Promise<void>
+  /** A signal that aborts after `ms`. */
+  timeout(ms: number): AbortSignal
+}
+
+/** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
+export type PolarAnswer =
+  { ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown }
+
+const HOSTS = { production: "https://api.polar.sh", sandbox: "https://sandbox-api.polar.sh" }
+const TIMEOUT = 10_000
+const REPEATS = 2
+const LONGEST_WAIT = 5_000
+const FIRST_WAIT = 500
+/** Seconds of the visitor's `Retry-After` when Polar names none. */
+const VISITOR_WAIT = 10
+
+const DEPS: PolarDeps = {
+  fetch: (url, init) => fetch(url, init),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  timeout: (ms) => AbortSignal.timeout(ms),
+}
+
+const HOLDS_AN_ID = new Set(["external", "client", "claim", "members"])
+
+/** `path` without its query, each ID in it as `<id>`: an app's customer ID may be an email address, and a client secret opens a checkout. */
+export function shownPath(path: string): string {
+  const segments = path.split(/[?#]/, 1)[0]!.split("/")
+  return segments
+    .map((segment, at) =>
+      segment === "" || (/^(?:v1|[a-z][a-z_-]*)$/.test(segment) && !HOLDS_AN_ID.has(segments[at - 1]!))
+        ? segment
+        : "<id>",
+    )
+    .join("/")
+}
+
+function urlOf(host: string, path: string, query: PolarRequestOptions["query"] = {}): string {
+  const url = new URL(host + path)
+  for (const [name, value] of Object.entries(query))
+    for (const item of Array.isArray(value) ? value : [value])
+      if (item !== undefined) url.searchParams.append(name, String(item))
+  return url.href
+}
+
+/** The access token, checked here because the error of `Headers` repeats a value it refuses. */
+function tokenOf(ref: EnvRef): string {
+  const value = secretValue("accessToken", ref)
+  const token = typeof value === "string" ? value.trim() : ""
+  if (!/^[\x21-\x7e]+$/.test(token))
+    throw new DiagnosticError(HAMUR_E7201, {
+      subject: "polar.accessToken",
+      expected: "a token without spaces, of ASCII characters",
+      shown: typeof value === "string" ? `a text of ${value.length} characters` : typeof value,
+    })
+  return token
+}
+
+/** The milliseconds of `Retry-After`, seconds or a date. */
+function retryAfter(response: Response): number | undefined {
+  const value = response.headers.get("retry-after")?.trim()
+  if (!value) return undefined
+  const wait = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now()
+  return Number.isFinite(wait) ? Math.max(0, wait) : undefined
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+const word = (value: unknown): string | undefined =>
+  typeof value === "string" && /^\w{1,64}$/.test(value) ? value : undefined
+
+/** The scopes of which the token needs one, out of `WWW-Authenticate` (RFC 6750 §3). */
+function scopesOf(response: Response): string | undefined {
+  const scope = /\bscope="([\w: ]+)"/.exec(response.headers.get("www-authenticate") ?? "")?.[1]
+  return scope?.split(" ").filter(Boolean).join(" or ") || undefined
+}
+
+/** The external ID of a product in the `body` sent that a 422 is about. */
+function refusedProduct(detail: unknown, body: unknown): string | undefined {
+  if (!Array.isArray(detail) || !isObject(body)) return undefined
+  for (const item of detail) {
+    const loc: unknown[] = isObject(item) && Array.isArray(item.loc) ? item.loc : []
+    if (loc.includes("external_product_id") && typeof body.external_product_id === "string")
+      return body.external_product_id
+    const at = loc.indexOf("external_products")
+    if (at === -1 || !Array.isArray(body.external_products)) continue
+    const index = loc[at + 1]
+    const name: unknown = body.external_products[typeof index === "number" ? index : 0]
+    if (typeof name === "string") return name
+  }
+  return undefined
+}
+
+/** The event of the visitor who waits; a task and a server start have none. */
+function visitorEvent(): HamurEvent | undefined {
+  try {
+    return useEvent()
+  } catch {
+    return undefined
+  }
+}
+
+/** The 503 of a call without an answer. The visitor reads no more than its status; the log has `problem` and Polar's error type. */
+function unavailable(problem: string, fields: { status?: number; error?: string }, wait?: number): Error {
+  const cause = new DiagnosticError(HAMUR_E7218, { problem })
+  const event = visitorEvent()
+  useLogger(event).child({ name: "polar" }).error(cause.message, fields)
+  const seconds = wait === undefined ? VISITOR_WAIT : Math.max(1, Math.ceil(wait / 1000))
+  event?.response.headers.set("retry-after", String(seconds))
+  return createError({ status: 503, cause })
+}
+
+/**
+ * One call to Polar. Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost
+ * connection, any other method only after a 429, which says that nothing was done.
+ */
+export async function callPolar(
+  { server, accessToken }: PolarAccess,
+  method: PolarMethod,
+  path: string,
+  { body, query }: PolarRequestOptions = {},
+  deps: PolarDeps = DEPS,
+): Promise<PolarAnswer> {
+  if (!isAppPath(path))
+    throw new DiagnosticError(HAMUR_E7201, {
+      subject: "polarRequest: path",
+      expected: 'a path of Polar\'s API, such as "/v1/orders/"',
+      shown: typeof path === "string" ? "another address" : typeof path,
+    })
+  const request = `${method} ${shownPath(path)}`
+  if (server === "fake") throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+  if (!accessToken)
+    throw new DiagnosticError(HAMUR_E7201, {
+      subject: "polar.accessToken",
+      expected: 'env("NAME")',
+      shown: "undefined",
+    })
+  const url = urlOf(HOSTS[server], path, query)
+  const init: RequestInit = {
+    method,
+    redirect: "manual",
+    headers: {
+      accept: "application/json",
+      authorization: `Bearer ${tokenOf(accessToken)}`,
+      "polar-version": POLAR_VERSION,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }
+  for (let sent = 0; ; sent++) {
+    const pause = FIRST_WAIT * 2 ** sent
+    const signal = deps.timeout(TIMEOUT)
+    let response: Response
+    let text: string
+    try {
+      response = await deps.fetch(url, { ...init, signal })
+      text = await response.text()
+    } catch (error) {
+      if (signal.aborted) throw unavailable(`did not answer ${request} in ${TIMEOUT / 1000} s`, {})
+      if (method === "GET" && sent < REPEATS) {
+        await deps.sleep(pause)
+        continue
+      }
+      const code = word((error as { code?: unknown } | undefined)?.code)
+      throw unavailable(`did not answer ${request}`, code ? { error: code } : {})
+    }
+    const { status } = response
+    const wait = retryAfter(response)
+    if (status === 429 || (status >= 500 && method === "GET")) {
+      if (sent < REPEATS && (wait ?? pause) <= LONGEST_WAIT) {
+        await deps.sleep(wait ?? pause)
+        continue
+      }
+    }
+    return answerOf(response, text, { server, request, body, wait })
+  }
+}
+
+interface Sent {
+  server: "production" | "sandbox"
+  request: string
+  body: unknown
+  wait: number | undefined
+}
+
+function answerOf(response: Response, text: string, { server, request, body, wait }: Sent): PolarAnswer {
+  const { status } = response
+  const read = parsed(text)
+  if (response.ok) {
+    if (text !== "" && read === undefined) throw unavailable(`answered ${status} to ${request}`, { status })
+    return { ok: true, data: read }
+  }
+  const { error, detail }: Record<string, unknown> = isObject(read) ? read : {}
+  const type = word(error)
+  if (status === 401) throw new DiagnosticError(HAMUR_E7214, { server: JSON.stringify(server) })
+  if (status === 403 && type === "insufficient_scope") {
+    const scope = scopesOf(response)
+    if (scope) throw new DiagnosticError(HAMUR_E7215, { request, scope })
+  }
+  if (status === 404 && !(type === "ResourceNotFound" && response.headers.get("polar-version") === POLAR_VERSION))
+    throw new DiagnosticError(HAMUR_E7216, { version: POLAR_VERSION })
+  if (status === 422) {
+    const product = refusedProduct(detail, body)
+    if (product !== undefined) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(product) })
+  }
+  if (status < 400 || status === 429 || status >= 500)
+    throw unavailable(`answered ${status} to ${request}`, { status, ...(type ? { error: type } : {}) }, wait)
+  return { ok: false, status, type, detail }
+}
+
+/** `callPolar` for a caller that has no use for a refusal: it is a 503 like any other answer without data. */
+export async function requestPolar(
+  access: PolarAccess,
+  method: PolarMethod,
+  path: string,
+  options?: PolarRequestOptions,
+  deps?: PolarDeps,
+): Promise<unknown> {
+  const answer = await callPolar(access, method, path, options, deps)
+  if (answer.ok) return answer.data
+  const { status, type } = answer
+  throw unavailable(`answered ${status} to ${method} ${shownPath(path)}`, { status, ...(type ? { error: type } : {}) })
+}

@@ -1,4 +1,13 @@
-import { addTypeTemplate, DiagnosticError, hasModule, useLogger, type HamurContext } from "hamur/kit"
+import {
+  addServer,
+  addTemplate,
+  addTypeTemplate,
+  createResolver,
+  DiagnosticError,
+  hasModule,
+  useLogger,
+  type HamurContext,
+} from "hamur/kit"
 import type { ResolvedPolarOptions } from "../options.ts"
 import { checkCustomer } from "./customer.ts"
 import { setupMigrations } from "./migrations.ts"
@@ -9,7 +18,7 @@ import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
 
-/** The module checks, the import guard, the tables, the types and the build checks. */
+/** The module checks, the import guard, the tables, the server door, `#hamur/polar/config`, the types and the build checks. */
 export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
   const { dev, preset, rootDir, app } = hamur.options
   const testBuild = process.env.HAMUR_TEST_BUILD === "1"
@@ -23,6 +32,14 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
   ;(client.deny ??= []).push(SERVER)
 
   setupMigrations(hamur)
+  addServer(createResolver(import.meta.url).resolve("../server/door.ts"))
+  addTemplate({
+    filename: "polar/config",
+    getContents: () =>
+      Object.entries({ server, accessToken: options.accessToken, webhookSecret: options.webhookSecret })
+        .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
+        .join(""),
+  })
   addTypeTemplate({ filename: "polar.d.ts", getContents: () => nameTypes(options) }, { context: ["app", "server"] })
 
   hamur.hooks.hook("build:before", () => {

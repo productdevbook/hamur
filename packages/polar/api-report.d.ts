@@ -30,7 +30,15 @@ declare module "@hamur/polar" {
 }
 
 // @hamur/polar/server
-declare module "@hamur/polar/server" {}
+declare module "@hamur/polar/server" {
+  type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+  interface PolarRequestOptions {
+    body?: unknown
+    query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
+  }
+  type QueryValue = string | number | boolean
+  export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
+}
 
 // @hamur/polar/middleware
 declare module "@hamur/polar/middleware" {}

@@ -72,7 +72,6 @@ export const DIAGNOSTICS = {
     cause:
       "The server started without the environment variable that `polar.accessToken` or `polar.webhookSecret` names.",
     fix: "Set the variable where the server runs.",
-    retired: true,
   },
   HAMUR_E7212: {
     title: "A name that is not in the polar options",
@@ -93,14 +92,12 @@ export const DIAGNOSTICS = {
     cause:
       "The token is wrong, expired or revoked, or it was made in the other of Polar's two servers, production and sandbox.",
     fix: "Make an organization access token at the server that `polar.server` names, and put it in the variable of `polar.accessToken`.",
-    retired: true,
   },
   HAMUR_E7215: {
     title: "The Polar access token lacks a scope",
     message: "Polar refused {request} (403): the access token has no scope {scope}",
     cause: "The access token is valid and does not have the scope this call needs.",
     fix: "Add the scope to the token in Polar's settings.",
-    retired: true,
   },
   HAMUR_E7216: {
     title: "Polar has removed the API version",
@@ -108,7 +105,6 @@ export const DIAGNOSTICS = {
     cause:
       "The module asks for one version of Polar's API, and Polar removes a version some months after a newer one came.",
     fix: "Update `@hamur/polar` to a release that reads a newer version.",
-    retired: true,
   },
   HAMUR_E7217: {
     title: "Polar does not have a product on sale",
@@ -116,14 +112,12 @@ export const DIAGNOSTICS = {
       "Polar's {server} has no product {product} on sale; give one that external ID: polar products update <id> --data '{{\"external_id\":{product}}}'",
     cause: "A key of `polar.products` is the external ID of no live product at the server that `polar.server` names.",
     fix: "Give the product that external ID, or correct the key in `polar.products`.",
-    retired: true,
   },
   HAMUR_E7218: {
     title: "Polar did not answer",
     message: "Polar {problem}",
     cause: "Polar answered with an error, or no answer came in 10 seconds. The visitor gets a 503 and may try again.",
     fix: "Try again. When it stays, read Polar's status page, `https://status.polar.sh`.",
-    retired: true,
   },
   HAMUR_W7219: {
     title: "A Polar webhook is refused",

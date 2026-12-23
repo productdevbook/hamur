@@ -261,6 +261,80 @@ describe("hamur dev and tests", () => {
   )
 })
 
+describe("a built server", () => {
+  const CUSTOMER = { "server/customer.ts": "export default (event) => null;" }
+  const CONFIG = {
+    config: `preset: "bun", site: { url: "https://example.com" },`,
+    use: "db()",
+    polar: `server: "sandbox", customer: "server/customer.ts"`,
+  }
+
+  test(
+    "says at its start which variable is not set",
+    async () => {
+      const app = await appOf({ ...CONFIG, files: { ...PAGES, ...CUSTOMER } })
+      await build(await createContext({ rootDir: app.root }))
+      const output = await serveOutput(app.root, "bun")
+      await output.stop()
+      const unset = (key: string, name: string) =>
+        message("HAMUR_E7211", `polar.${key} reads ${name}, which is not set`)
+      expect(output.output()).toContain(unset("accessToken", "POLAR_ACCESS_TOKEN"))
+      expect(output.output()).toContain(unset("webhookSecret", "POLAR_WEBHOOK_SECRET"))
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "answers 503 with Retry-After when Polar is down, and only its log says why",
+    async () => {
+      const app = await appOf({
+        ...CONFIG,
+        files: {
+          ...PAGES,
+          ...CUSTOMER,
+          "server/index.ts": `import { defineServer } from "hamur/server";
+import { polarIsDown } from "./polar-is-down.ts";
+export { buy } from "./buy.ts";
+export default defineServer({ plugins: [polarIsDown] });
+`,
+          "server/polar-is-down.ts": `import { definePlugin } from "hamur/server";
+const body = JSON.stringify({ error: "PolarFault", detail: "ada@example.com cannot pay" });
+export const polarIsDown = definePlugin(() => {
+  globalThis.fetch = async () => new Response(body, { status: 503, headers: { "retry-after": "30" } });
+});
+`,
+          "server/buy.ts": `import { polarRequest } from "@hamur/polar/server";
+import { defineHandler } from "hamur/server";
+export const buy = defineHandler({
+  route: "/buy",
+  method: "GET",
+  raw: true,
+  handler: async () =>
+    Response.json(await polarRequest("POST", "/v1/checkouts/", { body: { customer_email: "ada@example.com" } })),
+});
+`,
+        },
+      })
+      await build(await createContext({ rootDir: app.root }))
+      const output = await serveOutput(app.root, "bun", {
+        POLAR_ACCESS_TOKEN: "polar_oat_s3cret",
+        POLAR_WEBHOOK_SECRET: "whsec_s3cret",
+      })
+      try {
+        const response = await fetch(`${output.origin}/buy`, { headers: { accept: "application/json" } })
+        expect(response.status).toBe(503)
+        expect(response.headers.get("retry-after")).toBe("30")
+        expect(await response.json()).toEqual({ status: 503, message: "Service Unavailable" })
+      } finally {
+        await output.stop()
+      }
+      expect(output.output()).toContain(message("HAMUR_E7218", "Polar answered 503 to POST /v1/checkouts/"))
+      expect(output.output()).not.toMatch(/s3cret|ada@example\.com|HAMUR_E7211/)
+    },
+    TIMEOUT,
+  )
+})
+
 async function tscErrors(root: string): Promise<string[]> {
   const child = Bun.spawn([join(REPO, "node_modules/.bin/tsc"), "--noEmit", "-p", join(root, "tsconfig.json")], {
     cwd: root,
