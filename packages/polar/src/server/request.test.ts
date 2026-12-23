@@ -4,6 +4,7 @@ import { diagnostic } from "hamur/server/internal"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import {
   callPolar,
+  PolarRefusedError,
   requestPolar,
   shownPath,
   type PolarAccess,
@@ -285,13 +286,31 @@ describe("a refusal", () => {
     expect(await call("POST", "/v1/checkouts/", { body })).toMatchObject({ ok: false, status: 422 })
   })
 
-  test("polarRequest makes a refusal without a message of its own a 503", async () => {
-    const { request } = polar(answer(409, { error: "SubscriptionLocked" }), answer(307, undefined, { location: "/" }))
+  test("polarRequest throws a refusal as an error with its status, type and detail, and an outage as a 503", async () => {
+    const refusals = [
+      [402, "PaymentFailed"],
+      [403, "HostedPortalUnavailable"],
+      [404, "ResourceNotFound"],
+      [409, "SubscriptionLocked"],
+      [422, undefined],
+    ] as const
+    for (const [status, type] of refusals) {
+      const detail = type ? `${EMAIL} ${CHECKOUT_URL}` : [{ loc: ["body", "amount"], msg: "Invalid", input: EMAIL }]
+      const { request, sent } = polar(answer(status, { ...(type ? { error: type } : {}), detail }))
+      const error = await caught(request("PATCH", "/v1/subscriptions/s1", { body: {} }))
+      expect(error).toBeInstanceOf(PolarRefusedError)
+      expect(isHamurError(error)).toBe(false)
+      expect(error).toMatchObject({ name: "PolarRefusedError", status, type, detail })
+      expect(error.message).toBe(
+        `Polar refused PATCH /v1/subscriptions/<id> (${type ? `${status} ${type}` : String(status)})`,
+      )
+      expect(sent).toHaveLength(1)
+    }
+    expect(logged).toEqual([])
     await unavailable(
-      request("PATCH", "/v1/subscriptions/s1", { body: {} }),
-      "answered 409 to PATCH /v1/subscriptions/<id>",
+      polar(answer(307, undefined, { location: "/" })).request("GET", "/v1/orders"),
+      "answered 307 to GET /v1/orders",
     )
-    await unavailable(request("GET", "/v1/orders"), "answered 307 to GET /v1/orders")
   })
 })
 
@@ -309,7 +328,10 @@ test("the log of a failed call holds the status and the type, and no token, body
   const path = `/v1/customers/external/${EMAIL}/state`
   await caught(polar(failed(500)).request("POST", "/v1/checkouts/", { body: { customer_email: EMAIL } }))
   await caught(polar(lost(), lost(), lost()).request("GET", path, { query: { email: EMAIL } }))
-  await caught(polar(answer(409, { error: `${EMAIL} is taken` })).request("PATCH", path, { body: { email: EMAIL } }))
+  const refused = await caught(
+    polar(answer(409, { error: `${EMAIL} is taken` })).request("PATCH", path, { body: { email: EMAIL } }),
+  )
+  expect(refused.message).toBe("Polar refused PATCH /v1/customers/external/<id>/state (409)")
   const records = logged.map((line) => JSON.parse(line) as Record<string, unknown>)
   expect(records.map(({ msg, status, error }) => ({ msg, status, error }))).toEqual([
     {
@@ -321,11 +343,6 @@ test("the log of a failed call holds the status and the type, and no token, body
       msg: text("HAMUR_E7218", "Polar did not answer GET /v1/customers/external/<id>/state"),
       status: undefined,
       error: "ECONNRESET",
-    },
-    {
-      msg: text("HAMUR_E7218", "Polar answered 409 to PATCH /v1/customers/external/<id>/state"),
-      status: 409,
-      error: undefined,
     },
   ])
   const all = logged.join("\n")

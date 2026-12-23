@@ -32,6 +32,12 @@ declare module "@hamur/polar" {
 // @hamur/polar/server
 declare module "@hamur/polar/server" {
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+  export class PolarRefusedError extends Error {
+    readonly status: number
+    readonly type: string | undefined
+    readonly detail: unknown
+    constructor(request: string, status: number, type: string | undefined, detail: unknown)
+  }
   interface PolarRequestOptions {
     body?: unknown
     query?: Record<string, QueryValue | readonly QueryValue[] | undefined>

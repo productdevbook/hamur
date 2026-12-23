@@ -37,6 +37,25 @@ export interface PolarDeps {
   timeout(ms: number): AbortSignal
 }
 
+/**
+ * Polar's no to a call it understood, such as an order that does not exist. Only `detail` holds Polar's text, which may
+ * repeat what was sent; the message, which a log writes, has the status and the type.
+ */
+export class PolarRefusedError extends Error {
+  readonly status: number
+  /** Polar's name of the error, such as `ResourceNotFound`; a 422 for a wrong value has none. */
+  readonly type: string | undefined
+  readonly detail: unknown
+
+  constructor(request: string, status: number, type: string | undefined, detail: unknown) {
+    super(`Polar refused ${request} (${status}${type ? ` ${type}` : ""})`)
+    this.name = "PolarRefusedError"
+    this.status = status
+    this.type = type
+    this.detail = detail
+  }
+}
+
 /** Polar's answer, or a refusal that only the caller knows the meaning of, such as a customer that does not exist. */
 export type PolarAnswer =
   { ok: true; data: unknown } | { ok: false; status: number; type: string | undefined; detail: unknown }
@@ -250,7 +269,7 @@ function answerOf(response: Response, text: string, { server, request, body, wai
   return { ok: false, status, type, detail }
 }
 
-/** `callPolar` for a caller that has no use for a refusal: it is a 503 like any other answer without data. */
+/** `callPolar` for a caller that has no answer of its own to a refusal. */
 export async function requestPolar(
   access: PolarAccess,
   method: PolarMethod,
@@ -260,6 +279,5 @@ export async function requestPolar(
 ): Promise<unknown> {
   const answer = await callPolar(access, method, path, options, deps)
   if (answer.ok) return answer.data
-  const { status, type } = answer
-  throw unavailable(`answered ${status} to ${method} ${shownPath(path)}`, { status, ...(type ? { error: type } : {}) })
+  throw new PolarRefusedError(`${method} ${shownPath(path)}`, answer.status, answer.type, answer.detail)
 }

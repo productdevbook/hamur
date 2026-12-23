@@ -89,9 +89,37 @@ Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5x
 | 403 for a scope                                                 | `Polar refused POST /v1/checkouts/ (403): the access token has no scope checkouts:write`                                                                                             |
 | 404 that is not Polar's `ResourceNotFound` in the version asked | `Polar no longer answers API version 2027-01; update @hamur/polar`                                                                                                                   |
 | 422 for a product of the body                                   | `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`                                 |
-| no answer, or any other status that is not 2xx                  | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| no answer, a 3xx, a 429 or a 5xx                                | a 503 whose `cause` says `Polar answered 503 to POST /v1/checkouts/` or `Polar did not answer POST /v1/checkouts/ in 10 s`; the visitor gets `Service Unavailable` and `Retry-After` |
+| any other 4xx                                                   | a [`PolarRefusedError`](#polarrefusederror)                                                                                                                                          |
 
 The log has the status and Polar's error type, and never a body, the token, a query or an ID of the path. With `"fake"` no request is sent yet and the call is a 503.
+
+### `PolarRefusedError`
+
+```ts
+class PolarRefusedError extends Error {
+  readonly status: number // a 4xx, such as 402, 404, 409 or 422
+  readonly type: string | undefined // Polar's name of the error, such as "ResourceNotFound"
+  readonly detail: unknown // Polar's text, or the list of wrong values of a 422
+}
+```
+
+What `polarRequest` throws when Polar understood the call and said no, so an app can tell an order that does not exist from a Polar that is down:
+
+```ts
+import { PolarRefusedError, polarRequest } from "@hamur/polar/server"
+
+async function readOrder(id: string) {
+  try {
+    return await polarRequest("GET", `/v1/orders/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error instanceof PolarRefusedError && error.status === 404) return null
+    throw error
+  }
+}
+```
+
+Its message is `Polar refused GET /v1/orders/<id> (404 ResourceNotFound)`. `detail` may repeat what the call sent, so do not log it or show it to a visitor. Uncaught, it is a 500 `Internal Server Error` for the visitor.
 
 ## `@hamur/polar/middleware`
 

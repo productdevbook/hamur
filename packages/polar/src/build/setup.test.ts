@@ -333,6 +333,79 @@ export const buy = defineHandler({
     },
     TIMEOUT,
   )
+
+  test(
+    "answers a refusal of Polar as the app says, and as a plain 500 when it says nothing",
+    async () => {
+      const app = await appOf({
+        ...CONFIG,
+        files: {
+          ...PAGES,
+          ...CUSTOMER,
+          "server/index.ts": `import { defineServer } from "hamur/server";
+import { polarRefuses } from "./polar-refuses.ts";
+export { order, uncaught } from "./order.ts";
+export default defineServer({ plugins: [polarRefuses] });
+`,
+          "server/polar-refuses.ts": `import { definePlugin } from "hamur/server";
+const body = JSON.stringify({ error: "ResourceNotFound", detail: "no order of ada@example.com" });
+export const polarRefuses = definePlugin(() => {
+  globalThis.fetch = async () => new Response(body, { status: 404, headers: { "polar-version": "2027-01" } });
+});
+`,
+          "server/order.ts": `import { PolarRefusedError, polarRequest } from "@hamur/polar/server";
+import { defineHandler } from "hamur/server";
+const read = () => polarRequest("GET", "/v1/orders/7c0a1f0e");
+export const order = defineHandler({
+  route: "/order",
+  method: "GET",
+  raw: true,
+  async handler() {
+    try {
+      return Response.json(await read());
+    } catch (error) {
+      if (!(error instanceof PolarRefusedError)) throw error;
+      const { status, type, detail } = error;
+      return Response.json({ status, type, detail }, { status: 404 });
+    }
+  },
+});
+export const uncaught = defineHandler({
+  route: "/uncaught",
+  method: "GET",
+  raw: true,
+  handler: async () => Response.json(await read()),
+});
+`,
+        },
+      })
+      await build(await createContext({ rootDir: app.root }))
+      const output = await serveOutput(app.root, "bun", {
+        POLAR_ACCESS_TOKEN: "polar_oat_s3cret",
+        POLAR_WEBHOOK_SECRET: "whsec_s3cret",
+      })
+      const read = async (path: string) => {
+        const response = await fetch(`${output.origin}${path}`, { headers: { accept: "application/json" } })
+        expect(response.headers.has("retry-after")).toBe(false)
+        return { status: response.status, body: await response.json() }
+      }
+      try {
+        expect(await read("/order")).toEqual({
+          status: 404,
+          body: { status: 404, type: "ResourceNotFound", detail: "no order of ada@example.com" },
+        })
+        expect(await read("/uncaught")).toEqual({
+          status: 500,
+          body: { status: 500, message: "Internal Server Error" },
+        })
+      } finally {
+        await output.stop()
+      }
+      expect(output.output()).toContain("Polar refused GET /v1/orders/<id> (404 ResourceNotFound)")
+      expect(output.output()).not.toMatch(/s3cret|ada@example\.com/)
+    },
+    TIMEOUT,
+  )
 })
 
 async function tscErrors(root: string): Promise<string[]> {
