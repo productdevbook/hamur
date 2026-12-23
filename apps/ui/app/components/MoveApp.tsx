@@ -18,7 +18,7 @@ export function MoveApp({ t }: { t: Pick<Copy, 'move' | 'copied'> }) {
       <p className="ma-ask" id="move-ask">
         <Rich text={t.move.ask} />
       </p>
-      <div ref={box} className="ma-case">
+      <div ref={box} className="ma-case" data-wall="lime">
         {near && (
           <Suspense>
             <MoveCase t={t} askId="move-ask" />
