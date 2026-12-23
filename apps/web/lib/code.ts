@@ -1,11 +1,12 @@
 import { escapeHtml } from "./html.ts"
+import { copyButton } from "./parts.ts"
 
 const KEYWORDS =
   "import|export|from|const|let|var|return|function|default|await|async|if|else|new|true|false|null|undefined|type|interface|satisfies|as|of|in|for|throw|class|extends|typeof|void|try|catch|while|switch|case|break"
 
 const SCRIPT = new RegExp(
   [
-    String.raw`(?<c>//.*$)`,
+    String.raw`(?<c>//.*$|/\*[^]*?\*/)`,
     String.raw`(?<s>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`\\n]*`)",
     String.raw`(?<t></?[A-Za-z][\w.:-]*|/?>)`,
     String.raw`(?<k>\b(?:${KEYWORDS})\b)`,
@@ -27,8 +28,8 @@ const SQL =
 
 /** The name a code block shows for a language, and the tokens that get a colour. */
 const LANGUAGES: Record<string, { label: string; tokens?: RegExp }> = {
-  ts: { label: "TS", tokens: SCRIPT },
-  mts: { label: "TS", tokens: SCRIPT },
+  ts: { label: "TypeScript", tokens: SCRIPT },
+  mts: { label: "TypeScript", tokens: SCRIPT },
   tsx: { label: "TSX", tokens: SCRIPT },
   js: { label: "JS", tokens: SCRIPT },
   mjs: { label: "JS", tokens: SCRIPT },
@@ -40,8 +41,8 @@ const LANGUAGES: Record<string, { label: string; tokens?: RegExp }> = {
   md: { label: "Markdown" },
   css: { label: "CSS" },
   scss: { label: "SCSS" },
-  sh: { label: "Shell", tokens: SHELL },
-  bash: { label: "Shell", tokens: SHELL },
+  sh: { label: "Terminal", tokens: SHELL },
+  bash: { label: "Terminal", tokens: SHELL },
   yml: { label: "YAML", tokens: SHELL },
   yaml: { label: "YAML", tokens: SHELL },
   toml: { label: "TOML", tokens: SHELL },
@@ -77,13 +78,21 @@ export interface CodeFile {
   code: string
 }
 
-/** Code that scrolls sideways, so the keyboard reaches it. */
-export const pre = (code: string, language: string, label: string): string =>
-  `<pre tabindex="0" aria-label="${escapeHtml(label)}"><code>${highlight(code, language)}</code></pre>`
+const MESSAGE = /^HAMUR_[EW]\d/
+
+/** Code that scrolls sideways, so the keyboard reaches it; a diagnostic is one long line, which wraps. */
+const pre = (code: string, language: string, label: string): string =>
+  `<pre tabindex="0" aria-label="${escapeHtml(label)}"${MESSAGE.test(code) ? " data-wrap" : ""}><code>${highlight(code, language)}</code></pre>`
+
+const block = (bar: string, code: string): string =>
+  `<div class="u-codeblock" data-bar><div class="u-codebar">${bar}${copyButton()}</div>${code}</div>`
 
 export function codeBlock({ name, language, code }: CodeFile): string {
-  const label = languageLabel(language)
-  return `<figure class="cb"><figcaption><code>${escapeHtml(name ?? label)}</code><button type="button" data-copy>Copy</button></figcaption>${pre(code, language, name ?? `${label} code`)}</figure>`
+  const shown = name ?? (MESSAGE.test(code) ? "Message" : languageLabel(language))
+  return block(
+    `<span class="u-codename">${escapeHtml(shown)}</span>`,
+    `<div class="u-code">${pre(code, language, name ?? `${shown} code`)}</div>`,
+  )
 }
 
 export interface LibraryFile extends CodeFile {
@@ -92,31 +101,20 @@ export interface LibraryFile extends CodeFile {
   library: string
 }
 
-/** One example in several UI libraries. A choice in one of them holds for every block of the page (`tabs.ts`). */
+/** One example in several UI libraries. A choice in one of them holds for every block of the page (`library-tabs.ts`). */
 export function libraryTabs(files: LibraryFile[]): string {
   const id = `tabs-${files.reduce((hash, file) => [...file.code].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, hash), 7).toString(36)}`
   const tabs = files
     .map(
       (file, at) =>
-        `<button type="button" role="tab" id="${id}-${file.id}" aria-controls="${id}-${file.id}-code" aria-selected="${at === 0}"${at ? ' tabindex="-1"' : ""} data-library="${file.id}">${escapeHtml(file.library)}</button>`,
+        `<button type="button" class="u-tab" role="tab" id="${id}-${file.id}" aria-controls="${id}-${file.id}-code" aria-selected="${at === 0}"${at ? ' tabindex="-1"' : ""} data-library="${file.id}">${escapeHtml(file.library)}</button>`,
     )
     .join("")
   const panels = files
     .map(
       (file, at) =>
-        `<div role="tabpanel" id="${id}-${file.id}-code" aria-labelledby="${id}-${file.id}"${at ? " hidden" : ""}>${file.name ? `<p class="ltf"><code>${escapeHtml(file.name)}</code></p>` : ""}${pre(file.code, file.language, `${file.library} code`)}</div>`,
+        `<div class="u-code" role="tabpanel" id="${id}-${file.id}-code" aria-labelledby="${id}-${file.id}"${at ? " hidden" : ""}>${file.name ? `<p class="sv-file">${escapeHtml(file.name)}</p>` : ""}${pre(file.code, file.language, `${file.library} code`)}</div>`,
     )
     .join("")
-  return `<figure class="cb lt"><figcaption><span role="tablist" aria-label="UI library">${tabs}</span><button type="button" data-copy>Copy</button></figcaption>${panels}</figure>`
-}
-
-/** The files of a build: one line each in `text`, two spaces for a level, the note after the path. */
-export function outputTree(text: string): string {
-  const rows = text.split("\n").flatMap((line) => {
-    const [, indent, path, note] = /^( *)(\S+(?:, \S+)*)\s*(.*)$/.exec(line) ?? []
-    return path
-      ? [`<li style="--d:${indent!.length / 2}"><code>${escapeHtml(path)}</code><span>${escapeHtml(note!)}</span></li>`]
-      : []
-  })
-  return `<ul class="out-tree">${rows.join("")}</ul>`
+  return block(`<div class="u-tabs" role="tablist" aria-label="UI library">${tabs}</div>`, panels)
 }

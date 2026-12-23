@@ -1,5 +1,6 @@
 import { Link, useRuntimeConfig } from "@hamur/adapter-html"
 import { escapeHtml } from "./html.ts"
+import { MODULE_FACTS } from "./module-facts.ts"
 import { SECTIONS, sectionOf } from "./nav-groups.ts"
 import type { Group, Section } from "./nav-groups.ts"
 import type { OlderMajor } from "./majors.ts"
@@ -13,6 +14,8 @@ interface DocsConfig {
 
 export const docsConfig = (): DocsConfig => useRuntimeConfig().public as unknown as DocsConfig
 
+export const hasPage = (path: string): boolean => !docsConfig().docsMissingPages.includes(path)
+
 export interface MenuPage {
   path: string
   title: string
@@ -21,92 +24,125 @@ export interface MenuPage {
 }
 
 /** The pages of the menu that this build has, in its order. */
-export function menuPages(sections: Section[] = SECTIONS): MenuPage[] {
-  const { docsMissingPages } = docsConfig()
-  return sections.flatMap((section) =>
+export const menuPages = (sections: Section[] = SECTIONS): MenuPage[] =>
+  sections.flatMap((section) =>
     section.groups.flatMap((group) =>
       Object.entries(group.pages)
-        .filter(([path]) => !docsMissingPages.includes(path))
+        .filter(([path]) => hasPage(path))
         .map(([path, title]) => ({ path, title, section, group })),
     ),
   )
-}
 
 /** A link of the app, under `app.baseURL`; `children` is HTML. */
 export const link = (to: string, children: string, attributes: Record<string, string> = {}): string =>
   Link({ to, children, ...attributes })
 
+/** The address of a page or a file of the app, under `app.baseURL`. */
+export const href = (to: string): string => /href="([^"]*)"/.exec(link(to, ""))![1]!
+
 const withoutSlash = (path: string): string => path.replace(/(.)\/$/, "$1")
 
 export const sectionId = (section: Section): string => section.title.toLowerCase()
 
-/** The links of the header: the start of the docs, then the first page of each section but the first. */
-export function sectionLinks(path: string): string {
-  const here = withoutSlash(path)
-  const pages = menuPages()
-  const listed = pages.some((page) => page.path === here) || here.startsWith("/errors/")
-  const open = listed ? sectionOf(here) : undefined
-  const current = (on: boolean): Record<string, string> => (on ? { "aria-current": "true" } : {})
-  return [
-    link("/docs", "All docs", current(here === "/docs")),
-    ...SECTIONS.slice(1).flatMap((section) => {
-      const first = pages.find((page) => page.section === section)
-      return first ? [link(first.path, escapeHtml(section.title), current(section === open))] : []
-    }),
-  ].join("")
+interface Area {
+  title: string
+  path: string
+  sections: string[]
 }
 
-const list = (pages: MenuPage[], here: string): string =>
-  `<ul>${pages.map(({ path, title }) => `<li>${link(path, escapeHtml(title), path === here ? { "aria-current": "page" } : {})}</li>`).join("")}</ul>`
+const DOCS: Area = { title: "Docs", path: "/docs", sections: ["Start", "Guide"] }
+const CHANGELOG: Area = { title: "Changelog", path: "/changelog", sections: [] }
 
-/** The sections, then the pages of the section `path` is in. */
-export function sideNav(path: string): string {
-  const here = withoutSlash(path)
-  const open = sectionOf(here)
-  const pages = menuPages()
-  const sections = SECTIONS.flatMap((section) => {
-    const first = pages.find((page) => page.section === section)
-    return first
-      ? [link(first.path, escapeHtml(section.title), section === open ? { "aria-current": "true" } : {})]
-      : []
-  }).join("")
-  const groups = open.groups
-    .map((group) => {
-      const own = pages.filter((page) => page.group === group)
-      if (!own.length) return ""
-      const title = escapeHtml(group.title)
-      return group.collapsed
-        ? `<details${here in group.pages ? " open" : ""}><summary>${title}</summary>${list(own, here)}</details>`
-        : `${group.title === open.title ? "" : `<h2>${title}</h2>`}${list(own, here)}`
-    })
-    .join("")
-  return `<nav class="snav" aria-label="${escapeHtml(open.title)} pages"><div class="secs">${sections}</div>${groups}</nav>`
+/** The areas of the header; the pages of a section are in the area that names it. */
+const AREAS: Area[] = [
+  DOCS,
+  { title: "Modules", path: "/module-list", sections: ["Modules"] },
+  { title: "Deploy", path: "/deploy", sections: ["Deploy"] },
+  { title: "Reference", path: "/api-reference", sections: ["Reference"] },
+  CHANGELOG,
+]
+
+/** The pages of the Deploy section that are not about a host are docs. */
+const isDeployGuide = (path: string): boolean =>
+  sectionOf(path).title === "Deploy" && path !== "/deploy" && !path.startsWith("/deploy/")
+
+/** The page of a module can be in the menu of another section, as `/auth` is. */
+const isModule = (path: string): boolean => Object.values(MODULE_FACTS).some(({ page }) => page === path)
+
+function areaOf(path: string): Area | undefined {
+  if (path === CHANGELOG.path || path.startsWith(`${CHANGELOG.path}/`)) return CHANGELOG
+  if (path === DOCS.path || path.startsWith(`${DOCS.path}/`)) return DOCS
+  if (isDeployGuide(path)) return DOCS
+  if (isModule(path)) return AREAS.find((area) => area.title === "Modules")
+  const listed = /^\/(?:errors|api-reference)\//.test(path) || menuPages().some((page) => page.path === path)
+  return listed ? AREAS.find((area) => area.sections.includes(sectionOf(path).title)) : undefined
 }
 
-/** Where a page of the menu is: Docs, its section, its group. */
-export function crumb(path: string): string {
-  const page = menuPages().find((page) => page.path === withoutSlash(path))
-  return page
-    ? `<p class="crumb">${[
-        link("/docs", "Docs"),
-        link(`/docs#${sectionId(page.section)}`, escapeHtml(page.section.title)),
-        ...(page.group.title === page.section.title ? [] : [escapeHtml(page.group.title)]),
-      ].join(" / ")}</p>`
+export function areaLinks(path: string): string[] {
+  const here = withoutSlash(path)
+  const open = areaOf(here)
+  return AREAS.filter((area) => hasPage(area.path)).map((area) =>
+    link(area.path, area.title, area === open ? { "aria-current": area.path === here ? "page" : "true" } : {}),
+  )
+}
+
+/** `current` is "true" for the page above the open one. */
+export const pageList = (
+  pages: Pick<MenuPage, "path" | "title">[],
+  here: string,
+  current: "page" | "true" = "page",
+): string =>
+  `<ul>${pages.map(({ path, title }) => `<li>${link(path, escapeHtml(title), path === here ? { "aria-current": current } : {})}</li>`).join("")}</ul>`
+
+export const menuGroup = (title: string, list: string): string => `<div><h2>${escapeHtml(title)}</h2>${list}</div>`
+
+/** The menu beside a page: the groups of its section, those that start closed as a list to open. */
+export function sideNav(path: string, current?: "true"): string {
+  const here = withoutSlash(path)
+  const section = sectionOf(here)
+  const pages = menuPages([section])
+  const groups = section.groups.map((group) => {
+    const own = pages.filter((page) => page.group === group)
+    if (!own.length) return ""
+    const list = pageList(own, here, current)
+    return group.collapsed && !(here in group.pages)
+      ? `<details><summary>${escapeHtml(group.title)} <span>${own.length}</span></summary>${list}</details>`
+      : menuGroup(group.title, list)
+  })
+  return groups.join("")
+}
+
+/** Where a page is: its area, or Docs, then its own name in the menu. */
+export function crumb(path: string, title: string): string {
+  const here = withoutSlash(path)
+  const page = menuPages().find((page) => page.path === here)
+  const area = areaOf(here) ?? DOCS
+  const way: [string, string][] = area.path === here ? [["/", "Server"]] : [[area.path, area.title]]
+  if (isDeployGuide(here)) way.push(["/deploy", "Deploy"])
+  // "Overview" says nothing without the group above it.
+  const own = area.path === here ? area.title : page?.title === "Overview" ? page.group.title : page?.title
+  return trail(way, own ? escapeHtml(own) : title)
+}
+
+/** The way to a page: links, then its name, as HTML. */
+export const trail = (links: [path: string, label: string][], here: string): string =>
+  `<p class="sv-crumb">${[...links.map(([path, label]) => link(path, label)), here].join(" / ")}</p>`
+
+const turn = (rel: "prev" | "next", { path, title }: Pick<MenuPage, "path" | "title">): string =>
+  link(path, `<span>${rel === "prev" ? "Previous" : "Next"}</span>${escapeHtml(title)}`, { rel })
+
+/** Two links at the end of a page. */
+export const pager = (
+  previous: Pick<MenuPage, "path" | "title"> | undefined,
+  next: Pick<MenuPage, "path" | "title"> | undefined,
+): string =>
+  previous || next
+    ? `<nav class="u-pager" aria-label="Previous and next">${previous ? turn("prev", previous) : ""}${next ? turn("next", next) : ""}</nav>`
     : ""
-}
-
-const turn = (rel: "prev" | "next", page: MenuPage | undefined): string =>
-  page
-    ? link(page.path, `<span>${rel === "prev" ? "Previous" : "Next"}</span><b>${escapeHtml(page.title)}</b>`, { rel })
-    : rel === "prev"
-      ? "<i></i>"
-      : ""
 
 /** The pages before and after `path` in the menu. */
 export function neighbours(path: string): string {
   const pages = menuPages()
   const at = pages.findIndex((page) => page.path === withoutSlash(path))
-  return at < 0
-    ? ""
-    : `<nav class="pn" aria-label="Previous and next page">${turn("prev", pages[at - 1])}${turn("next", pages[at + 1])}</nav>`
+  return at < 0 ? "" : pager(pages[at - 1], pages[at + 1])
 }

@@ -206,6 +206,9 @@ export const SECTIONS: Section[] = [
           "/pwa": "PWA and service workers",
           "/alpine": "Alpine.js",
           "/devtools": "Devtools",
+          "/modules/css": "CSS",
+          "/modules/tailwind": "Tailwind",
+          "/modules/test-utils": "Test utils",
         },
       },
       {
@@ -524,7 +527,6 @@ export const SECTIONS: Section[] = [
           "/releases": "Releases",
           "/deprecations": "Deprecations",
           "/contributing": "Contributing",
-          "/roadmap": "Roadmap",
           "/agents/hamur": "For coding agents",
         },
       },
@@ -532,14 +534,15 @@ export const SECTIONS: Section[] = [
   },
 ]
 
-const ERROR_CODE = /^\/errors\/./
+/** The pages of one function and of one error code are not in the menu. */
+const REFERENCE = /^\/(?:errors|api-reference)\/./
 
 export const pagesOf = (section: Section): string[] => section.groups.flatMap((group) => Object.keys(group.pages))
 
-/** The section a page is in: Reference for `/errors/<code>`, Start for any other page the menu does not list, such as the home page. */
+/** The section a page is in: Reference for a page of one function or one error code, Start for any other page the menu does not list, such as the home page. */
 export const sectionOf = (path: string): Section =>
   SECTIONS.find((section) => pagesOf(section).includes(path)) ??
-  SECTIONS.find((section) => section.title === (ERROR_CODE.test(path) ? "Reference" : "Start"))!
+  SECTIONS.find((section) => section.title === (REFERENCE.test(path) ? "Reference" : "Start"))!
 
 /** The sections of the menu as sections of `llms.txt`. */
 export const llmsSections = () =>

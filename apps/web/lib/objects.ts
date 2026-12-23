@@ -82,7 +82,3 @@ export const moduleDrawing = (name: string): ObjectName =>
   (`m-${name}` in OBJECTS ? `m-${name}` : "p-page") as ObjectName
 
 export const moduleObject = (name: string): string => object(moduleDrawing(name))
-
-/** The objects side by side on the floor of a page head. */
-export const stand = (...names: ObjectName[]): string =>
-  `<div class="stood${names.length > 1 ? " many" : ""}">${names.map(object).join("")}</div>`

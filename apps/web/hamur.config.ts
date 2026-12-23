@@ -26,7 +26,7 @@ const [changelog, home, docsVersion] = await Promise.all([
 ])
 const published = new Set([
   "/docs",
-  "/roadmap",
+  "/docs/all",
   "/changelog",
   ...(await docsEntries(import.meta.dir)).map((entry) => entry.path),
 ])
@@ -58,16 +58,21 @@ export default defineConfig(() => ({
       priority: ["local"],
       families: [
         {
-          name: "Inter",
-          src: "public/fonts/inter-latin-opsz-700.woff2",
+          name: "Onest",
+          src: "public/fonts/onest-700.woff2",
           weights: ["100 900"],
           unicodeRange: LATIN,
         },
-        { name: "Paper Mono", src: "public/fonts/paper-mono-600.woff2", weights: ["400 600"] },
+        {
+          name: "JetBrains Mono",
+          src: "public/fonts/jetbrains-mono-600.woff2",
+          weights: ["100 800"],
+          unicodeRange: LATIN,
+        },
       ],
     }),
     // The module finds a local file as <family>-<weight>, hence these names; the pictures use one weight of each.
-    ogImage({ fonts: ["Inter Latin Opsz:700", "Paper Mono:600"], emoji: false }),
+    ogImage({ fonts: ["Onest:700", "JetBrains Mono:600"], emoji: false }),
   ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
   runtimeConfig: {
@@ -75,9 +80,11 @@ export default defineConfig(() => ({
     home,
     public: { docsMissingPages, docsVersion, ...(older && { docsOlderMajor: older }) },
   },
+  routeRules: { "/roadmap": { redirect: { to: "/changelog", status: 308 } } },
   hooks: {
     // @hamur/seo adds these two only on the preset named static.
     "prerender:routes": (routes) => {
+      routes.add("/api-names.json")
       routes.add("/error-messages.json")
       if (older) return
       routes.add("/sitemap.xml")
@@ -91,8 +98,8 @@ export default defineConfig(() => ({
       titleTemplate: "%s · @hamur/server",
       htmlAttrs: { lang: "en" },
       meta: [
-        { name: "theme-color", content: "#ffcb45", media: "(prefers-color-scheme: light)" },
-        { name: "theme-color", content: "#22376a", media: "(prefers-color-scheme: dark)" },
+        { name: "theme-color", content: "#ffcb3d", media: "(prefers-color-scheme: light)" },
+        { name: "theme-color", content: "#121317", media: "(prefers-color-scheme: dark)" },
       ],
       link: [
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
