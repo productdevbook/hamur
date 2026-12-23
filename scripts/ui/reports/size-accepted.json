@@ -635,14 +635,14 @@
     "to": 33419
   },
   "next-react/date-field": {
-    "decision": "183",
-    "from": 18072,
-    "to": 30743
+    "decision": "817",
+    "from": 30452,
+    "to": 31148
   },
   "next-react/date-time-field": {
-    "decision": "183",
-    "from": 18086,
-    "to": 30794
+    "decision": "817",
+    "from": 30500,
+    "to": 31211
   },
   "next-react/dialog": {
     "decision": "183",
@@ -760,9 +760,9 @@
     "to": 38469
   },
   "next-react/month-field": {
-    "decision": "183",
-    "from": 18155,
-    "to": 30890
+    "decision": "817",
+    "from": 30602,
+    "to": 31283
   },
   "next-react/month-range-calendar": {
     "decision": "183",
@@ -920,9 +920,9 @@
     "to": 20310
   },
   "next-react/time-field": {
-    "decision": "183",
-    "from": 18085,
-    "to": 30791
+    "decision": "817",
+    "from": 30498,
+    "to": 31201
   },
   "next-react/timer": {
     "decision": "183",
@@ -975,9 +975,9 @@
     "to": 38264
   },
   "next-react/year-field": {
-    "decision": "183",
-    "from": 18155,
-    "to": 30871
+    "decision": "817",
+    "from": 30581,
+    "to": 31267
   },
   "next-react/year-range-calendar": {
     "decision": "183",
@@ -1075,14 +1075,14 @@
     "to": 32056
   },
   "vue/date-field": {
-    "decision": "183",
-    "from": 18879,
-    "to": 31398
+    "decision": "817",
+    "from": 31349,
+    "to": 31966
   },
   "vue/date-time-field": {
-    "decision": "183",
-    "from": 18867,
-    "to": 31542
+    "decision": "817",
+    "from": 31511,
+    "to": 32144
   },
   "vue/dialog": {
     "decision": "183",
@@ -1205,9 +1205,9 @@
     "to": 40303
   },
   "vue/month-field": {
-    "decision": "183",
-    "from": 18973,
-    "to": 31517
+    "decision": "817",
+    "from": 31499,
+    "to": 32112
   },
   "vue/month-range-calendar": {
     "decision": "183",
@@ -1365,9 +1365,9 @@
     "to": 20706
   },
   "vue/time-field": {
-    "decision": "183",
-    "from": 18871,
-    "to": 31570
+    "decision": "817",
+    "from": 31537,
+    "to": 32146
   },
   "vue/timer": {
     "decision": "183",
@@ -1420,9 +1420,9 @@
     "to": 40280
   },
   "vue/year-field": {
-    "decision": "183",
-    "from": 18973,
-    "to": 31506
+    "decision": "817",
+    "from": 31483,
+    "to": 32100
   },
   "vue/year-range-calendar": {
     "decision": "183",
@@ -1520,14 +1520,14 @@
     "to": 33140
   },
   "svelte/date-field": {
-    "decision": "183",
-    "from": 20603,
-    "to": 31840
+    "decision": "817",
+    "from": 32037,
+    "to": 32737
   },
   "svelte/date-time-field": {
-    "decision": "183",
-    "from": 20618,
-    "to": 31931
+    "decision": "817",
+    "from": 32120,
+    "to": 32821
   },
   "svelte/dialog": {
     "decision": "183",
@@ -1650,9 +1650,9 @@
     "to": 40852
   },
   "svelte/month-field": {
-    "decision": "183",
-    "from": 20638,
-    "to": 31914
+    "decision": "817",
+    "from": 32132,
+    "to": 32860
   },
   "svelte/month-range-calendar": {
     "decision": "183",
@@ -1810,9 +1810,9 @@
     "to": 20761
   },
   "svelte/time-field": {
-    "decision": "183",
-    "from": 20614,
-    "to": 31917
+    "decision": "817",
+    "from": 32103,
+    "to": 32806
   },
   "svelte/timer": {
     "decision": "183",
@@ -1865,9 +1865,9 @@
     "to": 40707
   },
   "svelte/year-field": {
-    "decision": "183",
-    "from": 20638,
-    "to": 31890
+    "decision": "817",
+    "from": 32112,
+    "to": 32842
   },
   "svelte/year-range-calendar": {
     "decision": "183",
@@ -1945,9 +1945,9 @@
     "to": 13496
   },
   "angular/date-field": {
-    "decision": "257",
-    "from": 41290,
-    "to": 42003
+    "decision": "817",
+    "from": 42060,
+    "to": 42736
   },
   "angular/date-picker": {
     "decision": "183",
@@ -1960,9 +1960,9 @@
     "to": 131206
   },
   "angular/date-time-field": {
-    "decision": "257",
-    "from": 40481,
-    "to": 41179
+    "decision": "817",
+    "from": 41235,
+    "to": 41956
   },
   "angular/dialog": {
     "decision": "257",
@@ -2040,9 +2040,9 @@
     "to": 27045
   },
   "angular/month-field": {
-    "decision": "257",
-    "from": 40453,
-    "to": 41159
+    "decision": "817",
+    "from": 41220,
+    "to": 41934
   },
   "angular/month-picker": {
     "decision": "183",
@@ -2145,9 +2145,9 @@
     "to": 23951
   },
   "angular/time-field": {
-    "decision": "257",
-    "from": 40519,
-    "to": 41184
+    "decision": "817",
+    "from": 41231,
+    "to": 41954
   },
   "angular/toast": {
     "decision": "257",
@@ -2205,9 +2205,9 @@
     "to": 103434
   },
   "angular/year-field": {
-    "decision": "257",
-    "from": 40440,
-    "to": 41141
+    "decision": "817",
+    "from": 41204,
+    "to": 41919
   },
   "angular/year-picker": {
     "decision": "183",
@@ -2305,14 +2305,14 @@
     "to": 32558
   },
   "solid/date-field": {
-    "decision": "183",
-    "from": 19815,
-    "to": 30536
+    "decision": "817",
+    "from": 30813,
+    "to": 31570
   },
   "solid/date-time-field": {
-    "decision": "183",
-    "from": 19833,
-    "to": 30593
+    "decision": "817",
+    "from": 30870,
+    "to": 31634
   },
   "solid/dialog": {
     "decision": "183",
@@ -2430,9 +2430,9 @@
     "to": 39569
   },
   "solid/month-field": {
-    "decision": "183",
-    "from": 19909,
-    "to": 30605
+    "decision": "817",
+    "from": 30903,
+    "to": 31613
   },
   "solid/month-range-calendar": {
     "decision": "183",
@@ -2590,9 +2590,9 @@
     "to": 19323
   },
   "solid/time-field": {
-    "decision": "183",
-    "from": 19831,
-    "to": 30591
+    "decision": "817",
+    "from": 30869,
+    "to": 31632
   },
   "solid/timer": {
     "decision": "183",
@@ -2645,9 +2645,9 @@
     "to": 39446
   },
   "solid/year-field": {
-    "decision": "183",
-    "from": 19908,
-    "to": 30587
+    "decision": "817",
+    "from": 30884,
+    "to": 31585
   },
   "solid/year-range-calendar": {
     "decision": "183",
@@ -3095,9 +3095,9 @@
     "to": 18580
   },
   "solid/bottom-navigation": {
-    "decision": "220",
-    "from": 16351,
-    "to": 16697
+    "decision": "775",
+    "from": 16697,
+    "to": 16884
   },
   "web/bottom-navigation": {
     "decision": "793",
@@ -3108,5 +3108,40 @@
     "decision": "221",
     "from": 28981,
     "to": 29324
+  },
+  "next-react/loading-overlay": {
+    "decision": "780",
+    "from": 15036,
+    "to": 15190
+  },
+  "solid/loading-overlay": {
+    "decision": "780",
+    "from": 15578,
+    "to": 15755
+  },
+  "web/date-field": {
+    "decision": "817",
+    "from": 37723,
+    "to": 38461
+  },
+  "web/date-time-field": {
+    "decision": "817",
+    "from": 37777,
+    "to": 38522
+  },
+  "web/month-field": {
+    "decision": "817",
+    "from": 37740,
+    "to": 38496
+  },
+  "web/time-field": {
+    "decision": "817",
+    "from": 37767,
+    "to": 38538
+  },
+  "web/year-field": {
+    "decision": "817",
+    "from": 37719,
+    "to": 38473
   }
 }

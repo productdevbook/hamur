@@ -110,7 +110,7 @@
     },
     "date-field": {
       "min": 98126,
-      "gzip": 30452
+      "gzip": 31148
     },
     "date-picker": {
       "min": 372860,
@@ -122,7 +122,7 @@
     },
     "date-time-field": {
       "min": 98265,
-      "gzip": 30500
+      "gzip": 31211
     },
     "dialog": {
       "min": 134174,
@@ -222,7 +222,7 @@
     },
     "loading-overlay": {
       "min": 45060,
-      "gzip": 15036
+      "gzip": 15190
     },
     "log": {
       "min": 63861,
@@ -270,7 +270,7 @@
     },
     "month-field": {
       "min": 98633,
-      "gzip": 30602
+      "gzip": 31283
     },
     "month-picker": {
       "min": 372865,
@@ -454,7 +454,7 @@
     },
     "time-field": {
       "min": 98191,
-      "gzip": 30498
+      "gzip": 31201
     },
     "time-picker": {
       "min": 318396,
@@ -546,7 +546,7 @@
     },
     "year-field": {
       "min": 98589,
-      "gzip": 30581
+      "gzip": 31267
     },
     "year-picker": {
       "min": 372861,
@@ -676,7 +676,7 @@
     },
     "date-field": {
       "min": 100547,
-      "gzip": 31349
+      "gzip": 31966
     },
     "date-picker": {
       "min": 394099,
@@ -688,7 +688,7 @@
     },
     "date-time-field": {
       "min": 101278,
-      "gzip": 31511
+      "gzip": 32144
     },
     "dialog": {
       "min": 143947,
@@ -832,7 +832,7 @@
     },
     "month-field": {
       "min": 101257,
-      "gzip": 31499
+      "gzip": 32112
     },
     "month-picker": {
       "min": 393910,
@@ -1016,7 +1016,7 @@
     },
     "time-field": {
       "min": 101199,
-      "gzip": 31537
+      "gzip": 32146
     },
     "time-picker": {
       "min": 418625,
@@ -1108,7 +1108,7 @@
     },
     "year-field": {
       "min": 101216,
-      "gzip": 31483
+      "gzip": 32100
     },
     "year-picker": {
       "min": 393902,
@@ -1238,7 +1238,7 @@
     },
     "date-field": {
       "min": 104997,
-      "gzip": 32037
+      "gzip": 32737
     },
     "date-picker": {
       "min": 426402,
@@ -1250,7 +1250,7 @@
     },
     "date-time-field": {
       "min": 105183,
-      "gzip": 32120
+      "gzip": 32821
     },
     "dialog": {
       "min": 144840,
@@ -1394,7 +1394,7 @@
     },
     "month-field": {
       "min": 105802,
-      "gzip": 32132
+      "gzip": 32860
     },
     "month-picker": {
       "min": 426559,
@@ -1578,7 +1578,7 @@
     },
     "time-field": {
       "min": 105035,
-      "gzip": 32103
+      "gzip": 32806
     },
     "time-picker": {
       "min": 347483,
@@ -1670,7 +1670,7 @@
     },
     "year-field": {
       "min": 105753,
-      "gzip": 32112
+      "gzip": 32842
     },
     "year-picker": {
       "min": 426550,
@@ -1800,7 +1800,7 @@
     },
     "date-field": {
       "min": 147290,
-      "gzip": 42060
+      "gzip": 42736
     },
     "date-picker": {
       "min": 488180,
@@ -1812,7 +1812,7 @@
     },
     "date-time-field": {
       "min": 144005,
-      "gzip": 41235
+      "gzip": 41956
     },
     "dialog": {
       "min": 157335,
@@ -1956,7 +1956,7 @@
     },
     "month-field": {
       "min": 143884,
-      "gzip": 41220
+      "gzip": 41934
     },
     "month-picker": {
       "min": 491267,
@@ -2140,7 +2140,7 @@
     },
     "time-field": {
       "min": 143837,
-      "gzip": 41231
+      "gzip": 41954
     },
     "time-picker": {
       "min": 522815,
@@ -2236,7 +2236,7 @@
     },
     "year-field": {
       "min": 143838,
-      "gzip": 41204
+      "gzip": 41919
     },
     "year-picker": {
       "min": 490896,
@@ -2282,7 +2282,7 @@
     },
     "bottom-navigation": {
       "min": 50739,
-      "gzip": 16697
+      "gzip": 16884
     },
     "breadcrumb": {
       "min": 39381,
@@ -2366,7 +2366,7 @@
     },
     "date-field": {
       "min": 99539,
-      "gzip": 30813
+      "gzip": 31570
     },
     "date-picker": {
       "min": 381515,
@@ -2378,7 +2378,7 @@
     },
     "date-time-field": {
       "min": 99693,
-      "gzip": 30870
+      "gzip": 31634
     },
     "dialog": {
       "min": 140421,
@@ -2478,7 +2478,7 @@
     },
     "loading-overlay": {
       "min": 47119,
-      "gzip": 15578
+      "gzip": 15755
     },
     "log": {
       "min": 65298,
@@ -2522,7 +2522,7 @@
     },
     "month-field": {
       "min": 99826,
-      "gzip": 30903
+      "gzip": 31613
     },
     "month-picker": {
       "min": 381523,
@@ -2706,7 +2706,7 @@
     },
     "time-field": {
       "min": 99604,
-      "gzip": 30869
+      "gzip": 31632
     },
     "time-picker": {
       "min": 326138,
@@ -2802,7 +2802,7 @@
     },
     "year-field": {
       "min": 99782,
-      "gzip": 30884
+      "gzip": 31585
     },
     "year-picker": {
       "min": 381516,
@@ -2932,7 +2932,7 @@
     },
     "date-field": {
       "min": 125256,
-      "gzip": 37723
+      "gzip": 38461
     },
     "date-picker": {
       "min": 410616,
@@ -2944,7 +2944,7 @@
     },
     "date-time-field": {
       "min": 125396,
-      "gzip": 37777
+      "gzip": 38522
     },
     "dialog": {
       "min": 141881,
@@ -3088,7 +3088,7 @@
     },
     "month-field": {
       "min": 125341,
-      "gzip": 37740
+      "gzip": 38496
     },
     "month-picker": {
       "min": 410723,
@@ -3272,7 +3272,7 @@
     },
     "time-field": {
       "min": 125320,
-      "gzip": 37767
+      "gzip": 38538
     },
     "time-picker": {
       "min": 408492,
@@ -3352,7 +3352,7 @@
     },
     "year-field": {
       "min": 125301,
-      "gzip": 37719
+      "gzip": 38473
     },
     "year-picker": {
       "min": 410678,
