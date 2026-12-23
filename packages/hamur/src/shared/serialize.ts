@@ -6,6 +6,10 @@ import { HAMUR_E2481 } from "./diagnostics/server/HAMUR_E2481.ts"
 
 type Segment = string | number | { entry: number } | { value: number } | { type: string }
 
+// Reads without input use this exact key, independent of reducers and request state.
+const UNDEFINED_TAG = ["$u"]
+const UNDEFINED_TEXT = JSON.stringify(UNDEFINED_TAG)
+
 const TYPED = new Set([
   "Int8Array",
   "Uint8Array",
@@ -255,6 +259,7 @@ export function stringify(
   taint?: TaintCheck,
   deferred?: DeferredWrite,
 ): string {
+  if (value === undefined) return UNDEFINED_TEXT
   const tree =
     !parts && !taint && !deferred && !transport.reducers.size && !types?.reducers.size && isPlainTree(value)
       ? value
@@ -331,7 +336,7 @@ function encodeTree(
         if (v === 0 && 1 / v < 0) return ["$z"]
         return v
       case "undefined":
-        return ["$u"]
+        return UNDEFINED_TAG
       case "bigint":
         return ["$B", v.toString()]
       case "function":

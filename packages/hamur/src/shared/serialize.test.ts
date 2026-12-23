@@ -48,6 +48,14 @@ test("JSON values round-trip as JSON", () => {
   expect(JSON.parse(stringify(value))).toEqual(value)
 })
 
+test("a missing read input uses the same wire tag as a nested undefined", () => {
+  const types = createPayloadTypes()
+  types.reducers.set("Everything", () => "claimed")
+  const input = stringify(undefined, "input", undefined, types)
+  expect(input).toBe('["$u"]')
+  expect(stringify([undefined])).toBe(`[${input}]`)
+})
+
 test("undefined, NaN, Infinity and -0 survive in objects and arrays", () => {
   const out = roundTrip({ a: undefined, list: [undefined, NaN, Infinity, -Infinity, -0, 0] })
   expect("a" in out).toBe(true)
