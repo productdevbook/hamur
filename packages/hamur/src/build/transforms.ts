@@ -176,7 +176,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
 /**
  * The transform chain on `plugins` for one build side, `hamur:entries` before it (for an `.mdx` page, after `hamur:mdx`) and `hamur:entries-left` before the checks: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
  * in a server build, the adapters' transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
- * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
+ * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
  * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:import-case`, `hamur:css-imports` and `hamur:css-dir` on the client side, `hamur:react-compiler-opt-out` with `experimental.reactCompiler` and island libraries, (6) the checks, each group in registration order.
  */
 export function withTransforms(
