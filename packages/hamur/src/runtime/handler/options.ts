@@ -485,7 +485,7 @@ export function handlerOptions({
     rootNotFound,
     notFoundHydrate,
     notFoundMode,
-    middleware,
+    middleware: middleware.map((record) => ({ ...record, load: memoImport(record.load) })),
     appPlugins,
     adapter,
     rootId,
