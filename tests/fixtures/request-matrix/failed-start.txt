@@ -29,7 +29,7 @@ GET /api/item
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 583 bytes, sha256 b57aca3a8ad99b34
+    body: 583 bytes, sha256 59da3a0023f696fa
     calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /about {accept: text/html}
@@ -38,7 +38,7 @@ GET /about {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 593 bytes, sha256 e4b6496f81f22c3b
+    body: 593 bytes, sha256 972d90685d25d8ca
     calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
@@ -47,6 +47,6 @@ GET /hello.txt
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 585 bytes, sha256 96c041249553e1ff
+    body: 585 bytes, sha256 7df355e37bab5f08
     calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 

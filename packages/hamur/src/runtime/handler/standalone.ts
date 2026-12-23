@@ -40,6 +40,7 @@ import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
   entryScript,
+  modulePreloads,
   envScript,
   importMapTag,
   stylePreloads,
@@ -348,10 +349,11 @@ export async function standaloneResponse(
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
-    ...assetTags(styles, nonce, !scripted, subresources),
+    ...assetTags(styles, nonce, subresources),
     ...(islands?.head ?? []),
-    ...(shipped ? assetTags({ ...shipped, css: [] }, nonce, false, subresources) : []),
   ]
+  const started = shipped ?? (scripted ? assets : undefined)
+  const preloads = started ? modulePreloads([started.entry, ...started.js], nonce, subresources) : ""
   const parts: RenderHtmlParts = {
     htmlAttrs: documentHead.htmlAttrs,
     head: policy && policy.meta ? withCspMeta(head, policy.meta) : head,
@@ -384,6 +386,7 @@ export async function standaloneResponse(
             app,
           ),
           envScript(env, nonce, taintCheck(event, dev), appId),
+          ...(preloads ? [preloads] : []),
           entryScript(shipped.entry, nonce, subresources),
           entryScript(manifest.registerSW ?? "", nonce, subresources),
           ...documentHead.bodyClose,
@@ -392,6 +395,7 @@ export async function standaloneResponse(
         ? [
             payloadTag(event, url, pageChunks ? { ...payload, chunks: pageChunks } : payload, nonce, app),
             envScript(env, nonce, taintCheck(event, dev), appId),
+            ...(preloads ? [preloads] : []),
             entryScript(manifest.entry, nonce, subresources),
             entryScript(manifest.registerSW ?? "", nonce, subresources),
             ...documentHead.bodyClose,

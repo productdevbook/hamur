@@ -26,7 +26,7 @@ GET /failing {accept: text/html} (2)
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 599 bytes, sha256 f53e96f53750f5aa
+    body: 599 bytes, sha256 b165295680939201
     calls: hook request > hook request > file failing > file failing > file failing/index.html > file failing/index.html > file failing.html > file failing.html > load failing page > load failing page > log error the page module failed to load > hook error render: the page module failed to load > log error the page module failed to load > hook error render: the page module failed to load > render error > render error > hook render:html > hook render:html > hook beforeResponse 500 > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500 > hook afterResponse 500
 
 GET /failing {accept: text/html} (3)
@@ -35,7 +35,7 @@ GET /failing {accept: text/html} (3)
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 599 bytes, sha256 f53e96f53750f5aa
+    body: 599 bytes, sha256 b165295680939201
     calls: hook request > file failing > file failing/index.html > file failing.html > load failing page > log error the page module failed to load > hook error render: the page module failed to load > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /api/item

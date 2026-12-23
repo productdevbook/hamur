@@ -71,7 +71,7 @@ GET /about {accept: text/html}
     content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; report-uri /_hamur/reports; report-to hamur
     content-type: text/html; charset=utf-8
     reporting-endpoints: hamur="/_hamur/reports"
-    body: 1309 bytes, sha256 c076a536a9a335af
+    body: 1309 bytes, sha256 9ce11596c7f3ad78
     calls: hook request > file about > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /about {accept: text/html}
@@ -93,7 +93,7 @@ POST /about {accept: text/html}
     content-type: text/html; charset=utf-8
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
-    body: 678 bytes, sha256 ddd960761cf46b56
+    body: 678 bytes, sha256 71e22e9ccdd24b29
     calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /shared
@@ -112,7 +112,7 @@ GET /shared {accept: text/html}
     content-type: text/html; charset=utf-8
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
-    body: 1312 bytes, sha256 76055aeda3ccbc37
+    body: 1312 bytes, sha256 b61592da760ea6ca
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /lost {accept: text/html}
@@ -123,7 +123,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
-    body: 665 bytes, sha256 925abcfa7caf8301
+    body: 665 bytes, sha256 5fd3a9815040b57c
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
@@ -135,7 +135,7 @@ GET /broken {accept: text/html}
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
     x-request-id: <uuid>
-    body: 687 bytes, sha256 b00dd2a2ab52edd8
+    body: 687 bytes, sha256 d4e6b6b73fcecdc4
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
@@ -178,7 +178,7 @@ GET /nope {accept: text/html}
     content-type: text/html; charset=utf-8
     reporting-endpoints: hamur="/_hamur/reports"
     vary: accept
-    body: 642 bytes, sha256 48bd7e674d2cb9f9
+    body: 642 bytes, sha256 828a014a3dd5fe15
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope

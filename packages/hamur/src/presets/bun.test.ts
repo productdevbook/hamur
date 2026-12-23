@@ -728,9 +728,7 @@ describe("early hints on the bun preset", () => {
     const server = page({ earlyHints: true })
     try {
       const response = await fetch(`http://127.0.0.1:${server.port}/`, { headers: { accept: "text/html" } })
-      expect(response.headers.get("link")).toBe(
-        "</_hamur/app.css>; rel=preload; as=style, </_hamur/entry.js>; rel=modulepreload; crossorigin",
-      )
+      expect(response.headers.get("link")).toBe("</_hamur/app.css>; rel=preload; as=style")
     } finally {
       server.stop(true)
     }
