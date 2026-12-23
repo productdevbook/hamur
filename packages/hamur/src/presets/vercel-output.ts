@@ -71,7 +71,7 @@ export function hashedAssets(hamur: HamurContext, plain: boolean): string {
   const paths = [
     named,
     String.raw`(?:(?:payload|og)/)?${hash}\.${char}+`,
-    String.raw`(?:manifest|params)/${hash}/${char}+\.json`,
+    String.raw`(?:chunks|manifest|params)/${hash}/${char}+(?:/${char}+)*\.json`,
     // an optimized image, pinned by its `v_` or by the name of its source
     `image/(?:${char}*,)?v_[0-9a-f]{8}(?:,${char}*)?${plain ? PLAIN_PATH : "/.+"}`,
     `image/${char}+/${assets}${named}`,

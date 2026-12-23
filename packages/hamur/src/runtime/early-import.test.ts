@@ -46,7 +46,7 @@ async function withChunks(body: (dir: string) => Promise<void>): Promise<void> {
 }
 
 const importer = () =>
-  (globalThis as unknown as Record<string, (specifier: string) => Promise<{ default: string }>>)[NAME]!
+  (globalThis as unknown as Record<string, (specifier: string, from?: string) => Promise<{ default: string }>>)[NAME]!
 
 test("a specifier the payload's chunk table names is imported by its URL without reading the chunk graph; any other reads it once", () =>
   withChunks(async (dir) => {
@@ -77,4 +77,30 @@ test("the table is read again when the payload script changes, and a payload wit
       "[hamur] The chunk #e-chunk/page is not in this build's chunk graph",
     )
     expect(fetched).toEqual([graph])
+  }))
+
+test("a part that failed is read again at each import() that needs it, the entry's twice in all", () =>
+  withChunks(async (dir) => {
+    page({}, () => "{}")
+    const folder = pathToFileURL(join(dir, "chunks/0123456789abcdef/")).href
+    const fetched: string[] = []
+    globalThis.fetch = (async (url: string) => (
+      fetched.push(url.slice(folder.length)),
+      new Response("", { status: 503 })
+    )) as unknown as typeof fetch
+    earlyImport(NAME, `${folder}entry.json`, "#e-chunk/", "__early_payload")
+    for (const from of ["page", undefined])
+      for (let call = 0; call < 3; call++)
+        expect(await importer()("#e-chunk/late", from).catch((error: Error) => error.message)).toEndWith("load: 503")
+    expect(fetched).toEqual(["page.json", "page.json", "page.json", "entry.json", "entry.json"])
+  }))
+
+test("of a graph in parts it reads the part of the chunk the import() is in, else the entry's, and takes the chunk from two folders up", () =>
+  withChunks(async (dir) => {
+    const fetched = page({}, () => "{}")
+    const folder = pathToFileURL(join(dir, "chunks/0123456789abcdef/")).href
+    earlyImport(NAME, `${folder}entry.json`, "#e-chunk/", "__early_payload")
+    expect((await importer()("#e-chunk/late", "page")).default).toBe("late")
+    expect((await importer()("#e-chunk/late")).default).toBe("late")
+    expect(fetched).toEqual([`${folder}page.json`, `${folder}entry.json`])
   }))

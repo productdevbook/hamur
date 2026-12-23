@@ -282,6 +282,15 @@ test("a lazy glob of two pages gives two client chunks, each with a chunk specif
   expect(beta).toHaveLength(1)
   expect(alpha[0]!.specifier).not.toBe(beta[0]!.specifier)
   const all = chunks.map((chunk) => chunk.text).join("\n")
-  expect(all).toContain(`__hamur_import("${alpha[0]!.specifier}")`)
-  expect(all).toContain(`__hamur_import("${beta[0]!.specifier}")`)
+  expect(all).toContain(`__hamur_import("${alpha[0]!.specifier}",`)
+  expect(all).toContain(`__hamur_import("${beta[0]!.specifier}",`)
+}, 60_000)
+
+test("one app built in two folders has the same client files", async () => {
+  const files = {
+    "app/lazy/a.ts": `export default () => "page a";`,
+    "app/pages/index.ts": `const pages = import.meta.glob("../lazy/*.ts");\nexport default async () => (await pages["../lazy/a.ts"]!()).default();`,
+  }
+  const [first, second] = [await client(files), await client(files)]
+  expect(second.urls).toEqual(first.urls)
 }, 60_000)

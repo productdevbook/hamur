@@ -3254,8 +3254,8 @@ declare global {
   }
 }
 declare global {
-  var __hamur_preload: ((specifier: string, withRoot?: boolean) => void) | undefined
-  var __hamur_import: ((specifier: string) => Promise<unknown>) | undefined
+  var __hamur_preload: ((specifier: string, withRoot?: boolean, from?: string) => void) | undefined
+  var __hamur_import: ((specifier: string, from?: string) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
 }

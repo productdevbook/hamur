@@ -4,5 +4,5 @@ declare module "#hamur/config" {
 }
 
 declare module "#hamur/chunk-graph" {
-  export function importChunk(specifier: string): Promise<unknown>
+  export function importChunk(specifier: string, from?: string): Promise<unknown>
 }

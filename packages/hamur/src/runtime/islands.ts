@@ -183,7 +183,7 @@ export function releaseElement(el: Element, adapter: AdapterIslandEntry, release
   })
 }
 
-export type LoadIsland = (specifier: string) => Promise<{ default?: unknown }>
+export type LoadIsland = (specifier: string, from?: string) => Promise<{ default?: unknown }>
 
 /** Reads the payload's text and makes its `chunks` the chunk table, before any island of its page connects. */
 export function adoptIslandChunks(text: string | null | undefined): IslandPayload {
@@ -195,7 +195,7 @@ export function adoptIslandChunks(text: string | null | undefined): IslandPayloa
 
 /** `#hamur/chunk-graph`, which installs the chunk graph's readers: its `importChunk` is `preload.ts`'s. */
 export interface ChunkGraphModule {
-  importChunk(specifier: string): Promise<unknown>
+  importChunk(specifier: string, from?: string): Promise<unknown>
 }
 
 const CHUNK_GRAPH_SPECIFIER = `${chunkPrefix()}${CHUNK_GRAPH_CHUNK}`
@@ -208,11 +208,11 @@ let chunkGraphURL: string | undefined
  * that module's own import as a call of this function, so it is imported by the last URL a table gave it: the table of a page
  * without islands, which a swap brings in, does not name it.
  */
-export const loadIslandChunk: LoadIsland = (specifier) => {
+export const loadIslandChunk: LoadIsland = (specifier, from) => {
   const url = tableURL(specifier) ?? (specifier === CHUNK_GRAPH_SPECIFIER ? (chunkGraphURL ?? specifier) : undefined)
   if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
   return (chunkGraph ? chunkGraph() : import("./preload.ts")).then(
-    ({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>,
+    ({ importChunk }) => importChunk(specifier, from) as Promise<{ default?: unknown }>,
   )
 }
 

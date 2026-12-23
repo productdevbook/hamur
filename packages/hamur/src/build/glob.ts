@@ -160,7 +160,9 @@ export interface GlobCall {
   id: string
 }
 
-const globId = (shown: string, spec: GlobSpec) => `#hamur/glob/${sha256Hex(JSON.stringify([shown, spec]))}`
+// Part of the chunk key of the importer, so it names the file from the root: a build in another folder gives the same keys.
+const globId = (rootDir: string, shown: string, spec: GlobSpec) =>
+  `#hamur/glob/${sha256Hex(JSON.stringify([slashes(relative(rootDir, shown)), spec]))}`
 
 /** Every `import.meta.glob(patterns, options?)` call of `code`. A call the scanner cannot read as literals fails in the format of a build call-site error. */
 export function readGlobCalls(code: string, file: string, jsx: boolean, hamur: HamurContext): GlobCall[] {
@@ -235,7 +237,7 @@ export function readGlobCalls(code: string, file: string, jsx: boolean, hamur: H
         }
       }
     }
-    return { start: call.start, close: call.close, spec, id: globId(shown, spec) }
+    return { start: call.start, close: call.close, spec, id: globId(rootDir, shown, spec) }
   })
 }
 
@@ -258,7 +260,7 @@ export async function rewriteGlobs(
   const locals = new Map<string, { local: string; specifier: string }>()
   for (const call of calls) {
     const spec: GlobSpec = references?.has(call.id) ? { ...call.spec, references: true } : call.spec
-    const id = spec === call.spec ? call.id : globId(shown, spec)
+    const id = spec === call.spec ? call.id : globId(hamur.options.rootDir, shown, spec)
     const specifier = await register({ id, importer: file, spec, source: () => globSource(hamur, file, spec) })
     if (!locals.has(id)) locals.set(id, { local: `__hamurGlob${locals.size}`, specifier })
     edits.push({ start: call.start, end: call.close + 1, text: locals.get(id)!.local })

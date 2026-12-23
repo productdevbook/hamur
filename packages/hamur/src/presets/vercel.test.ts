@@ -1864,6 +1864,8 @@ test("only a file whose name holds a hash is immutable, never an answer of the f
     `og/${hash}.png`,
     `manifest/${hash}/blog.json`,
     `params/${hash}/blog.json`,
+    `chunks/${hash}/entry.json`,
+    `chunks/${hash}/islands/vue.json`,
     "image/v_1a2b3c4d,w_640/img/a.png.webp",
     "image/w_640/_hamur/photo-1a2b3c4d.jpg.webp",
   ]

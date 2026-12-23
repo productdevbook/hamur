@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sourcemap.ts"
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
-import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
+import { CLIENT_ENTRY_INPUT, noVirtualOutput, ROUTE_CHUNKS_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./asset-name.ts"
@@ -14,7 +14,15 @@ import { documentChunkKey, islandChunkEntries } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
 import { createMinifiers, minifyEntry, type SourceMapFile } from "./minify.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
-import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphSpecifier } from "../shared/app-id.ts"
+import {
+  appGlobal,
+  chunkPrefix,
+  DEFAULT_APP_ID,
+  globalReference,
+  graphPart,
+  graphSpecifier,
+  pagePart,
+} from "../shared/app-id.ts"
 
 export { graphSpecifier }
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
@@ -41,7 +49,11 @@ export interface StableChunks {
   urls: Record<string, string>
   /** The chunk graph without its CSS, which `writeChunkGraph` adds once the CSS files have their names. */
   graph: ChunkEdges & Pick<ChunkGraph, "files">
+  loads: ChunkLoads
 }
+
+/** By the part of the chunk graph that lists them, the keys of the chunks an `import()` names: the key of the chunk it is written in, or `entry`, with `/<hex digits>` for a table's. */
+export type ChunkLoads = Record<string, string[]>
 
 export const WORKER_PLACEHOLDER = /(["'`])__HAMUR_WORKER_([0-9a-f]{8})__\1/g
 
@@ -166,11 +178,11 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
   }
 }
 
-/** `importEdits` for one set of targets, read once for many chunks. */
+/** `importEdits` for one set of targets, read once for many chunks; `from` gives the part of the chunk graph that lists an `import()`'s URL, `undefined` for the one its key names. */
 export function importEditor(targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID) {
   const importer = globalReference(appGlobal("_import", appId))
   const scan = importLiterals(targets)
-  return (code: string) => {
+  return (code: string, from?: (url: string) => string | undefined) => {
     const edits: Edit[] = []
     const dynamic: string[] = []
     const bare: string[] = []
@@ -178,7 +190,9 @@ export function importEditor(targets: Map<string, ImportTarget>, appId = DEFAULT
       const specifier = JSON.stringify(targets.get(literal.url)!.specifier)
       if (literal.dynamic && literal.closed) {
         dynamic.push(literal.url)
-        edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier})` })
+        const part = from?.(literal.url)
+        const args = part === undefined ? "" : `,${JSON.stringify(part)}`
+        edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier}${args})` })
       } else {
         // Static imports and import() with options rely on the import map.
         bare.push(literal.url)
@@ -378,6 +392,35 @@ export function dynamicImports(
   return imports
 }
 
+/** A module that imports more modules than this with `import()` is a table of them, such as a lazy `import.meta.glob`: the app picks one at run time. */
+const TABLE_IMPORTS = 32
+
+/** A table of more modules than this has 256 parts of the chunk graph instead of 16, and the entry's, the pages of a large app, parts at all. */
+const LARGE_TABLE = 512
+
+/** By output path, the outputs it loads with `import()` only from tables, each with how many its table names. */
+function tableTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) => ReadonlyMap<string, number> {
+  const byEntry = new Map(
+    Object.entries(outputs).flatMap(([path, { entryPoint }]) => (path.endsWith(".js") ? [[entryPoint, path]] : [])),
+  )
+  return (path) => {
+    const listed = new Map<string, number>()
+    const named = new Set<string>()
+    for (const input of Object.keys(outputs[path]?.inputs ?? {})) {
+      const targets = new Set(
+        (inputs[input]?.imports ?? []).flatMap(({ kind, entryPoint }) =>
+          kind === "dynamic-import" && entryPoint !== undefined ? (byEntry.get(entryPoint) ?? []) : [],
+        ),
+      )
+      for (const target of targets)
+        if (targets.size > TABLE_IMPORTS) listed.set(target, Math.max(targets.size, listed.get(target) ?? 0))
+        else named.add(target)
+    }
+    for (const target of named) listed.delete(target)
+    return listed
+  }
+}
+
 const TRAILER_LINES = ["//# debugId=", "//# sourceMappingURL="]
 
 /**
@@ -563,13 +606,16 @@ export async function stableChunks(
 
   const byURL = new Map(js.map((path) => [`${base}${name(path)}`, path]))
   // Bun makes every import() target an entry point of its own output, so the import()s are read from each chunk's text, as the rewrite reads them.
-  // An extracted async-data handler is fetched only when it runs, so it is never prefetched.
+  // An extracted async-data handler is fetched only when it runs, and a module of a table when the app picks it, so neither is prefetched.
   const handlers = `${realPath(asyncDataDir(hamur))}${sep}`
   const handler = (path: string) =>
     outputs[path]?.entryPoint !== undefined && realPath(metafilePath(outputs[path]!.entryPoint!)).startsWith(handlers)
   const targets = new Map<string, ImportTarget>()
   for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
   const editor = importEditor(targets, hamur.options.appId)
+  const tabled = tableTargets(output.metafile!)
+  const keyOf = (path: string) => specifiers.get(path)!.slice(chunkPrefix(hamur.options.appId).length)
+  const loads: ChunkLoads = {}
   const written = new Map<string, string[]>()
   const mapped = new Set<string>(entry ? [entry] : [])
   const sidecars = sourcemap === true || sourcemap === "external" || sourcemap === "linked"
@@ -590,10 +636,22 @@ export async function stableChunks(
     const file = join(outdir, name(path))
     const code = await readFile(file, "utf8")
     try {
-      const { edits, dynamic, bare } = editor(code)
+      const framework = path === entry || outputs[path]!.entryPoint?.startsWith("hamur-virtual:")
+      // What the route manifest files name; the browser asks for their part without knowing how many there are.
+      const discovered = outputs[path]!.entryPoint === ROUTE_CHUNKS_INPUT
+      const table = tabled(path)
+      const partOf = (target: string) => {
+        const size = table.get(target) ?? 0
+        const key = keyOf(target)
+        if (framework) return discovered || (size > LARGE_TABLE && !render) ? pagePart(key) : undefined
+        return size ? `${keyOf(path)}/${key.slice(0, size > LARGE_TABLE ? 2 : 1)}` : keyOf(path)
+      }
+      const { edits, dynamic, bare } = editor(code, (url) => partOf(byURL.get(url)!))
+      const loaded = [...new Set(dynamic.map((url) => byURL.get(url)!))]
+      for (const target of loaded) (loads[partOf(target) ?? ENTRY_KEY] ??= []).push(keyOf(target))
       written.set(
         path,
-        dynamic.map((url) => byURL.get(url)!).filter((target) => !handler(target)),
+        loaded.filter((target) => !handler(target) && !table.has(target)),
       )
       for (const url of bare) mapped.add(byURL.get(url)!)
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
@@ -793,7 +851,13 @@ export async function stableChunks(
   const fileNames = edges.keys.map((key) =>
     name(renames.get(bySpecifier.get(`${prefix}${key}`)!)!).replace(/\.js$/, ""),
   )
-  return { metafile: { ...output.metafile!, outputs: updated }, importMap, urls, graph: { ...edges, files: fileNames } }
+  return {
+    metafile: { ...output.metafile!, outputs: updated },
+    importMap,
+    urls,
+    graph: { ...edges, files: fileNames },
+    loads,
+  }
 }
 
 /** `map` with the chunk graph's specifier, the entry first and the other chunks in specifier order. */
@@ -818,18 +882,113 @@ export function withoutPrefetch<Graph extends Pick<ChunkGraph, "dynamic" | "file
   return { ...graph, dynamic }
 }
 
+/** The JSON text a chunk graph is one file up to. */
+const GRAPH_BYTES = 16_384
+
+/** About the JSON text a part takes in beyond what it has to list. */
+const PART_ROOM = 4_096
+
 /**
- * Writes the chunk graph's file `<16 hex>.json`, its JSON text, into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and
- * adds it to `metafile`; returns its URL. It holds every chunk's file name, so it is written after the CSS files have theirs.
+ * `graph` in parts, by name. The part of a chunk with `import()`s lists the chunks they name with their static closure, those of a table
+ * in 16 or 256 parts by the start of their key; `entry` those of the entry and of the framework's own modules, the chunks nothing else lists,
+ * the CSS and everything the render imports reach; a `<folder>` the chunks with a `<folder>/<name>` key. A part also takes in what its
+ * chunks import with `import()` in turn, nearest first, while that stays within `limit`; `parts` lists the others, whose own part the
+ * browser reads as it loads them.
+ */
+export function chunkGraphParts(graph: ChunkGraph, loads: ChunkLoads, limit = PART_ROOM): Map<string, ChunkGraph> {
+  const { keys, imports, files, dynamic, render = {}, routes } = graph
+  const position = new Map(keys.map((key, at) => [key, at]))
+  const positions = (names: readonly string[]) => names.flatMap((key) => position.get(key) ?? [])
+  const roots = new Map<string, number[]>([[ENTRY_KEY, []]])
+  const add = (part: string, targets: number[]) => {
+    const held = roots.get(part)
+    if (held) held.push(...targets)
+    else roots.set(part, targets)
+  }
+  const listed = new Set([...imports.flat(), ...Object.values(loads).flatMap(positions)])
+  for (const [from, targets] of Object.entries(loads)) add(from, positions(targets))
+  keys.forEach((key, at) => {
+    if (key.includes("/")) add(graphPart(key), [at])
+    else if (!listed.has(at)) add(ENTRY_KEY, [at])
+  })
+  add(ENTRY_KEY, Object.values(routes ?? {}))
+  const cost = (at: number) => 32 + 5 * imports[at]!.length
+  return new Map(
+    [...roots].map(([name, targets]) => {
+      const isEntry = name === ENTRY_KEY
+      const held = new Set<number>()
+      const reach = (from: readonly number[], into: Set<number>) => {
+        const queue = [...from]
+        for (const at of queue) {
+          if (held.has(at) || into.has(at)) continue
+          into.add(at)
+          queue.push(...imports[at]!, ...(isEntry ? (render[String(at)] ?? []) : []))
+        }
+      }
+      reach(targets, held)
+      const own = position.get(name)
+      const open = new Set(own === undefined ? [] : [own])
+      const parts: number[] = []
+      let room = limit
+      for (const at of held) {
+        const next = at === own ? undefined : loads[keys[at]!]
+        if (!next) continue
+        const more = new Set<number>()
+        reach(positions(next), more)
+        const size = [...more].reduce((sum, to) => sum + cost(to), 0)
+        if (size > room) {
+          parts.push(at)
+          continue
+        }
+        room -= size
+        open.add(at)
+        for (const to of more) held.add(to)
+      }
+      // The chunk of the part runs already, so its own static imports are not listed.
+      const self = own !== undefined && !held.has(own) && dynamic[String(own)] ? own : undefined
+      if (self !== undefined) held.add(self)
+      const order = [...held].sort((a, b) => a - b)
+      const at = new Map(order.map((from, to) => [from, to]))
+      const moved = (list: readonly number[]) => list.map((from) => at.get(from)!)
+      const edges = (all: Record<string, number[]>, from: Iterable<number>) =>
+        Object.fromEntries(
+          [...from].flatMap((key) => (all[String(key)] ? [[at.get(key)!, moved(all[String(key)]!)]] : [])),
+        )
+      const part: ChunkGraph = {
+        keys: order.map((from) => keys[from]!),
+        imports: order.map((from) => (from === self ? [] : moved(imports[from]!))),
+        dynamic: edges(dynamic, open),
+        parts: moved(parts),
+        ...(isEntry && routes
+          ? {
+              render: edges(render, order),
+              routes: Object.fromEntries(Object.entries(routes).map(([route, from]) => [route, at.get(from)!])),
+            }
+          : {}),
+        files: order.map((from) => files[from]!),
+        styles: isEntry ? graph.styles : [],
+        css: isEntry ? graph.css : {},
+      }
+      return [name, part] as const
+    }),
+  )
+}
+
+/**
+ * Writes the chunk graph into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and adds its files to
+ * `metafile`; returns the URL of the file, or of the entry's part. A graph of up to `GRAPH_BYTES` is one file, `<16 hex>.json`; a larger
+ * one is `chunks/<16 hex>/<part>.json`, as `chunkGraphParts` splits it. It holds chunk file names, so it is written after the CSS files have theirs.
  */
 export async function writeChunkGraph(
   hamur: HamurContext,
   graph: ChunkEdges & Pick<ChunkGraph, "files">,
+  loads: ChunkLoads,
   css: Record<string, string>,
   outdir: string,
   metafile: Bun.BuildMetafile,
 ): Promise<string> {
   const base = publicPath(hamur)
+  const salt = hamur.options.build.hashSalt
   const fileOf = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url).replace(/\.css$/, "")
   const styles = [...new Set(Object.values(css).map(fileOf))].sort()
   const positions = new Map(styles.map((file, at) => [file, at]))
@@ -839,10 +998,21 @@ export async function writeChunkGraph(
     css: Object.fromEntries(Object.entries(css).map(([key, url]) => [key, positions.get(fileOf(url))!])),
   }
   const text = JSON.stringify(full)
-  const file = `${fileHash(text, hamur.options.build.hashSalt)}.json`
-  await writeFile(join(outdir, file), text)
-  metafile.outputs[`./${file}`] = { bytes: Buffer.byteLength(text), inputs: {}, imports: [], exports: [] }
-  return `${base}${file}`
+  const written = new Map<string, string>()
+  let main = `${fileHash(text, salt)}.json`
+  if (Buffer.byteLength(text) <= GRAPH_BYTES) written.set(main, text)
+  else {
+    const parts = [...chunkGraphParts(full, loads)].map(([name, part]) => [name, JSON.stringify(part)] as const)
+    const folder = `chunks/${fileHash(JSON.stringify(parts), salt)}`
+    main = `${folder}/${ENTRY_KEY}.json`
+    for (const [name, part] of parts) written.set(`${folder}/${name}.json`, part)
+  }
+  for (const [file, part] of written) {
+    await mkdir(dirname(join(outdir, file)), { recursive: true })
+    await writeFile(join(outdir, file), part)
+    metafile.outputs[`./${file}`] = { bytes: Buffer.byteLength(part), inputs: {}, imports: [], exports: [] }
+  }
+  return `${base}${main}`
 }
 
 /** Renames each CSS file of the client build to `<16 hex>.css` over its bytes and `build.hashSalt`, in the files, the metafile and its `cssBundle` and import paths. */

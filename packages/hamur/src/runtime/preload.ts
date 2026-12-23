@@ -1,12 +1,12 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
 import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
-import { appGlobal, chunkPrefix, scopedApp } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, graphPart, scopedApp } from "../shared/app-id.ts"
 import { tableURL } from "./chunk-table.ts"
 import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
-  var __hamur_preload: ((specifier: string, withRoot?: boolean) => void) | undefined
-  var __hamur_import: ((specifier: string) => Promise<unknown>) | undefined
+  var __hamur_preload: ((specifier: string, withRoot?: boolean, from?: string) => void) | undefined
+  var __hamur_import: ((specifier: string, from?: string) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
 }
@@ -35,21 +35,42 @@ function importMap(): ImportMap {
   return map
 }
 
-/** The chunk graph as `installPreload` loaded it: each key's position, and the folder and query of the graph's own URL that every chunk and CSS URL shares. */
-interface LoadedGraph {
-  graph: ChunkGraph
-  index: Map<string, number>
+/** Where the chunk graph's files are: `parts` is the folder of its part files, `undefined` when it is one file, `folder` the one every chunk and CSS file is in. */
+interface GraphPlace {
+  url: string
+  parts: string | undefined
   folder: string
   query: string
 }
 
+/** A chunk some loaded part lists: its file, the keys it imports with a static import, and whether its `import()`s are in a part of its own. */
+interface GraphChunk {
+  file: string
+  imports: string[]
+  parted: boolean
+}
+
+/** The reads of one file of the chunk graph. */
+interface GraphRead {
+  attempts: number
+  graph?: ChunkGraph
+  loading?: Promise<ChunkGraph> | undefined
+  failure?: unknown
+}
+
 type Load = (specifier: string) => Promise<unknown>
 
+/** The part with the routes, the CSS and the render imports, and the name of the graph's one file. */
+const ENTRY = "entry"
+
 let source: { specifier: string; load: Load; credentials: RequestCredentials } | undefined
-let loaded: LoadedGraph | undefined
-let loading: Promise<LoadedGraph> | undefined
-let attempts = 0
-let failure: unknown
+let place: GraphPlace | undefined
+let reads = new Map<string, GraphRead>()
+let chunks = new Map<string, GraphChunk>()
+/** By key: the keys the chunk imports with `import()` that an idle page prefetches. */
+let lazy = new Map<string, string[]>()
+/** By key: the keys of the chunks its render imports are in. */
+let renders = new Map<string, string[]>()
 let walkStatic: ((specifier: string) => void) | undefined
 
 /** The chunk graph's file at `url`, read with `fetch` and the `integrity` the import map lists for it; any failure rejects with the chunk graph's error. */
@@ -66,50 +87,93 @@ async function readGraph(url: string, credentials: RequestCredentials): Promise<
   throw new Error(`[hamur] The chunk graph ${url} did not load: ${reason}`)
 }
 
-/**
- * The graph, read at the first call, which takes the start trigger's read when it made one; a failed read rejects every waiting call,
- * and the next call reads it again, `GRAPH_ATTEMPTS` in all.
- */
-export function loadGraph(): Promise<LoadedGraph> {
-  if (loaded) return Promise.resolve(loaded)
-  if (loading) return loading
-  if (attempts >= GRAPH_ATTEMPTS) return Promise.reject(failure)
-  attempts++
-  const { specifier, credentials } = source!
+function graphPlace(): GraphPlace {
+  if (place) return place
+  const { specifier } = source!
   const url = (typeof document === "undefined" ? undefined : importMap().imports[specifier]) ?? specifier
+  const mark = url.indexOf("?")
+  const query = mark < 0 ? "" : url.slice(mark)
+  const path = mark < 0 ? url : url.slice(0, mark)
+  const parted = path.endsWith(`/${ENTRY}.json`)
+  place = {
+    url,
+    parts: parted ? path.slice(0, path.lastIndexOf("/") + 1) : undefined,
+    folder: path.replace(parted ? /[^/]+\/[^/]+\/[^/]*$/ : /[^/]*$/, ""),
+    query,
+  }
+  return place
+}
+
+function readOf(part: string): GraphRead {
+  let read = reads.get(part)
+  if (!read) reads.set(part, (read = { attempts: 0 }))
+  return read
+}
+
+/**
+ * The chunk graph's file `part`, read at the first call, which takes the start trigger's read of the entry's when it made one; a failed
+ * read rejects every waiting call, and the next call reads it again, the entry's `GRAPH_ATTEMPTS` times in all.
+ */
+function loadPart(part: string): Promise<ChunkGraph> {
+  const read = readOf(part)
+  if (read.graph) return Promise.resolve(read.graph)
+  if (read.loading) return read.loading
+  if (part === ENTRY && read.attempts >= GRAPH_ATTEMPTS) return Promise.reject(read.failure)
+  read.attempts++
+  const { credentials } = source!
+  const { url: entryURL, parts, query } = graphPlace()
+  const url = part === ENTRY ? entryURL : `${parts}${part}.json${query}`
   const started =
-    attempts === 1
+    part === ENTRY && read.attempts === 1
       ? (globalThis as unknown as Record<string, StartFunction | undefined>)[appGlobal("_start")]?.graph
       : undefined
-  loading = (started ? started.catch(() => readGraph(url, credentials)) : readGraph(url, credentials)).then(
+  read.loading = (started ? started.catch(() => readGraph(url, credentials)) : readGraph(url, credentials)).then(
     (graph) => {
-      loading = undefined
-      const mark = url.indexOf("?")
-      const query = mark < 0 ? "" : url.slice(mark)
-      const path = mark < 0 ? url : url.slice(0, mark)
-      loaded = {
-        graph,
-        index: new Map(graph.keys.map((key, at) => [key, at])),
-        folder: path.slice(0, path.lastIndexOf("/") + 1),
-        query,
-      }
-      return loaded
+      read.loading = undefined
+      read.graph = graph
+      addGraph(graph)
+      return graph
     },
     (error: unknown) => {
-      loading = undefined
-      failure = error
+      read.loading = undefined
+      read.failure = error
       throw error
     },
   )
-  return loading
+  return read.loading
 }
 
-const chunkURL = ({ graph, folder, query }: LoadedGraph, at: number): string => `${folder}${graph.files[at]}.js${query}`
+function addGraph(graph: ChunkGraph): void {
+  const { keys } = graph
+  const named = (positions: readonly number[]) => positions.map((at) => keys[at]!)
+  const parted = new Set(graph.parts)
+  keys.forEach((key, at) => {
+    if (!chunks.has(key))
+      chunks.set(key, { file: graph.files[at]!, imports: named(graph.imports[at] ?? []), parted: parted.has(at) })
+  })
+  for (const [at, targets] of Object.entries(graph.dynamic)) lazy.set(keys[Number(at)]!, named(targets))
+  for (const [at, targets] of Object.entries(graph.render ?? {})) renders.set(keys[Number(at)]!, named(targets))
+}
 
-const positionIn = ({ index }: LoadedGraph, specifier: string): number | undefined => {
+/** The chunk graph's file with its CSS, and the folder and query of the URL of every chunk and CSS file. */
+export async function loadGraph(): Promise<{ graph: ChunkGraph; folder: string; query: string }> {
+  const graph = await loadPart(ENTRY)
+  return { graph, folder: graphPlace().folder, query: graphPlace().query }
+}
+
+const chunkURL = (key: string): string => {
+  const { folder, query } = graphPlace()
+  return `${folder}${chunks.get(key)!.file}.js${query}`
+}
+
+const keyOf = (specifier: string): string | undefined => {
   const prefix = chunkPrefix()
-  return specifier.startsWith(prefix) ? index.get(specifier.slice(prefix.length)) : undefined
+  return specifier.startsWith(prefix) ? specifier.slice(prefix.length) : undefined
 }
+
+/** The part that lists chunk `key` for an `import()` written in chunk `from`. */
+const partOf = (key: string | undefined, from: string | undefined): string =>
+  graphPlace().parts === undefined || key === undefined ? ENTRY : (from ?? graphPart(key))
 
 /** Whether the document's import map names `specifier`. */
 const mapped = (specifier: string): boolean =>
@@ -117,24 +181,27 @@ const mapped = (specifier: string): boolean =>
 
 /**
  * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the page's chunk table gives,
- * else by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query, preloading the chunk's static imports as it
- * imports it; without an installed graph (`hamur dev`) by the specifier. Only the last loads the graph. It reports no chunk error: a key
+ * else by the URL the chunk graph gives, its folder, `<file>.js` and its query, preloading the chunk's static imports as it
+ * imports it; without an installed graph (`hamur dev`) by the specifier. Only the last loads the graph: the part of `from`, the chunk
+ * the `import()` is written in, unless a part loaded before lists the chunk. It reports no chunk error: a key
  * the graph does not list rejects with an `Error`, a failed import with the browser's error, a failed read of the graph with the chunk
  * graph's error.
  */
-export function importChunk(specifier: string): Promise<unknown> {
+export function importChunk(specifier: string, from?: string): Promise<unknown> {
   if (!source) return import(/* @hamur-ignore */ specifier)
   const { load } = source
   if (mapped(specifier)) return load(specifier)
   const url = tableURL(specifier)
   if (url !== undefined) {
-    if (loaded) walkStatic?.(specifier)
+    walkStatic?.(specifier)
     return load(url)
   }
-  return loadGraph().then((graph) => {
-    const at = positionIn(graph, specifier)
-    if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
-    const imported = load(chunkURL(graph, at))
+  const key = keyOf(specifier)
+  const listed = key !== undefined && chunks.has(key) ? Promise.resolve() : loadPart(partOf(key, from))
+  return listed.then(() => {
+    if (key === undefined || !chunks.has(key))
+      throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
+    const imported = load(chunkURL(key))
     walkStatic?.(specifier)
     return imported
   })
@@ -158,14 +225,20 @@ export function integrityOf(url: string): string | undefined {
   return typeof document === "undefined" ? undefined : importMap().integrity[url]
 }
 
-/** The chunk graph the build writes as a JSON file of its own; positions index `keys`. */
+/**
+ * The chunk graph the build writes as a JSON file of its own; positions index `keys`. A large one is written in parts, each this shape:
+ * the part of a chunk lists what the chunk imports with `import()` and what those import statically, the entry's part the routes, layouts
+ * and framework chunks, the CSS and the render imports, and `<folder>` every chunk with a `<folder>/<name>` key.
+ */
 export interface ChunkGraph {
   /** Each chunk's `<key>`, the part of its specifier after `#<appId>-chunk/`, sorted; the entry is listed, last, only when `render` needs it. */
   keys: string[]
   /** By position: the positions of the chunks it imports with a static import, direct imports only. */
   imports: number[][]
-  /** By position, as a string: the positions of the chunks it imports with `import()`; a chunk with none is left out. */
+  /** By position, as a string: the positions of the chunks it imports with `import()` that an idle page prefetches; a chunk with none is left out. */
   dynamic: Record<string, number[]>
+  /** The positions of the chunks whose `import()`s only a part of their own lists; only in a part. */
+  parts?: number[]
   /** By position, as a string: the positions of the chunks that this chunk's render imports are in, without itself and the entry; only when the adapter reports render imports. */
   render?: Record<string, number[]>
   /** Each route name, `layout:<name>` and `app:root`: the position of the chunk of its component file; only with `render`. */
@@ -178,15 +251,17 @@ export interface ChunkGraph {
   css: Record<string, number>
 }
 
-/** A failed read of the chunk graph is tried again at a later call, up to this many reads in all. */
+/** A failed read of the graph's one file, or of the entry's part, is tried again at a later call, up to this many reads in all. */
 const GRAPH_ATTEMPTS = 2
 
 /**
  * `__<appId>_preload(specifier, withRoot)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies
  * first, then with `withRoot` for the chunk itself, each once per document. `__<appId>_import(specifier)` imports the chunk as
  * `importChunk` does and reports a chunk error; it preloads the static closure the same way, for a specifier the import map or the
- * chunk table names only once the graph is loaded, since the document preloaded what its start imports; `__<appId>_prefetch` still
- * scans the dynamic imports of such a chunk imported before the call, as of a chunk a call made before it preloaded.
+ * chunk table names only once the graph lists it, since the document preloaded what its start imports; `__<appId>_prefetch` still
+ * scans the dynamic imports of such a chunk imported before the call, as of a chunk a call made before it preloaded. Both take the key of
+ * the chunk the `import()` is written in as `from`, whose part of the graph is read. A chunk with a part of its own has it read with it,
+ * so its first `import()` waits for no second request.
  * `__<appId>_preload`, `__<appId>_prefetch` and an `__<appId>_import` the map and the table miss read the chunk graph `graph` at their
  * first call and keep their calls, in order, until it is there; when the read fails the kept calls are dropped and an import rejects.
  * `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach through static and render imports, when
@@ -199,37 +274,37 @@ export function installPreload(
   load: Load = (specifier) => import(/* @hamur-ignore */ specifier),
   render = false,
 ): void {
-  const handled = new Set<number>()
-  const requested = new Set<number>()
-  const importedEarly = new Set<string>()
-  const scanned = new Set<number>()
-  const prefetched = new Set<number>()
-  const walkedRoots = new Set<number>()
-  const rendered = new Set<number>()
+  const handled = new Set<string>()
+  const called = new Map<string, string | undefined>()
+  const scanned = new Set<string>()
+  const prefetched = new Set<string>()
+  const walkedRoots = new Set<string>()
+  const rendered = new Set<string>()
   let nonce: string | null | undefined
   map = undefined
   source = { specifier: graph, load, credentials: crossOrigin === "use-credentials" ? "include" : "same-origin" }
-  loaded = undefined
-  loading = undefined
-  attempts = 0
-  failure = undefined
+  place = undefined
+  reads = new Map()
+  chunks = new Map()
+  lazy = new Map()
+  renders = new Map()
   walkStatic = (specifier) => {
     if (typeof document !== "undefined") walkPreload(specifier)
   }
 
   /** Calls `add` for each chunk `root` reaches through `edgesOf` and `seen` lacks, dependencies first, and adds it to `seen`; `root` itself only with `withRoot`. */
   const walk = (
-    edgesOf: (at: number) => readonly number[],
-    root: number,
-    seen: Set<number>,
-    add: (at: number) => void,
+    edgesOf: (key: string) => readonly string[],
+    root: string,
+    seen: Set<string>,
+    add: (key: string) => void,
     withRoot = false,
   ): void => {
-    const stack: Array<[number, number]> = [[root, 0]]
+    const stack: Array<[string, number]> = [[root, 0]]
     while (stack.length) {
       const top = stack[stack.length - 1]!
-      const [at, next] = top
-      const edges = edgesOf(at)
+      const [key, next] = top
+      const edges = edgesOf(key)
       if (next < edges.length) {
         top[1]++
         const to = edges[next]!
@@ -238,18 +313,19 @@ export function installPreload(
         stack.push([to, 0])
       } else {
         stack.pop()
-        if (at !== root || withRoot) add(at)
+        if (key !== root || withRoot) add(key)
       }
     }
   }
-  const staticEdges = (at: number): readonly number[] => loaded!.graph.imports[at] ?? []
-  const preloadOnce = (at: number): void => {
-    if (handled.has(at)) return
-    handled.add(at)
-    append(at, "modulepreload")
+  const staticEdges = (key: string): readonly string[] => chunks.get(key)?.imports ?? []
+  const preloadOnce = (key: string): void => {
+    if (handled.has(key)) return
+    handled.add(key)
+    append(key, "modulepreload")
   }
-  const append = (at: number, rel: "modulepreload" | "prefetch"): void => {
-    const url = chunkURL(loaded!, at)
+  const append = (key: string, rel: "modulepreload" | "prefetch"): void => {
+    if (rel === "modulepreload") readPart(key)
+    const url = chunkURL(key)
     const selector =
       rel === "modulepreload" ? 'link[rel="modulepreload"]' : 'link[rel="modulepreload"], link[rel="prefetch"]'
     if (Array.from(document.querySelectorAll(selector)).some((link) => link.getAttribute("href") === url)) return
@@ -262,81 +338,89 @@ export function installPreload(
     } else if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
     document.head.append(link)
   }
+  const readPart = (key: string): void => {
+    if (chunks.get(key)?.parted) whenRead(key, () => {})
+  }
   const walkPreload = (specifier: string, withRoot = false): void => {
-    const at = positionIn(loaded!, specifier)
-    if (at === undefined) return
-    if (String(at) in loaded!.graph.dynamic && !scanned.has(at)) requested.add(at)
+    const key = keyOf(specifier)
+    if (key === undefined || !chunks.has(key)) return
+    readPart(key)
     readNonce()
-    if (!walkedRoots.has(at)) {
-      walkedRoots.add(at)
+    if (!walkedRoots.has(key)) {
+      walkedRoots.add(key)
       // A cycle can lead back to a root walked before, so `handled` is no bound for the walk.
-      walk(staticEdges, at, new Set(), preloadOnce)
+      walk(staticEdges, key, new Set(), preloadOnce)
     }
-    if (withRoot) preloadOnce(at)
+    if (withRoot) preloadOnce(key)
   }
   const readNonce = (): void => {
     nonce ??= document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce || null
   }
   // A chunk `__<appId>_preload` handled still has render imports to walk, so only a render walk bounds the next one.
-  const walkRender = (names: string[]): void => {
-    const { routes = {}, render: edges = {} } = loaded!.graph
-    const edgesOf = (at: number): readonly number[] => {
-      const lazy = edges[String(at)]
-      return lazy ? [...staticEdges(at), ...lazy] : staticEdges(at)
-    }
+  const walkRender = ({ keys, routes = {} }: ChunkGraph, names: string[]): void => {
+    const edgesOf = (key: string): readonly string[] => [...staticEdges(key), ...(renders.get(key) ?? [])]
     readNonce()
-    const { keys } = loaded!.graph
-    const entry = keys.at(-1) === "entry" ? [keys.length - 1] : []
-    for (const name of [...entry, ...names]) {
-      const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
+    const roots = names.map((name) => (Object.hasOwn(routes, name) ? keys[routes[name]!] : undefined))
+    for (const root of [chunks.has(ENTRY) ? ENTRY : undefined, ...roots]) {
       if (root === undefined || rendered.has(root)) continue
       rendered.add(root)
-      walk(edgesOf, root, rendered, (at) => (keys[at] === "entry" ? undefined : preloadOnce(at)), true)
+      walk(edgesOf, root, rendered, (key) => (key === ENTRY ? undefined : preloadOnce(key)), true)
     }
   }
-  const walkPrefetch = (early: readonly string[]): void => {
-    const { graph } = loaded!
-    for (const specifier of early) {
-      const at = positionIn(loaded!, specifier)
-      if (at !== undefined && String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
-    }
-    const roots = [...requested]
-    requested.clear()
-    for (const root of roots) {
-      scanned.add(root)
-      for (const target of graph.dynamic[String(root)] ?? []) {
-        if (!prefetched.has(target)) {
-          prefetched.add(target)
-          append(target, "prefetch")
-        }
-        walk(staticEdges, target, prefetched, (dependency) => append(dependency, "prefetch"))
+  const prefetchTargets = (root: string): void => {
+    if (scanned.has(root) || !lazy.has(root)) return
+    scanned.add(root)
+    for (const target of lazy.get(root)!) {
+      if (!prefetched.has(target)) {
+        prefetched.add(target)
+        append(target, "prefetch")
       }
+      walk(staticEdges, target, prefetched, (dependency) => append(dependency, "prefetch"))
     }
   }
-  const whenLoaded = (run: () => void): void => {
-    if (loaded) return run()
-    if (attempts >= GRAPH_ATTEMPTS && !loading) return
-    loadGraph().then(run, () => {})
+  const whenRead = (part: string, run: (graph: ChunkGraph) => void): void => {
+    const read = readOf(part)
+    if (read.graph) return run(read.graph)
+    // A link is a guess, so only an `import()` asks again for a part that failed.
+    if (!read.loading && read.attempts >= (part === ENTRY ? GRAPH_ATTEMPTS : 1)) return
+    loadPart(part).then(run, () => {})
   }
-  const preload = (specifier: string, withRoot = false): void => {
+  const whenListed = (specifier: string, from: string | undefined, run: () => void): void => {
+    const key = keyOf(specifier)
+    if (key !== undefined && chunks.has(key)) run()
+    else whenRead(partOf(key, from), run)
+  }
+  const preload = (specifier: string, withRoot = false, from?: string): void => {
     if (typeof document === "undefined") return
-    whenLoaded(() => walkPreload(specifier, withRoot))
+    called.set(specifier, from)
+    whenListed(specifier, from, () => walkPreload(specifier, withRoot))
   }
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload
-  globals[appGlobal("_import")] = (specifier: string): Promise<unknown> => {
-    if (loaded || !(mapped(specifier) || tableURL(specifier) !== undefined)) preload(specifier)
-    else importedEarly.add(specifier)
-    return observeLazyImport(importChunk(specifier))
+  globals[appGlobal("_import")] = (specifier: string, from?: string): Promise<unknown> => {
+    const key = keyOf(specifier)
+    if ((key !== undefined && chunks.has(key)) || !(mapped(specifier) || tableURL(specifier) !== undefined))
+      preload(specifier, false, from)
+    else called.set(specifier, from)
+    return observeLazyImport(importChunk(specifier, from))
   }
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return
-    const early = [...importedEarly]
-    importedEarly.clear()
-    whenLoaded(() => walkPrefetch(early))
+    const before = [...called]
+    called.clear()
+    whenRead(ENTRY, () => {
+      for (const [specifier, from] of before)
+        whenListed(specifier, from, () => {
+          const key = keyOf(specifier)
+          if (key === undefined || !chunks.has(key)) return
+          walk(staticEdges, key, new Set(), readPart)
+          if (chunks.get(key)!.parted) whenRead(key, () => prefetchTargets(key))
+          else prefetchTargets(key)
+        })
+    })
   }
   globals[appGlobal("_render")] = (names: string[]) => {
     if (!render || typeof document === "undefined") return
-    whenLoaded(() => walkRender(names))
+    whenRead(ENTRY, (graph) => walkRender(graph, names))
   }
 }

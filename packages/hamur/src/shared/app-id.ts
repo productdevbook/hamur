@@ -32,6 +32,12 @@ export const chunkPrefix = (appId = bundleAppId()): string => `#${appId}-chunk/`
 /** The specifier of the chunk graph's file, which the document's import map names. */
 export const graphSpecifier = (appId = bundleAppId()): string => `${chunkPrefix(appId)}graph`
 
+/** The part of the chunk graph that lists chunk `key` when no `import()` in a chunk names it: the folder of a `<folder>/<name>` key, else the entry's. */
+export const graphPart = (key: string): string => key.slice(0, Math.max(0, key.lastIndexOf("/"))) || "entry"
+
+/** The part that lists page chunk `key` in an app with a table of pages of its own. */
+export const pagePart = (key: string): string => `entry/${key.slice(0, 2)}`
+
 export const islandElement = (appId = bundleAppId()): string => `${appId}-island`
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
