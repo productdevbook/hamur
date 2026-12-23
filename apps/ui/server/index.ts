@@ -25,7 +25,6 @@ export {
   listPostParams,
 } from './home.ts'
 export {
-  getApplyCounts,
   getCompare,
   getDocsPage,
   getPartCounts,
