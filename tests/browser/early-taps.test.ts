@@ -95,6 +95,32 @@ browserDescribe("taps before hydration", () => {
         },
       )
 
+    if (library === "angular")
+      browserTest(
+        "a tap on a part whose hydration started waits for its first render, which gives the part its inputs",
+        target,
+        async (page) => {
+          const { identifier } = await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+            source: `(() => {
+              const { setTimeout: later, requestAnimationFrame: frame } = window;
+              window.setTimeout = (run, ms = 0, ...args) => later(run, Math.max(ms, 300), ...args);
+              window.requestAnimationFrame = (run) => later(() => frame(run), 300);
+            })()`,
+          })
+          try {
+            const hold = await openHeld(page, "/lazy-hydration")
+            await page.click("lazy-count: 2")
+            await hold.release()
+            await page.waitForLines(["lazy-count: 3", "hydrated-calls: 1"])
+            await page.settle()
+            expect(await page.text()).not.toContain("lazy-count: 4")
+            expect(page.problems()).toEqual([])
+          } finally {
+            await page.session.send("Page.removeScriptToEvaluateOnNewDocument", { identifier })
+          }
+        },
+      )
+
     if (pageFile(library, "early-taps-lazy"))
       browserTest(
         "a button in a part whose code is still loading is answered once the part hydrates, tapped before the page hydrates or after",
