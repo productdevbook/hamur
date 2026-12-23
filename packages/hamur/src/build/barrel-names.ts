@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { realPath } from "./paths.ts"
+import { scriptLoader } from "./transform-chain.ts"
 
 const NAMESPACE = "hamur-names"
 const CORE: Record<string, string> = {
   "hamur/app": join(import.meta.dir, "../app/index.ts"),
   "hamur/adapter": join(import.meta.dir, "../adapter/index.ts"),
 }
+const SCRIPT_LOADERS = new Set<string>(["js", "jsx", "ts", "tsx"])
 const BARREL = /^(?:hamur\/(?:app|adapter)|@hamur\/adapter-[\w-]+)$/
 
 interface Source {
@@ -84,37 +86,59 @@ export function namesTaken(code: string, specifier: string, barrel: Barrel): str
   return named > 0 && named === [...code.matchAll(quoted)].length ? [...names].sort() : undefined
 }
 
+/** The text of a loader's result that the bundler parses as a script; `undefined` for any other. */
+function scriptText(
+  { contents, loader }: { contents: unknown; loader?: Bun.Loader },
+  path: string,
+): string | undefined {
+  if (typeof contents === "string") return contents
+  if (!SCRIPT_LOADERS.has(loader ?? scriptLoader(path) ?? "")) return undefined
+  if (ArrayBuffer.isView(contents))
+    return Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength).toString("utf8")
+  return contents instanceof ArrayBuffer || contents instanceof SharedArrayBuffer
+    ? Buffer.from(contents).toString("utf8")
+    : undefined
+}
+
 /**
- * `imports` answers an import of `hamur/app`, `hamur/adapter` or an adapter with a module of the names its importer takes, so a
+ * Answers an import of `hamur/app`, `hamur/adapter` or an adapter with a module of the names its importer takes, so a
  * chunk gets the modules of those names and none of what another file of the build takes from the same barrel. `read` wraps each
- * plugin that loads files: the importer's text is the one the bundler parses, with the imports a transform wrote.
+ * plugin before `imports`: a barrel is the file the first of them resolves it to, else the one Bun does, and the importer's text is
+ * the one the bundler parses, with the imports a transform wrote.
  */
 export function barrelNames(): { imports: Bun.BunPlugin; read(plugin: Bun.BunPlugin): Bun.BunPlugin } {
   const loaded = new Map<string, string>()
   const files = new Map<string, string>()
-  /** The barrel `specifier` is to `importer`; `undefined` for a second copy of the package, which keeps its whole module. */
-  const barrelFile = (specifier: string, importer: string): string | undefined => {
-    const file = realPath(Bun.resolveSync(specifier, dirname(importer)))
-    const known = files.get(specifier) ?? (CORE[specifier] ? realPath(CORE[specifier]) : file)
-    files.set(specifier, known)
-    return known === file ? file : undefined
-  }
   const textOf = (importer: string): string | undefined => {
     const known = loaded.get(importer)
     if (known !== undefined) return known
     return existsSync(importer) ? readFileSync(importer, "utf8") : undefined
   }
+  /** The module of the names `importer` takes from `path`, which resolves to `resolved`; `undefined` for a second copy of the package, which keeps its whole module. */
+  const namesOf = ({ path, importer, kind }: Bun.OnResolveArgs, resolved: () => string | undefined) => {
+    if (kind !== "import-statement" || !importer || !existsSync(importer)) return undefined
+    const text = textOf(importer)
+    const found = text === undefined ? undefined : resolved()
+    if (found === undefined) return undefined
+    const file = realPath(found)
+    const known = files.get(path) ?? (CORE[path] ? realPath(CORE[path]) : file)
+    files.set(path, known)
+    const names = known === file ? namesTaken(text!, path, barrelOf(file)) : undefined
+    return names && { path: `${path}?${names.join(",")}`, namespace: NAMESPACE }
+  }
   return {
     imports: {
       name: "hamur:barrel-names",
       setup(build) {
-        build.onResolve({ filter: BARREL }, ({ path, importer, kind }) => {
-          if (kind !== "import-statement" || !importer || !existsSync(importer)) return undefined
-          const text = textOf(importer)
-          const file = text === undefined ? undefined : barrelFile(path, importer)
-          const names = file === undefined ? undefined : namesTaken(text!, path, barrelOf(file))
-          return names && { path: `${path}?${names.join(",")}`, namespace: NAMESPACE }
-        })
+        build.onResolve({ filter: BARREL }, (args) =>
+          namesOf(args, () => {
+            try {
+              return Bun.resolveSync(args.path, dirname(args.importer))
+            } catch {
+              return undefined
+            }
+          }),
+        )
         build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ path }) => {
           const [specifier, names] = path.split("?")
           const { values } = barrelOf(files.get(specifier!)!)
@@ -138,9 +162,21 @@ export function barrelNames(): { imports: Bun.BunPlugin; read(plugin: Bun.BunPlu
               return (constraints: Bun.PluginConstraints, callback: Bun.OnLoadCallback) => {
                 target.onLoad(constraints, async (args) => {
                   const result = await callback(args)
-                  if (result && "contents" in result && typeof result.contents === "string")
-                    loaded.set(args.path, result.contents)
+                  const text = result && "contents" in result ? scriptText(result, args.path) : undefined
+                  if (text !== undefined) loaded.set(args.path, text)
                   return result
+                })
+                return proxy
+              }
+            if (key === "onResolve")
+              return (constraints: Bun.PluginConstraints, callback: Bun.OnResolveCallback) => {
+                target.onResolve(constraints, (args) => {
+                  if (!BARREL.test(args.path)) return callback(args)
+                  return Promise.resolve(callback(args)).then((result) =>
+                    result?.path && !result.external && (result.namespace ?? "file") === "file"
+                      ? (namesOf(args, () => result.path) ?? result)
+                      : result,
+                  )
                 })
                 return proxy
               }

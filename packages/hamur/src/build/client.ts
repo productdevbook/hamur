@@ -415,7 +415,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
   if (!options.dev) {
     const { imports, read } = barrelNames()
-    config.plugins = [imports, ...config.plugins.map(read)]
+    config.plugins = [...config.plugins.map(read), imports]
   }
   if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
   const output = await runBuild(
