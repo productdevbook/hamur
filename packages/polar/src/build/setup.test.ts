@@ -131,10 +131,11 @@ describe("what the module needs", () => {
   )
 
   test(
-    "a default connection of db() for its tables",
+    "a default connection of db() for its tables, which a preset without a database of its own does not give",
     async () => {
       const use = `auth(), db({ connections: { app: { connector: "bun-sqlite", path: ":memory:" } } })`
-      expect(await contextError({ use })).toContain(
+      const site = `site: { url: "https://example.com" },`
+      expect(await contextError({ use, config: `preset: "vercel", ${site}` })).toContain(
         message(
           "HAMUR_E7201",
           'db.connections must be an object with "default", which holds the tables of @hamur/polar (got app)',
