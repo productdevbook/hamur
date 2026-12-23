@@ -58,7 +58,7 @@ export class TimerTrigger {
   /** What the button does: `toggle` starts, pauses, resumes or restarts by status. */
   readonly action =
     input.required<NonNullable<SlotPropsOf<typeof PRIMITIVE, 'trigger'>['action']>>()
-  /** The milliseconds an `add` button adds. */
+  /** The milliseconds an `add` button adds. A negative amount changes nothing. */
   readonly amount = input<number, unknown>(60000, { transform: toAmount })
   /** Whether the component renders a native `<button>` element when replacing it
 via the `render` prop.
