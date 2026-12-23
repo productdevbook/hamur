@@ -1,0 +1,1145 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/token-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-token-field",
+          "attributes": [
+            {
+              "name": "limit",
+              "fieldName": "limit",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1"
+            },
+            {
+              "name": "highlight-item-on-hover",
+              "fieldName": "highlightItemOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "grid",
+              "fieldName": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the combobox."
+            },
+            {
+              "name": "multiline",
+              "fieldName": "multiline",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "placeholder",
+              "fieldName": "placeholder",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "insert-suffix",
+              "fieldName": "insertSuffix",
+              "type": {
+                "text": "string"
+              },
+              "default": "\" \""
+            },
+            {
+              "name": "auto-highlight",
+              "fieldName": "autoHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "keep-highlight",
+              "fieldName": "keepHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onItemHighlighted",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "filteredItems",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "limit",
+              "type": {
+                "text": "number"
+              },
+              "default": "-1",
+              "attribute": "limit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "highlightItemOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "highlight-item-on-hover",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "grid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the combobox.",
+              "attribute": "id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onValueChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "multiline",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "multiline",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "placeholder",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "trigger",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"@\""
+            },
+            {
+              "kind": "field",
+              "name": "itemToToken",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "insertSuffix",
+              "type": {
+                "text": "string"
+              },
+              "default": "\" \"",
+              "attribute": "insert-suffix",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "tokenize",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "getTokenProps",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "getFormValue",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "autoHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "auto-highlight",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepHighlight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-highlight",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onQueryChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onItemInsert",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onSubmit",
+              "type": {
+                "text": "Function"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-token-field-input",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-token-field-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "InputGroup",
+          "tagName": "hamur-token-field-input-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-token-field-clear",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-token-field-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-token-field-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-token-field-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Icon",
+          "tagName": "hamur-token-field-icon",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Portal",
+          "tagName": "hamur-token-field-portal",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "container",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Backdrop",
+          "tagName": "hamur-token-field-backdrop",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Positioner",
+          "tagName": "hamur-token-field-positioner",
+          "attributes": [
+            {
+              "name": "sticky",
+              "fieldName": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "disable-anchor-tracking",
+              "fieldName": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "anchor",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "positionMethod",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sideOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "alignOffset",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionBoundary",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "collisionPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sticky",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "sticky",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "arrowPadding",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disableAnchorTracking",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disable-anchor-tracking",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "collisionAvoidance",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nodeId",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "parentId",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Popup",
+          "tagName": "hamur-token-field-popup",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-token-field-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-token-field-item",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-token-field-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GroupLabel",
+          "tagName": "hamur-token-field-group-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Row",
+          "tagName": "hamur-token-field-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-token-field-separator",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\""
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "attribute": "orientation",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Arrow",
+          "tagName": "hamur-token-field-arrow",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TokenStatus",
+          "tagName": "hamur-token-field-token-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-input-group",
+          "declaration": {
+            "name": "InputGroup",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-icon",
+          "declaration": {
+            "name": "Icon",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-portal",
+          "declaration": {
+            "name": "Portal",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-backdrop",
+          "declaration": {
+            "name": "Backdrop",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-positioner",
+          "declaration": {
+            "name": "Positioner",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-popup",
+          "declaration": {
+            "name": "Popup",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-group-label",
+          "declaration": {
+            "name": "GroupLabel",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-row",
+          "declaration": {
+            "name": "Row",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-arrow",
+          "declaration": {
+            "name": "Arrow",
+            "module": "src/token-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-token-field-token-status",
+          "declaration": {
+            "name": "TokenStatus",
+            "module": "src/token-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -51,20 +51,12 @@ test("useData(reads) has the types of the declared functions, with none written 
     read(getPost, { idd: param("id") })
     // @ts-expect-error not a declaration
     useData({ post: 1 })
+    // @ts-expect-error a page names what it reads
+    useData()
   }
   expect(typeof typed).toBe("function")
 })
 
-test("useData() without a declaration is typed as before", () => {
-  const typed = () => {
-    const free = useData<{ greeting: string }>()
-    const unnamed = useData()
-    is<{ greeting: string }>()(free)
-    is<unknown>()(unnamed)
-  }
-  expect(typeof typed).toBe("function")
-})
-
-test("useData(reads) outside a component throws as useData() does", () => {
+test("useData(reads) outside a component throws HAMUR_E4501", () => {
   expect(() => useData({ stock: read(() => 1) })).toThrow(expect.objectContaining({ code: "HAMUR_E4501" }))
 })

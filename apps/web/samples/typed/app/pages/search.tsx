@@ -1,5 +1,6 @@
+import { read, searchParam, useData } from "@hamur/adapter-react"
 import type { StandardSchemaV1 } from "hamur/server"
-import type { Route } from "./+types/search"
+import { searchPosts } from "#server"
 
 export const search: StandardSchemaV1<{ page?: number }, { page: number }> = {
   "~standard": {
@@ -9,8 +10,13 @@ export const search: StandardSchemaV1<{ page?: number }, { page: number }> = {
   },
 }
 
-export const nextPage = (ctx: Route.LoadContext) => ctx.search.page + 1
+export const reads = { found: read(searchPosts, { page: searchParam<number>("page") }) }
 
 export default function Search() {
-  return <h1>Search</h1>
+  const { found } = useData(reads)
+  return (
+    <h1>
+      Page {found.page}: {found.titles.join(", ")}
+    </h1>
+  )
 }

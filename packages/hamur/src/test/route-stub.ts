@@ -1,7 +1,10 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { resolve } from "node:path"
-import type { LoadContext } from "../app/client-loader.ts"
+import { isHamurError } from "../app/error.ts"
+import type { Read, ReadContext, Reads } from "../app/read.ts"
+import { isRedirect, redirectFlags } from "../app/redirect.ts"
 import { createRouteTable, type LazyRoute, type PageModule } from "../app/routes.ts"
+import type { ReadRecord } from "../shared/page-reads.ts"
 import { testRoot } from "./render-store.ts"
 
 export interface RouteStubRecord {
@@ -9,7 +12,8 @@ export interface RouteStubRecord {
   path: string
   /** A module path relative to `rootDir` or a component value. */
   component: unknown
-  load?: (ctx: LoadContext) => unknown
+  /** What the page of the route exports as `reads`; they run in the test process. */
+  reads?: Reads
   children?: RouteStubRecord[]
 }
 
@@ -34,6 +38,11 @@ export function isRouteStub(value: unknown): value is RouteStub {
   return typeof value === "object" && value !== null && stubs.get((value as RouteStub).id) === value
 }
 
+const isRead = (value: unknown): value is Read<unknown, boolean> => {
+  const { fn, lazy } = (value ?? {}) as { fn?: unknown; lazy?: unknown }
+  return typeof fn === "function" && typeof lazy === "boolean" && Object.hasOwn(value as object, "input")
+}
+
 function check(records: readonly RouteStubRecord[], seen: Set<string>): void {
   for (const record of records) {
     if (typeof record?.path !== "string" || !record.path.startsWith("/"))
@@ -56,6 +65,14 @@ function check(records: readonly RouteStubRecord[], seen: Set<string>): void {
         "HAMUR_E1343",
         diagnostic("HAMUR_E1343", { problem: `route ${JSON.stringify(record.path)} needs a component` }),
       )
+    for (const [name, read] of Object.entries(record.reads ?? {}))
+      if (!isRead(read))
+        throw new DiagnosticError(
+          "HAMUR_E1343",
+          diagnostic("HAMUR_E1343", {
+            problem: `route ${JSON.stringify(record.path)} has reads.${name}, which read() did not make`,
+          }),
+        )
     check(record.children ?? [], seen)
   }
 }
@@ -75,6 +92,36 @@ export function createRouteStub(routes: RouteStubRecord[], options: { initialURL
   return stub
 }
 
+/** The id of the handler a read calls; a function of `app/` has none. */
+const handlerId = ({ fn }: Read<unknown, boolean>): string | undefined => (fn as { id?: string }).id || undefined
+
+/** `reads` as the build writes them in the route table. */
+function readRecords(reads: Reads): Record<string, ReadRecord> {
+  return Object.fromEntries(
+    Object.entries(reads).map(([name, read]): [string, ReadRecord] => {
+      const h = handlerId(read)
+      return [
+        name,
+        {
+          ...(h === undefined ? { code: true } : { h }),
+          ...(read.input === undefined ? {} : { i: read.input }),
+          ...(read.lazy ? { lazy: true } : {}),
+        },
+      ]
+    }),
+  )
+}
+
+/** What the server answers with reads: their records and, by name, the handlers they call. */
+const serverReads = (reads: Reads): Pick<LazyRoute, "reads" | "readHandlers"> => ({
+  reads: readRecords(reads),
+  readHandlers: Object.fromEntries(
+    Object.entries(reads).flatMap(([name, read]) =>
+      handlerId(read) === undefined ? [] : [[name, async () => read.fn] as const],
+    ),
+  ),
+})
+
 function lazyRoutes(
   records: readonly RouteStubRecord[],
   component: (record: RouteStubRecord) => () => Promise<PageModule>,
@@ -83,9 +130,10 @@ function lazyRoutes(
   return records.map((record) => ({
     name: `${NAME}${record.path}`,
     path: record.path,
-    ...(file === undefined ? {} : { file }),
+    // One file per route: a function read is named by the file that declares it.
+    ...(file === undefined ? {} : { file: `${file}${record.path}` }),
     component: component(record),
-    ...(record.load ? { loader: async () => ({ load: record.load as never }) } : {}),
+    ...(record.reads ? serverReads(record.reads) : {}),
     children: lazyRoutes(record.children ?? [], component, file),
   }))
 }
@@ -105,7 +153,7 @@ export function stubRoutes(id: string, file: string): LazyRoute[] {
         typeof record.component === "string"
           ? ((await import(resolve(testRoot(), record.component))) as { default?: unknown }).default
           : record.component
-      return { default: value, meta: META }
+      return { default: value, meta: META, ...(record.reads ? { reads: record.reads } : {}) }
     },
     file,
   )
@@ -121,7 +169,7 @@ export function firstValue(records: readonly RouteStubRecord[]): string | undefi
   return undefined
 }
 
-/** The source of the stub's route array for the browser bundle: each module path imported once, and the records as `LazyRoute`s that fetch their data from the server (`hasLoader`). */
+/** The source of the stub's route array for the browser bundle: each module path imported once, and the records as `LazyRoute`s whose reads the server runs. */
 export function stubClientSource(
   stub: RouteStub,
   fileOf: (path: string) => string,
@@ -140,10 +188,47 @@ export function stubClientSource(
     return name
   }
   const write = (records: readonly RouteStubRecord[]): string =>
-    `[${records.map((record) => `{ name: ${q(`${NAME}${record.path}`)}, path: ${q(record.path)}, component: async () => ({ default: ${nameOf(record.component as string)}, meta: ${q(META)} }), ${record.load ? "hasLoader: true, " : ""}children: ${write(record.children ?? [])} }`).join(", ")}]`
+    `[${records.map((record) => `{ name: ${q(`${NAME}${record.path}`)}, path: ${q(record.path)}, component: async () => ({ default: ${nameOf(record.component as string)}, meta: ${q(META)} }), ${record.reads ? `reads: ${q(readRecords(record.reads))}, ` : ""}children: ${write(record.children ?? [])} }`).join(", ")}]`
   return { routes: write(stub.routes), imports }
 }
 
 export function stubComponents(records: readonly RouteStubRecord[]): string[] {
   return records.flatMap((record) => [record.component as string, ...stubComponents(record.children ?? [])])
+}
+
+const recordAt = (records: readonly RouteStubRecord[], path: string): RouteStubRecord | undefined => {
+  for (const record of records) {
+    const found = record.path === path ? record : recordAt(record.children ?? [], path)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** One call of a read the browser makes itself, when the page's payload has no value for it. */
+export interface StubReadCall {
+  path: string
+  name: string
+  input: unknown
+  runtimeConfig: ReadContext["runtimeConfig"]
+}
+
+/** What `call` came to: its value, or the redirect or the error it threw. */
+export async function runStubRead(
+  id: string,
+  { path, name, input, runtimeConfig }: StubReadCall,
+  signal: AbortSignal,
+): Promise<{ value: unknown } | { redirect: object } | { error: object }> {
+  const read = recordAt(stubs.get(id)?.routes ?? [], path)?.reads?.[name]
+  if (!read) return { error: { status: 404 } }
+  let given: unknown
+  try {
+    given = await (read.fn as (input: unknown, ctx: ReadContext) => unknown)(input, { signal, runtimeConfig })
+  } catch (error) {
+    if (!isRedirect(error))
+      return { error: isHamurError(error) ? error.toJSON() : { status: 500, message: String(error) } }
+    given = error
+  }
+  if (!isRedirect(given)) return { value: given }
+  const { to, location, status, external } = given
+  return { redirect: { to: location ?? to, options: { status, external, ...redirectFlags(given) } } }
 }

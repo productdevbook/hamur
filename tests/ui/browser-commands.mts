@@ -54,4 +54,27 @@ const wheelOver: BrowserCommand<[selector: string, deltaY: number]> = async (
   await page.mouse.wheel(0, deltaY)
 }
 
-export const browserCommands = { parkPointer, pressAt, tapAt, wheelOver }
+const heldRoutes = new WeakMap<object, (() => Promise<void>)[]>()
+
+/** Leaves every request with `held` in its query without an answer until `releaseRequests`. */
+const holdRequests: BrowserCommand<[]> = async ({ page }) => {
+  const held: (() => Promise<void>)[] = []
+  heldRoutes.set(page, held)
+  await page.route(/[?&]held\b/, (route) => {
+    held.push(() => route.fallback())
+  })
+}
+
+const releaseRequests: BrowserCommand<[]> = async ({ page }) => {
+  await Promise.all((heldRoutes.get(page) ?? []).splice(0).map((release) => release()))
+  await page.unroute(/[?&]held\b/)
+}
+
+export const browserCommands = {
+  parkPointer,
+  pressAt,
+  tapAt,
+  wheelOver,
+  holdRequests,
+  releaseRequests,
+}

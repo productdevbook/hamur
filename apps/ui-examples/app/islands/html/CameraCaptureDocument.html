@@ -1,0 +1,63 @@
+<div class="camera-capture-demo">
+  <p class="camera-capture-hint">Lay the page flat and fit all of it inside the frame.</p>
+  <hamur-camera-capture class="camera-capture" facing-mode="environment" file-name="document">
+    <div class="camera-capture-frame">
+      <hamur-camera-capture-video>
+        <video class="camera-capture-media"></video>
+      </hamur-camera-capture-video>
+      <hamur-camera-capture-preview>
+        <img class="camera-capture-media" />
+      </hamur-camera-capture-preview>
+      <hamur-camera-capture-error-message class="camera-capture-error"></hamur-camera-capture-error-message>
+      <div class="camera-capture-guide" aria-hidden="true"></div>
+    </div>
+    <div class="camera-capture-controls">
+      <hamur-camera-capture-start-trigger>
+        <button type="button" class="button">Start camera</button>
+      </hamur-camera-capture-start-trigger>
+      <hamur-camera-capture-capture-trigger>
+        <button type="button" class="button">Take photo</button>
+      </hamur-camera-capture-capture-trigger>
+      <hamur-camera-capture-retake-trigger>
+        <button type="button" class="button">Retake</button>
+      </hamur-camera-capture-retake-trigger>
+      <hamur-camera-capture-confirm-trigger>
+        <button type="button" class="button">Use photo</button>
+      </hamur-camera-capture-confirm-trigger>
+      <hamur-camera-capture-stop-trigger>
+        <button type="button" class="button">Stop camera</button>
+      </hamur-camera-capture-stop-trigger>
+      <hamur-camera-capture-device-select>
+        <select class="camera-capture-select"></select>
+      </hamur-camera-capture-device-select>
+    </div>
+  </hamur-camera-capture>
+  <label class="camera-capture-hint">
+    Or choose a file
+    <input type="file" accept="image/*" capture="environment" />
+  </label>
+  <p class="camera-capture-hint" data-result>No document yet.</p>
+</div>
+
+<style>
+  hamur-camera-capture {
+    display: flex;
+  }
+  hamur-camera-capture-error-message {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/camera-capture'
+
+  const result = document.querySelector('[data-result]')
+  const show = (scan) => {
+    result.textContent = scan ? `${scan.name}, ${Math.round(scan.size / 1000)} kB` : 'No document yet.'
+  }
+  document
+    .querySelector('hamur-camera-capture')
+    .addEventListener('capture', (event) => show(event.detail.value))
+  const field = document.querySelector('input[type="file"]')
+  field.addEventListener('change', () => show(field.files[0]))
+</script>

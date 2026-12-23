@@ -378,11 +378,11 @@ export class MaskedInputController {
     options: FormattedInputFallbackOptions<string>,
   ): FormattedInputFallbackResult<string, MaskedInputParsedMask> {
     const params = this.getParams()
-    const { value: current, previousText, text, typed } = options
+    const { value: current, text, caret, typed } = options
     const settled = this.settle(current, (mask) => {
       const fallback = getMaskedInputFallback({
-        previousText,
         text,
+        caret,
         typed,
         parts: this.editParts(mask),
         normalizeValue: params.normalizeValue,

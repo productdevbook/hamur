@@ -3,14 +3,13 @@ import { join } from "node:path"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
-/** Prerendered pages under a layout with a not-found component; `/docs/:slug` lists only `b` under `dynamicParams = false`, and its load file's `headers` keeps it in the server bundle. */
+/** Prerendered pages under a layout with a not-found component; `/docs/:slug` lists only `b` under `dynamicParams: false`, and the title of its `meta` keeps it in the server bundle. */
 export const NOT_FOUND_DOCS = {
   "app/pages/index.ts": `export default () => "home";`,
   "app/pages/docs.ts": `export default () => "<main>docs-layout-text</main>";`,
   "app/pages/docs/index.ts": `export default () => "<h1>docs-index-page-text</h1>";`,
   "app/pages/docs/a.ts": `export default () => "<h1>docs-a-page-text</h1>";`,
-  "app/pages/docs/[slug].ts": `export default ({ slug }) => "<h1>docs-slug-page-text " + slug + "</h1>";`,
-  "app/pages/docs/[slug].load.ts": `export const entries = () => [{ slug: "b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\nexport const headers = () => ({ "x-docs": "1" });\n`,
+  "app/pages/docs/[slug].ts": `export const entries = [{ slug: "b" }];\nexport const meta = { dynamicParams: false, title: "Docs" };\nexport default ({ slug }) => "<h1>docs-slug-page-text " + slug + "</h1>";`,
   "app/pages/docs/_not-found.ts": `export default () => "<p>docs-not-found-text</p>";`,
 }
 

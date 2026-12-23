@@ -3,16 +3,10 @@ import {
   REASONS,
   createChangeEventDetails,
   getMentionInputInsertion,
-  getMentionInputKeyAction,
   getMentionInputQuery,
-  getMentionInputStatusText,
   getMentionInputTriggerError,
   getMentionInputTriggerText,
-  isSameMentionInputQuery,
-  shouldEndSpacedQuery,
-  shouldOpenMentionInput,
   getMentionInputInputAria,
-  resolveAutocompleteFilter,
   getMentionInputLabels,
   normalizeMentionInputTriggers,
   stringifyAsLabel,
@@ -22,158 +16,68 @@ import type {
   ChangeEventDetails,
   MentionInputActions,
   MentionInputChangeReason,
-  MentionInputKeyAction,
   MentionInputLabels,
   MentionInputNormalizedTrigger,
   MentionInputQuery,
   MentionInputTriggerProp,
-  Props,
 } from '@hamur/ui-core'
 import { definePrimitive, defineOptions, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
-import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { platform } from '@hamur/ui-utils/platform'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
-import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { autocompleteKind, autocompleteTags } from './autocomplete'
-import { getFilter } from './filter'
-import {
-  comboboxApi,
-  comboboxSharedOptions,
-  comboboxSlots,
-  comboboxState,
-  comboboxUses,
-} from './combobox-primitive'
+import { comboboxApi, comboboxSlots, comboboxState, comboboxUses } from './combobox-primitive'
 import type { ComboboxKind, ComboboxView } from './combobox-primitive'
-import type { ListboxRootApi } from './listbox-engine'
 import { FormReset } from './form-reset'
-import { LiveStatus } from './live-status'
 import type { ComboboxRuntime } from './popups/comboboxRuntime'
-import { findNonDisabledListIndex } from './popups/listIndex'
 import { createTextControlAnchor } from './popups/textControlAnchor'
 import type { TextControlAnchor, TextControlElement } from './popups/textControlAnchor'
-import { Frame, Timeout } from './popups/timeout'
+import {
+  SuggestionController,
+  createSuggestionStore,
+  followSuggestionPopup,
+  getSuggestionKindAria,
+  suggestionKeyGate,
+  suggestionSharedOptions,
+} from './text-suggestions'
+import type {
+  SuggestionEdit,
+  SuggestionKeyEvent,
+  SuggestionParams,
+  SuggestionStore,
+} from './text-suggestions'
 
 export { measureTextControlRange } from './popups/textControlAnchor'
 
 export type MentionInputElement = TextControlElement
 
 /** The parts of the Combobox store the Mention Input drives. */
-export interface MentionInputComboboxStore {
-  select(key: 'open'): boolean
-  readonly state: { activeIndex: number | null; positionerElement: HTMLElement | null }
-  setOpen(open: boolean, eventDetails: ChangeEventDetails<any>): void
-  readonly context: {
-    listRef: { current: Array<HTMLElement | null> }
-    setIndices(indices: { activeIndex?: number | null }): void
-  }
-}
+export type MentionInputComboboxStore = SuggestionStore
 
 export type MentionInputVirtualAnchor = TextControlAnchor
 
 /** A virtual anchor at the trigger character at `start` (`createTextControlAnchor`). */
 export const createMentionInputAnchor = createTextControlAnchor
 
-/**
- * The store a `MentionInputController` drives over a Combobox or Autocomplete instance on the
- * primitive (BN-566): the open state, the highlight and the rendered items are the runtime's.
- */
-export function mentionInputComboboxStore(instance: { readonly api: unknown }) {
-  const runtime = () => instance.api as ComboboxRuntime & ListboxRootApi
-  // An item's meta asks `isItemDisabled`, which reads the list: that read gets the last one.
-  let list: (HTMLElement | null)[] = []
-  let reading = false
-  const store: MentionInputComboboxStore = {
-    select: () => Boolean(runtime().store.select('open')),
-    state: {
-      get activeIndex() {
-        return runtime().activeIndex()
-      },
-      get positionerElement() {
-        return runtime().store.state.positionerElement as HTMLElement | null
-      },
-    },
-    setOpen: (open, details) => runtime().setOpen(open, details),
-    context: {
-      listRef: {
-        get current() {
-          if (reading) return list
-          reading = true
-          try {
-            list = itemElements(runtime())
-          } finally {
-            reading = false
-          }
-          return list
-        },
-      },
-      setIndices: (indices) => runtime().rootController.setIndices(indices),
-    },
-  }
-  return store
-}
+/** The store a `MentionInputController` drives over a Combobox or Autocomplete instance. */
+export const mentionInputComboboxStore = createSuggestionStore
 
-/** The mounted item elements at their positions in the list, a slot per item of a data list. */
-function itemElements(runtime: ComboboxRuntime & ListboxRootApi) {
-  const { listbox } = runtime
-  const list: (HTMLElement | null)[] = []
-  listbox.getOrderedItems().forEach((item, order) => {
-    const meta = item.getMeta() as { value: unknown; index?: number | undefined }
-    const index = listbox.getItemPosition(meta.value, meta.index, undefined).index ?? order
-    if (index >= 0) list[index] = item.element
-  })
-  list.length = Math.max(list.length, runtime.derived().flatFilteredValues.length)
-  return list
-}
-
-export interface MentionInputControllerParams {
+export interface MentionInputControllerParams extends SuggestionParams {
   triggers: readonly MentionInputNormalizedTrigger[]
   invalidTriggers: readonly string[]
-  disabled: boolean
-  readOnly: boolean
-  autoHighlight: boolean
-  grid: boolean
   insertSuffix: string
   defaultValue: string
-  labels: MentionInputLabels
-  store: MentionInputComboboxStore | null
   getInsertText: (item: any, trigger: string) => string
   /** The text changed: the app's `onValueChange` and the uncontrolled state. */
   setValue: (value: string, eventDetails: ChangeEventDetails<MentionInputChangeReason>) => void
-  /** The query changed: the rendered state. */
-  setQuery: (query: MentionInputQuery | null) => void
-  /** The text the list is filtered by, which an IME composition holds. */
-  setFilterText: (text: string) => void
   /** Without it, the popup's anchor is the Combobox runtime's (its `caretAnchor` option). */
   setAnchor?: ((anchor: MentionInputVirtualAnchor | null) => void) | undefined
-  onQueryChange?:
-    | ((
-        query: MentionInputQuery | null,
-        eventDetails: ChangeEventDetails<MentionInputChangeReason>,
-      ) => void)
-    | undefined
   onItemInsert?: ((item: any, eventDetails: any) => void) | undefined
-  onOpenChange?: ((open: boolean, eventDetails: any) => void) | undefined
 }
 
-export interface MentionInputKeyEvent {
-  key: string
-  ctrlKey: boolean
-  metaKey: boolean
-  altKey: boolean
-  shiftKey: boolean
-  defaultPrevented: boolean
-  nativeEvent: KeyboardEvent
-}
-
-interface Inserting {
-  reason: typeof REASONS.itemPress | typeof REASONS.imperativeAction
-  open: boolean
-}
-
-const STATUS_DELAY = 300
+export type MentionInputKeyEvent = SuggestionKeyEvent
 
 const NO_INPUT_MESSAGE =
   'Base UI: MentionInput.Root has no MentionInput.Input. The mentions have no field to read ' +
@@ -199,30 +103,29 @@ function isNamed(element: Element) {
  * The Mention Input over a Combobox store without a selection: the query the caret is in, what
  * opens and closes the popup, the insertion, the anchor at the trigger and the status region.
  */
-export class MentionInputController {
-  readonly liveStatus = new LiveStatus()
-
+export class MentionInputController extends SuggestionController<MentionInputControllerParams> {
   private element: MentionInputElement | null = null
   private inputCount = 0
   private abort: AbortController | null = null
   private resizeObserver: ResizeObserver | null = null
   private checked = false
 
-  private query: MentionInputQuery | null = null
-  private dismissedStart: number | null = null
-  private endedStart: number | null = null
-  private composing = false
-  private inserting: Inserting | null = null
-
-  private listOpen = false
-  private listValues: unknown = null
-  private listCount = 0
-  private highlightToken = 0
-  private readonly highlightFrame = new Frame()
-  private readonly statusTimeout = new Timeout()
   private readonly formReset = new FormReset((event) => this.handleReset(event))
 
-  constructor(private getParams: () => MentionInputControllerParams) {}
+  constructor(getParams: () => MentionInputControllerParams) {
+    super(getParams, {
+      element: () => this.element,
+      query: () =>
+        this.element &&
+        getMentionInputQuery({
+          value: this.element.value,
+          selectionStart: this.element.selectionStart,
+          selectionEnd: this.element.selectionEnd,
+          triggers: this.getParams().triggers,
+        }),
+      editable: () => this.element !== null && !this.element.disabled && !this.element.readOnly,
+    })
+  }
 
   readonly actions: Pick<MentionInputActions, 'close' | 'insertTrigger'> = {
     close: () => this.setOpen(false, REASONS.imperativeAction),
@@ -266,15 +169,13 @@ export class MentionInputController {
     }
   }
 
-  dispose() {
+  override dispose() {
+    super.dispose()
     this.abort?.abort()
     this.abort = null
     this.formReset.dispose()
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
-    this.statusTimeout.clear()
-    this.highlightFrame.cancel()
-    this.highlightToken += 1
   }
 
   /** The dev checks, once per Root after it mounted. */
@@ -296,182 +197,21 @@ export class MentionInputController {
     }
   }
 
-  setStatusElement(element: HTMLElement | null) {
-    this.liveStatus.setStatusElement(element)
-  }
-
-  getStatusProps(): Props {
-    return this.liveStatus.getStatusProps()
-  }
-
-  private isOpen() {
-    return this.getParams().store?.select('open') ?? false
-  }
-
-  private setOpen(open: boolean, reason: MentionInputChangeReason, event?: Event) {
-    const store = this.getParams().store
-    if (!store || store.select('open') === open) {
-      return
-    }
-    store.setOpen(open, createChangeEventDetails(reason, event))
-  }
-
-  private setQuery(
-    next: MentionInputQuery | null,
-    reason: MentionInputChangeReason,
-    event?: Event,
-  ) {
-    if (isSameMentionInputQuery(next, this.query)) {
-      return
-    }
-    this.query = next
-    const params = this.getParams()
-    params.setQuery(next)
-    if (!this.composing) {
-      params.setFilterText(next?.text ?? '')
-    }
-    params.onQueryChange?.(next, createChangeEventDetails(reason, event))
-  }
-
-  private syncQuery(element: MentionInputElement, reason: MentionInputChangeReason, event?: Event) {
-    let next = getMentionInputQuery({
-      value: element.value,
-      selectionStart: element.selectionStart,
-      selectionEnd: element.selectionEnd,
-      triggers: this.getParams().triggers,
-    })
-    if (next && next.start === this.endedStart) {
-      next = null
-    } else {
-      this.endedStart = null
-    }
-    if (this.dismissedStart !== null && next?.start !== this.dismissedStart) {
-      this.dismissedStart = null
-    }
-    this.setQuery(next, reason, event)
-    return next
-  }
-
-  private canOpen(element: MentionInputElement) {
-    const params = this.getParams()
-    return !params.disabled && !params.readOnly && !element.disabled && !element.readOnly
-  }
-
   /** The element's `input` event: the text, the query and the popup. */
   handleInput(event: Event) {
     const element = this.element
     if (!element) {
       return
     }
-    const params = this.getParams()
-    const inserting = this.inserting
-    const reason = inserting?.reason ?? REASONS.inputChange
-    const previous = this.query
-    params.setValue(element.value, createChangeEventDetails(reason, event))
-
-    if (inserting?.open) {
-      const next = this.syncQuery(element, reason, event)
-      if (next && this.canOpen(element)) {
-        this.dismissedStart = null
-        this.setOpen(true, reason, event)
-      }
-      return
-    }
-
-    if (inserting) {
-      this.syncQuery(element, reason, event)
-      this.setOpen(false, reason, event)
-      return
-    }
-
-    const next = this.syncQuery(element, reason, event)
-    if (!next) {
-      this.setOpen(false, reason, event)
-      return
-    }
-    const typed = shouldOpenMentionInput((event as InputEvent).inputType)
-    if (this.isOpen()) {
-      if (!typed && previous?.start !== next.start) {
-        this.setOpen(false, reason, event)
-      }
-      return
-    }
-    if (typed && this.canOpen(element) && next.start !== this.dismissedStart) {
-      this.setOpen(true, reason, event)
-    }
-  }
-
-  handleSelectionChange(event: Event) {
-    const element = this.element
-    if (!element || this.inserting || activeElement(ownerDocument(element)) !== element) {
-      return
-    }
-    const previous = this.query
-    const next = this.syncQuery(element, REASONS.none, event)
-    if (this.isOpen() && (!next || next.start !== previous?.start)) {
-      this.setOpen(false, REASONS.none, event)
-    }
-  }
-
-  handleCompositionStart() {
-    if (!platform.os.android) {
-      this.composing = true
-    }
-  }
-
-  handleCompositionEnd(event: Event) {
-    this.composing = false
-    const element = this.element
-    if (element) {
-      this.syncQuery(element, REASONS.inputChange, event)
-    }
-    this.getParams().setFilterText(this.query?.text ?? '')
-  }
-
-  /** Focus left the Input: the query ends and the popup closes, unless focus went into it. */
-  handleBlur(event: FocusEvent) {
-    const store = this.getParams().store
-    const next = event.relatedTarget as Element | null
-    if (next && contains(store?.state.positionerElement, next)) {
-      return
-    }
-    this.setQuery(null, REASONS.none, event)
-    this.setOpen(false, REASONS.focusOut, event)
+    const reason = this.inserting?.reason ?? REASONS.inputChange
+    this.getParams().setValue(element.value, createChangeEventDetails(reason, event))
+    this.handleTextChange(event)
   }
 
   private handleReset(event: Event) {
     const params = this.getParams()
     params.setValue(params.defaultValue, createChangeEventDetails(REASONS.none, event))
-    this.dismissedStart = null
-    this.endedStart = null
-    this.setQuery(null, REASONS.none, event)
-    this.setOpen(false, REASONS.none, event)
-  }
-
-  /** Every open change of the Combobox store, before it is committed. */
-  handleOpenChange(open: boolean, eventDetails: ChangeEventDetails<any>) {
-    this.getParams().onOpenChange?.(open, eventDetails)
-    if (!eventDetails.isCanceled && !open && eventDetails.reason === REASONS.escapeKey) {
-      this.dismissedStart = this.query?.start ?? null
-    }
-  }
-
-  /** What a key does in the Input; the Combobox's list keys see only `navigate` and `dismiss`. */
-  getKeyAction(event: MentionInputKeyEvent): MentionInputKeyAction {
-    const native = event.nativeEvent
-    const store = this.getParams().store
-    return getMentionInputKeyAction({
-      key: event.key,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey,
-      shiftKey: event.shiftKey,
-      composing: native.isComposing || native.keyCode === 229 || native.which === 229,
-      defaultPrevented: event.defaultPrevented,
-      open: this.isOpen(),
-      highlighted: store?.state.activeIndex != null,
-      grid: this.getParams().grid,
-    })
+    this.reset(event)
   }
 
   /** Replaces the query with the item's text (rows 26 to 29). */
@@ -498,23 +238,21 @@ export class MentionInputController {
     })
     params.onItemInsert?.(item, details)
     if (details.isCanceled || !insertion.fits) {
-      this.dismissedStart = query.start
-      this.setOpen(false, REASONS.itemPress, event)
+      this.dismissInsertion(query, event)
       return
     }
-    this.endedStart = query.start
+    this.endQuery(query)
     this.insertText(element, insertion.text, insertion.start, insertion.end, {
       reason: REASONS.itemPress,
       open: false,
     })
-    this.statusTimeout.clear()
-    this.liveStatus.announce(params.labels.inserted(insertion.inserted))
+    this.announceInsertion(insertion.inserted)
   }
 
   /** Focuses the Input and inserts a trigger at the caret, which opens the popup (row 33). */
   insertTrigger(trigger?: string) {
     const element = this.element
-    if (!element || !this.canOpen(element)) {
+    if (!element || !this.canOpen()) {
       return
     }
     const { triggers } = this.getParams()
@@ -537,7 +275,7 @@ export class MentionInputController {
     text: string,
     start: number,
     end: number,
-    inserting: Inserting,
+    inserting: SuggestionEdit,
   ) {
     this.inserting = inserting
     try {
@@ -570,77 +308,6 @@ export class MentionInputController {
     }
   }
 
-  /**
-   * The filtered list after a render: a spaced query that matches nothing ends, the status says
-   * the count 300 ms after the list last changed, and the first enabled item is highlighted.
-   */
-  syncList(open: boolean, values: readonly unknown[]) {
-    const wasOpen = this.listOpen
-    const changed = values !== this.listValues
-    this.listOpen = open
-    this.listValues = values
-    this.listCount = values.length
-    if (!open) {
-      this.statusTimeout.clear()
-      this.highlightToken += 1
-      return
-    }
-    if (!this.composing && shouldEndSpacedQuery(this.query, values.length)) {
-      this.endedStart = this.query!.start
-      this.setQuery(null, REASONS.inputChange)
-      this.setOpen(false, REASONS.inputChange)
-      return
-    }
-    if (wasOpen && !changed) {
-      return
-    }
-    this.statusTimeout.start(STATUS_DELAY, () => {
-      this.liveStatus.announce(getMentionInputStatusText(this.listCount, this.getParams().labels))
-    })
-    if (this.getParams().autoHighlight) {
-      this.highlightFirst()
-    }
-  }
-
-  private highlightFirst() {
-    this.highlightToken += 1
-    const token = this.highlightToken
-    let runs = 0
-    const attempt = () => {
-      const store = this.getParams().store
-      if (token !== this.highlightToken || !store || !store.select('open')) {
-        return
-      }
-      const list = store.context.listRef.current
-      if (list[0] == null && runs < 2) {
-        runs += 1
-        if (runs === 1) {
-          queueMicrotask(attempt)
-        } else {
-          this.highlightFrame.request(attempt)
-        }
-        return
-      }
-      const index = findNonDisabledListIndex(list)
-      store.context.setIndices({ activeIndex: index < list.length ? index : null })
-    }
-    queueMicrotask(attempt)
-  }
-
-  /** Whether the rendered item at `index` is disabled, which list navigation skips. */
-  isItemDisabled(index: number) {
-    const element = this.getParams().store?.context.listRef.current[index]
-    return element != null && isElementDisabled(element)
-  }
-
-  /** After a render: `disabled` or `readOnly` closes the popup. */
-  sync() {
-    const params = this.getParams()
-    if (params.disabled || params.readOnly) {
-      this.setOpen(false, REASONS.none)
-    }
-  }
-
   /** Passes a new anchor at the trigger while the popup is open. */
   updateAnchor() {
     const element = this.element
@@ -658,24 +325,8 @@ export class MentionInputController {
 // ---------------------------------------------------------------------------------------------
 
 type Flags = Record<string, any>
-/** The Combobox's popup options the Mention Input does not take: internal, so no renderer makes them props. */
-const POPUP_ONLY = [
-  'open',
-  'defaultOpen',
-  'inline',
-  'modal',
-  'autoComplete',
-  'isItemEqualToValue',
-  'isItemDisabled',
-] as const
-const sharedOptions = /* @__PURE__ */ (() => {
-  const options: Record<string, object> = { ...comboboxSharedOptions }
-  for (const key of POPUP_ONLY) options[key] = { ...options[key], internal: true }
-  return options as Omit<typeof comboboxSharedOptions, (typeof POPUP_ONLY)[number]>
-})()
-
 const mentionInputOptions = /* @__PURE__ */ defineOptions({
-  ...sharedOptions,
+  ...suggestionSharedOptions,
   /** The text. Use when controlled; uncontrolled from `defaultValue`, read once. */
   value: /* @__PURE__ */ opt.string(),
   defaultValue: /* @__PURE__ */ opt.string(),
@@ -756,27 +407,7 @@ export const mentionInputKind: ComboboxKind = {
   input: (state, options) => getMentionInputValue(state as MentionInputView, options),
   aria: (state, options) => {
     const { instance } = (state as MentionInputView).box
-    const controller = () => (instance ? controllers.get(instance) : undefined)
-    return {
-      autoHighlight: options.autoHighlight ? 'input-change' : false,
-      keepHighlight: options.keepHighlight,
-      openOnInputClick: false,
-      itemToStringLabel: options.itemToStringValue,
-      itemToStringValue: options.itemToStringValue,
-      controlledSelectedValue: undefined,
-      hasInputValue: true,
-      fillInputOnItemPress: true,
-      submitOnItemClick: false,
-      autoComplete: 'list',
-      filter: resolveAutocompleteFilter(
-        false,
-        options.filter,
-        getFilter({ locale: options.locale }).contains,
-      ),
-      filterQuery: undefined,
-      isItemDisabled: (_: unknown, index: number) => Boolean(controller()?.isItemDisabled(index)),
-      onItemPress: (value: unknown, event: Event) => controller()?.insertItem(value, event),
-    }
+    return getSuggestionKindAria(options, () => (instance ? controllers.get(instance) : undefined))
   },
   changeInput: () => {},
   itemHighlighted: undefined,
@@ -789,7 +420,7 @@ export const mentionInputKind: ComboboxKind = {
     const labelsOf = memoBy((labels: Partial<MentionInputLabels> | undefined) =>
       getMentionInputLabels(labels),
     )
-    const store = mentionInputComboboxStore(instance)
+    const store = createSuggestionStore(instance)
     const controller = new MentionInputController(() => {
       const current = instance.options as Flags
       const { triggers, invalid } = triggersOf(current.trigger)
@@ -831,16 +462,7 @@ export const mentionInputKind: ComboboxKind = {
     // The store reads the instance's api, which is still being made: the controller follows the
     // state from the first commit on.
     let ready = false
-    let wasOpen = view().open
-    const stopOpen = instance.watch((tracker) => {
-      const state = instance.view(tracker).state as unknown as MentionInputView
-      const { open, flatFilteredValues } = state
-      if (ready) controller.syncList(open, flatFilteredValues)
-      if (wasOpen && !open && state.reason === REASONS.escapeKey) {
-        controller.handleOpenChange(false, createChangeEventDetails(REASONS.escapeKey))
-      }
-      wasOpen = open
-    })
+    const stopOpen = followSuggestionPopup(instance, controller, () => ready)
     const stopLock = instance.watch((tracker) => {
       const read = instance.view(tracker)
       void disabledOf(read.state as unknown as MentionInputView, read.options as Flags)
@@ -893,7 +515,6 @@ export const mentionInputKind: ComboboxKind = {
 }
 
 type Part = { api: unknown; el: Element; props: Record<string, any>; state: any; options: any }
-type Preventable = Event & { preventBaseUIHandler(): void }
 // The api makes the controller: read it first.
 const controllerOf = (part: Part) =>
   part.api
@@ -909,34 +530,9 @@ const inputAria = (key: string) => (state: MentionInputView, _: Flags, props: Fl
     listId: state.listId,
   })[key] as string | undefined
 
-/** The keys and the field side of the Input, before the Combobox's own handlers (rule 9). */
-const mentionInputGate = {
-  name: 'mentionInputGate',
-  slots: {
-    input: {
-      on: {
-        keydown(event: Preventable, part: Part) {
-          const keyboard = event as unknown as KeyboardEvent
-          const action = controllerOf(part)?.getKeyAction({
-            key: keyboard.key,
-            ctrlKey: keyboard.ctrlKey,
-            metaKey: keyboard.metaKey,
-            altKey: keyboard.altKey,
-            shiftKey: keyboard.shiftKey,
-            defaultPrevented: keyboard.defaultPrevented,
-            nativeEvent: keyboard,
-          })
-          if (action === 'navigate' || action === 'dismiss') return
-          event.preventBaseUIHandler()
-          if (action === 'insert') {
-            keyboard.preventDefault()
-            runtimeOf(part).clickHighlightedItem(keyboard)
-          }
-        },
-      },
-    },
-  },
-}
+const mentionInputGate = /* @__PURE__ */ suggestionKeyGate('mentionInputGate', (part) =>
+  controllerOf(part as Part),
+)
 
 const flag = (value: unknown) => (value ? '' : undefined)
 const statusStyle = /* @__PURE__ */ styleToString(visuallyHidden as Record<string, unknown>)

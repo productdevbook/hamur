@@ -90,17 +90,27 @@ describe('Solid ContextMenu', () => {
   it('opens on a long touch press', async () => {
     render(() => <Basic />)
     const trigger = byId('trigger')!
-    // A browser builds the event from `Touch` objects; jsdom has none and takes plain ones.
-    const touch =
-      typeof Touch === 'function'
-        ? new Touch({ identifier: 1, target: trigger, clientX: 10, clientY: 10 })
-        : { clientX: 10, clientY: 10 }
-    fireEvent.touchStart(trigger, { touches: [touch] })
+    expect(trigger.hasAttribute('data-pressing')).toBe(false)
+    fireEvent(
+      trigger,
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 10,
+        clientY: 10,
+      }),
+    )
+    flush()
+    expect(trigger.getAttribute('data-pressing')).toBe('')
     await new Promise((resolve) => setTimeout(resolve, 100))
     flush()
     expect(byId('popup')).toBe(null)
     await until(() => byId('popup') != null)
     expect(byId('popup')).not.toBe(null)
+    expect(trigger.hasAttribute('data-pressing')).toBe(false)
   })
 
   it('does not open while disabled', async () => {

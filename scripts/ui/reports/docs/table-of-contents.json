@@ -1,0 +1,841 @@
+{
+  "component": "TableOfContents",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/table-of-contents.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/table-of-contents/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/table-of-contents/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/table-of-contents/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/table-of-contents/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/table-of-contents/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "TableOfContentsRoot",
+      "description": "The navigation landmark with the links to the sections of the page. It follows the scroll, and\nkeeps the current Link in view when it scrolls itself.\nRenders a `<nav>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "The `id` of the current section, or `null` while no Link has a section in the page. The\nserver marks the default one.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "unknown",
+          "default": "null",
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: unknown, eventDetails: { reason: \"scroll\" | \"link-press\" | \"hash-change\" | \"initial\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "focusTarget",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a section that cannot take focus gets `tabindex=\"-1\"` when its Link is pressed, until it\nloses focus, so the browser moves focus to it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusTarget",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusTarget",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusTarget",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusTarget",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusTarget",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focus-target",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "The texts of the table of contents: `root`, the landmark's name when it has no `aria-label` or\n`aria-labelledby` (\"On this page\").",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: TableOfContentsRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TableOfContentsRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TableOfContentsRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-table-of-contents",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "List",
+      "export": "TableOfContentsList",
+      "description": "A list of Items. One inside an Item holds the sections below its own.\nRenders a `<ul>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TableOfContentsListState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TableOfContentsListState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TableOfContentsListState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-table-of-contents-list",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "TableOfContentsItem",
+      "description": "One section: its Link, and a List of the sections below it.\nRenders an `<li>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TableOfContentsItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TableOfContentsItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TableOfContentsItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-table-of-contents-item",
+      "dataAttributes": [
+        {
+          "name": "data-active",
+          "description": "Present when the Link goes to the current section."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Link",
+      "export": "TableOfContentsLink",
+      "description": "The link to a section, `aria-current=\"location\"` while it is the current one. The browser\nfollows it: the page scrolls as its CSS says.\nRenders an `<a>` element.",
+      "props": [
+        {
+          "name": "href",
+          "type": "string",
+          "default": null,
+          "required": true,
+          "description": "The section the link goes to: `#` and its `id`, or a URL with that fragment, which is followed\nwhile it is the current page.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "href",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "href",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "href",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "href",
+              "via": "input"
+            },
+            "solid": {
+              "name": "href",
+              "via": "prop"
+            },
+            "web": {
+              "name": "href",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: TableOfContentsLinkState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TableOfContentsLinkState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TableOfContentsLinkState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-table-of-contents-link",
+      "dataAttributes": [
+        {
+          "name": "data-active",
+          "description": "Present when the Link goes to the current section."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [],
+  "upstream": []
+}

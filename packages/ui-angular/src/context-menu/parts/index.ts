@@ -54,6 +54,7 @@ export type ContextMenuTriggerState = SlotStateOf<typeof PRIMITIVE, 'trigger'>
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-popup-open]': "part.attr('data-popup-open')",
+    '[attr.data-pressing]': "part.attr('data-pressing')",
   },
 })
 export class ContextMenuTrigger implements OnInit {

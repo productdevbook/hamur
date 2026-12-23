@@ -334,7 +334,7 @@ export function setupDev(
       change.reload = true
       return
     }
-    updater
+    await updater
       .changed(change.file)
       ?.catch((error: unknown) => logger.error(error instanceof Error ? error.message : String(error)))
   })

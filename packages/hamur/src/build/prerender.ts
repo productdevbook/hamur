@@ -29,13 +29,7 @@ import { deferredIds } from "../shared/deferred.ts"
 import { locationValue, stripBase } from "../shared/url.ts"
 import { DEFAULT_APP_ID, payloadId } from "../shared/app-id.ts"
 import { wasSet } from "../config/explicit.ts"
-import {
-  AUTO_SERIALIZATION_LIMIT,
-  DEFAULT_ROOT,
-  entryScriptOpen,
-  rootOpen,
-  type RootElement,
-} from "../runtime/document.ts"
+import { DEFAULT_ROOT, entryScriptOpen, rootOpen, type RootElement } from "../runtime/document.ts"
 import { ConfigError } from "../config/errors.ts"
 import type { EnvError } from "../runtime/env.ts"
 import { show } from "../config/checks.ts"
@@ -47,7 +41,6 @@ import {
   fixedParamsOf,
   paramsOf,
   readEntries,
-  unreadQuery,
   type Entry,
   type EntryParams,
   type ParamInfo,
@@ -170,9 +163,9 @@ export interface PrerenderResult {
   isr: string[]
   /** App paths the prerender wrote a payload file for. */
   payloads: string[]
-  /** The payload keys of `payloads` whose file holds nothing the client reads and whose page renders no route with a loader. */
+  /** The payload keys of `payloads` whose file holds nothing the client reads. */
   empty: string[]
-  /** Where `_payloads.json` names every page a navigation looks up (`listsEveryPayload`): each page without a `load` whose payload file holds something, or that answered with a redirect. */
+  /** Where `_payloads.json` names every page a navigation looks up (`listsEveryPayload`): each page whose payload file holds something, or that answered with a redirect. */
   lookups: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
@@ -187,7 +180,6 @@ export function lazyRoutes(routes: RouteRecord[]): LazyRoute[] {
     name: route.name,
     path: route.path,
     component: async () => ({}),
-    ...(route.hasLoader ? { hasLoader: true } : {}),
     ...(route.pathless ? { pathless: true as const } : {}),
     ...(route.matchers ? { matchers: route.matchers } : {}),
     ...(route.aliases ? { aliases: route.aliases } : {}),
@@ -384,13 +376,13 @@ const isCatchAll = (route: RouteRecord) => route.path.includes("**")
 const hasReads = (route: RouteRecord): boolean =>
   route.reads !== undefined || Object.values(route.slots ?? {}).some((slot) => flatten(slot.routes).some(hasReads))
 
-/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them load or read data for. */
-function loaderFreePaths(routes: RouteRecord[], inherited = false): string[] {
+/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them read data for. */
+function readFreePaths(routes: RouteRecord[], inherited = false): string[] {
   return routes.flatMap((route) => {
-    const loads = inherited || route.hasLoader === true || hasReads(route)
+    const reads = inherited || hasReads(route)
     return [
-      ...(route.pathless || loads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
-      ...loaderFreePaths(route.children, loads),
+      ...(route.pathless || reads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
+      ...readFreePaths(route.children, reads),
     ]
   })
 }
@@ -461,15 +453,12 @@ interface PagePayload {
   route?: string
   data?: Record<string, unknown>
   reads?: Record<string, unknown>
-  deps?: Record<string, string[]>
-  urlReads?: Record<string, unknown>
   state?: Record<string, unknown>
   modules?: Record<string, unknown>
   config?: unknown
   serverRendered?: boolean
   buildId?: string
   deploymentId?: string
-  omitted?: string[]
   status?: number
   documentComponents?: string[]
 }
@@ -485,14 +474,6 @@ function payloadText(html: string, appId: string): string | undefined {
 /** Whether `html` loads the client entry of the app or of its islands, which a page that ships scripts does beside its payload; a page's own module scripts are not it. */
 function loadsEntry(html: string, manifest: HamurContext["manifest"]): boolean {
   return [manifest.entry, manifest.islands?.runtime].some((entry) => entry && html.includes(entryScriptOpen(entry)))
-}
-
-/** The routes a page's inline payload lists in `omitted`. */
-function omittedRoutes(html: string, appId: string): string[] {
-  const text = payloadText(html, appId)
-  if (text === undefined) return []
-  const { omitted } = parse(text, undefined, KEEP_PAYLOAD_TYPES, new Map()) as PagePayload
-  return omitted ?? []
 }
 
 /** The prerender starts the built server in this process, so `app/env.ts` is validated with the build's env. */
@@ -598,7 +579,7 @@ async function entrySeeds(
   const log = buildLogger("hamur")
   const parents = entryParents(hamur.routes, undefined)
   const shownFile = (file: string) => relative(options.rootDir, file).split(sep).join("/")
-  const shown = (route: RouteRecord) => shownFile(entriesOf(route) ? route.file : route.loader!)
+  const shown = (route: RouteRecord) => shownFile(route.file)
   const resolved = new Map<RouteRecord, Entry[]>()
 
   async function answerOf(route: RouteRecord, parent: EntryParams | undefined): Promise<unknown> {
@@ -620,33 +601,14 @@ async function entrySeeds(
   const ask = async (route: RouteRecord, parent: EntryParams | undefined, own: ParamInfo[]): Promise<Entry[]> =>
     readEntries(
       await answerOf(route, parent),
-      { ...route, file: shown(route), ...(entriesOf(route) ? { readNames: entryQueryNames(hamur, route) } : {}) },
+      { ...route, file: shown(route), readNames: entryQueryNames(hamur, route) },
       own,
     )
 
-  /**
-   * The keys the browser narrows the query of `route` by: the `searchParam()` names of its chain and of every layout, and the
-   * `searchKeys` of their load files; fails naming the first load file that declares none, for `query`.
-   */
-  function queryKeys(route: RouteRecord, query: string): string[] {
+  /** The keys the browser narrows the query of `route` by: the `searchParam()` names of its chain and of every layout. */
+  function queryKeys(route: RouteRecord): string[] {
     const chain = chainOf(hamur.routes, route) ?? [route]
-    const loaders = [
-      ...hamur.layouts.flatMap((layout) =>
-        layout.loader === undefined ? [] : [{ file: layout.loader, keys: layout.searchKeys }],
-      ),
-      ...chain.flatMap((record) => (record.hasLoader ? [{ file: record.loader!, keys: record.searchKeys }] : [])),
-    ]
-    const missing = loaders.find((loader) => !loader.keys)
-    if (missing)
-      throw unreadQuery(
-        shown(route),
-        new URLSearchParams(query).keys().next().value!,
-        `${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
-      )
-    return [
-      ...loaders.flatMap((loader) => loader.keys!),
-      ...[...hamur.layouts, ...chain].flatMap(({ reads }) => searchNames(reads)),
-    ]
+    return [...hamur.layouts, ...chain].flatMap(({ reads }) => searchNames(reads))
   }
 
   async function setsOf(route: RouteRecord): Promise<Entry[]> {
@@ -682,15 +644,14 @@ async function entrySeeds(
         throw new DiagnosticError("HAMUR_E1408", diagnostic("HAMUR_E1408", { path }))
     let listed = 0
     const narrowedAt: string[] = sets.map(() => "")
-    const first = sets.find((entry) => entry.query)?.query
-    if (first) {
+    if (sets.some((entry) => entry.query)) {
       if (!reads) {
         if (runtimeName(options.preset) === "static")
           log.warn(
-            `entries of ${shown(route)} lists a query, which the static preset does not read: ${entriesOf(route) ? "a page has one file there, that of its path" : "it reads a page's file for every query"}`,
+            `entries of ${shown(route)} lists a query, which the static preset does not read: a page has one file there, that of its path`,
           )
       } else {
-        const union = queryKeys(route, first)
+        const union = queryKeys(route)
         sets.forEach(({ query }, index) => {
           const narrowed = query ? narrowSearch(query, union).slice(1) : ""
           if (!narrowed) return
@@ -934,11 +895,10 @@ async function prerenderRoutes(
         `Prerender left out ${leftOut.size} path${leftOut.size === 1 ? "" : "s"} (prerender: false or prerender.ignore): ${[...leftOut].sort().join(", ")}`,
       )
   }
-  const layoutLoaders = hamur.layouts.some((layout) => layout.loader !== undefined)
   const layoutReads = hamur.layouts.some((layout) => layout.reads !== undefined)
   const staticPages =
-    !everything && options.prerender.staticPages && !layoutLoaders && !layoutReads
-      ? loaderFreePaths(hamur.routes).filter((path) => rules.match(path).rule.ssr !== false)
+    !everything && options.prerender.staticPages && !layoutReads
+      ? readFreePaths(hamur.routes).filter((path) => rules.match(path).rule.ssr !== false)
       : []
   const pageRecords = leaves(hamur.routes)
   const problems: string[] = []
@@ -1150,24 +1110,6 @@ async function prerenderRoutes(
   const nameOf = (file: string) => fileName(file).replace(/^\/+/, "")
 
   const routeByName = new Map(flatten(hamur.routes).map((route) => [route.name, route]))
-  const loads = (route: RouteRecord): boolean =>
-    route.hasLoader === true ||
-    route.sharedLoader === true ||
-    route.searchKeys !== undefined ||
-    Object.values(route.slots ?? {}).some((slot) => flatten([...slot.routes, ...slot.intercepts]).some(loads))
-  /** Whether the page of the payload key `key` renders a route with a loader: of its chain, of a layout or of a slot; a key with a query does. */
-  function rendersLoader(key: string): boolean {
-    if (layoutLoaders || key.includes("?")) return true
-    const chain = table.match(key)?.chain
-    return (
-      !chain ||
-      chain.some((entry) => {
-        const route = routeByName.get(entry.name)
-        return !route || loads(route)
-      })
-    )
-  }
-
   /** Writes a prerendered file; a file the app's `public/` already has stays. Returns whether it was written. */
   async function write(
     file: string,
@@ -1297,46 +1239,32 @@ async function prerenderRoutes(
       route,
       data = {},
       reads: served = {},
-      deps = {},
-      urlReads = {},
       state = {},
       modules,
       buildId,
       serverRendered,
-      omitted = [],
       status,
       documentComponents = [],
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
-    // the browser runs this page's loads and reads on a direct visit too
+    // the browser runs this page's reads on a direct visit too
     if (!everything && serverRendered === false) return
     let reads = served
     const chain = table.match(path)?.chain ?? []
     const records = chain.map(({ name }) => routeByName.get(name)!)
     const readsHere = records.some(hasReads) || layoutReadsOf(hamur, records)
-    const shell = serverRendered === false && (layoutLoaders || readsHere || chain.some((entry) => entry.hasLoader))
-    if (shell || omitted.length) {
+    if (serverRendered === false && readsHere) {
       let fullText = full
       if (fullText === undefined) {
         const answer = await server.ask({ path: asked, accept: "text/html", fullPayload: true })
         if (REDIRECT_STATUS.has(answer.status)) return
         if (!isOk(answer)) return failStatus(asked, answer.status, asked)
-        if (shell && readsHere && refusedData(asked, answer)) return
+        if (refusedData(asked, answer)) return
         fullText = answerText(answer)
         islandKeys = answer.islandKeys
       }
       const fullPayload = payloadText(fullText, options.appId)
       if (fullPayload === undefined) return
-      const answered = parse(fullPayload, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
-      if (shell) reads = answered.reads ?? {}
-      const routes = answered.data ?? {}
-      for (const name of shell ? Object.keys(routes) : omitted) {
-        if (!(name in routes)) continue
-        data[name] = routes[name]
-        if (answered.urlReads && name in answered.urlReads) urlReads[name] = answered.urlReads[name]
-      }
-      Object.assign(deps, answered.deps)
-      for (const name of answered.documentComponents ?? [])
-        if (!documentComponents.includes(name)) documentComponents.push(name)
+      reads = (parse(fullPayload, undefined, KEEP_PAYLOAD_TYPES) as PagePayload).reads ?? {}
     }
     const name = payloadFile(path, query)
     if (
@@ -1347,20 +1275,18 @@ async function prerenderRoutes(
             route,
             data,
             ...(Object.keys(reads).length ? { reads } : {}),
-            ...(Object.keys(deps).length ? { deps } : {}),
-            ...(Object.keys(urlReads).length ? { urlReads } : {}),
             state,
             ...(modules ? { modules } : {}),
             ...(status === undefined ? {} : { status }),
             ...(buildId === undefined ? {} : { buildId }),
             ...(islandKeys.length ? { islandKeys } : {}),
-            ...(documentComponents.length ? { documentComponents: documentComponents.sort() } : {}),
+            ...(documentComponents.length ? { documentComponents } : {}),
           },
           "payload",
           undefined,
           undefined,
           undefined,
-          { ids: deferredIds(data, reads) },
+          { ids: deferredIds(reads) },
         ),
         `the payload file of ${asked} is not written`,
       )
@@ -1405,7 +1331,6 @@ async function prerenderRoutes(
 
   /** Refuses an answer whose data no stored file may hold: a call to a function with authorize, or a request read under ensureStatic. */
   function refusedData(path: string, response: PrerenderAnswer): boolean {
-    // of a shell only the reads count: the data of its deferred loads is each request's own
     if (!checkOnly && response.checks.length) {
       for (const name of response.checks) refuseCall(path, name)
       return true
@@ -1540,14 +1465,7 @@ async function prerenderRoutes(
     const html = typeof body === "string" && isHtml ? body : ""
     const links = isHtml ? pageLinks(html) : []
     const file = isHtml ? pageFile(path) : path
-    const dropped = building?.shell && everything ? omittedRoutes(html, options.appId) : []
     let htmlName: string | undefined
-    if (dropped.length) {
-      failures.push(
-        `${path}: the payload of a shell leaves out the data of ${dropped.join(", ")} (serialization "never", or "auto" over ${AUTO_SERIALIZATION_LIMIT} bytes); on the static preset a shell has no payload file, so its document must hold every route's data`,
-      )
-      return
-    }
     const writesPayload = !checkOnly && isHtml && file !== path && !building && !onDemand
     const queryRenders =
       writesPayload && entered.queries.has(path) && writesPayloadFile(html)
@@ -1993,17 +1911,13 @@ async function prerenderRoutes(
   const empty: string[] = []
   if (!checkOnly)
     for (const [key, name] of payloadFiles)
-      if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
+      if (holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
   const lookups: string[] = []
   if (!checkOnly && listsEveryPayload(options)) {
-    const looksUp = (path: string): boolean => {
-      const chain = path.includes("?") ? undefined : table.match(path)?.chain
-      return chain !== undefined && !chain.some((entry) => entry.hasLoader)
-    }
     for (const [key, name] of payloadFiles)
-      if (looksUp(key) && !holdsNothing(await Bun.file(join(publicDir, name)).text())) lookups.push(key)
+      if (!holdsNothing(await Bun.file(join(publicDir, name)).text())) lookups.push(key)
     // The redirect is the document's, so the file a click finds missing sends it there.
-    for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && looksUp(path)) lookups.push(path)
+    for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && table.match(path)) lookups.push(path)
   }
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)

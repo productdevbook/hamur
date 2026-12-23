@@ -58,7 +58,6 @@ export const RouterKey: InjectionKey<RouterApi> = Symbol("hamur-router")
 export const NeverHydratedKey: InjectionKey<boolean> = Symbol("hamur-never-hydrated")
 export const BaseURLKey: InjectionKey<string> = Symbol("hamur-base-url")
 export const HrefKey: InjectionKey<RenderContext["href"]> = Symbol("hamur-href")
-export const DataKey: InjectionKey<ShallowRef<Record<string, unknown>>> = Symbol("hamur-data")
 export const EntryKey: InjectionKey<() => string> = Symbol("hamur-entry")
 /** The whole tree of the page, also in a kept page and in a slot. */
 export const TreeKey: InjectionKey<ShallowRef<RenderTree>> = Symbol("hamur-tree")
@@ -236,10 +235,8 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     shallowRef,
     watchEffect,
     RouteKey,
-    DataKey,
     ReadsKey,
     routeValue,
-    dataOf,
     readsOf,
   })
 }
@@ -304,7 +301,6 @@ export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
   Partial<Pick<RenderContext, "payload" | "baseURL">> &
   Pick<RenderContext, "href"> & { navigator?: unknown }
 
-export const dataOf = (ctx: Source) => (ctx.payload?.data as Record<string, unknown> | undefined) ?? {}
 export const readsOf = (ctx: Source) => ctx.payload?.reads as Record<string, unknown> | undefined
 const submittedOf = (ctx: Source): Submitted => ({ handlerState: ctx.payload?.handlerState })
 
@@ -330,7 +326,6 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
   const route = shallowReactive(routeValue(ctx))
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const tree: ShallowRef<RenderTree> = shallowRef(ctx.tree)
-  const data = shallowRef(dataOf(ctx))
   const reads = shallowRef(readsOf(ctx))
   const submitted = shallowRef(submittedOf(ctx))
   const navigation = navigationOf(ctx.navigator)
@@ -357,7 +352,6 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
       app.provide(RouterKey, router)
       app.provide(BaseURLKey, ctx.baseURL ?? "/")
       app.provide(HrefKey, ctx.href)
-      app.provide(DataKey, data)
       app.provide(TreeKey, tree)
       app.provide(ReadsKey, reads)
       app.provide(SubmittedKey, submitted)
@@ -382,7 +376,6 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
       // First, so `useData(reads)` of a page being left sees that it leaves before its data goes.
       tree.value = next.tree
       Object.assign(route, routeValue(next))
-      data.value = dataOf(next)
       reads.value = readsOf(next)
       submitted.value = submittedOf(next)
       shown.value = shownError(next)

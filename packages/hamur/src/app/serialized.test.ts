@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { MarkdownDocument, MdNode, MdRoot } from "../markdown/index.ts"
 import type { ActionFailure } from "./action.ts"
 import type { HamurError } from "./error.ts"
-import type { JsonSerialized, NotSerializable, Serialized, SerializedLoad } from "./serialized.ts"
+import type { JsonSerialized, NotSerializable, Serialized } from "./serialized.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 const same = <T extends true>(): T | void => {}
@@ -118,42 +118,6 @@ test("Serialized marks what the serializer throws on, one message per kind, nami
   void (() => value<Serialized<{ money: Money }>>().money.cents)
   // @ts-expect-error a Promise does not cross the payload
   void (() => value<Serialized<{ later: Promise<number> }>>().later.then(() => {}))
-})
-
-test("SerializedLoad keeps a load result's top-level Promise<V> as Promise<Serialized<V>>; a nested promise is still refused", () => {
-  type Load = {
-    product: { at: Date }
-    reviews: Promise<Array<{ at: Date; save(): void }>>
-    later?: Promise<Map<string, bigint>>
-  }
-  type Data = SerializedLoad<Load>
-  same<Equal<Data["product"], { at: Date }>>()
-  same<Equal<Awaited<Data["reviews"]>[number]["at"], Date>>()
-  same<
-    Equal<
-      Awaited<Data["reviews"]>[number]["save"],
-      NotSerializable<"not serializable: data.reviews[].save is a function; the payload cannot carry it">
-    >
-  >()
-  same<Equal<Data["later"], Promise<Map<string, bigint>> | undefined>>()
-  same<Equal<SerializedLoad<{ a: { at: Date }; b: number }>, Serialized<{ a: { at: Date }; b: number }>>>()
-  same<
-    Equal<
-      SerializedLoad<{ a: { p: Promise<number> } }>["a"]["p"],
-      NotSerializable<"not serializable: data.a.p is an instance of Promise; register it in app/transport.ts">
-    >
-  >()
-  same<Equal<SerializedLoad<unknown>, unknown>>()
-  void (() => value<Data>().reviews.then((list) => list[0]?.at.getTime()))
-  expect(true).toBe(true)
-})
-
-test("SerializedLoad of a blocking = false load's Promise<V> is Promise<Serialized<V>>", () => {
-  type Data = SerializedLoad<Promise<{ stats: { at: Date }; n: number }>>
-  same<Equal<Data, Promise<Serialized<{ stats: { at: Date }; n: number }>>>>()
-  same<Equal<Awaited<Data>["stats"]["at"], Date>>()
-  void (() => value<Data>().then((data) => data.stats.at.getTime()))
-  expect(true).toBe(true)
 })
 
 interface Tree {

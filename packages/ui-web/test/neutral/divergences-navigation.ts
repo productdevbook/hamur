@@ -1,14 +1,20 @@
 /**
- * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList, Sidebar, BottomNavigation and LinkCard (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
- * is a fragment of the full test name.
+ * The divergences of the navigation components, from ProgressGroup to the menus and link lists, by the
+ * reasons of `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the SegmentGroup fixture's `Field.Label render={<div />}`, the `render` cases of Breadcrumb and OverflowList, and a link Trigger or Pagination control, which the five render as an `a` where the web part wraps the author's own element. */
 const noRender = [
+  '<SectionNav /> > with an Overflow List and a Popover > keeps a ul of li, with the pinned current section and the hidden links out of the tree',
+  '<SectionNav /> > with an Overflow List and a Popover > lists the hidden sections as links in the popup of the More trigger',
+  '<SectionNav /> > with an Overflow List and a Popover > moves the arrow keys over the hidden Items to the More trigger',
+  '<SectionNav /> > with an Overflow List and a Popover > sends focus to the More trigger when the focused Link moves into it',
+  '<SectionNav /> > with an Overflow List and a Popover > keeps the Indicator over the pinned current Link as the row fits',
+  '<SectionNav /> > with an Overflow List and a Popover > hides the Indicator while the current Link is in More',
   '<LinkCard /> > markup > follows from a table row',
   '<LinkCard /> > markup > renders the Root as article through render, and follows from it',
   '<LinkCard /> > markup > renders the Root as li through render, and follows from it',
+  '<TableOfContents /> > markup > renders the List as another element through render',
   '<Breadcrumb.Link /> > renders the app’s link component through render and hands it aria-current',
   '<Breadcrumb.Root /> > className, style and render > renders Item as the element render gives',
   '<Breadcrumb.Root /> > className, style and render > renders List as the element render gives',
@@ -112,7 +118,11 @@ const noRender = [
 
 /** The element is the part's custom element, not the slot's tag (`customElementRef` in `divergences.ts`): the tests that read a `tagName` (`NAV`, `OL`, `LI`, `SPAN`, `TIME`, `DIV`), the Timer's spoken and drawn texts, which the fixture finds as `span` children of the Value, and Breadcrumb's warning for a Separator that is an `li` inside an Item. */
 const customElementRef = [
+  '<DrillDownMenu /> > markup > renders a nav, divs, a ul, li, a, buttons and an h2, each with its data-slot',
+  '<SectionNav /> > markup > renders a nav, a ul, an li around each a, and an li as the Indicator',
+  '<SectionNav /> > markup > gives the List and the Items no aria attribute and no role',
   '<LinkCard /> > markup > renders a div and an a',
+  '<TableOfContents /> > markup > renders a nav, a ul, an li and an a with the href',
   '<BottomNavigation /> > markup > renders a nav, a ul, an li and an a',
   '<BottomNavigation /> > markup > gives the List and the Items no aria attribute of their own',
   '<Breadcrumb.Ellipsis /> > renders a span hidden from assistive technology with … by default',
@@ -305,8 +315,12 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<DrillDownMenu /> > server rendering > ',
+  '<SectionNav /> > server rendering > ',
   '<LinkCard /> > server rendering > ',
+  '<ListDetail /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
+  '<TableOfContents /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
   'Sidebar > server rendering > renders the wide layout with the width and no dialog',
@@ -327,6 +341,8 @@ const serverRendering = [
   '<OverflowList /> > server and hydration > renders the prehydration script as the last child of the Root in a list',
   '<OverflowList /> > warnings > warns about nothing on the server',
   '<ProgressGroup /> > server rendering > renders the roles, the values, the statuses and the indicator styles on the server',
+  '<Tabs.Indicator /> in a List that overflows > before hydration > ',
+  '<SegmentGroup /> > indicator geometry in a Root that overflows > before hydration > ',
   '<SegmentGroup /> > prehydration > positions the server Indicator before hydration, and hydration keeps it without a transition',
   '<SegmentGroup /> > server rendering and hydration > hydrates without a mismatch and gives the checked Item the tab stop',
   '<SegmentGroup /> > server rendering and hydration > renders no Indicator for None',
@@ -344,7 +360,11 @@ const serverRendering = [
 
 /** A part has no `className` function of its state (`noStateCallback` in `divergences.ts`): its data attributes carry the state. */
 const noStateCallback = [
+  '<DrillDownMenu /> > markup > hands each part its public state',
+  '<SectionNav /> > overflow edges > hands the List the sides that overflow as its state',
+  '<SectionNav /> > markup > hands the Item and the Link their active state and the List and the Indicator theirs',
   '<LinkCard /> > markup > hands the Root its linked state',
+  '<TableOfContents /> > markup > hands className the value of the Root and the active state of the Item and the Link',
   '<BottomNavigation /> > markup > hands the Root its collapsed and keyboardOpen state and the Link its active state',
   '<MeterGroup /> > state > passes an empty Indicator empty in its state',
   '<MeterGroup /> > state > passes each part its state in className',
@@ -353,18 +373,22 @@ const noStateCallback = [
   '<Timer /> > data attributes and state > passes status, mode, overtime, disabled and pending to every part’s className function, with unit and action',
 ]
 
-/** An attribute a part writes is the part's (`partOwnsRole` in `divergences.ts`): an author's `aria-valuetext` on a MeterGroup Item and `aria-current` on a Breadcrumb Link are overwritten. */
+/** An attribute a part writes is the part's (`partOwnsRole` in `divergences.ts`): an author's `aria-valuetext` on a MeterGroup Item and `aria-current` on a Breadcrumb Link or a current TableOfContents Link are overwritten. */
 const partOwnsRole = [
+  "<TableOfContents /> > markup > lets the app's aria-current win",
   '<Breadcrumb.Link /> > keeps an aria-current the app gives over the one active sets',
   '<MeterGroup /> > markup > keeps an aria-valuetext given to one Item over the default and getAriaValueText',
 ]
 
 /** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes, and a Sidebar's `open` or `width` is its own state, which its `storageKey` stores. */
 const noControlledMode = [
+  '<TableOfContents /> > prop: value > keeps the value it is given, and asks for the other one',
+  '<DrillDownMenu /> > prop: path > stays where the app holds it when a Trigger is pressed',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
   'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
+  '<ListDetail /> > value > follows a controlled value and nothing else',
 ]
 
 /** `disabled` is the root's option attribute (`disabledIsOption` in `divergences.ts`): jest-dom's `toBeDisabled` reads a custom element's `disabled` attribute as disabling the fields inside it. */

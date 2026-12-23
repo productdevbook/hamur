@@ -240,6 +240,8 @@ export async function fail(source: Source, side: Side = 'end') {
 // The fixtures.
 
 export interface PostsProps {
+  /** Keep existing Articles mounted even in the unkeyed neutral renderer. */
+  prependBefore?: number
   source: Source
   rootProps?: Record<string, any>
   feedProps?: Record<string, any>
@@ -383,6 +385,18 @@ export function Posts(props: PostsProps) {
   const horizontal = rootProps.orientation === 'horizontal'
   const size = scroller === 'page' ? Math.ceil(window.innerHeight) : postSize
 
+  const added = source.ids.filter((id) => id < (props.prependBefore ?? 0)).length
+  const posts = source.ids.map((id, index) => (
+    <Post
+      key={id}
+      id={id}
+      index={indexed ? index : undefined}
+      textarea={textarea}
+      size={size}
+      horizontal={horizontal}
+      extra={articleProps?.(id) ?? {}}
+    />
+  ))
   const content = (
     <React.Fragment>
       {start ? (
@@ -401,17 +415,16 @@ export function Posts(props: PostsProps) {
         style={horizontal ? { display: 'flex' } : undefined}
         {...feedProps}
       >
-        {source.ids.map((id, index) => (
-          <Post
-            key={id}
-            id={id}
-            index={indexed ? index : undefined}
-            textarea={textarea}
-            size={size}
-            horizontal={horizontal}
-            extra={articleProps?.(id) ?? {}}
-          />
-        ))}
+        {props.prependBefore ? (
+          <React.Fragment>
+            <div role="presentation" style={{ display: 'contents' }}>
+              {posts.slice(0, added)}
+            </div>
+            {posts.slice(added)}
+          </React.Fragment>
+        ) : (
+          posts
+        )}
       </InfiniteScroll.Feed>
       <Edge
         side="end"

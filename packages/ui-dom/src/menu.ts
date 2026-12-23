@@ -98,6 +98,8 @@ export const menuState = (options: Options) => ({
   checked: keyed<unknown>(undefined),
   /** Bumped when a ContextMenu moves its anchor to the pointer. */
   anchorKey: 0,
+  /** Whether a touch or pen press on a ContextMenu's area has not lasted long enough yet. */
+  pressing: false,
   nested: false,
   /** Whether the keyboard opened the menu (list navigation, or Enter or Space on the trigger). */
   keyboardOpened: false,
@@ -290,13 +292,7 @@ const triggerEvents = [
   'mousedown',
   'keydown',
 ] as const
-const contextTriggerEvents = [
-  'contextmenu',
-  'touchstart',
-  'touchmove',
-  'touchend',
-  'touchcancel',
-] as const
+const contextTriggerEvents = ['contextmenu', 'pointerdown'] as const
 
 function eventsOf(
   types: readonly string[],
@@ -360,6 +356,7 @@ function menuSlots(slot: any, kind: MenuKind) {
         : slot({
             attrs: {
               'data-popup-open': (state: View) => on(state.open),
+              'data-pressing': (state: View) => on(state.pressing),
               style: '-webkit-touch-callout: none;',
             },
             on: eventsOf(contextTriggerEvents, (runtime, type, event, el, props) =>

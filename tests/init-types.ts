@@ -331,26 +331,25 @@ function namedLink(app: SharedStarter) {
 function routeTypesFile(app: SharedStarter) {
   const { library } = app
   if (library !== "vue" && library !== "svelte") return
-  const load = `import type { Route } from "./+types/[slug]";\n\nexport const load = (({ params }) => ({ title: params.slug.toUpperCase() })) satisfies Route.Load;\n`
   const pages = {
     vue: {
       file: "app/pages/blog/[slug].vue",
       source: (slug: string) =>
-        `<script setup lang="ts">\nimport { useData } from "@hamur/adapter-vue";\nimport type { Route } from "./+types/[slug]";\n\nconst data = useData<Route.Name>();\nconst slug: ${slug} = ({} as Route.Params).slug;\n</script>\n\n<template><h1>{{ data.title }} {{ slug }}</h1></template>\n`,
+        `<script setup lang="ts">\nimport type { Route } from "./+types/[slug]";\n\nconst slug: ${slug} = ({} as Route.Params).slug;\n</script>\n\n<template><h1>{{ slug }}</h1></template>\n`,
     },
     svelte: {
       file: "app/pages/blog/[slug].svelte",
       source: (slug: string) =>
-        `<script lang="ts">\n  import { useData } from "@hamur/adapter-svelte";\n  import type { Route } from "./+types/[slug]";\n\n  const data = useData<Route.Name>();\n  const slug: ${slug} = ({} as Route.Params).slug;\n</script>\n\n<h1>{data.value.title} {slug}</h1>\n`,
+        `<script lang="ts">\n  import type { Route } from "./+types/[slug]";\n\n  const slug: ${slug} = ({} as Route.Params).slug;\n</script>\n\n<h1>{slug}</h1>\n`,
     },
   }
   const { file, source } = pages[library]
   app.add({
-    valid: { "app/pages/blog/[slug].load.ts": load, [file]: source("string") },
+    valid: { [file]: source("string") },
     wrong: { [file]: source("number") },
   })
   describe("a route types file imports in a component's script", () => {
-    test(`${library}: Route.Params and useData<Route.Name>() typecheck, a wrong param type fails`, async () => {
+    test(`${library}: Route.Params typechecks, a wrong param type fails`, async () => {
       await app.expectValid()
       expect(await app.wrongLines(file)).toMatch(/TS2322|not assignable/)
     }, 120_000)
@@ -362,7 +361,7 @@ function routeTypes(app: SharedStarter) {
   if (library !== "react" && library !== "preact") return
   const page = (lines: string[]) =>
     [
-      `import { useData, useRoute } from "@hamur/adapter-${library}";`,
+      `import { useRoute } from "@hamur/adapter-${library}";`,
       `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
       `const same = <_T extends true>() => {};`,
       `export function check() {`,
@@ -373,25 +372,21 @@ function routeTypes(app: SharedStarter) {
   app.add({
     valid: {
       "app/pages/blog/[slug].tsx": `export default function Post() {\n  return <h1>post</h1>;\n}\n`,
-      "app/pages/blog/[slug].load.ts": `import type { Load } from "hamur/app";\n\nexport const load = (({ params }) => ({ title: String(params.slug) })) satisfies Load;\n`,
       "app/route-types.ts": page([
-        `const title: string = useData<"blog-slug">().title;`,
-        `const free = useData<{ a: 1 }>();`,
-        `same<Equal<typeof free, { a: 1 }>>();`,
         `const route = useRoute();`,
         `same<Equal<string extends typeof route.name ? true : false, false>>();`,
         `const named: typeof route.name = "blog-slug";`,
         `if (route.name === "blog-slug") {`,
         `  const slug: string = route.params.slug;`,
-        `  return [title, free, slug, named];`,
+        `  return [slug, named];`,
         `}`,
-        `return [title, free, named];`,
+        `return [named];`,
       ]),
     },
-    wrong: { "app/route-types.ts": page([`const nope = useData<"nope">();`, `return nope;`]) },
+    wrong: { "app/route-types.ts": page([`return useRoute().name === "nope";`]) },
   })
-  describe("useData and useRoute follow the generated route types", () => {
-    test(`${library}: useData takes a route name, useRoute narrows params by name, a wrong name fails`, async () => {
+  describe("useRoute follows the generated route types", () => {
+    test(`${library}: useRoute narrows params by name, a wrong name fails`, async () => {
       await app.expectValid()
       expect(await app.wrongLines("app/route-types.ts")).toContain("route-types.ts(5,")
     }, 120_000)

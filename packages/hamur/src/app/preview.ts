@@ -40,7 +40,7 @@ export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boole
   return typeof stored === "object" && stored !== null && stored.enabled === true
 }
 
-/** True in the browser while the first payload said `draft`; `ctx.draft` of a `load` there. */
+/** True in the browser while the first payload said `draft`. */
 export function previewDraft(app: AppContext): boolean {
   return app.state?.get?.<StoredPreview>(PREVIEW_STATE)?.draft === true
 }
@@ -48,10 +48,10 @@ export function previewDraft(app: AppContext): boolean {
 /** The page of an app whose first page was a draft request, for a script that is not of the app's bundle. */
 export interface DraftPage {
   app: AppContext
-  /** The `load` data of the page on screen, without what `useAsyncData` read: `app.asyncData` has that. */
-  data(): Record<string, unknown>
-  /** Paints the page on screen again with `data` as its `load` data: no request for data, no history entry. Settles once it is painted. */
-  show(data: Record<string, unknown>): Promise<void>
+  /** The values of the reads of the page on screen, by route name, slot page or `layout:<name>`, then by read; a lazy read's is a promise. What `useAsyncData` read is in `app.asyncData`. */
+  data(): Record<string, Record<string, unknown>>
+  /** Paints the page on screen again with the values of `data` in place of its own: no request, no history entry, and no cached value changes. Settles once it is painted. */
+  show(data: Record<string, Record<string, unknown>>): Promise<void>
 }
 
 const DRAFT_PAGE = Symbol.for("hamur.draftPage")

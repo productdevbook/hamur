@@ -27,18 +27,19 @@ While `hamur dev` runs, `.hamur/dev.lock` names the URL of the dev MCP endpoint.
 
 `.hamur/` and `.output/` are generated. Never edit them. See [Directory structure](/directory-structure).
 
-## The loader rule
+## A page's data
 
-A page that needs data before it renders has a file beside it with the same name and a `.load.ts` ending: `app/pages/blog/[slug].load.ts` loads the data for `app/pages/blog/[slug].tsx`. A load file calls handlers and holds no server code. `app/` holds no server code at all; anything that reads a database, a secret or a file is a handler in `server/`.
+A page that needs data names it in `export const reads`, one `read(handler, input)` for each value, and shows it with `useData(reads)`. `param("slug")` and `searchParam("page")` stand for a param and a query key of the URL. A layout and a slot page take `reads` too. Data in a file of its own beside the page is an error ([HAMUR_E1507](/errors/HAMUR_E1507)). `app/` holds no server code at all; anything that reads a database, a secret or a file is a handler in `server/`.
 
-@include samples/loader.ts
+@include samples/page-reads.ts
 
 ## One form for each job
 
 | The job                       | Use                                                                  |
 | ----------------------------- | -------------------------------------------------------------------- |
 | Code that runs on the server  | `defineHandler` from `hamur/server`, exported from `server/index.ts` |
-| Data a page shows             | `useAsyncData(handler, input)`, or the page's `x.load.ts`            |
+| Data a page shows             | `export const reads` and `useData(reads)`                            |
+| Data only one component shows | `useAsyncData(handler, input)`                                       |
 | The answer of another service | `useFetch(url)`                                                      |
 | A form                        | `Form action={handler}`                                              |
 
@@ -95,7 +96,7 @@ There are no auto-imports. A file imports each name it uses, from `hamur/app`, `
 The adapter of the app's library (`@hamur/adapter-react`, `-preact`, `-vue`, `-solid`, `-svelte`, `-html` or `-angular`) exports the same names in every library, listed here and described on [`@hamur/adapter-<library>`](/api-reference/adapters).
 
 - Components: `Link`, `LinkProps`, `LinkSlot`, `MarkdownRenderer` and `MarkdownRendererProps` (from `@hamur/adapter-<library>/markdown`; it finds `app/components/content/<PascalName>.<ext>` by name, so pass no list), `Form`, `FormProps`, `Outlet`, `ClientOnly`, `ClientFallback`, `ClientFallbackProps`, `DevOnly`, `useHydrated`, `onPrehydrate`, `useId`, `defineLazyHydrationComponent`, `Island`, `IslandProps`, `defineIsland`, `island`, `HtmlIsland`, `IslandOptions`, `ServerIsland`, `ServerIslandProps`, `serverIsland`, `ServerIslandOptions`, `Await`, `AwaitProps`, `AwaitOptions`, `useDeferred`, `Deferred`, `Time`, `TimeProps`, `transitionName`, `LoadingIndicator`, `LoadingIndicatorProps`, `useLoadingIndicator`, `useAppUpdate`, `RouteAnnouncer`, `useRouteAnnouncer`, `Announcer`, `useAnnouncer`, `RouteAnnouncerProps`, `ErrorBoundary`, `ErrorBoundaryProps`, `DefaultErrorPage`, `rerunOnHydrate`, `HtmlProps`, `HtmlChildren`.
-- Route and navigation: `useRoute`, `useResolvedPath`, `useRouter`, `useNavigation`, `useLinkStatus`, `defineLink`, `useLink`, `LinkDefaults`, `UseLinkOptions`, `Navigate`, `NavigateProps`, `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onPageActivated`, `onPageDeactivated`, `disableScrollHandling`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `useBlocker`, `usePreventNavigate`, `Blocker`, `BlockerArgs`, `UseBlockerOptions`, `useSnapshot`, `SnapshotOptions`, `usePoll`, `useOnline`, `useSyncedState`, `useSearch`, `useOptimistic`, `useAction`, `UseActionResult`, `useFormStatus`, `useForm`, `useData`, `useRouteData`, `useMatches`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`, `useOutletContext`, `useLayoutSegment`, `useLayoutSegments`, `useLayout`, `setPageLayout`, `useMarkdownPage`, `addRouteMiddleware`.
+- Route and navigation: `useRoute`, `useResolvedPath`, `useRouter`, `useNavigation`, `useLinkStatus`, `defineLink`, `useLink`, `LinkDefaults`, `UseLinkOptions`, `Navigate`, `NavigateProps`, `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onPageActivated`, `onPageDeactivated`, `disableScrollHandling`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `useBlocker`, `usePreventNavigate`, `Blocker`, `BlockerArgs`, `UseBlockerOptions`, `useSnapshot`, `SnapshotOptions`, `usePoll`, `useOnline`, `useSyncedState`, `useSearch`, `useOptimistic`, `useAction`, `UseActionResult`, `useFormStatus`, `useForm`, `useData`, `useMatches`, `MatchedRoute`, `useOutletContext`, `useLayoutSegment`, `useLayoutSegments`, `useLayout`, `setPageLayout`, `useMarkdownPage`, `addRouteMiddleware`.
 - Errors: `useError`, `clearError`, `notFound`, `forbidden`, `unauthorized`, `permanentRedirect`, `showError`, `navigateTo`, `NavigateToOptions`.
 - App: `useApp`, `useRuntimeHook`, `useReportWebVitals`, `onAppReady`, `useRuntimeConfig`, `useSiteConfig`, `AngularSetup` (Angular's `app.adapter`).
 - Head: `useHead`, `useSeoMeta`, `useHeadSafe`, `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`, `useServerHead`, `useServerSeoMeta`.

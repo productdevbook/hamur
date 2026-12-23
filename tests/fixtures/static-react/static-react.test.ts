@@ -75,7 +75,6 @@ test("every page gets a payload file in the serializer's format, taken from its 
       reads: page.reads,
       state: page.state,
       buildId: page.buildId,
-      urlReads: page.urlReads,
     })
     expect(page.buildId, path).toMatch(/^[0-9a-f]{16}$/)
   }

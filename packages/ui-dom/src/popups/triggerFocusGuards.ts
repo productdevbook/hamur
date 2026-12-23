@@ -29,11 +29,13 @@ type GuardFocusEvent = SyntheticFocusEventLike & { currentTarget: EventTarget | 
  * tabbable element when the guards receive focus (i.e. when the user tabs out).
  *
  * @param flushSync Applies the close before the tab order is resolved.
+ * @param isEntered Whether tabbing forward from the trigger enters the popup; when not, it leaves it.
  */
 export function createTriggerFocusGuards(
   store: TriggerFocusGuardStore,
   getTriggerElement: () => HTMLElement | null,
   flushSync: (fn: () => void) => void,
+  isEntered: () => boolean = () => true,
 ) {
   function closeAndFocus(
     event: GuardFocusEvent,
@@ -64,7 +66,7 @@ export function createTriggerFocusGuards(
 
   function handleFocusTargetFocus(event: GuardFocusEvent) {
     const positionerElement = store.select('positionerElement')
-    if (positionerElement && isOutsideEvent(event as any, positionerElement)) {
+    if (positionerElement && isOutsideEvent(event as any, positionerElement) && isEntered()) {
       store.context.beforeContentFocusGuardRef.current?.focus()
     } else {
       closeAndFocus(event, 1, positionerElement)

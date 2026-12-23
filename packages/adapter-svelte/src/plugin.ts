@@ -2,7 +2,7 @@ import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
 import { basename, join, posix, relative, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
-import { createCompiler } from "hamur/adapter/internal"
+import { createCompiler, devServerComponents } from "hamur/adapter/internal"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
@@ -508,6 +508,7 @@ export function compileComponent(input: ComponentInput) {
 
 export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   const { target, dev, hmr, svelteAsync = false } = ctx
+  const cache = dev && target === "server" && !ctx.styleMarks ? devServerComponents(ctx) : undefined
   const isAwait = (path: string) => path === AWAIT || (svelteAsync && sameFile(path, AWAIT))
   const styles = new Map<string, string>()
   const appModule = hmr && target === "client" ? appModuleId(ctx.rootDir, ctx.buildDir) : () => undefined
@@ -519,6 +520,8 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
       build.onLoad({ filter: /\.svelte$/, namespace: "file" }, async ({ path }) => {
         const written = await Bun.file(isAwait(path) && svelteAsync ? AWAIT_ASYNC : path).text()
         const file = locatable(path)
+        const entry = cache?.lookup(path, written, JSON.stringify(["svelte", file, hmr, svelteAsync, ctx.rootDir]))
+        if (entry?.output) return entry.output
         const marked = dev
           ? file === undefined
             ? written
@@ -551,7 +554,9 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           throw error
         }
         if (compiled.css && !ctx.styleMarks) styles.set(`${path}.css`, compiled.css)
-        return { contents: compiled.contents, loader: "js" }
+        const output = { contents: compiled.contents, loader: "js" as const }
+        if (entry && !preprocessed && !/\bsrc\s*=/i.test(written)) entry.save(output)
+        return output
       })
 
       build.onLoad({ filter: /\.svelte\.(ts|js)$/, namespace: "file" }, async ({ path }) => ({

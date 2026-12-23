@@ -1,0 +1,162 @@
+/*
+ * TableOfContents: a frame or a box stands in for the page, so it scrolls by its own CSS, as a page
+ * would: `scroll-behavior` and `scroll-padding-top`. In the hero, Sticky writes the padding for its
+ * header and the list scrolls by itself once it is taller than the space left.
+ */
+.toc-frame,
+.toc-box {
+  overflow: auto;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.toc-frame {
+  width: 100%;
+  height: 320px;
+}
+.toc-box {
+  flex: 1;
+  min-width: 0;
+  height: 260px;
+  scroll-padding-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toc-frame,
+  .toc-box {
+    scroll-behavior: smooth;
+  }
+}
+.toc-frame:focus-visible,
+.toc-box:focus-visible,
+.toc-frame h3:focus-visible,
+.toc-frame h4:focus-visible,
+.toc-box h3:focus-visible,
+.toc-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+hamur-sticky.toc-bar,
+hamur-sticky.toc-side {
+  display: block;
+}
+.toc-bar {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+hamur-sticky.toc-bar > header {
+  display: contents;
+}
+.toc-columns {
+  display: flex;
+  align-items: flex-start;
+}
+.toc-side {
+  position: sticky;
+  top: var(--sticky-offset, 44px);
+  flex: 0 0 128px;
+}
+.toc {
+  display: block;
+  box-sizing: border-box;
+  padding: 8px;
+}
+.toc-side > .toc {
+  max-height: var(--sticky-available-height, 276px);
+  overflow-y: auto;
+}
+.toc-scrolling {
+  max-height: 180px;
+  overflow-y: auto;
+  scroll-padding-block: 8px;
+}
+.toc-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc-list .toc-list {
+  padding-inline-start: 12px;
+}
+.toc-item {
+  display: block;
+}
+.toc-link {
+  display: block;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--demo-border);
+  color: var(--demo-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+/* The current link is told by its bar and its weight, not by color alone. */
+.toc-link[data-active] {
+  border-inline-start-color: var(--demo-accent);
+  color: var(--demo-text);
+  font-weight: 600;
+}
+.toc-content {
+  flex: 1;
+  min-width: 0;
+}
+.toc-section {
+  padding: 8px 16px;
+}
+.toc-section h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.toc-section h4 {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.toc-text {
+  margin: 0 0 10px;
+  color: var(--demo-muted);
+  line-height: 1.5;
+}
+.toc-split {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+.toc-split > .toc {
+  flex: 0 0 128px;
+}
+.toc-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.toc-compact > .toc-box {
+  flex: none;
+}
+.toc-menu {
+  display: block;
+}
+.toc-trigger {
+  width: 100%;
+}
+.toc-panel {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height 0.2s;
+}
+.toc-panel[data-starting-style],
+.toc-panel[data-ending-style] {
+  height: 0;
+}

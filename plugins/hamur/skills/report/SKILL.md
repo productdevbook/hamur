@@ -39,7 +39,7 @@ In `report.md` next to `app`, with these headings:
 - `### hamur info`: in a `text` code block, what `bunx hamur info | grep -v ' [/~]'` prints **in the new app**, never in the project; the `grep` drops the paths
 - `### Reproduction`: the files you added or changed, the steps, what you expected with the docs page that says so, and what happened
 
-The title says what is wrong, such as "`useData()` is undefined after a redirect".
+The title says what is wrong, such as "`useData(reads)` is undefined after a redirect".
 
 Make the reproduction a link that opens it running. Check the files against step 4, then call `create_reproduction` of the MCP server `hamur-docs` with `framework` (the library), `files` (each file you added or changed, by its path in `app`, with its whole text; `null` for one you deleted) and `preview` (the path that shows the bug). Put the `url` first under the Reproduction heading and keep the files in the text: the link runs on the playground's Hamur release, and nobody can read it before opening it.
 

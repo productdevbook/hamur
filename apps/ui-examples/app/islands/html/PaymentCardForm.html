@@ -1,0 +1,93 @@
+<hamur-form id="checkout">
+  <form class="stack">
+    <p class="muted">
+      Naming the fields sends the card details to your server. Try 4111 1111 1111 1111.
+    </p>
+    <fieldset class="payment-card-group">
+      <legend>Payment card</legend>
+      <hamur-payment-card class="payment-card">
+        <hamur-field name="card-number" class="field" validation-mode="onBlur">
+          <hamur-field-label><label for="card-number">Card number</label></hamur-field-label>
+          <hamur-payment-card-number required>
+            <input id="card-number" class="input" />
+          </hamur-payment-card-number>
+          <hamur-field-description class="muted"
+            >Visa, Mastercard or American Express.</hamur-field-description
+          >
+          <hamur-field-error class="error" match="valueMissing"
+            >Enter the card number.</hamur-field-error
+          >
+          <hamur-field-error class="error" match="patternMismatch"
+            >Enter the whole card number.</hamur-field-error
+          >
+          <hamur-field-error class="error" match="customError"></hamur-field-error>
+        </hamur-field>
+        <div class="payment-card-row">
+          <hamur-field name="card-expiry" class="field" validation-mode="onBlur">
+            <hamur-field-label
+              ><label for="card-expiry">Expiry date (MM/YY)</label></hamur-field-label
+            >
+            <hamur-payment-card-expiry required>
+              <input id="card-expiry" class="input" />
+            </hamur-payment-card-expiry>
+            <hamur-field-description class="muted">As printed on the card.</hamur-field-description>
+            <hamur-field-error class="error" match="valueMissing"
+              >Enter the expiry date.</hamur-field-error
+            >
+            <hamur-field-error class="error" match="patternMismatch"
+              >Enter the month and the year.</hamur-field-error
+            >
+            <hamur-field-error class="error" match="customError"></hamur-field-error>
+          </hamur-field>
+          <hamur-field name="card-cvc" class="field" validation-mode="onBlur">
+            <hamur-field-label><label for="card-cvc">Security code</label></hamur-field-label>
+            <hamur-payment-card-cvc required>
+              <input id="card-cvc" class="input" />
+            </hamur-payment-card-cvc>
+            <hamur-field-description class="muted">3 or 4 digits.</hamur-field-description>
+            <hamur-field-error class="error" match="valueMissing"
+              >Enter the security code.</hamur-field-error
+            >
+            <hamur-field-error class="error" match="patternMismatch"
+              >Enter the whole code.</hamur-field-error
+            >
+            <hamur-field-error class="error" match="customError"></hamur-field-error>
+          </hamur-field>
+        </div>
+        <hamur-field name="card-name" class="field">
+          <hamur-field-label><label for="card-name">Name on card</label></hamur-field-label>
+          <hamur-input><input id="card-name" class="input" autocomplete="cc-name" /></hamur-input>
+        </hamur-field>
+      </hamur-payment-card>
+    </fieldset>
+    <div class="row">
+      <button class="button" type="submit">Pay</button>
+      <button class="button" type="reset">Reset</button>
+    </div>
+    <p class="output" id="result" hidden></p>
+  </form>
+</hamur-form>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/input'
+  import '@hamur/ui-web/payment-card'
+
+  // A list and a callback are not attributes, so they are properties.
+  document.querySelector('hamur-payment-card').acceptedBrands = [
+    'visa',
+    'mastercard',
+    'american-express',
+  ]
+  const result = document.querySelector('#result')
+  document.querySelector('#checkout').onFormSubmit = (_values, details) => {
+    const number = String(new FormData(details.event.target).get('card-number'))
+    result.textContent = `Card ending in ${number.slice(-4)} submitted.`
+    result.hidden = false
+  }
+  document.querySelector('#checkout form').addEventListener('reset', () => {
+    result.hidden = true
+    result.textContent = ''
+  })
+</script>

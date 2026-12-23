@@ -5,6 +5,6 @@ export function useSocial(title: string | undefined, description: string | undef
   useSeoMeta({
     ...(title === undefined ? {} : { ogTitle: title }),
     ...(description === undefined ? {} : { ogDescription: description }),
-    twitterCard: "summary",
+    twitterCard: "summary_large_image",
   })
 }

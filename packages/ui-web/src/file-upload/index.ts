@@ -24,6 +24,8 @@ import { attach, defineParts } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
 import { fallbackText } from '../internals/text'
 
+export type { FileUploadActions } from '@hamur/ui-dom/file-upload'
+
 type Props = Record<string, any>
 
 const ROOT = `${ELEMENT_PREFIX}-file-upload`

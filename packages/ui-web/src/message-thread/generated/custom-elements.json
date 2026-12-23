@@ -1,0 +1,413 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/message-thread/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-message-thread",
+          "attributes": [
+            {
+              "name": "following",
+              "fieldName": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `following`."
+            },
+            {
+              "name": "end-threshold",
+              "fieldName": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px."
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new messages: their author and `text`, only their `count`, or nothing\n(`off`)."
+            },
+            {
+              "name": "announce-delay",
+              "fieldName": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new messages are collected before they are announced together, and how long a message\nis `pending` before its wait is announced, in milliseconds."
+            },
+            {
+              "name": "announce-limit",
+              "fieldName": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most messages announced by their text at once; above it their number is announced."
+            },
+            {
+              "name": "initial-position",
+              "fieldName": "initialPosition",
+              "type": {
+                "text": "\"unread\" | \"end\""
+              },
+              "default": "\"unread\"",
+              "description": "Where the thread opens: at its UnreadMarker (`unread`), with the end released, or at its `end`.\nWithout an UnreadMarker, or with all that follows it in view, it opens at the end."
+            },
+            {
+              "name": "follow-own",
+              "fieldName": "followOwn",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a new message of the reader's own brings the view back to the end."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The locale of the dates and times, the runtime's by default. Pass it with server rendering."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of the dates and times, the runtime's by default. Pass it with server rendering."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "following",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `followingchange` event. Whether the thread stays at its end as messages are added. Scrolling away from the end releases\nit; returning to the end follows again."
+            },
+            {
+              "kind": "field",
+              "name": "endThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "16",
+              "description": "How close to the end counts as at the end, in px.",
+              "attribute": "end-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "\"text\" | \"count\" | \"off\""
+              },
+              "default": "\"text\"",
+              "description": "What screen readers hear of new messages: their author and `text`, only their `count`, or nothing\n(`off`).",
+              "attribute": "announce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "How long new messages are collected before they are announced together, and how long a message\nis `pending` before its wait is announced, in milliseconds.",
+              "attribute": "announce-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announceLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The most messages announced by their text at once; above it their number is announced.",
+              "attribute": "announce-limit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialPosition",
+              "type": {
+                "text": "\"unread\" | \"end\""
+              },
+              "default": "\"unread\"",
+              "description": "Where the thread opens: at its UnreadMarker (`unread`), with the end released, or at its `end`.\nWithout an UnreadMarker, or with all that follows it in view, it opens at the end.",
+              "attribute": "initial-position",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "followOwn",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a new message of the reader's own brings the view back to the end.",
+              "attribute": "follow-own",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The locale of the dates and times, the runtime's by default. Pass it with server rendering.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of the dates and times, the runtime's by default. Pass it with server rendering.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. JumpToEnd's: `jumpToEnd`, and `unread` with new messages. The\nannouncements: `message`, `added` for several, `replying`, and `branch`; an empty one is not\nannounced. The parts': `unreadMarker`, `branches`, `previousBranch`, `nextBranch`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `scrollToEnd()`, `scrollToMessage(id, { focus })` and\n`scrollToUnread()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "followingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `following` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-message-thread-viewport",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to where the thread opens before React\nhydrates, so server-rendered HTML shows the right messages at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to where the thread opens before React\nhydrates, so server-rendered HTML shows the right messages at once.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-message-thread-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DateSeparator",
+          "tagName": "hamur-message-thread-date-separator",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A moment of the day the messages below it were written on."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "How the date is written. With it \"Today\" and \"Yesterday\" are not used."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "UnreadMarker",
+          "tagName": "hamur-message-thread-unread-marker",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "JumpToEnd",
+          "tagName": "hamur-message-thread-jump-to-end",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the button in the DOM, `inert`, while the log follows its end.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-message-thread-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread",
+          "declaration": {
+            "name": "Root",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-date-separator",
+          "declaration": {
+            "name": "DateSeparator",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-unread-marker",
+          "declaration": {
+            "name": "UnreadMarker",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-jump-to-end",
+          "declaration": {
+            "name": "JumpToEnd",
+            "module": "src/message-thread/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-message-thread-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/message-thread/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

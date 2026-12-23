@@ -15,8 +15,8 @@ export interface ServerBranch {
   entry: string
   /** Each module of the branch's pages, by the name its entry exports the namespace under. */
   exports: Map<string, string>
-  /** The modules the entry exports as `() => import(<file>)`: all but the load files where a page of the branch has a shell, which runs no other module. */
-  lazy: Set<string>
+  /** The entry exports each module as `() => import(<file>)`: a page of the branch has a shell, which runs none of them. */
+  lazy: boolean
 }
 
 export interface ServerBundles {
@@ -43,7 +43,6 @@ function moduleFiles(hamur: HamurContext, route: RouteRecord): string[] {
   const fileOnly = isFileOnly(hamur, route)
   const files = [
     fileOnly ? undefined : pageComponentFile(hamur, route, "server"),
-    fileOnly ? undefined : route.loader,
     route.error,
     route.template,
     ...(route.folderConfig ?? []),
@@ -74,7 +73,7 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
   }))
   const dir = join(hamur.options.buildDir, "server-bundles")
   const branches = new Map<string, ServerBranch>(
-    ids.map((id) => [id, { entry: join(dir, id, "index.ts"), exports: new Map(), lazy: new Set() }]),
+    ids.map((id) => [id, { entry: join(dir, id, "index.ts"), exports: new Map(), lazy: false }]),
   )
   const branchOf = new Map<RouteRecord, string>()
   const table: Record<string, string> = {}
@@ -91,11 +90,7 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
     for (const file of moduleFiles(hamur, route)) if (!exports.has(file)) exports.set(file, `m${exports.size}`)
   }
   if (problems.size) throw new Error([...problems].join("\n"))
-  const loaders = new Set([...branchOf.keys()].map((route) => route.loader))
-  for (const id of new Set([...branchOf].flatMap(([route, id]) => (shellMetaOf(hamur, route) ? [id] : [])))) {
-    const { exports, lazy } = branches.get(id)!
-    for (const file of exports.keys()) if (!loaders.has(file)) lazy.add(file)
-  }
+  for (const [route, id] of branchOf) if (shellMetaOf(hamur, route)) branches.get(id)!.lazy = true
   const warnings: string[] = []
   for (const id of ids) {
     if (branches.get(id)!.exports.size) continue
@@ -123,9 +118,7 @@ export async function writeServerBundleEntries(bundles: ServerBundles): Promise<
       [...branch.exports]
         .map(([file, name]) => {
           const path = JSON.stringify(importPath(branch.entry, file))
-          return branch.lazy.has(file)
-            ? `export const ${name} = () => import(${path});\n`
-            : `export * as ${name} from ${path};\n`
+          return branch.lazy ? `export const ${name} = () => import(${path});\n` : `export * as ${name} from ${path};\n`
         })
         .join(""),
     )

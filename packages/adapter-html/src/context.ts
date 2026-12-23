@@ -61,7 +61,6 @@ export interface HeadPending {
 
 interface Current {
   route: RouteValue
-  data: Record<string, unknown>
   reads?: Record<string, unknown>
   handlerState?: unknown
   tree: RenderTree
@@ -226,7 +225,6 @@ export function routerOf(
 function currentOf(ctx: TreeContext): Current {
   return {
     route: routeValue(ctx),
-    data: (ctx.payload as { data?: Record<string, unknown> } | undefined)?.data ?? {},
     reads: (ctx.payload as { reads?: Record<string, unknown> } | undefined)?.reads,
     handlerState: (ctx.payload as { handlerState?: unknown } | undefined)?.handlerState,
     tree: ctx.tree,

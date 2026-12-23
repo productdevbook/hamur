@@ -11,6 +11,7 @@ import { CurrencyInput } from '../src/currency-input'
 import { MaskedInput } from '../src/masked-input'
 import { OTPField } from '../src/otp-field'
 import { ReasoningDisclosure } from '../src/reasoning-disclosure'
+import { PaymentCard } from '../src/payment-card'
 import { Select } from '../src/select'
 import { PRESENCE, compositions } from './ssr/compositions'
 import {
@@ -247,6 +248,35 @@ describe('server rendering and hydration', () => {
     }
   })
 
+  // Payment Card's `takes text put in the number before hydration`, for the same reason.
+  it('takes a card number filled in before hydration and reports it once with input-change', async () => {
+    @Component({
+      selector: 'app-root',
+      imports: [PaymentCard],
+      template: `
+        <div hamurPaymentCardRoot>
+          <input hamurPaymentCardNumber data-testid="card" (valueChange)="changes.push($event)" />
+        </div>
+      `,
+    })
+    class Root {
+      changes: { value: string; details: { reason: string } }[] = []
+    }
+    const { html } = await serverRender(Root)
+    const input = () => document.querySelector('[data-testid="card"]') as HTMLInputElement
+    const hydrated = await hydrate(Root, html, () => {
+      input().value = '4111-1111-1111-1111'
+    })
+    try {
+      const { changes } = hydrated.app.components[0].instance as Root
+      expect(changes.map((change) => change.value)).toEqual(['4111111111111111'])
+      expect(changes.map((change) => change.details.reason)).toEqual(['input-change'])
+      expect(input().value).toBe('4111 1111 1111 1111')
+    } finally {
+      hydrated.destroy()
+    }
+  })
+
   // Upstream's Currency Input `reads a text typed into the server-rendered Input before
   // hydration`, on the Input Angular hydrates (the neutral layer renders a new Input when hydrating).
   it('reads a Currency Input text typed before hydration and reports it once with input-change', async () => {
@@ -324,6 +354,45 @@ describe('server rendering and hydration', () => {
     } finally {
       untouched.destroy()
       for (const height of heights) height.mockRestore()
+    }
+  })
+
+  it.each([
+    { name: 'section-nav', part: 'section-nav-indicator', width: '--active-link-width' },
+    {
+      name: 'tabs (before hydration)',
+      part: 'tabs-indicator',
+      width: '--active-tab-width',
+      next: '[role="tab"]:not([data-active])',
+    },
+    {
+      name: 'segment-group (before hydration)',
+      part: 'segment-group-indicator',
+      width: '--active-segment-width',
+      next: '[role="radio"]:not([data-checked])',
+    },
+  ])('moves the Indicator of $name off the place its script gave it', async (row) => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    const root = compositions[row.name]
+    const { html } = await serverRender(root)
+    const find = () => document.querySelector<HTMLElement>(`[data-slot="${row.part}"]`)!
+    const hydrated = await hydrate(root, html, () => {
+      find().style.setProperty(row.width, '54px')
+      find().removeAttribute('hidden')
+    })
+    try {
+      await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('80px'))
+      expect(find().hidden).toBe(false)
+      if (row.next) {
+        width.mockReturnValue(120)
+        document.querySelector<HTMLElement>(row.next)!.click()
+        await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('120px'))
+      }
+    } finally {
+      hydrated.destroy()
+      width.mockRestore()
+      height.mockRestore()
     }
   })
 

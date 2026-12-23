@@ -1,6 +1,6 @@
 # @hamur/adapter-html
 
-The plain HTML adapter for [Hamur](https://github.com/productdevbook/hamur), a full-stack web framework for Bun. A page is a function that returns a string; there is no client library. It gives you `useData`, `useHead`, `useState` and the other hooks. Routing, loaders, head, state and the server come from `hamur`.
+The plain HTML adapter for [Hamur](https://github.com/productdevbook/hamur), a full-stack web framework for Bun. A page is a function that returns a string; there is no client library. It gives you `useData`, `useHead`, `useState` and the other hooks. Routing, page data, head, state and the server come from `hamur`.
 
 One app uses one library. Set `framework: "html"` in `hamur.config.ts`, or install only this adapter and Hamur detects it.
 

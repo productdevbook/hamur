@@ -45,8 +45,13 @@ export function renderAttributes<P extends Primitive, K extends SlotName<P>>(
  * one, are the browser's to write.
  */
 export {
+  getAnnouncementBannerPrehydrationScript,
   getColorModePrehydrationScript,
   getSidebarPrehydrationScript,
   renderFragment,
 } from '@hamur/ui-dom/server-dom'
-export { getColorModeRootAttributes, readColorModeCookie } from '@hamur/ui-core'
+export {
+  getColorModeRootAttributes,
+  readAnnouncementBannerStorage,
+  readColorModeCookie,
+} from '@hamur/ui-core'

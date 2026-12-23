@@ -71,3 +71,4 @@ export const todayPress = 'today-press' as const
 export const storage = 'storage' as const
 export const runStart = 'run-start' as const
 export const runEnd = 'run-end' as const
+export const hashChange = 'hash-change' as const

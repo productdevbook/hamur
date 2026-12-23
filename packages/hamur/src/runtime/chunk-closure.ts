@@ -20,7 +20,9 @@ export function chunkClosure(manifest: Pick<Manifest, "entry" | "chunks">, urls:
   const index = chunks ? positionsOf(chunks) : undefined
   const out: string[] = []
   const kept = new Set<string>()
-  const seen = new Set<number>()
+  const seen = new Uint8Array(chunks?.urls.length ?? 0)
+  // Each pair holds a chunk index and its next edge. Reuse the stack across roots.
+  const stack: number[] = []
   for (const url of urls) {
     if (url === manifest.entry) continue
     const root = index?.get(url)
@@ -29,20 +31,22 @@ export function chunkClosure(manifest: Pick<Manifest, "entry" | "chunks">, urls:
       kept.add(url)
       continue
     }
-    if (seen.has(root)) continue
-    seen.add(root)
-    const stack: Array<[number, number]> = [[root, 0]]
+    if (seen[root]) continue
+    seen[root] = 1
+    stack.push(root, 0)
     while (stack.length) {
-      const top = stack[stack.length - 1]!
-      const [at, next] = top
-      const edges = chunks!.imports[at] ?? []
-      if (next < edges.length) {
-        top[1]++
+      const top = stack.length - 2
+      const at = stack[top]!
+      const next = stack[top + 1]!
+      const edges = chunks!.imports[at]
+      if (edges && next < edges.length) {
+        stack[top + 1] = next + 1
         const to = edges[next]!
-        if (seen.has(to)) continue
-        seen.add(to)
-        stack.push([to, 0])
+        if (seen[to]) continue
+        seen[to] = 1
+        stack.push(to, 0)
       } else {
+        stack.pop()
         stack.pop()
         out.push(chunks!.urls[at]!)
       }

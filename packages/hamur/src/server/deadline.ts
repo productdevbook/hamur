@@ -1,7 +1,8 @@
+import type { RequestInput } from "../shared/request-input.ts"
 import { createError, type HamurError } from "../app/error.ts"
 import type { MaybePromise } from "../shared/ready.ts"
 import { ask } from "./answer-mask.ts"
-import { eventInternals, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 
 /** The request's `timeout`, armed by a route rule and re-armed by the handler's own value. */
 export class Deadline {
@@ -10,12 +11,12 @@ export class Deadline {
   readonly expired: Promise<never>
   passed = false
   timer: ReturnType<typeof setTimeout> | undefined = undefined
-  readonly #request: Request
+  readonly #request: RequestInput
   readonly #expire: (error: HamurError) => void
   #controller: AbortController | undefined = undefined
   #signal: AbortSignal | undefined = undefined
 
-  constructor(request: Request) {
+  constructor(request: RequestInput) {
     const { promise, reject } = Promise.withResolvers<never>()
     promise.catch(() => {})
     this.#request = request
@@ -50,7 +51,7 @@ export class Deadline {
 export function armDeadline(event: HamurEvent, seconds: number): void {
   const state = eventInternals(event)
   if (!state.deadline) {
-    state.deadline = new Deadline(event.request)
+    state.deadline = new Deadline(inputOf(event))
     ask(event, "deadline body")
   }
   state.deadline.arm(seconds)
@@ -64,7 +65,7 @@ export function clearDeadline(event: HamurEvent): void {
 /** What has `ctx.signal`, not read yet: the request, or its deadline when one is armed; on a JSON-RPC socket the peer's lifetime, since a deadline of the upgrade ended with its answer. */
 export function signalOwner(event: HamurEvent): { readonly signal: AbortSignal } {
   const { socketSignal, deadline } = eventInternals(event)
-  return socketSignal ? { signal: socketSignal } : (deadline ?? event.request)
+  return socketSignal ? { signal: socketSignal } : (deadline ?? inputOf(event))
 }
 
 /** `work`, or the 504 when the deadline passes first, which cancels the body of a `Response` that comes later; `work` as it is when no deadline is armed. */

@@ -1,8 +1,10 @@
-import { Form, useAction, useData, useForm } from "@hamur/adapter-react"
-import { addTodo, removeTodo } from "#server"
+import { Form, read, useAction, useData, useForm } from "@hamur/adapter-react"
+import { addTodo, listTodos, removeTodo } from "#server"
+
+export const reads = { todos: read(listTodos) }
 
 export default function Todos() {
-  const { todos } = useData<{ todos: Array<{ id: number; title: string }> }>()
+  const { todos } = useData(reads)
   const form = useForm(addTodo)
   const removal = useAction(removeTodo)
   return (

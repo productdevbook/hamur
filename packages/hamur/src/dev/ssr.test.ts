@@ -121,21 +121,23 @@ test("the dev entry registers the route paths that matchRoute and resolveRoute r
 test("the dev entry gets the pages with entries once one has dynamicParams = false, and the browser's record is marked", async () => {
   const app = await createApp({
     "app/pages/index.ts": `export default () => "home";`,
-    "app/pages/[shop].ts": `export default () => "shop";`,
-    "app/pages/[shop].load.ts": `export const entries = () => [{ shop: "x" }];`,
-    "app/pages/[shop]/[item].ts": `export default () => "item";`,
-    "app/pages/[shop]/[item].load.ts": `export const entries = () => [{ item: "1" }];\nexport const dynamicParams = false;`,
+    "app/pages/[shop].ts": `import { listShops } from "#server";\nexport const entries = listShops;\nexport default () => "shop";`,
+    "app/pages/[shop]/[item].ts": `export const entries = [{ item: "1" }];\nexport const meta = { dynamicParams: false };\nexport default () => "item";`,
+    "server/shops.ts": `import { defineHandler } from "hamur/server";\nexport const listShops = defineHandler({ method: "GET", handler: () => [{ shop: "x" }] });`,
+    "server/index.ts": `export { listShops } from "./shops.ts";\n`,
   })
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root, dev: true })
   createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
   const source = await hamur.vfs.source("#hamur/dev-server-entry", "server")
   expect(JSON.parse(/fixedRoutes: (\[.*\]),?$/m.exec(source)![1]!)).toEqual([
-    { name: "shop", path: "/:shop", file: "app/pages/[shop].load.ts" },
+    { name: "shop", path: "/:shop", file: "app/pages/[shop].ts", readNames: [] },
     {
       name: "shop-item",
       path: "/:shop/:item",
-      file: "app/pages/[shop]/[item].load.ts",
+      file: "app/pages/[shop]/[item].ts",
+      readNames: [],
+      list: [{ item: "1" }],
       fixed: true,
       above: "shop",
     },

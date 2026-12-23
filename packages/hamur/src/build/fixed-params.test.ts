@@ -19,15 +19,20 @@ const count = (key: string) =>
 
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-  "app/pages/blog/[slug].ts": `import spy from "../../middleware/spy.ts";\nexport const meta = { middleware: [spy] };\nexport default (params) => "<h1>post " + params.slug + "</h1>";`,
+  "app/pages/blog/[slug].ts": `import { read } from "hamur/app";
+import spy from "../../middleware/spy.ts";
+const loadPost = () => { ${count("read")} return {}; };
+export const entries = [{ slug: "a" }, { slug: "b" }];
+export const meta = { middleware: [spy], dynamicParams: false };
+export const reads = { post: read(loadPost) };
+export default (params) => "<h1>post " + params.slug + "</h1>";`,
   "app/middleware/spy.ts": `export default () => { ${count("middleware")} };`,
-  "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "a" }, { slug: "b" }];\nexport const dynamicParams = false;\nexport const load = () => { ${count("load")} return {}; };`,
   "/spy": `export default () => JSON.stringify(globalThis.__spy ?? {});`,
 }
 
 for (const runtime of ["bun", "node"] as const) {
   test(
-    `on ${runtime} an unlisted value answers 404 without route middleware or load, and a listed one renders`,
+    `on ${runtime} an unlisted value answers 404 without route middleware or read, and a listed one renders`,
     async () => {
       const app = await createApp(
         files,
@@ -51,7 +56,7 @@ for (const runtime of ["bun", "node"] as const) {
         expect(found.status).toBe(200)
         expect(await found.text()).toContain(`post ${slug}`)
       }
-      expect(await spy()).toEqual({ middleware: 1, load: 1 })
+      expect(await spy()).toEqual({ middleware: 1, read: 1 })
     },
     LOAD_TIMEOUT,
   )

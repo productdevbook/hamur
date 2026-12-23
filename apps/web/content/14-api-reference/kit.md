@@ -298,7 +298,7 @@ interface WriteAppKeyResult {
 
 ### `addPage`, `extendPages`, `PageInput`
 
-`addPage` adds a route. `PageInput` is a route record: `name`, `path`, `file`, optional `loader` and optional `children` of the same shape. `extendPages` receives the scanned route list and may change it, once the pages directory was scanned.
+`addPage` adds a route. `PageInput` is a route record: `name`, `path`, `file`, optional `children` of the same shape. `extendPages` receives the scanned route list and may change it, once the pages directory was scanned.
 
 ```ts
 function addPage(page: PageInput): void
@@ -331,7 +331,7 @@ export default (scanned: RouteRecord[]): RouteRecord[] => [
 ]
 ```
 
-- A file is relative to the `app/` folder (`srcDir`) or absolute; a `<name>.load.ts` beside it is its `load`, as beside a page.
+- A file is relative to the `app/` folder (`srcDir`) or absolute.
 - A path without a leading `/` is below the parent route's path, or below `/` at the top. `index(file)` is the route at its parent's path. `prefix(path, children)` puts `path` before every path of `children`, those with a leading `/` too, and returns copies, so `[...scanned, ...prefix("/en", scanned)]` serves both.
 - Names follow the path as a page file's do: `route("/blog/:slug", …)` is `blog-slug`, an `index` below `users` is `users-index`, and `prefix("/en", …)` names `blog` as `en-blog`.
 - `group(file, children)` is a pathless layout, like a `(group).tsx` beside a `(group)/` folder: it renders `Outlet`, adds nothing to the paths of its routes, is named `(<file name>)` (`admin-(shell)` below `/admin`), and adds the file name to their `groups`.
@@ -874,7 +874,7 @@ interface SourceMapV3 {
 
 The map of build hook names to their functions, the type behind `hamur.hooks` and behind `hooks` in the config, `TsConfigFile`, what `prepare:types` gets for each context, and `Manifest`, the client manifest (`entry`, `css`, `routes` and the other asset tables) that `build:manifest` gets to change before the server build reads it. `hamur` exports the first two; the [`hamur`](/api-reference/hamur#hamurhooks-tsconfigfile) page lists the hooks.
 
-Each asset record of `Manifest` (`app`, `plugins`, `root`, a route, layout, loader, boundary, template, not-found, pending or folder config, and an island chunk) is `{ js, css }`, where `js` lists the URLs of the record's own client JS files, not the files they import. `chunks` holds the imports once for the whole build: `urls`, every client JS file a record names and every file those import statically, in the order of their chunk specifiers, so a file renamed by an edit keeps its position, and `imports`, by position in `urls`, the positions of the files each one imports statically, direct imports only. The client entry is in neither. `entry` is `""` when no document loads it: with `app.scripts: false`, and in an app whose pages are all [island pages](/islands-and-streaming#islands), where `unshipped` holds a hash of the scripts the build left out, which keeps them part of the build id, and the ids of the `#server` handlers they name. A document preloads a record's files with their static imports, walked from `chunks`, dependencies first and each once. A URL that a `build:manifest` hook adds to a record's `js` is preloaded as it is, with no imports.
+Each asset record of `Manifest` (`app`, `plugins`, `root`, a route, layout, boundary, template, not-found, pending or folder config, and an island chunk) is `{ js, css }`, where `js` lists the URLs of the record's own client JS files, not the files they import. `chunks` holds the imports once for the whole build: `urls`, every client JS file a record names and every file those import statically, in the order of their chunk specifiers, so a file renamed by an edit keeps its position, and `imports`, by position in `urls`, the positions of the files each one imports statically, direct imports only. The client entry is in neither. `entry` is `""` when no document loads it: with `app.scripts: false`, and in an app whose pages are all [island pages](/islands-and-streaming#islands), where `unshipped` holds a hash of the scripts the build left out, which keeps them part of the build id, and the ids of the `#server` handlers they name. A document preloads a record's files with their static imports, walked from `chunks`, dependencies first and each once. A URL that a `build:manifest` hook adds to a record's `js` is preloaded as it is, with no imports.
 
 ### `DevChange`
 
@@ -915,7 +915,7 @@ interface PrerenderRun {
 
 ### `RouteRecord`
 
-One scanned route: `name`, `path`, `file`, an optional `loader`, `groups` (the group folders of the page file without parentheses, outermost first, set only when it is in one), `matchers` (param name to matcher name, set when the file name has `[id=integer]`), `readParams` (values `param("name")` takes in the [reads](/api-reference/app#reads) of the page, its `children`, its slot pages and its layout, set by a module on the records it copies or adds; a param of the path with the same name wins, and `useRoute().params`, a load file and a link never see them), `pathless: true` on the record of a `(group).<ext>` file, which renders `Outlet` for the routes of its folder and is matched only through them, `slots` on a page with `@<slot>/` folders beside its folder (each `{ routes, default?, intercepts }`: the slot's records with their full paths, its `default.<ext>`, and its intercepting routes), `title` (the page's `meta.title`, read at build and set only when it is a string literal, so a module gets a page's title without loading its module), `hydrate` (the page's literal `meta.hydrate`), `islands: true` on an island page, set by the build after `pages:extend` and `app/routes.ts` from the nearest `hydrate` of the chain and `app.hydrate`, `reads`, `waits` and `known` (what the build read of the page's [reads](/api-reference/app#reads), set after `pages:extend` and `app/routes.ts`), and `children` of the same shape. It is the item type of the list that `extendPages` and the `pages:extend` hook receive.
+One scanned route: `name`, `path`, `file`, `groups` (the group folders of the page file without parentheses, outermost first, set only when it is in one), `matchers` (param name to matcher name, set when the file name has `[id=integer]`), `readParams` (values `param("name")` takes in the [reads](/api-reference/app#reads) of the page, its `children`, its slot pages and its layout, set by a module on the records it copies or adds; a param of the path with the same name wins, and `useRoute().params` and a link never see them), `pathless: true` on the record of a `(group).<ext>` file, which renders `Outlet` for the routes of its folder and is matched only through them, `slots` on a page with `@<slot>/` folders beside its folder (each `{ routes, default?, intercepts }`: the slot's records with their full paths, its `default.<ext>`, and its intercepting routes), `title` (the page's `meta.title`, read at build and set only when it is a string literal, so a module gets a page's title without loading its module), `hydrate` (the page's literal `meta.hydrate`), `islands: true` on an island page, set by the build after `pages:extend` and `app/routes.ts` from the nearest `hydrate` of the chain and `app.hydrate`, `reads`, `waits` and `known` (what the build read of the page's [reads](/api-reference/app#reads), set after `pages:extend` and `app/routes.ts`), and `children` of the same shape. It is the item type of the list that `extendPages` and the `pages:extend` hook receive.
 
 ### `Hooks`
 
@@ -1206,7 +1206,7 @@ function useDevHooks(): Promise<DevHook[]>
 
 ### `useDevSpans`, `DevSpan`
 
-The server spans of one trace among the newest 1000 that the SSR processes of `hamur dev` recorded, oldest start first. While `devServer.timing` is on and `server.tracing` is not set to `false`, the dev server traces every request with no exporter and no outgoing `traceparent`; a request that arrives with a `traceparent` keeps its trace id, which is how the Timeline finds a loader's request. It returns `[]` in a build and for an unknown trace. It needs an active context. `DevSpan` is the `ReadonlySpan` of `hamur/server`.
+The server spans of one trace among the newest 1000 that the SSR processes of `hamur dev` recorded, oldest start first. While `devServer.timing` is on and `server.tracing` is not set to `false`, the dev server traces every request with no exporter and no outgoing `traceparent`; a request that arrives with a `traceparent` keeps its trace id, which is how the Timeline finds a read's request. It returns `[]` in a build and for an unknown trace. It needs an active context. `DevSpan` is the `ReadonlySpan` of `hamur/server`.
 
 ```ts
 type DevSpan = ReadonlySpan

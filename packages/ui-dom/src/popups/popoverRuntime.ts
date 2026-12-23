@@ -37,8 +37,10 @@ import { createPopupPositioner } from './popupPositioner'
 import { createPositionerViewport } from './popupPositionerViewport'
 import { safePolygon } from './safePolygon'
 import { SCROLL_LOCKER } from './scrollLock'
+import { tabbable } from './tabbable'
 import { Frame, Timeout } from './timeout'
 import { createTriggerFocusGuards } from './triggerFocusGuards'
+import { createTriggerNotes, keepBeside, warnModalNote } from './triggerNote'
 import { TriggerSwitchTransition } from './triggerSwitchTransition'
 
 type State = PopoverState<unknown>
@@ -50,6 +52,15 @@ export type PopoverRenderer = PopupRenderer
 export type PopoverPart = PopupPart
 /** The kernel side the runtime writes: its state keys and options. */
 export type PopoverKernel = PopupKernel
+
+/** What a primitive on Popover's runtime changes in it. */
+export interface PopoverRuntimeConfig {
+  /**
+   * Whether the popup is a note: focus stays on the trigger, and a press speaks the popup's text in
+   * a status region beside it. Never by default.
+   */
+  announce?: ((options: Props) => boolean) | undefined
+}
 
 const COMPOSITE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
 
@@ -77,7 +88,7 @@ export class PopoverStore extends RuntimeStore<State> {
  * `AnchoredPosition`) wired to the parts' elements as they bind. The kernel state mirrors what
  * the parts render.
  */
-export function createPopoverRuntime(kernel: PopoverKernel) {
+export function createPopoverRuntime(kernel: PopoverKernel, config: PopoverRuntimeConfig = {}) {
   const options = () => kernel.options
   const renderer = () => (options().renderer as PopoverRenderer | undefined) ?? NOOP_FLUSH
   const flushSync = (fn: () => void) => renderer().flushSync(fn)
@@ -103,7 +114,8 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
   const base = createPopupRuntime(kernel, {
     store,
     preset: popoverRuntimePreset,
-    syncOptions: (o) => ({ modal: o.modal ?? false }) as Partial<State>,
+    syncOptions: (o) =>
+      ({ modal: o.modal ?? false, announce: config.announce?.(o) ?? false }) as Partial<State>,
     mirror: () => {
       kernel.set('guards', focus?.guards() ?? false)
       // aria-modal only while the outside is inert to everyone (decision 209, #756).
@@ -118,6 +130,7 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
   const positioner = createPopupPositioner(base)
   const { effects, tree, keep } = base
   const intent = getHoverIntent(store as never, flushSync)
+  const notes = createTriggerNotes()
   const local = {
     closeParts: 0,
     backdrop: null as HTMLElement | null,
@@ -231,9 +244,27 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
           intent.stopSafePolygon()
         },
       )
-      const guards = createTriggerFocusGuards(store as never, () => element, flushSync)
       add(
-        () => [store.select('hasTriggerFocusGuards', id())],
+        () => [store.state.announce],
+        () => (store.state.announce ? notes.bind(element) : undefined),
+      )
+      add(
+        () => [store.state.announce && store.state.modal !== false],
+        () => {
+          if (store.state.announce && store.state.modal !== false) warnModalNote()
+        },
+      )
+      const guards = createTriggerFocusGuards(
+        store as never,
+        () => element,
+        flushSync,
+        () => {
+          const popup = store.state.popupElement
+          return !store.state.announce || (popup !== null && tabbable(popup).length > 0)
+        },
+      )
+      add(
+        () => [store.select('hasTriggerFocusGuards', id()), store.state.announce],
         () => {
           if (!store.select('hasTriggerFocusGuards', id())) return undefined
           const doc = element.ownerDocument
@@ -241,12 +272,18 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
             guards.handlePreFocusGuardFocus(at(event, before)),
           )
           const after = createGuard(doc, (event) => guards.handleFocusTargetFocus(at(event, after)))
-          element.before(before)
-          element.after(after)
-          placeTriggerGuardAfterPortalNode(after, store.state.positionerElement)
+          const kept = store.state.announce
+            ? [keepBeside(element, before, 'before'), keepBeside(element, after, 'after')]
+            : []
+          if (!store.state.announce) {
+            element.before(before)
+            element.after(after)
+            placeTriggerGuardAfterPortalNode(after, store.state.positionerElement)
+          }
           store.context.beforeTriggerFocusGuardRef.current = before
           store.context.triggerFocusTargetRef.current = after
           return () => {
+            for (const { stop } of kept) stop()
             before.remove()
             after.remove()
             if (store.context.beforeTriggerFocusGuardRef.current === before) {
@@ -398,6 +435,9 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
           !store.state.mounted || store.state.openChangeReason === REASONS.triggerHover,
         modal: () => store.state.focusManagerModal,
         closeOnFocusOut: () => true,
+        get initialFocus() {
+          return store.state.announce ? () => false : undefined
+        },
         nextFocusableElement: store.context.triggerFocusTargetRef,
         previousFocusableElement: () =>
           store.state.activeTriggerElement instanceof HTMLElement
@@ -410,6 +450,16 @@ export function createPopoverRuntime(kernel: PopoverKernel) {
         beforeContentFocusGuardRef: store.context.beforeContentFocusGuardRef,
         marker: () => local.backdrop,
       }),
+    )
+    const noted = () => store.state.announce && store.select('open')
+    // A controlled popup stays open after a press that asks to close it: `state.open` is the request.
+    const pressed = () =>
+      noted() && store.state.open && store.state.openChangeReason === REASONS.triggerPress
+        ? store.state.activeTriggerElement
+        : null
+    add(
+      () => [noted(), pressed()],
+      () => (noted() ? notes.open(element, pressed()) : undefined),
     )
     // `useHoverPopupInteraction`.
     const stopHover = connectHoverPopupPart(base, intent, {

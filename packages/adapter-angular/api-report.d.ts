@@ -277,8 +277,6 @@ declare module "@hamur/adapter-angular" {
     constructor()
   }
   export { RouteAnnouncerPoliteness } from "hamur/adapter"
-  export { RouteDataName } from "hamur/adapter"
-  export { RouteDataOf } from "hamur/adapter"
   export { RouteValue } from "hamur/adapter"
   export { RouterApi } from "hamur/adapter"
   type ServerHeadInput = Omit<HeadInput, "title" | "titleTemplate">
@@ -418,7 +416,6 @@ declare module "@hamur/adapter-angular" {
     options?: Omit<UseCookieOptions<T>, "app">,
   ): WritableSignal<T | undefined>
   export function injectData<R extends Reads>(reads: R): Signal<DataOf<R>>
-  export function injectData<T = unknown>(...unknownRoute: UseDataArgs<T>): Signal<RouteLoaderData<T>>
   export function injectDeferred<T>(promise: PromiseLike<T> | T): Resource<Awaited<T>>
   export function injectError(): Signal<ErrorPageProps | null>
   export function injectFetch<
@@ -521,7 +518,6 @@ declare module "@hamur/adapter-angular" {
     message: Signal<string>
     politeness: Signal<RouteAnnouncerPoliteness>
   } & RouteAnnouncerActions
-  export function injectRouteData<N extends RouteDataName>(name: N): Signal<RouteDataOf<N>>
   export function injectRouter(): RouterApi
   export function injectRuntimeConfig(): ClientRuntimeConfig
   export function injectRuntimeHook<K extends keyof AppHooks>(name: K, fn: AppHooks[K]): void

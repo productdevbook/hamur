@@ -2,7 +2,7 @@
 import { MonthRangePicker } from '@hamur/ui-vue/month-range-picker'
 
 export { MonthRangePickerRoot } from '@hamur/ui-vue/month-range-picker'
-
+export { DateFieldSegment as MonthRangePickerSegment } from '@hamur/ui-vue/date-field'
 export const MonthRangePickerCalendar: typeof MonthRangePicker.Calendar = MonthRangePicker.Calendar
 export const MonthRangePickerClear: typeof MonthRangePicker.Clear = MonthRangePicker.Clear
 export const MonthRangePickerClose: typeof MonthRangePicker.Close = MonthRangePicker.Close
@@ -13,7 +13,6 @@ export const MonthRangePickerPortal: typeof MonthRangePicker.Portal = MonthRange
 export const MonthRangePickerPositioner: typeof MonthRangePicker.Positioner =
   MonthRangePicker.Positioner
 export const MonthRangePickerPreset: typeof MonthRangePicker.Preset = MonthRangePicker.Preset
-export const MonthRangePickerSegment: typeof MonthRangePicker.Segment = MonthRangePicker.Segment
 export const MonthRangePickerSeparator: typeof MonthRangePicker.Separator =
   MonthRangePicker.Separator
 export const MonthRangePickerTrigger: typeof MonthRangePicker.Trigger = MonthRangePicker.Trigger
