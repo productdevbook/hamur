@@ -109,6 +109,7 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
       expect(await post({ method: "POST", body: "{}" })).toBe(403)
       expect(await post({ method: "POST", body: "x".repeat(1024 * 1024 + 1) })).toBe(413)
       expect((await fetch(`${output.origin}${WEBHOOK}`)).status).toBe(401)
+      for (let i = 0; i < 100 && !output.output().includes("HAMUR_W7219"); i++) await Bun.sleep(20)
       expect(output.output()).toContain("HAMUR_W7219")
       expect(output.output()).not.toMatch(/s3cret|whsec_|ada@example\.com/)
     })
