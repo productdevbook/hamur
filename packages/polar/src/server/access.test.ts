@@ -16,8 +16,7 @@ import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createAccess, type AccessOptions, type Who } from "./access.ts"
 import { storeState } from "./copy.ts"
-import type { DatedState } from "./read-state.ts"
-import { stateOf } from "./state.ts"
+import { stateOf, type DatedState } from "./state.ts"
 
 const NOW = Date.parse("2027-01-10T10:00:00Z")
 const at = (second: number) => new Date(NOW + second * 1000)
@@ -33,7 +32,7 @@ let polar: () => Promise<DatedState>
 
 const stateWith = (input: StateInput) => stateOf(customerState("u1", input))!
 const store = (id: string, input: StateInput, second = -60, server: "sandbox" | "production" = "sandbox") =>
-  storeState(db, server, id, stateWith(input), at(second))
+  storeState(db, server, id, { state: stateWith(input), polarId: undefined, asOf: at(second) })
 const userOf = (event: HamurEvent) => /user=([\w-]+)/.exec(event.request.headers.get("cookie") ?? "")?.[1]
 
 /** A session is a `user` cookie; the user `seven` has a number for an ID. */
@@ -87,7 +86,7 @@ beforeEach(async () => {
   await db.run`delete from polar_customers`
   now = NOW
   asked = []
-  polar = async () => ({ state: stateWith({ benefits: ["pro"] }), asOf: at(0) })
+  polar = async () => ({ state: stateWith({ benefits: ["pro"] }), polarId: undefined, asOf: at(0) })
   await store("u1", { benefits: ["pro", "of-another-app"] })
   reads = 0
 })
@@ -257,7 +256,7 @@ test("the billing of a customer holds what the config lists, and is empty withou
 
 describe("refreshBilling", () => {
   test("stores what Polar says, and the event that asked sees it from then on", async () => {
-    polar = async () => ({ state: stateWith({ benefits: ["handbook"] }), asOf: at(0) })
+    polar = async () => ({ state: stateWith({ benefits: ["handbook"] }), polarId: undefined, asOf: at(0) })
     const event = visit("u1")
     const { hasAccess, refreshBilling } = access()
     expect(await hasAccess(event, "pro")).toBe(true)
@@ -268,7 +267,7 @@ describe("refreshBilling", () => {
 
   test("asks Polar once in 5 seconds for one customer, and answers from the copy between", async () => {
     // What Polar answers is older than the 5 seconds, so only this instance's memory keeps it to one read.
-    polar = async () => ({ state: stateWith({ benefits: ["pro"] }), asOf: new Date(now - 10_000) })
+    polar = async () => ({ state: stateWith({ benefits: ["pro"] }), polarId: undefined, asOf: new Date(now - 10_000) })
     const { refreshBilling } = access()
     await Promise.all([refreshBilling(visit("u1")), refreshBilling(visit("u1")), refreshBilling({ customer: "u1" })])
     now += 4_999
@@ -290,7 +289,7 @@ describe("refreshBilling", () => {
   test("answers with the later state when a webhook overtakes it", async () => {
     polar = async () => {
       await store("u1", { benefits: ["handbook"] }, 3)
-      return { state: stateWith({ benefits: ["pro"] }), asOf: at(1) }
+      return { state: stateWith({ benefits: ["pro"] }), polarId: undefined, asOf: at(1) }
     }
     expect((await access().refreshBilling(visit("u1"))).access as string[]).toEqual(["handbook"])
   })

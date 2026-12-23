@@ -2,9 +2,10 @@ import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
-import { checkAt, following, type CustomerState } from "./state.ts"
+import { checkAt, following, isSameState, type CustomerState, type DatedState } from "./state.ts"
 
 interface StateRow {
+  polar_id?: string | null
   state: CustomerState | string | null
   as_of: Date | string | null
 }
@@ -37,30 +38,45 @@ const newRow = (db: Database, server: PolarServer, id: string) =>
     ? db.run`insert into polar_customers (server, id) values (${server}, ${id}) on duplicate key update id = values(id)`
     : db.run`insert into polar_customers (server, id) values (${server}, ${id}) on conflict do nothing`
 
+/** The external IDs of the rows that Polar's own ID `polarId` stands in. */
+export async function customersOf(db: Database, server: PolarServer, polarId: string): Promise<string[]> {
+  const rows = await db.sql<{
+    id: string
+  }>`select id from polar_customers where server = ${server} and polar_id = ${polarId}`
+  return rows.map(({ id }) => id)
+}
+
 /**
  * Stores the state Polar gave at `asOf`, unless the copy is as late or later: `false`. The one update holds only while
  * `as_of` is what was read, so of two states that are written at once the later one stays, without a transaction.
+ * Of two states with one time nothing says which is the later, so the customer is then due to be read from Polar.
  */
 export async function storeState(
   db: Database,
   server: PolarServer,
   id: string,
-  state: CustomerState,
-  asOf: Date,
+  { state, polarId, asOf }: DatedState,
 ): Promise<boolean> {
   for (let repeated = 0; repeated <= REPEATS; repeated++) {
     const row =
-      await db.first<StateRow>`select state, as_of from polar_customers where server = ${server} and id = ${id}`
+      await db.first<StateRow>`select polar_id, state, as_of from polar_customers where server = ${server} and id = ${id}`
     const read = row?.as_of ?? null
     const before = dateOf(read)
-    if (before && before >= asOf) return false
-    const next = following(row && parsed(row), state, asOf)
+    const held = row && parsed(row)
+    if (before && before >= asOf) {
+      // Where `as_of` has moved on meanwhile, the row has a later state and needs no check.
+      if (before.getTime() === asOf.getTime() && !(held && isSameState(held, state)))
+        await db.run`update polar_customers set check_at = ${asOf} where server = ${server} and id = ${id} and as_of = ${read}`
+      return false
+    }
+    const next = following(held, state, asOf)
+    const named = polarId ?? row?.polar_id ?? null
     const json = jsonValue(JSON.stringify(next))
     const check = checkAt(next, asOf)
     const update =
       read === null
-        ? db.run`update polar_customers set state = ${json}, as_of = ${asOf}, check_at = ${check} where server = ${server} and id = ${id} and as_of is null`
-        : db.run`update polar_customers set state = ${json}, as_of = ${asOf}, check_at = ${check} where server = ${server} and id = ${id} and as_of = ${read}`
+        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check} where server = ${server} and id = ${id} and as_of is null`
+        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, check_at = ${check} where server = ${server} and id = ${id} and as_of = ${read}`
     const written = await db.batch([...(row ? [] : [newRow(db, server, id)]), update])
     if (written.at(-1)!.changes > 0) return true
   }

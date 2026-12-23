@@ -10,7 +10,7 @@ import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { readCopy, storeState } from "./copy.ts"
+import { customersOf, readCopy, storeState } from "./copy.ts"
 import { emptyState, type CustomerState } from "./state.ts"
 
 const holding = (...benefits: string[]): CustomerState => ({
@@ -50,7 +50,8 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
       await db.run`delete from polar_customers`
     })
 
-    const store = (state: CustomerState, asOf: Date, on = db) => storeState(on, "sandbox", "u1", state, asOf)
+    const store = (state: CustomerState, asOf: Date, on = db, polarId?: string) =>
+      storeState(on, "sandbox", "u1", { state, polarId, asOf })
     const copy = () => readCopy(db, "sandbox", "u1")
 
     test("a state is kept with its time, for its server only", async () => {
@@ -70,6 +71,43 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
       expect(await copy()).toEqual({ state: holding("pro"), asOf: at(2) })
       expect(await store(emptyState(), at(3))).toBe(true)
       expect(await copy()).toEqual({ state: { ...emptyState(), emptySince: at(3).toISOString() }, asOf: at(3) })
+    })
+
+    test("Polar's own ID finds the row, and a state that does not name it leaves it", async () => {
+      await store(holding("pro"), at(1), db, "polar-1")
+      await store(emptyState(), at(2))
+      expect(await customersOf(db, "sandbox", "polar-1")).toEqual(["u1"])
+      expect(await customersOf(db, "production", "polar-1")).toEqual([])
+      await store(holding("pro"), at(3), db, "polar-2")
+      expect([await customersOf(db, "sandbox", "polar-1"), await customersOf(db, "sandbox", "polar-2")]).toEqual([
+        [],
+        ["u1"],
+      ])
+    })
+
+    test("another state of the same millisecond makes the customer due, and the same one does not", async () => {
+      const due = async () => {
+        const row = await db.first<{
+          check_at: Date | string
+        }>`select check_at from polar_customers where id = ${"u1"}`
+        return new Date(row!.check_at)
+      }
+      const state: CustomerState = {
+        ...holding("pro"),
+        meters: [{ meter: "api-calls", used: 12.5, included: 100, balance: 87.5 }],
+      }
+      await store(state, at(2))
+      expect(await store(state, at(2))).toBe(false)
+      expect(await store(emptyState(), at(1))).toBe(false)
+      expect(await due()).toEqual(new Date(at(2).getTime() + 86_400_000))
+      expect(await store(emptyState(), at(2))).toBe(false)
+      expect([await due(), await copy()]).toEqual([at(2), { state, asOf: at(2) }])
+      expect(await store(state, at(3))).toBe(true)
+      expect(await due()).toEqual(new Date(at(3).getTime() + 86_400_000))
+
+      const overtaken = interrupted(db, () => store(emptyState(), at(5)))
+      expect(await store(emptyState(), at(3), overtaken)).toBe(false)
+      expect(await due()).toEqual(new Date(at(5).getTime() + 86_400_000))
     })
 
     test("of states stored at once the latest stays, whichever is written last", async () => {

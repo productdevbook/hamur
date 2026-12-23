@@ -3,10 +3,9 @@ import { readBodyBytes, type HamurEvent } from "hamur/server"
 import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import { POLAR_VERSION } from "../polar-fields.ts"
 import type { PolarServer } from "../types.ts"
-import { storeState } from "./copy.ts"
-import type { DatedState } from "./read-state.ts"
+import { customersOf, storeState } from "./copy.ts"
 import { signingKeys, webhookProblem } from "./signature.ts"
-import { emptyState, isObject, stateOf } from "./state.ts"
+import { emptyState, isObject, polarIdOf, stateOf, type DatedState } from "./state.ts"
 import { HAMUR_E7218 } from "../diagnostics/HAMUR_E7218.ts"
 import { HAMUR_W7219 } from "../diagnostics/HAMUR_W7219.ts"
 import { HAMUR_W7220 } from "../diagnostics/HAMUR_W7220.ts"
@@ -55,22 +54,21 @@ export function createWebhook({
     say()
   }
 
-  /** What a payload says a customer has, and when; `undefined` for a guest, who has no ID of the app. */
-  async function changed(
-    { type, timestamp, api_version: version, data }: Record<string, unknown>,
-    log: HamurEvent["log"],
-  ): Promise<(DatedState & { customer: string }) | undefined> {
-    const customer = isObject(data) ? data.external_id : undefined
-    if (typeof customer !== "string" || customer === "") return undefined
-    if (version !== POLAR_VERSION) {
-      log.warn(diagnostic(HAMUR_W7220, { sent: word(version), read: POLAR_VERSION }))
-      return { customer, ...(await read(customer)) }
-    }
+  /** The external IDs of the customer of `data`: its own, or those of the rows with Polar's ID, since Polar takes the external one away when it deletes a customer. */
+  async function idsOf(data: unknown): Promise<string[]> {
+    const id = isObject(data) ? data.external_id : undefined
+    if (typeof id === "string" && id !== "") return [id]
+    const polarId = polarIdOf(data)
+    return polarId === undefined ? [] : customersOf(database(), server, polarId)
+  }
+
+  /** What a payload of the version the module reads says a customer has. */
+  function stated({ type, timestamp, data }: Record<string, unknown>): DatedState {
     const state = type === "customer.deleted" ? emptyState() : stateOf(data)
     const asOf = new Date(typeof timestamp === "string" ? timestamp : Number.NaN)
     if (!state || Number.isNaN(asOf.getTime()))
       throw new DiagnosticError(HAMUR_E7218, { problem: `sent a ${word(type)} webhook that cannot be read` })
-    return { customer, state, asOf }
+    return { state, polarId: polarIdOf(data), asOf }
   }
 
   /** Does what the payload asks, and says what that was. */
@@ -78,10 +76,14 @@ export function createWebhook({
     switch (payload.type) {
       case "customer.state_changed":
       case "customer.deleted": {
-        const change = await changed(payload, log)
-        if (!change) return "not stored, a customer without an external ID"
-        const { customer, state, asOf } = change
-        return (await storeState(database(), server, customer, state, asOf)) ? "stored" : "dropped, the copy is as late"
+        const ids = await idsOf(payload.data)
+        if (!ids.length) return "not stored, a customer the app has no ID of"
+        const version = payload.api_version
+        const change = version === POLAR_VERSION ? stated(payload) : undefined
+        if (!change) log.warn(diagnostic(HAMUR_W7220, { sent: word(version), read: POLAR_VERSION }))
+        let stored = false
+        for (const id of ids) if (await storeState(database(), server, id, change ?? (await read(id)))) stored = true
+        return stored ? "stored" : "dropped, the copy is as late"
       }
       default:
         return "nothing to do"

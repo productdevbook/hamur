@@ -24,6 +24,14 @@ export interface CustomerState {
   emptySince?: string
 }
 
+/** A state, whose it is by Polar's own ID, and when Polar gave it. */
+export interface DatedState {
+  state: CustomerState
+  /** `undefined` when Polar did not name the customer, as in a 404. */
+  polarId: string | undefined
+  asOf: Date
+}
+
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 /** Polar tries a failed card for up to 21 days, so a customer who lost everything may come back without a webhook. */
@@ -112,6 +120,21 @@ export function stateOf(data: unknown): CustomerState | undefined {
     throw error
   }
 }
+
+/** Polar's own ID of the customer of `data`, which stays when the customer is deleted and the external ID is taken away. */
+export const polarIdOf = (data: unknown): string | undefined =>
+  isObject(data) && typeof data.id === "string" && data.id !== "" ? data.id : undefined
+
+/** A database may give the keys of a JSON value back in another order. */
+const canonical = ({ emptySince: _, ...held }: CustomerState): string =>
+  JSON.stringify(held, (_key, value: unknown) =>
+    isObject(value) && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  )
+
+/** Whether both say that the customer has the same. */
+export const isSameState = (a: CustomerState, b: CustomerState): boolean => canonical(a) === canonical(b)
 
 const isEmpty = ({ benefits, subscriptions }: CustomerState): boolean => !benefits.length && !subscriptions.length
 

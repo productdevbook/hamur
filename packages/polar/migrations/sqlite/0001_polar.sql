@@ -1,6 +1,7 @@
 create table polar_customers (
   server text not null check (server in ('production', 'sandbox', 'fake')),
   id text not null,
+  polar_id text,
   state text,
   as_of text,
   check_at text,
@@ -8,6 +9,8 @@ create table polar_customers (
   deleted_at text,
   primary key (server, id)
 );
+
+create index polar_customers_polar on polar_customers (server, polar_id);
 
 create index polar_customers_check on polar_customers (server, check_at);
 

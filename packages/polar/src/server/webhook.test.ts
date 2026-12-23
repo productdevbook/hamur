@@ -116,6 +116,43 @@ describe("a customer's state", () => {
     expect(await benefits()).toEqual([])
   })
 
+  // Polar takes the external ID away before it sends either of the two.
+  const DELETED = { deleted_at: "2027-01-10T10:00:05.123456Z" }
+  const deleted = (second: number, version?: string) => ({
+    ...stateChanged(at(second), customerState(null, DELETED), version),
+    type: "customer.deleted",
+  })
+
+  test("is empty once Polar deletes the customer, whose webhooks have no external ID", async () => {
+    const changed = stateChanged(at(5), customerState(null, DELETED))
+    for (const gone of [deleted(5), changed]) {
+      await db.run`delete from polar_customers`
+      await send(paid(1, "pro"))
+      expect(await send(gone)).toBe(202)
+      expect(await benefits(), gone.type).toEqual([])
+      expect(await send(paid(4, "pro"))).toBe(202)
+      expect(await benefits(), gone.type).toEqual([])
+      expect(await rows()).toHaveLength(1)
+    }
+    await send(paid(6, "pro"))
+    expect(await send(deleted(5))).toBe(202)
+    expect(await benefits()).toEqual(["pro"])
+  })
+
+  test("is found by the ID that a read of the state stored, and of another version asks Polar again", async () => {
+    answers = [answer(200, customerState("u1", { benefits: ["pro"] }), 1)]
+    await send(stateChanged(at(1), customerState("u1"), "2026-10"))
+    answers = [answer(404, { error: "ResourceNotFound", detail: "Not found" }, 6)]
+    expect(await send(deleted(5, "2026-10"))).toBe(202)
+    expect(asked).toHaveLength(2)
+    expect(await benefits()).toEqual([])
+  })
+
+  test("of a deleted customer without a row is not stored", async () => {
+    expect(await send(deleted(5))).toBe(202)
+    expect(await rows()).toEqual([])
+  })
+
   test("of a guest is not stored", async () => {
     expect(await send(stateChanged(at(1), customerState(null, { benefits: ["pro"] })))).toBe(202)
     expect(await send(stateChanged(at(1), customerState(null), "2026-10"))).toBe(202)

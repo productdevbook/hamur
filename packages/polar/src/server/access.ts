@@ -6,7 +6,7 @@ import type { PolarServer } from "../types.ts"
 import { benefitsOf, billingOf, type Billing, type Names } from "./billing.ts"
 import { readCopy, storeState, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type CustomerSources } from "./customer.ts"
-import type { DatedState } from "./read-state.ts"
+import type { DatedState } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
@@ -164,8 +164,8 @@ export function createAccess({ server, names, database, read, now, ...sources }:
       const copy = await copyOf(asked, true)
       // Another instance may have asked: the row says when Polar last did.
       if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(copy)
-      const { state, asOf } = await read(asked.id)
-      await storeState(database(), server, asked.id, state, asOf)
+      const answer = await read(asked.id)
+      await storeState(database(), server, asked.id, answer)
       return billing(await copyOf(asked, true))
     },
   }

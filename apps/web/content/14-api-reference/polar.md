@@ -67,13 +67,14 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 
 | Answer | When                                                                                                                                                                               |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest without an external ID, an event the module does not use                              |
+| 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest or a deleted customer the copy does not have, an event the module does not use        |
 | 403    | no secret signed it, or it is too old. The log says `refused a webhook: it is 412 s old` or `refused a webhook: no secret of polar.webhookSecret signed it`, at most once a minute |
 | 413    | the body is over 1 MB                                                                                                                                                              |
 | 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
 | 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
 
-The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row.
+The copy is one row of `polar_customers` for each customer: the external IDs of the granted benefits, the subscriptions and the meters, with the time Polar gave them and Polar's own ID of the customer, and never a name, an email or an address. A state is stored only when it is later than the one there, so webhooks that come twice, late, in another order or at once end in the same row. A customer deleted in Polar is found by that ID, since Polar takes the external one away, and has nothing from then on.
+
 An endpoint with another API version sends other fields. The module then reads the customer from Polar, stores that and warns: `the webhook endpoint sends API version 2026-10 and @hamur/polar reads 2027-01; the customer was read from Polar instead. Run hamur polar check`.
 
 The log names a webhook's type, its ID and what was done, and never its body.
