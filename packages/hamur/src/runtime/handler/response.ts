@@ -332,7 +332,12 @@ export function afterSent(event: HamurEvent, request: RequestInput, response: Re
     platform.afterSend(ended)
     return response
   }
-  if (isStreamBody(response) && response.body !== null && response.status !== 101)
+  // An application can return new Response(stream) without Hamur's stream mark. Keep
+  // buffered answers intact, including Bun's inferred type on a headerless response.
+  const watch =
+    isStreamBody(response) ||
+    (!isBufferedBody(response) && !isReadyBody(response) && response.headers.has("content-type"))
+  if (watch && response.status !== 101 && response.body !== null)
     return rebodied(response, watchedBody(response.body, ended, left))
   setTimeout(ended, 0)
   return response

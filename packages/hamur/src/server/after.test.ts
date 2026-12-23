@@ -195,6 +195,39 @@ test("after called once the answer was sent runs at once, behind the tasks alrea
   expect(log).toEqual(["queued", "late", "bare"])
 })
 
+test("a handler's own streamed Response keeps its resources until the last read or cancellation", async () => {
+  const calls: unknown[] = []
+  const { get } = app([
+    route("own", "/api/own", (event) => {
+      onDispose(event, (reason) => void calls.push(reason ?? "done"))
+      after(event, () => void calls.push("after"))
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("first"))
+            controller.enqueue(new TextEncoder().encode("last"))
+            controller.close()
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      )
+    }),
+  ])
+  const full = await get("/api/own")
+  await sleep(20)
+  expect(calls).toEqual([])
+  expect(await full.text()).toBe("firstlast")
+  await until(() => calls.length >= 2)
+  expect(calls).toEqual(["done", "after"])
+  const reader = (await get("/api/own")).body!.getReader()
+  await reader.read()
+  await sleep(20)
+  expect(calls).toEqual(["done", "after"])
+  await reader.cancel("left")
+  await until(() => calls.length >= 4)
+  expect(calls).toEqual(["done", "after", "left", "after"])
+})
+
 test("onDispose runs once after the last chunk with no argument, and once with the reason when the body is cancelled", async () => {
   const calls: unknown[][] = []
   const { get } = app([

@@ -30,6 +30,12 @@ export default (event) => {
 export default (event) => {
   const id = event.url.searchParams.get("id");
   onDispose(event, (...args) => (globalThis.__disposed ??= []).push({ id, args: args.length, reason: args[0] === undefined ? null : "given" }));
+  if (id === "own") {
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode("a")); },
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  }
   return createStream(event, async (s) => {
     for (const chunk of ["a", "b", "c"]) {
       await s.write(chunk);
@@ -65,13 +71,16 @@ for (const deadline = performance.now() + 15000; performance.now() < deadline; a
   }
 }
 out.stream = await (await fetch(origin + "/api/stream?id=full")).text();
-const controller = new AbortController();
-const cut = await fetch(origin + "/api/stream?id=cut", { signal: controller.signal });
-const reader = cut.body.getReader();
-await reader.read();
-controller.abort();
-await reader.cancel().catch(() => {});
-await sleep(300);
+for (const id of ["cut", "own"]) {
+  const controller = new AbortController();
+  const cut = await fetch(origin + "/api/stream?id=" + id, { signal: controller.signal });
+  const reader = cut.body.getReader();
+  await reader.read();
+  if (id === "own") await sleep(100);
+  controller.abort();
+  await reader.cancel().catch(() => {});
+  await sleep(300);
+}
 out.disposed = (await json("/api/disposed")).disposed;
 await listening.close();
 console.log(JSON.stringify(out));
@@ -132,6 +141,7 @@ describe("after tasks and onDispose on the built output", () => {
       expect(out.disposed).toEqual([
         { id: "full", args: 0, reason: null },
         { id: "cut", args: 1, reason: "given" },
+        { id: "own", args: 1, reason: "given" },
       ])
     }, 120_000)
   }

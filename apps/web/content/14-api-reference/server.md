@@ -560,6 +560,8 @@ function captureError(event: HamurEvent, error: unknown, options?: { tags?: Reco
 
 The guide is [Server](/server#work-after-the-response). `after(event, fn)` runs `fn` once the answer's body is fully sent: on `bun` and in `hamur dev` when the last chunk of a streamed body was read, or right after a body that is not a stream was handed over; on `node` when the response finished; on `cloudflare`, `vercel` and `netlify` through `event.waitUntil` after the body settled. The answer is not held for it, and its length and chunking stay as they were. The tasks of one request run in the order added, each awaited before the next. Inside `fn` the event is still readable and `useEvent()` returns it. A throw or rejection goes to the `error` hook with `phase: "after"` and `handled: false`, and the next task still runs. `after` called once the answer was sent runs `fn` at once. On `bun` and `node` the drain at `SIGTERM` waits up to 5 s for the tasks still running, then runs the `close` hook.
 
+When wrapping a stream in your own `Response` on Bun, set its `Content-Type` or return the stream directly. Bun also uses a headerless `Response` for plain text, so Hamur treats one as complete at handoff.
+
 `onDispose(event, fn)` runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client leaves first (an abort, a cancelled body). Disposers run before the after tasks. A promise `fn` returns is handed to `waitUntil` where the preset has one. A value that is not a function throws `after takes a function` (`onDispose takes a function`).
 
 ```ts
