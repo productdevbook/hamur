@@ -177,4 +177,12 @@ onEachDatabase("hamur_polar_fill", (db) => {
     expect(statesRead()).toEqual(["u1"])
     expect(await app.isDue()).toBe(false)
   })
+
+  test("an ID longer than a key of MySQL is left out there and keeps nobody from being read", async () => {
+    const long = "x".repeat(300)
+    await people(2, (at) => ({ externalId: at === 0 ? long : "c1" }))
+    await all()
+    expect(statesRead().toSorted()).toEqual(db().dialect === "mysql" ? ["c1"] : ["c1", long])
+    expect(await app.isDue()).toBe(false)
+  })
 })
