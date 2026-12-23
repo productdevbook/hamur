@@ -9,6 +9,7 @@ import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
 import type { Deletions } from "./deletions.ts"
 import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
+import { createFill } from "./fill.ts"
 import { deleteGuestCounts } from "./guests.ts"
 import { orderOf, paidEventId, refundEventId, type OrderNews, type Orders, type PolarOrder } from "./orders.ts"
 import type { Products } from "./products.ts"
@@ -29,8 +30,8 @@ export interface SyncOptions {
   events: Events
   orders: Orders
   products: Pick<Products, "refreshAll">
-  usage: Pick<Usage, "sendDue">
-  deletions: Pick<Deletions, "sendDue" | "followCheckouts">
+  usage: Pick<Usage, "sendDue" | "isDue">
+  deletions: Pick<Deletions, "sendDue" | "followCheckouts" | "isDue">
   now(): number
 }
 
@@ -62,6 +63,21 @@ const ORDERS = "/v1/orders/"
 const REFUNDS = "/v1/refunds/"
 
 type Job = "orders" | "refunds" | "daily"
+
+export interface SyncRun {
+  signal: AbortSignal
+  log: Logger
+  /** Lists every customer of Polar first, which goes on in the runs after this one. */
+  all?: boolean
+}
+
+export interface SyncResult {
+  /** How many customers were read, and how many could not be and are due later. */
+  read: number
+  unread: number
+  /** Polar answers no more for now, or not with the list of its customers or for the usage. */
+  stopped: boolean
+}
 
 /** One run: its log, and whether it may ask Polar for more. */
 interface Run {
@@ -100,6 +116,7 @@ export function createSync({
   now,
 }: SyncOptions) {
   const at = (ms = 0) => new Date(now() + ms)
+  const fill = createFill({ server, database, call, now })
 
   /** Takes the turn of a job that is due; `undefined` when it is not, or when another run has it. */
   async function turnOf(name: Job): Promise<Turn | undefined> {
@@ -293,30 +310,40 @@ export function createSync({
    * A buyer who waits and another customer in turn, the longest due first, so that neither keeps the other from being read. Whoever
    * cannot be read is due later than all who are due now, so each of them has a turn however many cannot be read.
    */
-  async function readCustomers({ log, asking, goesOn }: Run): Promise<void> {
+  async function readCustomers({ log, asking, goesOn }: Run): Promise<Pick<SyncResult, "read" | "unread">> {
     const db = database()
     const waiting = await dueCustomers(db, server, true, at(), MOST)
     const others = await dueCustomers(db, server, false, at(), MOST)
     const unread: string[] = []
+    let count = 0
     for (const customer of inTurn(waiting, others)) {
       if (!goesOn()) break
-      if (!(await takeCustomer(db, server, customer, at(CLAIM)))) continue
+      const until = at(CLAIM)
+      if (!(await takeCustomer(db, server, customer, until))) continue
       try {
         const state = await read(customer.id)
         asking.heard()
         await events.store(customer.id, state)
+        // A clock far ahead of Polar's has them due again at once, and before those who had no turn yet.
+        await db.run`update polar_customers set check_at = ${at()} where server = ${server} and id = ${customer.id} and waiting = 0 and check_at < ${at()}`
+        count++
       } catch (error) {
         asking.failed(error)
         if (error instanceof DiagnosticError) break
         if (error instanceof PolarRefusedError) log.error(`polar: ${error.message}`)
         if (isAboutOne(error)) unread.push(customer.id)
+        // Nothing was asked about them, so they are still the first who are due.
+        else await takeCustomer(db, server, { id: customer.id, read: until }, at())
       }
     }
     // What Polar says of one customer must not keep it from the others.
     const until = at(asking.answered ? UNREAD : DOWN)
     for (const id of unread)
       await db.run`update polar_customers set check_at = ${until} where server = ${server} and id = ${id} and waiting = 0 and check_at < ${until}`
+    return { read: count, unread: unread.length }
   }
+
+  const waits = async (waiting: boolean) => (await dueCustomers(database(), server, waiting, at(), 1)).length > 0
 
   /** Whether an order paid for the product and none of its benefits is there. A subscription that is over, or of another product by now, owes none. */
   function opensNothing(product: string, state: CustomerState): boolean {
@@ -360,19 +387,34 @@ export function createSync({
 
   return {
     /** One run. What Polar does not answer is left for later, and a Polar that answers nothing is asked no more; the rest is done in any case. */
-    async run({ signal, log }: { signal: AbortSignal; log: Logger }): Promise<void> {
+    async run({ signal, log, all }: SyncRun): Promise<SyncResult> {
+      if (all) await fill.start()
       const asking = createAsking()
+      let customers = { read: 0, unread: 0 }
+      let listed = true
+      let sent = true
+      const list = async ({ goesOn }: Run) => {
+        listed = false
+        await fill.list({ heard: () => asking.heard(), goesOn })
+        listed = true
+      }
+      const send = async ({ goesOn }: Run) => {
+        sent = false
+        await usage.sendDue({ goesOn, heard: () => asking.heard() })
+        sent = true
+      }
       const run: Run = { log, asking, goesOn: () => asking.open && !signal.aborted, isListed: createListed() }
       const parts: Array<{ asks: boolean; again?: boolean; work(run: Run): Promise<void> }> = [
         { asks: true, work: readOrders },
         { asks: true, work: listRefunds },
         { asks: true, work: readRefunds },
+        { asks: true, work: list },
         { asks: false, work: readBuyers },
         // Orders that cannot be read say nothing of the customers.
-        { asks: true, again: true, work: readCustomers },
+        { asks: true, again: true, work: async (own) => void (customers = await readCustomers(own)) },
         { asks: false, work: checkPaid },
         // Before a deletion, after which Polar has nobody to count it for.
-        { asks: true, work: ({ goesOn, asking }) => usage.sendDue({ goesOn, heard: () => asking.heard() }) },
+        { asks: true, work: send },
         { asks: false, work: runDaily },
         { asks: true, work: (run) => deletions.followCheckouts(run) },
         // After the daily work, so that the row outlives the last webhook of a customer who is deleted at Polar only now.
@@ -392,6 +434,30 @@ export function createSync({
       await events.tellDue(signal)
       // A Polar that is down is in the log already, and the next run goes on.
       if (asking.error) throw asking.error.value
+      return { ...customers, stopped: !asking.open || !listed || !sent }
+    },
+
+    /** Whether a run now would find something to do. */
+    async isDue(): Promise<boolean> {
+      const db = database()
+      if ((await fill.left()) === "due") return true
+      const job =
+        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' limit 1`
+      if (job || (await waits(true)) || (await waits(false))) return true
+      const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
+      if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true
+      return deletions.isDue()
+    },
+
+    /** Whether the list of Polar's customers goes on in the next run, or another process is at it. */
+    listLeft: () => fill.left(),
+
+    /** The customers that are due. */
+    async due(): Promise<string[]> {
+      const rows = await database().sql<{
+        id: string
+      }>`select id from polar_customers where server = ${server} and check_at <= ${at()} and delete_at is null and deleted_at is null and id not in ('.', '..')`
+      return rows.map(({ id }) => id)
     },
   }
 }

@@ -109,6 +109,7 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     held: (name: string, interval: PolarInterval | null): CatalogProduct =>
       sold(name) ?? { name, interval, benefits: [], archived: true },
     price,
+    benefit,
     orderProduct: (product: CatalogProduct, createdAt: string) => ({ metadata: {}, ...base(product, createdAt) }),
     checkoutProduct: (product: CatalogProduct, createdAt: string) => ({
       ...base(product, createdAt),

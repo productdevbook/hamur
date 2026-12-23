@@ -1,0 +1,8 @@
+{
+  "packages/polar/src/devtools.ts": [
+    {
+      "message": "answer.error ?? `api/polar/${path} answered ${response.status}`",
+      "reason": "protocol"
+    }
+  ]
+}

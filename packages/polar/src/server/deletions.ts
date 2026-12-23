@@ -29,6 +29,8 @@ export interface Deletions {
   deleteCustomer(id: string | number): Promise<void>
   /** Deletes at Polar the customers that are due. */
   sendDue(run: { asking: Asking; goesOn(): boolean }): Promise<void>
+  /** Whether a customer is due to be deleted at Polar, or a checkout of a deleted account to be looked at. */
+  isDue(): Promise<boolean>
   /** Looks at the checkouts a deleted account can still pay, and ends what came of those it has paid. */
   followCheckouts(run: { asking: Asking; goesOn(): boolean }): Promise<void>
 }
@@ -144,6 +146,13 @@ export function createDeletions({ server, database, call, usage, later, log, now
           if (error instanceof PolarRefusedError) log().error(`polar: ${error.message}`)
         }
       }
+    },
+
+    async isDue() {
+      const db = database()
+      return (
+        (await dueDeletions(db, server, at(), 1)).length > 0 || (await dueOfDeleted(db, server, at(), 1)).length > 0
+      )
     },
 
     async deleteCustomer(given) {

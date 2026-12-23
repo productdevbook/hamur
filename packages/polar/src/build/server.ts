@@ -1,4 +1,4 @@
-import { DiagnosticError, diagnostic, runtimeName } from "hamur/kit"
+import { DiagnosticError, diagnostic, runtimeName, type HamurContext } from "hamur/kit"
 import { shown, type ResolvedPolarOptions, type SecretKey } from "../options.ts"
 import type { PolarServer } from "../types.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
@@ -19,6 +19,10 @@ export function chooseServer(configured: PolarServer | undefined, { dev, testBui
   if (dev && configured === "production") throw new DiagnosticError(HAMUR_E7209, {})
   return configured ?? (dev ? "fake" : "production")
 }
+
+/** `site.url`, or the variable that stands in for it. */
+export const siteUrlOf = (hamur: HamurContext): string | undefined =>
+  hamur.options.site.url ?? (process.env.HAMUR_SITE_URL || undefined)
 
 /** The load error of an option that every call to Polar reads and the config does not set. */
 export function requireSecrets(options: ResolvedPolarOptions, keys: readonly SecretKey[]): void {

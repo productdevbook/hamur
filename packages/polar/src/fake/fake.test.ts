@@ -518,6 +518,11 @@ describe("the API", () => {
       filter: { clauses: [{ property: "name", operator: "eq", value: "api-calls" }] },
       aggregation: { func: "sum", property: "amount" },
     })
+    const benefits = await list("/v1/benefits/?limit=100", "BenefitFeatureFlag")
+    expect(benefits.map(({ external_id }) => external_id)).toEqual(["pro", "team", "handbook"])
+    expect(new Set(products.flatMap((product) => product.benefits.map(({ id }: { id: string }) => id)))).toEqual(
+      new Set(benefits.map(({ id }) => id)),
+    )
     const [endpoint] = await list("/v1/webhooks/endpoints?page=1&limit=100", "WebhookEndpoint")
     expect(endpoint).toMatchObject({ url: `${ORIGIN}/_hamur/polar/webhook`, api_version: "2027-01", enabled: true })
   })

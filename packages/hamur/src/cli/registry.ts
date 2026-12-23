@@ -67,6 +67,11 @@ export const commands: CommandEntry[] = [
     load: () => import("./commands/cms.ts").then((module) => module.cms),
   },
   {
+    name: "polar",
+    summary: "Compare the products of @hamur/polar with Polar, or read the customers again",
+    load: () => import("./commands/polar.ts").then((module) => module.polar),
+  },
+  {
     name: "init",
     summary: "Write a starter app",
     load: () => import("./commands/init.ts").then((module) => module.init),

@@ -6,6 +6,7 @@ import { diagnostic } from "hamur/kit"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../../../hamur/src/build/build.ts"
 import { createContext, type CreateContextOptions } from "../../../hamur/src/build/context.ts"
+import { kitState } from "../../../hamur/src/kit/context.ts"
 import { nameTypes } from "./names.ts"
 
 const REPO = resolve(import.meta.dir, "../../../..")
@@ -167,6 +168,35 @@ describe("polar:sync", () => {
         "polar:sync",
       ])
       expect(await scheduled({ config: `preset: "static", ${site}` })).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+})
+
+describe("the devtools", () => {
+  const toolsOf = async (dev: boolean, polar = "") => {
+    const { devtools, serverDoors } = kitState(
+      await createContext({ rootDir: (await appOf({ polar, use: "db(), auth()" })).root, dev }),
+    )
+    const door = serverDoors.find(({ name }) => name === "polar")!.file
+    return {
+      tab: devtools.tabs.find(({ name }) => name === "polar"),
+      door: door.replaceAll("\\", "/").split("/").at(-1),
+    }
+  }
+
+  test(
+    "hamur dev has the tab, which acts with the fake and reads with the sandbox; a build has neither",
+    async () => {
+      const fake = await toolsOf(true)
+      expect(fake.tab).toMatchObject({ module: "polar", view: { type: "module" } })
+      expect(fake.door).toBe("door-fake-dev.ts")
+      const sandbox = await toolsOf(true, `server: "sandbox"`)
+      expect(sandbox.tab).toBeDefined()
+      expect(sandbox.door).toBe("door-dev.ts")
+      expect(await toolsOf(false)).toEqual({ tab: undefined, door: "door.ts" })
+      process.env.HAMUR_TEST_BUILD = "1"
+      expect(await toolsOf(false)).toEqual({ tab: undefined, door: "door-fake.ts" })
     },
     TIMEOUT,
   )

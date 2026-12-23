@@ -15,6 +15,7 @@ import { createClaim } from "../src/server/claim.ts"
 import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
 import { createGuestLimit } from "../src/server/guests.ts"
+import type { HeardWebhook } from "../src/server/heard.ts"
 import { createOrders } from "../src/server/orders.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
@@ -132,6 +133,7 @@ export async function fakeApp({
   const afterwards: Array<() => Promise<void>> = []
   const told: Array<{ name: keyof PolarEvents; payload: unknown }> = []
   const logs: LogRecord[] = []
+  const heard: HeardWebhook[] = []
 
   const fake = createFake({
     file,
@@ -288,6 +290,7 @@ export async function fakeApp({
     products,
     orders,
     now: () => state.now,
+    heard: (answered) => void heard.unshift(answered),
   })
 
   /** Waits for the webhooks that follow a call of the API, and for what the app does after its answers. */
@@ -301,16 +304,19 @@ export async function fakeApp({
     file,
     state,
     webhooks,
+    /** What the devtools hear of the webhooks, the newest first. */
+    heard,
     settle,
     events,
     orders,
     synced,
     readAt: (id: string) => readState(polar, id),
     /** One run of `polar:sync`, `minutes` later. */
-    async sync(minutes = 5, signal = new AbortController().signal) {
+    async sync(minutes = 5, signal = new AbortController().signal, all = false) {
       state.now += minutes * 60_000
-      await sync.run({ signal, log })
+      return sync.run({ signal, log, all })
     },
+    isDue: () => sync.isDue(),
     /** The events whose listeners are done. */
     told,
     logs,

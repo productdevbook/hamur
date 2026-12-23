@@ -177,6 +177,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
       await store.change((change) => {
         const { data } = change
         data.webhooks = []
+        data.sent = []
         data.held = false
         data.failure = null
         data.lag = { payment: 0, state: 0 }

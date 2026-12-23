@@ -510,6 +510,17 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: catalog.product(found, data.createdAt) }
     },
 
+    "GET /v1/benefits/"({ change: { data }, query }) {
+      const names = new Set(productsIn(data).flatMap(({ benefits }) => benefits))
+      const rows = [...names].map((name) => catalog.benefit(name, data.createdAt))
+      return page(
+        query,
+        rows,
+        { external_id: (row, values) => values.includes(row.external_id), catalog_status: onSale },
+        "-created_at",
+      )
+    },
+
     "GET /v1/meters/"({ change: { data }, query }) {
       const rows = catalog.meters.map((name) => catalog.meter(name, data.createdAt))
       return page(
