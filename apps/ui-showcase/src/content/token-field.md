@@ -12,6 +12,8 @@ The value is a list of segments, `{ type: 'text', text }` and `{ type: 'token', 
 
 A value that came through the clipboard holds what the clipboard held: treat a token's `value` as untrusted.
 
+
+
 ## Pattern
 
 Editable text box; with suggestions, a listbox popup (`aria-autocomplete="list"`)

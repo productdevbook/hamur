@@ -468,6 +468,10 @@
       "min": 74532,
       "gzip": 23167
     },
+    "token-field": {
+      "min": 365809,
+      "gzip": 102606
+    },
     "toolbar": {
       "min": 70811,
       "gzip": 21791
@@ -1009,6 +1013,10 @@
     "toggle-group": {
       "min": 75871,
       "gzip": 23605
+    },
+    "token-field": {
+      "min": 393405,
+      "gzip": 110522
     },
     "toolbar": {
       "min": 71160,
@@ -1552,6 +1560,10 @@
       "min": 68998,
       "gzip": 21352
     },
+    "token-field": {
+      "min": 378871,
+      "gzip": 104601
+    },
     "toolbar": {
       "min": 76202,
       "gzip": 22646
@@ -2093,6 +2105,10 @@
     "toggle-group": {
       "min": 83699,
       "gzip": 25696
+    },
+    "token-field": {
+      "min": 439625,
+      "gzip": 116744
     },
     "toolbar": {
       "min": 82753,
@@ -2640,6 +2656,10 @@
       "min": 76752,
       "gzip": 23734
     },
+    "token-field": {
+      "min": 375863,
+      "gzip": 105469
+    },
     "toolbar": {
       "min": 73543,
       "gzip": 22460
@@ -3185,6 +3205,10 @@
     "toggle-group": {
       "min": 73606,
       "gzip": 22762
+    },
+    "token-field": {
+      "min": 382067,
+      "gzip": 106762
     },
     "toolbar": {
       "min": 76162,

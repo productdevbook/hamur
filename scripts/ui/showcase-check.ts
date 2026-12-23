@@ -567,6 +567,9 @@ const components = [
   'AutocompleteVirtualized',
   'MentionInput',
   'MentionInputTriggers',
+  'TokenField',
+  'TokenFieldForm',
+  'TokenFieldTokenize',
 ]
 /** Waits until the nth range input in the example reports `aria-valuenow` = `want`. */
 async function rangeValue(page: Page, nth: number, want: string) {
@@ -3727,6 +3730,18 @@ const mentionClosed = (page: Page, step: string) =>
     () => page.locator('[role=listbox]').count(),
     0,
     () => `${step}: the suggestions are still open`,
+  )
+/** Waits until a Token Field holds `text` with just `tokens` in it; its zero-width guards are left out. */
+const tokenFieldIs = (field: Scope, text: string, tokens: string[], step: string) =>
+  until(
+    field.page(),
+    async () => [
+      ((await field.textContent()) ?? '').replaceAll('\u200b', ''),
+      ...(await field.locator('[data-token]').allTextContents()),
+    ],
+    [text, ...tokens],
+    (got) =>
+      `${step}: the field and its tokens are ${JSON.stringify(got)}, expected ${JSON.stringify([text, ...tokens])}`,
   )
 interface InfiniteNode {
   textContent: string | null
@@ -18965,6 +18980,72 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inputValueIs(field, '#design @Ben ', 'Enter on Ben')
     await mentionClosed(page, 'Enter on Ben')
     return '"#de" lists the channel #design and Enter puts it in; "@" lists the six people, "@be" Ben, and Enter puts in @Ben; the list is named Channels or People and data-trigger follows'
+  },
+  async TokenField(page) {
+    const field = page.locator('.host .token-field')
+    await field.waitFor({ timeout: 3000 })
+    await attributeIs(field, 'role', 'textbox', 'on mount')
+    await attributeIs(field, 'aria-haspopup', 'listbox', 'on mount')
+    await field.click()
+    await field.pressSequentially('Ask @al', { delay: 30 })
+    await mentionOptionsAre(page, ['Alice Johnson'], '"Ask @al"')
+    const named = (name: string) => (isHtml() ? 'Suggestions' : name)
+    const list = page.locator('[role=listbox]')
+    await attributeIs(list, 'aria-label', named('Teammates'), '"Ask @al"')
+    const alice = page.locator('[role=option]', { hasText: 'Alice Johnson' })
+    await attributeIs(field, 'aria-activedescendant', await alice.getAttribute('id'), '"Ask @al"')
+    await page.keyboard.press('Enter')
+    await tokenFieldIs(field, 'Ask @alice ', ['@alice'], 'Enter')
+    await mentionClosed(page, 'Enter')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, 'Ask @alice', ['@alice'], 'Backspace')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, 'Ask ', [], 'Backspace beside the token')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await tokenFieldIs(field, '', [], 'Backspace on everything')
+    await field.pressSequentially('/su', { delay: 30 })
+    await mentionOptionsAre(page, ['Summarize'], '"/su"')
+    await attributeIs(list, 'aria-label', named('Commands'), '"/su"')
+    await page.locator('[role=option]', { hasText: 'Summarize' }).click()
+    await tokenFieldIs(field, '/summarize ', ['/summarize'], 'a press on Summarize')
+    await mentionClosed(page, 'a press on Summarize')
+    return '"@al" lists Alice Johnson and Enter puts in the token @alice, Backspace beside it takes it out whole, "/su" lists the command Summarize and a press puts it in'
+  },
+  async TokenFieldForm(page) {
+    const field = page.locator('.host .token-field')
+    const output = page.locator('.host .token-field-output')
+    await field.waitFor({ timeout: 3000 })
+    await page.locator('.host button[type=submit]').click()
+    await page
+      .locator('.host .error', { hasText: 'Pick at least one person.' })
+      .waitFor({ timeout: 3000 })
+    await field.click()
+    await field.pressSequentially('@be', { delay: 30 })
+    await mentionOptionsAre(page, ['Ben Okafor'], '"@be"')
+    await page.keyboard.press('Enter')
+    await tokenFieldIs(field, '@ben ', ['@ben'], 'Enter')
+    await page.locator('.host button[type=submit]').click()
+    await output.filter({ hasText: /\bben\b/ }).waitFor({ timeout: 3000 })
+    await page.locator('.host button[type=reset]').click()
+    await tokenFieldIs(field, '', [], 'Reset')
+    return 'an empty submit shows the error, "@be" and Enter put in @ben, Send submits its handle and Reset empties the field'
+  },
+  async TokenFieldTokenize(page) {
+    const field = page.locator('.host .token-field')
+    const tags = (text: string) =>
+      page.locator('.host .muted', { hasText: `Tags: ${text}` }).waitFor({ timeout: 3000 })
+    await field.waitFor({ timeout: 3000 })
+    await tags('none')
+    await field.click()
+    await field.pressSequentially('Fix #bug', { delay: 30 })
+    await tokenFieldIs(field, 'Fix #bug', [], '"Fix #bug"')
+    await page.keyboard.press('Space')
+    await tokenFieldIs(field, 'Fix #bug ', ['#bug'], 'Space')
+    await tags('#bug')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await tags('none')
+    return 'a space after #bug makes it a token and lists the tag, undo gives the plain text back'
   },
   async OTPField(page) {
     const slots = page.locator('.host input.otp-input')

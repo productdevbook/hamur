@@ -70,7 +70,11 @@ describe('tokenFieldPrimitive in the DOM', () => {
     vi.restoreAllMocks()
   })
 
-  const setup = async (options: Record<string, unknown> = {}, container?: () => Element) => {
+  const setup = async (
+    options: Record<string, unknown> = {},
+    container?: () => Element,
+    inputProps: Record<string, unknown> = {},
+  ) => {
     const onValueChange = vi.fn()
     const actionsRef: { current: TokenFieldActions | null } = { current: null }
     const instance = k.kernel.createInstance(tokenField.tokenFieldPrimitive, {
@@ -82,8 +86,20 @@ describe('tokenFieldPrimitive in the DOM', () => {
       unmounts.push(mounted.unmount)
       return mounted.element as HTMLElement
     }
-    const input = part('input', 'div', { 'aria-label': 'Message' })
-    input.setAttribute('aria-label', 'Message')
+    const renderInput = () => {
+      const element = part('input', 'div', { 'aria-label': 'Message', ...inputProps })
+      element.setAttribute('aria-label', 'Message')
+      return element
+    }
+    const input = renderInput()
+    const removeInput = unmounts.pop()!
+    let mountedInput = true
+    unmounts.push(() => mountedInput && removeInput())
+    const rerenderInput = () => {
+      removeInput()
+      mountedInput = false
+      return renderInput()
+    }
     const hidden = part('hiddenInput', 'textarea') as HTMLTextAreaElement
     const status = part('status', 'div')
     const tokenStatus = part('tokenStatus', 'div')
@@ -94,7 +110,18 @@ describe('tokenFieldPrimitive in the DOM', () => {
     const press = (item: unknown) =>
       tokenField.tokenFieldKind.aria(instance.state as never, instance.options as never)
         .onItemPress!(item, new MouseEvent('click'))
-    return { instance, input, hidden, status, tokenStatus, onValueChange, value, press, actionsRef }
+    return {
+      instance,
+      input,
+      hidden,
+      status,
+      tokenStatus,
+      onValueChange,
+      value,
+      press,
+      actionsRef,
+      rerenderInput,
+    }
   }
   const isOpen = (instance: { state: unknown }) => (instance.state as { open: boolean }).open
 
@@ -140,6 +167,41 @@ describe('tokenFieldPrimitive in the DOM', () => {
       expect(token.className).toBe('tag')
       expect(token.getAttribute('data-color')).toBe('red')
       expect(token.hasAttribute('onclick')).toBe(false)
+    })
+
+    it('cannot be edited while its own disabled prop is set', async () => {
+      const { instance, input, value, press } = await setup(
+        { items: ['Alice'], defaultValue: [text('@al')] },
+        undefined,
+        { disabled: true },
+      )
+      expect(input.getAttribute('aria-disabled')).toBe('true')
+      expect(input.getAttribute('contenteditable')).toBe('false')
+      expect(input.hasAttribute('tabindex')).toBe(false)
+      select(input, [input.firstChild!, 3])
+      document.dispatchEvent(new Event('selectionchange'))
+      type(input, 'i')
+      send(input, 'paste', { clipboardData: new Data({ 'text/plain': 'x' }) })
+      press('Alice')
+      expect(value()).toEqual([text('@al')])
+      expect(isOpen(instance)).toBe(false)
+    })
+
+    it('leaves out a data attribute whose name is not a valid one', async () => {
+      const props = { 'data-a onpointerdown=x b': '1', 'data-"><i>': '2', 'data-id.1': '3' }
+      const host = document.createElement('div')
+      host.innerHTML = tokenField.getTokenFieldHTML([ann], () => props)
+      const { input } = await setup({ defaultValue: [ann], getTokenProps: () => props })
+      for (const element of [host, input]) {
+        const names = element.querySelector('[data-token]')!.getAttributeNames()
+        expect(names.filter((name) => name.startsWith('data-')).toSorted()).toEqual([
+          'data-id.1',
+          'data-kind',
+          'data-token',
+        ])
+        expect(names.some((name) => name.startsWith('on'))).toBe(false)
+        expect(element.querySelector('i')).toBeNull()
+      }
     })
 
     it('escapes the text and the props in its HTML', () => {
@@ -202,6 +264,7 @@ describe('tokenFieldPrimitive in the DOM', () => {
         unmounts.push(() => unbind?.())
       }
       commit(instance)
+      await flush()
       expect(spy.mock.calls.map(([first]) => first).join()).toContain(message)
     })
   })
@@ -236,6 +299,45 @@ describe('tokenFieldPrimitive in the DOM', () => {
       expect(input.textContent).toBe('ab')
       await flush(60)
       expect(input.textContent).toBe('a')
+    })
+
+    it('keeps the history of what a controlled value accepted when it refuses a change', async () => {
+      const { instance, input, onValueChange } = await setup({ value: [] })
+      const accept = (next: TokenFieldValue) => {
+        instance.update({ onValueChange, value: next } as never)
+        instance.settle()
+      }
+      type(input, 'a')
+      accept([text('a')])
+      type(input, 'b')
+      await flush(60)
+      expect(input.textContent).toBe('a')
+      send(input, 'beforeinput', { inputType: 'historyUndo' })
+      expect(onValueChange.mock.lastCall![0]).toEqual([])
+    })
+
+    it('shows the text of a token again after a script changed it', async () => {
+      const { input } = await setup({ defaultValue: [ann, text('a')] })
+      const token = input.querySelector('[data-token]')!
+      token.innerHTML = '<font>Bob</font>'
+      select(input, [input.lastChild!, 1])
+      type(input, 'b')
+      expect(input.textContent!.replaceAll('\u200b', '')).toBe('Annab')
+      expect(input.querySelector('font')).toBeNull()
+    })
+
+    it('says nothing about a token whose removal by the browser is canceled', async () => {
+      const cancel = (_: unknown, details: { cancel(): void }) => details.cancel()
+      const { input, value, status } = await setup({
+        defaultValue: [text('a'), ann],
+        onValueChange: cancel,
+      })
+      input.focus()
+      input.querySelector('[data-token]')!.remove()
+      send(input, 'input', { inputType: 'deleteContentBackward' })
+      expect(value()).toEqual([text('a'), ann])
+      expect(input.querySelectorAll('[data-token]')).toHaveLength(1)
+      expect(status.textContent).toBe('')
     })
 
     it('shows a controlled value the app replaced, and forgets the history', async () => {
@@ -288,6 +390,70 @@ describe('tokenFieldPrimitive in the DOM', () => {
       expect(value()).toEqual([text('#a ')])
     })
 
+    it('leaves the history and the caret as they were when a new token is canceled', async () => {
+      const { input, value } = await setup({
+        tokenize: (given: string) => (given === '#a' ? [{ type: 'token', text: '#a' }] : null),
+        onValueChange: (next: TokenFieldValue, details: { cancel(): void }) => {
+          if (next.some((segment) => segment.type === 'token')) details.cancel()
+        },
+      })
+      type(input, '#a ')
+      expect(value()).toEqual([text('#a')])
+      expect(document.getSelection()!.focusOffset).toBe(2)
+      send(input, 'beforeinput', { inputType: 'historyRedo' })
+      expect(value()).toEqual([text('#a')])
+      send(input, 'beforeinput', { inputType: 'historyUndo' })
+      expect(value()).toEqual([])
+      send(input, 'beforeinput', { inputType: 'historyRedo' })
+      expect(value()).toEqual([text('#a')])
+    })
+
+    const compose = (input: HTMLElement, data: string) => {
+      const selection = document.getSelection()!
+      const node = selection.focusNode as Text
+      const at = selection.focusOffset
+      node.insertData(at, data)
+      selection.collapse(node, at + data.length)
+      send(input, 'input', { inputType: 'insertCompositionText', data, isComposing: true })
+    }
+
+    it('takes a canceled composition back when it ends, with the caret', async () => {
+      const { input, value } = await setup({
+        defaultValue: [text('ab')],
+        onValueChange: (next: TokenFieldValue, details: { cancel(): void }) => {
+          if (next[0].text.length > 3) details.cancel()
+        },
+      })
+      select(input, [input.firstChild!, 1])
+      send(input, 'compositionstart')
+      compose(input, 'に')
+      compose(input, 'ほ')
+      compose(input, 'ん')
+      expect(value()).toEqual([text('aにb')])
+      expect(input.textContent).toBe('aにほんb')
+      send(input, 'compositionend')
+      expect(input.textContent).toBe('aにb')
+      expect(document.getSelection()!.focusOffset).toBe(2)
+      type(input, 'c')
+      expect(input.textContent).toBe('aにb')
+    })
+
+    it('ends the composition of an Input that is removed', async () => {
+      const { instance, input, rerenderInput } = await setup({
+        items: ['Alice', 'Bob'],
+        defaultValue: [text('@')],
+      })
+      const state = instance.state as unknown as { composing: boolean; filterText: string }
+      select(input, [input.firstChild!, 1])
+      send(input, 'compositionstart')
+      expect(state.composing).toBe(true)
+      const next = rerenderInput()
+      expect((instance.state as unknown as typeof state).composing).toBe(false)
+      select(next, [next.firstChild!, 1])
+      type(next, 'b')
+      expect((instance.state as unknown as typeof state).filterText).toBe('b')
+    })
+
     it('writes nothing while composing, and reports the text', async () => {
       const { instance, input, value } = await setup({ defaultValue: [ann] })
       const node = input.lastChild as Text
@@ -331,6 +497,17 @@ describe('tokenFieldPrimitive in the DOM', () => {
       enter(input)
       expect(onSubmit).toHaveBeenCalledTimes(1)
       expect(value()).toEqual([text('a\n')])
+    })
+
+    it('submits what a controlled value holds once it answered the last change', async () => {
+      const onSubmit = vi.fn()
+      const { input, onValueChange } = await setup({ value: [text('a')], onSubmit })
+      select(input, [input.firstChild!, 1])
+      type(input, 'b')
+      expect(onValueChange.mock.lastCall![0]).toEqual([text('ab')])
+      enter(input)
+      await flush(80)
+      expect(onSubmit.mock.calls.map(([value]) => value)).toEqual([[text('a')]])
     })
 
     it('presses the submit button of the form on one line', async () => {
@@ -419,6 +596,26 @@ describe('tokenFieldPrimitive in the DOM', () => {
       expect(isOpen(instance)).toBe(false)
     })
 
+    it.each([
+      { name: 'paste', given: { clipboardData: new Data({ 'text/plain': '@al' }) } },
+      {
+        name: 'drop',
+        given: { dataTransfer: new Data({ 'text/plain': '@al' }), clientX: 0, clientY: 0 },
+      },
+    ])('stays closed after a $name, until the text is typed on', async ({ name, given }) => {
+      const { instance, input, value } = await setup({ items })
+      input.focus()
+      Object.assign(document, {
+        caretPositionFromPoint: () => ({ offsetNode: input, offset: 0 }),
+      })
+      send(input, name, given)
+      delete (document as { caretPositionFromPoint?: unknown }).caretPositionFromPoint
+      expect(value()).toEqual([text('@al')])
+      expect(isOpen(instance)).toBe(false)
+      type(input, 'i')
+      expect(isOpen(instance)).toBe(true)
+    })
+
     it('inserts nothing when the insertion is canceled', async () => {
       const { instance, input, value, press } = await setup({
         items,
@@ -474,6 +671,19 @@ describe('tokenFieldPrimitive in the DOM', () => {
       await flush(5)
       expect(value()).toEqual([ann])
       expect(input.textContent!.replaceAll('\u200b', '')).toBe('Ann')
+    })
+
+    it('forgets the history when the form resets a field that is back at its default', async () => {
+      const form = document.createElement('form')
+      document.body.append(form)
+      const { input, value, actionsRef } = await setup({}, () => form)
+      type(input, 'x')
+      actionsRef.current!.clear()
+      expect(value()).toEqual([])
+      form.reset()
+      await flush(5)
+      actionsRef.current!.undo()
+      expect(value()).toEqual([])
     })
 
     it('sends the focus of the form control to the Input', async () => {

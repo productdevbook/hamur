@@ -251,7 +251,9 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
       this.setOpen(false, reason, event)
       return
     }
-    const typed = shouldOpenMentionInput((event as InputEvent | undefined)?.inputType)
+    // A paste, a cut and a drop have no `inputType`: their own type is not one of typing.
+    const { type = 'input', inputType } = (event ?? {}) as Partial<InputEvent>
+    const typed = shouldOpenMentionInput(inputType ?? (type === 'input' ? undefined : type))
     if (this.isOpen()) {
       if (!typed && previous?.start !== next.start) {
         this.setOpen(false, reason, event)
@@ -281,7 +283,7 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
     }
   }
 
-  handleCompositionEnd(event: Event) {
+  handleCompositionEnd(event?: Event) {
     this.composing = false
     if (this.source.element()) {
       this.syncQuery(REASONS.inputChange, event)

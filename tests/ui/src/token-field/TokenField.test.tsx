@@ -137,6 +137,24 @@ describe.skipIf(!ported)('<TokenField />', () => {
       expect(input()).not.toHaveAttribute('tabindex')
     })
 
+    it('takes no edit while the Input itself is disabled', async () => {
+      const onValueChange = vi.fn()
+      await render(
+        <People
+          rootProps={{ defaultValue: [text('@a')], onValueChange }}
+          inputProps={{ disabled: true }}
+        />,
+      )
+      expect(input()).toHaveAttribute('aria-disabled', 'true')
+      expect(input()).toHaveAttribute('contenteditable', 'false')
+      expect(input()).not.toHaveAttribute('tabindex')
+      await caret(2)
+      await clipboard('paste', new Data({ 'text/plain': 'l' }))
+      await beforeInput('historyUndo')
+      expect(shown()).toBe('@a')
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
     it('takes its name from Field.Label', async () => {
       await render(<InField />)
       expect(screen.getByRole('textbox', { name: 'Message' })).toBe(input())
@@ -145,6 +163,7 @@ describe.skipIf(!ported)('<TokenField />', () => {
     it('warns about a field without a name', async () => {
       await expect(async () => {
         await render(<Basic noLabel />)
+        await wait(20)
       }).toWarnDev('Base UI: TokenField.Input has no accessible name')
     })
 
@@ -531,6 +550,16 @@ describe.skipIf(!ported)('<TokenField />', () => {
       expect(isOpen()).toBe(false)
     })
 
+    it('stays closed after a paste, until the text is typed on', async () => {
+      await render(<People />)
+      await focus()
+      await clipboard('paste', new Data({ 'text/plain': '@a' }))
+      expect(shown()).toBe('@a')
+      expect(isOpen()).toBe(false)
+      await type('l')
+      expect(isOpen()).toBe(true)
+    })
+
     it('closes on Escape and keeps that query closed', async () => {
       await render(<People />)
       await focus()
@@ -663,6 +692,19 @@ describe.skipIf(!ported)('<TokenField />', () => {
       expect(formValue()).toBe('Ann')
     })
 
+    it('forgets the history on a reset that changes nothing', async () => {
+      await render(<InForm />)
+      await focus()
+      await type('x')
+      await erase()
+      await act(async () => button('Reset').click())
+      await act(afterReset)
+      await settle()
+      await focus()
+      await undo()
+      expect(shown()).toBe('')
+    })
+
     it('keeps the value when the reset is canceled', async () => {
       await render(<InForm rootProps={{ defaultValue: [ann] }} />)
       await caret(1)
@@ -720,6 +762,7 @@ describe.skipIf(!ported)('<TokenField />', () => {
       await caret(0)
       await type('> ')
       expect(shown()).toBe('> Ask Ann <b>now</b>')
+      await act(async () => input().blur())
     })
   })
 
@@ -769,6 +812,9 @@ describe.skipIf(!ported)('<TokenField />', () => {
       await keys(`{${modifier}>}{Backspace}{/${modifier}}`)
       expect(lastValue(onValueChange)).toEqual([ann, text(' one ')])
       await keys(`{${modifier}>}{Backspace}{/${modifier}}`)
+      expect(lastValue(onValueChange)).toEqual([ann, text(' ')])
+      await keys(`{${modifier}>}{Backspace}{/${modifier}}`)
+      expect(lastValue(onValueChange)).toEqual([ann])
       await keys(`{${modifier}>}{Backspace}{/${modifier}}`)
       expect(lastValue(onValueChange)).toEqual([])
     })
@@ -801,7 +847,7 @@ describe.skipIf(!ported)('<TokenField />', () => {
     it('steps over a token in visual order in right-to-left text', async () => {
       const onValueChange = await open(
         { defaultValue: [text('שלום '), ann, text(' עולם')] },
-        { dir: 'rtl' },
+        { dir: 'rtl', style: { display: 'block' } },
       )
       await keys('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}x')
       expect(lastValue(onValueChange)).toEqual([text('שלום x'), ann, text(' עולם')])

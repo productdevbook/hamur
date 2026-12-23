@@ -204,6 +204,9 @@ function pointAt(position: number): [Node, number] {
   let at = 0
   const children = Array.from(host.childNodes)
   for (const [index, child] of children.entries()) {
+    if (child.nodeType === 8) {
+      continue
+    }
     if (child.nodeType !== 3) {
       if (at === position) {
         return [host, index]

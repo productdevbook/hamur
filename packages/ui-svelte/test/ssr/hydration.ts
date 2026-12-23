@@ -202,7 +202,8 @@ function describeNode(node: Node): string {
     }
   }
   attributes.sort()
-  const children = Array.from(element.childNodes).map(describeNode).join('')
+  const children =
+    tag === 'textarea' ? '' : Array.from(element.childNodes).map(describeNode).join('')
   return `<${[tag, ...attributes].join(' ')}>${children}</${tag}>`
 }
 
@@ -216,6 +217,10 @@ function describeNode(node: Node): string {
 export function describeTree(container: Element) {
   return Array.from(container.childNodes).map(describeNode).join('').replace(/\s+/g, ' ').trim()
 }
+
+/** Markup without a textarea's text, which Svelte clears as it hydrates one with a `value`: `describeTree` reads the value. */
+const withoutTextareaText = (html: string) =>
+  html.replace(/(<textarea[^>]*>)[^<]*(?=<\/textarea>)/g, '$1')
 
 export interface ServerRenderingReport {
   /** Two server renders of the same props give the same markup. */
@@ -257,15 +262,14 @@ export async function checkServerRendering(
   clientRender.unmount()
   const parser = document.createElement('div')
   parser.innerHTML = html
-  const parsedHtml = parser.innerHTML
+  const parsedHtml = withoutTextareaText(parser.innerHTML)
   const hydrated = await hydrateOnClient(client, html, props)
   const hydratedTree = describeTree(document.body)
   // jsdom has no `inert` property, so Svelte writes `inert: true` as `inert="true"` where a browser
   // sets the property (`inert=""`, what the server writes).
+  const keptHtml = withoutTextareaText(hydrated.hydratedHtml)
   const hydratedHtml =
-    'inert' in HTMLElement.prototype
-      ? hydrated.hydratedHtml
-      : hydrated.hydratedHtml.replace(/ inert="true"/g, ' inert=""')
+    'inert' in HTMLElement.prototype ? keptHtml : keptHtml.replace(/ inert="true"/g, ' inert=""')
   return {
     report: {
       deterministic,

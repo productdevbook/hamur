@@ -179,8 +179,11 @@ function describePage() {
       const control = element as HTMLInputElement
       attributes.push(`.value="${control.value}"`, `.checked=${control.checked}`)
     }
+    if (tag === 'textarea') attributes.push(`.value="${(element as HTMLTextAreaElement).value}"`)
     attributes.sort()
     lines.push(`${indent}<${[tag, ...attributes].join(' ')}>`)
+    // Its text is the default the server writes, as an input's `value` attribute is.
+    if (tag === 'textarea') return
     for (const child of Array.from(element.childNodes)) {
       describe(child, depth + 1)
     }

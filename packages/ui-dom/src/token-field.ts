@@ -121,11 +121,13 @@ function getPieces(value: TokenFieldValue): Piece[] {
   return pieces
 }
 
+const DATA_ATTRIBUTE = /^data-[\w.-]+$/
+
 function getTokenAttributes(token: TokenFieldToken, getTokenProps: GetTokenProps | undefined) {
   const { className, class: classes, ...given } = getTokenProps?.(token) ?? {}
   const attributes: Record<string, string> = {}
   for (const [name, value] of Object.entries(given)) {
-    if (name.startsWith('data-') && value !== undefined) attributes[name] = String(value)
+    if (DATA_ATTRIBUTE.test(name) && value !== undefined) attributes[name] = String(value)
   }
   const joined = [className, classes].filter(Boolean).join(' ')
   if (joined) attributes.class = joined
@@ -171,6 +173,9 @@ interface Layout {
   length: number
   places: (TextNodePlace | TokenNodePlace)[]
 }
+
+const hasText = (node: Node, text: string) =>
+  node.textContent === text && node.childNodes.length === (text ? 1 : 0)
 
 const isTextPlace = (place: TextNodePlace | TokenNodePlace): place is TextNodePlace =>
   'positions' in place
@@ -292,10 +297,15 @@ class TokenFieldContent {
     return node !== null && this.guards.has(node) && (node as Text).data === GUARD
   }
 
+  /** The nodes of the field: a renderer's comments (Svelte's hydration markers) stay as they are. */
+  private children() {
+    return Array.from(this.host.childNodes).filter(({ nodeType }) => nodeType !== 8)
+  }
+
   /** Whether the nodes are the ones the value gives; an empty field may hold the browser's `<br>`. */
   isClean(value: TokenFieldValue) {
     const pieces = getPieces(value)
-    const children = Array.from(this.host.childNodes)
+    const children = this.children()
     if (pieces.length === 0) {
       return children.length === 0 || (children.length === 1 && children[0].nodeName === 'BR')
     }
@@ -311,19 +321,19 @@ class TokenFieldContent {
       return node.nodeType === 3 && !this.guards.has(node) && (node as Text).data === piece.text
     }
     const token = this.tokens.get(node)
-    return token !== undefined && isSameTokenFieldSegment(token, piece.token)
+    return (
+      token !== undefined &&
+      isSameTokenFieldSegment(token, piece.token) &&
+      hasText(node, piece.token.text)
+    )
   }
 
   /** Takes over the nodes a renderer emitted (`getTokenFieldHTML`), then writes what differs. */
   adopt(value: TokenFieldValue) {
-    const joined: string[] = ['']
     const elements: HTMLElement[] = []
-    for (const child of Array.from(this.host.childNodes)) {
-      if (child.nodeType === 3) joined[joined.length - 1] += (child as Text).data
-      else if (child.nodeType === 1) {
-        elements.push(child as HTMLElement)
-        joined.push('')
-      }
+    for (const child of this.children()) {
+      if (child.nodeType === 1) elements.push(child as HTMLElement)
+      else if ((child as Text).data === GUARD) this.guards.add(child)
     }
     const tokens = value.filter(isTokenFieldToken)
     if (tokens.length === elements.length) {
@@ -341,7 +351,7 @@ class TokenFieldContent {
   write(value: TokenFieldValue) {
     if (this.isClean(value)) return
     const pieces = getPieces(value)
-    const children = Array.from(this.host.childNodes)
+    const children = this.children()
     let start = 0
     while (
       start < pieces.length &&
@@ -463,8 +473,10 @@ export interface TokenFieldControllerParams extends SuggestionParams {
 interface Edit {
   value: TokenFieldValue
   selection: TokenFieldSelection
-  /** `null`: a step of the history itself. */
+  /** `null`: a step of the history itself, which `history` is. */
   kind: TokenFieldEditKind | null
+  /** What the edit is added to, when not the history as it is. */
+  history?: TokenFieldHistory | undefined
   reason: TokenFieldChangeReason
   event?: Event | undefined
   suggestions?: SuggestionEdit | undefined
@@ -524,11 +536,13 @@ export class TokenFieldController {
   private value: TokenFieldValue
   private selection: TokenFieldSelection
   private history: TokenFieldHistory
-  /** The value of the last render, and what was reported since a render took one over. */
+  /** The value of the last render, and the history before and after each change it has yet to answer. */
   private given: TokenFieldValue
-  private emitted: TokenFieldValue[] = []
+  private pending: TokenFieldHistory[] = []
   private committing = false
   private composing = false
+  /** What a composition wrote and the app canceled, and the caret before it. */
+  private refused: { value: TokenFieldValue; selection: TokenFieldSelection } | null = null
   /** Whether a key or a press moved the caret since the focus: only then is a token said. */
   private navigating = false
   private shiftKey = false
@@ -536,6 +550,8 @@ export class TokenFieldController {
   private caretBefore: TokenFieldSelection | null = null
   private lastTokenProps: GetTokenProps | undefined
   private readonly revertTimeout = new Timeout()
+  private readonly submitTimeout = new Timeout()
+  private readonly nameTimeout = new Timeout()
   private readonly formReset = new FormReset((event) => this.handleReset(event))
 
   constructor(private readonly getParams: () => TokenFieldControllerParams) {
@@ -553,7 +569,7 @@ export class TokenFieldController {
               triggers: this.getParams().triggers,
             })
           : null,
-      editable: () => this.content !== null && this.getParams().suggestions,
+      editable: () => this.isEnabled() && this.getParams().suggestions,
     })
   }
 
@@ -598,8 +614,13 @@ export class TokenFieldController {
       abort.abort()
       this.abort = null
       this.content = null
-      this.composing = false
+      this.dragging = null
+      this.caretBefore = null
       this.revertTimeout.clear()
+      this.submitTimeout.clear()
+      if (!this.composing) return
+      this.endComposition()
+      this.suggestions.handleCompositionEnd()
     }
   }
 
@@ -615,6 +636,8 @@ export class TokenFieldController {
     this.abort = null
     this.formReset.dispose()
     this.revertTimeout.clear()
+    this.submitTimeout.clear()
+    this.nameTimeout.clear()
   }
 
   /** The dev checks, once per Root after it mounted. */
@@ -626,13 +649,16 @@ export class TokenFieldController {
     for (const char of this.getParams().invalidTriggers) {
       console.error(getMentionInputTriggerError(char, 'TokenField'))
     }
-    const host = this.content?.host
-    if (
-      host &&
-      !['aria-label', 'aria-labelledby', 'title'].some((name) => host.hasAttribute(name))
-    ) {
-      console.warn(NO_NAME_MESSAGE)
-    }
+    // A Field.Label names the Input a render later.
+    this.nameTimeout.start(0, () => {
+      const host = this.content?.host
+      if (
+        host &&
+        !['aria-label', 'aria-labelledby', 'title'].some((name) => host.hasAttribute(name))
+      ) {
+        console.warn(NO_NAME_MESSAGE)
+      }
+    })
   }
 
   getSelection() {
@@ -645,7 +671,12 @@ export class TokenFieldController {
 
   private canEdit() {
     const { disabled, readOnly } = this.getParams()
-    return this.content !== null && !disabled && !readOnly
+    return this.isEnabled() && !disabled && !readOnly
+  }
+
+  /** Whether there is an Input, not `disabled` by its own prop. */
+  private isEnabled() {
+    return this.content !== null && this.content.host.getAttribute('aria-disabled') !== 'true'
   }
 
   private isFocused() {
@@ -820,7 +851,17 @@ export class TokenFieldController {
     const { content } = this
     if (!content) return false
     const previous = this.value
-    const before = this.caretBefore ?? this.selection
+    const before = this.refused?.selection ?? this.caretBefore ?? this.selection
+    const base = edit.history ?? this.history
+    const history =
+      edit.kind === null
+        ? base
+        : recordTokenFieldHistory(base, {
+            kind: edit.kind,
+            before: edit.history ? base.present.selection : before,
+            after: { value: edit.value, selection: edit.selection },
+            time: edit.event?.timeStamp ?? performance.now(),
+          })
     this.caretBefore = null
     if (!isSameTokenFieldValue(previous, edit.value)) {
       const details = createChangeEventDetails(edit.reason, edit.event)
@@ -835,20 +876,16 @@ export class TokenFieldController {
       if (details.isCanceled) {
         this.value = previous
         this.selection = before
+        if (this.composing) this.refused = { value: edit.value, selection: before }
         this.paint()
         return false
       }
-      this.emitted.push(edit.value)
+      if (this.pending.length === 0) this.pending.push(this.history)
+      this.pending.push(history)
       this.revertTimeout.clear()
     }
-    if (edit.kind !== null) {
-      this.history = recordTokenFieldHistory(this.history, {
-        kind: edit.kind,
-        before,
-        after: { value: edit.value, selection: edit.selection },
-        time: edit.event?.timeStamp ?? performance.now(),
-      })
-    }
+    this.refused = null
+    this.history = history
     this.selection = edit.selection
     this.paint()
     this.suggestions.handleTextChange(edit.event, edit.suggestions ?? null)
@@ -868,8 +905,13 @@ export class TokenFieldController {
     content.select(startOf(this.selection), endOf(this.selection))
   }
 
-  /** After a render: the value the app gave, the tokens' props, and a popup `disabled` closes. */
-  sync() {
+  /**
+   * After a render: the value the app gave, the tokens' props, and a popup `disabled` closes.
+   * `late`: the app had its time to answer the last change.
+   */
+  sync(late = false) {
+    // Vue binds the control before it puts it into the form.
+    this.formReset.sync(this.formInput)
     const params = this.getParams()
     if (this.lastTokenProps !== params.getTokenProps && !this.composing) {
       this.lastTokenProps = params.getTokenProps
@@ -881,31 +923,30 @@ export class TokenFieldController {
     const unchanged = isSameTokenFieldValue(given, this.given)
     this.given = given
     if (isSameTokenFieldValue(given, this.value)) {
-      this.settleEmitted()
+      this.settlePending()
       return
     }
     // The app still holds a value from before the last change: it may be about to render the new one.
-    const isBehind =
-      this.emitted.length > 0 &&
-      (unchanged || this.emitted.some((value) => isSameTokenFieldValue(given, value)))
-    if (isBehind) {
+    const [known] = this.pending.filter(({ present }) =>
+      isSameTokenFieldValue(given, present.value),
+    )
+    if (!late && this.pending.length > 0 && (unchanged || known)) {
       if (!this.revertTimeout.isStarted()) {
-        this.revertTimeout.start(CONTROLLED_DELAY, () => {
-          this.emitted = []
-          this.sync()
-        })
+        this.revertTimeout.start(CONTROLLED_DELAY, () => this.sync(true))
       }
       return
     }
-    this.settleEmitted()
+    this.settlePending()
     this.selection = mapTokenFieldSelection(this.value, given, this.selection)
     this.value = given
-    this.history = createTokenFieldHistory({ value: given, selection: this.selection })
+    this.history = known
+      ? closeTokenFieldHistory(known)
+      : createTokenFieldHistory({ value: given, selection: this.selection })
     this.paint()
   }
 
-  private settleEmitted() {
-    this.emitted = []
+  private settlePending() {
+    this.pending = []
     this.revertTimeout.clear()
   }
 
@@ -974,7 +1015,7 @@ export class TokenFieldController {
   /** Replaces the query with the item's token, or its text. */
   insertItem(item: any, event?: Event) {
     const query = this.suggestions.getQuery()
-    if (!this.content || !query) return
+    if (!this.canEdit() || !query) return
     const params = this.getParams()
     const given = params.getToken(item, query.trigger)
     const segments = foldTokenFieldValue(
@@ -1009,27 +1050,28 @@ export class TokenFieldController {
   }
 
   private moveHistory(direction: 'undo' | 'redo', reason: SuggestionEdit['reason'], event?: Event) {
-    const next = moveTokenFieldHistory(this.history, direction)
-    if (!next) return
-    const { value, selection } = next.present
-    const previous = this.history
-    this.history = next
-    const edit = { reason, open: false }
-    if (this.commit({ value, selection, kind: null, reason, event, suggestions: edit })) {
+    const history = moveTokenFieldHistory(this.history, direction)
+    if (!history) return
+    const suggestions = { reason, open: false }
+    if (this.commit({ ...history.present, kind: null, history, reason, event, suggestions })) {
       this.scrollToCaret()
-    } else {
-      this.history = previous
     }
   }
 
   private handleReset(event: Event) {
     const params = this.getParams()
     const value = normalizeTokenFieldValue(params.defaultValue)
+    const details = createChangeEventDetails(REASONS.none, event)
     this.endComposition()
-    if (!isSameTokenFieldValue(value, this.value)) {
-      const details = createChangeEventDetails(REASONS.none, event)
-      params.setValue(value, details)
+    if (!isSameTokenFieldValue(value, this.value)) params.setValue(value, details)
+    if (!details.isCanceled) {
+      this.settlePending()
+      this.sync()
+      if (isSameTokenFieldValue(value, this.value)) {
+        this.history = createTokenFieldHistory({ value: this.value, selection: this.selection })
+      }
     }
+    this.paint()
     this.suggestions.reset(event)
   }
 
@@ -1193,11 +1235,13 @@ export class TokenFieldController {
 
   private remove(start: number, end: number, event: Event) {
     const removed = sliceTokenField(this.value, start, end).filter(isTokenFieldToken)
-    if (!this.replace(start, end, [], REASONS.inputChange, event)) return
-    if (removed.length > 0) {
-      const text = removed.map((token) => token.text).join(', ')
-      this.suggestions.liveStatus.announce(this.getParams().labels.removed(text))
-    }
+    if (this.replace(start, end, [], REASONS.inputChange, event)) this.announceRemoved(removed)
+  }
+
+  private announceRemoved(removed: TokenFieldValue) {
+    if (removed.length === 0) return
+    const text = removed.map((token) => token.text).join(', ')
+    this.suggestions.liveStatus.announce(this.getParams().labels.removed(text))
   }
 
   /** The caret to the edge of the line as it wraps, which only the browser knows. */
@@ -1224,11 +1268,18 @@ export class TokenFieldController {
       )
       return
     }
-    if (onSubmit) {
-      onSubmit(this.value, createChangeEventDetails(REASONS.keyboard, event))
+    this.submit(event)
+  }
+
+  /** Submits once the app answered the last change: it may refuse it. */
+  private submit(event: InputEvent) {
+    if (this.pending.length > 0) {
+      this.submitTimeout.start(CONTROLLED_DELAY, () => this.submit(event))
       return
     }
-    submitForm(this.formInput?.form ?? null)
+    const { onSubmit } = this.getParams()
+    if (onSubmit) onSubmit(this.value, createChangeEventDetails(REASONS.keyboard, event))
+    else submitForm(this.formInput?.form ?? null)
   }
 
   /** The browser's edit, read back from the nodes. */
@@ -1284,16 +1335,13 @@ export class TokenFieldController {
       const segments = tokenizeTokenFieldText(text, tokenize)
       if (segments) {
         const next = replaceTokenFieldRange(read, run.start, end, segments)
-        this.history = closeTokenFieldHistory(
-          recordTokenFieldHistory(this.history, {
+        this.commit({
+          history: recordTokenFieldHistory(this.history, {
             kind,
             before,
             after: { value: read, selection },
             time: event.timeStamp,
           }),
-        )
-        this.caretBefore = selection
-        this.commit({
           value: next.value,
           selection: caretAt(next.caret + typed.length),
           kind: 'step',
@@ -1303,10 +1351,8 @@ export class TokenFieldController {
         return
       }
     }
-    this.commit({ value: read, selection, kind, reason: REASONS.inputChange, event })
-    if (removed.length > 0) {
-      const text = removed.map((token) => token.text).join(', ')
-      this.suggestions.liveStatus.announce(this.getParams().labels.removed(text))
+    if (this.commit({ value: read, selection, kind, reason: REASONS.inputChange, event })) {
+      this.announceRemoved(removed)
     }
   }
 
@@ -1319,12 +1365,15 @@ export class TokenFieldController {
 
   handleCompositionEnd(event: Event) {
     if (!this.composing) return
+    const { content, refused } = this
     this.endComposition()
-    const { content } = this
     if (content) {
       const layout = content.read()
+      // Firefox sends the last `input` after this event: other content is still to be read.
       if (isSameTokenFieldValue(layout.value, this.value)) {
         this.selection = this.readSelection(layout) ?? this.selection
+        this.paint()
+      } else if (refused && isSameTokenFieldValue(layout.value, refused.value)) {
         this.paint()
       }
     }
@@ -1335,6 +1384,8 @@ export class TokenFieldController {
   private endComposition() {
     if (!this.composing) return
     this.composing = false
+    this.selection = this.refused?.selection ?? this.selection
+    this.refused = null
     this.history = closeTokenFieldHistory(this.history)
     this.getParams().setComposing(false)
   }
@@ -1506,8 +1557,8 @@ export interface TokenFieldView extends ComboboxView {
 
 const controllers = new WeakMap<AnyInstance, TokenFieldController>()
 
-const disabledOf = (state: TokenFieldView, options: Flags) =>
-  Boolean(state.field?.disabled || options.disabled)
+const disabledOf = (state: TokenFieldView, options: Flags, props?: Flags) =>
+  Boolean(state.field?.disabled || options.disabled || props?.disabled)
 const suggestionsOf = (options: Flags) =>
   options.items !== undefined || options.filteredItems !== undefined
 
@@ -1756,15 +1807,16 @@ function tokenFieldSlots(slot: (def: any) => any) {
       'aria-haspopup': inputAria('aria-haspopup'),
       'aria-controls': inputAria('aria-controls'),
       'aria-autocomplete': inputAria('aria-autocomplete'),
-      'aria-disabled': (state: TokenFieldView, options: Flags) => bool(disabledOf(state, options)),
-      contenteditable: (state: TokenFieldView, options: Flags) =>
+      'aria-disabled': (state: TokenFieldView, options: Flags, props: Flags) =>
+        bool(disabledOf(state, options, props)),
+      contenteditable: (state: TokenFieldView, options: Flags, props: Flags) =>
         state.editable === null
           ? undefined
-          : disabledOf(state, options) || options.readOnly
+          : disabledOf(state, options, props) || options.readOnly
             ? 'false'
             : state.editable,
-      tabindex: (state: TokenFieldView, options: Flags) =>
-        disabledOf(state, options) ? undefined : '0',
+      tabindex: (state: TokenFieldView, options: Flags, props: Flags) =>
+        disabledOf(state, options, props) ? undefined : '0',
       style: 'white-space:pre-wrap',
       autocomplete: none,
       spellcheck: none,

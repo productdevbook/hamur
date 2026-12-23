@@ -19,7 +19,8 @@ import {
 } from '@hamur/ui-dom/image-cropper'
 import { fileUploadPrimitive, fileUploadTags } from '@hamur/ui-dom/file-upload'
 import { mentionInputPrimitive, mentionInputTags } from '@hamur/ui-dom/mention-input'
-import { tokenFieldPrimitive, tokenFieldTags } from '@hamur/ui-dom/token-field'
+import { getTokenFieldHTML, tokenFieldPrimitive, tokenFieldTags } from '@hamur/ui-dom/token-field'
+import type { TokenFieldValue } from '@hamur/ui-core/token-field'
 import type { AnyInstance, Primitive } from '@hamur/ui-core/primitive/index'
 import {
   attributesOf,
@@ -404,8 +405,9 @@ function tokenField(): WebBuilder {
       ),
     }),
     markup({ itemDisabled, inPlace, ...props }) {
-      const instance = serverInstance(target, { ...props, items: undefined })
+      const instance = serverInstance(target, { ...props, items: PEOPLE })
       const at = shown(instance, partOf(instance, names, tags))
+      const value = (props.value ?? props.defaultValue ?? []) as TokenFieldValue
       const items = PEOPLE.map((person) =>
         at(
           'item',
@@ -427,7 +429,7 @@ function tokenField(): WebBuilder {
           names('root'),
           '',
           '',
-          `<${names('input')} aria-label="Message" ${attributesOf(instance, 'input')}></${names('input')}>` +
+          `<${names('input')} aria-label="Message" ${attributesOf(instance, 'input')}>${getTokenFieldHTML(value)}</${names('input')}>` +
             (inPlace ? positioner : at('portal', {}, positioner)),
           authoredOf(target, props).attributes,
         ) +

@@ -23,7 +23,7 @@ export function listForm(inputs: FormInputs): typeof FormControl {
   return class extends FormControl {
     static override hidden = inputs.slots ?? []
     protected override main = inputs.main
-    protected override tag = inputs.tag ?? ('input' as const)
+    protected override tag: 'input' | 'textarea' = inputs.tag ?? 'input'
 
     protected override slots() {
       return [...(inputs.slots ?? [])]

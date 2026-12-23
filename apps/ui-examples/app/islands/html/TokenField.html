@@ -10,7 +10,7 @@
     <hamur-token-field-positioner class="select-positioner" side-offset="6">
       <hamur-token-field-popup class="select-popup token-field-popup">
         <hamur-token-field-empty class="combobox-empty">No matches.</hamur-token-field-empty>
-        <hamur-token-field-list class="select-list" aria-label="Teammates">
+        <hamur-token-field-list class="select-list" aria-label="Suggestions">
           <hamur-token-field-item class="select-item plain" value="alice"
             >Alice Johnson</hamur-token-field-item
           >
@@ -63,7 +63,6 @@
   }
   const commands = { summarize: 'Summarize', translate: 'Translate', explain: 'Explain' }
   const root = document.querySelector('#prompt')
-  const list = root.querySelector('hamur-token-field-list')
 
   root.trigger = ['@', { char: '/', startOfLine: true }]
   root.items = Object.keys(people)
@@ -74,9 +73,6 @@
     value: handle,
   })
   root.onQueryChange = (query) => {
-    if (!query) return
-    const command = query.trigger === '/'
-    root.items = Object.keys(command ? commands : people)
-    list.setAttribute('aria-label', command ? 'Commands' : 'Teammates')
+    if (query) root.items = Object.keys(query.trigger === '/' ? commands : people)
   }
 </script>

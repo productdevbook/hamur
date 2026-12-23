@@ -33,6 +33,7 @@ import { Menu } from '@base-ui/react/menu'
 import { MonthField } from '@base-ui/react/month-field'
 import { Menubar } from '@base-ui/react/menubar'
 import { MentionInput } from '@base-ui/react/mention-input'
+import { TokenField } from '@base-ui/react/token-field'
 import { NavigationMenu } from '@base-ui/react/navigation-menu'
 import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
@@ -367,6 +368,7 @@ const components: Record<string, unknown> = {
   MonthField,
   Menubar,
   MentionInput,
+  TokenField,
   NavigationMenu,
   Meter,
   MeterGroup,

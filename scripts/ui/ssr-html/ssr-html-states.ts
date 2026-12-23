@@ -1541,32 +1541,37 @@ expectedLogs['file-upload'] = [
       'the Dropzone takes its generated id and reads the Triggers inside it when they bind (a Dropzone with a Trigger is no button), which the five do in their effects after hydrating',
   },
 ]
-knownDivergences['mention-input'] = [
-  ...(knownDivergences['mention-input'] ?? []),
-  { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
-  {
-    framework: 'web',
-    attribute: 'dir',
-    reason:
-      'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
-  },
-  NO_HIDDEN_INPUT,
-]
-expectedLogs['mention-input'] = [
-  ...WEB_LIST_LOGS,
-  {
-    match: /^hamur-mention-input-(?:positioner|popup|arrow): the upgrade wrote data-align again$/,
-    states: () => true,
-    reason:
-      "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
-  },
-  {
-    match: /^textarea: the upgrade wrote (?:id|autocomplete) again$/,
-    states: () => true,
-    reason:
-      "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
-  },
-]
+for (const id of ['mention-input', 'token-field']) {
+  knownDivergences[id] = [
+    ...(knownDivergences[id] ?? []),
+    { framework: 'web', attribute: 'id', reason: WEB_POPUP_REFS },
+    {
+      framework: 'web',
+      attribute: 'dir',
+      reason:
+        'the Positioner writes its `dir` from the closest DirectionProvider when it binds; the server template evaluates one part, with no provider',
+    },
+    id === 'token-field' ? { ...NO_HIDDEN_INPUT, element: 'textarea' } : NO_HIDDEN_INPUT,
+  ]
+  expectedLogs[id] = [
+    ...WEB_LIST_LOGS,
+    {
+      match: new RegExp(
+        `^hamur-${id}-(?:positioner|popup|arrow): the upgrade wrote data-align again$`,
+      ),
+      states: () => true,
+      reason:
+        "the popup starts at the trigger character's edge (`align` `start`), which the runtime writes when the Positioner binds, as the five's positioning does after hydrating",
+    },
+    {
+      match:
+        /^(?:textarea: the upgrade wrote (?:id|autocomplete)|hamur-token-field-input: the upgrade wrote id) again$/,
+      states: () => true,
+      reason:
+        "the field takes its generated id (the Field's control id) and the author's `autocomplete`, else the slot's, when it binds; the server template has neither",
+    },
+  ]
+}
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
@@ -1652,7 +1657,7 @@ for (const id of [
     },
   ]
 }
-for (const id of ['time-picker', 'time-range-picker'])
+for (const id of ['time-picker', 'time-range-picker', 'token-field'])
   expectedLogs[id].push({
     match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
     states: inPlace,

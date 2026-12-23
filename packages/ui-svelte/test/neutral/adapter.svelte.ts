@@ -15,6 +15,7 @@ import { Cascader } from '../../src/cascader'
 import { Combobox } from '../../src/combobox'
 import { Lightbox } from '../../src/lightbox'
 import { Spotlight } from '../../src/spotlight'
+import { TokenField } from '../../src/token-field'
 import { MentionInput } from '../../src/mention-input'
 import { PromptInput } from '../../src/prompt-input'
 import { SortableList } from '../../src/sortable-list'
@@ -293,15 +294,17 @@ const adapter: NodeAdapter = {
     // does not tell whether it takes the item, so the Svelte list renders its children once and
     // the item template goes in a `Collection`, which renders the same items. `MentionInput.List`
     // is Combobox's under its own namespace (possibly wrapped), with its own `Collection`, and
-    // `Spotlight.List` has its own as well.
+    // `TokenField.List` and `Spotlight.List` have their own as well.
     const collection =
       type === Combobox.List
         ? Combobox.Collection
         : type === MentionInput.List
           ? MentionInput.Collection
-          : type === Spotlight.List
-            ? Spotlight.Collection
-            : null
+          : type === TokenField.List
+            ? TokenField.Collection
+            : type === Spotlight.List
+              ? Spotlight.Collection
+              : null
     if (collection && typeof props.children === 'function' && !isSnippet(props.children)) {
       const { children: template, ...rest } = props
       return helpers.h(type as any, rest, [
@@ -472,8 +475,8 @@ const adapter: NodeAdapter = {
             : (element: unknown) => {
                 value.current = element
               }
-      } else if (name === 'onSubmit' && type === PromptInput.Root) {
-        // PromptInput.Root's `onSubmit` is its option (the message), not the form's native submit.
+      } else if (name === 'onSubmit' && (type === PromptInput.Root || type === TokenField.Root)) {
+        // Their `onSubmit` is an option (the message, the value), not the form's native submit.
         out[name] = value
       } else if (/^on[A-Z]/.test(name) && (typeof type === 'string' || DOM_EVENT.test(name))) {
         out[name === 'onDoubleClick' ? 'ondblclick' : name.toLowerCase()] = value

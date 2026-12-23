@@ -46,6 +46,7 @@ import { marqueeTree } from '../../../../packages/ui-dom/src/marquee'
 import { maskedInputTree } from '../../../../packages/ui-dom/src/masked-input'
 import { mediaPlayerTree } from '../../../../packages/ui-dom/src/media-player-primitive'
 import { mentionInputTree } from '../../../../packages/ui-dom/src/mention-input'
+import { tokenFieldTree } from '../../../../packages/ui-dom/src/token-field'
 import { contextMenuTree, menuTree } from '../../../../packages/ui-dom/src/menu'
 import { menubarTree } from '../../../../packages/ui-dom/src/menubar'
 import { meterGroupTree } from '../../../../packages/ui-dom/src/meter-group'
@@ -172,6 +173,7 @@ export const trees: Record<string, PartTree> = {
   'masked-input': maskedInputTree,
   'media-player': mediaPlayerTree,
   'mention-input': mentionInputTree,
+  'token-field': tokenFieldTree,
   menu: menuTree,
   menubar: menubarTree,
   meter: meterTree,
