@@ -1,6 +1,6 @@
 import { useHead } from "@hamur/adapter-html"
 import { count, escapeHtml } from "../../lib/html.ts"
-import { link, menuPages, sectionId } from "../../lib/nav.ts"
+import { link, menu, sectionId } from "../../lib/nav.ts"
 import type { MenuPage } from "../../lib/nav.ts"
 import { SECTIONS } from "../../lib/nav-groups.ts"
 import type { Section } from "../../lib/nav-groups.ts"
@@ -40,7 +40,7 @@ function section({ title, groups }: Section, pages: MenuPage[]): string {
 export default function DocsStart(): string {
   useHead({ title: "Docs", meta: [{ name: "description", content: DESCRIPTION }], script: [docsFilter] })
   useSocial("Docs", DESCRIPTION, { path: "/docs", drawing: "o-book" })
-  const pages = menuPages()
+  const { pages } = menu()
   return `${pageHead("/docs", { title: "All the docs, by job.", place: "", object: stand(...Object.values(OBJECTS)) })}
 <form class="line dline" data-docs-filter role="search"><div class="wrap"><b class="verb get">GET</b><label class="path filt big1"><span>/</span><input type="search" name="page" placeholder="type a word: sessions, uploads, tasks" autocomplete="off" aria-label="Filter the pages of the docs"></label><b class="stat ok" data-count aria-live="polite">${count(pages.length, "page")}</b></div></form>
 <main id="main" tabindex="-1" class="docs">${SECTIONS.map((entry) =>

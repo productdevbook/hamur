@@ -82,7 +82,7 @@ GET /about {accept: text/html} (2)
     content-type: text/html; charset=utf-8
     netlify-cache-tag: path:/about,route:about,layout:/about,layout:/
     netlify-cdn-cache-control: public, durable, s-maxage=60, stale-while-revalidate=31536000
-    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    body: 1201 bytes, sha256 5741183d9e542dc7
     calls: hook request > file about > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 HEAD /about {accept: text/html}
@@ -101,7 +101,7 @@ POST /about {accept: text/html}
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 587 bytes, sha256 7cf34b9724339722
+    body: 587 bytes, sha256 4b970808be18e529
     calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
 
 GET /shared
@@ -117,7 +117,7 @@ GET /shared {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1205 bytes, sha256 864c5ab8f5d59009
+    body: 1205 bytes, sha256 afa8c03eee163bf1
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /lost {accept: text/html}
@@ -125,7 +125,7 @@ GET /lost {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 574 bytes, sha256 c024caec99b64c67
+    body: 574 bytes, sha256 00ffc2c958a5d1f0
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
@@ -134,7 +134,7 @@ GET /broken {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 596 bytes, sha256 8c9556276ebd1a75
+    body: 596 bytes, sha256 6e9c9f7e59148a93
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500
 
 GET /hello.txt
@@ -172,7 +172,7 @@ GET /nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope
@@ -196,11 +196,11 @@ GET /users/7 {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"e310019c5607adbc5e9d53b62719053a"
+    etag: W/"aae9852e95711aba981392b8cfa49328"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     netlify-cache-tag: user,path:/users/7,route:user,layout:/users/7,layout:/users,layout:/
     netlify-cdn-cache-control: public, s-maxage=60, stale-while-revalidate=31536000
-    body: 1263 bytes, sha256 e310019c5607adbc
+    body: 1263 bytes, sha256 aae9852e95711aba
     calls: hook request > file users/7 > file users/7/index.html > file users/7.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > read user > render user > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /users/7 {accept: text/html, cookie: a=1}
@@ -208,10 +208,10 @@ GET /users/7 {accept: text/html, cookie: a=1}
     the default security headers
     cache-control: public, s-maxage=60, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"e310019c5607adbc5e9d53b62719053a"
+    etag: W/"aae9852e95711aba981392b8cfa49328"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     netlify-cache-tag: user,path:/users/7,route:user,layout:/users/7,layout:/users,layout:/
     netlify-cdn-cache-control: public, s-maxage=60, stale-while-revalidate=31536000
-    body: 1263 bytes, sha256 e310019c5607adbc
+    body: 1263 bytes, sha256 aae9852e95711aba
     calls: hook request > file users/7 > file users/7/index.html > file users/7.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 

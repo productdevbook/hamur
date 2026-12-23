@@ -148,7 +148,7 @@ describe("a handler named by entries", () => {
     const client = await hamur.vfs.source("#hamur/routes", "client")
     const server = await hamur.vfs.source("#hamur/routes", "server")
     expect(client).not.toMatch(/entriesHandler|listParams|secret/)
-    expect(server).toMatch(/entriesHandler: .*module\["listParams"\]/)
+    expect(server).toMatch(/entriesHandler: .*import\(.*posts\.ts"\).*\["listParams"\]/)
     expect(server).not.toContain("secret")
   }, 60_000)
 })

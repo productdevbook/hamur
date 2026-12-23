@@ -29,7 +29,8 @@ import type { HamurEvent } from "../server/event.ts"
 import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
 import { useDraftMode } from "../server/draft-mode.ts"
 import { createFetch } from "../server/fetch.ts"
-import { eventHandler } from "../server/handler.ts"
+import { eventHandler, runHandler } from "../server/handler.ts"
+import { markStreamBody } from "../server/telemetry/trace.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
@@ -88,6 +89,110 @@ function setup(
   }
   return { get, calls }
 }
+
+test("a blocking stale page refresh waits for the response, even with warm tag keys", async () => {
+  mountStorage("cache", memoryDriver())
+  const order: string[] = []
+  const waits: Promise<unknown>[] = []
+  let renders = 0
+  const handler = createAppHandler({
+    routes,
+    adapter: {
+      render: async () => {
+        if (++renders > 1) {
+          order.push("render")
+          Bun.sleepSync(15)
+        }
+        return { body: `<p>render ${renders}</p>` }
+      },
+    },
+    rootId: "r",
+    routeRules: { "/about": { swr: 1 } },
+  })
+  const get = () =>
+    handler.fetch(new Request("http://localhost/about", { headers: { accept: "text/html" } }), {
+      waitUntil: (promise) => void waits.push(promise),
+    })
+  try {
+    expect(await (await get()).text()).toContain("render 1")
+    await Promise.all(waits)
+    setSystemTime(new Date(Date.now() + 5000))
+    handler.hooks.hook("beforeResponse", async () => {
+      await Bun.sleep(5)
+      order.push("before")
+    })
+    handler.hooks.hook("afterResponse", () => void order.push("after"))
+    expect(await (await get()).text()).toContain("render 1")
+    order.push("received")
+    await Promise.all(waits)
+    expect(order).toEqual(["before", "after", "received", "render"])
+    expect(await (await get()).text()).toContain("render 2")
+  } finally {
+    setSystemTime()
+  }
+})
+
+test("an expired caller starts the reserved refresh without waiting for an unread stale stream", async () => {
+  mountStorage("cache", memoryDriver())
+  const tag = "reserved:stream"
+  let fills = 0
+  const cached = cachedHandler(() => ({ n: ++fills }), { maxAge: 60, tags: [tag] })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([{ name: "item", path: "/api/item", handler: async () => ({ default: cached }) }]),
+  })
+  const waits: Promise<unknown>[] = []
+  const get = () =>
+    handler.fetch(new Request("http://localhost/api/item"), { waitUntil: (promise) => void waits.push(promise) })
+  expect(await (await get()).json()).toEqual({ n: 1 })
+  await revalidateTag(tag, { mode: "stale" })
+  handler.hooks.hook("beforeResponse", (_event, response) => void markStreamBody(response))
+  const slow = await get()
+  try {
+    expect(await (await get()).json()).toEqual({ n: 1 })
+    await Bun.sleep(5)
+    expect(fills).toBe(1)
+    await revalidateTag(tag, { mode: "expire" })
+    const fresh = await Promise.all([get(), get()])
+    for (const response of fresh) expect(await response.json()).toEqual({ n: 2 })
+    expect(slow.bodyUsed).toBe(false)
+  } finally {
+    await slow.body?.cancel()
+    await Promise.all(waits)
+  }
+  expect(await (await get()).json()).toEqual({ n: 2 })
+  expect(fills).toBe(2)
+})
+
+test("a handler can expire and await its own reserved refresh before returning", async () => {
+  mountStorage("cache", memoryDriver())
+  const tag = "reserved:direct"
+  let fills = 0
+  const cached = cachedHandler(() => ({ n: ++fills }), { maxAge: 60, tags: [tag] })
+  const twice = eventHandler(async (event) => {
+    const read = async () => (await runHandler(cached, event)).json()
+    const first = await read()
+    await revalidateTag(tag, { mode: "stale" })
+    const stale = await read()
+    await revalidateTag(tag, { mode: "expire" })
+    return [first, stale, await read()]
+  })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([{ name: "twice", path: "/api/twice", handler: async () => ({ default: twice }) }]),
+  })
+  const waits: Promise<unknown>[] = []
+  const response = await handler.fetch(new Request("http://localhost/api/twice"), {
+    waitUntil: (promise) => void waits.push(promise),
+  })
+  expect(await response.json()).toEqual([{ n: 1 }, { n: 1 }, { n: 2 }])
+  await Promise.all(waits)
+  expect(fills).toBe(2)
+})
 
 test("a GET server route under swr runs once; a cookie and cache: false run each time", async () => {
   const { get, calls } = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }))
@@ -2058,3 +2163,78 @@ describe("an answer under an access rule is kept by the app's own cache or by no
     expect(headers.has("x-tags")).toBe(true)
   })
 })
+
+test.each([false, true])(
+  "page hits keep visitors apart and fills see only keyed inputs (filtered: %s)",
+  async (filtered) => {
+    mountStorage("cache", memoryDriver())
+    let renders = 0
+    const page: LazyRoute = {
+      name: "offers",
+      path: "/offers",
+      children: [],
+      component: async () => ({ default: "offers" }),
+      ...readsOf({
+        value: (_input, { event }) =>
+          [
+            event.url.host,
+            event.url.searchParams.getAll("q").join(","),
+            event.request.headers.get("x-lang"),
+            event.request.headers.get("x-mode"),
+            getCookie(event, "theme"),
+            getCookie(event, "private"),
+            event.request.headers.get("x-private"),
+          ].join("|"),
+      }),
+    }
+    const handler = createAppHandler({
+      routes: [page],
+      adapter: {
+        render: async ({ payload }) => {
+          renders++
+          return { body: `<p>${String(valueOf(payload))}</p>` }
+        },
+      },
+      rootId: "r",
+      routeRules: {
+        "/offers": {
+          cache: {
+            maxAge: 60,
+            ...(filtered ? { varies: ["X-Lang", "x-mode"], allowCookies: ["theme"], allowQuery: ["q"] } : {}),
+          },
+        },
+      },
+    })
+    const defaults = { host: "a.test", lang: "en", mode: "wide", theme: "red", q: "1&q=2" }
+    const variants = [
+      {},
+      { host: "b.test" },
+      { q: "2&q=1" },
+      ...(filtered ? [{ lang: "fr" }, { mode: "compact" }, { theme: "blue" }] : []),
+    ]
+    for (const visitor of ["alice", "bob"]) {
+      await Promise.all(
+        variants.map(async (change) => {
+          const { host, lang, mode, theme, q } = { ...defaults, ...change }
+          const url = `http://${host}/offers?q=${q}${filtered ? "&ignored=" + visitor : ""}`
+          const response = await handler.fetch(
+            new Request(url, {
+              headers: {
+                accept: "text/html",
+                "x-lang": filtered ? lang : visitor,
+                "x-mode": mode,
+                "x-private": visitor,
+                cookie: `theme=${theme}; private=${visitor}`,
+              },
+            }),
+          )
+          const visible = filtered ? [lang, mode, theme] : ["", "", ""]
+          expect(await response.text()).toContain(
+            `<p>${[host, q.replace("&q=", ","), ...visible, "", ""].join("|")}</p>`,
+          )
+        }),
+      )
+      expect(renders).toBe(variants.length)
+    }
+  },
+)

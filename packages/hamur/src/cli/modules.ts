@@ -17,7 +17,10 @@ export interface FirstPartyModule {
   files?: Record<string, string>
 }
 
-const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
+const ALL = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
+
+// A module whose package gives nothing but its `./<library>` entries is refused where it ships none.
+const WITHOUT_ANGULAR_AND_QWIK = ALL.filter((library) => library !== "angular" && library !== "qwik")
 
 const entry = (
   name: string,
@@ -60,15 +63,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("auth", "/auth", "Sessions, providers and guards"),
   entry("blob", "/blob", "File storage with drivers"),
   entry("cms", "/cms", "Pages, posts and media edited in an admin; needs content, db, auth and blob"),
-  entry(
-    "content",
-    "/content",
-    "Markdown and data collections",
-    ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"],
-    {
-      files: CONTENT_FILES,
-    },
-  ),
+  entry("content", "/content", "Markdown and data collections", ALL, { files: CONTENT_FILES }),
   entry("css", "/styling", "CSS compilers and preprocessors"),
   entry("db", "/database", "SQL database and migrations"),
   entry("devtools", "/devtools", "Dev panel with tabs from modules"),
@@ -82,27 +77,21 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
     options: '{ from: "My app <hello@example.com>" }',
   }),
   entry("notifications", "/notifications", "Notifications by mail and webhook"),
-  entry("og-image", "/og-image", "Open Graph images from a page"),
+  entry("og-image", "/og-image", "Open Graph images from a page", WITHOUT_ANGULAR_AND_QWIK),
   entry("pwa", "/pwa", "Web app manifest and service worker"),
   entry("scripts", "/scripts", "Third-party scripts with a loading policy"),
   entry("seo", "/seo", "Meta tags, sitemap and robots"),
-  entry("tailwind", "/styling", "Tailwind CSS 4 through Oxide, without PostCSS", [
-    "angular",
-    "html",
-    "preact",
-    "qwik",
-    "react",
-    "solid",
-    "svelte",
-    "vue",
-  ]),
-  plain(
-    "test-utils",
-    "/testing",
-    "Helpers to test a Hamur app",
-    'Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)',
-    true,
-  ),
+  entry("tailwind", "/styling", "Tailwind CSS 4 through Oxide, without PostCSS"),
+  {
+    ...plain(
+      "test-utils",
+      "/testing",
+      "Helpers to test a Hamur app",
+      'Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)',
+      true,
+    ),
+    libraries: WITHOUT_ANGULAR_AND_QWIK,
+  },
   plain(
     "vite-compat",
     "/vite-plugins",

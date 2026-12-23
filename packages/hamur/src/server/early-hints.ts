@@ -10,28 +10,22 @@ export interface EarlyHintsOptions {
 }
 
 export interface PreloadAssets {
-  entry: string
-  js: string[]
   css: string[]
   routeCss?: string[]
 }
 
 const UNSAFE = /[\s<>"\\\u0000-\u001f\u007f]/
 
-/** The `Link` values for a page's stylesheets and module preloads; `bare` leaves out the modules, `inline` names the stylesheets the document writes itself. Later links past `MAX_LINK_BYTES` are dropped. */
+/** The `Link` values for a page's stylesheets; `inline` names those the document writes itself. The scripts wait for the document, as they would share the line with the stylesheets. Later links past `MAX_LINK_BYTES` are dropped. */
 export function preloadLinks(
-  { entry, js, css, routeCss = [] }: PreloadAssets,
-  bare: boolean,
+  { css, routeCss = [] }: PreloadAssets,
   crossOrigin: CrossOrigin | false = false,
   inline?: Record<string, string>,
 ): string[] {
-  const seen = new Set<string>(inline ? Object.keys(inline) : [])
-  const once = (urls: string[]) => urls.filter((url) => url && !UNSAFE.test(url) && !seen.has(url) && seen.add(url))
   const credentials = crossOrigin === "use-credentials" ? "; crossorigin=use-credentials" : "; crossorigin"
-  const links = [
-    ...once([...css, ...routeCss]).map((url) => `<${url}>; rel=preload; as=style${crossOrigin ? credentials : ""}`),
-    ...(bare ? [] : once([entry, ...js])).map((url) => `<${url}>; rel=modulepreload${credentials}`),
-  ]
+  const links = [...new Set([...css, ...routeCss])]
+    .filter((url) => url && !UNSAFE.test(url) && inline?.[url] === undefined)
+    .map((url) => `<${url}>; rel=preload; as=style${crossOrigin ? credentials : ""}`)
   return capLinks(links, 0)
 }
 

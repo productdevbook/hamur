@@ -536,10 +536,11 @@ const ERROR_CODE = /^\/errors\/./
 
 export const pagesOf = (section: Section): string[] => section.groups.flatMap((group) => Object.keys(group.pages))
 
+const byPath = new Map(SECTIONS.flatMap((section) => pagesOf(section).map((path) => [path, section] as const)))
+
 /** The section a page is in: Reference for `/errors/<code>`, Start for any other page the menu does not list, such as the home page. */
 export const sectionOf = (path: string): Section =>
-  SECTIONS.find((section) => pagesOf(section).includes(path)) ??
-  SECTIONS.find((section) => section.title === (ERROR_CODE.test(path) ? "Reference" : "Start"))!
+  byPath.get(path) ?? SECTIONS.find((section) => section.title === (ERROR_CODE.test(path) ? "Reference" : "Start"))!
 
 /** The sections of the menu as sections of `llms.txt`. */
 export const llmsSections = () =>

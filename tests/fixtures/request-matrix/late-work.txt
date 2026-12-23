@@ -61,10 +61,10 @@ GET /about {accept: text/html, x-late: no-store}
     the default security headers
     cache-control: private, no-store
     content-type: text/html; charset=utf-8
-    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    etag: W/"5741183d9e542dc74faeb972df3132c2"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     x-hamur-cache: MISS
-    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    body: 1201 bytes, sha256 5741183d9e542dc7
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /about {accept: text/html}
@@ -72,10 +72,10 @@ GET /about {accept: text/html}
     the default security headers
     cache-control: public, s-maxage=10, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    etag: W/"5741183d9e542dc74faeb972df3132c2"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     x-hamur-cache: HIT
-    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    body: 1201 bytes, sha256 5741183d9e542dc7
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /api/item {x-late: after}
@@ -95,10 +95,10 @@ GET /about {accept: text/html, x-late: after}
     the default security headers
     cache-control: public, s-maxage=10, stale-while-revalidate=31536000
     content-type: text/html; charset=utf-8
-    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    etag: W/"5741183d9e542dc74faeb972df3132c2"
     last-modified: Thu, 01 Jan 2026 00:00:30 GMT
     x-hamur-cache: HIT
-    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    body: 1201 bytes, sha256 5741183d9e542dc7
     calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
     after: after task of beforeResponse /about
 

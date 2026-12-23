@@ -34,6 +34,7 @@ const innerOptional = (segments: string[]) =>
 
 /** The router patterns of a page path: an optional param before other segments gives two, with the segment and without it. */
 export function expandOptional(path: string): string[] {
+  if (!path.includes("?")) return [path]
   const segments = splitPath(path)
   const at = innerOptional(segments)
   if (at === -1) return [path]

@@ -18,7 +18,7 @@ export default function AgentAvatarDemo() {
             <Button
               size="sm"
               variant={state() === next ? 'default' : 'outline'}
-              aria-pressed={state() === next}
+              aria-pressed={state() === next ? 'true' : 'false'}
               onClick={() => setState(next)}
             >
               {next}

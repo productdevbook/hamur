@@ -78,8 +78,8 @@
       aria-label="Filter emails"
       value={query}
       class="max-w-sm"
-      oninput={(event) => {
-        query = event.currentTarget.value
+      onValueChange={(value) => {
+        query = value
         page = 1
       }}
     />

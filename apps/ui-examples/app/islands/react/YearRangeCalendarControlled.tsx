@@ -1,9 +1,10 @@
+import type { YearRange } from '@hamur/ui-core'
 import * as React from 'react'
 import { YearRangeCalendar } from '@hamur/ui-react/year-range-calendar'
 import { play } from './_play'
 
 export default function YearRangeCalendarControlledExample() {
-  const [years, setYears] = React.useState<{ start: string; end: string } | null>({
+  const [years, setYears] = React.useState<YearRange | null>({
     start: '2021',
     end: '2024',
   })

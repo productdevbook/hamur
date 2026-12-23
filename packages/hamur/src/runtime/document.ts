@@ -57,6 +57,10 @@ export interface DocumentAssets {
   /** The CSS of the components the page's documents took from files, marked `data-hamur-component` and linked after the first `layoutCss` of `routeCss`, the root's and the layout's; one that is also another's keeps its place. */
   componentCss?: string[]
   layoutCss?: number
+  /** Each stylesheet of `islandCss` whose rules other stylesheets hold too, and their URLs (`Manifest.islands.held`); only for an island page, as a hydrated one drops its stylesheet at a navigation and may keep the island. */
+  held?: ReadonlyArray<{ css: string; by: string[] }>
+  /** A stylesheet of both `islandCss` and `routeCss` is marked `data-hamur-component`, so no navigation removes it. */
+  keepIslandCss?: boolean
 }
 
 const nonceAttr = (nonce: string | undefined) => (nonce ? ` nonce="${escapeHtml(nonce)}"` : "")
@@ -85,10 +89,27 @@ const LOW_PRIORITY = ' fetchpriority="low"'
 
 const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1")
 
+/** The `islandCss` a page links: none another list has, and none whose rules a stylesheet of the page holds. */
+const linkedIslandCss = ({ css, islandCss = [], routeCss = [], held = [] }: Omit<DocumentAssets, "entry" | "js">) => {
+  const page = [...css, ...routeCss]
+  return [...new Set(islandCss)].filter(
+    (url) =>
+      !page.includes(url) && !held.some((sheet) => sheet.css === url && sheet.by.some((by) => page.includes(by))),
+  )
+}
+
+/** The stylesheets of a document. */
 export function assetTags(
-  { entry, js, css, islandCss = [], routeCss = [], componentCss = [], layoutCss = 0 }: DocumentAssets,
+  {
+    css,
+    islandCss = [],
+    routeCss = [],
+    componentCss = [],
+    layoutCss = 0,
+    held = [],
+    keepIslandCss = false,
+  }: Omit<DocumentAssets, "entry" | "js">,
   nonce?: string,
-  bare = false,
   subresources: Subresources = {},
 ): string[] {
   const seen = new Set<string>()
@@ -96,29 +117,58 @@ export function assetTags(
   const link = (rel: string, url: string, extra = "") =>
     `<link rel="${rel}" href="${escapeHtml(url)}"${attributes(rel, url, nonce, subresources)}${extra}>`
   const sheet = (url: string, mark = "") => {
-    const extra = componentCss.includes(url) ? `${mark} data-hamur-component` : mark
+    const holds = held.flatMap((sheet) => (sheet.by.includes(url) ? sheet.css : []))
+    // An island made in the browser looks here before it links its stylesheet.
+    const own = holds.length ? `${mark} data-hamur-holds="${escapeHtml(holds.join(" "))}"` : mark
+    const kept = componentCss.includes(url) || (keepIslandCss && mark !== "" && islandCss.includes(url))
+    const extra = kept ? `${own} data-hamur-component` : own
     const text = subresources.inline?.[url]
     return text === undefined
       ? link("stylesheet", url, extra)
       : `<style data-hamur-href="${escapeHtml(url)}"${extra}${nonceAttr(nonce)}>${styleText(text)}</style>`
   }
   return [
-    ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url, LOW_PRIORITY)),
     ...once(css).map((url) => sheet(url)),
-    ...once(islandCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
+    ...once(linkedIslandCss({ css, islandCss, routeCss, held })).map((url) => sheet(url)),
     ...once(routeCss.slice(0, layoutCss)).map((url) => sheet(url, " data-hamur-css")),
     ...once(componentCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
     ...once(routeCss.slice(layoutCss)).map((url) => sheet(url, " data-hamur-css")),
   ]
 }
 
+/** The `modulepreload` links of `urls`. They go behind the page's content, since a server or proxy may send every file at one priority, whatever `fetchpriority` says. */
+export function modulePreloads(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
+  return [...new Set(urls)]
+    .filter(Boolean)
+    .map(
+      (url) =>
+        `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`,
+    )
+    .join("")
+}
+
+/** `modulePreloads` as a script that adds the links to the head and removes itself: between two parts of a streamed body a link would stay among the nodes the client hydrates. */
+export function modulePreloadScript(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
+  const links = [...new Set(urls)].filter(Boolean).map((url) => [
+    ["href", url],
+    ...assetAttributes("modulepreload", undefined, {
+      nonce,
+      integrity: subresources.integrity?.[url],
+      crossOrigin: subresources.crossOrigin,
+    }),
+  ])
+  return links.length
+    ? `<script${nonceAttr(nonce)}>${jsonForScript(links).replace(/&/g, "\\u0026")}.forEach(function(a){var l=document.createElement("link");l.rel="modulepreload";l.setAttribute("fetchpriority","low");a.forEach(function(p){l.setAttribute(p[0],p[1])});document.head.append(l)});document.currentScript.remove()</script>`
+    : ""
+}
+
 /** Preloads of the linked stylesheets. They go before the import map, which would hold back the links after it. */
 export function stylePreloads(
-  { css, routeCss = [] }: Pick<DocumentAssets, "css" | "routeCss">,
+  { css, islandCss, routeCss = [], held }: Omit<DocumentAssets, "entry" | "js">,
   nonce?: string,
   subresources: Subresources = {},
 ): string[] {
-  return [...new Set([...css, ...routeCss])]
+  return [...new Set([...css, ...linkedIslandCss({ css, islandCss, routeCss, held }), ...routeCss])]
     .filter((url) => url && subresources.inline?.[url] === undefined)
     .map(
       (url) =>

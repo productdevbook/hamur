@@ -5,6 +5,7 @@ import { PageToasts } from './components/Toasts'
 import type { Share } from './lib/blog'
 import { NAME } from './lib/live'
 import { pageOf } from './lib/pages'
+import { X_URL } from './lib/urls'
 import '../../ui-examples/app/styles/base.css'
 import './tokens.css'
 import './shell.css'
@@ -47,7 +48,7 @@ const PUBLISHER = {
   name: NAME,
   url: `${ORIGIN}/`,
   logo: `${ORIGIN}/icon-512.png`,
-  sameAs: [GITHUB_URL],
+  sameAs: [GITHUB_URL, X_URL],
 }
 
 /** A breadcrumb trail as structured data, from `[name, path]` pairs. */
@@ -166,6 +167,7 @@ function shareHead(pathname: string, own: Share | undefined): HeadInput {
         ]
       : []),
     { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:site', content: '@hamurdev' },
     { name: 'twitter:title', content: share.title },
     { name: 'twitter:description', content: share.text },
     { name: 'twitter:image', content: share.image },
