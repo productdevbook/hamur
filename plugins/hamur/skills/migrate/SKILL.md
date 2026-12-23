@@ -35,7 +35,7 @@ Ask only what the code did not tell you, in one message, each question with the 
 - Where it will deploy, if nothing in the repository says so. If it deploys on a Node older than 26: whether to raise Node or to run the server on Bun.
 - What must stay as it is: endpoints that a mobile app, a webhook or another service calls, a login that must survive, a service that cannot change.
 
-If nothing is open, say the plan in a few lines and start. Hamur runs React, Vue, Preact, Svelte, Solid, Qwik, Angular and plain HTML; with another UI library, stop and ask. An app whose pages are templates of the server (EJS, Pug, Handlebars) has no UI library: it moves to plain HTML, and its pages must escape each value they print.
+If nothing is open, say the plan in a few lines and start. Hamur runs React, Vue, Preact, Svelte, Solid, Angular and plain HTML; with another UI library, stop and ask. An app whose pages are templates of the server (EJS, Pug, Handlebars) has no UI library: it moves to plain HTML, and its pages must escape each value they print.
 
 ## 3. Set up
 
