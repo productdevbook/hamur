@@ -11,6 +11,7 @@ import {
   LINES,
   Repeater,
   Rtl,
+  Teams,
   announced,
   commit,
   description,
@@ -113,6 +114,33 @@ describe.skipIf(!ported)('<Repeater />', () => {
 
       expect(order()).toEqual(['b'])
       expect(input('price-b').value).toBe('second')
+    })
+
+    it('tells the keys 1 and "1" apart', async () => {
+      const getItemKey = (line: { id: string }) => (line.id === 'a' ? 1 : line.id === 'b' ? '1' : 2)
+      await render(<Basic rootProps={{ getItemKey }} />)
+      await type('price-a', 'first')
+      await type('price-b', 'second')
+
+      await press(el('next-a'))
+
+      expect(order()).toEqual(['b', 'a', 'c'])
+      expect(input('price-a').value).toBe('first')
+      expect(input('price-b').value).toBe('second')
+    })
+
+    it('shows the content of a frozen item that replaced one', async () => {
+      const remote: { current: any } = { current: null }
+      const line = (name: string) => Object.freeze({ id: 'a', name })
+      await render(<Controlled remote={remote} initial={[line('before')]} />)
+      const field = input('price-a')
+      expect(el('name-a')).toHaveTextContent('before')
+
+      await perform(() => remote.current([line('after')]))
+      await commit()
+
+      expect(el('name-a')).toHaveTextContent('after')
+      expect(input('price-a')).toBe(field)
     })
 
     it('marks an empty Repeater', async () => {
@@ -576,6 +604,34 @@ describe.skipIf(!ported)('<Repeater />', () => {
       expect(input('price-b').value).toBe('typed')
     })
 
+    it('says nothing of a removal and an undo the value does not take', async () => {
+      const remote: { current: any } = { current: null }
+      await render(<Controlled frozen remote={remote} />)
+
+      await press(el('remove-b'))
+      expect(await said()).toBe('')
+      await perform(() => remote.current([{ id: 'a' }, { id: 'c' }]))
+      await commit()
+      expect(await said()).toBe('item 2 removed, 2 left. Undo is available.')
+      await press(el('undo'))
+
+      expect(order()).toEqual(['a', 'c'])
+      expect(await said()).not.toContain('restored')
+    })
+
+    it('focuses the row that was asked for when the value takes it later', async () => {
+      const remote: { current: any } = { current: null }
+      const onValueChange = vi.fn()
+      await render(<Controlled frozen remote={remote} onValueChange={onValueChange} />)
+
+      await press(el('add'))
+      expect(document.activeElement).toBe(el('add'))
+      await perform(() => remote.current(onValueChange.mock.calls[0][0]))
+      await commit()
+
+      expect(document.activeElement).toBe(input('price-new1'))
+    })
+
     it('moves focus when a value from outside takes the focused row away', async () => {
       const remote: { current: any } = { current: null }
       await render(<Controlled remote={remote} />)
@@ -629,6 +685,76 @@ describe.skipIf(!ported)('<Repeater />', () => {
       for (const other of order().filter((id) => id !== 'b')) {
         expect(input(`price-${other}`)).not.toHaveAttribute('aria-invalid')
       }
+    })
+
+    it.each([
+      { name: 'moved', act: () => press(el('previous-b')), errors: { b: 'B', a: '' } },
+      { name: 'removed', act: () => press(el('remove-a')), errors: { b: 'B' } },
+    ])(
+      'gives an error of a pending submit to the row it sent once a row was $name',
+      async ({ act: change, errors }) => {
+        let answer!: (result: unknown) => void
+        const submitAction = vi.fn(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve
+            }),
+        )
+        await render(<InForm submitAction={submitAction} defaultValue={LINES.slice(0, 2)} />)
+        await type('price-a', '1')
+        await type('price-b', '2')
+        await perform(() => (el('form') as HTMLFormElement).requestSubmit())
+        await commit()
+        expect(submitAction).toHaveBeenCalledTimes(1)
+
+        await change()
+        await perform(() => answer({ errors: { 'lines.1.price': 'B' } }))
+        await commit()
+
+        expect(input('price-b').name).toBe('lines.0.price')
+        for (const [id, text] of Object.entries(errors)) {
+          expect(query(`error-${id}`)?.textContent ?? '').toBe(text)
+        }
+      },
+    )
+
+    it('keeps the errors of nested rows that change with the rows around them', async () => {
+      const remote: { current: any } = { current: null }
+      const errors = {
+        'teams.0.members.0.email': 'A1',
+        'teams.0.members.1.email': 'A2',
+        'teams.1.members.0.email': 'B1',
+        'teams.1.members.1.email': 'B2',
+      }
+      await render(<Teams remote={remote} errors={errors} />)
+      expect(el('error-a1')).toHaveTextContent('A1')
+
+      await perform(() =>
+        remote.current([
+          { id: 'b', members: [{ id: 'b1' }, { id: 'b2' }] },
+          { id: 'a', members: [{ id: 'a2' }, { id: 'a1' }] },
+        ]),
+      )
+      await commit()
+
+      expect(input('email-a2').name).toBe('teams.1.members.0.email')
+      for (const id of ['a1', 'a2', 'b1', 'b2']) {
+        expect(el(`error-${id}`)).toHaveTextContent(id.toUpperCase())
+      }
+    })
+
+    it('leaves the radios a reset cleared when rows move later', async () => {
+      const remote: { current: any } = { current: null }
+      await render(<InForm radios controlled remote={remote} />)
+      await press(el('goods-a'))
+      expect(input('goods-a').checked).toBe(true)
+
+      await press(el('reset'))
+      await perform(() => remote.current([{ id: 'b' }, { id: 'a' }, { id: 'c' }]))
+      await commit()
+
+      expect(input('goods-a').name).toBe('lines.1.kind')
+      expect(input('goods-a').checked).toBe(false)
     })
 
     it('submits the new indexes and leaves out a removed row, also an empty required one', async () => {
@@ -720,6 +846,8 @@ describe.skipIf(!ported)('<Repeater />', () => {
 
       expect(order()).toEqual(['a', 'b', 'c', 'new1'])
       expect(error).not.toHaveBeenCalled()
+      // The harness removes the server container outside act, and Chromium blurs a removed focused element.
+      await act(() => input('price-new1').blur())
     })
   })
 

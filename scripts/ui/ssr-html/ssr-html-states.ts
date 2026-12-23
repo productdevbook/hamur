@@ -119,8 +119,7 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason:
-        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -202,6 +201,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  repeater: [
+    {
+      match: /^hamur-repeater-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the hidden Instructions write the `hidden` the server wrote again when they bind',
     },
   ],
   accordion: [
@@ -425,6 +431,20 @@ const NO_HIDDEN_INPUT: KnownDivergence = {
 }
 
 export const knownDivergences: Record<string, KnownDivergence[]> = {
+  repeater: [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Instructions take their generated id when they bind; the server template has none, so an author who points at them writes the id',
+    },
+    {
+      framework: 'web',
+      attribute: 'aria-describedby',
+      reason:
+        "`renderAttributes` evaluates one part: a Handle's reference to the generated id of the Instructions is written by the element when it upgrades (the README's server references)",
+    },
+  ],
   stepper: [
     {
       framework: 'web',
@@ -756,7 +776,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
+        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
     },
   ],
 }

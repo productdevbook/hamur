@@ -1,9 +1,9 @@
 import type { Snippet } from 'svelte'
 import type {
-  ChangeEventDetails,
   RepeaterButtonState as CoreRepeaterButtonState,
   RepeaterCanMove,
   RepeaterChangeDetails,
+  RepeaterChangeEventDetails,
   RepeaterChangeEventReason,
   RepeaterDragActivator,
   RepeaterHandleState as CoreRepeaterHandleState,
@@ -26,8 +26,7 @@ export type RepeaterRootActions<Item = any> = RepeaterActions<Item>
 export type RepeaterRootLabels = RepeaterLabels
 export type RepeaterRootChangeEventReason = RepeaterChangeEventReason
 export type RepeaterRootChangeEventCustomProperties<Item = any> = RepeaterChangeDetails<Item>
-export type RepeaterRootChangeEventDetails<Item = any> =
-  ChangeEventDetails<RepeaterRootChangeEventReason> & RepeaterChangeDetails<Item>
+export type RepeaterRootChangeEventDetails<Item = any> = RepeaterChangeEventDetails<Item>
 
 export interface RepeaterRootProps<Item = any> extends PartProps<RepeaterRootState> {
   /** The items, one for each row, in order. Use when controlled. */

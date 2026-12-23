@@ -61,7 +61,7 @@ export default class Example {
   onFormSubmit(event: { values: Record<string, unknown>; details: { event: Event } }) {
     const form = event.details.event.target as HTMLFormElement
     const short = Object.entries(event.values)
-      .filter(([, value]) => String(value).length < 7)
+      .filter(([name, value]) => name.endsWith('.number') && String(value).length < 7)
       .map(([name]) => [name, 'Enter at least 7 digits.'])
     this.errors.set(Object.fromEntries(short))
     this.submitted.set(

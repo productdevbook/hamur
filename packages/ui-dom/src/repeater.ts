@@ -24,12 +24,14 @@ import {
   isRepeaterAtMax,
   isRepeaterAtMin,
   isRepeaterRemovalActive,
+  moveFormRows,
   removeRepeaterItem,
-  renameFormErrors,
   styleToString,
+  trackFormRows,
 } from '@hamur/ui-core'
 import type {
   AnyInstance,
+  FormRows,
   RepeaterActions,
   RepeaterCanMove,
   RepeaterChangeDetails,
@@ -65,7 +67,7 @@ import { Frame, Timeout } from './popups/timeout'
 import { isFocusable } from './popups/tabbable'
 import { SortableListController } from './sortable-list'
 import type { SortableListSnapshot } from './sortable-list'
-import { focusWithTabIndex, getFirstControl } from './temporary-focus'
+import { focusFirstControl, getFirstControl } from './temporary-focus'
 
 export interface RepeaterControllerParams {
   value: readonly unknown[]
@@ -96,7 +98,25 @@ export interface RepeaterChangeSource {
   trigger?: Element | undefined
 }
 
-type PendingFocus = { kind: 'row'; key: unknown } | { kind: 'removal'; key: unknown; index: number }
+/** A change that was asked for; a controlled value can take it later, or never. */
+interface Request {
+  kind: 'added' | 'removed' | 'undone'
+  item: unknown
+  key: unknown
+  index: number
+  /** Whether the row, or for a removal the one next to it, gets the focus. */
+  focus: boolean
+  announce: boolean
+  /** What had the focus: the user who moved it since keeps it. */
+  from: Element | null
+}
+
+/** The rows as their fields are named; a row that left and came back has another `id`. */
+interface NamedRows {
+  name: string | undefined
+  keys: readonly unknown[]
+  ids: readonly object[]
+}
 
 interface FocusedPart {
   element: HTMLElement
@@ -133,19 +153,34 @@ export class RepeaterController {
   private readonly items = new Map<HTMLElement, () => unknown>()
   private readonly undoButtons = new Set<HTMLElement>()
   private readonly warned = new Set<string>()
-  private readonly formReset = new FormReset(() => this.drop())
+  private readonly formReset = new FormReset(() => {
+    this.noteRadios()
+    this.drop()
+  })
+  private readonly formRows: FormRows = {
+    follow: () => {
+      const { name, ids } = this.rows
+      return {
+        prefix: name ?? '',
+        getRename: () => getRepeaterRename(name, ids, this.rows.ids),
+      }
+    },
+  }
   private readonly statusTimeout = new Timeout()
   private readonly checkTimeout = new Timeout()
   private readonly settleFrame = new Frame()
   private root: HTMLElement | null = null
   private addButton: HTMLElement | null = null
   private form: HTMLFormElement | null = null
+  private untrack: (() => void) | undefined
   private mounted = false
   private renderedKeys: readonly unknown[] | null = null
-  private pendingFocus: PendingFocus | null = null
+  private rows: NamedRows = { name: undefined, keys: [], ids: [] }
+  private request: Request | null = null
   private focused: FocusedPart | null = null
   private radios: HTMLInputElement[] = []
   private settling = false
+  private checked = false
   private removalApplied = false
   private held: { element: HTMLElement; key: unknown; release: (restore: boolean) => void } | null =
     null
@@ -181,18 +216,16 @@ export class RepeaterController {
     this.root = root
     this.mounted = true
     this.sortable.mount(root)
+    this.nameRows()
     this.attachForm()
-    if (process.env.NODE_ENV !== 'production') {
-      const { value, min } = this.getParams()
-      if (value.length < min) this.warnOnce('min', getRepeaterMinWarning(value.length, min))
-    }
+    this.scheduleCheck()
   }
 
   dispose() {
     this.mounted = false
     this.sortable.dispose()
     this.formReset.dispose()
-    this.form?.removeEventListener('submit', this.drop)
+    this.untrack?.()
     this.form = null
     this.statusTimeout.clear()
     this.checkTimeout.clear()
@@ -200,7 +233,7 @@ export class RepeaterController {
     this.settling = false
     this.held?.release(true)
     this.held = null
-    this.pendingFocus = null
+    this.request = null
     this.focused = null
     this.renderedKeys = null
   }
@@ -214,14 +247,18 @@ export class RepeaterController {
     const previous = this.renderedKeys
     this.renderedKeys = keys
     this.syncRemoval(keys)
+    if (this.rows.name !== params.name || !sameKeys(this.rows.keys, keys)) {
+      moveFormRows(this.form, () => this.nameRows(keys))
+    }
     if (previous && !sameKeys(previous, keys)) {
-      const rename = getRepeaterRename(params.name, previous, keys)
-      if (rename) renameFormErrors(this.form, rename)
       this.restoreRadios()
       this.settle()
-      if (!this.pendingFocus) this.recoverFocus(previous, keys)
-      if (!this.flushFocus(false)) queueMicrotask(() => this.flushFocus(false))
-      queueMicrotask(() => this.restoreRadios())
+      if (!this.isAnswered(this.request?.focus)) this.recoverFocus(previous, keys)
+      this.answer(false)
+      queueMicrotask(() => {
+        this.restoreRadios()
+        this.answer(false)
+      })
     } else if (!this.settling) {
       this.noteRadios()
     }
@@ -279,7 +316,10 @@ export class RepeaterController {
       this.undoButtons.delete(element)
       if (this.focused?.element !== element) return
       queueMicrotask(() => {
-        if (this.mounted && !this.pendingFocus && this.isFocusLost()) this.focusRemoval([], 0)
+        // A renderer can take the button away before it renders the row, which then takes the focus.
+        const { value, getItemKey } = this.getParams()
+        const isAnswered = this.isAnswered(this.request?.focus, getRepeaterKeys(value, getItemKey))
+        if (this.mounted && !isAnswered && this.isFocusLost()) this.focusRemoval([], 0)
       })
     }
   }
@@ -305,8 +345,8 @@ export class RepeaterController {
       { item: added, from: -1, to: next.index },
       () => {
         this.drop()
-        if (source) this.pendingFocus = { kind: 'row', key: this.keyOf(added) }
-        else this.announceLater('added', added, next.index, next.value.length)
+        // A screen reader reads the row that takes the focus.
+        this.ask('added', added, next.index, source !== undefined, source === undefined)
       },
     )
   }
@@ -322,8 +362,7 @@ export class RepeaterController {
     return this.change(next.value, reason, source, { item, from: index, to: -1 }, () => {
       this.removalApplied = false
       setRemoval({ item, key, index, rest: getRepeaterKeys(next.value, getItemKey) })
-      this.pendingFocus = source || hadFocus ? { kind: 'removal', key, index } : null
-      this.announceLater('removed', item, index, next.value.length)
+      this.ask('removed', item, index, source !== undefined || hadFocus)
     })
   }
 
@@ -343,12 +382,11 @@ export class RepeaterController {
     ) {
       return false
     }
-    const { item, key } = removal
+    const { item } = removal
     const next = addRepeaterItem(value, item, removal.index)
     const reason = source ? REASONS.undoPress : REASONS.imperativeAction
     return this.change(next.value, reason, source, { item, from: -1, to: next.index }, () => {
-      this.pendingFocus = source ? { kind: 'row', key } : null
-      this.announceLater('undone', item, next.index, next.value.length)
+      this.ask('undone', item, next.index, source !== undefined)
     })
   }
 
@@ -379,8 +417,55 @@ export class RepeaterController {
     this.noteRadios()
     if (!this.getParams().setValue(value, details)) return false
     this.statusTimeout.clear()
+    this.request = null
     this.settle()
     return true
+  }
+
+  // What was asked for
+
+  private ask(
+    kind: Request['kind'],
+    item: unknown,
+    index: number,
+    focus: boolean,
+    announce = true,
+  ) {
+    const from = this.root && activeElement(ownerDocument(this.root))
+    this.request = { kind, item, key: this.keyOf(item), index, focus, announce, from }
+  }
+
+  /** Whether the rendered rows, or those of `keys`, are those of the request. */
+  private isAnswered(applies = true, keys = this.renderedKeys) {
+    const { request } = this
+    return (
+      applies && !!request && !!keys && keys.includes(request.key) !== (request.kind === 'removed')
+    )
+  }
+
+  /** Whether a row has its controls, those that were disabled while it was removed enabled again. */
+  private isReady(row: HTMLElement) {
+    return !row.querySelector(':disabled') && getFirstControl(row, isOwnButton) !== null
+  }
+
+  /** `final` is a frame after the rows changed: a row that is not ready then stays as it is. */
+  private answer(final: boolean) {
+    if (!this.isAnswered()) return
+    const request = this.request!
+    const keys = this.renderedKeys!
+    if (request.announce) this.announceLater(request, keys)
+    request.announce = false
+    const active = activeElement(ownerDocument(this.root))
+    const target = request.kind === 'removed' ? null : this.findItem(request.key)
+    if (!request.focus || (active !== request.from && !this.isFocusLost())) {
+      this.request = null
+    } else if (request.kind === 'removed') {
+      this.request = null
+      this.focusRemoval(keys, request.index)
+    } else if (target && (final || this.isReady(target))) {
+      this.request = null
+      focusFirstControl(target, isOwnButton)
+    }
   }
 
   // The removed row
@@ -467,34 +552,13 @@ export class RepeaterController {
     })
   }
 
-  /** `final` is the last try, a frame after the change; before it a row can still miss its controls. */
-  private flushFocus(final: boolean): boolean {
-    const pending = this.pendingFocus
-    const keys = this.renderedKeys
-    if (!pending || !keys) return true
-    const has = keys.includes(pending.key)
-    if (pending.kind === 'removal') {
-      if (has && !final) return false
-      this.pendingFocus = null
-      if (!has) this.focusRemoval(keys, pending.index)
-      return true
-    }
-    const row = has ? this.findItem(pending.key) : null
-    const control = getFirstControl(row, isOwnButton)
-    if (!control && !final) return false
-    this.pendingFocus = null
-    if (control) control.focus()
-    else if (row) focusWithTabIndex(row)
-    return true
-  }
-
   private settle() {
     this.settling = true
     this.settleFrame.request(() => {
       this.settling = false
       this.restoreRadios()
       this.noteRadios()
-      this.flushFocus(true)
+      this.answer(true)
     })
   }
 
@@ -509,6 +573,8 @@ export class RepeaterController {
 
   /** Two rows that swap their names share one for a moment, and the browser unchecks one's radio. */
   private restoreRadios() {
+    // The reset that waits may have cleared the choices noted before it.
+    if (this.formReset.waiting) return
     for (const radio of this.radios) {
       if (radio.isConnected && !radio.checked && !isGroupChecked(radio)) radio.checked = true
     }
@@ -520,9 +586,25 @@ export class RepeaterController {
     const form = closest(this.root, 'form')
     this.formReset.watch(form)
     if (form === this.form) return
-    this.form?.removeEventListener('submit', this.drop)
+    this.untrack?.()
     this.form = form
-    form?.addEventListener('submit', this.drop)
+    if (!form) return
+    const stop = trackFormRows(form, this.formRows)
+    form.addEventListener('submit', this.drop)
+    this.untrack = () => {
+      this.untrack = undefined
+      stop()
+      form.removeEventListener('submit', this.drop)
+    }
+  }
+
+  private nameRows(keys = getRepeaterKeys(this.getParams().value, this.getParams().getItemKey)) {
+    const { keys: before, ids } = this.rows
+    this.rows = {
+      name: this.getParams().name,
+      keys,
+      ids: keys.map((key) => ids[before.indexOf(key)] ?? {}),
+    }
   }
 
   // Texts
@@ -533,20 +615,15 @@ export class RepeaterController {
     return getRepeaterItemLabel(item, index, itemToStringLabel)
   }
 
-  private announceLater(
-    kind: 'added' | 'removed' | 'undone',
-    item: unknown,
-    index: number,
-    count: number,
-  ) {
-    const { itemToStringLabel } = this.getParams()
-    const name = getRepeaterItemLabel(item, index, itemToStringLabel)
+  private announceLater({ kind, item, key, index }: Request, keys: readonly unknown[]) {
+    const at = kind === 'removed' ? index : keys.indexOf(key)
+    const name = getRepeaterItemLabel(item, at, this.getParams().itemToStringLabel)
     this.statusTimeout.start(REPEATER_STATUS_DELAY, () => {
       this.sortable.announce(
         getRepeaterAnnouncement(kind, getRepeaterLabels(this.getParams().labels), {
           name,
-          position: index + 1,
-          count,
+          position: at + 1,
+          count: keys.length,
           undo: this.undoButtons.size > 0,
         }),
       )
@@ -582,7 +659,10 @@ export class RepeaterController {
   private scheduleCheck() {
     if (process.env.NODE_ENV === 'production' || !this.mounted) return
     this.checkTimeout.start(0, () => {
-      const { value, getItemKey } = this.getParams()
+      const { value, min, getItemKey } = this.getParams()
+      // Not in `mount`: a web element gets its value by property after it upgraded.
+      if (!this.checked && value.length < min) warn(getRepeaterMinWarning(value.length, min))
+      this.checked = true
       for (const message of getRepeaterValueWarnings(value, getItemKey)) {
         this.warnOnce(message, message)
       }

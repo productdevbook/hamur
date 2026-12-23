@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renameErrors } from '../src/form'
+import { renameErrors } from '../src/form-rows'
 import {
   DEFAULT_REPEATER_LABELS,
   addRepeaterItem,
@@ -129,6 +129,15 @@ describe('getRepeaterRows', () => {
     expect(moved[0]).toBe(previous[0])
     expect(moved[2]).not.toBe(previous[1])
     expect(getRepeaterRows({ ...base, name: 'rows', previous })[0].name()).toBe('rows.0')
+  })
+})
+
+describe('getRepeaterRows with a key two items have', () => {
+  it('returns the rows it had while they are the same', () => {
+    const value = ['a', 'a', 'b']
+    const previous = getRepeaterRows({ value, removal: null, name: 'lines', previous: undefined })
+    expect(previous.map((row) => row.index)).toEqual([0, 1, 2])
+    expect(getRepeaterRows({ value, removal: null, name: 'lines', previous })).toBe(previous)
   })
 })
 

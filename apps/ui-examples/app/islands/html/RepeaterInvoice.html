@@ -61,9 +61,9 @@
     element.dataset.filled = 'true'
   })
   root.createItem = () => ({ id: `line-${(added += 1)}`, item: '' })
-  root.onValueChange = (next) => {
-    count.textContent = `${next.length} of 5 lines, at least 1`
-  }
+  root.addEventListener('valuechange', (event) => {
+    count.textContent = `${event.detail.value.length} of 5 lines, at least 1`
+  })
   root.value = [
     { id: 'design', item: 'Design' },
     { id: 'build', item: 'Build' },

@@ -391,6 +391,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
   toast: { inPlace: true },
   // JumpToEnd is rendered only while released.
   log: { defaultFollowing: false },
+  repeater: { defaultValue: ['a'] },
 }
 
 const FRAMEWORKS: Record<string, string> = {

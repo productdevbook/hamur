@@ -13,7 +13,7 @@ const memberLabel = (_: unknown, index: number) => `member ${index + 1}`
 <template>
   <Repeater.Root class="repeater" name="teams" :default-value="teams" :create-item="createTeam">
     <Repeater.List class="repeater-list" aria-label="Teams">
-      <template #item="team, row">
+      <template #item="{ item: team, row }">
         <Repeater.Item class="repeater-item" :value="team">
           <Fieldset.Root class="repeater-fields">
             <Fieldset.Legend class="repeater-legend">Team {{ row.index + 1 }}</Fieldset.Legend>
@@ -29,7 +29,7 @@ const memberLabel = (_: unknown, index: number) => `member ${index + 1}`
               :item-to-string-label="memberLabel"
             >
               <Repeater.List class="repeater-list" aria-label="Members">
-                <template #item="member, inner">
+                <template #item="{ item: member, row: inner }">
                   <Repeater.Item class="repeater-item" :value="member">
                     <Field.Root :name="inner.name('name')" class="field repeater-fields">
                       <Field.Label>Member {{ inner.index + 1 }}</Field.Label>

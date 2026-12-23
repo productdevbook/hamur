@@ -33,8 +33,12 @@ export type RepeaterChangeEventReason =
 /** `from` is -1 for an added or restored item, `to` is -1 for a removed one. */
 export type RepeaterChangeDetails<Item = unknown> = SortableListMoveDetails<Item>
 
+/** The reasons of a change of one row; a form reset (`none`) changes them all. */
+export type RepeaterRowChangeEventReason = Exclude<RepeaterChangeEventReason, typeof REASONS.none>
+
 export type RepeaterChangeEventDetails<Item = unknown> =
-  ChangeEventDetails<RepeaterChangeEventReason> & RepeaterChangeDetails<Item>
+  | (ChangeEventDetails<RepeaterRowChangeEventReason> & RepeaterChangeDetails<Item>)
+  | ChangeEventDetails<typeof REASONS.none>
 
 export interface RepeaterActions<Item = unknown> {
   /** Adds `item`, or a new one from `createItem`, at `index`, or at the end. */
@@ -200,16 +204,17 @@ export function getRepeaterRows(options: {
   previous?: readonly RepeaterRow[] | undefined
 }): readonly RepeaterRow[] {
   const { value, removal, name: prefix, getItemKey, previous = [] } = options
-  const before = new Map(previous.map((row) => [row.key, row]))
+  const placeOf = (index: number, removed: boolean) => (removed ? -1 : index)
+  const before = new Map(previous.map((row) => [placeOf(row.index, row.removed), row]))
   const row = (item: unknown, index: number, removed: boolean): RepeaterRow => {
     const own = getRepeaterKey(item, getItemKey)
     const key = isKey(own) ? own : index
-    const last = before.get(key)
+    const last = before.get(placeOf(index, removed))
     if (
       last &&
+      Object.is(last.key, key) &&
       Object.is(last.item, item) &&
       last.index === index &&
-      last.removed === removed &&
       last.name() === (removed ? undefined : getRepeaterName(prefix, index))
     ) {
       return last

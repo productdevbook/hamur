@@ -8,7 +8,7 @@ import type { FieldsetContext } from '../fieldset/context'
 import type { PartProps } from '../internals/Element'
 import { usePart, useSelect } from '../internals/primitive'
 import type { UsePartProps } from '../internals/primitive'
-import { RepeaterItemContextProvider, useRepeaterInstance } from './context'
+import { RepeaterItemContextProvider, readItem, useRepeaterInstance } from './context'
 
 const selectValue = (state: any) => state.value as readonly unknown[]
 const selectRemoval = (state: any) => state.removal as unknown
@@ -25,7 +25,7 @@ export function RepeaterItem(props: RepeaterItemProps): JSX.Element {
   const removal = useSelect(instance, selectRemoval)
   const removed = createMemo(() => {
     void [value(), removal()]
-    const item = props.value
+    const item = readItem(props.value)
     return untrack(() =>
       isRepeaterItemRemoved(
         instance.state as unknown as RepeaterView,
@@ -45,7 +45,7 @@ export function RepeaterItem(props: RepeaterItemProps): JSX.Element {
     setLegendId: (update) => parent?.setLegendId(update),
   }
   return createComponent(RepeaterItemContextProvider, {
-    value: { value: () => props.value },
+    value: { value: () => readItem(props.value) },
     get children() {
       return createComponent(FieldsetRootContext, {
         value: fieldset,
@@ -53,7 +53,12 @@ export function RepeaterItem(props: RepeaterItemProps): JSX.Element {
           return usePart(
             instance,
             'item',
-            merge(props, { key: createUniqueId() }) as UsePartProps,
+            merge(props, {
+              key: createUniqueId(),
+              get value() {
+                return readItem(props.value)
+              },
+            }) as UsePartProps,
             'li',
           )
         },

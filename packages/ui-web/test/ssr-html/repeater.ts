@@ -43,6 +43,11 @@ function repeater(): WebBuilder {
         instance.part(slot as never, slotProps as never).evaluate(slotProps as never).present
           ? part(slot, slotProps, inner)
           : ''
+      const move = (to: string, text: string, inItem: Record<string, unknown>) =>
+        at('moveButton', { key: `${to}-${inItem.item}`, to, ...inItem }, text).replace(
+          `<${names('moveButton')}`,
+          `$& to="${to}"`,
+        )
       const items = entries(props).map((value) => {
         const inItem = { item: value, inItem: true }
         return at(
@@ -50,8 +55,8 @@ function repeater(): WebBuilder {
           { key: value, value },
           at('handle', { key: `handle-${value}`, ...inItem }) +
             value +
-            at('moveButton', { key: `up-${value}`, to: 'previous', ...inItem }, 'Up') +
-            at('moveButton', { key: `down-${value}`, to: 'next', ...inItem }, 'Down') +
+            move('previous', 'Up', inItem) +
+            move('next', 'Down', inItem) +
             at('remove', { key: `remove-${value}`, ...inItem }, 'Remove'),
         )
       })

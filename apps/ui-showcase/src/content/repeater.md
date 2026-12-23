@@ -8,7 +8,7 @@ The platform is enough for a form with a fixed number of rows: a `fieldset` with
 
 `Add` appends what `createItem` returns, which needs a key of its own: the item itself when it is a string or a number, else its `id`, or what `getItemKey` returns. `Remove` takes its row away, and while `Undo` is there the last removed row can be brought back with what was typed in it, until the next add, move, submit or reset. `Handle` and `MoveButton` move rows as in [SortableList](sortable-list). `min` and `max` stop Remove and Add in the page only, so validate the count on the server too.
 
-With `name="lines"`, `row.name('price')` is `lines.0.price`, and `row.name()` is `lines.0` for a row of one control; without a `name` it is `0.price`. A nested Repeater takes `name={row.name('taxes')}`. Inside a [Form](form), the `errors` of a row follow it when rows move or are removed; a removed row's error is dropped, and Undo does not bring it back.
+With `name="lines"`, `row.name('price')` is `lines.0.price`, and `row.name()` is `lines.0` for a row of one control; without a `name` it is `0.price`. A nested Repeater takes `name={row.name('taxes')}`. Inside a [Form](form), the `errors` of a row follow it when rows move or are removed; a removed row's error is dropped, and Undo does not bring it back. The errors `submitAction` returns go to the rows that were sent, wherever they are by then.
 
 ```tsx
 <Repeater.Root name="lines" defaultValue={[{ id: 'a' }]} createItem={createLine} min={1} max={20}>
@@ -31,6 +31,8 @@ With `name="lines"`, `row.name('price')` is `lines.0.price`, and `row.name()` is
   <Repeater.Undo>Undo remove</Repeater.Undo>
 </Repeater.Root>
 ```
+
+
 
 ## Pattern
 

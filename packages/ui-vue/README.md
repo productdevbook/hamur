@@ -687,8 +687,8 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 ## Repeater
 
 `import { Repeater } from '@hamur/ui-vue/repeater'`: `Repeater.Root`, `.List`, `.Item`, `.Add`,
-`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `#item="item, row"` slot renders a row,
-and the value is `v-model:value`.
+`.Remove`, `.Handle`, `.MoveButton` and `.Undo`. The List's `#item="{ item, row, index }"` slot renders a
+row, and the value is `v-model:value`.
 
 An array value of rows that the user adds, removes and moves. Fields inside an Item are ordinary
 fields, named by the row (`name="lines"` gives `lines.0.price`), so what was typed in a row stays

@@ -91,8 +91,6 @@ const ItemKey: InjectionKey<{ readonly value: () => unknown }> = Symbol('Repeate
 
 const selectValue = (state: { value: readonly unknown[] }) => state.value
 const selectRemoval = (state: { removal: unknown }) => state.removal
-const selectName = (_: unknown, options: object) => (options as RepeaterOptions).name
-const selectGetItemKey = (_: unknown, options: object) => (options as RepeaterOptions).getItemKey
 
 const textPart = (slot: string, select: (state: unknown, options: any) => string) =>
   /* @__PURE__ */ defineComponent({
@@ -158,33 +156,30 @@ const root: RootCapability = {
 
 interface ListSlots {
   /** One entry for each row, the removed one included while its removal can be undone. */
-  item?: (item: any, row: RepeaterRow) => VNode[]
+  item?: (slot: { item: any; row: RepeaterRow; index: number }) => VNode[]
   default?: (...args: any[]) => VNode[]
 }
 
-const listLife: PartLife = (instance) => {
+const listLife: PartLife<{}, ListSlots> = (instance) => {
   const vm = getCurrentInstance()!
-  const value = useSelect(instance, selectValue)
-  const removal = useSelect(instance, selectRemoval)
-  const name = useOption(instance, selectName)
-  const getItemKey = useOption(instance, selectGetItemKey)
-  const rows = computed(() => {
-    void [value.value, removal.value, name.value, getItemKey.value]
-    return selectRepeaterRows(
-      instance.state as unknown as RepeaterView,
-      instance.options as unknown as RepeaterOptions,
-    )
-  })
+  const rows = useOption(instance, selectRepeaterRows)
   return {
     children: (slot) => {
       const raw = (vm.vnode.children as { default?: (...args: unknown[]) => unknown } | null)
         ?.default
-      const template =
-        vm.slots.item ?? (typeof raw === 'function' && raw.length > 0 ? vm.slots.default : null)
-      if (!template) return slot
+      const named = vm.slots.item as ListSlots['item']
+      const plain =
+        typeof raw === 'function' && raw.length > 0
+          ? (vm.slots.default as ListSlots['default'])
+          : null
+      if (!named && !plain) return slot
       return () =>
         rows.value.map((row) =>
-          h(Fragment, { key: row.key }, (template(row.item, row) ?? []) as never),
+          h(
+            Fragment,
+            { key: row.key },
+            named ? named({ item: row.item, row, index: row.index }) : plain!(row.item, row),
+          ),
         )
     },
   }

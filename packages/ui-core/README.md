@@ -544,9 +544,10 @@ change of the rows, `null` for those of a row that left. The texts are `DEFAULT_
 extend Sortable List's, `getRepeaterRemoveLabel`, `getRepeaterLimitText` and
 `getRepeaterAnnouncement`. `test/repeater.test.ts` covers them.
 
-`renameErrors(errors, rename)` (`form.ts`) moves a Form's errors to other names, and
-`renameFormErrors(form, rename)` does it for the Form rendered as an element, without the focus that
-new errors move. `test/primitive/form-errors.test.ts` covers it.
+`renameErrors(errors, rename)` (`form-rows.ts`) moves a Form's errors to other names. `trackFormRows(form,
+rows)` tells the Form rendered as an element of rows whose places are in the names of its fields, and
+`moveFormRows(form, change)` runs a change of them: the errors follow their rows, those a pending
+`submitAction` answers with too, without the focus that new errors move. `test/primitive/form-errors.test.ts` covers it.
 
 ## JSON Tree View
 

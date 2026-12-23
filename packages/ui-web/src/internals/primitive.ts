@@ -692,7 +692,7 @@ class PartElement extends Base {
       unbindPart(binding.unbind)
       binding.unregister?.()
       binding.unbind = binding.unregister = undefined
-      writeAttributes(target, {}, written)
+      writeAttributes(target, { type: written.get('type') }, written) // Its own click must not submit.
       renderedIds.set(target, target.getAttribute('id'))
       if (!target.hasAttribute('hidden')) target.setAttribute('hidden', '')
       hiddenByPart.add(target)
@@ -842,7 +842,8 @@ class PartElement extends Base {
     if (this.#pending) this.#settle()
     if (!this.#instance) return
     const { form, primitive, hooks } = this.#config
-    const keys = this.#form?.reset() || form?.ownReset ? form?.resetKeys ?? [] : controlledKeys(primitive.options)
+    const own = this.#form?.reset() || form?.ownReset
+    const keys = own ? (form?.resetKeys ?? []) : controlledKeys(primitive.options)
     for (const key of keys) {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)

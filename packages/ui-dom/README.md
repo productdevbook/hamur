@@ -1557,7 +1557,7 @@ the component's own buttons are passed over, and a row without a field takes the
 status says a removal `REPEATER_STATUS_DELAY` after it, once the focus has been read. A removed row
 stays in the page, `hidden`, `inert`, without names and with its controls disabled, until an undo, the
 next change of the rows, a submit or a reset; a controlled value may answer a removal or an undo
-later. When rows change their names, the Form's errors follow them, and a checked radio that the
+later, and the focus and the message wait for it. When rows change their names, the Form's errors follow them, also those of a submit that was pending, and a checked radio that the
 browser unchecks while two rows share a name is checked again.
 
 `focus-after-removal` exports `focusAfterRemoval({ entries, index, add, container, skip })`, for any

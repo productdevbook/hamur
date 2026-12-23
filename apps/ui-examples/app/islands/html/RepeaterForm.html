@@ -62,7 +62,7 @@
 
   form.onFormSubmit = (values, details) => {
     const short = Object.entries(values)
-      .filter(([, value]) => String(value).length < 7)
+      .filter(([name, value]) => name.endsWith('.number') && String(value).length < 7)
       .map(([name]) => [name, 'Enter at least 7 digits.'])
     form.errors = Object.fromEntries(short)
     const entries = [...new FormData(details.event.target)]

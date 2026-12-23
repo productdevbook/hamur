@@ -2,16 +2,13 @@
 import * as React from 'react'
 import type { RepeaterListState as CoreRepeaterListState, RepeaterRow } from '@hamur/ui-core'
 import { selectRepeaterRows } from '@hamur/ui-dom/repeater'
-import type { RepeaterOptions, RepeaterView } from '@hamur/ui-dom/repeater'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePart, useSelect } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
 import { useRepeaterInstance } from '../root/RepeaterRoot'
 
-const selectValue = (state: RepeaterView) => state.value
-const selectRemoval = (state: RepeaterView) => state.removal
-const selectName = (_: unknown, options: RepeaterOptions) => options.name
-const selectGetItemKey = (_: unknown, options: RepeaterOptions) => options.getItemKey
+// React makes a string of a key, and the rows 1 and '1' are two.
+const reactKey = ({ key }: RepeaterRow) => `${typeof key}:${key}`
 
 /**
  * The list of the rows. Its children are a function that renders an Item for a row.
@@ -21,19 +18,13 @@ const selectGetItemKey = (_: unknown, options: RepeaterOptions) => options.getIt
  */
 export const RepeaterList = function RepeaterList(componentProps: RepeaterList.Props) {
   const instance = useRepeaterInstance()
-  const value = useSelect(instance, selectValue)
-  const removal = useSelect(instance, selectRemoval)
-  const name = useSelect(instance, selectName)
-  const getItemKey = useSelect(instance, selectGetItemKey)
-  // Not `useSelect`: two items with one key would give a new list on every read.
-  const rows = React.useMemo(
-    () => selectRepeaterRows(instance.state as RepeaterView, instance.options as RepeaterOptions),
-    [instance, value, removal, name, getItemKey],
-  )
+  const rows = useSelect(instance, selectRepeaterRows)
   const { children } = componentProps
   const content =
     typeof children === 'function'
-      ? rows.map((row) => <React.Fragment key={row.key}>{children(row.item, row)}</React.Fragment>)
+      ? rows.map((row) => (
+          <React.Fragment key={reactKey(row)}>{children(row.item, row)}</React.Fragment>
+        ))
       : children
   return usePart(instance, 'list', { ...(componentProps as UsePartProps), children: content }, 'ul')
 } as unknown as React.ForwardRefExoticComponent<

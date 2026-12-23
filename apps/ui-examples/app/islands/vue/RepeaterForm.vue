@@ -14,7 +14,7 @@ const submitted = ref('')
 function onFormSubmit(values: Record<string, unknown>, details: { event: Event }) {
   const form = details.event.target as HTMLFormElement
   const short = Object.entries(values)
-    .filter(([, value]) => String(value).length < 7)
+    .filter(([name, value]) => name.endsWith('.number') && String(value).length < 7)
     .map(([name]) => [name, 'Enter at least 7 digits.'])
   errors.value = Object.fromEntries(short)
   submitted.value = short.length
@@ -37,7 +37,7 @@ function reset() {
       :min="1"
     >
       <Repeater.List class="repeater-list" aria-label="Phone numbers">
-        <template #item="phone, row">
+        <template #item="{ item: phone, row }">
           <Repeater.Item class="repeater-item" :value="phone">
             <Fieldset.Root class="repeater-fields">
               <Fieldset.Legend class="repeater-legend">Phone {{ row.index + 1 }}</Fieldset.Legend>

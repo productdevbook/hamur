@@ -316,6 +316,51 @@ describe('repeaterPrimitive in the DOM', () => {
     })
   })
 
+  it('leaves the focus to the row when Undo leaves before the row came back', async () => {
+    document.body.innerHTML =
+      '<div><div id="b" hidden><input></div><button id="add"></button><button id="undo"></button></div>'
+    const root = document.body.firstElementChild as HTMLElement
+    const [add, undo] = ['add', 'undo'].map((id) => document.getElementById(id)!)
+    let value: unknown[] = ['a']
+    let removal: unknown = { item: 'b', key: 'b', index: 1, rest: ['a'] }
+    const controller = new loaded.repeater.RepeaterController(
+      () =>
+        ({
+          value,
+          removal,
+          min: 0,
+          setValue: (next: unknown[]) => {
+            value = next
+            return true
+          },
+          setRemoval: (next: unknown) => {
+            removal = next
+          },
+          batch: (fn: () => void) => fn(),
+        }) as never,
+    )
+    root.addEventListener('focusin', (event) => controller.focusChanged(true, event))
+    controller.mount(root)
+    const row = document.getElementById('b')!
+    controller.registerItem(row, () => 'b')
+    controller.registerAdd(add)
+    const removeUndo = controller.registerUndo(undo)
+    controller.afterRender(value)
+
+    undo.focus()
+    controller.undo({ trigger: undo })
+    expect(value).toEqual(['a', 'b'])
+    undo.remove()
+    removeUndo()
+    await Promise.resolve()
+    expect(focused()).toBe(document.body)
+
+    row.hidden = false
+    controller.afterRender(value)
+    expect(focused()).toBe(row.firstElementChild)
+    controller.dispose()
+  })
+
   describe('move', () => {
     it('keeps what was typed with its row and gives it the names of its new place', () => {
       const { row, entries } = render()
@@ -373,6 +418,69 @@ describe('repeaterPrimitive in the DOM', () => {
       )
       press(row('a').remove)
       expect(read()).toBe(errors)
+    })
+  })
+
+  describe('a controlled value that answers later than a frame, or never', () => {
+    const renderAsked = (value: unknown[] = ['a', 'b', 'c']) => {
+      const asked: unknown[][] = []
+      const rendered = render({ value, onValueChange: (next: unknown[]) => asked.push(next) })
+      const answer = () => rendered.update({ value: asked.at(-1) })
+      return { ...rendered, answer }
+    }
+
+    it('focuses the added row once it is there', async () => {
+      const { add, row, answer } = renderAsked()
+      press(add)
+      await frame()
+      expect(focused()).toBe(add)
+      answer()
+      expect(focused()).toBe(row('new1').text)
+    })
+
+    it('focuses the row that came back, and says so', async () => {
+      const { row, undo, status, answer } = renderAsked()
+      press(row('b').remove)
+      answer()
+      press(undo!)
+      await frame()
+      vi.advanceTimersByTime(DELAY)
+      expect(status.textContent).toBe('')
+      answer()
+      await Promise.resolve()
+      expect(focused()).toBe(row('b').text)
+      vi.advanceTimersByTime(DELAY)
+      expect(status.textContent).toBe('item 2 restored, position 2 of 3')
+    })
+
+    it('leaves the focus to a user who moved it', async () => {
+      const { add, row, answer } = renderAsked()
+      press(add)
+      row('a').text.focus()
+      answer()
+      await frame()
+      expect(row('new1').text.isConnected).toBe(true)
+      expect(focused()).toBe(row('a').text)
+    })
+
+    it('leaves the focus once another change was asked for', async () => {
+      const { add, row, keys, update } = renderAsked()
+      press(add)
+      row('a').next.click()
+      update({ value: ['b', 'a', 'c', 'new1'] })
+      await frame()
+      expect(keys()).toContain('new1')
+      expect(focused()).toBe(row('a').next)
+    })
+
+    it('says a removal only once the row left', () => {
+      const { row, status, answer } = renderAsked()
+      press(row('b').remove)
+      vi.advanceTimersByTime(DELAY * 5)
+      expect(status.textContent).toBe('')
+      answer()
+      vi.advanceTimersByTime(DELAY)
+      expect(status.textContent).toBe('item 2 removed, 2 left. Undo is available.')
     })
   })
 

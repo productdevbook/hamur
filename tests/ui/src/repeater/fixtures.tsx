@@ -42,6 +42,7 @@ function Row(props: FixtureProps & { line: Line; row: any }) {
   return (
     <Repeater.Item key={row.key} value={line} data-testid={`item-${line.id}`} data-id={line.id}>
       {handles ? <Repeater.Handle data-testid={`handle-${line.id}`}>h</Repeater.Handle> : null}
+      {line.name ? <span data-testid={`name-${line.id}`}>{line.name}</span> : null}
       {fields === 'text' ? (
         <Fieldset.Root>
           <Fieldset.Legend>Line {row.index + 1}</Fieldset.Legend>
@@ -114,8 +115,8 @@ export function RepeaterFixture(props: FixtureProps & { bare?: boolean }) {
       <Repeater.List data-testid={`list${suffix}`}>
         {(line: Line, row: any) => (
           <Row
-            {...props}
             key={row.key}
+            {...props}
             nested={bare ? false : props.nested}
             line={line}
             row={row}
@@ -183,22 +184,73 @@ export function Controlled(props: ControlledProps) {
   )
 }
 
-export interface InFormProps extends FixtureProps {
+export interface InFormProps extends ControlledProps {
+  controlled?: boolean
   errors?: Record<string, string>
+  submitAction?: (values: Record<string, unknown>) => unknown
   onFormSubmit?: (values: Record<string, unknown>) => void
 }
 
 export function InForm(props: InFormProps) {
-  const { errors, onFormSubmit, ...rest } = props
+  const { errors, onFormSubmit, submitAction, controlled, ...rest } = props
   return (
-    <Form data-testid="form" errors={errors} onFormSubmit={onFormSubmit}>
-      <RepeaterFixture {...rest} />
+    <Form
+      data-testid="form"
+      errors={errors}
+      onFormSubmit={onFormSubmit}
+      submitAction={submitAction}
+    >
+      {controlled ? <Controlled {...rest} /> : <RepeaterFixture {...rest} />}
       <button type="submit" data-testid="submit">
         submit
       </button>
       <button type="reset" data-testid="reset">
         reset
       </button>
+    </Form>
+  )
+}
+
+export interface Team extends Line {
+  members: readonly Line[]
+}
+
+const TEAMS: Team[] = [
+  { id: 'a', members: [{ id: 'a1' }, { id: 'a2' }] },
+  { id: 'b', members: [{ id: 'b1' }, { id: 'b2' }] },
+]
+
+/** Rows of rows with one controlled value, so that one update changes both. */
+export function Teams(props: {
+  errors: Record<string, string>
+  remote: { current: ((value: readonly Team[]) => void) | null }
+}) {
+  const { errors, remote } = props
+  const [teams, setTeams] = React.useState<readonly Team[]>(TEAMS)
+  remote.current = setTeams
+  const membersOf = (id: string) => teams.find((team) => team.id === id)?.members
+  return (
+    <Form errors={errors}>
+      <Repeater.Root name="teams" value={teams} data-testid="root">
+        <Repeater.List data-testid="list">
+          {(team: Team, row: any) => (
+            <Repeater.Item key={row.key} value={team} data-id={team.id}>
+              <Repeater.Root name={row.name('members')} value={membersOf(team.id)}>
+                <Repeater.List>
+                  {(member: Line, inner: any) => (
+                    <Repeater.Item key={inner.key} value={member}>
+                      <Field.Root name={inner.name('email')}>
+                        <Field.Control data-testid={`email-${member.id}`} />
+                        <Field.Error data-testid={`error-${member.id}`} />
+                      </Field.Root>
+                    </Repeater.Item>
+                  )}
+                </Repeater.List>
+              </Repeater.Root>
+            </Repeater.Item>
+          )}
+        </Repeater.List>
+      </Repeater.Root>
     </Form>
   )
 }

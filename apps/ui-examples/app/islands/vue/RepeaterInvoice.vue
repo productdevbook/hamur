@@ -31,7 +31,7 @@ function onValueChange(next: unknown[]) {
     @value-change="onValueChange"
   >
     <Repeater.List class="repeater-list" aria-label="Invoice lines">
-      <template #item="line, row">
+      <template #item="{ item: line, row }">
         <Repeater.Item class="repeater-item" :value="line">
           <Fieldset.Root class="repeater-columns">
             <Fieldset.Legend class="repeater-legend">Line {{ row.index + 1 }}</Fieldset.Legend>

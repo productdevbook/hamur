@@ -282,6 +282,10 @@ const components = [
   'SortableListLocked',
   'SortableListControlled',
   'SortableListForm',
+  'Repeater',
+  'RepeaterForm',
+  'RepeaterInvoice',
+  'RepeaterNested',
   'InfiniteScroll',
   'InfiniteScrollManual',
   'InfiniteScrollStart',
@@ -978,6 +982,42 @@ const segmentValuesAre = (page: Page, want: string[], step: string, field = 0) =
     want,
     (got) =>
       `${step}: the segments read ${got.map((t) => t || '_').join(' ')}, expected ${want.join(' ')}`,
+  )
+const repeaterInput = (page: Page, name: string) => page.locator(`.host input[name="${name}"]`)
+const repeaterButton = (page: Page, text: string) =>
+  page.locator('.host button:visible').filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) })
+/** Waits until the shown rows of a Repeater have fields of these names, in order. */
+const repeaterNamesAre = (page: Page, want: string[], step: string) =>
+  until(
+    page,
+    () =>
+      page
+        .locator('.host .repeater input:visible')
+        .evaluateAll((nodes) =>
+          (nodes as unknown as SegmentNode[]).map((el) => el.getAttribute('name') ?? ''),
+        ),
+    want,
+    (got) => `${step}: the fields are named ${got.join(', ')}, expected ${want.join(', ')}`,
+  )
+const repeaterValueIs = (page: Page, name: string, want: string, step: string) =>
+  until(
+    page,
+    () => repeaterInput(page, name).inputValue(),
+    want,
+    (got) => `${step}: ${name} is "${got}", expected "${want}"`,
+  )
+const repeaterFocusIs = (page: Page, name: string, step: string) =>
+  until(
+    page,
+    () =>
+      page.evaluate(
+        () =>
+          (
+            globalThis as unknown as { document: { activeElement: SegmentNode | null } }
+          ).document.activeElement?.getAttribute('name') ?? '',
+      ),
+    name,
+    (got) => `${step}: the focus is on "${got}", expected ${name}`,
   )
 /** The hidden native input of the nth field (inside its root, or the root's next input). */
 const hiddenInput = (page: Page, field = 0) =>
@@ -9534,6 +9574,100 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await submit.click()
     await textIs(output, sortableFormEntries(criteria).join('&'), 'Save after Reset')
     return 'named by the Field label; Save submits priorities once per item in the shown order, two Alt+ArrowUp put Support second and the entries follow, Reset brings the first order back'
+  },
+  async Repeater(page) {
+    const names = ['contacts.0.name', 'contacts.0.email', 'contacts.1.name', 'contacts.1.email']
+    await repeaterNamesAre(page, names, 'on mount')
+    await repeaterInput(page, names[0]).fill('Ada')
+    await repeaterInput(page, names[2]).fill('Grace')
+    await repeaterButton(page, 'Add contact').click()
+    await repeaterNamesAre(page, [...names, 'contacts.2.name', 'contacts.2.email'], 'Add')
+    await repeaterFocusIs(page, 'contacts.2.name', 'Add')
+    await repeaterButton(page, 'Remove').first().click()
+    await repeaterNamesAre(page, names, 'Remove')
+    await repeaterFocusIs(page, 'contacts.0.name', 'Remove')
+    await repeaterValueIs(page, 'contacts.0.name', 'Grace', 'Remove')
+    await repeaterButton(page, 'Undo remove').click()
+    await repeaterFocusIs(page, 'contacts.0.name', 'Undo')
+    await repeaterValueIs(page, 'contacts.0.name', 'Ada', 'Undo')
+    await repeaterValueIs(page, 'contacts.1.name', 'Grace', 'Undo')
+    await page.getByRole('button', { name: 'Reorder item 1' }).focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await repeaterValueIs(page, 'contacts.1.name', 'Ada', 'Alt+ArrowDown')
+    return 'Add focuses the name of the new contact, Remove focuses the next one and takes the fields out, Undo brings Ada back with the focus, Alt+ArrowDown on a Handle moves Ada to contacts.1'
+  },
+  async RepeaterForm(page) {
+    const save = page.locator('.host button[type=submit]')
+    const output = page.locator('.host .repeater-output')
+    const error = (row: number) =>
+      page.locator('.host .repeater-item:not([hidden])').nth(row).locator('.error')
+    await repeaterButton(page, 'Add phone').click()
+    await repeaterFocusIs(page, 'phones.1.number', 'Add')
+    await repeaterInput(page, 'phones.0.number').fill('5550100')
+    await repeaterInput(page, 'phones.1.number').fill('12')
+    await save.click()
+    await textIs(error(1), 'Enter at least 7 digits.', 'Save')
+    await repeaterFocusIs(page, 'phones.1.number', 'Save')
+    await repeaterButton(page, 'Remove').first().click()
+    await repeaterNamesAre(page, ['phones.0.number', 'phones.0.kind'], 'Remove')
+    await textIs(error(0), 'Enter at least 7 digits.', 'Remove')
+    await repeaterInput(page, 'phones.0.number').fill('5550199')
+    await save.click()
+    await textIs(output, 'phones.0.number=5550199&phones.0.kind=mobile', 'Save again')
+    await page.locator('.host button[type=reset]').click()
+    await until(
+      page,
+      () => output.isVisible(),
+      false,
+      () => 'Reset: the output stayed',
+    )
+    await repeaterValueIs(page, 'phones.0.number', '', 'Reset')
+    return 'a short second number shows its error and takes the focus, the error follows its row to phones.0 when the first is removed, Save then submits that row only, Reset clears it'
+  },
+  async RepeaterInvoice(page) {
+    const count = page.locator('.host .repeater-count')
+    const add = repeaterButton(page, 'Add line')
+    await repeaterInput(page, 'lines.0.price').fill('10')
+    await page.getByRole('button', { name: 'Move item 1 down' }).click()
+    await repeaterValueIs(page, 'lines.1.item', 'Design', 'Move item 1 down')
+    await repeaterValueIs(page, 'lines.1.price', '10', 'Move item 1 down')
+    await attributeIs(
+      page.getByRole('button', { name: 'Move item 2 down' }),
+      'aria-disabled',
+      'true',
+      'the last row',
+    )
+    for (const total of [3, 4, 5]) {
+      await add.click()
+      await textIs(count, `${total} of 5 lines, at least 1`, 'Add')
+      await repeaterFocusIs(page, `lines.${total - 1}.item`, 'Add')
+    }
+    await attributeIs(add, 'aria-disabled', 'true', 'at 5 lines')
+    for (const total of [4, 3, 2, 1]) {
+      await page.getByRole('button', { name: 'Remove item 1' }).click()
+      await textIs(count, `${total} of 5 lines, at least 1`, 'Remove')
+    }
+    await attributeIs(
+      page.getByRole('button', { name: 'Remove item 1' }),
+      'aria-disabled',
+      'true',
+      'at 1 line',
+    )
+    return 'Down moves Design with its price to lines.1, Add focuses each new line and stops at 5, Remove stops at 1, the count of the app follows'
+  },
+  async RepeaterNested(page) {
+    await repeaterNamesAre(page, ['teams.0.name', 'teams.0.members.0.name'], 'on mount')
+    await repeaterButton(page, 'Add member').click()
+    await repeaterFocusIs(page, 'teams.0.members.1.name', 'Add member')
+    await repeaterButton(page, 'Add team').click()
+    await repeaterFocusIs(page, 'teams.1.name', 'Add team')
+    await repeaterInput(page, 'teams.1.members.0.name').fill('Lin')
+    await repeaterButton(page, 'Remove team').first().click()
+    await repeaterNamesAre(page, ['teams.0.name', 'teams.0.members.0.name'], 'Remove team')
+    await repeaterValueIs(page, 'teams.0.members.0.name', 'Lin', 'Remove team')
+    await repeaterButton(page, 'Undo team').click()
+    await repeaterValueIs(page, 'teams.1.members.0.name', 'Lin', 'Undo team')
+    return 'Add member focuses teams.0.members.1, Add team focuses teams.1, removing the first team names Lin teams.0.members.0 and Undo names Lin teams.1.members.0 again'
   },
   async JsonTreeView(page) {
     const tree = page.locator('.host [role=tree]')

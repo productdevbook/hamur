@@ -113,22 +113,6 @@ export function omitFormError<Errors extends Record<string, unknown>>(
   return next
 }
 
-/** The errors under the names `rename` gives them, less those it gives `null`. */
-export function renameErrors<Errors extends Record<string, unknown>>(
-  errors: Errors | undefined,
-  rename: (name: string) => string | null,
-) {
-  if (!errors) return errors
-  let changed = false
-  const next: Record<string, unknown> = {}
-  for (const name of Object.keys(errors)) {
-    const to = rename(name)
-    changed ||= to !== name
-    if (to !== null) next[to] = errors[name]
-  }
-  return changed ? (next as Errors) : errors
-}
-
 export interface FormSubmitEventDetails {
   reason: typeof REASONS.none
   event: Event
@@ -238,8 +222,8 @@ export interface FormApi {
   commit(): void
   /** The root's `bind`: the element is `elementRef`'s. */
   attachForm(element: Element): () => void
-  /** Moves the errors to the names their fields have now; `null` drops one. */
-  renameErrors(rename: (name: string) => string | null): void
+  /** Replaces the errors by the ones `move` returns, without what new errors do. */
+  moveErrors(move: (errors: FormErrors | undefined) => FormErrors | undefined): void
 }
 
 const formOptions = /* @__PURE__ */ defineOptions({
@@ -285,15 +269,14 @@ type FormCtx = Context<typeof formOptions, FormStateInit>
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null)?.then === 'function'
 
-const attachedForms = new WeakMap<object, FormApi>()
+/** Remembers the rows as they are; the function it returns gives the errors of those rows the names they have when it runs. */
+export type FollowErrors = () => (errors: FormErrors) => FormErrors
 
-/** Moves the errors of the Form rendered as `form`; nothing for a `<form>` that is not one. */
-export function renameFormErrors(
-  form: HTMLFormElement | null | undefined,
-  rename: (name: string) => string | null,
-) {
-  if (form) attachedForms.get(form)?.renameErrors(rename)
-}
+/** The Form rendered as a `<form>`. */
+export const attachedForms = /* @__PURE__ */ new WeakMap<object, FormApi>()
+
+/** Set by `form-rows.ts`, so a Form without such rows does not carry it. */
+export const errorFollowers = /* @__PURE__ */ new WeakMap<object, FollowErrors>()
 
 function createFormApi(context: FormCtx): FormApi {
   const formRef: Ref<FormRegistry> = { current: { fields: new Map() } }
@@ -302,19 +285,18 @@ function createFormApi(context: FormCtx): FormApi {
   let submitted = false
   let committed: FormErrors | undefined
   let last: [FormErrors | undefined, FormContextValue] | undefined
+  const setErrors = (errors: FormErrors | undefined) => {
+    context.set('errors', errors)
+    context.set('errorsFrom', context.options.errors)
+  }
   const clearErrors = (name: string | undefined) => {
     if (!name) return
     const { state, options } = context
-    const next = omitFormError(errorsOf(state, options), name)
-    context.set('errors', next)
-    context.set('errorsFrom', options.errors)
+    setErrors(omitFormError(errorsOf(state, options), name))
   }
-  const applyErrors = (result: unknown) => {
+  const applyErrors = (result: unknown, follow: ReturnType<FollowErrors> | null | undefined) => {
     const errors = (result as FormSubmitResult | null | undefined)?.errors
-    if (errors && typeof errors === 'object') {
-      context.set('errors', errors)
-      context.set('errorsFrom', context.options.errors)
-    }
+    if (errors && typeof errors === 'object') setErrors(follow ? follow(errors) : errors)
     return result
   }
   const submitAction = () => {
@@ -322,8 +304,10 @@ function createFormApi(context: FormCtx): FormApi {
     return (
       action &&
       ((values: Record<string, any>, details: FormSubmitEventDetails) => {
+        const follow = elementRef.current && errorFollowers.get(elementRef.current)?.()
+        const apply = (result: unknown) => applyErrors(result, follow)
         const result = action(values, details as never)
-        return isThenable(result) ? Promise.resolve(result).then(applyErrors) : applyErrors(result)
+        return isThenable(result) ? Promise.resolve(result).then(apply) : apply(result)
       })
     )
   }
@@ -393,15 +377,13 @@ function createFormApi(context: FormCtx): FormApi {
         attachedForms.delete(element)
       }
     },
-    renameErrors(rename) {
-      const { state, options } = context
-      const errors = errorsOf(state, options)
-      const next = renameErrors(errors, rename)
+    moveErrors(move) {
+      const errors = errorsOf(context.state, context.options)
+      const next = move(errors)
       if (next === errors) return
-      // A rename is not a new answer to a submit: `commit` must not focus an invalid field for it.
+      // Not a new answer to a submit: `commit` must not focus an invalid field for it.
       if (committed === errors) committed = next
-      context.set('errors', next)
-      context.set('errorsFrom', options.errors)
+      setErrors(next)
     },
   }
   return api

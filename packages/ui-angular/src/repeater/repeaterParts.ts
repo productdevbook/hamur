@@ -126,22 +126,8 @@ export const appendRepeaterChildren = (host: HTMLElement) => children.get(host)?
 /** The rows the List's template renders an Item for each of. */
 export function injectRepeaterRows() {
   const root = injectRoot(repeaterPrimitive)
-  const model = injectModel(root, (state, options) => ({
-    value: (state as RepeaterView).value,
-    removal: (state as RepeaterView).removal,
-    name: (options as RepeaterOptions).name,
-    getItemKey: (options as RepeaterOptions).getItemKey,
-  }))
-  return computed(() => {
-    void model().value
-    return untracked(() => {
-      const instance = instanceOf(root)
-      return selectRepeaterRows(
-        instance.state as unknown as RepeaterView,
-        instance.options as unknown as RepeaterOptions,
-      )
-    })
-  })
+  const model = injectModel(root, selectRepeaterRows)
+  return computed(() => model().value)
 }
 
 /** `{ add, remove, move, undo }`, as `actionsRef` gives them. */

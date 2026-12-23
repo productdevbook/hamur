@@ -63,6 +63,19 @@ describe.skipIf(typeof document === 'undefined')('Repeater in a browser', () => 
     expect([c.yes.checked, c.no.checked]).toEqual([true, false])
   })
 
+  it('leaves the choices a reset cleared', async () => {
+    const { row, form, update } = render({ value: ['a', 'b', 'c'] })
+    row('a').yes.click()
+    await frame()
+    expect(row('a').yes.checked).toBe(true)
+    form.reset()
+    await new Promise((resolve) => setTimeout(resolve))
+    update({ value: ['b', 'a', 'c'] })
+    await frame()
+    expect(row('a').yes.name).toBe('lines.1.choice')
+    expect(row('a').yes.checked).toBe(false)
+  })
+
   it('takes a removed row out of the form and gives it back as it was', async () => {
     const { row, undo, form, entries } = render()
     const b = row('b')

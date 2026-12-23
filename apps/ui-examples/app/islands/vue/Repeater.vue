@@ -16,7 +16,7 @@ const createContact = () => ({ id: `contact-${(added += 1)}` })
     :create-item="createContact"
   >
     <Repeater.List class="repeater-list" aria-label="Contacts">
-      <template #item="contact, row">
+      <template #item="{ item: contact, row }">
         <Repeater.Item class="repeater-item" :value="contact">
           <Repeater.Handle class="repeater-handle">
             <svg class="repeater-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">

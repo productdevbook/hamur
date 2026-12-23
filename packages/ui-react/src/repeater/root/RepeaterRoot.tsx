@@ -11,11 +11,13 @@ import type {
   RepeaterLabels,
   RepeaterOrientation,
   RepeaterRootState as CoreRepeaterRootState,
+  RepeaterRowChangeEventReason,
 } from '@hamur/ui-core'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { getRepeaterInstructions, repeaterPrimitive, repeaterTags } from '@hamur/ui-dom/repeater'
 import type { RepeaterApi, RepeaterOptions } from '@hamur/ui-dom/repeater'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
+import type { REASONS } from '../../internals/reasons'
 import { useDirection } from '../../internals/direction-context/DirectionContext'
 import {
   createParts,
@@ -236,10 +238,9 @@ export type RepeaterRootLabels = RepeaterLabels
 
 export type RepeaterRootChangeEventReason = RepeaterChangeEventReason
 
-export type RepeaterRootChangeEventDetails<Item = any> = BaseUIChangeEventDetails<
-  RepeaterRootChangeEventReason,
-  RepeaterChangeDetails<Item>
->
+export type RepeaterRootChangeEventDetails<Item = any> =
+  | BaseUIChangeEventDetails<RepeaterRowChangeEventReason, RepeaterChangeDetails<Item>>
+  | BaseUIChangeEventDetails<typeof REASONS.none>
 
 export namespace RepeaterRoot {
   export type State = RepeaterRootState
