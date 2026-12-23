@@ -3,6 +3,7 @@ import { shownPath } from "../build/paths.ts"
 import {
   DIAGNOSTICS,
   DiagnosticError,
+  diagnostic,
   diagnosticURL,
   type DiagnosticCode,
   type DiagnosticRow,
@@ -139,6 +140,13 @@ function fromMessage(message: string, rootDir: string): Diagnostic {
 
 /** A thrown value as one diagnostic: an error, its row's title, fix and page when it has a code. */
 export function toDiagnostic(value: unknown, rootDir: string): Diagnostic {
+  if (value instanceof Error) {
+    const { code, path } = value as NodeJS.ErrnoException
+    if (code === "ENOSPC")
+      return coded("HAMUR_E0288", diagnostic("HAMUR_E0288", { reason: value.message }), path, rootDir)
+    if (code === "EACCES" && typeof path === "string")
+      return coded("HAMUR_E0287", diagnostic("HAMUR_E0287", { reason: value.message }), path, rootDir)
+  }
   const found =
     value instanceof DiagnosticError
       ? coded(value.code, value.text, value.at, rootDir)

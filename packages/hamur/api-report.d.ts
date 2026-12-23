@@ -15985,6 +15985,18 @@ declare module "hamur/kit" {
       readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
       readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
     }
+    readonly HAMUR_E0287: {
+      readonly title: "Access to a path was denied"
+      readonly message: "Access denied by the filesystem ({reason})"
+      readonly cause: "The operating system denied access to a file or directory."
+      readonly fix: "Check the owner and permissions of the path and its parent directory for the user running Hamur."
+    }
+    readonly HAMUR_E0288: {
+      readonly title: "A filesystem ran out of space"
+      readonly message: "Insufficient filesystem space ({reason})"
+      readonly cause: "The filesystem could not allocate space for a write."
+      readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
+    }
   } & {
     readonly HAMUR_E2001: {
       readonly title: "A preset breaks the preset contract"
@@ -28988,6 +29000,18 @@ declare module "hamur/adapter" {
       readonly usage: true
       readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
       readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
+    }
+    readonly HAMUR_E0287: {
+      readonly title: "Access to a path was denied"
+      readonly message: "Access denied by the filesystem ({reason})"
+      readonly cause: "The operating system denied access to a file or directory."
+      readonly fix: "Check the owner and permissions of the path and its parent directory for the user running Hamur."
+    }
+    readonly HAMUR_E0288: {
+      readonly title: "A filesystem ran out of space"
+      readonly message: "Insufficient filesystem space ({reason})"
+      readonly cause: "The filesystem could not allocate space for a write."
+      readonly fix: "Free space on the affected filesystem and check its quota and available inodes before retrying."
     }
   } & {
     readonly HAMUR_E2001: {

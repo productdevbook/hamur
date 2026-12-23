@@ -1929,4 +1929,16 @@ export const DIAGNOSTICS = {
       "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data.",
     fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it.",
   },
+  HAMUR_E0287: {
+    title: "Access to a path was denied",
+    message: "Access denied by the filesystem ({reason})",
+    cause: "The operating system denied access to a file or directory.",
+    fix: "Check the owner and permissions of the path and its parent directory for the user running Hamur.",
+  },
+  HAMUR_E0288: {
+    title: "A filesystem ran out of space",
+    message: "Insufficient filesystem space ({reason})",
+    cause: "The filesystem could not allocate space for a write.",
+    fix: "Free space on the affected filesystem and check its quota and available inodes before retrying.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

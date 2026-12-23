@@ -292,6 +292,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0284](/errors/HAMUR_E0284) | The build has no report for the audit |  |
 | [HAMUR_E0285](/errors/HAMUR_E0285) | audit.firstLoad is not a size |  |
 | [HAMUR_E0286](/errors/HAMUR_E0286) | hamur add page --read names no handler a page can read |  |
+| [HAMUR_E0287](/errors/HAMUR_E0287) | Access to a path was denied |  |
+| [HAMUR_E0288](/errors/HAMUR_E0288) | A filesystem ran out of space |  |
 
 ## Scan, build and dev (1001 – 1999)
 
