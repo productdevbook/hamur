@@ -200,10 +200,12 @@ export interface Manifest {
   /** Under `app.routeDiscovery: "lazy"`, the records of each route manifest file by its segment. */
   routeManifest?: Record<string, ManifestRoute[]>
   /**
-   * The scripts the client build deleted since no document loads them, in an app of island pages alone: a hash of their text, which makes
-   * a change of a layout another build id, and the ids of the door handlers they name, which a form of theirs posts to.
+   * A hash of the text of the scripts the client build deleted since no document loads them, in an app of island pages alone, which makes
+   * a change of a layout another build id.
    */
-  unshipped?: { hash: string; handlers: string[] }
+  unshipped?: string
+  /** The ids of the door handlers that code without a script names, which its forms post to: island pages, server-only pages and components, and the deleted scripts. */
+  handlers?: string[]
   /** The Vercel deployment id of a build with skew protection; the server pins every URL here to it, and the build id leaves it out. */
   deploymentId?: string
 }

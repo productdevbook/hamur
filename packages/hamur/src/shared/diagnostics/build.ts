@@ -1180,7 +1180,8 @@ export const DIAGNOSTICS = {
     title: "A server function export has no endpoint",
     message:
       "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint",
-    cause: "An export of the server door has no route and no client code calls it, so it has no endpoint.",
+    cause:
+      "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint.",
     fix: "Call it from client code, or give it a `route`, or remove it.",
   },
   HAMUR_W1187: {

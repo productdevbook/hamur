@@ -1284,15 +1284,15 @@ export const routelessHandlers = (hamur: HamurContext): Set<string> =>
   )
 
 /**
- * A door's handler has an endpoint only when its id is in the client output, the scripts the build deleted from it
- * (`Manifest.unshipped`) included, or it has a `route`. The
+ * A door's handler has an endpoint only when its id is in the client output, code that is not in it names the handler
+ * (`Manifest.handlers`), or it has a `route`. The
  * output is exact by construction: a call needs a stub, a stub carries its id, and Bun already compiled every language.
  * A script-free app has no client to read, and its forms post to every door export.
  */
 export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: string): Promise<void> {
   if (!hamur.options.app.scripts) return
   const closed = routelessHandlers(hamur)
-  for (const id of hamur.manifest.unshipped?.handlers ?? []) closed.delete(id)
+  for (const id of hamur.manifest.handlers ?? []) closed.delete(id)
   if (closed.size)
     for await (const file of new Bun.Glob("**/*.js").scan({ cwd: clientDir })) {
       const text = await Bun.file(join(clientDir, file)).text()
@@ -1341,6 +1341,18 @@ export function unreachedWarning(hamur: HamurContext): string | undefined {
   })
 }
 
+const HANDLER_NAME = "__hamurHandler_"
+const HANDLER_LINE = new RegExp(`^(?:const|var|let) ${HANDLER_NAME}.*$`, "gm")
+const LINKED = /^(?:import|export) ?\{[^}]*\}.*$/gm
+const NAMED = new RegExp(`\\b${HANDLER_NAME}([0-9a-f]{16})\\d*\\b(?! *\\()`, "g")
+
+/**
+ * The ids of the handlers a chunk of a server build, its whitespace kept, hands on as a value, to a form or to a function that reads
+ * its address. A call runs in process and needs none.
+ */
+export const handedHandlers = (chunk: string): string[] =>
+  [...chunk.replace(LINKED, "").replace(HANDLER_LINE, "").matchAll(NAMED)].map(([, id]) => id!)
+
 /** What `#server` is on each side: stubs through each definition file on the client, lazy references on the server, so no definition runs before its first call. */
 export function doorModule(
   door: string,
@@ -1363,9 +1375,9 @@ export function doorModule(
     ].join("\n")
   return [
     `import { lazyFunction as __hamurLazy } from ${q(importPath(door, NAMING))};`,
-    ...exported.flatMap(({ name, file, exported: bound, handler: { id, method, label, live } }, index) => [
-      `const __hamurHandler${index} = __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(entries.has(id) ? { entries: entries.get(id) } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
-      `export { __hamurHandler${index} as ${name} };`,
+    ...exported.flatMap(({ name, file, exported: bound, handler: { id, method, label, live } }) => [
+      `const ${HANDLER_NAME}${id} = /* @__PURE__ */ __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(entries.has(id) ? { entries: entries.get(id) } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
+      `export { ${HANDLER_NAME}${id} as ${name} };`,
     ]),
     "export {};",
     "",

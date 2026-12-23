@@ -205,6 +205,66 @@ ${names.map((name) => `export const ${name} = defineHandler({ handler: () => new
   }
 }, 240_000)
 
+for (const [name, more] of [
+  ["alone", {}],
+  ['beside a page with meta.hydrate "full"', { "app/pages/editor.ts": PAGE('hydrate: "full"') }],
+] as const)
+  test(`a handler that only a form of an island page names has its endpoint, one the page only calls has none, ${name}`, async () => {
+    const id = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
+    const names = ["posted", "wrapped", "called", "handed", "unused"]
+    const root = await copyFixture("islands-alone-html")
+    try {
+      for (const [path, text] of Object.entries({
+        "server/index.ts": `export { ${names.join(", ")} } from "./forms.ts"\n`,
+        "server/forms.ts": `import { defineHandler } from "hamur/server"
+import { handed as other } from "#server"
+${names.map((name) => `export const ${name} = defineHandler({ handler: () => new Response(${name === "called" ? '"called " + other.label' : `"${name} ran"`}) })`).join("\n")}
+`,
+        "app/components/Send.ts": `import { Form } from "@hamur/adapter-html"
+import { wrapped } from "#server"
+
+export const send = () => Form({ action: wrapped }, "<button>Send</button>")
+`,
+        "app/pages/contact.ts": `import type { PageMeta } from "hamur/app"
+import { Form } from "@hamur/adapter-html"
+import { called, posted } from "#server"
+import { send } from "../components/Send.ts"
+
+export const meta = { hydrate: "islands" } satisfies PageMeta
+
+export const later = () => called()
+
+export default (): string => \`\${Form({ action: posted }, "<button>Send</button>")}\${send()}<i>\${later.length}</i>\`
+`,
+        ...more,
+      }))
+        await Bun.write(join(root, path), text)
+      const hamur = await createContext({ rootDir: root, overrides: { preset: "bun" } })
+      await build(hamur)
+      expect([...hamur.closedHandlers!].toSorted()).toEqual(["called", "handed", "unused"].map(id).toSorted())
+      const { default: server } = (await import(join(root, ".output/server/index.mjs"))) as {
+        default: { fetch(request: Request): Promise<Response> }
+      }
+      const post = async (path: string, type: string) => {
+        const answer = await server.fetch(
+          new Request(`http://localhost${path}`, {
+            method: "POST",
+            headers: { "content-type": type, accept: "text/html" },
+          }),
+        )
+        return answer.status === 200 ? answer.text() : answer.status
+      }
+      const answers = async (name: string) => [
+        await post(`/contact?_fn=${id(name)}`, "application/x-www-form-urlencoded"),
+        await post(`/_hamur/fn/${id(name)}`, "application/json"),
+      ]
+      for (const name of ["posted", "wrapped"]) expect(await answers(name)).toEqual([`${name} ran`, `${name} ran`])
+      for (const name of ["called", "unused"]) expect(await answers(name)).toEqual([404, 404])
+    } finally {
+      await removeDirectory(root)
+    }
+  }, 240_000)
+
 for (const [name, files] of [
   ['a page with meta.hydrate "full"', { "app/pages/editor.ts": PAGE('hydrate: "full"') }],
   ['an error page with meta.hydrate "full"', { "app/error.ts": PAGE('hydrate: "full"') }],

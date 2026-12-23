@@ -1744,10 +1744,8 @@ declare module "hamur" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -11735,7 +11733,7 @@ declare module "hamur/kit" {
     readonly HAMUR_W1186: {
       readonly title: "A server function export has no endpoint"
       readonly message: "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint"
-      readonly cause: "An export of the server door has no route and no client code calls it, so it has no endpoint."
+      readonly cause: "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint."
       readonly fix: "Call it from client code, or give it a `route`, or remove it."
     }
     readonly HAMUR_W1187: {
@@ -20038,10 +20036,8 @@ declare module "hamur/kit" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -24758,7 +24754,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_W1186: {
       readonly title: "A server function export has no endpoint"
       readonly message: "{file} exports {names}, which no client code reaches and which {verb} no route: {pronoun} {verb} no endpoint"
-      readonly cause: "An export of the server door has no route and no client code calls it, so it has no endpoint."
+      readonly cause: "An export of the server door has no route, no client code calls it, and no island page or server-only component hands it to a form, so it has no endpoint."
       readonly fix: "Call it from client code, or give it a `route`, or remove it."
     }
     readonly HAMUR_W1187: {
@@ -33366,10 +33362,8 @@ declare module "hamur/adapter" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
@@ -40537,10 +40531,8 @@ declare module "hamur/test" {
     inline?: Record<string, string>
     integrity?: Record<string, string>
     routeManifest?: Record<string, ManifestRoute[]>
-    unshipped?: {
-      hash: string
-      handlers: string[]
-    }
+    unshipped?: string
+    handlers?: string[]
     deploymentId?: string
   }
   interface ManifestRoute {
