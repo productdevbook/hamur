@@ -1,26 +1,15 @@
 /// <reference path="../env.d.ts" />
-import { accessToken, server, webhookSecret } from "#hamur/polar/config"
+import { polar, webhookSecret } from "#hamur/polar/access"
 import { useDatabase } from "@hamur/db/server"
 import { defineMiddleware } from "hamur/server"
-import { DiagnosticError } from "hamur/server/internal"
 import { readState } from "./read-state.ts"
-import { secretValue } from "./secrets.ts"
 import { createWebhook } from "./webhook.ts"
-import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
 const answer = createWebhook({
-  server,
-  secret() {
-    if (!webhookSecret)
-      throw new DiagnosticError(HAMUR_E7201, {
-        subject: "polar.webhookSecret",
-        expected: 'env("NAME")',
-        shown: "undefined",
-      })
-    return String(secretValue("webhookSecret", webhookSecret))
-  },
+  server: polar.server,
+  secret: webhookSecret,
   database: () => useDatabase(),
-  read: (id) => readState({ server, accessToken }, id),
+  read: (id) => readState(polar, id),
   now: () => Date.now(),
 })
 

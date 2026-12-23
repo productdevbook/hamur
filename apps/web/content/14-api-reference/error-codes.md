@@ -2262,3 +2262,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7222](/errors/HAMUR_W7222) | A deleted account has paid | retired |
 | [HAMUR_W7223](/errors/HAMUR_W7223) | Polar refuses a usage row | retired |
 | [HAMUR_W7224](/errors/HAMUR_W7224) | A polar.redirect path has no page |  |
+| [HAMUR_E7225](/errors/HAMUR_E7225) | fakePolar has no app |  |

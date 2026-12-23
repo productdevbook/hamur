@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import {
   addServer,
   addTemplate,
@@ -18,7 +19,7 @@ import { HAMUR_E7203 } from "../diagnostics/HAMUR_E7203.ts"
 
 const SERVER = "@hamur/polar/server"
 
-/** The module checks, the import guard, the tables, the server door, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
+/** The module checks, the import guard, the tables, the server door, `#hamur/polar/access`, `#hamur/polar/config` and `#hamur/polar/customer`, the types and the build checks. */
 export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): void {
   const { dev, preset, app } = hamur.options
   const testBuild = process.env.HAMUR_TEST_BUILD === "1"
@@ -32,7 +33,24 @@ export function setupPolar(options: ResolvedPolarOptions, hamur: HamurContext): 
   ;(client.deny ??= []).push(SERVER)
 
   setupMigrations(hamur)
-  addServer(createResolver(import.meta.url).resolve("../server/door.ts"))
+  const { resolve } = createResolver(import.meta.url)
+  const fake = server === "fake"
+  addServer(resolve(fake ? "../server/door-fake.ts" : "../server/door.ts"))
+  addTemplate({
+    filename: "polar/access",
+    server: true,
+    getContents: (_hamur, module) =>
+      `export { polar, webhookSecret } from ${JSON.stringify(module.importPath(resolve(fake ? "../fake/runtime.ts" : "../server/polar.ts")))};\n`,
+  })
+  if (fake)
+    addTemplate({
+      filename: "polar/fake",
+      server: true,
+      getContents: () =>
+        Object.entries({ file: join(hamur.options.buildDir, "polar/fake.json"), baseURL: app.baseURL })
+          .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
+          .join(""),
+    })
   addTemplate({
     filename: "polar/config",
     getContents: () =>

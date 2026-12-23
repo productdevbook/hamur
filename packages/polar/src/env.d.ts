@@ -10,6 +10,20 @@ declare module "#hamur/polar/config" {
   export const redirect: Required<NonNullable<import("./types.ts").PolarConfig["redirect"]>>
 }
 
+declare module "#hamur/polar/access" {
+  /** Polar, or the fake in its place. */
+  export const polar: import("./server/request.ts").PolarAccess
+  /** The secrets that sign the webhooks of `polar`, or the error that says there is none. */
+  export function webhookSecret(): string
+}
+
+/** Only in a run with the fake. */
+declare module "#hamur/polar/fake" {
+  /** The JSON file of the fake's data. */
+  export const file: string
+  export const baseURL: string
+}
+
 declare module "#hamur/polar/customer" {
   /** The function of the file in `polar.customer`; `undefined` without one. */
   export const customerFile: ((event: import("hamur/server").HamurEvent) => Promise<unknown>) | undefined

@@ -94,7 +94,45 @@ declare module "@hamur/polar/middleware" {
 }
 
 // @hamur/polar/test
-declare module "@hamur/polar/test" {}
+declare module "@hamur/polar/test" {
+  export interface FakePolar {
+    pay(
+      customer: string,
+      product: ProductName,
+      options?: {
+        tax?: number
+      },
+    ): Promise<void>
+    renew(customer: string): Promise<void>
+    failPayment(customer: string): Promise<void>
+    cancel(
+      customer: string,
+      options?: {
+        now?: boolean
+      },
+    ): Promise<void>
+    refund(
+      customer: string,
+      product: ProductName,
+      options?: {
+        amount?: number
+        revoke?: boolean
+      },
+    ): Promise<void>
+    deliver(): Promise<void>
+    holdWebhooks(): Promise<void>
+    releaseWebhooks(options?: { twice?: boolean; reversed?: boolean; drop?: boolean }): Promise<void>
+    usage(customer: string, meter: MeterName): Promise<number>
+    fail(status: number | null): Promise<void>
+    lag(options: { payment?: number; state?: number }): Promise<void>
+    reset(): Promise<void>
+  }
+  interface HamurPolar {}
+  type MeterName = NameOf<"meter">
+  type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  type ProductName = NameOf<"product">
+  export const fakePolar: FakePolar
+}
 
 // @hamur/polar/cli
 declare module "@hamur/polar/cli" {}

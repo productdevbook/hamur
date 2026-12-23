@@ -1,4 +1,4 @@
-import { statSync, watch, type FSWatcher } from "node:fs"
+import { statSync } from "node:fs"
 import { stat } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { importsPlugin } from "../build/imports.ts"
@@ -141,6 +141,7 @@ import {
   isInside,
   isWatched,
   snapshotFiles,
+  watchFileList,
   watchFiles,
   wslPollNotice,
   type Watcher,
@@ -945,7 +946,7 @@ export async function runDev(
 
   const hmr = hamur.options.devServer.hmr
   const serverOnly = serverOnlyFile(hamur)
-  const outsideWatchers = new Map<string, FSWatcher>()
+  let outsideWatchers: ReturnType<typeof watchFileList> | undefined
 
   const warming = new AbortController()
   let closing: Promise<void> | undefined
@@ -954,7 +955,7 @@ export async function runDev(
     closing ??= (async () => {
       warming.abort()
       watcher?.close()
-      for (const outer of outsideWatchers.values()) outer.close()
+      outsideWatchers?.close()
       try {
         await hamur.hooks.callHook("close")
       } catch (error) {
@@ -1503,25 +1504,11 @@ export async function runDev(
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
-  /** Watches the folders of the files outside the app that dev reads; a rescan may follow a page's middleware into another package. */
+  outsideWatchers = watchFileList(outsideChanged, poll === false ? undefined : poll)
+  // A rescan may follow a page's middleware into another package.
   watchOutside = () => {
     const followed = middlewareFiles(hamur).filter((file) => !isWatched(file, rootDirs))
-    for (const dir of new Set([...outside, ...followed].map((file) => dirname(file)))) {
-      if (outsideWatchers.has(dir)) continue
-      try {
-        const outer = watch(dir, (_event, name) => {
-          // The watcher of a folder that is deleted gives the folder's own name last, and tells nothing of one made again.
-          if (name && String(name) === basename(dir)) {
-            outer.close()
-            outsideWatchers.delete(dir)
-          }
-          const file = name ? join(dir, String(name)) : undefined
-          if (file && (watchedFiles.has(file) || moduleEventFiles.has(file) || middlewareFiles(hamur).includes(file)))
-            outsideChanged(file)
-        })
-        outsideWatchers.set(dir, outer)
-      } catch {}
-    }
+    outsideWatchers?.update([...outside, ...followed])
   }
   watchOutside()
 

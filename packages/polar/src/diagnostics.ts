@@ -162,4 +162,11 @@ export const DIAGNOSTICS = {
       "The module sends visitors to `polar.redirect.pricing` and `polar.redirect.account`, `/pricing` and `/account` by default, and the app has no page there.",
     fix: "Add the page, or set the key to the path of the page that does its work.",
   },
+  HAMUR_E7225: {
+    title: "fakePolar has no app",
+    message:
+      "@hamur/polar/test: no app to drive; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+    cause: "`fakePolar` acts on the app under test, and the test file has none.",
+    fix: "Call `setup()` from `hamur/test` at the top level of the file, or add `hamur/test/preload` to `preload` under `[test]` in `bunfig.toml`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -23,11 +23,14 @@ export interface PolarRequestOptions {
   query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
 }
 
-/** Which Polar to call, and the variable that holds its token. */
-export interface PolarAccess {
-  server: PolarServer
-  accessToken: EnvRef | undefined
-}
+/** Which Polar to call: the variable that holds its token, or the function that answers in its place. */
+export type PolarAccess =
+  | { server: "production" | "sandbox"; accessToken: EnvRef | undefined }
+  | {
+      server: "fake"
+      /** `undefined` for a request the fake has no answer to. */
+      answer(request: Request): Promise<Response | undefined>
+    }
 
 /** What a test replaces. */
 export interface PolarDeps {
@@ -184,10 +187,10 @@ export function unavailable(problem: string, fields: { status?: number; error?: 
 
 /**
  * One call to Polar. Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost
- * connection, any other method only after a 429, which says that nothing was done.
+ * connection, any other method only after a 429, which says that nothing was done. The fake is asked once.
  */
 export async function callPolar(
-  { server, accessToken }: PolarAccess,
+  access: PolarAccess,
   method: PolarMethod,
   path: string,
   { body, query }: PolarRequestOptions = {},
@@ -200,7 +203,14 @@ export async function callPolar(
       shown: typeof path === "string" ? "another address" : typeof path,
     })
   const request = `${method} ${shownPath(path)}`
-  if (server === "fake") throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+  const json = body === undefined ? {} : { body: JSON.stringify(body) }
+  if (access.server === "fake") {
+    const response = await access.answer(new Request(urlOf("http://localhost", path, query), { method, ...json }))
+    if (!response) throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+    const wait = retryAfter(response)
+    return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
+  }
+  const { server, accessToken } = access
   if (!accessToken)
     throw new DiagnosticError(HAMUR_E7201, {
       subject: "polar.accessToken",
@@ -217,7 +227,7 @@ export async function callPolar(
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...json,
   }
   for (let sent = 0; ; sent++) {
     const pause = FIRST_WAIT * 2 ** sent
@@ -252,7 +262,7 @@ export async function callPolar(
 }
 
 interface Sent {
-  server: "production" | "sandbox"
+  server: PolarServer
   request: string
   body: unknown
   wait: number | undefined
