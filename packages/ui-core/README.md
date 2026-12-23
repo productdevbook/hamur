@@ -887,13 +887,30 @@ position, else a page's first slide at the offset, else the nearest snap target)
 `getCarouselScrollPosition`, `measureCarouselSlide`), `getCarouselModel` with
 `getCarouselControlState` and `getCarouselPageTarget` (Previous, Next, `loop` as a rewind),
 `getCarouselAutoplayStep`, the rotation reducer (`reduceCarouselRotation`,
-`getCarouselRotationStatus`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
+`getCarouselRotationStatus`, on the rules of `rotation.ts`: hover, a hidden page and a drag hold it; keyboard focus, navigation,
 reduced motion and the end stop it; AutoplayControl toggles it), `getCarouselTabKeyDownIndex`, the
 labels (`DEFAULT_CAROUSEL_LABELS`, `getCarouselLabels`, the "N of M" slide name, tab names, the
 autoplay control's name) and `createCarouselChangeDetails` (`page`, `pageCount`). The reasons
 `scroll`, `autoplay`, `autoplay-press` and `focus-in` are new in `REASONS`; `CAROUSEL_DEFAULTS` is
 in `spec/carousel.ts`. `test/carousel.test.ts` checks the pages of equal, variable, gapped,
 peeking and oversized slides for each `align`, with 0, 1 and N slides per move.
+
+## Rotation
+
+`rotation.ts` holds the rules of content that moves on by itself, shared by Carousel and Stories:
+`reduceRotation` (a hold, named by the component, never changes `playing`; keyboard focus stops it
+unless its control started it; the control, reduced motion, its own end, navigation and the imperative
+actions change it, each with its reason) and `getRotationStatus`. `test/rotation.test.ts` covers them.
+
+## Stories
+
+`stories.ts` holds the decisions of Stories, a component upstream does not have: `STORIES_DEFAULTS`,
+the labels (`getStoriesLabels`, `getStoriesItemName`), the current item clamped to `count`
+(`getStoriesIndex`), where a step goes (`getStoriesStep`: another item, `complete` past the last one,
+`restart` before the first), the arrow keys mirrored right to left (`getStoriesKeyDirection`), how long
+an item lasts (`getStoriesDuration`; `getStoriesMediaDuration`, which only cuts its media), the
+progress and `getStoriesStatus` (which holds freeze the item; loading alone still asks its media to
+play; the live region stays silent from one item to the next). `test/stories.test.ts` covers them.
 
 ## Splitter
 
@@ -992,6 +1009,13 @@ texts and the props.
 keeps the scaled content over the box) and `getZoomedPan` (the pan that holds a point still while
 the scale changes). Image Cropper's view calls them; its API and tests are unchanged.
 
+For a content of any size in a box that clips it (`PanZoomFrame`: both sizes and the content's
+centre at zoom 1) it has `getFramePanRange`, `clampFramePan`, `getZoomedFramePan` and
+`getFramePanDirections` (the ways a view can still move). What Lightbox and Zoomable View decide
+alike is here too: `clampPanZoom`, `getPanZoomDoubleTapZoom`, `getPanZoomSizes` (the `sizes` that
+follow the zoom) and `getPanZoomKeyAction`, which Lightbox's functions call, and
+`getPanZoomWheelZoom` with `getPanZoomWheelDistance`. `test/pan-zoom.test.ts` covers them.
+
 ## Lightbox
 
 `lightbox.ts` holds the decisions of Lightbox, a component upstream does not have: the item and
@@ -1004,6 +1028,16 @@ the zoom (`clampLightboxZoom`, `getLightboxDoubleTapZoom`, `getLightboxSizes`, `
 for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction` (arrows, Home, End,
 `+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
 `shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
+
+## Zoomable View
+
+`zoomable-view.ts` holds the decisions of Zoomable View, a component upstream does not have:
+`ZOOMABLE_VIEW_DEFAULTS`, the reasons of a zoom and of a pan, the zoom one step away
+(`getZoomableViewStepZoom`), the Viewport's `touch-action` (`getZoomableViewTouchAction`: one
+finger is the page's while fitted, and a pinch the component does not take stays the browser's), the
+fraction a Pan button moves (`ZOOMABLE_VIEW_PAN_STEP`) and the texts (`getZoomableViewLabels`,
+`getZoomableViewPanLabel`, `getZoomableViewZoomText`). The maths and the keys are `pan-zoom.ts`'s.
+`test/zoomable-view.test.ts` covers them.
 
 ## Prompt Input
 
@@ -1054,6 +1088,23 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLink
 `link-row.ts`, shared with Section Nav: Right and Left swapped right to left, Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
+
+## Payment Card
+
+`payment-card.ts` holds the decisions of Payment Card, a component upstream does not have:
+`PAYMENT_CARD_BRANDS` (prefixes, lengths, gaps, code length and whether there is a check digit) and
+`detectPaymentCardBrand`, which is certain once one brand is left or the digits hold the whole prefix
+of every candidate, the longest winning; `isLuhnValid`; `getPaymentCardNumberModel`,
+`getPaymentCardCodeModel` and `getPaymentCardExpiryModel` (the text, completeness, pattern and
+whether a digit can follow); `parsePaymentCardExpiry` (`MM/YY`, `MM/YYYY`, `YYYY-MM`, `MMYY`,
+`MMYYYY`, `YYYYMM`) and `getPaymentCardExpiryError`, which is given the current month; the edits
+`editPaymentCardNumber`, `editPaymentCardCode` and `editPaymentCardExpiry`, on Masked Input's
+`getMaskedInputEdit`, which keep the caret by its digit when the brand regroups the number, refuse a
+text past the limit whole and drop no digit for a shorter limit; `fitPaymentCardDigits` and
+`fitPaymentCardExpiry`, which keep every digit of a value from outside, so one that is too long is
+invalid; `getPaymentCardInputEdit` (the edit behind an `input` without a cancelled `beforeinput`, read
+from the caret the browser left); and the labels, `getPaymentCardBrandLabel` and
+`getPaymentCardErrorMessage`. `test/payment-card.test.ts` covers them.
 
 ## List keys
 
@@ -1123,6 +1174,20 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
 
+## Announcement Banner
+
+`announcement-banner.ts` holds the decisions of Announcement Banner, a component upstream does not have:
+`ANNOUNCEMENT_BANNER_DEFAULTS`, the order of the messages (`getAnnouncementBannerQueue`: the higher
+`priority` first, ties as given), the one to show (`getAnnouncementBannerCurrent`: the first that is not
+dismissed and has an Item, or the one that holds focus while it is still there), the dismissed ids (added,
+reset, and stored as a JSON array of the newest `ANNOUNCEMENT_BANNER_DISMISSED_LIMIT`; a value that is not
+a list is ignored, and a stored id does not hide a message that is not `dismissible`), and
+`readAnnouncementBannerStorage`, with which a server reads them from the `Cookie` header.
+`isAnnouncementBannerArrival` tells whether the Status says a message: one that came after hydration, once,
+not one that waited behind a dismissed one or that a reset brought back. The labels and the development
+warnings (an entry without an Item, an Item without an entry, two entries with one `value`, no Status)
+are here too. `test/announcement-banner.test.ts` covers them.
+
 ## Section Nav
 
 `section-nav.ts` holds the decisions of Section Nav, a component upstream does not have:
@@ -1164,6 +1229,18 @@ text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the
 `isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
 shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
 
+## Camera Capture
+
+`camera-capture.ts` holds the decisions of Camera Capture, a component upstream does not have: the
+status (`reduceCameraCapture`: `idle`, `starting`, `live`, `captured`, `error`, the same object for an
+event that does not apply), which parts each status shows (`isCameraCapturePartShown`) and where focus
+goes (`getCameraCaptureFocusTarget`), the error codes (`getCameraCaptureError`: `DeviceErrorCode` of
+`device-errors.ts`, `interrupted` and `failed`), what the camera is asked for
+(`getCameraCaptureConstraints`), the mirroring (`isCameraCaptureMirrored`), the photo's file name
+(`getCameraCaptureFileName`), the codes that are new in the frame (`trackCameraCaptureCodes`: a value
+is forgotten after two results in a row without it) and the texts (`getCameraCaptureLabels`).
+`test/camera-capture.test.ts` covers them.
+
 ## Loading Overlay
 
 `loading-overlay.ts` holds the decisions of Loading Overlay, a component upstream does not have:
@@ -1173,6 +1250,43 @@ keeps the overlay and its clock, and while the overlay exits shows it at once; o
 is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
 announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
 Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
+## Swipe Actions
+
+`swipe-actions.ts` holds the decisions of Swipe Actions, a component upstream does not have: the
+defaults, the logical sides as physical offsets (`getSwipeActionsSign`, `getSwipeActionsRest`), what a
+drag shows (`getSwipeActionsDrag`: it follows the pointer up to the width of the side, or of the Root
+with a full swipe action, and resists past that, toward a side without Actions and past the closed
+position of an open row), where a release settles (`getSwipeActionsRelease`: a flick by its direction,
+else past half of the width; a full swipe action runs by distance only, from `fullSwipeThreshold` of the
+Root and at least 30px past the side, and not on a flick back), the edge margin left to the browser's
+back gesture and the development warnings. `test/swipe-actions.test.ts` covers them.
+
+`swipe.ts` has what every swipe shares: `SWIPE_AXIS_LOCK_SLOP` and `SWIPE_AXIS_LOCK_BIAS` with
+`getSwipeAxisLock` (the axis a drag belongs to), `SWIPE_FLICK_VELOCITY` and `SWIPE_FLICK_DISTANCE`.
+Drawer's and Lightbox's constants are aliases of them.
+
+## Animated Image
+
+`animated-image.ts` holds the decisions of Animated Image, an animated GIF, WebP, APNG or AVIF with a
+button that stops it: the change an event asks for (`getAnimatedImagePlaybackChange`: a press, the
+actions, reduced motion at the start and later; nothing starts it but the user or the app), the
+PlayControl's `aria-label` (`getAnimatedImagePlayControlLabel`), what the `img` loads
+(`getAnimatedImageSource`: `stillSrc` in place of the whole source set while stopped,
+`getAnimatedImageSrcSet` for the reduced-motion `source`), when the canvas shows and the `img` is
+transparent (`isAnimatedImageStillVisible`, `isAnimatedImageHidden`: stopped, it never shows the
+animation), the canvas size (`getAnimatedImageStillSize`, with `getAnimatedImageDensity` for a `srcset`) and the
+development warnings. `test/animated-image.test.ts` covers them.
+
+## List Detail
+
+`list-detail.ts` holds the decisions of List Detail, a list and the item picked from it, side by side
+or one at a time: the pane a value shows (`getListDetailView`), the direction of the last change
+(`getListDetailActivationDirection`: `forward` into an item, `backward` to the list), whether the panes
+are stacked from what is painted (`getListDetailStacked`: one of the two, and `null`, no answer, for a
+hidden Root), the pane focus moves to (`getListDetailFocusMove`: stacked, the one that is shown; side
+by side, only when a change took the focused element away) and the warning about a missing pane.
+`test/list-detail.test.ts` covers them.
 
 ## Active section
 

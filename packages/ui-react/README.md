@@ -464,7 +464,10 @@ image compare research note) is `createParts` over dom's `imageComparePrimitive`
 `src/image-compare/`. `phone-input` (not upstream; spec: the decision of the phone input
 research note) is `anchoredPopupParts` over dom's `phoneInputPrimitive` with a group element of its
 own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are the neutral suite in
-`src/phone-input/`. `bottom-navigation` (not upstream; spec: the neutral suite in
+`src/phone-input/`. `payment-card` (not upstream; spec: the neutral suite in `tests/ui/src/payment-card/`) is
+`createParts` over dom's `paymentCardPrimitive` (Root, Brand) and, for the Number, Expiry and Cvc,
+`paymentCardNumberPrimitive`, `paymentCardExpiryPrimitive` and `paymentCardCvcPrimitive`, each
+its Field's control (`src/payment-card/`). `bottom-navigation` (not upstream; spec: the neutral suite in
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
@@ -477,8 +480,9 @@ the React handlers inside it. `loading-overlay` (not upstream) is `createParts` 
 (Root, Content, Overlay), the status region after the Root's children (`src/loading-overlay/`).
 `drill-down-menu` (not upstream) is `createParts` over dom's
 `drillDownMenuPrimitive` (Root, Viewport) and `drillDownMenuLevelPrimitive` (Level and its parts:
-each Level its own instance, given the Root's) (`src/drill-down-menu/`).
-Nothing else here differs from upstream's exports.
+each Level its own instance, given the Root's) (`src/drill-down-menu/`). `list-detail` (not
+upstream) is `createParts` over dom's `listDetailPrimitive` (Root, List, Item, Detail, Title, Back, Empty)
+(`src/list-detail/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -710,6 +714,26 @@ helper `tests/ui-upstream/react/test/filterDropdown.tsx` imports the removed `us
 `MenuFilterPopupInteraction`, the one Menu's popup runs. The parts stay: 25 of the 28 tests render them
 (`docs/design/log/as-built/618.md`).
 
+## Announcement Banner
+
+`import { AnnouncementBanner } from '@hamur/ui-react/announcement-banner'`: `Root`, `Region`, `Item`, `Close` and `Status`.
+
+```tsx
+<AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+  <AnnouncementBanner.Status />
+  <AnnouncementBanner.Region>
+    <AnnouncementBanner.Item value="outage">
+      Uploads are failing. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+    <AnnouncementBanner.Item value="release">
+      Version 4 is out. <AnnouncementBanner.Close />
+    </AnnouncementBanner.Item>
+  </AnnouncementBanner.Region>
+</AnnouncementBanner.Root>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. Each part takes `render` and `className`.
+
 ## Sticky
 
 `import { Sticky } from '@hamur/ui-react/sticky'`: one part, a `<div>`; `render` gives another element.
@@ -883,5 +907,139 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Camera Capture
+
+`import { CameraCapture } from '@hamur/ui-react/camera-capture'`: `CameraCapture.Root`, `.Video`, `.Preview`, `.StartTrigger`, `.CaptureTrigger`,
+`.RetakeTrigger`, `.ConfirmTrigger`, `.StopTrigger`, `.DeviceSelect` and `.ErrorMessage`.
+
+```tsx
+<CameraCapture.Root onCapture={(file) => upload(file)}>
+  <CameraCapture.Video />
+  <CameraCapture.Preview />
+  <CameraCapture.ErrorMessage />
+  <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+  <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+  <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+  <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+  <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+  <CameraCapture.DeviceSelect />
+</CameraCapture.Root>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import { Stories } from '@hamur/ui-react/stories'`: `Stories.Root`, `.Progress`,
+`.ProgressSegment`, `.AutoplayControl`, `.MuteButton`, `.Viewport`, `.Item`, `.Previous` and `.Next`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`import { SwipeActions } from '@hamur/ui-react/swipe-actions'`. `openSide`, `defaultOpenSide`,
+`onOpenSideChange`, `onOpenSideChangeComplete` and `actionsRef` (`open(side)`, `close()`) are on the Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+## Animated Image
+
+`animated-image` is not in upstream: an image that animates, with a control that stops it. `AnimatedImage` (`Root`, `PlayControl`, `Image`, `Still`) is the generic
+renderer's parts of dom's `animatedImagePrimitive` (`src/animated-image/`). The Image renders a
+`<picture>` with the `<source>` around the `<img>` when it has a `stillSrc`; `className`, `ref` and
+`render` stay on the `<img>`. Its tests are the neutral suite in `tests/ui/src/animated-image/`.
+
+## Zoomable View
+
+`import { ZoomableView } from '@hamur/ui-react/zoomable-view'`: `ZoomableView.Root`, `.Viewport`,
+`.Content`, `.ZoomIn`, `.ZoomOut`, `.Reset`, `.Pan` (with a `direction`) and `.Value`. For a picture,
+`<ZoomableView.Content render={<img src="/map.jpg" alt="Map of the valley" />} />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

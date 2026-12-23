@@ -16,6 +16,10 @@
       "min": 80929,
       "gzip": 25987
     },
+    "announcement-banner": {
+      "min": 59313,
+      "gzip": 19521
+    },
     "autocomplete": {
       "min": 311952,
       "gzip": 88479
@@ -43,6 +47,10 @@
     "calendar-heatmap": {
       "min": 85690,
       "gzip": 26985
+    },
+    "camera-capture": {
+      "min": 65003,
+      "gzip": 21111
     },
     "carousel": {
       "min": 87573,
@@ -157,8 +165,8 @@
       "gzip": 12201
     },
     "file-upload": {
-      "min": 97472,
-      "gzip": 29099
+      "min": 98599,
+      "gzip": 29157
     },
     "floating-panel": {
       "min": 162602,
@@ -308,6 +316,10 @@
       "min": 63795,
       "gzip": 20190
     },
+    "payment-card": {
+      "min": 103230,
+      "gzip": 32111
+    },
     "phone-input": {
       "min": 374142,
       "gzip": 106168
@@ -427,6 +439,10 @@
     "sticky": {
       "min": 57696,
       "gzip": 19038
+    },
+    "stories": {
+      "min": 61962,
+      "gzip": 20217
     },
     "switch": {
       "min": 64532,
@@ -563,6 +579,22 @@
     "drill-down-menu": {
       "min": 54409,
       "gzip": 18071
+    },
+    "animated-image": {
+      "min": 49156,
+      "gzip": 16421
+    },
+    "list-detail": {
+      "min": 48108,
+      "gzip": 16149
+    },
+    "swipe-actions": {
+      "min": 60591,
+      "gzip": 19803
+    },
+    "zoomable-view": {
+      "min": 68247,
+      "gzip": 22027
     }
   },
   "vue": {
@@ -581,6 +613,10 @@
     "angle-slider": {
       "min": 83371,
       "gzip": 26866
+    },
+    "announcement-banner": {
+      "min": 59443,
+      "gzip": 19722
     },
     "autocomplete": {
       "min": 330121,
@@ -609,6 +645,10 @@
     "calendar-heatmap": {
       "min": 155229,
       "gzip": 44343
+    },
+    "camera-capture": {
+      "min": 64512,
+      "gzip": 21311
     },
     "carousel": {
       "min": 89346,
@@ -723,8 +763,8 @@
       "gzip": 12137
     },
     "file-upload": {
-      "min": 102264,
-      "gzip": 30829
+      "min": 103394,
+      "gzip": 30851
     },
     "floating-panel": {
       "min": 171143,
@@ -870,6 +910,10 @@
       "min": 67197,
       "gzip": 21317
     },
+    "payment-card": {
+      "min": 104106,
+      "gzip": 32371
+    },
     "phone-input": {
       "min": 388035,
       "gzip": 110620
@@ -989,6 +1033,10 @@
     "sticky": {
       "min": 57917,
       "gzip": 19211
+    },
+    "stories": {
+      "min": 63441,
+      "gzip": 20797
     },
     "switch": {
       "min": 65127,
@@ -1125,6 +1173,22 @@
     "drill-down-menu": {
       "min": 56181,
       "gzip": 18714
+    },
+    "animated-image": {
+      "min": 146576,
+      "gzip": 43559
+    },
+    "list-detail": {
+      "min": 49822,
+      "gzip": 16765
+    },
+    "swipe-actions": {
+      "min": 61892,
+      "gzip": 20366
+    },
+    "zoomable-view": {
+      "min": 69641,
+      "gzip": 22646
     }
   },
   "svelte": {
@@ -1143,6 +1207,10 @@
     "angle-slider": {
       "min": 88309,
       "gzip": 27381
+    },
+    "announcement-banner": {
+      "min": 64289,
+      "gzip": 20263
     },
     "autocomplete": {
       "min": 326364,
@@ -1171,6 +1239,10 @@
     "calendar-heatmap": {
       "min": 96709,
       "gzip": 28453
+    },
+    "camera-capture": {
+      "min": 75936,
+      "gzip": 23094
     },
     "carousel": {
       "min": 94882,
@@ -1285,8 +1357,8 @@
       "gzip": 13059
     },
     "file-upload": {
-      "min": 109355,
-      "gzip": 30894
+      "min": 110552,
+      "gzip": 30993
     },
     "floating-panel": {
       "min": 175637,
@@ -1432,6 +1504,10 @@
       "min": 70324,
       "gzip": 21561
     },
+    "payment-card": {
+      "min": 111930,
+      "gzip": 33377
+    },
     "phone-input": {
       "min": 382424,
       "gzip": 106529
@@ -1551,6 +1627,10 @@
     "sticky": {
       "min": 61577,
       "gzip": 19711
+    },
+    "stories": {
+      "min": 69517,
+      "gzip": 21253
     },
     "switch": {
       "min": 68366,
@@ -1687,6 +1767,22 @@
     "drill-down-menu": {
       "min": 61867,
       "gzip": 19110
+    },
+    "animated-image": {
+      "min": 56015,
+      "gzip": 17619
+    },
+    "list-detail": {
+      "min": 54442,
+      "gzip": 17130
+    },
+    "swipe-actions": {
+      "min": 66407,
+      "gzip": 20657
+    },
+    "zoomable-view": {
+      "min": 75899,
+      "gzip": 23313
     }
   },
   "angular": {
@@ -1705,6 +1801,10 @@
     "angle-slider": {
       "min": 102544,
       "gzip": 30554
+    },
+    "announcement-banner": {
+      "min": 70063,
+      "gzip": 21899
     },
     "autocomplete": {
       "min": 370575,
@@ -1733,6 +1833,10 @@
     "calendar-heatmap": {
       "min": 108255,
       "gzip": 31148
+    },
+    "camera-capture": {
+      "min": 85413,
+      "gzip": 25193
     },
     "carousel": {
       "min": 108679,
@@ -1847,8 +1951,8 @@
       "gzip": 14322
     },
     "file-upload": {
-      "min": 135527,
-      "gzip": 37146
+      "min": 136728,
+      "gzip": 37117
     },
     "floating-panel": {
       "min": 190321,
@@ -1994,6 +2098,10 @@
       "min": 79636,
       "gzip": 24041
     },
+    "payment-card": {
+      "min": 127786,
+      "gzip": 37066
+    },
     "phone-input": {
       "min": 446234,
       "gzip": 119715
@@ -2113,6 +2221,10 @@
     "sticky": {
       "min": 66472,
       "gzip": 21461
+    },
+    "stories": {
+      "min": 77972,
+      "gzip": 23209
     },
     "switch": {
       "min": 79114,
@@ -2253,6 +2365,22 @@
     "drill-down-menu": {
       "min": 68532,
       "gzip": 20769
+    },
+    "animated-image": {
+      "min": 61694,
+      "gzip": 19287
+    },
+    "list-detail": {
+      "min": 60556,
+      "gzip": 18767
+    },
+    "swipe-actions": {
+      "min": 72777,
+      "gzip": 22466
+    },
+    "zoomable-view": {
+      "min": 87794,
+      "gzip": 26012
     }
   },
   "solid": {
@@ -2271,6 +2399,10 @@
     "angle-slider": {
       "min": 79212,
       "gzip": 25598
+    },
+    "announcement-banner": {
+      "min": 60748,
+      "gzip": 19866
     },
     "autocomplete": {
       "min": 316968,
@@ -2299,6 +2431,10 @@
     "calendar-heatmap": {
       "min": 87603,
       "gzip": 27462
+    },
+    "camera-capture": {
+      "min": 70085,
+      "gzip": 22648
     },
     "carousel": {
       "min": 89243,
@@ -2413,8 +2549,8 @@
       "gzip": 12914
     },
     "file-upload": {
-      "min": 101678,
-      "gzip": 30321
+      "min": 102925,
+      "gzip": 30384
     },
     "floating-panel": {
       "min": 171042,
@@ -2560,6 +2696,10 @@
       "min": 62528,
       "gzip": 20048
     },
+    "payment-card": {
+      "min": 100498,
+      "gzip": 31511
+    },
     "phone-input": {
       "min": 379140,
       "gzip": 108094
@@ -2679,6 +2819,10 @@
     "sticky": {
       "min": 59784,
       "gzip": 19608
+    },
+    "stories": {
+      "min": 64547,
+      "gzip": 20869
     },
     "switch": {
       "min": 62205,
@@ -2819,6 +2963,22 @@
     "drill-down-menu": {
       "min": 56834,
       "gzip": 18670
+    },
+    "animated-image": {
+      "min": 52668,
+      "gzip": 17438
+    },
+    "list-detail": {
+      "min": 50629,
+      "gzip": 16800
+    },
+    "swipe-actions": {
+      "min": 62966,
+      "gzip": 20419
+    },
+    "zoomable-view": {
+      "min": 70328,
+      "gzip": 22544
     }
   },
   "web": {
@@ -2837,6 +2997,10 @@
     "angle-slider": {
       "min": 90318,
       "gzip": 28334
+    },
+    "announcement-banner": {
+      "min": 64707,
+      "gzip": 20653
     },
     "autocomplete": {
       "min": 317244,
@@ -2865,6 +3029,10 @@
     "calendar-heatmap": {
       "min": 117444,
       "gzip": 35759
+    },
+    "camera-capture": {
+      "min": 71894,
+      "gzip": 23129
     },
     "carousel": {
       "min": 91276,
@@ -2979,8 +3147,8 @@
       "gzip": 14450
     },
     "file-upload": {
-      "min": 119552,
-      "gzip": 35002
+      "min": 120924,
+      "gzip": 35080
     },
     "floating-panel": {
       "min": 170212,
@@ -3126,6 +3294,10 @@
       "min": 76528,
       "gzip": 23436
     },
+    "payment-card": {
+      "min": 115664,
+      "gzip": 35171
+    },
     "phone-input": {
       "min": 360746,
       "gzip": 102505
@@ -3245,6 +3417,10 @@
     "sticky": {
       "min": 64978,
       "gzip": 20663
+    },
+    "stories": {
+      "min": 69456,
+      "gzip": 21997
     },
     "switch": {
       "min": 74656,
@@ -3369,6 +3545,22 @@
     "drill-down-menu": {
       "min": 63073,
       "gzip": 20203
+    },
+    "animated-image": {
+      "min": 57621,
+      "gzip": 18510
+    },
+    "list-detail": {
+      "min": 56282,
+      "gzip": 18126
+    },
+    "swipe-actions": {
+      "min": 68166,
+      "gzip": 21640
+    },
+    "zoomable-view": {
+      "min": 77734,
+      "gzip": 24430
     }
   }
 }

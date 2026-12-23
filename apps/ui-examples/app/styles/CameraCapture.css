@@ -1,0 +1,203 @@
+/* Camera Capture. The frame takes the camera's ratio from the variable the Root writes, so the page
+   does not move between the live picture and the photo. Controls sit outside the picture: their
+   contrast does not depend on what the camera sees. */
+.camera-capture-demo,
+.camera-capture,
+.camera-capture-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100vw - 48px);
+  max-width: 100%;
+}
+.camera-capture-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  background: var(--demo-hover);
+}
+.camera-capture-media {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.camera-capture-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  color: var(--demo-error);
+  font-size: 14px;
+  text-align: center;
+}
+.camera-capture-error[hidden] {
+  display: none;
+}
+.camera-capture-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.camera-capture-select {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+}
+.camera-capture-select:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.camera-capture-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.camera-capture-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--demo-border);
+  font-size: 14px;
+}
+.camera-capture-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+.camera-capture-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.camera-capture-file-error {
+  flex-basis: 100%;
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.camera-capture-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.camera-capture-remove:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.camera-capture-hint {
+  margin: 0;
+  font-size: 14px;
+}
+.camera-capture-guide {
+  position: absolute;
+  inset: 8%;
+  border: 2px dashed #fff;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+.camera-capture-cropper {
+  width: 100%;
+}
+.camera-capture-viewport {
+  box-sizing: border-box;
+  height: 320px;
+  padding: 12px;
+  background: var(--demo-hover);
+}
+.camera-capture-area {
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55);
+  outline: 0;
+  cursor: move;
+}
+.camera-capture-area[data-focus-visible] {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.camera-capture-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.camera-capture-codes {
+  margin: 0;
+  padding: 0 0 0 20px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.camera-capture-code-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+}
+.camera-capture-code-field:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.camera-capture-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+}
+.camera-capture-dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(460px, 100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+}
+.camera-capture-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}

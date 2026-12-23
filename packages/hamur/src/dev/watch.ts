@@ -113,6 +113,7 @@ export async function snapshotFiles(
   paths: string[],
   skip?: (file: string, directory?: boolean) => boolean,
   { named, unread }: WatchExtras = {},
+  previous?: ReadonlyMap<string, string>,
 ): Promise<Map<string, string>> {
   const found = new Map<string, string>()
   const list = (dir: string) =>
@@ -127,7 +128,12 @@ export async function snapshotFiles(
       entries.map(async (entry) => {
         const file = join(dir, entry.name)
         if (entry.isDirectory()) return walkNamed(file)
-        if (isIgnored(entry.name) || !named!.counts(file) || isWatched(file, paths) || skip?.(file)) return
+        // The globs and ignore rules of a running server are fixed. Recheck membership only for new paths.
+        if (
+          !previous?.has(file) &&
+          (isIgnored(entry.name) || !named!.counts(file) || isWatched(file, paths) || skip?.(file))
+        )
+          return
         const info = await stat(file).catch(() => undefined)
         if (info?.isFile()) found.set(file, stamp(info))
       }),

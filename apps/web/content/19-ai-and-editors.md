@@ -125,6 +125,6 @@ The Hamur extension, id `hamur.hamur-vscode`, is its own project in the reposito
 - `hamur typegen` after a file under `app/pages/`, `app/layouts/` or `server/` changes, from the app's own `node_modules/.bin/hamur`. It does not run while `.hamur/dev.lock` names a live server, in an untrusted workspace, or when `hamur` is not installed.
 - The dev MCP endpoint, offered to the editor's agent while the dev lock is live.
 
-Version 0.1.0 is a `.vsix` on the GitHub release of that repository; the Marketplace listing comes later. Install the file:
+Version 0.2.0 is a `.vsix` on the GitHub release of that repository; the Marketplace listing comes later. Install the file:
 
 @include samples/ai/vscode-install.sh

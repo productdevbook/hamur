@@ -644,6 +644,8 @@ const adapter: NodeAdapter = {
         // A part takes a string as `class`, as Solid elements do, and a function of its state as
         // `className` (02-adapters, Solid: "Neutral props to Solid" and "`render`").
         out[typeof value === 'function' ? 'className' : 'class'] = value
+      } else if (name === 'srcSet') {
+        out.srcset = value
       } else if (RENDER_FUNCTION_PROPS.has(name) && typeof value === 'function') {
         out[name] = (...args: unknown[]) =>
           renderList(

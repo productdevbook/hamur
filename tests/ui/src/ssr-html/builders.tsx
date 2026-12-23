@@ -39,6 +39,7 @@ import { Meter } from '@base-ui/react/meter'
 import { MeterGroup } from '@base-ui/react/meter-group'
 import { OTPField } from '@base-ui/react/otp-field'
 import { MaskedInput } from '@base-ui/react/masked-input'
+import { PaymentCard } from '@base-ui/react/payment-card'
 import { Pagination } from '@base-ui/react/pagination'
 import { PasswordInput } from '@base-ui/react/password-input'
 import { Popconfirm } from '@base-ui/react/popconfirm'
@@ -69,15 +70,21 @@ import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { SwipeActions } from '@base-ui/react/swipe-actions'
 import { SectionNav } from '@base-ui/react/section-nav'
 import { LoadingOverlay } from '@base-ui/react/loading-overlay'
+import { ZoomableView } from '@base-ui/react/zoomable-view'
 import { Sticky } from '@base-ui/react/sticky'
 import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
+import { AnnouncementBanner } from '@base-ui/react/announcement-banner'
 import { DrillDownMenu } from '@base-ui/react/drill-down-menu'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { CameraCapture } from '@base-ui/react/camera-capture'
+import { ListDetail } from '@base-ui/react/list-detail'
 import { Log } from '@base-ui/react/log'
 import { LinkCard } from '@base-ui/react/link-card'
+import { AnimatedImage } from '@base-ui/react/animated-image'
 import { TruncatedText } from '@base-ui/react/truncated-text'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
@@ -103,6 +110,7 @@ import { OverflowList } from '@base-ui/react/overflow-list'
 import { Splitter } from '@base-ui/react/splitter'
 import { Stepper } from '@base-ui/react/stepper'
 import { Carousel } from '@base-ui/react/carousel'
+import { Stories } from '@base-ui/react/stories'
 import { Marquee } from '@base-ui/react/marquee'
 import { AngleSlider } from '@base-ui/react/angle-slider'
 import { ColorPicker } from '@base-ui/react/color-picker'
@@ -378,6 +386,7 @@ const components: Record<string, unknown> = {
   MeterGroup,
   OTPField,
   MaskedInput,
+  PaymentCard,
   Pagination,
   PasswordInput,
   Popconfirm,
@@ -425,6 +434,7 @@ const components: Record<string, unknown> = {
   Splitter,
   Stepper,
   Carousel,
+  Stories,
   Marquee,
   AngleSlider,
   ColorPicker,
@@ -465,14 +475,20 @@ const components: Record<string, unknown> = {
   PhoneInput,
   TruncatedText,
   BottomNavigation,
+  ListDetail,
   Sticky,
   TableOfContents,
   Header,
+  AnnouncementBanner,
   DrillDownMenu,
   SectionNav,
   Log,
   LinkCard,
+  AnimatedImage,
   LoadingOverlay,
+  CameraCapture,
+  SwipeActions,
+  ZoomableView,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

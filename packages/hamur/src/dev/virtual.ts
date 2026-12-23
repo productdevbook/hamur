@@ -177,14 +177,14 @@ export function createDevVirtual(
   const sockets = new Set<ReloadSocket>()
   const devtoolsSockets = new Set<ReloadSocket>()
 
+  // Keep the data and tool revisions in emitted code. skipUnchangedModules cannot see a changed comment.
   function refreshModule(): string {
     return [
       `if (import.meta.hot) {`,
       `  import.meta.hot.accept();`,
-      `  if (import.meta.hot.data.loaded) globalThis[${q(NAVIGATOR_KEY)}]?.replace(location.href, { scroll: false }).catch((error) => console.error(error));`,
-      `  import.meta.hot.data.loaded = true;`,
+      `  if (import.meta.hot.data.refresh !== undefined) globalThis[${q(NAVIGATOR_KEY)}]?.refresh().catch((error) => console.error(error));`,
+      `  import.meta.hot.data.refresh = ${refreshes};`,
       `}`,
-      `// refresh ${refreshes}`,
       "",
     ].join("\n")
   }
@@ -234,7 +234,7 @@ export function createDevVirtual(
       ...(pages ? [`  app.hooks.hook("page:finish", (route) => { data.route = route; });`] : []),
       `  data.dispose = install(app, false);`,
       `};`,
-      `// refresh ${toolRefreshes}`,
+      `data.refresh = ${toolRefreshes};`,
       "",
     ].join("\n")
   }

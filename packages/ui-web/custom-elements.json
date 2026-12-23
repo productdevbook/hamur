@@ -30283,6 +30283,14 @@
             },
             {
               "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `add(files)`."
+            },
+            {
+              "kind": "field",
               "name": "id",
               "type": {
                 "text": "string"
@@ -64834,6 +64842,239 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/announcement-banner/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-announcement-banner",
+          "attributes": [
+            {
+              "name": "storage-key",
+              "fieldName": "storageKey",
+              "type": {
+                "text": "number | string"
+              },
+              "default": "\"announcement-banner\"",
+              "description": "Keeps the dismissed values across reloads under this key while they are uncontrolled. `null` keeps\nnothing."
+            },
+            {
+              "name": "storage",
+              "fieldName": "storage",
+              "type": {
+                "text": "\"local\" | \"cookie\""
+              },
+              "default": "\"local\"",
+              "description": "Where `storageKey` keeps them: `localStorage`, applied before the first paint, or a cookie that a\nserver reads with `readAnnouncementBannerStorage` and passes as `defaultDismissed`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The messages, each with the `value` of its Item. The one with the highest `priority` that is not\ndismissed is shown."
+            },
+            {
+              "kind": "field",
+              "name": "dismissed",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `dismissedchange` event. The values of the dismissed messages, oldest first."
+            },
+            {
+              "kind": "field",
+              "name": "storageKey",
+              "type": {
+                "text": "number | string"
+              },
+              "default": "\"announcement-banner\"",
+              "description": "Keeps the dismissed values across reloads under this key while they are uncontrolled. `null` keeps\nnothing.",
+              "attribute": "storage-key",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "storage",
+              "type": {
+                "text": "\"local\" | \"cookie\""
+              },
+              "default": "\"local\"",
+              "description": "Where `storageKey` keeps them: `localStorage`, applied before the first paint, or a cookie that a\nserver reads with `readAnnouncementBannerStorage` and passes as `defaultDismissed`.",
+              "attribute": "storage",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element focused when the last message is dismissed while it holds focus. By default the\nelement focus came from, or the next one after the banner."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts: `region` (\"Announcements\"), the name of the Region, and `close` (\"Dismiss\nannouncement\"), the name of the Close."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `dismiss` and `reset`."
+            }
+          ],
+          "events": [
+            {
+              "name": "dismissedchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `dismissed` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Region",
+          "tagName": "hamur-announcement-banner-region",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-announcement-banner-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner",
+          "declaration": {
+            "name": "Root",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-region",
+          "declaration": {
+            "name": "Region",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/announcement-banner/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/announcement-banner/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-announcement-banner-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the message in the Root's `items`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` of the message in the Root's `items`.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Close",
+          "tagName": "hamur-announcement-banner-close",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/announcement-banner/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-announcement-banner-close",
+          "declaration": {
+            "name": "Close",
+            "module": "src/announcement-banner/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/drill-down-menu/index.ts",
       "declarations": [
         {
@@ -65711,6 +65952,3120 @@
           "declaration": {
             "name": "Status",
             "module": "src/loading-overlay/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card",
+          "attributes": [
+            {
+              "name": "auto-advance",
+              "fieldName": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus moves to the next input of the card once a typed digit completes a value that\nnothing can follow, and back on Backspace in an empty one. Tell people so in visible text."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the values."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "brands",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The brands a number is recognized as: their name, prefixes, lengths, grouping and the length of\nthe security code. Replaces the built-in table."
+            },
+            {
+              "kind": "field",
+              "name": "acceptedBrands",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The ids of the brands that are accepted; a number of another one is invalid. Every brand by\ndefault."
+            },
+            {
+              "kind": "field",
+              "name": "onBrandChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the number is recognized as another brand, with its id, or `null` while it is\nnot certain. Not fired for the initial value."
+            },
+            {
+              "kind": "field",
+              "name": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus moves to the next input of the card once a typed digit completes a value that\nnothing can follow, and back on Backspace in an empty one. Tell people so in visible text.",
+              "attribute": "auto-advance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the values.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The names of the brands by id, and the messages of the errors."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Brand",
+          "tagName": "hamur-payment-card-brand",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-brand",
+          "declaration": {
+            "name": "Brand",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card-number",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-number\"",
+              "description": "The autofill token."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The digits of the card number."
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-number\"",
+              "description": "The autofill token.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired after `onValueChange` when an edit completes the value."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed, pasted or dropped text has characters the input rejects."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-number",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card-expiry",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "max-years",
+              "fieldName": "maxYears",
+              "type": {
+                "text": "number"
+              },
+              "default": "19",
+              "description": "The most years from this one a card may expire in."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-exp\"",
+              "description": "The autofill token."
+            },
+            {
+              "name": "placeholder",
+              "fieldName": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"MM/YY\"",
+              "description": "The format, which browsers also read to choose the one they fill in."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The digits of the expiry date, `MMYY`."
+            },
+            {
+              "kind": "field",
+              "name": "maxYears",
+              "type": {
+                "text": "number"
+              },
+              "default": "19",
+              "description": "The most years from this one a card may expire in.",
+              "attribute": "max-years",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-exp\"",
+              "description": "The autofill token.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"MM/YY\"",
+              "description": "The format, which browsers also read to choose the one they fill in.",
+              "attribute": "placeholder",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired after `onValueChange` when an edit completes the value."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed, pasted or dropped text has characters the input rejects."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-expiry",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/payment-card/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-payment-card-cvc",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"text\" | \"password\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type: `password` hides the code as it is typed."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-csc\"",
+              "description": "The autofill token."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The digits of the security code."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"text\" | \"password\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type: `password` hides the code as it is typed.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"cc-csc\"",
+              "description": "The autofill token.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired after `onValueChange` when an edit completes the value."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed, pasted or dropped text has characters the input rejects."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted. With a name, the card data is sent to your\nserver; leave it out to keep it in the page.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-payment-card-cvc",
+          "declaration": {
+            "name": "Root",
+            "module": "src/payment-card/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/camera-capture/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-camera-capture",
+          "attributes": [
+            {
+              "name": "facing-mode",
+              "fieldName": "facingMode",
+              "type": {
+                "text": "\"user\" | \"environment\""
+              },
+              "default": "\"user\"",
+              "description": "The side the camera should face, while no `deviceId` is chosen: the person or away from them."
+            },
+            {
+              "name": "mirror-capture",
+              "fieldName": "mirrorCapture",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the photo itself is mirrored."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"image/jpeg\" | \"image/png\" | \"image/webp\""
+              },
+              "default": "\"image/jpeg\"",
+              "description": "The type of the photo. A browser that cannot write it writes a PNG."
+            },
+            {
+              "name": "quality",
+              "fieldName": "quality",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.92",
+              "description": "The quality of a JPEG or WebP photo, from 0 to 1."
+            },
+            {
+              "name": "file-name",
+              "fieldName": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"photo\"",
+              "description": "The name of the photo's file. The extension of its type is added."
+            },
+            {
+              "name": "auto-start",
+              "fieldName": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the camera is requested on mount, or once the component is first displayed."
+            },
+            {
+              "name": "detect-interval",
+              "fieldName": "detectInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The milliseconds between the end of a detection and the next one."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A running camera is turned off."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "facingMode",
+              "type": {
+                "text": "\"user\" | \"environment\""
+              },
+              "default": "\"user\"",
+              "description": "The side the camera should face, while no `deviceId` is chosen: the person or away from them.",
+              "attribute": "facing-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "deviceId",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `deviceidchange` event. The chosen camera, `null` for none. When it is gone, another one is used.\nTo render an uncontrolled camera, use `defaultDeviceId` instead."
+            },
+            {
+              "kind": "field",
+              "name": "constraints",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What to ask of the camera beside `facingMode` and `deviceId`. Prefer `ideal` values: a camera\nthat cannot meet an exact one is not found."
+            },
+            {
+              "kind": "field",
+              "name": "mirror",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"auto\"",
+              "description": "Whether the live picture is mirrored. `auto` mirrors it unless the camera says it faces away."
+            },
+            {
+              "kind": "field",
+              "name": "mirrorCapture",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the photo itself is mirrored.",
+              "attribute": "mirror-capture",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"image/jpeg\" | \"image/png\" | \"image/webp\""
+              },
+              "default": "\"image/jpeg\"",
+              "description": "The type of the photo. A browser that cannot write it writes a PNG.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "quality",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.92",
+              "description": "The quality of a JPEG or WebP photo, from 0 to 1.",
+              "attribute": "quality",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"photo\"",
+              "description": "The name of the photo's file. The extension of its type is added.",
+              "attribute": "file-name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the camera is requested on mount, or once the component is first displayed.",
+              "attribute": "auto-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onCapture",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called with the photo when it is confirmed."
+            },
+            {
+              "kind": "field",
+              "name": "onStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the status changes."
+            },
+            {
+              "kind": "field",
+              "name": "onError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the camera fails, and with `failed` when `detector` does, which\nleaves the camera on. `cause` is what was thrown, if anything was."
+            },
+            {
+              "kind": "field",
+              "name": "detector",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Reads codes from the live picture: a `BarcodeDetector`, or an object with the same `detect`."
+            },
+            {
+              "kind": "field",
+              "name": "onDetect",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called with the codes that came into the frame, once each until they leave it."
+            },
+            {
+              "kind": "field",
+              "name": "detectInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The milliseconds between the end of a detection and the next one.",
+              "attribute": "detect-interval",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction. A running camera is turned off.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: the names, the announcements and the error messages."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `start()`, `stop()`, `capture()`, `retake()` and `confirm()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "deviceidchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `deviceId` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Video",
+          "tagName": "hamur-camera-capture-video",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Preview",
+          "tagName": "hamur-camera-capture-preview",
+          "attributes": [
+            {
+              "name": "alt",
+              "fieldName": "alt",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text alternative. Defaults to `labels.preview`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "alt",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text alternative. Defaults to `labels.preview`.",
+              "attribute": "alt",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "StartTrigger",
+          "tagName": "hamur-camera-capture-start-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CaptureTrigger",
+          "tagName": "hamur-camera-capture-capture-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RetakeTrigger",
+          "tagName": "hamur-camera-capture-retake-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ConfirmTrigger",
+          "tagName": "hamur-camera-capture-confirm-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "StopTrigger",
+          "tagName": "hamur-camera-capture-stop-trigger",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM, hidden, while the button does not apply.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DeviceSelect",
+          "tagName": "hamur-camera-capture-device-select",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ErrorMessage",
+          "tagName": "hamur-camera-capture-error-message",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-camera-capture-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture",
+          "declaration": {
+            "name": "Root",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-video",
+          "declaration": {
+            "name": "Video",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-preview",
+          "declaration": {
+            "name": "Preview",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-start-trigger",
+          "declaration": {
+            "name": "StartTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-capture-trigger",
+          "declaration": {
+            "name": "CaptureTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-retake-trigger",
+          "declaration": {
+            "name": "RetakeTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-confirm-trigger",
+          "declaration": {
+            "name": "ConfirmTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-stop-trigger",
+          "declaration": {
+            "name": "StopTrigger",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-device-select",
+          "declaration": {
+            "name": "DeviceSelect",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-error-message",
+          "declaration": {
+            "name": "ErrorMessage",
+            "module": "src/camera-capture/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-camera-capture-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/camera-capture/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/stories/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-stories",
+          "attributes": [
+            {
+              "name": "count",
+              "fieldName": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items. The items are named, and the last one is known, from it."
+            },
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            },
+            {
+              "name": "muted",
+              "fieldName": "muted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `muted`."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time an item without a video or audio is shown, in milliseconds."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items. The items are named, and the last one is known, from it.",
+              "attribute": "count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `valuechange` event. The index of the current item, 0-based. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether the items play and advance. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "muted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `mutedchange` event. Whether every `video` and `audio` in the Root is muted. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time an item without a video or audio is shown, in milliseconds.",
+              "attribute": "duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onItemSeen",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once per item, when it is on the screen and loaded."
+            },
+            {
+              "kind": "field",
+              "name": "onComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the last item ends, or when Next is pressed on it."
+            },
+            {
+              "kind": "field",
+              "name": "onStartReached",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when Previous is pressed on the first item, which then starts over."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. `{index}` and `{count}` are replaced in `item`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `play()`, `pause()`, `previous()`, `next()` and `restart()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "mutedchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `muted` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Progress",
+          "tagName": "hamur-stories-progress",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ProgressSegment",
+          "tagName": "hamur-stories-progress-segment",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item the segment stands for, 0-based."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item the segment stands for, 0-based.",
+              "attribute": "index",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AutoplayControl",
+          "tagName": "hamur-stories-autoplay-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MuteButton",
+          "tagName": "hamur-stories-mute-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-stories-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-stories-item",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item, 0-based."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The time the item is shown, in milliseconds. Overrides the Root's. A video or audio ends\nafter it, or at its own end if that comes first."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the item, 0-based.",
+              "attribute": "index",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "The time the item is shown, in milliseconds. Overrides the Root's. A video or audio ends\nafter it, or at its own end if that comes first.",
+              "attribute": "duration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-stories-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-stories-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories",
+          "declaration": {
+            "name": "Root",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-progress",
+          "declaration": {
+            "name": "Progress",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-progress-segment",
+          "declaration": {
+            "name": "ProgressSegment",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-autoplay-control",
+          "declaration": {
+            "name": "AutoplayControl",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-mute-button",
+          "declaration": {
+            "name": "MuteButton",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/stories/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stories-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/stories/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/swipe-actions/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-swipe-actions",
+          "attributes": [
+            {
+              "name": "open-side",
+              "fieldName": "openSide",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The default of `openSide`."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction: no swipe, and the Trigger and the\nActions are disabled."
+            },
+            {
+              "name": "full-swipe-threshold",
+              "fieldName": "fullSwipeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.6",
+              "description": "The fraction of the Root's width a swipe covers before its release runs the `fullSwipe` Action."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "openSide",
+              "type": {
+                "text": "number | string"
+              },
+              "description": "The current value; a write changes it with no `opensidechange` event. The side whose Actions are uncovered, `null` while the row is closed."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenSideChangeComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called after the Content has settled at a changed `openSide`."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction: no swipe, and the Trigger and the\nActions are disabled.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fullSwipeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.6",
+              "description": "The fraction of the Root's width a swipe covers before its release runs the `fullSwipe` Action.",
+              "attribute": "full-swipe-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `open(side)` and `close()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "opensidechange",
+              "type": {
+                "text": "CustomEvent<{ value: number | string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `openSide` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-swipe-actions-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Actions",
+          "tagName": "hamur-swipe-actions-actions",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side of the Content the Actions are on."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side of the Content the Actions are on.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Action",
+          "tagName": "hamur-swipe-actions-action",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "full-swipe",
+              "fieldName": "fullSwipe",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a full swipe toward the Content clicks the action when it is released. One per side."
+            },
+            {
+              "name": "close-on-click",
+              "fieldName": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the row closes when the action is clicked."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fullSwipe",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a full swipe toward the Content clicks the action when it is released. One per side.",
+              "attribute": "full-swipe",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeOnClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the row closes when the action is clicked.",
+              "attribute": "close-on-click",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-swipe-actions-trigger",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the Trigger opens."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the Trigger opens.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions",
+          "declaration": {
+            "name": "Root",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-actions",
+          "declaration": {
+            "name": "Actions",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-action",
+          "declaration": {
+            "name": "Action",
+            "module": "src/swipe-actions/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-swipe-actions-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/swipe-actions/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/animated-image/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-animated-image",
+          "attributes": [
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether the image is animated. To render an uncontrolled animated image, use\n`defaultPlaying` instead."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The PlayControl's names, in English by default."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `play()` and `pause()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PlayControl",
+          "tagName": "hamur-animated-image-play-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Image",
+          "tagName": "hamur-animated-image-image",
+          "attributes": [
+            {
+              "name": "still-src",
+              "fieldName": "stillSrc",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of a still image, shown while stopped. The animation is then not downloaded until it\nplays, and nothing moves under reduced motion before the page has hydrated. Without it, the\nfirst frame is drawn on the Still."
+            },
+            {
+              "name": "src",
+              "fieldName": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of the animated image."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "stillSrc",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of a still image, shown while stopped. The animation is then not downloaded until it\nplays, and nothing moves under reduced motion before the page has hydrated. Without it, the\nfirst frame is drawn on the Still.",
+              "attribute": "still-src",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL of the animated image.",
+              "attribute": "src",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onLoadingStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the loading status of the shown image changes."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Still",
+          "tagName": "hamur-animated-image-still",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image",
+          "declaration": {
+            "name": "Root",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-play-control",
+          "declaration": {
+            "name": "PlayControl",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-image",
+          "declaration": {
+            "name": "Image",
+            "module": "src/animated-image/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-animated-image-still",
+          "declaration": {
+            "name": "Still",
+            "module": "src/animated-image/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/list-detail/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-list-detail",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The default of `value`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The open item, `null` with none. Stacked, it decides the pane that is shown. Use when\ncontrolled, with the id of the route for a URL per item."
+            },
+            {
+              "kind": "field",
+              "name": "onStackedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when your CSS starts or stops showing one pane at a time, and after\nmounting stacked."
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when a stacked detail is shown: the Title by default, else\nthe Detail. `false` leaves the focus to you."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when the list is shown again: the Item that was open by\ndefault, else the last focused element of the List, else the List. Use it for a deleted item or a\nvirtualized list. `false` leaves the focus to you."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-list-detail-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-list-detail-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The item the press opens."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item ignores user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The item the press opens.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the item ignores user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Detail",
+          "tagName": "hamur-list-detail-detail",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Title",
+          "tagName": "hamur-list-detail-title",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Back",
+          "tagName": "hamur-list-detail-back",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is a link.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-list-detail-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail",
+          "declaration": {
+            "name": "Root",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-detail",
+          "declaration": {
+            "name": "Detail",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-title",
+          "declaration": {
+            "name": "Title",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-back",
+          "declaration": {
+            "name": "Back",
+            "module": "src/list-detail/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-list-detail-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/list-detail/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/zoomable-view/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-zoomable-view",
+          "attributes": [
+            {
+              "name": "zoom",
+              "fieldName": "zoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The default of `zoom`."
+            },
+            {
+              "name": "min-zoom",
+              "fieldName": "minZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest zoom."
+            },
+            {
+              "name": "max-zoom",
+              "fieldName": "maxZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "4",
+              "description": "The largest zoom."
+            },
+            {
+              "name": "zoom-step",
+              "fieldName": "zoomStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.5",
+              "description": "How much a key or a button changes the zoom. A notch of the wheel changes it by the same\nshare of the zoom."
+            },
+            {
+              "name": "wheel-zoom",
+              "fieldName": "wheelZoom",
+              "type": {
+                "text": "\"ctrl\" | \"always\" | \"never\""
+              },
+              "default": "\"ctrl\"",
+              "description": "When the wheel zooms: with Ctrl or Cmd held and with a trackpad pinch, always, or never.\nWithout zooming, the wheel pans a zoomed content and scrolls the page at its edge."
+            },
+            {
+              "name": "pinch-zoom",
+              "fieldName": "pinchZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether two fingers zoom the content."
+            },
+            {
+              "name": "double-tap-zoom",
+              "fieldName": "doubleTapZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a double tap or a double click zooms to the image's own pixels, at least to `2`, and\nback."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "zoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The current value; a write changes it with no `zoomchange` event. The zoom, `1` being the fitted size."
+            },
+            {
+              "kind": "field",
+              "name": "onPanChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the content moves: its offset in px from where it is fitted."
+            },
+            {
+              "kind": "field",
+              "name": "minZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest zoom.",
+              "attribute": "min-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "4",
+              "description": "The largest zoom.",
+              "attribute": "max-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "zoomStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.5",
+              "description": "How much a key or a button changes the zoom. A notch of the wheel changes it by the same\nshare of the zoom.",
+              "attribute": "zoom-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "wheelZoom",
+              "type": {
+                "text": "\"ctrl\" | \"always\" | \"never\""
+              },
+              "default": "\"ctrl\"",
+              "description": "When the wheel zooms: with Ctrl or Cmd held and with a trackpad pinch, always, or never.\nWithout zooming, the wheel pans a zoomed content and scrolls the page at its edge.",
+              "attribute": "wheel-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pinchZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether two fingers zoom the content.",
+              "attribute": "pinch-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "doubleTapZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a double tap or a double click zooms to the image's own pixels, at least to `2`, and\nback.",
+              "attribute": "double-tap-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. `{percent}` is replaced in `value` and `zoomStatus`; an\nempty `zoomStatus` is not announced."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `zoomIn()`, `zoomOut()`, `zoomTo(zoom, point)`, `panBy(x, y)` and\n`reset()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "zoomchange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `zoom` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-zoomable-view-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-zoomable-view-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ZoomIn",
+          "tagName": "hamur-zoomable-view-zoom-in",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ZoomOut",
+          "tagName": "hamur-zoomable-view-zoom-out",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Reset",
+          "tagName": "hamur-zoomable-view-reset",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Pan",
+          "tagName": "hamur-zoomable-view-pan",
+          "attributes": [
+            {
+              "name": "direction",
+              "fieldName": "direction",
+              "type": {
+                "text": "\"up\" | \"down\" | \"left\" | \"right\""
+              },
+              "description": "The way the view moves over the content."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "direction",
+              "type": {
+                "text": "\"up\" | \"down\" | \"left\" | \"right\""
+              },
+              "description": "The way the view moves over the content.",
+              "attribute": "direction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button should ignore user interaction. It stays focusable.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-zoomable-view-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Instructions",
+          "tagName": "hamur-zoomable-view-instructions",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-zoomable-view-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view",
+          "declaration": {
+            "name": "Root",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-zoom-in",
+          "declaration": {
+            "name": "ZoomIn",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-zoom-out",
+          "declaration": {
+            "name": "ZoomOut",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-reset",
+          "declaration": {
+            "name": "Reset",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-pan",
+          "declaration": {
+            "name": "Pan",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-instructions",
+          "declaration": {
+            "name": "Instructions",
+            "module": "src/zoomable-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-zoomable-view-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/zoomable-view/index.ts"
           }
         }
       ]

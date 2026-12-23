@@ -265,7 +265,8 @@ export async function checkServerRendering(
   clientRender.unmount()
   const parser = document.createElement('div')
   parser.innerHTML = html
-  const parsedHtml = parser.innerHTML
+  // Svelte keeps an early event of an `<img>` with spread props in these, and hydrating takes them off.
+  const parsedHtml = parser.innerHTML.replace(/ on(?:load|error)="this\.__e=event"/g, '')
   const hydrated = await hydrateOnClient(client, html, props)
   const hydratedTree = describeTree(document.body)
   // jsdom has no `inert` property, so Svelte writes `inert: true` as `inert="true"` where a browser

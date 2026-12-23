@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `link-card`; `log`; `drill-down-menu`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `duration-field`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `list-detail`; `announcement-banner`; `camera-capture`; `payment-card`; `sticky`; `table-of-contents`; `header`; `loading-overlay`; `zoomable-view`; `link-card`; `log`; `drill-down-menu`; `stories`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -776,9 +776,20 @@ what the input would.
 - **Log.** `<hamur-log>` with `<hamur-log-viewport aria-label>`, `<hamur-log-content>`,
   `<hamur-log-item>`, `<hamur-log-jump-to-end>` (without content it says how many items are new) and an
   empty `<hamur-log-status>`. The elements have no prehydration script.
+- **List Detail.** `<hamur-list-detail>` with `-list`, `-item`, `-detail`, `-title`, `-back` and `-empty`.
+  An Item and a Back wrap your `<button>`, or your `<a href>` with `native-button="false"`; an Item's
+  `value` is an attribute. A `value` attribute on the Root is the starting value and the property
+  controls it; `valuechange` and `stackedchange` report changes, and `initialFocus` and `finalFocus`
+  are properties. Give the Root, the List and the Detail `display: block`: the panes are observed as
+  painted. The Title gets `role="heading"` with `aria-level="2"`, and the Detail is named by it only
+  with a role of its own (`role="region"`).
 - **Link Card.** `<hamur-link-card>` with `<hamur-link-card-link>`, which wraps your `<a>`. The Root
   listens on its own element, so an ancestor hears one click for a press on the surface. The Root is
   a custom element, so it cannot be a table row.
+- **Payment Card.** `<hamur-payment-card>` around `<hamur-payment-card-number>`, `-expiry` and
+  `-cvc`, each wrapping your `<input>` and submitting its digits under its `name`, and
+  `<hamur-payment-card-brand>`. `brandchange` reports the brand (`detail: { value, details }`), as does
+  the `onBrandChange` property.
 
 - **Truncated Text.** `<hamur-truncated-text>` around `<hamur-truncated-text-text>`, whose string is
   its content or its `text` attribute, and the portal, positioner, popup and arrow of a Tooltip. An
@@ -984,6 +995,24 @@ layer's own tests (`test/neutral/`). `test/ssr-html.test.ts` is the web column o
 parity (`bun scripts/ui/ssr-html/ssr-html.ts <id>`), and `bun scripts/ui/canary.ts web primitive` and `web
 layer --neutral` prove a run reaches the renderer and the adapter.
 
+## Announcement Banner
+
+`import '@hamur/ui-web/announcement-banner'`: `<hamur-announcement-banner>` with `-region`, `-item`, `-close` and `-status` elements.
+
+```html
+<hamur-announcement-banner>
+  <hamur-announcement-banner-status></hamur-announcement-banner-status>
+  <hamur-announcement-banner-region>
+    <hamur-announcement-banner-item value="release">
+      Version 4 is out.
+      <hamur-announcement-banner-close><button>x</button></hamur-announcement-banner-close>
+    </hamur-announcement-banner-item>
+  </hamur-announcement-banner-region>
+</hamur-announcement-banner>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. Set `items` as a property of the Root; until then the server's `hidden` stays as it is. `dismissedchange` is its event. A server writes the string of `getAnnouncementBannerPrehydrationScript({ items })` from `@hamur/ui-web/server` in a `<script>` as the Root's last child.
+
 ## Sticky
 
 `import '@hamur/ui-web/sticky'` defines `<hamur-sticky>`. The element itself is the layer: give it
@@ -1165,5 +1194,151 @@ The component writes no layout style, so the app positions the two:
 }
 [data-slot='loading-overlay-overlay'][hidden] {
   display: none;
+}
+```
+
+## Camera Capture
+
+`import '@hamur/ui-web/camera-capture'` defines `<hamur-camera-capture>` and its parts. `constraints`,
+`detector`, `labels`, `actionsRef` and the callbacks are properties; `statuschange` and `capture` are also
+events.
+
+```html
+<hamur-camera-capture>
+  <hamur-camera-capture-video><video></video></hamur-camera-capture-video>
+  <hamur-camera-capture-preview><img /></hamur-camera-capture-preview>
+  <hamur-camera-capture-error-message></hamur-camera-capture-error-message>
+  <hamur-camera-capture-start-trigger
+    ><button>Start camera</button></hamur-camera-capture-start-trigger
+  >
+  <hamur-camera-capture-capture-trigger
+    ><button>Take photo</button></hamur-camera-capture-capture-trigger
+  >
+  <hamur-camera-capture-retake-trigger><button>Retake</button></hamur-camera-capture-retake-trigger>
+  <hamur-camera-capture-confirm-trigger
+    ><button>Use photo</button></hamur-camera-capture-confirm-trigger
+  >
+  <hamur-camera-capture-stop-trigger><button>Stop</button></hamur-camera-capture-stop-trigger>
+  <hamur-camera-capture-device-select><select></select></hamur-camera-capture-device-select>
+</hamur-camera-capture>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`import '@hamur/ui-web/stories'` defines `<hamur-stories>` and its parts:
+`-progress`, `-progress-segment`, `-autoplay-control`, `-mute-button`, `-viewport`, `-item`,
+`-previous` and `-next`. The four controls wrap your `<button>`. `labels` and `actionsRef` are
+properties; `count`, `duration`, `index` and the `default-*` values are attributes.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`<hamur-swipe-actions>` and `-content`, `-actions`, `-action`, `-trigger`; an Action and a Trigger wrap
+your `<button>`. The Root dispatches `opensidechange`. Give the elements `display: block`; select
+them by `data-slot` as below.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+- **Animated Image.** `<hamur-animated-image-image>` wraps your `<img>` and takes `src`, `still-src`,
+  `src-set` and `sizes`; leave `src` off the `<img>`, so nothing loads before the element upgrades.
+  With `still-src` it wraps the `<img>` in a native `<picture>` with its `<source>`: a custom element
+  between them would take the `<img>` out of the picture's source selection.
+  `<hamur-animated-image-still>` adds its own `<canvas>`, which your CSS places over the image.
+  `loadingstatuschange` reports the loading of the shown image.
+
+## Zoomable View
+
+`import '@hamur/ui-web/zoomable-view'` defines `<hamur-zoomable-view>` and its parts
+(`-viewport`, `-content`, `-zoom-in`, `-zoom-out`, `-reset`, `-pan`, `-value`). The buttons wrap your
+`<button>`; `zoomchange` and `panchange` report the changes, and `labels` and `actionsRef` are
+properties. An `<img>` that is all `<hamur-zoomable-view-content>` holds is the Content itself: it
+takes the variables, and its own pixels set the double tap's zoom.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

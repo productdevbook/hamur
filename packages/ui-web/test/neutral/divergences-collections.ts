@@ -164,6 +164,8 @@ const noChildrenFunction = [
   '<FileUpload /> > prop: accept > rejects a file that matches another MIME type only, with file-invalid-type',
   '<FileUpload /> > prop: accept > rejects a file that matches another extension only, with file-invalid-type',
   '<FileUpload /> > prop: accept > rejects a file that matches another wildcard only, with file-invalid-type',
+  '<FileUpload /> > prop: actionsRef > adds files as a pick does, with reason imperative-action',
+  '<FileUpload /> > prop: actionsRef > rejects an added file that fails a check, with reason imperative-action',
   '<FileUpload /> > prop: disabled > disables ItemRemove and Clear',
   '<FileUpload /> > prop: labels > overrides every announcement',
   '<FileUpload /> > prop: labels > overrides every rejection message',

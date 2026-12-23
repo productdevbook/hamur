@@ -275,6 +275,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'mention-input': /^(MentionInput|mention-input\.)/,
   'transfer-list': /^(TransferList|transfer-list\.|list-reorder\.)/,
   'masked-input': /^(MaskedInput|masked-input\.)/,
+  'payment-card': /^(PaymentCard|payment-card\.)/,
   'currency-input': /^(CurrencyInput|currency-input\.)/,
   'month-calendar': /^(MonthCalendar|month-calendar\.|calendar\.)/,
   'month-range-calendar': /^(MonthRangeCalendar|month-range-calendar\.|calendar\.)/,
@@ -303,10 +304,14 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  'announcement-banner': /^(AnnouncementBanner|announcement-banner[.-])/,
+  'swipe-actions': /^(SwipeActions|swipe-actions\.)/,
+  'animated-image': /^(AnimatedImage|animated-image\.)/,
   'drill-down-menu': /^(DrillDownMenu|drill-down-menu\.)/,
   'section-nav': /^(SectionNav|section-nav\.)/,
   log: /^(Log|log\.)/,
   'link-card': /^(LinkCard|link-card\.)/,
+  'list-detail': /^(ListDetail|list-detail\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -315,6 +320,9 @@ const TEST_FILES: Record<string, RegExp> = {
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
   'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
+  'camera-capture': /^(CameraCapture|camera-capture\.)/,
+  stories: /^(Stories|stories\.)/,
+  'zoomable-view': /^(ZoomableView|zoomable-view[.-])/,
   'table-of-contents': /^(TableOfContents|table-of-contents\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
@@ -513,7 +521,27 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'camera-capture': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    stories: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'announcement-banner': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'loading-overlay': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'animated-image': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'zoomable-view': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -538,6 +566,14 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'link-card': ANGULAR_PRIMITIVE_ROOT,
+    'swipe-actions': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'list-detail': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -649,6 +685,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/overflow-list-idioms.test.ts'],
     },
     'visually-hidden': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'payment-card': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1123,6 +1163,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/transfer-list/root/TransferListRoot.tsx',
       'TransferListRoot',
     ),
+    'payment-card': react(
+      'packages/ui-react/src/payment-card/brand/PaymentCardBrand.tsx',
+      'PaymentCardBrand',
+    ),
     'masked-input': react(
       'packages/ui-react/src/masked-input/root/MaskedInputRoot.tsx',
       'MaskedInputRoot',
@@ -1166,6 +1210,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'camera-capture': react(
+      'packages/ui-react/src/camera-capture/root/CameraCaptureRoot.tsx',
+      'CameraCaptureRoot',
+    ),
     'drill-down-menu': react(
       'packages/ui-react/src/drill-down-menu/level/DrillDownMenuLevel.tsx',
       'DrillDownMenuLevel',
@@ -1174,6 +1222,8 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
       'LoadingOverlayRoot',
     ),
+    stories: react('packages/ui-react/src/stories/root/StoriesRoot.tsx', 'StoriesRoot'),
+    'zoomable-view': REACT_PRIMITIVE_ROOT,
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1280,6 +1330,8 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    'announcement-banner': VUE_PRIMITIVE_ROOT,
+    'animated-image': VUE_PRIMITIVE_ROOT,
     'section-nav': VUE_PRIMITIVE_ROOT,
     'table-of-contents': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
@@ -1287,7 +1339,12 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'drill-down-menu': VUE_PRIMITIVE_ROOT,
     log: VUE_PRIMITIVE_ROOT,
     'link-card': VUE_PRIMITIVE_ROOT,
+    'swipe-actions': VUE_PRIMITIVE_ROOT,
+    'list-detail': VUE_PRIMITIVE_ROOT,
     'loading-overlay': VUE_PRIMITIVE_ROOT,
+    'camera-capture': VUE_PRIMITIVE_ROOT,
+    stories: VUE_PRIMITIVE_ROOT,
+    'zoomable-view': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1343,6 +1400,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-vue/test/json-tree-view-idioms.test.ts'],
     },
     'masked-input': VUE_PRIMITIVE_ROOT,
+    'payment-card': VUE_PRIMITIVE_ROOT,
     'currency-input': VUE_PRIMITIVE_ROOT,
     'textarea-autosize': VUE_PRIMITIVE_ROOT,
     'week-calendar': {
@@ -1701,12 +1759,32 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'camera-capture': {
+      file: 'packages/ui-svelte/src/camera-capture/parts/CameraCaptureRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    stories: {
+      file: 'packages/ui-svelte/src/stories/parts/StoriesRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'announcement-banner': {
+      file: 'packages/ui-svelte/src/announcement-banner/parts/AnnouncementBannerRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'drill-down-menu': {
       file: 'packages/ui-svelte/src/drill-down-menu/parts/DrillDownMenuRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'loading-overlay': {
       file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'animated-image': {
+      file: 'packages/ui-svelte/src/animated-image/parts/AnimatedImageRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'zoomable-view': {
+      file: 'packages/ui-svelte/src/zoomable-view/parts/ZoomableViewRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'table-of-contents': {
@@ -1725,8 +1803,16 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'swipe-actions': {
+      file: 'packages/ui-svelte/src/swipe-actions/parts/SwipeActionsRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'link-card': {
       file: 'packages/ui-svelte/src/link-card/parts/LinkCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'list-detail': {
+      file: 'packages/ui-svelte/src/list-detail/parts/ListDetailRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     breadcrumb: {
@@ -1826,6 +1912,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/transfer-list/parts/TransferListRoot.svelte',
       insertAfter: /<script lang="ts" generics="[^"]*">\n/,
       tests: ['packages/ui-svelte/test/transfer-list-idioms.svelte.test.ts'],
+    },
+    'payment-card': {
+      file: 'packages/ui-svelte/src/payment-card/parts/PaymentCardRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
     },
     'masked-input': {
       file: 'packages/ui-svelte/src/masked-input/parts/MaskedInputRoot.svelte',

@@ -90,15 +90,23 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
 import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
@@ -2128,6 +2136,20 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'payment-card': root(
+    [PaymentCard, Field],
+    `
+    <div hamurPaymentCardRoot>
+      <div hamurFieldRoot name="number">
+        <label hamurFieldLabel>Card number</label>
+        <input hamurPaymentCardNumber defaultValue="4111111111111111" />
+        <p hamurFieldDescription><span hamurPaymentCardBrand></span></p>
+      </div>
+      <input hamurPaymentCardExpiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+      <input hamurPaymentCardCvc aria-label="Security code" />
+    </div>
+    <p>after</p>`,
+  ),
   'currency-input': root(
     [CurrencyInput, Field],
     `
@@ -2343,6 +2365,41 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'camera-capture': root(
+    [CameraCapture],
+    `
+    <div hamurCameraCaptureRoot>
+      <video hamurCameraCaptureVideo></video>
+      <img hamurCameraCapturePreview />
+      <div hamurCameraCaptureErrorMessage></div>
+      <button hamurCameraCaptureStartTrigger>Start camera</button>
+      <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+      <button hamurCameraCaptureRetakeTrigger>Retake</button>
+      <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+      <button hamurCameraCaptureStopTrigger>Stop</button>
+      <select hamurCameraCaptureDeviceSelect></select>
+    </div>
+    <p>after</p>`,
+  ),
+  'announcement-banner': root(
+    [AnnouncementBanner],
+    `
+    <div hamurAnnouncementBannerRoot [items]="items">
+      <div hamurAnnouncementBannerStatus></div>
+      <section hamurAnnouncementBannerRegion>
+        <div hamurAnnouncementBannerItem value="outage">
+          Uploads are failing.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+        <div hamurAnnouncementBannerItem value="release">
+          Version 4 is out.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+      </section>
+    </div>
+    <p>after</p>`,
+    { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+  ),
   'section-nav': root(
     [SectionNav],
     `
@@ -2449,6 +2506,24 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'swipe-actions': root(
+    [SwipeActions],
+    `
+    <div hamurSwipeActionsRoot>
+      <div hamurSwipeActionsActions side="start">
+        <button hamurSwipeActionsAction>Pin</button>
+      </div>
+      <div hamurSwipeActionsContent>
+        Report.pdf
+        <button hamurSwipeActionsTrigger aria-label="More actions for Report.pdf">More</button>
+      </div>
+      <div hamurSwipeActionsActions side="end">
+        <button hamurSwipeActionsAction>Archive</button>
+        <button hamurSwipeActionsAction [fullSwipe]="true">Delete</button>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   'link-card': root(
     [LinkCardRoot, LinkCardLink],
     `
@@ -2461,12 +2536,76 @@ export const compositions: Record<string, Type<unknown>> = {
     </ul>
     <p>after</p>`,
   ),
+  stories: root(
+    [Stories],
+    `
+    <div hamurStoriesRoot count="2" [defaultPlaying]="false" aria-label="Lisbon">
+      <div hamurStoriesProgress>
+        <div hamurStoriesProgressSegment index="0"></div>
+        <div hamurStoriesProgressSegment index="1"></div>
+      </div>
+      <button hamurStoriesAutoplayControl></button>
+      <button hamurStoriesMuteButton></button>
+      <div hamurStoriesViewport>
+        <div hamurStoriesItem index="0">Harbour</div>
+        <div hamurStoriesItem index="1">Tram</div>
+      </div>
+      <button hamurStoriesPrevious></button>
+      <button hamurStoriesNext></button>
+    </div>
+    <p>after</p>`,
+  ),
+  'list-detail': root(
+    [ListDetail],
+    `
+    <div hamurListDetailRoot defaultValue="a">
+      <div hamurListDetailList>
+        <button hamurListDetailItem value="a">First</button>
+        <button hamurListDetailItem value="b" [disabled]="true">Second</button>
+      </div>
+      <section hamurListDetailDetail aria-label="Message">
+        <button hamurListDetailBack>Back</button>
+        <h2 hamurListDetailTitle>Subject</h2>
+      </section>
+    </div>
+    <p>after</p>`,
+  ),
   'loading-overlay': root(
     [LoadingOverlay],
     `
     <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
       <div hamurLoadingOverlayContent>Saved addresses</div>
       <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
+    <p>after</p>`,
+  ),
+  'animated-image': root(
+    [AnimatedImage],
+    `
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <picture hamurAnimatedImagePicture>
+        <source hamurAnimatedImageSource stillSrc="/cat.png" />
+        <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" stillSrc="/cat.png" />
+      </picture>
+    </div>
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" />
+      <canvas hamurAnimatedImageStill></canvas>
+    </div>
+    <p>after</p>`,
+  ),
+  'zoomable-view': root(
+    [ZoomableView],
+    `
+    <div hamurZoomableViewRoot [defaultZoom]="2">
+      <div hamurZoomableViewViewport><div hamurZoomableViewContent>Map of the valley</div></div>
+      <button hamurZoomableViewZoomIn>+</button>
+      <button hamurZoomableViewZoomOut>-</button>
+      <button hamurZoomableViewReset>Fit</button>
+      <button hamurZoomableViewPan direction="up">Up</button>
+      <span hamurZoomableViewValue></span>
     </div>
     <p>after</p>`,
   ),

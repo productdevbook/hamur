@@ -14,6 +14,8 @@ const LIB = join(dirname(fileURLToPath(import.meta.url)), '../../app/lib')
 const anatomy = {
   accordion: [K.accordionCover, K.accordionDrawing],
   'alert-dialog': [K.alertDialogCover, K.alertDialogDrawing],
+  'announcement-banner': [K.announcementBannerCover, K.announcementBannerDrawing],
+  'animated-image': [K.animatedImageCover, K.animatedImageDrawing],
   'angle-slider': [K.angleSliderCover, K.angleSliderDrawing],
   autocomplete: [K.autocompleteCover, K.autocompleteDrawing],
   avatar: [K.avatarCover, K.avatarDrawing],
@@ -22,6 +24,7 @@ const anatomy = {
   button: [K.buttonCover, K.buttonDrawing],
   calendar: [K.calendarCover, K.calendarDrawing],
   'calendar-heatmap': [K.calendarHeatmapCover, K.calendarHeatmapDrawing],
+  'camera-capture': [K.cameraCaptureCover, K.cameraCaptureDrawing],
   carousel: [K.carouselCover, K.carouselDrawing],
   cascader: [K.cascaderCover, K.cascaderDrawing],
   checkbox: [K.checkboxCover, K.checkboxDrawing],
@@ -66,6 +69,7 @@ const anatomy = {
   listbox: [K.listboxCover, K.listboxDrawing],
   log: [K.logCover, K.logDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
+  'list-detail': [K.listDetailCover, K.listDetailDrawing],
   'loading-overlay': [K.loadingOverlayCover, K.loadingOverlayDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],
   lightbox: [K.lightboxCover, K.lightboxDrawing],
@@ -88,6 +92,7 @@ const anatomy = {
   'otp-field': [K.otpCover, K.otpDrawing],
   pagination: [K.paginationCover, K.paginationDrawing],
   'password-input': [K.passwordInputCover, K.passwordInputDrawing],
+  'payment-card': [K.paymentCardCover, K.paymentCardDrawing],
   'phone-input': [K.phoneInputCover, K.phoneInputDrawing],
   popconfirm: [K.popconfirmCover, K.popconfirmDrawing],
   popover: [K.popoverCover, K.popoverDrawing],
@@ -117,7 +122,9 @@ const anatomy = {
   splitter: [K.splitterCover, K.splitterDrawing],
   spotlight: [K.spotlightCover, K.spotlightDrawing],
   stepper: [K.stepperCover, K.stepperDrawing],
+  stories: [K.storiesCover, K.storiesDrawing],
   sticky: [K.stickyCover, K.stickyDrawing],
+  'swipe-actions': [K.swipeActionsCover, K.swipeActionsDrawing],
   switch: [K.switchCover, K.switchDrawing],
   'table-of-contents': [K.tableOfContentsCover, K.tableOfContentsDrawing],
   tabs: [K.tabsCover, K.tabsDrawing],
@@ -148,6 +155,7 @@ const anatomy = {
   'year-range-picker': [K.yearRangePickerCover, K.yearRangePickerDrawing],
   'week-calendar': [K.weekCalendarCover, K.weekCalendarDrawing],
   'week-picker': [K.weekPickerCover, K.weekPickerDrawing],
+  'zoomable-view': [K.zoomableViewCover, K.zoomableViewDrawing],
 }
 
 const entries = Object.entries(anatomy).map(

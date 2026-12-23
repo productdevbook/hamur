@@ -1033,6 +1033,15 @@ angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root pass
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
 
+### Payment Card
+
+Not in upstream. `PaymentCard` is the array of Root, Number, Expiry, Cvc and Brand, generated over
+dom's `paymentCardPrimitive` and one primitive for each input (`bun scripts/ui/gen-parts.ts
+payment-card --framework angular`, and `payment-card-number`, `payment-card-expiry`,
+`payment-card-cvc`). The anatomy: `<div hamurPaymentCardRoot>`, `<input hamurPaymentCardNumber>`,
+`<input hamurPaymentCardExpiry>`, `<input hamurPaymentCardCvc>` and `<span hamurPaymentCardBrand>`.
+Outputs: `brandChange`, and `valueChange`, `valueComplete` and `valueInvalid` on each input.
+
 ### Bottom Navigation
 
 Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,
@@ -1065,6 +1074,16 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
+
+### List Detail
+
+Not in upstream. `ListDetail` is the array of Root, List, Item, Detail, Title, Back and Empty, generated over
+dom's `listDetailPrimitive` (`bun scripts/ui/gen-parts.ts list-detail --framework angular`). Put the
+attributes on the elements of the anatomy: `<div hamurListDetailRoot>`, a `nav` or `div` with
+`hamurListDetailList`, `<button hamurListDetailItem value="a">` (or an `a` with `[nativeButton]="false"`), a
+`section` with `hamurListDetailDetail`, `<h2 hamurListDetailTitle>` and `<button hamurListDetailBack>`. The
+Root has `value` and `defaultValue` inputs and `valueChange` and `stackedChange` outputs. Keep the Empty
+element inside the Detail.
 
 ### Link Card
 
@@ -3180,6 +3199,23 @@ Every popup part renders on `src/internals/primitive-popup.ts`, so `src/internal
 
 The Positioner hook, the anchored Viewport host, the "within a Positioner" check and `providePopupPositioner` are in `src/internals/primitive-popup-anchored.ts` (`anchoredKit`); the generated parts of a primitive with a `positioner` slot (and `primitive-api.ts`, by the primitive's slots) pass the kit as the fifth argument of `injectPopupPart`. Dialog, AlertDialog, Drawer, FloatingPanel and Spotlight's root pass none and ship none of it (BN-584, batch 64).
 
+## Announcement Banner
+
+`AnnouncementBanner` from `@hamur/ui-angular/announcement-banner` is the array of `AnnouncementBannerRoot` (`hamurAnnouncementBannerRoot`), `Region`, `Status`, `Item` and `Close`.
+
+```html
+<div hamurAnnouncementBannerRoot [items]="items">
+  <div hamurAnnouncementBannerStatus></div>
+  <section hamurAnnouncementBannerRegion>
+    <div hamurAnnouncementBannerItem value="release">
+      Version 4 is out. <button hamurAnnouncementBannerClose>x</button>
+    </div>
+  </section>
+</div>
+```
+
+`items` is the queue (`AnnouncementBannerMessage`), `{ value, priority?, announcement?, dismissible? }`; the Root shows the one with the highest priority that is not dismissed. It is a `region`, not the `banner` landmark. `dismissed`, `defaultDismissed`, `storageKey`, `storage`, `finalFocus`, `labels` and `actionsRef` are the Root's too. `readAnnouncementBannerStorage(cookieHeader, key)` reads the dismissed values of `storage="cookie"` on a server. With `storage="local"` the Root renders an inline script as its last child in server HTML, with the nonce of the CSP provider, so a dismissed message is not painted. `(dismissedChange)` emits `{ dismissed, details }`.
+
 ## Sticky
 
 `Sticky` from `@hamur/ui-angular/sticky` is an attribute directive, `hamurSticky`, on the element to pin
@@ -3348,5 +3384,159 @@ The component writes no layout style, so the app positions the two:
   display: grid;
   place-items: center;
   background: rgb(255 255 255 / 70%);
+}
+```
+
+## Camera Capture
+
+`CameraCapture` from `@hamur/ui-angular/camera-capture` is the array of the ten directives.
+
+```html
+<div hamurCameraCaptureRoot (capture)="upload($event.value)">
+  <video hamurCameraCaptureVideo></video>
+  <img hamurCameraCapturePreview />
+  <div hamurCameraCaptureErrorMessage></div>
+  <button hamurCameraCaptureStartTrigger>Start camera</button>
+  <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+  <button hamurCameraCaptureRetakeTrigger>Retake</button>
+  <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+  <button hamurCameraCaptureStopTrigger>Stop</button>
+  <select hamurCameraCaptureDeviceSelect></select>
+</div>
+```
+
+The camera is requested on a press of the StartTrigger (or with `autoStart`), never while rendering,
+and it is let go on Stop, on Confirm, on `disabled`, on unmount, on `pagehide` and when the Root is no
+longer displayed. ConfirmTrigger hands the photo to `onCapture` as a `File`. A camera can be refused or
+missing, so offer a file input beside it (File Upload takes the photo through `actionsRef.add(files)`).
+It needs a secure context (HTTPS or localhost).
+
+```css
+[data-slot='camera-capture-video'],
+[data-slot='camera-capture-preview'] {
+  width: 100%;
+  aspect-ratio: var(--camera-capture-aspect-ratio, 4 / 3);
+  object-fit: cover;
+}
+```
+
+## Stories
+
+`Stories` from `@hamur/ui-angular/stories` is the array of `StoriesRoot`, `StoriesProgress`,
+`StoriesProgressSegment`, `StoriesAutoplayControl`, `StoriesMuteButton`, `StoriesViewport`,
+`StoriesItem`, `StoriesPrevious` and `StoriesNext`, attributes such as `<div hamurStoriesRoot>`. The
+Root has the outputs `valueChange`, `playingChange`, `mutedChange`, `itemSeen` (`{ value, details }`,
+where `value` is the index), `complete` and `startReached`.
+
+One group of timed stories, of which the current one is shown. An item follows its `video` or
+`audio`, or lasts `duration` milliseconds. A press on the Viewport or a zone, focus in the Viewport,
+loading, a hidden page and a Root off the screen hold it; the AutoplayControl, keyboard focus and
+reduced motion stop it. Render the AutoplayControl first. The current ProgressSegment carries
+`--stories-progress` (0 to 1), which the server does not write, so read it as
+`var(--stories-progress, 0)`.
+
+```css
+[data-slot='stories-progress-segment']::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--stories-progress, 0));
+  transform-origin: left;
+}
+
+[data-slot='stories-progress-segment'][data-complete]::after {
+  transform: none;
+}
+```
+
+## Swipe Actions
+
+`SwipeActions` from `@hamur/ui-angular/swipe-actions` is the array of the five directives
+(`hamurSwipeActionsRoot`, `hamurSwipeActionsContent`, `hamurSwipeActionsActions`,
+`hamurSwipeActionsAction`, `hamurSwipeActionsTrigger`), with the outputs `openSideChange` and
+`openSideChangeComplete` and `actions.open(side)` on the exported Root.
+
+Not in upstream. A row whose Content swipes sideways over the actions of its two sides: `Root`,
+`Content`, `Actions` (`side`, `end` by default), `Action` (`fullSwipe`, `closeOnClick`) and
+`Trigger`, the button that opens a side for those who do not swipe. Place the Trigger inside the
+Content. The Root writes `--swipe-actions-offset`, `--swipe-actions-size` and
+`--swipe-actions-progress`; your CSS moves the Content:
+
+```css
+[data-slot='swipe-actions'] {
+  position: relative;
+  overflow: clip;
+}
+[data-slot='swipe-actions-content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-actions-offset, 0) 0;
+  transition: translate 200ms;
+}
+[data-slot='swipe-actions-content'][data-swiping] {
+  transition: none;
+}
+[data-slot='swipe-actions-actions'] {
+  position: absolute;
+  inset-block: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='start'] {
+  inset-inline-start: 0;
+}
+[data-slot='swipe-actions-actions'][data-side='end'] {
+  inset-inline-end: 0;
+}
+```
+
+### Animated Image
+
+Not in upstream. `AnimatedImage` is the array of Root, PlayControl, Picture, Source, Image and
+Still, generated over dom's `animatedImagePrimitive`. A directive cannot wrap its element, so with
+`stillSrc` the template writes the `<picture>` and its `<source>`; the Source leaves the DOM once
+the image plays. Bind `src` (`[src]`): a static attribute makes the browser fetch the animation
+before the directive runs.
+
+```html
+<div hamurAnimatedImageRoot (playingChange)="onPlayingChange($event)">
+  <button hamurAnimatedImagePlayControl></button>
+  <picture hamurAnimatedImagePicture>
+    <source hamurAnimatedImageSource stillSrc="cat.png" />
+    <img hamurAnimatedImageImage alt="A cat" [src]="'cat.gif'" stillSrc="cat.png" />
+  </picture>
+</div>
+```
+
+Without `stillSrc`, write the `<img hamurAnimatedImageImage>` and after it a
+`<canvas hamurAnimatedImageStill>`.
+
+## Zoomable View
+
+`ZoomableView` from `@hamur/ui-angular/zoomable-view` is the array of `ZoomableViewRoot`
+(`hamurZoomableViewRoot`), `ZoomableViewViewport`, `ZoomableViewContent`, `ZoomableViewZoomIn`,
+`ZoomableViewZoomOut`, `ZoomableViewReset`, `ZoomableViewPan` (with a `direction`) and
+`ZoomableViewValue`, with the outputs `zoomChange` and `panChange`. For a picture, write
+`<img hamurZoomableViewContent />`.
+
+A picture or any box that is zoomed and panned in place: by wheel, pinch, double tap, drag, keys
+and buttons. Fitted, the page keeps one finger, the plain wheel and the arrow keys. The Root's last
+children are the hidden instructions of the Viewport and the status region that says the zoom after a
+step. Every gesture has a key or a button, so render the Pan buttons where the content can be zoomed.
+
+The component writes no layout style: the app sizes and clips the Viewport and transforms the
+Content.
+
+```css
+[data-slot='zoomable-view-viewport'] {
+  height: 20rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+[data-slot='zoomable-view-content'] {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--zoomable-view-pan-x, 0), var(--zoomable-view-pan-y, 0))
+    scale(var(--zoomable-view-zoom, 1));
 }
 ```

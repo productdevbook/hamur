@@ -126,7 +126,8 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     {
       match: /^Base UI: Sticky: `revealTarget` gives no element/,
       states: (state) => state.props.revealTarget === null,
-      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+      reason:
+        'a `revealTarget` of `null` has no element to wait for, which the development warning says',
     },
     {
       match: /^hamur-sticky: the upgrade wrote style again$/,
@@ -141,6 +142,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: () => true,
       reason:
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
+  'swipe-actions': [
+    {
+      match: /^hamur-swipe-actions: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style` on the Root; the offset, size and progress variables are measured when it binds, which the five do in their effects after hydrating',
     },
   ],
   toggle: [
@@ -216,6 +225,21 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
       states: (state) => state.props.keepMounted === true && !state.props.loading,
       reason:
         'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  stories: [
+    {
+      match: /^hamur-stories-item: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason:
+        'an Item that is not the current one writes the `hidden` the server wrote again when it binds',
+    },
+  ],
+  'zoomable-view': [
+    {
+      match: /^hamur-zoomable-view-instructions: the upgrade wrote hidden again$/,
+      states: () => true,
+      reason: 'the instructions, always hidden, write the `hidden` the server wrote again when they bind',
     },
   ],
   accordion: [
@@ -537,6 +561,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
     },
   ],
+  'zoomable-view': (['id', 'aria-controls', 'aria-describedby'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the ids of the Viewport and the instructions are generated, and the buttons and the Viewport name them: the elements write both when they upgrade (the README's server references)",
+  })),
   'file-upload': [
     {
       framework: 'svelte',
@@ -592,6 +622,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       states: (state) => state.props.value === null,
       reason:
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
+    },
+  ],
+  'list-detail': [
+    {
+      framework: 'web',
+      attribute: 'id',
+      reason:
+        'the Title takes its generated id when it binds; the server template has none, so an author who points at one writes its id',
     },
   ],
   'loading-overlay': [
@@ -662,6 +700,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
         "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and the jsdom stand-in leaves `proximity` out of `scroll-snap-type: x proximity`, where the other frameworks keep the string the primitive gives",
     },
   ],
+  stories: [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      reason:
+        "The harness's server stand-in, not Angular: Angular's renderer writes styles with `style.setProperty`, and jsdom's CSSOM leaves out `-webkit-touch-callout`, where the other frameworks keep the string the primitive gives",
+    },
+  ],
   marquee: [
     {
       framework: 'angular',
@@ -691,6 +737,14 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       attribute: 'aria-label',
       reason:
         'A button is named by its text: where the server cannot read the children it renders, the SeekButton with text writes the default name (`labels.seekForward` with the amount), which the primitive drops once the element is bound and its text is read',
+    },
+  ],
+  'camera-capture': [
+    {
+      framework: 'svelte',
+      attribute: 'aria-label',
+      reason:
+        "As Clipboard's Trigger: a Trigger's children are a snippet the server cannot read, so it writes its default name (`labels.start`) and the primitive drops it once the element is bound and reads its text",
     },
   ],
   timer: [
@@ -798,7 +852,7 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       framework: 'web',
       attribute: 'aria-labelledby',
       reason:
-        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+        'the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade',
     },
   ],
 }
@@ -899,6 +953,14 @@ knownDivergences['angle-slider'] = [
       "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
 ]
+expectedLogs['camera-capture'] = [
+  {
+    match: /^(?:hamur-camera-capture|button): the upgrade wrote (?:data-status|hidden) again$/,
+    states: (state) => state.props.autoStart === true && state.props.disabled !== true,
+    reason:
+      '`autoStart` asks for the camera when the Root binds, so the status leaves `idle` and the triggers follow, as in the five in their effects after hydrating',
+  },
+]
 expectedLogs['angle-slider'] = [
   {
     match:
@@ -928,6 +990,26 @@ expectedLogs['image-compare'] = [
     states: () => true,
     reason:
       'the Handle names its input with its own `aria-label` when it binds, and the value text is spelled in the runtime locale once hydrated (en-US on the server), as the five do in their effects after hydrating',
+  },
+]
+knownDivergences['animated-image'] = (['id', 'aria-describedby'] as const).map((attribute) => ({
+  framework: 'web' as const,
+  attribute,
+  reason:
+    "the web server template renders each part on its own (`renderAttributes`), with no id for the Image nor the PlayControl's `aria-describedby` that names it: both write them when they upgrade",
+}))
+expectedLogs['animated-image'] = [
+  {
+    match: /^img: the upgrade wrote data-loading again$/,
+    states: () => true,
+    reason:
+      'the Image reads its loading status from the `img` when it binds (`data-loading` until it loads), as the five do in their effects after hydrating',
+  },
+  {
+    match: /^(?:canvas: the upgrade wrote (?:data-slot|aria-hidden|style)|img: the upgrade wrote style) again$/,
+    states: (state) => state.props.stillSrc === undefined,
+    reason:
+      'the server writes no canvas; the Still adds one when it upgrades and hides the stopped image under it, which the five do in their effects after hydrating',
   },
 ]
 expectedLogs['color-swatch-picker'] = [
@@ -1292,6 +1374,15 @@ knownDivergences.carousel = [
       "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no AutoplayControl without autoplay",
   },
 ]
+knownDivergences.stories = [
+  ...(knownDivergences.stories ?? []),
+  ...(['id', 'aria-controls'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Viewport's id is generated, and the AutoplayControl, Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
+  })),
+]
 expectedLogs.carousel = [
   {
     match:
@@ -1440,7 +1531,13 @@ expectedLogs['search-field'] = [
       'the Clear of a filled field starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
-for (const id of ['masked-input', 'currency-input', 'textarea-autosize', 'editable'])
+for (const id of [
+  'masked-input',
+  'currency-input',
+  'payment-card',
+  'textarea-autosize',
+  'editable',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2807,6 +2904,23 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Number with its Brand, Expiry and Cvc; `field` renders each in a Field with a label and a
+  // description, else they take `aria-label`.
+  'payment-card': {
+    options: [
+      { prop: 'number', values: [undefined, '4111111111111111'] },
+      { prop: 'expiry', values: [undefined, '1229'] },
+      { prop: 'cvc', values: [undefined, '123'] },
+    ],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // The Status and the Region with an outage and a release, each with its Close (`announcementBannerTree`).
+  'announcement-banner': {},
+  // A PlayControl, an Image with an `alt`, and the Still, which the server never renders (`animatedImageTree`).
+  'animated-image': {
+    fixed: { src: '/cat.gif' },
+    options: [{ prop: 'stillSrc', values: [undefined, '/cat.png'] }],
+  },
   // The root Level and the Levels Men and Shoes, each with its Back and Title (`drillDownMenuTree`).
   'drill-down-menu': {},
   // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
@@ -2821,10 +2935,21 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // A start Actions with one Action, the Content with its Trigger and an end Actions with two, the
+  // second a full swipe (`swipeActionsTree`).
+  'swipe-actions': {},
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
+  // A List of two Items and a Detail with its Back, Title and Empty (`listDetailTree`).
+  'list-detail': {},
   // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
   'loading-overlay': {},
+  // Idle, as the server renders it: the StartTrigger and the empty status (`cameraCaptureTree`).
+  'camera-capture': {},
+  // A named Root of three items with its bar, controls, Viewport and zones (`storiesTree`).
+  stories: {},
+  // The Viewport with its Content, the six buttons, Value, the instructions and the status region (`zoomableViewTree`).
+  'zoomable-view': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],
@@ -3160,3 +3285,23 @@ export function enumerateStates(space: StateSpace): State[] {
   }
   return states.map((state) => (state.name ? state : { ...state, name: 'default' }))
 }
+
+knownDivergences['announcement-banner'] = [
+  {
+    framework: 'vue',
+    attribute: 'data-allow-mismatch',
+    states: (state) => state.props.storage !== 'cookie',
+    reason:
+      "Vue's own hydration hint, which no other renderer has an attribute for: the prehydration script writes `hidden` on the Region and the Items, which Vue would report as an attribute mismatch",
+  },
+  {
+    framework: 'web',
+    extra: 'button',
+    attribute: 'hidden',
+    alone: true,
+    states: (state) =>
+      Boolean((state.props.items as { dismissible?: boolean }[] | undefined)?.[0]?.dismissible === false),
+    reason:
+      "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Close for a message that is not dismissible",
+  },
+]

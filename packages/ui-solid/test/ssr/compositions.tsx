@@ -93,6 +93,8 @@ import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { LoadingOverlay } from '../../src/loading-overlay'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { TableOfContents } from '../../src/table-of-contents'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
@@ -111,11 +113,17 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
 import { DrillDownMenu } from '../../src/drill-down-menu'
 import { SectionNav } from '../../src/section-nav'
 import { Log } from '../../src/log'
 import { LinkCard } from '../../src/link-card'
+import { SwipeActions } from '../../src/swipe-actions'
+import { ListDetail } from '../../src/list-detail'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
@@ -1592,6 +1600,56 @@ export const compositions: Record<string, Composition> = {
       </>
     ),
   },
+  PaymentCard: {
+    covers: ['payment-card'],
+    render: () => (
+      <PaymentCard.Root>
+        <Field.Root name="number">
+          <Field.Label>Card number</Field.Label>
+          <PaymentCard.Number defaultValue="4111111111111111" />
+          <Field.Description>
+            <PaymentCard.Brand />
+          </Field.Description>
+        </Field.Root>
+        <PaymentCard.Expiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+        <PaymentCard.Cvc aria-label="Security code" />
+      </PaymentCard.Root>
+    ),
+  },
+  CameraCapture: {
+    covers: ['camera-capture'],
+    render: () => (
+      <CameraCapture.Root>
+        <CameraCapture.Video />
+        <CameraCapture.Preview />
+        <CameraCapture.ErrorMessage />
+        <CameraCapture.StartTrigger>Start camera</CameraCapture.StartTrigger>
+        <CameraCapture.CaptureTrigger>Take photo</CameraCapture.CaptureTrigger>
+        <CameraCapture.RetakeTrigger>Retake</CameraCapture.RetakeTrigger>
+        <CameraCapture.ConfirmTrigger>Use photo</CameraCapture.ConfirmTrigger>
+        <CameraCapture.StopTrigger>Stop</CameraCapture.StopTrigger>
+        <CameraCapture.DeviceSelect />
+      </CameraCapture.Root>
+    ),
+  },
+  AnnouncementBanner: {
+    covers: ['announcement-banner'],
+    render: () => (
+      <AnnouncementBanner.Root items={[{ value: 'outage', priority: 1 }, { value: 'release' }]}>
+        <AnnouncementBanner.Status />
+        <AnnouncementBanner.Region>
+          <AnnouncementBanner.Item value="outage">
+            Uploads are failing.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+          <AnnouncementBanner.Item value="release">
+            Version 4 is out.
+            <AnnouncementBanner.Close>x</AnnouncementBanner.Close>
+          </AnnouncementBanner.Item>
+        </AnnouncementBanner.Region>
+      </AnnouncementBanner.Root>
+    ),
+  },
   DrillDownMenu: {
     covers: ['drill-down-menu'],
     render: () => (
@@ -1678,6 +1736,24 @@ export const compositions: Record<string, Composition> = {
       </Log.Root>
     ),
   },
+  ListDetail: {
+    covers: ['list-detail'],
+    render: () => (
+      <ListDetail.Root defaultValue="a">
+        <ListDetail.List>
+          <ListDetail.Item value="a">First</ListDetail.Item>
+          <ListDetail.Item value="b" disabled>
+            Second
+          </ListDetail.Item>
+        </ListDetail.List>
+        <ListDetail.Detail>
+          <ListDetail.Back>Back</ListDetail.Back>
+          <ListDetail.Title>Subject</ListDetail.Title>
+          <ListDetail.Empty>Nothing open</ListDetail.Empty>
+        </ListDetail.Detail>
+      </ListDetail.Root>
+    ),
+  },
   LinkCard: {
     covers: ['link-card'],
     render: () => (
@@ -1688,6 +1764,40 @@ export const compositions: Record<string, Composition> = {
         <p>Text</p>
         <button type="button">Save</button>
       </LinkCard.Root>
+    ),
+  },
+  SwipeActions: {
+    covers: ['swipe-actions'],
+    render: () => (
+      <SwipeActions.Root>
+        <SwipeActions.Actions side="start">
+          <SwipeActions.Action>Pin</SwipeActions.Action>
+        </SwipeActions.Actions>
+        <SwipeActions.Content>
+          Report.pdf
+          <SwipeActions.Trigger aria-label="More actions for Report.pdf">More</SwipeActions.Trigger>
+        </SwipeActions.Content>
+        <SwipeActions.Actions side="end">
+          <SwipeActions.Action>Archive</SwipeActions.Action>
+          <SwipeActions.Action fullSwipe>Delete</SwipeActions.Action>
+        </SwipeActions.Actions>
+      </SwipeActions.Root>
+    ),
+  },
+  AnimatedImage: {
+    covers: ['animated-image'],
+    render: () => (
+      <>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" stillSrc="/cat.png" />
+        </AnimatedImage.Root>
+        <AnimatedImage.Root>
+          <AnimatedImage.PlayControl />
+          <AnimatedImage.Image alt="A cat" src="/cat.gif" />
+          <AnimatedImage.Still />
+        </AnimatedImage.Root>
+      </>
     ),
   },
   Marquee: {
@@ -2026,6 +2136,25 @@ export const compositions: Record<string, Composition> = {
       </Header.Root>
     ),
   },
+  Stories: {
+    covers: ['stories'],
+    render: () => (
+      <Stories.Root count={2} defaultPlaying={false} aria-label="Lisbon">
+        <Stories.Progress>
+          <Stories.ProgressSegment index={0} />
+          <Stories.ProgressSegment index={1} />
+        </Stories.Progress>
+        <Stories.AutoplayControl />
+        <Stories.MuteButton />
+        <Stories.Viewport>
+          <Stories.Item index={0}>Harbour</Stories.Item>
+          <Stories.Item index={1}>Tram</Stories.Item>
+        </Stories.Viewport>
+        <Stories.Previous />
+        <Stories.Next />
+      </Stories.Root>
+    ),
+  },
   LoadingOverlay: {
     covers: ['loading-overlay'],
     render: () => (
@@ -2033,6 +2162,21 @@ export const compositions: Record<string, Composition> = {
         <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
         <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
       </LoadingOverlay.Root>
+    ),
+  },
+  ZoomableView: {
+    covers: ['zoomable-view'],
+    render: () => (
+      <ZoomableView.Root defaultZoom={2}>
+        <ZoomableView.Viewport>
+          <ZoomableView.Content>Map of the valley</ZoomableView.Content>
+        </ZoomableView.Viewport>
+        <ZoomableView.ZoomIn>+</ZoomableView.ZoomIn>
+        <ZoomableView.ZoomOut>-</ZoomableView.ZoomOut>
+        <ZoomableView.Reset>Fit</ZoomableView.Reset>
+        <ZoomableView.Pan direction="up">Up</ZoomableView.Pan>
+        <ZoomableView.Value />
+      </ZoomableView.Root>
     ),
   },
   TableOfContents: {

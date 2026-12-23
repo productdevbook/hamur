@@ -145,6 +145,7 @@ const sees =
     fileLibraries(hamur).sees(adapter, path, namespace)
 
 export interface ChainParts {
+  readsHot?: ChainStep
   guard: ImportGuard
   /** The build that lists a page's stylesheets: its chain keeps its output apart from the server build's, and records no steps. */
   styleMarks?: boolean
@@ -184,7 +185,7 @@ export function withTransforms(
   target: BuildTarget,
   plugins: BunPlugin[],
   assetUrl: (file: string) => Promise<string>,
-  { guard, warn, styleMarks = false }: ChainParts,
+  { guard, warn, readsHot, styleMarks = false }: ChainParts,
 ): BunPlugin[] {
   const added = kitState(hamur).transforms.filter(
     (entry) => (entry.target ?? "both") === "both" || entry.target === target,
@@ -218,6 +219,7 @@ export function withTransforms(
     ...group("pre"),
     ...group(),
     ...(hamur.options.dev && client ? [featuresStep(hamur), islandHotStep(hamur)] : []),
+    ...(readsHot ? [readsHot] : []),
     dynamicImportStep(hamur, target),
     globStep(hamur),
     ...(client ? [workerStep(hamur)] : []),
