@@ -1,0 +1,47 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fff, #0f1930);
+  --soft-bg: light-dark(#edf1f6, #16233f);
+  --ink: light-dark(#14213d, #f1f5fb);
+  --soft: light-dark(#44516d, #b7c4da);
+  --rule: light-dark(#d3dbe7, #31436a);
+  --wall: light-dark(#ffcb45, #22376a);
+  --on-wall: light-dark(#14213d, #fff);
+  --lip: light-dark(#3b4f7c, #5b73a8);
+  --band: light-dark(#14213d, #0a1224);
+  --sheet: light-dark(#fff, #0f1930);
+  --fold: light-dark(#d6dfec, #3b4f7c);
+  --tab: light-dark(#f2b21c, #34508e);
+  --hole: light-dark(#fff, #16233f);
+  --btn: light-dark(#14213d, #ffcb45);
+  --on-btn: light-dark(#fff, #14213d);
+  --link: light-dark(#1d55b8, #9cc2ff);
+  --kw: light-dark(#a3266d, #ff9ccf);
+  --str: light-dark(#1c6b45, #8fdcb2);
+  --fn: light-dark(#1d55b8, #9cc2ff);
+  --num: light-dark(#9a4a00, #ffc27a);
+  --com: light-dark(#5b6883, #9fb0cd);
+  --ok: #8be3b4;
+  --bad: #ffaaa2;
+  --shade: light-dark(rgb(94 64 0/.22), rgb(0 0 0/.3));
+  --hint: light-dark(#fff3cf, #22376a);
+  --field: light-dark(#76849f, #7188ba);
+  --focus: light-dark(#1d55b8, #ffcb45);
+  --veil: light-dark(rgb(20 33 61/.1), rgb(255 255 255/.12));
+  --sun: #ffcb45;
+  --night: #14213d;
+  --dim: #c6d3ea;
+  --edge: #7188ba;
+  --well: #2a3b63;
+  --top: 64px;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "Paper Mono", ui-monospace, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

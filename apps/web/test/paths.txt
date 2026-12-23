@@ -139,6 +139,7 @@
 /dev-server
 /devtools
 /directory-structure
+/docs
 /environment
 /errors
 /errors/HAMUR_E0001

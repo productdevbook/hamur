@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (129): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream).
+Ported (130): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream), Log (not upstream), Link Card (not upstream), Loading Overlay (not upstream), Section Nav (not upstream).
 
 ## Install
 
@@ -682,6 +682,39 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+Links to the sections of one place, with the current one marked: `Root`, `List`, `Item`, `Link` and
+`Indicator`. Name the Root with `aria-label` or `aria-labelledby`; it has no default name.
+
+```ts
+import { SectionNav } from '@hamur/ui-vue/section-nav'
+```
+
+```vue
+<SectionNav.Root aria-label="Repository">
+  <SectionNav.List>
+    <SectionNav.Item>
+      <SectionNav.Link href="/code" active>Code</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Item>
+      <SectionNav.Link href="/issues">Issues</SectionNav.Link>
+    </SectionNav.Item>
+    <SectionNav.Indicator renderBeforeHydration />
+  </SectionNav.List>
+</SectionNav.Root>
+```
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.
+
+For a More menu, give Overflow List's Root the List's element and its Items the Items' elements, pin
+the active Item, and put the More trigger in an `li` before the Indicator. That `li` is Overflow List's
+Indicator, which holds the trigger; Section Nav's Indicator marks the current link.
 
 ## Loading Overlay
 

@@ -1,0 +1,281 @@
+.dh {
+  background: var(--wall);
+  color: var(--on-wall);
+}
+
+.dh :focus-visible {
+  outline-color: var(--on-wall);
+}
+
+.dhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px 56px;
+  padding-top: 26px;
+}
+
+.dhead > div:first-child {
+  padding-bottom: 28px;
+  min-width: 0;
+}
+
+.dhead h1 {
+  font-size: clamp(38px, 4.9vw, 68px);
+  overflow-wrap: break-word;
+  max-width: none;
+}
+
+.dhead h1:has(code) {
+  text-wrap: wrap;
+}
+
+.dhead h1 code {
+  font-size: 0.86em;
+  letter-spacing: -0.05em;
+}
+
+.dlead {
+  font-size: 19px;
+  line-height: 1.45;
+  margin-top: 14px;
+  max-width: 56ch;
+  color: var(--on-wall);
+}
+
+.dhead .cmd {
+  margin-bottom: 28px;
+}
+
+.dline {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.dline .wrap {
+  min-height: 56px;
+  padding-block: 7px;
+  flex-wrap: nowrap;
+}
+
+.dline .ghost,
+.dline .path,
+.dline .go {
+  height: 40px;
+  white-space: nowrap;
+}
+
+.dline .ghost {
+  padding: 0 13px;
+  font-size: 14.5px;
+}
+
+.filt {
+  flex: 0 1 420px;
+  min-width: 0;
+}
+
+.filt span {
+  white-space: nowrap;
+}
+
+.filt input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding-left: 8px !important;
+}
+
+.filt input::placeholder {
+  color: #b7c4da;
+  opacity: 1;
+}
+
+.filt input::-webkit-search-cancel-button {
+  filter: invert(1);
+}
+
+.big1 {
+  flex: 1 1 auto;
+}
+
+.lostm code {
+  background: var(--soft-bg);
+  padding: 0.1em 0.32em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  font-size: 0.88em;
+}
+
+.lost .dhead {
+  align-items: flex-end;
+}
+
+.lost h1 {
+  font-size: clamp(44px, 6.8vw, 96px);
+}
+
+.lost .acts {
+  margin-top: 26px;
+}
+
+.gap {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex: none;
+}
+
+.gap svg {
+  width: 104px;
+  height: 104px;
+}
+
+.gap span {
+  width: 220px;
+  height: 210px;
+  border: 3px dashed currentColor;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 16px;
+}
+
+.gap code + code {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-size: 19px;
+}
+
+.lostm {
+  padding-block: 56px 120px;
+  font-size: 19px;
+}
+
+@media (max-width: 1240px) {
+  .gap svg {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .dhead {
+    display: block;
+    padding-top: 14px;
+  }
+  .dhead > div:first-child {
+    padding-bottom: 18px;
+  }
+  .dhead h1 {
+    font-size: clamp(34px, 10.5vw, 44px);
+  }
+  .dlead {
+    font-size: 17.5px;
+  }
+  .dhead .cmd {
+    margin-bottom: 18px;
+  }
+  .dline .wrap {
+    gap: 8px;
+    min-height: 52px;
+  }
+  .dline .verb,
+  .dline [data-link] {
+    display: none;
+  }
+  .dline .stat {
+    display: none;
+  }
+  .dline form .stat {
+    display: block;
+  }
+  .dline .where {
+    flex: 1;
+    font-size: 14px;
+  }
+  .dline:has(.filt) .where {
+    display: none;
+  }
+  .dline .grow {
+    display: none;
+  }
+  .dline .mute {
+    white-space: nowrap;
+  }
+  .dline .ghost {
+    padding: 0 11px;
+  }
+  .filt {
+    flex: 1 1 auto;
+  }
+  .filt input {
+    font-size: 16px;
+  }
+  .gap span {
+    width: 180px;
+    height: 130px;
+  }
+  .lostm {
+    padding-block: 32px 64px;
+  }
+  .lost .stat,
+  [data-request] .stat {
+    display: block !important;
+  }
+  [data-request] .verb {
+    display: none;
+  }
+}
+
+.dhead .cmd :focus-visible {
+  outline-color: var(--focus);
+}
+
+@media (max-width: 820px) {
+  .dhead:has(> .stood:not(.many)) {
+    display: flex;
+    gap: 12px;
+  }
+  .dhead:has(> .stood:not(.many)) > div:first-child {
+    flex: 1;
+  }
+  .dline:has(.filt):not(form) .wrap {
+    flex-wrap: wrap;
+  }
+  .dline:has(.filt):not(form) .where {
+    display: block;
+  }
+  .dline:not(form) .filt {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .dline:not(form) .mute {
+    order: 4;
+  }
+  .dline:not(form) .mute:empty {
+    display: none;
+  }
+  .dline:has(.filt) ~ * :is(h2, h3) {
+    scroll-margin-top: 130px;
+  }
+}
+
+.dhead {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 820px) {
+  .dhead h1:has(code) {
+    font-size: clamp(27px, 8vw, 40px);
+  }
+}
+
+.stat {
+  white-space: nowrap;
+}

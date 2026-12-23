@@ -434,9 +434,23 @@ async function packedFiles(dir: string): Promise<Set<string>> {
     proc.exited,
   ])
   if (code !== 0) throw new Error(`npm pack --dry-run in ${dir} exited with ${code}\n${err}`)
-  const [packed] = JSON.parse(out) as { files: { path: string }[] }[]
+  return packedPaths(out)
+}
+
+function packedPaths(out: string): Set<string> {
+  type Package = { files: { path: string }[] }
+  // npm 12 keys the result by package. Earlier versions return an array.
+  const packages = JSON.parse(out) as Package[] | Record<string, Package>
+  const [packed] = Object.values(packages)
   return new Set(packed!.files.map((entry) => entry.path))
 }
+
+test("reads npm pack file lists from both an array and a package-keyed object", () => {
+  const pkg = { files: [{ path: "package.json" }, { path: "dist/index.js" }] }
+  const paths = new Set(["package.json", "dist/index.js"])
+  expect(packedPaths(JSON.stringify([pkg]))).toEqual(paths)
+  expect(packedPaths(JSON.stringify({ hamur: pkg }))).toEqual(paths)
+})
 
 function manifestTargets(pkg: Record<string, unknown>): string[] {
   const targets: string[] = []
