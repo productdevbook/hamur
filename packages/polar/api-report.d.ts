@@ -65,6 +65,10 @@ declare module "@hamur/polar/server" {
     | {
         reason: "owned" | "busy"
       }
+    | {
+        reason: "email"
+        problem: "missing" | "refused" | "taken"
+      }
   export interface CheckoutOptions {
     to?: string
     back?: string
@@ -77,7 +81,7 @@ declare module "@hamur/polar/server" {
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
   export interface PlanFailure {
-    reason: "none" | "unpaid" | "several" | "busy" | "payment"
+    reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
   }
   type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
