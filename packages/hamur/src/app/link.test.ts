@@ -572,3 +572,17 @@ test("HAMUR_W3010: href, noPrefetch and a string prefetch each warn once per pro
   ])
   expect(await removedLinkLines(false)).toEqual([])
 })
+
+test("links reuse only a match's pattern as the route changes", () => {
+  const match = record("docs", "/docs/**:rest")
+  const rest = ["a", "b"]
+  const current = route("/alias", [match], { rest })
+  expect(linkState("/docs/a/b", current).exact).toBe(true)
+  rest.pop()
+  expect(linkState("/docs/a/b", current).active).toBe(false)
+  expect(linkState("/docs/a", current).exact).toBe(true)
+  match.path = "/new/:rest"
+  expect(linkState("/docs/a", current).active).toBe(false)
+  expect(linkState("/new/a", current).exact).toBe(true)
+  expect(resolveRelative("./edit", current, "route")).toBe("/new/a/edit")
+})
