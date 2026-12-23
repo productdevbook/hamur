@@ -2,7 +2,7 @@
 import { param, read } from "@hamur/adapter-vue"
 import { getPost } from "#server"
 
-export const reads = { post: read(getPost, { id: param("id") }) }
+export const reads = { post: read(getPost, { slug: param("slug") }) }
 </script>
 
 <script setup lang="ts">
