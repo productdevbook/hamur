@@ -270,6 +270,40 @@ describe('FileUploadController', () => {
     expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [a, b], [a, b, c]])
   })
 
+  it('forgets a change that was not taken once a waiting attempt is rejected', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    let resolve!: (result: string | null) => void
+    const validate: FileUploadValidate = (candidate) =>
+      candidate.name === 'b.pdf' ? new Promise((done) => (resolve = done)) : null
+    const t = setup({ multiple: true, held: true, validate })
+    const [a, b, c] = [file('a.pdf'), file('b.pdf'), file('c.pdf')]
+    pick(t.fileInput, [a])
+    pick(t.fileInput, [b])
+    vi.advanceTimersByTime(1000)
+    resolve('Too large')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.rejections[0].file).toBe(b)
+    pick(t.fileInput, [c])
+    expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [c]])
+  })
+
+  it('adds an attempt validated for a while to the one before it', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    let resolve!: (result: string | null) => void
+    const validate: FileUploadValidate = (candidate) =>
+      candidate.name === 'b.pdf' ? new Promise((done) => (resolve = done)) : null
+    const t = setup({ multiple: true, held: true, validate })
+    const [a, b] = [file('a.pdf'), file('b.pdf')]
+    pick(t.fileInput, [a])
+    pick(t.fileInput, [b])
+    vi.advanceTimersByTime(1000)
+    resolve(null)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.onValueChange.mock.calls.map((call) => call[0])).toEqual([[a], [a, b]])
+  })
+
   it('builds a later attempt on the value alone when the change was not taken', () => {
     vi.useFakeTimers()
     onTestFinished(() => void vi.useRealTimers())
