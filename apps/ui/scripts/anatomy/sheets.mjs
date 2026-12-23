@@ -9501,6 +9501,9 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+  ])
+}
+
 // ════ Log ════════════════════════════════════════════════════════════════════════════════════
 // Root around the Viewport, which holds the Content and its Items, the last one still pending;
 // JumpToEnd floats over the end and the Status follows, out of sight
