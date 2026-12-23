@@ -41,6 +41,14 @@ export interface PopoverRootProps<Payload = unknown> {
    * @default false
    */
   modal?: boolean | 'trap-focus' | undefined
+  /**
+   * Whether the popup is a short note that is read out when a press on the trigger opens it.
+   * Focus stays on the trigger, the popup has the `note` role instead of `dialog`, and its text is
+   * announced to screen readers. Only for text: use a plain popover when the popup has links,
+   * buttons or fields.
+   * @default false
+   */
+  announce?: boolean | undefined
   /** ID of the trigger that the popover is associated with. Controlled. */
   triggerId?: string | null | undefined
   /** ID of the trigger that the popover is associated with initially. */

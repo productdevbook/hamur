@@ -82,7 +82,7 @@ async function failure(root: string, file: string, code: string, target: "client
   )
 }
 
-test("the step sees app files, generated Markdown and SVG modules, Qwik libraries and Qwik's own dist, and no loader, declaration or segment", () => {
+test("the step sees app files, generated Markdown and SVG modules, Qwik libraries and Qwik's own dist, and no declaration or segment", () => {
   const root = "/srv/app"
   const filter = optimizeFilter(context(root))
   for (const id of [
@@ -99,7 +99,6 @@ test("the step sees app files, generated Markdown and SVG modules, Qwik librarie
   ])
     expect(filter.test(id), id).toBe(true)
   for (const id of [
-    "/srv/app/app/pages/blog.load.ts",
     "/srv/app/app/types.d.ts",
     "/srv/app/app/pages/index.tsx_pages_component_d0D8azj01Iw.js",
     "/srv/app/server/routes/api.ts",
@@ -110,7 +109,7 @@ test("the step sees app files, generated Markdown and SVG modules, Qwik librarie
     expect(filter.test(id), id).toBe(false)
 })
 
-test("the step sees the component files of every package of the workspace, and not their loaders or declarations", () => {
+test("the step sees the component files of every package of the workspace, and not their other modules", () => {
   const filter = optimizeFilter(context("/srv/app"))
   const packages = join(import.meta.dir, "../..")
   expect(filter.test(join(packages, "content/src/adapters/qwik.tsx"))).toBe(true)

@@ -1,4 +1,4 @@
-import { getDisplacement } from './swipe'
+import { SWIPE_AXIS_LOCK_BIAS, SWIPE_AXIS_LOCK_SLOP, getDisplacement } from './swipe'
 import type { SwipeDirection } from './swipe'
 
 // The drawer's snap points and swipe release: how a snap point resolves to a height, which ones
@@ -26,8 +26,8 @@ export const DRAWER_MIN_SWIPE_RELEASE_DURATION_MS = 80
 export const DRAWER_MAX_SWIPE_RELEASE_DURATION_MS = 360
 export const DRAWER_MIN_SWIPE_RELEASE_SCALAR = 0.1
 export const DRAWER_MAX_SWIPE_RELEASE_SCALAR = 1
-export const DRAWER_AXIS_LOCK_SLOP = 6
-export const DRAWER_AXIS_LOCK_BIAS = 2
+export const DRAWER_AXIS_LOCK_SLOP = SWIPE_AXIS_LOCK_SLOP
+export const DRAWER_AXIS_LOCK_BIAS = SWIPE_AXIS_LOCK_BIAS
 
 export const OPPOSITE_SWIPE_DIRECTION: Record<DrawerSwipeDirection, DrawerSwipeDirection> = {
   up: 'down',

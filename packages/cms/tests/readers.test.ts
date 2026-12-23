@@ -298,25 +298,21 @@ const CONTENT_CONFIG = lines(
 
 const pageOf = (name: string) =>
   lines(
-    'import { useData } from "@hamur/adapter-html"',
+    'import { read, useData } from "@hamur/adapter-html"',
+    'import { commentsOfPage } from "#server"',
     'import { CmsComments } from "@hamur/cms/html"',
     'import { ContentRenderer, useContentPage } from "@hamur/content/html"',
+    `export const reads = { comments: read(commentsOfPage, { name: "${name}" }) }`,
     "export default function Page() {",
     `  const page = useContentPage("${name}")`,
-    '  return "<main>" + (page ? ContentRenderer({ value: page }) : "") + CmsComments(useData()) + "</main>"',
+    '  return "<main>" + (page ? ContentRenderer({ value: page }) : "") + CmsComments(useData(reads)) + "</main>"',
     "}",
   )
-
-const loadOf = (name: string) =>
-  lines(`export const load = async ({ fetch }) => ({ comments: await fetch("/test/comments/${name}") })`)
 
 const FILES: Record<string, string> = {
   "app/pages/index.ts": 'export default () => "home"',
   ...Object.fromEntries(
-    COLLECTIONS.filter(isOfApp).flatMap(({ name }) => [
-      [`app/pages/${name}/[...slug].ts`, pageOf(name)],
-      [`app/pages/${name}/[...slug].load.ts`, loadOf(name)],
-    ]),
+    COLLECTIONS.filter(isOfApp).map(({ name }) => [`app/pages/${name}/[...slug].ts`, pageOf(name)]),
   ),
   ...Object.fromEntries(
     COLLECTIONS.filter(({ files }) => files).map(({ name }) => [
@@ -327,7 +323,7 @@ const FILES: Record<string, string> = {
   "content.config.ts": CONTENT_CONFIG,
   "server/index.ts": lines(
     'import { defineServer } from "hamur/server"',
-    'export { cached, cachedComments, comments, login, menu, query, swr, token } from "./routes.ts"',
+    'export { cached, cachedComments, comments, commentsOfPage, login, menu, query, swr, token } from "./routes.ts"',
     "export default defineServer({})",
   ),
   "server/routes.ts": lines(
@@ -344,6 +340,7 @@ const FILES: Record<string, string> = {
     "  return useComments(event, { collection, id: collection + '-key' })",
     "}",
     'export const comments = defineHandler({ route: "/test/comments/:name", method: "GET", handler: (_, { event }) => commentsOf(event) })',
+    "export const commentsOfPage = defineHandler({ method: \"GET\", handler: ({ name }, { event }) => useComments(event, { collection: name, id: name + '-key' }) })",
     'export const cachedComments = defineHandler({ route: "/test/cached-comments/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => commentsOf(event) })',
     "const menuOf = (event) => useMenu(event, event.url.pathname.split('/').at(-1))",
     'export const menu = defineHandler({ route: "/test/menu/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => menuOf(event) })',

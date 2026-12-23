@@ -74,6 +74,7 @@ import { RangeCalendar } from '../../src/range-calendar'
 import { DateField } from '../../src/date-field'
 import { DateTimeField } from '../../src/date-time-field'
 import { TimeField } from '../../src/time-field'
+import { DurationField } from '../../src/duration-field'
 import { Timer } from '../../src/timer'
 import { Marquee } from '../../src/marquee'
 import { Scheduler } from '../../src/scheduler'
@@ -87,15 +88,27 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { MessageThread } from '../../src/message-thread'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { PaymentCard } from '../../src/payment-card'
+import { CameraCapture } from '../../src/camera-capture'
+import { AnnouncementBanner } from '../../src/announcement-banner'
+import { DrillDownMenu } from '../../src/drill-down-menu'
+import { SectionNav } from '../../src/section-nav'
 import { LoadingOverlay } from '../../src/loading-overlay'
 import { RollingNumber } from '../../src/rolling-number'
+import { Stories } from '../../src/stories'
+import { ZoomableView } from '../../src/zoomable-view'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { SwipeActions } from '../../src/swipe-actions'
 import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
+import { ListDetail } from '../../src/list-detail'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
+import { AnimatedImage } from '../../src/animated-image'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
@@ -139,6 +152,17 @@ import { Toggle } from '../../src/toggle'
 import { ToggleGroup } from '../../src/toggle-group'
 import { Toolbar } from '../../src/toolbar'
 import { Tooltip, createTooltipHandle } from '../../src/tooltip'
+import { TruncatedText } from '../../src/truncated-text'
+
+const TRUNCATED_TEXT = `
+  <ng-container hamurTruncatedTextRoot truncate="middle">
+    <span hamurTruncatedTextText text="packages/app/src/components/Navigation.tsx"></span>
+    <ng-template hamurTruncatedTextPortal>
+      <div hamurTruncatedTextPositioner [sideOffset]="8">
+        <div hamurTruncatedTextPopup><div hamurTruncatedTextArrow></div></div>
+      </div>
+    </ng-template>
+  </ng-container>`
 
 function root(imports: readonly unknown[], template: string, members: object = {}): Type<unknown> {
   class Root {
@@ -1518,6 +1542,14 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'duration-field': root(
+    [DurationField],
+    `
+    <div hamurDurationFieldRoot aria-label="Length" name="length" [defaultValue]="'PT1H30M'">
+      <div hamurDurationFieldInput></div>
+    </div>
+    <p>after</p>`,
+  ),
   'date-time-field': root(
     [DateTimeField],
     `
@@ -2055,6 +2087,16 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'segment-group (before hydration)': root(
+    [SegmentGroup],
+    `
+    <div hamurSegmentGroupRoot aria-label="View" defaultValue="week" name="view">
+      <span hamurSegmentGroupIndicator [renderBeforeHydration]="true"></span>
+      <span hamurSegmentGroupItem value="day">Day</span>
+      <span hamurSegmentGroupItem value="week">Week</span>
+    </div>
+    <p>after</p>`,
+  ),
   'transfer-list': root(
     [TransferList],
     `
@@ -2093,6 +2135,20 @@ export const compositions: Record<string, Type<unknown>> = {
         <span hamurMaskedInputGuide></span>
       </div>
       <p hamurFieldDescription>10-digit phone number</p>
+    </div>
+    <p>after</p>`,
+  ),
+  'payment-card': root(
+    [PaymentCard, Field],
+    `
+    <div hamurPaymentCardRoot>
+      <div hamurFieldRoot name="number">
+        <label hamurFieldLabel>Card number</label>
+        <input hamurPaymentCardNumber defaultValue="4111111111111111" />
+        <p hamurFieldDescription><span hamurPaymentCardBrand></span></p>
+      </div>
+      <input hamurPaymentCardExpiry aria-label="Expiry date (MM/YY)" defaultValue="1229" />
+      <input hamurPaymentCardCvc aria-label="Security code" />
     </div>
     <p>after</p>`,
   ),
@@ -2311,6 +2367,53 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'camera-capture': root(
+    [CameraCapture],
+    `
+    <div hamurCameraCaptureRoot>
+      <video hamurCameraCaptureVideo></video>
+      <img hamurCameraCapturePreview />
+      <div hamurCameraCaptureErrorMessage></div>
+      <button hamurCameraCaptureStartTrigger>Start camera</button>
+      <button hamurCameraCaptureCaptureTrigger>Take photo</button>
+      <button hamurCameraCaptureRetakeTrigger>Retake</button>
+      <button hamurCameraCaptureConfirmTrigger>Use photo</button>
+      <button hamurCameraCaptureStopTrigger>Stop</button>
+      <select hamurCameraCaptureDeviceSelect></select>
+    </div>
+    <p>after</p>`,
+  ),
+  'announcement-banner': root(
+    [AnnouncementBanner],
+    `
+    <div hamurAnnouncementBannerRoot [items]="items">
+      <div hamurAnnouncementBannerStatus></div>
+      <section hamurAnnouncementBannerRegion>
+        <div hamurAnnouncementBannerItem value="outage">
+          Uploads are failing.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+        <div hamurAnnouncementBannerItem value="release">
+          Version 4 is out.
+          <button hamurAnnouncementBannerClose>x</button>
+        </div>
+      </section>
+    </div>
+    <p>after</p>`,
+    { items: [{ value: 'outage', priority: 1 }, { value: 'release' }] },
+  ),
+  'section-nav': root(
+    [SectionNav],
+    `
+    <nav hamurSectionNavRoot aria-label="Repository">
+      <ul hamurSectionNavList>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues 12</a></li>
+        <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
+  ),
   'bottom-navigation': root(
     [BottomNavigation],
     `
@@ -2341,6 +2444,22 @@ export const compositions: Record<string, Type<unknown>> = {
     <p>after</p>`,
     { target: () => document.body },
   ),
+  'table-of-contents': root(
+    [TableOfContents],
+    `
+    <nav hamurTableOfContentsRoot defaultValue="options">
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem>
+          <a hamurTableOfContentsLink href="#install">Install</a>
+          <ul hamurTableOfContentsList>
+            <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+          </ul>
+        </li>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#usage">Usage</a></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
+  ),
   header: root(
     [Header],
     `
@@ -2349,6 +2468,28 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurHeaderRow><a href="/home">Shop</a></div>
       <div hamurHeaderRow scrollPolicy="hide">Departments</div>
     </header>
+    <p>after</p>`,
+  ),
+  'drill-down-menu': root(
+    [DrillDownMenu],
+    `
+    <nav hamurDrillDownMenuRoot aria-label="All departments" [defaultPath]="['men']">
+      <div hamurDrillDownMenuViewport>
+        <div hamurDrillDownMenuLevel id="departments">
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><button hamurDrillDownMenuTrigger value="men">Men</button></li>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#women">Women</a></li>
+          </ul>
+        </div>
+        <div hamurDrillDownMenuLevel id="departments-men" value="men">
+          <button hamurDrillDownMenuBack>All departments</button>
+          <h2 hamurDrillDownMenuTitle>Men</h2>
+          <ul hamurDrillDownMenuList>
+            <li hamurDrillDownMenuItem><a hamurDrillDownMenuLink href="#men" [active]="true">All Men</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
     <p>after</p>`,
   ),
   log: root(
@@ -2367,6 +2508,54 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'message-thread': root(
+    [MessageThread],
+    `
+    <div hamurMessageThreadRoot locale="en-US" timeZone="UTC">
+      <div hamurMessageThreadViewport aria-label="Conversation" [renderBeforeHydration]="true">
+        <div hamurMessageThreadContent>
+          <h3 hamurMessageThreadDateSeparator [date]="1767605400000"></h3>
+          <article hamurMessageThreadMessage messageId="a" [own]="true">
+            <span hamurMessageThreadAuthor>Ada</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Is the report ready?</div>
+          </article>
+          <div hamurMessageThreadUnreadMarker></div>
+          <article hamurMessageThreadMessage messageId="b" [pending]="true">
+            <span hamurMessageThreadAuthor>Grace</span>
+            <time hamurMessageThreadTime [date]="1767605400000"></time>
+            <div hamurMessageThreadBody>Sending</div>
+            <div hamurMessageThreadBranches [defaultBranch]="1" [branchCount]="3">
+              <button hamurMessageThreadBranchPrevious>&lt;</button>
+              <span hamurMessageThreadBranchCount></span>
+              <button hamurMessageThreadBranchNext>&gt;</button>
+            </div>
+          </article>
+        </div>
+      </div>
+      <button hamurMessageThreadJumpToEnd></button>
+      <div hamurMessageThreadStatus></div>
+    </div>
+    <p>after</p>`,
+  ),
+  'swipe-actions': root(
+    [SwipeActions],
+    `
+    <div hamurSwipeActionsRoot>
+      <div hamurSwipeActionsActions side="start">
+        <button hamurSwipeActionsAction>Pin</button>
+      </div>
+      <div hamurSwipeActionsContent>
+        Report.pdf
+        <button hamurSwipeActionsTrigger aria-label="More actions for Report.pdf">More</button>
+      </div>
+      <div hamurSwipeActionsActions side="end">
+        <button hamurSwipeActionsAction>Archive</button>
+        <button hamurSwipeActionsAction [fullSwipe]="true">Delete</button>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   'link-card': root(
     [LinkCardRoot, LinkCardLink],
     `
@@ -2377,6 +2566,40 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  stories: root(
+    [Stories],
+    `
+    <div hamurStoriesRoot count="2" [defaultPlaying]="false" aria-label="Lisbon">
+      <div hamurStoriesProgress>
+        <div hamurStoriesProgressSegment index="0"></div>
+        <div hamurStoriesProgressSegment index="1"></div>
+      </div>
+      <button hamurStoriesAutoplayControl></button>
+      <button hamurStoriesMuteButton></button>
+      <div hamurStoriesViewport>
+        <div hamurStoriesItem index="0">Harbour</div>
+        <div hamurStoriesItem index="1">Tram</div>
+      </div>
+      <button hamurStoriesPrevious></button>
+      <button hamurStoriesNext></button>
+    </div>
+    <p>after</p>`,
+  ),
+  'list-detail': root(
+    [ListDetail],
+    `
+    <div hamurListDetailRoot defaultValue="a">
+      <div hamurListDetailList>
+        <button hamurListDetailItem value="a">First</button>
+        <button hamurListDetailItem value="b" [disabled]="true">Second</button>
+      </div>
+      <section hamurListDetailDetail aria-label="Message">
+        <button hamurListDetailBack>Back</button>
+        <h2 hamurListDetailTitle>Subject</h2>
+      </section>
+    </div>
     <p>after</p>`,
   ),
   'loading-overlay': root(
@@ -2391,6 +2614,36 @@ export const compositions: Record<string, Type<unknown>> = {
   'rolling-number': root(
     [RollingNumber],
     `<p><span hamurRollingNumber [value]="1234.5" locale="en-US" announce></span></p>`,
+  ),
+  'animated-image': root(
+    [AnimatedImage],
+    `
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <picture hamurAnimatedImagePicture>
+        <source hamurAnimatedImageSource stillSrc="/cat.png" />
+        <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" stillSrc="/cat.png" />
+      </picture>
+    </div>
+    <div hamurAnimatedImageRoot>
+      <button hamurAnimatedImagePlayControl></button>
+      <img hamurAnimatedImageImage alt="A cat" [src]="'/cat.gif'" />
+      <canvas hamurAnimatedImageStill></canvas>
+    </div>
+    <p>after</p>`,
+  ),
+  'zoomable-view': root(
+    [ZoomableView],
+    `
+    <div hamurZoomableViewRoot [defaultZoom]="2">
+      <div hamurZoomableViewViewport><div hamurZoomableViewContent>Map of the valley</div></div>
+      <button hamurZoomableViewZoomIn>+</button>
+      <button hamurZoomableViewZoomOut>-</button>
+      <button hamurZoomableViewReset>Fit</button>
+      <button hamurZoomableViewPan direction="up">Up</button>
+      <span hamurZoomableViewValue></span>
+    </div>
+    <p>after</p>`,
   ),
   'sortable-list': root(
     [SortableList],
@@ -2723,6 +2976,18 @@ export const compositions: Record<string, Type<unknown>> = {
     <span hamurSwitchRoot name="wifi" uncheckedValue="off"><span hamurSwitchThumb></span></span>
     <p>after</p>`,
   ),
+  'tabs (before hydration)': root(
+    [Tabs],
+    `
+    <div hamurTabsRoot defaultValue="a">
+      <div hamurTabsList>
+        <button hamurTabsTab value="a">A</button>
+        <button hamurTabsTab value="b">B</button>
+        <span hamurTabsIndicator [renderBeforeHydration]="true"></span>
+      </div>
+    </div>
+    <p>after</p>`,
+  ),
   tabs: root(
     [Tabs],
     `
@@ -2765,6 +3030,8 @@ export const compositions: Record<string, Type<unknown>> = {
     <p>after</p>`,
   ),
   tooltip: root([Tooltip], TOOLTIP),
+  'truncated-text': root([TruncatedText], TRUNCATED_TEXT),
+  'truncated-text (open)': root([TruncatedText], open(TRUNCATED_TEXT)),
   'tooltip (open)': root([Tooltip], open(TOOLTIP)),
   'tooltip (detached trigger, open)': detached([Tooltip], 'hamurTooltip', createTooltipHandle),
 }

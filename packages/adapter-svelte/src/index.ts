@@ -115,8 +115,6 @@ import {
   resolveCallOptions,
 } from "hamur/adapter"
 import type {
-  RouteLoaderData,
-  UseDataArgs,
   AsyncDataHandler,
   FetchRequest,
   GetCachedData,
@@ -195,14 +193,14 @@ export {
 export { defineLazyHydrationComponent } from "./lazy-hydration.ts"
 export { default as Island } from "./Island.svelte"
 export { default as ServerIsland } from "./ServerIsland.svelte"
-import { dataOfLevel, layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, layoutOf, layoutSegments, matchesOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
-import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
-export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
+import type { MatchedRoute, RouteError, RouteFor, RouteName } from "hamur/adapter"
+export type { MatchedRoute } from "hamur/adapter"
 export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { LoadingIndicatorProps } from "hamur/adapter"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
@@ -297,36 +295,15 @@ export function useRouter(): RouterApi {
   })
 }
 
-export function useData<R extends Reads>(reads: R): { readonly value: DataOf<R> }
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): { readonly value: RouteLoaderData<T> }
-export function useData(...args: unknown[]): unknown {
+export function useData<R extends Reads>(reads: R): { readonly value: DataOf<R> } {
   const read = useAppState("useData")
   const level = getContext<Level | undefined>(LEVEL_KEY)
-  if (args.length > 0) {
-    const last = {}
-    return {
-      get value() {
-        const { page: tree, reads, route } = read()
-        const id = level?.boundary ?? level?.id
-        return dataOfLevel("useData", args[0] as Reads, { tree, id, reads, route }, last)
-      },
-    }
-  }
+  const last = {}
   return {
     get value() {
-      const state = read()
-      const id = level?.id
-      return id === undefined ? null : (state.data[id] ?? null)
-    },
-  }
-}
-
-export function useRouteData<N extends RouteDataName>(name: N): { readonly value: RouteDataOf<N> } {
-  const read = useAppState("useRouteData")
-  return {
-    get value() {
-      const state = read()
-      return routeDataOf(state.route, state.data, name) as RouteDataOf<N>
+      const { page: tree, reads: held, route } = read()
+      const id = level?.boundary ?? level?.id
+      return dataOfLevel("useData", reads, { tree, id, reads: held, route }, last)
     },
   }
 }
@@ -382,7 +359,7 @@ export function useMatches(): { readonly value: MatchedRoute[] } {
   return {
     get value() {
       const state = read()
-      return matchesOf(state.route, state.data, state.reads)
+      return matchesOf(state.route, state.reads)
     },
   }
 }

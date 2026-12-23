@@ -4,6 +4,7 @@ import { dispatchClickWithModifiers } from '@hamur/ui-core'
 import { platform } from '@hamur/ui-utils/platform'
 import { getBackdropClipPath, shouldTouchOpenLockScroll } from './anchoredScrollLock'
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from './constants'
+import type { LongPressState } from '../long-press'
 import { CONTEXT_MENU_TRIGGER_STYLE } from './contextMenu'
 import type { ContextMenuRootContextValue, ContextMenuRuntime } from './contextMenu'
 import { Dismiss } from './dismiss'
@@ -235,7 +236,11 @@ export class MenuRuntimeStore extends RuntimeStore<MenuState<unknown>> {
  */
 export function createMenuRuntime(
   kernel: PopupKernel,
-  contextMenu?: (rootId: string, onAnchor: () => void) => ContextMenuRuntime,
+  contextMenu?: (
+    rootId: string,
+    onAnchor: () => void,
+    onPressStateChange: (state: LongPressState) => void,
+  ) => ContextMenuRuntime,
 ) {
   const options = () => kernel.options
   const renderer = () => (options().renderer as MenuRenderer | undefined) ?? NOOP_RENDERER
@@ -246,8 +251,13 @@ export function createMenuRuntime(
   const rootId = renderer().rootId ?? `base-ui-menu-${counter}`
   const nodeId = `base-ui-menu-node-${counter}`
   const context =
-    contextMenu?.(rootId, () =>
-      kernel.set('anchorKey', ((kernel.instance.state as Props).anchorKey ?? 0) + 1),
+    contextMenu?.(
+      rootId,
+      () => kernel.set('anchorKey', ((kernel.instance.state as Props).anchorKey ?? 0) + 1),
+      (state) => {
+        kernel.set('pressing', state === 'pressing')
+        controller.syncOpeningPress(state === 'held')
+      },
     ) ?? null
   const contextValue: ContextMenuRootContextValue | null = context && context.value
   let parent: MenuParentState = parentRuntime
@@ -465,6 +475,14 @@ export function createMenuRuntime(
       }
     },
   )
+  if (context) {
+    effects.add(
+      () => [store.select('disabled')],
+      () => {
+        if (store.select('disabled')) context.cancelLongPress()
+      },
+    )
+  }
   effects.add(
     () => [store.select('open'), store.state.hoverEnabled],
     () => restoreHoverEnabled(store, store.select('open'), store.state.hoverEnabled),

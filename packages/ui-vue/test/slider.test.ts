@@ -1,7 +1,7 @@
-import { h } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { renderToString } from './upstream/helpers'
-import { Slider } from '../src/slider'
+import { Slider, SliderRootCssVars } from '../src/slider'
 
 describe('Slider.Label', () => {
   const slider = (label: boolean) => () =>
@@ -64,5 +64,34 @@ describe('Slider.Root prop: thumbAlignment', () => {
 
     expect(indicator.hasAttribute('data-allow-mismatch')).toBe(false)
     expect(thumbs[0].hasAttribute('data-allow-mismatch')).toBe(false)
+  })
+})
+
+describe('Slider.Root CSS variables', () => {
+  const range = (element: HTMLElement) => [
+    element.style.getPropertyValue(SliderRootCssVars.rangeStart),
+    element.style.getPropertyValue(SliderRootCssVars.rangeEnd),
+    element.style.color,
+  ]
+  const slider = (value: () => number[]) => () =>
+    h(Slider.Root, { value: value(), style: { color: 'red' } })
+
+  it('carries the range beside an author style in the server markup', async () => {
+    const { container } = await renderToString(slider(() => [20, 60]))
+    const root = container.querySelector<HTMLElement>('[role="group"]')!
+    expect(range(root)).toEqual(['20%', '60%', 'red'])
+  })
+
+  it('follows a controlled value and keeps the author style', async () => {
+    const value = ref([20, 60])
+    const container = document.createElement('div')
+    const app = createApp({ render: slider(() => value.value) })
+    app.mount(container)
+    const root = container.querySelector<HTMLElement>('[role="group"]')!
+    expect(range(root)).toEqual(['20%', '60%', 'red'])
+    value.value = [30, 90]
+    await nextTick()
+    expect(range(root)).toEqual(['30%', '90%', 'red'])
+    app.unmount()
   })
 })

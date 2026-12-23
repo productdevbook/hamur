@@ -18,7 +18,7 @@ export interface GivenRead {
 
 export interface PageValuesContext
   extends
-    Pick<NavigatorHost, "state" | "now" | "layouts" | "slotLoads" | "loadReads">,
+    Pick<NavigatorHost, "state" | "now" | "layouts" | "slotsWithReads" | "loadReads">,
     Pick<NavigatorReadsContext, "payload" | "hydrated" | "initial" | "layoutOf" | "startedAt"> {
   /** The reads of the navigator when their code is there and something asked for them. */
   made(): NavigatorReads | undefined
@@ -43,7 +43,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * payload holds under the key are taken from there, so a page that never navigates loads no more code for them.
  */
 export function createPageValues(context: PageValuesContext): PageValues {
-  const { state, now, layouts, layoutOf, slotLoads, payload, hydrated, initial, loadReads, made } = context
+  const { state, now, layouts, layoutOf, slotsWithReads, payload, hydrated, initial, loadReads, made } = context
   /** The keys a component's own call failed for since. */
   const failed = new Set<string>()
 
@@ -91,7 +91,7 @@ export function createPageValues(context: PageValuesContext): PageValues {
   const inSlot = (key: string): boolean =>
     initial !== undefined &&
     payload.reads !== undefined &&
-    slotLoads(initial.match, undefined, true).some((slot) =>
+    slotsWithReads(initial.match).some((slot) =>
       slot.match.chain.some(({ reads }) => Object.values(reads ?? {}).some((record) => calls(record, key))),
     )
 

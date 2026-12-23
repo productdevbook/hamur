@@ -1,6 +1,15 @@
 {
+  "list-detail": {
+    "angular:Title:id:extra": "The Title is a target of the Detail's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."
+  },
   "agent-avatar": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
+  "animated-image": {
+    "angular:Image:id:extra": "The Image is the target of the PlayControl's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Image:srcset:extra": "An Angular template writes the attribute `srcset`; the directive takes it as an input, so it is written only while the animation is shown. The other adapters read it from the props they spread.",
+    "angular:Picture:extra": "A directive cannot wrap its element, so with `stillSrc` the template writes the `<picture>` itself.",
+    "angular:Source:extra": "A directive cannot wrap its element, so with `stillSrc` the template writes the `<source>` itself."
   },
   "autocomplete": {
     "svelte:Root:autoComplete:extra": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",
@@ -58,6 +67,9 @@
     "web:Root:highlightedYear:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:visibleYear:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:onVisibleYearChange:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
+  "camera-capture": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "cascader": {
@@ -140,6 +152,8 @@
     "angular:Root:onLoop:missing": "Root's `onLoop` is a function input in Angular, not a `loop` output: it returns the index a wrap lands on, and an output cannot return a value."
   },
   "context-menu": {
+    "react:Trigger:data-pressing:extra": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
+    "types.md:Trigger:data-pressing:extra": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
     "vue:Popup:initialFocus:extra": "The docs read the slot's descriptors; the Vue Popup leaves `initialFocus` out of its declared props (`hiddenPopupProps`), as upstream's type does.",
     "angular:SubmenuRoot:modal:extra": "Upstream's `SubmenuRoot.Props` omits `modal`, but `SubmenuRoot` passes every prop to the menu root at run time, which warns in development that a nested menu ignores `modal` (upstream's MenuRoot test 'warns that nested menus ignore the modal prop' renders it with a cast). An Angular template cannot bind an input the directive does not declare, so the input stays, and does nothing but warn.",
     "web:Popup:initialFocus:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -315,6 +329,17 @@
     "web:Segment": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Trigger": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
   },
+  "duration-field": {
+    "angular:InputContent:extra": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
+    "angular:Root:forceLeadingZeros:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:placeholderValue:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:today:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:timeZone:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:incompleteChange:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:isFocusInside:extra": "An input of the Angular base class the segment field Roots share, which a picker sets.",
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:ValueText:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "date-time-field": {
     "angular:InputContent:extra": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
     "angular:Root:isFocusInside:extra": "The Angular Root extends the Popover root, whose inputs it keeps.",
@@ -361,6 +386,11 @@
     "web:Empty:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Descriptions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
+  "zoomable-view": {
+    "angular:Viewport:id:extra": "The Viewport is a target of the buttons' `aria-controls`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "loading-overlay": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
@@ -453,6 +483,16 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Separator": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:SubmenuRoot": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
+  },
+  "message-thread": {
+    "angular:Author:id:extra": "The part is a target of the message's `aria-labelledby` or `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Time:id:extra": "The part is a target of the message's `aria-labelledby` or `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:BranchPrevious": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:BranchNext": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:BranchCount": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Previous:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Next:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`).",
+    "web:Count:extra": "A name the primitive declares on this slot that the React docs name by the part's export: `defineParts` names each element after its slot (`previous`, `next`, `count`), React after the thread's namespace (`BranchPrevious`, `BranchNext`, `BranchCount`)."
   },
   "month-calendar": {
     "angular:MonthGridContent:extra": "Angular templates cannot take a function child, so the month grid's rows come from `<ng-template hamurCalendarMonthGridContent let-grid>` (or the exported `rows` signal).",
@@ -664,6 +704,11 @@
     "angular:Input:autoComplete:missing": "The Angular Input takes `autocomplete`, `autocapitalize` and `spellcheck` as attributes under their HTML names, merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/password-input.md, As built: Angular).",
     "angular:Input:autoCapitalize:missing": "The Angular Input takes `autocomplete`, `autocapitalize` and `spellcheck` as attributes under their HTML names, merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/password-input.md, As built: Angular).",
     "angular:Input:spellCheck:missing": "The Angular Input takes `autocomplete`, `autocapitalize` and `spellcheck` as attributes under their HTML names, merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/password-input.md, As built: Angular)."
+  },
+  "payment-card": {
+    "web:Cvc:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Expiry:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Number:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "popconfirm": {
     "angular:Root:onConfirm:missing": "`onConfirm` is a function input in Angular, not a `confirm` output: its return value (a promise keeps the popup pending) is read by the runtime, which an output cannot return (docs/design/log/popconfirm.md, As built: Angular).",
@@ -1385,6 +1430,10 @@
     "web:Toast:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "tooltip": {
+    "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+    "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
+  },
+  "truncated-text": {
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },

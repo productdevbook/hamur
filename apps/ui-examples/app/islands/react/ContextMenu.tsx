@@ -1,20 +1,10 @@
 import { ContextMenu } from '@hamur/ui-react/context-menu'
 import { play } from './_play'
 
-const areaStyle = {
-  padding: '32px 48px',
-  border: '1px dashed var(--demo-border)',
-  borderRadius: 12,
-  color: 'var(--demo-muted)',
-  fontSize: 14,
-  userSelect: 'none',
-  WebkitUserSelect: 'none',
-} as const
-
 export default function ContextMenuExample() {
   return (
     <ContextMenu.Root {...play('Root')}>
-      <ContextMenu.Trigger style={areaStyle} {...play('Trigger')}>
+      <ContextMenu.Trigger className="context-area" {...play('Trigger')}>
         Right click here
       </ContextMenu.Trigger>
       <ContextMenu.Portal {...play('Portal')}>

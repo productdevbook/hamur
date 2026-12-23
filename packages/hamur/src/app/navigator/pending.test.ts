@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import type { NavigationState, Navigator, NavigatorOptions } from "./index.ts"
 import { setDevWarnings, type NavigationWait } from "../dev-warn.ts"
+import { createError } from "../error.ts"
 import type { LazyRoute } from "../routes.ts"
 import {
   assigned,
@@ -9,7 +10,9 @@ import {
   makeNavigator,
   page,
   pop,
+  readPage,
   root,
+  shownData,
   uninstall,
   windowListeners,
 } from "./test-helpers.ts"
@@ -29,16 +32,13 @@ afterEach(() => {
 describe("pending components", () => {
   const PENDING_MS = 1000
   const pending = async () => ({ default: "DashPending" })
-  const loading = (ms: number, value: unknown) => ({
-    hasLoader: true,
-    sharedLoader: async () => ({ load: () => new Promise((resolve) => setTimeout(() => resolve(value), ms)) }),
-  })
+  const after = (ms: number, value: unknown) => () => new Promise((resolve) => setTimeout(() => resolve(value), ms))
   const flush = async () => {
     for (let i = 0; i < 40; i++) await crypto.subtle.digest("SHA-256", new Uint8Array(1))
   }
   const advance = async (ms: number) => {
     for (let passed = 0; passed < ms; passed += 50) {
-      // A navigation sets its load's timer only after its modules loaded; moving the clock first would start the load late.
+      // A navigation sets its read's timer only after its modules loaded; moving the clock first would start the read late.
       await flush()
       jest.advanceTimersByTime(Math.min(50, ms - passed))
       await flush()
@@ -52,33 +52,29 @@ describe("pending components", () => {
       ...page("dash", "/dash"),
       children: [
         { ...page("dash-a", "/dash/a"), pending },
-        { ...page("dash-slow", "/dash/slow"), pending, ...loading(2000, { slow: 1 }) },
-        { ...page("dash-quick", "/dash/quick"), pending, ...loading(500, { quick: 1 }) },
-        { ...page("dash-blocked", "/dash/blocked"), pending, ...loading(2000, {}) },
-        { ...page("dash-t300", "/dash/t300"), pending, ...loading(300, { t: 300 }) },
-        { ...page("dash-t1200", "/dash/t1200"), pending, ...loading(1200, { t: 1200 }) },
-        { ...page("dash-n1200", "/dash/n1200"), ...loading(1200, { n: 1200 }) },
-        { ...page("dash-r1200", "/dash/r1200"), ...loading(1200, { r: 1200 }) },
-        { ...page("dash-n300", "/dash/n300"), ...loading(300, { n: 300 }) },
+        { ...readPage("dash-slow", "/dash/slow", after(2000, { slow: 1 })), pending },
+        { ...readPage("dash-quick", "/dash/quick", after(500, { quick: 1 })), pending },
+        { ...readPage("dash-blocked", "/dash/blocked", after(2000, {})), pending },
+        { ...readPage("dash-t300", "/dash/t300", after(300, { t: 300 })), pending },
+        { ...readPage("dash-t1200", "/dash/t1200", after(1200, { t: 1200 })), pending },
+        readPage("dash-n1200", "/dash/n1200", after(1200, { n: 1200 })),
+        readPage("dash-r1200", "/dash/r1200", after(1200, { r: 1200 })),
+        readPage("dash-n300", "/dash/n300", after(300, { n: 300 })),
         {
-          ...page("dash-late", "/dash/late"),
+          ...readPage("dash-late", "/dash/late", after(1200, {})),
           pending: () => new Promise((resolve) => setTimeout(resolve, 1500)).then(() => ({ default: "LatePending" })),
-          ...loading(1200, {}),
         },
         {
-          ...page("dash-race", "/dash/race"),
+          ...readPage("dash-race", "/dash/race", after(1010, {})),
           pending: () => new Promise((resolve) => setTimeout(resolve, 1020)).then(() => ({ default: "RacePending" })),
-          ...loading(1010, {}),
         },
         {
-          ...page("dash-m0", "/dash/m0"),
+          ...readPage("dash-m0", "/dash/m0", after(1200, {})),
           component: async () => ({ default: "dash-m0", meta: { pendingMinMs: 0 } }),
-          ...loading(1200, {}),
         },
         {
-          ...page("dash-m800", "/dash/m800"),
+          ...readPage("dash-m800", "/dash/m800", after(1200, {})),
           component: async () => ({ default: "dash-m800", meta: { pendingMinMs: 800 } }),
-          ...loading(1200, {}),
         },
       ],
     }
@@ -93,7 +89,7 @@ describe("pending components", () => {
             route: ctx.route.name,
             ids: ctx.tree.components.map((entry) => entry.id),
             pending: ctx.tree.components.at(-1)!.pending,
-            data: ctx.payload.data,
+            data: shownData(ctx.payload),
           }),
       },
       ...extra,
@@ -104,7 +100,7 @@ describe("pending components", () => {
     return { updates, navigator }
   }
 
-  test("a 2 s load shows the pending tree inside the parent at 1 s, with the route on screen, then the page at 2 s", async () => {
+  test("a 2 s read shows the pending tree inside the parent at 1 s, with the route on screen, then the page at 2 s", async () => {
     const { updates, navigator } = await pendingSetup()
     const states: NavigationState[] = []
     navigator.subscribe(() => states.push(navigator.get()))
@@ -125,7 +121,7 @@ describe("pending components", () => {
     expect(states.at(-1)).toEqual({ state: "idle", pending: false })
   })
 
-  test("a 500 ms load never shows it", async () => {
+  test("a 500 ms read never shows it", async () => {
     const { updates, navigator } = await pendingSetup()
     const done = navigator.navigate("/dash/quick")
     await advance(3000)
@@ -218,7 +214,7 @@ describe("pending components", () => {
       ...page("dash", "/dash"),
       children: [
         { ...page("dash-b", "/dash/b"), pending },
-        { ...page("dash-c", "/dash/c"), pending, ...loading(2000, {}) },
+        { ...readPage("dash-c", "/dash/c", after(2000, {})), pending },
       ],
     }
     navigator = makeNavigator({
@@ -371,9 +367,8 @@ describe("pending components", () => {
 
     test("meta.pendingMinMs overrides the hold", async () => {
       const lazy: LazyRoute = {
-        ...page("quick", "/quick"),
+        ...readPage("quick", "/quick", after(300, {})),
         component: async () => ({ default: "quick", meta: { pendingMs: 100, pendingMinMs: 0 } }),
-        ...loading(300, {}),
       }
       navigator = makeNavigator({
         root,
@@ -392,15 +387,14 @@ describe("pending components", () => {
       expect(new URL(location.href).pathname).toBe("/quick")
     })
 
-    test("a navigation to a meta.instant page that loads reports its wait and load file, unless it has a pending component, prefetched data or no meta.instant", async () => {
+    test("a navigation to a meta.instant page that reads reports its wait and file, unless it has a pending component or no meta.instant", async () => {
       const waits: NavigationWait[] = []
       setDevWarnings({ slow: (_kind, _name, _where, work) => work(), blocked: (wait) => void waits.push(wait) })
       try {
         const route = (name: string, meta: Record<string, unknown>, extra: Partial<LazyRoute> = {}): LazyRoute => ({
-          ...page(name, `/${name}`),
+          ...readPage(name, `/${name}`, after(300, {})),
           component: async () => ({ default: name, meta }),
-          ...loading(300, {}),
-          loadFile: `app/pages/${name}.load.ts`,
+          file: `app/pages/${name}.tsx`,
           ...extra,
         })
         navigator = makeNavigator({
@@ -410,7 +404,6 @@ describe("pending components", () => {
             route("ins", { instant: true }),
             route("insp", { instant: true }, { pending }),
             route("plain", {}),
-            route("pre", { instant: true }),
           ],
           baseURL: "/",
           payload: {},
@@ -424,16 +417,59 @@ describe("pending components", () => {
           await done
         }
         expect(waits.map((wait) => [wait.path, wait.file, typeof wait.ms])).toEqual([
-          ["/ins", "app/pages/ins.load.ts", "number"],
+          ["/ins", "app/pages/ins.tsx", "number"],
         ])
-        waits.length = 0
-        const prefetched = navigator.prefetch("/pre")
-        await advance(400)
-        await prefetched
-        const done = navigator.navigate("/pre")
-        await advance(400)
-        await done
-        expect(waits).toEqual([])
+      } finally {
+        setDevWarnings(undefined)
+      }
+    })
+
+    test("a meta.instant page whose reads a hover sent reports no wait, ended or not at the click; another names the last page file with a read it waits for", async () => {
+      const waits: NavigationWait[] = []
+      setDevWarnings({ slow: (_kind, _name, _where, work) => work(), blocked: (wait) => void waits.push(wait) })
+      try {
+        let tries = 0
+        const flaky = () => (++tries === 1 ? Promise.reject(createError({ status: 503 })) : after(600, {})())
+        const instant = (route: LazyRoute, name: string): LazyRoute => ({
+          ...route,
+          component: async () => ({ default: name, meta: { instant: true } }),
+          file: `app/pages/${name}.tsx`,
+        })
+        const inner = instant(readPage("inner", "/outer/inner", after(100, {})), "outer/inner")
+        Object.assign(inner.reads!.page!, { lazy: true })
+        navigator = makeNavigator({
+          root,
+          routes: [
+            page("index", "/"),
+            instant(readPage("ended", "/ended", after(600, {})), "ended"),
+            instant(readPage("late", "/late", after(600, {})), "late"),
+            instant(readPage("flaky", "/flaky", flaky), "flaky"),
+            {
+              ...readPage("outer", "/outer", after(600, {})),
+              file: "app/pages/outer.tsx",
+              children: [inner],
+            },
+          ],
+          baseURL: "/",
+          payload: {},
+          adapter: { update: () => {} },
+        })
+        await navigator.navigate("/")
+        jest.useFakeTimers()
+        const click = async (path: string, hovered?: number) => {
+          if (hovered !== undefined) {
+            navigator!.prefetch(path).catch(() => {})
+            await advance(hovered)
+          }
+          const done = navigator!.navigate(path)
+          await advance(1600)
+          await done
+          return waits.splice(0).map((wait) => [wait.path, wait.file])
+        }
+        expect(await click("/ended", 700)).toEqual([])
+        expect(await click("/late", 100)).toEqual([])
+        expect(await click("/flaky", 100)).toEqual([["/flaky", "app/pages/flaky.tsx"]])
+        expect(await click("/outer/inner")).toEqual([["/outer/inner", "app/pages/outer.tsx"]])
       } finally {
         setDevWarnings(undefined)
       }
@@ -493,7 +529,7 @@ describe("pending components", () => {
       expect(here()).toBe("/dash/t300")
     })
 
-    test("with no pending component and no read of pending, a 1200 ms navigation commits when its loader ends", async () => {
+    test("with no pending component and no read of pending, a 1200 ms navigation commits when its read ends", async () => {
       const { updates, navigator } = await pendingSetup()
       const done = navigator.navigate("/dash/n1200")
       await advance(1100)
@@ -546,7 +582,7 @@ describe("pending components", () => {
       expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-late"]])
     })
 
-    test("a pending chunk that resolves 10 ms after the loader ended paints nothing over the committed page", async () => {
+    test("a pending chunk that resolves 10 ms after the read ended paints nothing over the committed page", async () => {
       const { updates, navigator } = await pendingSetup()
       const done = navigator.navigate("/dash/race")
       for (let passed = 0; passed < 1000; passed += 10) await advance(10)
@@ -600,7 +636,7 @@ describe("pending components", () => {
       await done
     })
 
-    test("a navigation that replaces a pending one, with nothing shown, commits when its loaders end", async () => {
+    test("a navigation that replaces a pending one, with nothing shown, commits when its reads end", async () => {
       const { updates, navigator } = await pendingSetup()
       const first = navigator.navigate("/dash/n1200").catch(() => {})
       await advance(1100)

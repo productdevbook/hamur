@@ -1,8 +1,8 @@
 import { registerEndpoint, renderComponent, renderPage } from "hamur/test"
 import { expect, test } from "bun:test"
 
-test("renderPage renders a page with the data of its loader replaced", async () => {
-  const page = await renderPage("/blog/ada", { data: { title: "Mocked", loadedAt: "now" } })
+test("renderPage renders a page with the value of its read replaced", async () => {
+  const page = await renderPage("/blog/ada", { data: { article: { title: "Mocked", readAt: "now" } } })
   expect(page.status).toBe(200)
   expect(page.html).toContain("<h1>Mocked</h1>")
   expect(page.head).toContain("<title>Mocked</title>")
@@ -32,7 +32,7 @@ test("renderComponent renders one component with its props", async () => {
   expect(html).toContain("Hello, Ada!")
 })
 
-test("a registered endpoint answers the loader's fetch until it is removed", async () => {
+test("a registered endpoint answers the page's fetch until it is removed", async () => {
   expect((await renderPage("/forecast")).html).toContain("sunny")
   const remove = registerEndpoint("/api/forecast", () => ({ summary: "stormy" }))
   expect((await renderPage("/forecast")).html).toContain("stormy")

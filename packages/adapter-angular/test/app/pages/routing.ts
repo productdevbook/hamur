@@ -10,7 +10,6 @@ import {
   injectNavigation,
   injectResolvedPath,
   injectRoute,
-  injectRouteData,
   injectRouter,
   injectSearch,
 } from "../../../src/index.ts"
@@ -24,7 +23,6 @@ import {
     <p>Resolved: {{ resolved() }}</p>
     <p>Relative: {{ relative() }}</p>
     <p>Matches: {{ names() }}</p>
-    <p>Data: {{ data() }}</p>
     <p>Layout: {{ layout().name }}</p>
     <p>Navigation: {{ navigation().state }}</p>
     <p>Router: {{ router.currentRoute.path }}</p>
@@ -50,5 +48,4 @@ export default class Routing {
     this.matches()
       .map((match) => `${match.name}=${JSON.stringify(match.data)}`)
       .join(" ")
-  readonly data = injectRouteData("routing")
 }

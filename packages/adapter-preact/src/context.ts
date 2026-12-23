@@ -79,7 +79,6 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
   const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4401, { name: `Link to the route "${name}"` }))
   return withBase(path, "/")
 })
-export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
 /** What `useData(reads)` finds its level in: the whole tree of the page, also in a kept page and in a slot, and `payload.reads`. */
 export const LevelsContext = createContext<Pick<LevelSource, "tree" | "reads"> | null>(null)
@@ -206,7 +205,6 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     detach,
     setHidden,
     RouteContext,
-    DataContext,
     LevelsContext,
     levelsOf,
     routeValue,
@@ -280,8 +278,6 @@ function levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads"> {
   return { tree: ctx.page ?? ctx.tree, reads: ctx.payload?.reads as LevelSource["reads"] }
 }
 
-const EMPTY: Record<string, unknown> = {}
-
 export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app.error): VNode<any> {
   const error: ErrorSource = {
     store: errorStore,
@@ -306,37 +302,33 @@ export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app
         RouterContext.Provider,
         { value: router },
         createElement(
-          DataContext.Provider,
-          { value: (ctx.payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
+          ErrorContext.Provider,
+          { value: error },
           createElement(
-            ErrorContext.Provider,
-            { value: error },
+            HeadContext.Provider,
+            { value: ctx.head },
             createElement(
-              HeadContext.Provider,
-              { value: ctx.head },
+              StateContext.Provider,
+              { value: ctx.app.state },
               createElement(
-                StateContext.Provider,
-                { value: ctx.app.state },
+                AppContextContext.Provider,
+                { value: ctx.app },
                 createElement(
-                  AppContextContext.Provider,
-                  { value: ctx.app },
+                  SubmittedContext.Provider,
+                  { value: { handlerState: ctx.payload?.handlerState } },
                   createElement(
-                    SubmittedContext.Provider,
-                    { value: { handlerState: ctx.payload?.handlerState } },
+                    NavigationContext.Provider,
+                    { value: navigationOf(ctx.navigator) },
                     createElement(
-                      NavigationContext.Provider,
-                      { value: navigationOf(ctx.navigator) },
+                      BaseURLContext.Provider,
+                      { value: ctx.baseURL ?? "/" },
                       createElement(
-                        BaseURLContext.Provider,
-                        { value: ctx.baseURL ?? "/" },
+                        HrefContext.Provider,
+                        { value: ctx.href },
                         createElement(
-                          HrefContext.Provider,
-                          { value: ctx.href },
-                          createElement(
-                            LayoutContext.Provider,
-                            { value: layoutOf(ctx.tree) },
-                            createElement(MarkdownPageContext.Provider, { value: markdownPageOf(ctx.tree) }, page),
-                          ),
+                          LayoutContext.Provider,
+                          { value: layoutOf(ctx.tree) },
+                          createElement(MarkdownPageContext.Provider, { value: markdownPageOf(ctx.tree) }, page),
                         ),
                       ),
                     ),

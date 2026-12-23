@@ -207,7 +207,7 @@ describe("unit store", () => {
       }
       throw new Error("The unit store did not fill")
     }
-    return { store, whole, next, dir }
+    return { store, whole, next, dir, config }
   }
 
   /** What the entry's `read` gives in a process of its own. */
@@ -275,6 +275,176 @@ describe("unit store", () => {
     expect((await run(await next())).page).toBe("about 1")
     await Bun.write(join(root, "about.page"), "about 2\n")
     expect((await run(await next([join(root, "about.page")]))).page).toBe("about 2")
+  }, 60_000)
+
+  for (const [edit, before, after] of [
+    [
+      "using a previously unused binding",
+      'import { lib, missing } from "./lib"; export const x = lib',
+      'import { lib, missing } from "./lib"; export const x = lib + missing',
+    ],
+    [
+      "changing the named import",
+      'import { lib } from "./lib"; export const x = lib',
+      'import { missing as lib } from "./lib"; export const x = lib',
+    ],
+    ["removing a re-export", 'export { lib as x } from "./lib"', 'export { lib as y } from "./lib"'],
+  ] as const) {
+    test(`${edit} leaves the missing export to the whole build before a generation can serve`, async () => {
+      const file = join(root, "x.ts")
+      const { whole, next, store, config } = setup()
+      await Bun.write(file, before)
+      await whole()
+      const first = await next()
+      await Bun.write(file, after)
+      expect(await store.patch([file], join(root, "rejected"))).toBeUndefined()
+      const clean = await Bun.build({ ...config(), throw: false })
+      expect(clean.success).toBe(false)
+      expect(clean.logs.some((log) => log.message.includes("No matching export"))).toBe(true)
+      expect((await run(first)).x).toBe("folder")
+      await Bun.write(file, before)
+      await whole()
+      expect((await run(await next())).x).toBe("folder")
+    }, 60_000)
+  }
+
+  test("an unused ESM export, a default and a name added by the same patch link without a whole build", async () => {
+    const file = join(root, "x.ts")
+    const lib = join(root, "lib/index.ts")
+    const { whole, next, store } = setup()
+    const source = 'export const lib = "old", other = "new"; export default "default"'
+    await Bun.write(lib, source)
+    await Bun.write(file, 'import { lib, other } from "./lib"; export const x = lib')
+    await whole()
+    const first = await next()
+    await Bun.write(file, 'import { lib, other } from "./lib"; export const x = lib + other')
+    expect((await run(await next([file]))).x).toBe("oldnew")
+    await Bun.write(file, 'import value from "./lib"; export const x = value')
+    expect((await run(await next([file]))).x).toBe("default")
+    await Bun.write(lib, source + '; export const third = "added"')
+    await Bun.write(file, 'import { third as value } from "./lib"; export const x = value')
+    expect((await run(await next([file, lib]))).x).toBe("added")
+    expect((await run(first)).x).toBe("old")
+    await Bun.write(file, 'import { third, absent } from "./lib"; export const x = third + absent')
+    expect(await store.patch([file], join(root, "missing"))).toBeUndefined()
+  }, 60_000)
+
+  test("a helper that imports can prove its own exports, including an alias that shadows an import", async () => {
+    const file = join(root, "x.ts")
+    const lib = join(root, "lib/index.ts")
+    const { whole, next, config } = setup()
+    const source = `import { a } from "../a"
+      export const lib = a
+      export class Item { value = lib }
+      export enum Kind { One = 1 }
+      function local(a = "local") { return a }
+      export { local as a, a as forwarded }
+      export default lib + "!"`
+    await Bun.write(lib, source)
+    await whole()
+    await next()
+    await Bun.write(
+      file,
+      'import value, { lib, Item, Kind, a } from "./lib"; export const x = value + lib + new Item().value + Kind.One + a()',
+    )
+    const patched = await run(await next([file]))
+    expect(patched.x).toBe("a1!a1a11local")
+    expect(patched).toEqual(await run((await Bun.build(config())).outputs[0]!.path))
+    await Bun.write(lib, source + '; export const extra = lib + "?"')
+    await Bun.write(file, 'import { extra } from "./lib"; export const x = extra')
+    expect(await run(await next([file, lib]))).toEqual(await run((await Bun.build(config())).outputs[0]!.path))
+  }, 60_000)
+
+  for (const [label, name, valid] of [
+    ["present", "a", true],
+    ["missing", "missing", false],
+    ["cyclic", "forwarded", false],
+  ] as const) {
+    test(`a ${label} forwarded name needs whole-build linking even with a shadowing parameter`, async () => {
+      const file = join(root, "x.ts")
+      const lib = join(root, "lib/index.ts")
+      const { whole, next, store, config } = setup()
+      const a = join(root, "a.ts")
+      if (label === "cyclic")
+        await Bun.write(a, 'export const a = "a1"; import { lib } from "./lib"; export const read = () => lib')
+      const helper = (binding: string) => `import { ${binding} as value } from "../a"
+        export const lib = (value = "local") => value
+        export { value as forwarded }`
+      await Bun.write(lib, helper("a"))
+      await Bun.write(file, 'import { lib } from "./lib"; export const x = lib()')
+      await whole()
+      const original = await next()
+      await Bun.write(file, 'import { forwarded } from "./lib"; export const x = forwarded')
+      await Bun.write(lib, helper(name))
+      if (label === "cyclic")
+        await Bun.write(
+          a,
+          'export const a = "a1"; import { forwarded } from "./lib"; export { forwarded }; export const read = () => forwarded',
+        )
+      expect(
+        await store.patch(label === "cyclic" ? [file, lib, a] : [file, lib], join(root, "forward")),
+      ).toBeUndefined()
+      const clean = await Bun.build({ ...config(), throw: false })
+      if (valid) {
+        expect(clean.success).toBe(true)
+        expect((await run(clean.outputs[0]!.path)).x).toBe("a1")
+      } else if (clean.success) {
+        // Bun can leave a missing re-export as an unbound name until the bundle runs.
+        await expect(run(clean.outputs[0]!.path)).rejects.toThrow("ReferenceError")
+      } else expect(clean.logs.length).toBeGreaterThan(0)
+      expect((await run(original)).x).toBe("local")
+    }, 60_000)
+  }
+
+  for (const [label, source, before, after] of [
+    ["absent default", "export const lib = 1", "{ lib }", "lib"],
+    ["type-only export", "export const lib = 1; export type Other = string", "{ lib }", "{ Other as lib }"],
+    ["namespace", "export const lib = 1", "{ lib }", "* as lib"],
+    ["star re-export", 'export * from "../a"; export const lib = 1', "{ lib }", "{ a as lib }"],
+    ["CommonJS", "module.exports = { lib: 1, other: 2 }", "{ lib }", "{ other as lib }"],
+  ] as const) {
+    test(`a changed import with an uncertain binding needs the whole build: ${label}`, async () => {
+      const file = join(root, "x.ts")
+      const { whole, next, store } = setup()
+      await Bun.write(join(root, "lib/index.ts"), source)
+      await Bun.write(file, `import ${before} from "./lib"; export const x = lib`)
+      await whole()
+      await next()
+      await Bun.write(file, `import ${after} from "./lib"; export const x = lib`)
+      expect(await store.patch([file], join(root, "uncertain"))).toBeUndefined()
+    }, 60_000)
+  }
+
+  test("a changed import from an external module needs the whole build", async () => {
+    const file = join(root, "x.ts")
+    const { whole, next, store } = setup()
+    await Bun.write(file, 'import { join } from "node:path"; export const x = join("a", "b")')
+    await whole()
+    await next()
+    await Bun.write(file, 'import { resolve } from "node:path"; export const x = resolve("a", "b")')
+    expect(await store.patch([file], join(root, "external"))).toBeUndefined()
+  }, 60_000)
+
+  test("a direct named re-export can switch bindings, but a removed library export needs linking", async () => {
+    const file = join(root, "x.ts")
+    const lib = join(root, "lib/index.ts")
+    const { whole, next, store, config } = setup()
+    await Bun.write(file, 'export { lib as x } from "./lib"')
+    await Bun.write(lib, 'export const lib = "old", other = "new"')
+    await whole()
+    await next()
+    await Bun.write(file, 'export { other as x } from "./lib"')
+    expect((await run(await next([file]))).x).toBe("new")
+    await whole()
+    expect((await run(await next())).x).toBe("new")
+    await Bun.write(file, 'import { other } from "./lib"; export const x = other + "!"')
+    await whole()
+    await next()
+    await Bun.write(lib, 'export const lib = "old"')
+    expect(await store.patch([lib], join(root, "removed"))).toBeUndefined()
+    const clean = await Bun.build({ ...config(), throw: false })
+    expect(clean.success).toBe(false)
+    expect(clean.logs.some((log) => log.message.includes('for import "other"'))).toBe(true)
   }, 60_000)
 
   test("a unit whose import leads to another module after a whole build is built again", async () => {

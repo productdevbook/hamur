@@ -91,7 +91,7 @@ test('navigate("javascript:alert(1)") rejects with HamurError 400 and history.pu
   expect(pushed).toBe(0)
 })
 
-test('a loader or middleware redirect("data:text/html,x") shows the error page with 400, not a navigation', async () => {
+test('a read or middleware redirect("data:text/html,x") shows the error page with 400, not a navigation', async () => {
   const original = console.error
   console.error = () => {}
   try {

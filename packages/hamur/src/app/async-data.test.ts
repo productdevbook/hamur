@@ -582,7 +582,7 @@ describe("createAsyncData", () => {
 
   test("renewPrimed runs the initial entries of a prerendered page, also after their values were revived", async () => {
     for (const prerendered of [true, false]) {
-      const initial = { user: { data: "build" }, revived: { data: "raw" }, answered: { data: "build" } }
+      const initial = { user: { data: "build" }, revived: { data: "raw" } }
       const store = createAsyncData({ initial, prerendered })
       store.restore({ revived: { data: "build" } })
       const runs: string[] = []
@@ -591,13 +591,9 @@ describe("createAsyncData", () => {
         store.subscribe(key, () => {})
       }
       store.endHydration()
-      store.restore({ answered: { data: "server" } }, performance.now() + 1)
-      store.fetch("answered", async () => (runs.push("answered"), "live"), { cached: "server" })
-      store.endHydration()
       store.renewPrimed()
       await store.settled()
       expect(runs).toEqual(prerendered ? ["user", "revived"] : [])
-      expect(store.get("answered")!.data).toBe("server")
     }
   })
 

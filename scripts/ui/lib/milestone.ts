@@ -184,8 +184,8 @@ export function milestoneUnits(): MilestoneUnit[] {
     {
       name: 'test-all-chromium-vue-svelte-solid',
       step: 'test-all',
-      command: tests('chromium', 'neutral-vue,vue,svelte,solid,web,neutral-web'),
-      seconds: 520,
+      command: tests('chromium', 'neutral-vue,vue,svelte,solid,web,neutral-web,dom'),
+      seconds: 550,
     },
   ]
   const shards = {

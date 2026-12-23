@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, relative } from "node:path"
 import type { ContentLoader } from "@hamur/content"
 import { parseMarkdown } from "hamur/markdown"
 import { DIAGNOSTICS, errorPage } from "./error-pages.ts"
+import { pageData } from "./page-data.ts"
 import { withPresetTier } from "./preset-tiers.ts"
 
 export interface DocsEntry {
@@ -157,7 +158,11 @@ export function docsLoader(): ContentLoader {
       for (const key of ctx.store.keys()) if (!kept.has(key)) ctx.store.delete(key)
       for (const { stem, path, file, body, directoryIndex } of entries) {
         const description = file ? await firstSentence(body, file) : undefined
-        const data = { ...(directoryIndex ? { directoryIndex: true } : {}), ...(description ? { description } : {}) }
+        const data = {
+          ...(directoryIndex ? { directoryIndex: true } : {}),
+          ...(description ? { description } : {}),
+          ...(await pageData(ctx.rootDir, path, file && relative(join(ctx.rootDir, "content"), file))),
+        }
         ctx.store.set({
           id: stem,
           stem,
@@ -166,7 +171,7 @@ export function docsLoader(): ContentLoader {
           body: withPresetTier(body, path),
           data,
           digest: ctx.digest(
-            `${file ? relative(ctx.rootDir, file) : path}\0${description ?? ""}\0${withPresetTier(body, path)}`,
+            `${file ? relative(ctx.rootDir, file) : path}\0${JSON.stringify(data)}\0${withPresetTier(body, path)}`,
           ),
         })
       }

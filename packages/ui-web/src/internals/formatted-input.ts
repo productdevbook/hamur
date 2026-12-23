@@ -75,6 +75,9 @@ export const formattedControl = (
   attrs(attrs, instance, target) {
     if (!authored.has(target)) {
       const text = (instance.api as unknown as { model(): { text: string } }).model().text
+      const input = target as HTMLInputElement
+      // Typed or filled in before the upgrade: the controller takes it when it registers the input.
+      const live = input.value !== input.defaultValue
       const misplaced: Record<string, unknown> = {}
       for (const name of rootOnly) {
         const attribute = [kebab(name), name.toLowerCase()].find((key) => target.hasAttribute(key))
@@ -93,7 +96,7 @@ export const formattedControl = (
         if (value !== null) hints[name] = value
       }
       authoredHints.set(target, hints)
-      ;(target as HTMLInputElement).value = text
+      if (!live) input.value = text
     }
     return { ...attrs, ...authoredHints.get(target) }
   },

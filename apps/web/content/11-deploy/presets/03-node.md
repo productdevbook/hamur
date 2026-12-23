@@ -75,7 +75,7 @@ An answer is left as it is when it already has a `Content-Encoding`, its `Cache-
 
 ## Early hints
 
-`server.earlyHints: true` makes a `GET` page send its stylesheets and module chunks to the browser before the page is rendered. The node server writes a `103 Early Hints` after the route's middleware and before its loaders run; the final answer of every preset carries the same `Link` header (`</_hamur/app.css>; rel=preload; as=style`, `</_hamur/entry.js>; rel=modulepreload; crossorigin`), which Cloudflare turns into a `103` itself. On bun, vercel and netlify the header is all that is sent. The value is capped at 8 KiB and later links are dropped. A page with `scripts: false` lists stylesheets only.
+`server.earlyHints: true` makes a `GET` page send its stylesheets and module chunks to the browser before the page is rendered. The node server writes a `103 Early Hints` after the route's middleware and before its reads run; the final answer of every preset carries the same `Link` header (`</_hamur/app.css>; rel=preload; as=style`, `</_hamur/entry.js>; rel=modulepreload; crossorigin`), which Cloudflare turns into a `103` itself. On bun, vercel and netlify the header is all that is sent. The value is capped at 8 KiB and later links are dropped. A page with `scripts: false` lists stylesheets only.
 
 Nothing is added to a non-HTML answer, a page served from the cache (`cache`, `swr`, ISR), or an answer marked `no-store`. A handler or middleware can send its own hints with [`writeEarlyHints`](/api-reference/server#writeearlyhints-earlyhintsoptions).
 

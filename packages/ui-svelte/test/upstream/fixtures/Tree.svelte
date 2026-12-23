@@ -123,7 +123,7 @@ props) is passed on only when one was given. -->
     <Self node={kid} />
   {/each}
 {:else if typeof type === 'string'}
-  {#if VOID.has(type)}
+  {#if VOID.has(type) || (type === 'textarea' && !kids.length)}
     <svelte:element this={type} {...elementProps} {...elementAttachments} />
   {:else}
     <svelte:element this={type} {...elementProps} {...elementAttachments}>

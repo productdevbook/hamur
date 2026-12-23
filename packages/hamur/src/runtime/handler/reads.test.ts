@@ -1,13 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import type { RenderContext } from "../../adapter/types.ts"
 import { asyncDataKey, type HandlerReference } from "../../app/async-data.ts"
 import { createError } from "../../app/error.ts"
-import type { LoaderModule } from "../../app/loader.ts"
 import { setPageLayout } from "../../app/page-layout.ts"
 import type { ReadContext } from "../../app/read.ts"
-import { redirect } from "../../app/redirect.ts"
+import { redirect, rewrite } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
@@ -202,52 +201,6 @@ describe("the values", () => {
     expect(renderedBefore).toBe(1)
   })
 
-  const beside = (loaded: unknown, more: object = {}): Partial<LazyRoute> => {
-    const mod = { load: () => loaded, ...more } as LoaderModule
-    return { loader: async () => mod, sharedLoader: async () => mod }
-  }
-
-  test("a load file beside the reads of a page, a layout or a slot keeps its data apart from them", async () => {
-    const own = (name: string): Declared => ({ post: { fn: get(() => `read of ${name}`) } })
-    for (const loaded of [{ user: "ada", post: "loaded" }, ["a"], "text"]) {
-      const { ask, values, rendered } = app([
-        page("x", "/x", own("x"), {
-          ...beside(loaded),
-          slots: { side: { routes: [page("x@side", "/x", own("side"), beside(loaded))] } },
-        }),
-      ])
-      await ask("/x")
-      expect(rendered[0]!.payload.data).toEqual({ x: loaded, "x@side": loaded })
-      expect(values()).toEqual({ x: { post: "read of x" }, "x@side": { post: "read of side" } })
-    }
-  })
-
-  test("the document holds the reads of a page whose load data it leaves out", async () => {
-    const declared = { post: { fn: get(() => "read") } }
-    for (const [serialization, loaded] of [
-      ["never", { n: 1 }],
-      ["auto", { s: "y".repeat(9000) }],
-    ] as const) {
-      const { ask } = app([page("x", "/x", declared, beside(loaded, { serialization }))])
-      const html = await (await ask("/x")).text()
-      const payload = parse(/id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)![1]!)
-      expect(payload).toMatchObject({ data: {}, omitted: ["x"], reads: { x: { post: "read" } } })
-    }
-  })
-
-  test("a deferred value of the load and a lazy read of one name each reach the document", async () => {
-    const late = get(async () => {
-      await wait(5)
-      return "of the read"
-    })
-    const { ask } = app([
-      page("x", "/x", { late: { fn: late, lazy: true } }, beside({ late: wait(5).then(() => "of the load") })),
-    ])
-    const html = await (await ask("/x")).text()
-    expect(html).toContain("of the read")
-    expect(html).toContain("of the load")
-  })
-
   test("with ssr: false no read runs on the document, and the page's module is not loaded", async () => {
     let runs = 0
     const { ask } = app(
@@ -290,7 +243,7 @@ describe("the values", () => {
     })
   })
 
-  test("a page with reads and no load data carries the time they were asked for", async () => {
+  test("a page with reads carries the time they were asked for", async () => {
     const { ask, rendered } = app([page("x", "/x", { post: { fn: get(() => "post") } })])
     const before = Date.now()
     await ask("/x")
@@ -331,32 +284,14 @@ describe("which answer decides", () => {
     expect(response.headers.get("set-cookie")).toContain("seen=1")
   })
 
-  test("so do the reads of a slot, when the load of a page without reads redirects", async () => {
-    const slow = get(async (_input, { event }) => {
-      await wait(20)
-      setCookie(event, "seen", "1")
-    })
-    const mod = {
-      load: () => {
-        throw redirect("/login")
-      },
-    }
-    const side = page("x@side", "/x", { a: { fn: slow } })
-    const response = await app([
-      page("x", "/x", undefined, { loader: async () => mod, slots: { side: { routes: [side] } } }),
-    ]).ask("/x")
-    expect(response.status).toBe(302)
-    expect(response.headers.get("set-cookie")).toContain("seen=1")
-  })
-
   test("also when another slot refuses the query first", async () => {
     const slow = get(async (_input, { event }) => {
       await wait(20)
       setCookie(event, "seen", "1")
     })
-    const load = () => {
+    const leave = get(() => {
       throw redirect("/login")
-    }
+    })
     const search = std.object({ q: std.number() })
     const slots = {
       first: {
@@ -366,7 +301,7 @@ describe("which answer decides", () => {
       },
       second: { routes: [page("x@second", "/x", { a: { fn: slow } })] },
     }
-    const response = await app([page("x", "/x", undefined, { loader: async () => ({ load }), slots })]).ask("/x?q=bad")
+    const response = await app([page("x", "/x", { leave: { fn: leave } }, { slots })]).ask("/x?q=bad")
     expect(response.status).toBe(302)
     expect(response.headers.get("set-cookie")).toContain("seen=1")
   })
@@ -439,14 +374,11 @@ describe("the readParams of a record", () => {
   const post = { post: { fn: given, i: { id: p("id"), locale: p("locale") } } }
 
   test("are what param() of the page, its layout and its slot gives, and nothing else of the page has them", async () => {
-    const mod = { load: ({ params }) => Object.keys(params) } as LoaderModule
     const { ask, values, rendered } = app(
       [
         page("shop", "/shop", undefined, {
           children: [
             page("shop-id", "/shop/:id", post, {
-              loader: async () => mod,
-              sharedLoader: async () => mod,
               readParams,
               slots: { side: { routes: [page("shop-id@side", "/shop/:id", post, { readParams })] } },
             }),
@@ -459,7 +391,6 @@ describe("the readParams of a record", () => {
     const read = { post: { id: "7", locale: "fr" } }
     expect(values()).toEqual({ "layout:default": { menu: readParams }, "shop-id": read, "shop-id@side": read })
     expect(rendered[0]!.route.params).toEqual({ id: "7" })
-    expect(rendered[0]!.payload.data).toEqual({ "shop-id": ["id"] })
   })
 
   test("of the path a URL no page matches starts with are what its layout reads with, so the root not-found component shows", async () => {
@@ -724,6 +655,46 @@ describe("a read of a function of app/", () => {
     expect(await response.text()).toContain("built")
     expect([response.status, list]).toEqual([200, []])
   })
+
+  const away = {
+    returned: () => rewrite("/login", { status: 401 }),
+    thrown: () => {
+      throw rewrite("/login", { status: 401 })
+    },
+  }
+  test.each(["returned", "thrown"] as const)("a rewrite it %s shows its target at the URL asked for", async (how) => {
+    const { ask, rendered, errors } = app([ofApp("x", "/x", { go: { fn: away[how] } }), page("login", "/login")])
+    const response = await ask("/x")
+    expect([response.status, response.headers.get("location")]).toEqual([401, null])
+    const payload = parse(/id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(await response.text())![1]!)
+    expect(payload).toMatchObject({ rewrite: "/login" })
+    expect(rendered.map(({ route }) => route.name)).toEqual(["login"])
+    expect(errors).toEqual([])
+  })
+
+  test("its rewrite comes after a redirect and an error of the level above", async () => {
+    const below = (outer: () => unknown) =>
+      app([
+        ofApp(
+          "outer",
+          "/a",
+          { go: { fn: outer } },
+          { children: [ofApp("inner", "/a/b", { go: { fn: away.thrown } })] },
+        ),
+        page("login", "/login"),
+      ])
+    const moved = below(() => redirect("/moved"))
+    const redirected = await moved.ask("/a/b")
+    expect([redirected.status, redirected.headers.get("location")]).toEqual([302, "/moved"])
+    const down = below(() => {
+      throw createError({ status: 503 })
+    })
+    expect((await down.ask("/a/b")).status).toBe(503)
+    for (const { rendered } of [moved, down]) expect(rendered.map(({ route }) => route.name)).not.toContain("login")
+    const open = below(() => "open")
+    expect((await open.ask("/a/b")).status).toBe(401)
+    expect(open.rendered.map(({ route }) => route.name)).toEqual(["login"])
+  })
 })
 
 describe("under a cache rule", () => {
@@ -833,10 +804,6 @@ describe("on a shell", () => {
 
   const RULES = { routeRules: { "/x": { prerender: "shell" as const } } }
   const who = (event: HamurEvent) => getCookie(event, "user") ?? "guest"
-  const loading = (load: () => unknown): Partial<LazyRoute> => {
-    const mod = { load } as LoaderModule
-    return { loader: async () => mod, sharedLoader: async () => mod }
-  }
 
   /** `/x` as the build renders it. */
   async function built(routes: LazyRoute[], more: Partial<AppHandlerOptions> = {}, settlesReads = false) {
@@ -878,7 +845,7 @@ describe("on a shell", () => {
     expect(ran.splice(0)).toEqual(["post"])
     expect(shell.html).toContain("post for guest")
     expect(shell.html).not.toContain("secret of")
-    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "x", key: "mine", read: true }])
+    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, level: "x", read: "mine" }])
     const stored = structuredClone(shell)
     await Promise.all(
       ["ada", "eve"].map(async (user) => {
@@ -912,7 +879,7 @@ describe("on a shell", () => {
       { layouts: { default: layout("default", { user: { fn: mine, lazy } }) } },
     )
     expect(runs).toBe(0)
-    expect(shell.holes.map((hole) => hole.kind === "deferred" && [hole.route, hole.key])).toEqual([
+    expect(shell.holes.map((hole) => hole.kind === "deferred" && [hole.level, hole.read])).toEqual([
       ["layout:default", "user"],
       ["x", "mine"],
       ["x@side", "size"],
@@ -942,31 +909,6 @@ describe("on a shell", () => {
       [1, false, "post in fr"],
       [2, false, "side in fr"],
     ])
-  })
-
-  test("a load file beside the reads runs for a request when one of its own values is a hole", async () => {
-    for (const deferred of [true, false]) {
-      let loads = 0
-      const late = get(async () => "of the read")
-      const { ask } = await shelled([
-        page(
-          "x",
-          "/x",
-          { late: { fn: late, lazy: true } },
-          loading(() => ({ late: (loads++, deferred ? wait(5).then(() => "of the load") : "of the build") })),
-        ),
-      ])
-      expect(loads).toBe(1)
-      expect(resolved(await (await ask("/x")).text())).toEqual(
-        deferred
-          ? [
-              [0, false, "of the load"],
-              [1, false, "of the read"],
-            ]
-          : [[0, false, "of the read"]],
-      )
-      expect(loads).toBe(deferred ? 2 : 1)
-    }
   })
 
   test("what a lazy read writes is in neither the build's answer nor a visitor's", async () => {
@@ -1048,7 +990,7 @@ describe("on a shell", () => {
       layouts: { default: layout("default", lazyOf("default")), team: layout("team", lazyOf("team")) },
       middleware: [pick] as never,
     })
-    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "layout:default", key: "user", read: true }])
+    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, level: "layout:default", read: "user" }])
     for (const user of ["ada", "eve"])
       expect(resolved(await (await ask("/x", { cookie: `user=${user}` })).text())).toEqual([
         [0, false, `default of ${user}`],
@@ -1130,8 +1072,6 @@ describe("on a shell", () => {
         handler: async () => ({ default: eventHandler(() => $fetch("/api/doc")) }),
       },
     ])
-  const fromLoad = (load: (event: HamurEvent) => unknown) =>
-    loading((({ event }: { event: HamurEvent }) => load(event)) as never)
 
   /** Builds the shells of one app in order, and gives for each what fails it: the handlers that check whose answer it stores. */
   async function checksOf(routes: LazyRoute[], settlesReads = false) {
@@ -1176,77 +1116,27 @@ describe("on a shell", () => {
         await wait(20)
         return fn(undefined, { event })
       })
-      const load = fromLoad(async (event) => ({ doc: await fn(undefined, { event }) }))
-      expect(await checksOf([page("x", "/x", { doc: { fn: late } }, load)])).toEqual([[SHOW]])
+      expect(await checksOf([page("x", "/x", { doc: { fn: late }, now: { fn } })])).toEqual([[SHOW]])
       const cached = defineCachedFunction(() => $fetch(path), { maxAge: 60, getKey: () => path })
       expect(
         await checksOf([
-          page("x", "/x", undefined, load),
-          page("y", "/y", { doc: { fn } }),
-          page(
-            "z",
-            "/z",
-            undefined,
-            fromLoad(async () => ({ doc: await cached() })),
-          ),
-          page("w", "/w", { doc: { fn: get(() => cached()) } }),
+          page("x", "/x", { doc: { fn } }),
+          page("y", "/y", { doc: { fn: get(() => cached()) } }),
+          page("z", "/z", { doc: { fn: get(() => cached()) } }),
         ]),
-      ).toEqual([[], [SHOW], [], [SHOW]])
+      ).toEqual([[SHOW], [SHOW], [SHOW]])
     }
-  })
-
-  test("a check a load file asks for is not listed, whether it waits for the value or not", async () => {
-    const show = checked()
-    const own = { own: { fn: get(() => "own") } }
-    const routes = [
-      page(
-        "x",
-        "/x",
-        own,
-        fromLoad(async (event) => ({ doc: await show(undefined, { event }) })),
-      ),
-      page(
-        "y",
-        "/y",
-        own,
-        fromLoad((event) => ({ doc: show(undefined, { event }) })),
-      ),
-    ]
-    expect(await checksOf(routes)).toEqual([[], []])
-    expect(await checksOf(routes, true)).toEqual([[], []])
-  })
-
-  test("a read that takes a value a load began has the check of it listed, on the same page and on a later one", async () => {
-    const show = checked()
-    const summary = get((_input, { event }) => show(undefined, { event }))
-    const late = get(async (_input, { event }) => {
-      await wait(20)
-      return summary(undefined, { event })
-    })
-    const load = fromLoad(async (event) => ({ doc: await summary(undefined, { event }) }))
-    expect(await checksOf([page("x", "/x", { doc: { fn: late } }, load)])).toEqual([[SHOW]])
-    expect(await checksOf([page("x", "/x", undefined, load), page("y", "/y", { doc: { fn: summary } })])).toEqual([
-      [],
-      [SHOW],
-    ])
   })
 
   test("a read that calls a cached function has its check listed on every page", async () => {
     const show = checked()
     const cached = defineCachedFunction(async () => show(undefined, { event: useEvent() }), { maxAge: 60 })
     const read = (): Declared => ({ doc: { fn: get(() => cached()) } })
-    expect(
-      await checksOf([
-        page(
-          "x",
-          "/x",
-          undefined,
-          fromLoad(async () => ({ doc: await cached() })),
-        ),
-        page("y", "/y", read()),
-        page("z", "/z", read()),
-      ]),
-    ).toEqual([[], [SHOW], [SHOW]])
+    expect(await checksOf([page("x", "/x", read()), page("y", "/y", read()), page("z", "/z", read())])).toEqual([
+      [SHOW],
+      [SHOW],
+      [SHOW],
+    ])
   })
 
   test("a HEAD request runs no read", async () => {
@@ -1270,26 +1160,14 @@ describe("on a shell", () => {
     expect(html.startsWith(shell!.html)).toBe(false)
   })
 
-  test("for a static host the lazy reads settle into the shell, and the values of a load stay its holes", async () => {
+  test("for a static host the lazy reads settle into the shell, which keeps no hole", async () => {
     const late = get(async () => {
       await wait(5)
       return "of the read"
     })
-    const { shell, html } = await built(
-      [
-        page(
-          "x",
-          "/x",
-          { late: { fn: late, lazy: true } },
-          loading(() => ({ slow: wait(5).then(() => "of the load") })),
-        ),
-      ],
-      {},
-      true,
-    )
+    const { shell, html } = await built([page("x", "/x", { late: { fn: late, lazy: true } })], {}, true)
     expect(html).toContain("of the read")
-    expect(html).not.toContain("of the load")
-    expect(shell!.holes).toEqual([{ kind: "deferred", id: 0, route: "x", key: "slow" }])
+    expect(shell!.holes).toEqual([])
   })
 
   test("an island page with a lazy read cannot be one, as no payload holds the hole", async () => {
@@ -1375,4 +1253,195 @@ test("devReads hears each read that ended, with its input at the URL, whether an
   heard.length = 0
   expect((await ask("/down")).status).toBe(500)
   expect(heard).toMatchObject([{ level: "down", name: "post", cache: "miss" }])
+})
+
+describe("Server-Timing", () => {
+  const timing = (on: boolean) => ({ server: { logLevel: "silent" as const, serverTiming: on } })
+  const after = (ms: number, value: unknown) =>
+    get(async () => {
+      await wait(ms)
+      return value
+    })
+  const readEntries = (response: Response) =>
+    response.headers
+      .get("server-timing")!
+      .split(", ")
+      .filter((entry) => entry.startsWith("read"))
+
+  test("has one entry for the reads the page waits for: the layout's names, the chain's, then the slots'", async () => {
+    const side = page("x@side", "/x", { who: { fn: after(60, "ada") }, more: { fn: after(1, "more"), lazy: true } })
+    const { ask } = app(
+      [
+        page(
+          "x",
+          "/x",
+          { post: { fn: after(5, "post") }, later: { fn: after(5, "later"), lazy: true } },
+          { slots: { side: { routes: [side] } } },
+        ),
+      ],
+      { ...timing(true), layouts: { default: layout("default", { nav: { fn: after(5, "nav") } }) } },
+    )
+    const response = await ask("/x")
+    expect(response.headers.get("server-timing")).toMatch(
+      /^mw;dur=\d+\.\d, read;dur=\d+\.\d;desc="nav,post,who", render;dur=\d+\.\d, total;dur=\d+\.\d$/,
+    )
+    expect(Number(/^read;dur=([\d.]+)/.exec(readEntries(response)[0]!)![1])).toBeGreaterThanOrEqual(50)
+    await response.text()
+  })
+
+  test("has it when a read fails or redirects", async () => {
+    const down = get(() => {
+      throw new Error("down")
+    })
+    const { ask } = app(
+      [
+        page("down", "/down", { post: { fn: down }, more: { fn: after(1, "more") } }),
+        page("away", "/away", { post: { fn: get(() => redirect("/login")) } }),
+      ],
+      timing(true),
+    )
+    for (const [path, status, names] of [
+      ["/down", 500, "post,more"],
+      ["/away", 302, "post"],
+    ] as const) {
+      const response = await ask(path)
+      expect(response.status).toBe(status)
+      expect(readEntries(response)).toEqual([
+        expect.stringMatching(new RegExp(`^read;dur=\\d+\\.\\d;desc="${names}"$`)),
+      ])
+    }
+  })
+
+  test("has the reads of the page a rewrite leads to alone", async () => {
+    const from = page("from", "/from", undefined, {
+      component: async () => ({ default: "from", reads: { gate: { fn: () => rewrite("/to") } } }) as never,
+      reads: { gate: { code: true } },
+    })
+    const response = await app([from, page("to", "/to", { post: { fn: after(1, "post") } })], timing(true)).ask("/from")
+    expect(response.status).toBe(200)
+    expect(readEntries(response)).toEqual([expect.stringMatching(/;desc="post"$/)])
+  })
+
+  test("has one when a slot rewrites beside an error that a boundary catches", async () => {
+    const down = get(() => {
+      throw new Error("down")
+    })
+    const side = page("from@side", "/from", undefined, {
+      component: async () => ({ default: "side", reads: { gate: { fn: () => rewrite("/to") } } }) as never,
+      reads: { gate: { code: true } },
+    })
+    const inner = page("from", "/from", { post: { fn: down } }, { error: async () => ({ default: "boundary" }) })
+    const outer = page("outer", "/", undefined, { children: [inner], slots: { side: { routes: [side] } } })
+    const response = await app([outer, page("to", "/to", { post: { fn: after(1, "post") } })], timing(true)).ask(
+      "/from",
+    )
+    expect(response.status).toBe(200)
+    expect(readEntries(response)).toEqual([expect.stringMatching(/;desc="post"$/)])
+  })
+
+  test("has none for a page without reads, or with lazy ones alone", async () => {
+    const { ask } = app(
+      [page("plain", "/plain"), page("lazy", "/lazy", { later: { fn: after(1, "later"), lazy: true } })],
+      timing(true),
+    )
+    for (const path of ["/plain", "/lazy"]) {
+      const response = await ask(path)
+      expect(readEntries(response)).toEqual([])
+      await response.text()
+    }
+  })
+
+  test("off, a page with reads calls performance.now() no more often than one without", async () => {
+    const { ask } = app([page("plain", "/plain"), page("x", "/x", { post: { fn: after(1, "post") } })], timing(false))
+    const counts: number[] = []
+    for (const path of ["/plain", "/x"]) await (await ask(path)).text()
+    for (const path of ["/plain", "/x"]) {
+      const now = spyOn(performance, "now")
+      try {
+        const response = await ask(path)
+        expect(response.headers.get("server-timing")).toBeNull()
+        await response.text()
+        counts.push(now.mock.calls.length)
+      } finally {
+        now.mockRestore()
+      }
+    }
+    expect(counts[1]).toBe(counts[0]!)
+  })
+})
+
+test("an error of a read of the page, its layout or a slot has the phase read; what a handler threw is that of its call", async () => {
+  const load = () => {
+    throw new Error("down")
+  }
+  const down = { reads: { post: { code: true as const } } }
+  const failing = (name: string) => async () => ({ default: name, reads: { post: { fn: load } } }) as never
+  const { handler, ask } = app(
+    [
+      page("x", "/x", undefined, { ...down, component: failing("x") }),
+      page("around", "/around", undefined, { component: async () => ({ default: "a", meta: { layout: "team" } }) }),
+      page("beside", "/beside", undefined, {
+        slots: {
+          side: { routes: [page("beside@side", "/beside", undefined, { ...down, component: failing("beside@side") })] },
+        },
+      }),
+      page("called", "/called", { post: { fn: get(load) } }),
+    ],
+    { layouts: { team: Object.assign(failing("team"), down) } },
+  )
+  const phases: string[] = []
+  handler.hooks.hook("error", (_error, _event, { phase }) => void phases.push(phase))
+  for (const path of ["/x", "/around", "/beside", "/called"]) expect((await ask(path)).status).toBe(500)
+  expect(phases).toEqual(["read", "read", "read", "function"])
+})
+
+describe("a read whose handler answers rewrite()", () => {
+  const returned = () => get(() => rewrite("/login"))
+  const thrown = () =>
+    get(() => {
+      throw rewrite("/login")
+    })
+  const refusal = (fn: Fn) =>
+    expect.stringContaining(`HAMUR_E2490 posts.ts#${fn.id} answered rewrite("/login"); a handler`)
+  const messages = (errors: unknown[]) => errors.map((error) => (error as Error).message)
+
+  test("fails the page with a masked 500, from the page and from its layout", async () => {
+    for (const fn of [returned(), thrown()]) {
+      const own = app([page("x", "/x", { post: { fn } }), page("login", "/login")])
+      const inLayout = app([page("x", "/x"), page("login", "/login")], {
+        layouts: { default: layout("default", { post: { fn } }) },
+      })
+      for (const { ask, rendered, errors } of [own, inLayout]) {
+        const response = await ask("/x")
+        expect(response.status).toBe(500)
+        expect(await response.text()).not.toContain("HAMUR_E2490")
+        expect(rendered.map(({ route }) => route.name)).not.toContain("login")
+        expect(messages(errors)).toEqual([refusal(fn)])
+      }
+    }
+  })
+
+  test("rejects the promise of a lazy read with the masked error", async () => {
+    const fn = returned()
+    const { ask, values, errors } = app([page("x", "/x", { late: { fn, lazy: true } })])
+    const response = await ask("/x")
+    await response.text()
+    expect(response.status).toBe(200)
+    expect(await values().x.late.catch((error: unknown) => error)).toMatchObject({ status: 500 })
+    expect(messages(errors)).toEqual([refusal(fn)])
+  })
+
+  test("fails every page of a prerender that reads it", async () => {
+    for (const fn of [returned(), thrown()]) {
+      const { handler, errors } = app([page("x", "/x", { post: { fn } }), page("y", "/y", { post: { fn } })])
+      const shared = createSharedData()
+      for (const path of ["/x", "/y"]) {
+        const request = markPrerender(new Request(`http://localhost${path}`, { headers: HTML }))
+        const response = await handler.fetch(markSharedData(request, shared))
+        await response.text()
+        expect(response.status).toBe(500)
+      }
+      expect(messages(errors)).toEqual([refusal(fn), refusal(fn)])
+    }
+  })
 })

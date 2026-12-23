@@ -18,7 +18,6 @@ import {
 import { normalizeRuntimeApp, type AppConfigs } from "../../app/app.ts"
 import { fixedHead } from "../../app/head.ts"
 import type { AppHooks } from "../../app/hooks.ts"
-import type { LoaderModule, LoaderRoute } from "../../app/loader.ts"
 import { createHref } from "../../app/location.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { AppPluginRecord } from "../../app/plugin.ts"
@@ -117,12 +116,6 @@ export interface RenderPageOptions {
 export interface AppHandlerOptions {
   routes: LazyRoute[]
   layouts?: LayoutMap
-  /** The `app/layouts/<name>.server.ts` loader of each layout that has one. */
-  layoutLoaders?: Record<string, () => Promise<LoaderModule>>
-  /** The `searchKeys` of each layout loader that declares them. */
-  layoutSearchKeys?: Record<string, readonly string[]>
-  /** `sharedLoaders` of `#hamur/layouts`: the layouts whose loader is `<name>.load.ts`. */
-  layoutSharedLoaders?: Record<string, () => Promise<LoaderModule>>
   /** `#hamur/documents`: the text of each `app/documents/<name>.html`. */
   documents?: Record<string, string>
   appRoot?: AppRootLoader
@@ -339,7 +332,7 @@ export interface AppHandlerOptions {
   devFetchLog?: FetchLogOptions
   /** Dev only: told of each read of a page that ended in a server render, inside its request. */
   devReads?: (run: ReadRun) => void
-  /** Dev only: `devServer.slowWarning`, the ms after which a running loader, middleware, plugin or async-data handler logs once; `false` or unset, none. */
+  /** Dev only: `devServer.slowWarning`, the ms after which a running read, middleware, plugin or async-data handler logs once; `false` or unset, none. */
   devSlowWarning?: number | false
   /** Dev only: the mapped stack lines that a JSON error answer carries. */
   errorStack?: (error: unknown) => Promise<string[]>
@@ -370,9 +363,6 @@ const EMPTY_MANIFEST: Manifest = { entry: "", css: [], routes: {} }
 export function handlerOptions({
   routes,
   layouts = {},
-  layoutLoaders = {},
-  layoutSearchKeys = {},
-  layoutSharedLoaders = {},
   documents = {},
   appRoot,
   notFound: rootNotFound,
@@ -490,9 +480,6 @@ export function handlerOptions({
   return {
     routes,
     layouts,
-    layoutLoaders,
-    layoutSearchKeys,
-    layoutSharedLoaders,
     documents,
     appRoot,
     rootNotFound,
@@ -609,9 +596,6 @@ export type HandlerOptions = ReturnType<typeof handlerOptions>
 export function derivedOptions(options: HandlerOptions) {
   const {
     routes,
-    layoutLoaders,
-    layoutSearchKeys,
-    layoutSharedLoaders,
     documents,
     rootNotFound,
     notFoundMode,
@@ -655,17 +639,6 @@ export function derivedOptions(options: HandlerOptions) {
       : Object.keys(fixedTable).length
         ? (route) => (Object.hasOwn(fixedTable, route.name) ? fixedTable[route.name] : undefined)
         : undefined
-  const layoutRoutes = new Map<string, LoaderRoute>(
-    Object.entries(layoutLoaders).map(([name, loader]) => [
-      name,
-      {
-        name: `layout:${name}`,
-        loader: memoImport(loader),
-        ...(layoutSearchKeys[name] ? { searchKeys: layoutSearchKeys[name] } : {}),
-        ...(Object.hasOwn(layoutSharedLoaders, name) ? { sharedLoader: memoImport(layoutSharedLoaders[name]!) } : {}),
-      },
-    ]),
-  )
   const minifyBody = (html: string) => (minifying?.body ? minifyHtml(html) : html)
   const documentTemplates = new Map<string, DocumentTemplate>()
   for (const [name, source] of Object.entries(documents)) {
@@ -797,7 +770,6 @@ export function derivedOptions(options: HandlerOptions) {
   return {
     ...options,
     fixedSource,
-    layoutRoutes,
     minifyBody,
     documentTemplates,
     devTasks,

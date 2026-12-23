@@ -57,9 +57,10 @@ export default () => ({ start: probe.start, timer: probe.timer, now: attempt() }
   "server/cached.ts": `import { defineHandler, getCookie } from "hamur/server";
 export const cached = defineHandler({ route: "/api/cached", method: "GET", cache: { maxAge: 60 }, handler: () => ({ cookie: getCookie("sid") ?? null }) });`,
   "app/pages/index.ts": `export default () => ${JSON.stringify(Array.from({ length: COUNT }, (_, i) => `<a href="/who/${i}">${i}</a>`).join(""))};`,
-  "app/pages/who/[id].ts": `export default (params) => "<h1>" + params.id + "</h1>";`,
-  "app/pages/who/[id].load.ts": `import { whoMark } from "#server";
-export const load = ({ params }) => whoMark({ id: params.id });`,
+  "app/pages/who/[id].ts": `import { param, read } from "hamur/app";
+import { whoMark } from "#server";
+export const reads = { who: read(whoMark, { id: param("id") }) };
+export default (params) => "<h1>" + params.id + "</h1>";`,
   "server/who.ts": `import { defineHandler, useEvent } from "hamur/server";
 import { currentPath } from "./utils/user.ts";
 
@@ -159,7 +160,7 @@ describe("useEvent() through the request context on every preset", () => {
     ["netlify", "bun", ".netlify/v1/functions/server/server.mjs", "fetch"],
     ["cloudflare", "bun", ".output/server/index.mjs", "fetch"],
   ] as const) {
-    test(`${preset} on ${runtime}: ${COUNT} concurrent requests read their own event from a helper and a loader; outside, cached and off probes`, async () => {
+    test(`${preset} on ${runtime}: ${COUNT} concurrent requests read their own event from a helper and a read; outside, cached and off probes`, async () => {
       const root = await built(preset)
       expect(await drive(root, runtime, { ENTRY: pathToFileURL(join(root, entry)).href, MODE: mode })).toEqual(OK)
       const off = await built(preset, OFF_CONFIG)
@@ -204,7 +205,7 @@ describe("useEvent() through the request context on every preset", () => {
     }
   }, 120_000)
 
-  test("static: the prerender's in-process requests each read their own event in the loader", async () => {
+  test("static: the prerender's in-process requests each read their own event in the read", async () => {
     const root = await built("static")
     const dirs = await readdir(join(root, ".output/public/who"))
     expect(dirs).toHaveLength(COUNT)

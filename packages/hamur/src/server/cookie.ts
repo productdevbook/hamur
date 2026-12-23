@@ -1,7 +1,7 @@
 import { ask } from "./answer-mask.ts"
 import { useEvent } from "./context.ts"
 import { cookieSecrets, parseSignedCookie, signCookieValue, verifyCookieValue } from "./crypto/signed-cookie.ts"
-import type { HamurEvent } from "./event.ts"
+import { inputOf, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 
@@ -17,7 +17,7 @@ export function getCookie(event: HamurEvent, name: string): string | undefined
 export function getCookie(...args: [string] | [HamurEvent, string]): string | undefined {
   const [event, name] = typeof args[0] === "string" ? [useEvent(), args[0]] : (args as [HamurEvent, string])
   assertStaticRead(event, `the cookie ${JSON.stringify(name)}`)
-  const cookies = parseCookies(requestHeaders(event.request).get("cookie"))
+  const cookies = parseCookies(requestHeaders(inputOf(event)).get("cookie"))
   return Object.hasOwn(cookies, name) ? cookies[name] : undefined
 }
 
@@ -201,6 +201,6 @@ export function createForwardedCookies(
       for (const line of lines) appendSetCookie(event, line)
       forwarded.push(lines)
     },
-    header: () => forwarded.reduce(withSetCookies, requestHeaders(event.request).get("cookie")),
+    header: () => forwarded.reduce(withSetCookies, requestHeaders(inputOf(event)).get("cookie")),
   }
 }

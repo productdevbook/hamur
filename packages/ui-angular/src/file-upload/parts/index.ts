@@ -75,6 +75,8 @@ export class FileUploadRoot implements AfterContentInit {
   readonly locale = input<NonNullable<Options['locale']> | undefined>(undefined)
   readonly name = input<string | undefined>(undefined)
   readonly form = input<string | undefined>(undefined)
+  /** A ref to imperative actions: `add(files)`. */
+  readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
   readonly id = input<string | undefined>(undefined)
   /** The files. Use when controlled. The value is shown and submitted as given. */
   readonly value = input<File[] | undefined>(undefined)

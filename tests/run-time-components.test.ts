@@ -3,7 +3,6 @@ import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
 import type { ChunkGraph } from "../packages/hamur/src/runtime/preload.ts"
-import { parse } from "../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
 import { gzipSizes, staticGraph, type GraphFile } from "./utils/static-graph.ts"
 
@@ -42,18 +41,6 @@ const PAGES: Record<string, string> = {
   "app/pages/document-alert.ts": page("alert"),
   "app/pages/document-badge.ts": page("badge"),
   "app/pages/document-still.ts": page("alert", 'export const meta = { hydrate: "islands" }\n'),
-  "app/pages/document-turn.ts": `import { useData } from "@hamur/adapter-html"
-import { MarkdownRenderer } from "@hamur/adapter-html/markdown"
-
-export default function Page(): string {
-  const { name } = useData() as unknown as { name: string }
-  return \`<main>\${MarkdownRenderer({ value: ["root", {}, [name, {}, "text"]] })}</main>\`
-}
-`,
-  "app/pages/document-turn.load.ts": `let calls = 0
-export const serialization = "never"
-export const load = () => ({ name: calls++ % 2 ? "badge" : "alert" })
-`,
 }
 
 const readManifest = async (app: Fixture): Promise<Manifest> =>
@@ -79,7 +66,6 @@ describe("the components of documents an html app renders at run time", () => {
       prepare: (root) => writeDoorFiles(root, { ...COMPONENTS, ...PAGES }),
       config: {
         build: { minChunkSize: 0 },
-        routeRules: { "/document-turn": { prerender: true } },
         hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) },
       },
     })
@@ -107,16 +93,6 @@ describe("the components of documents an html app renders at run time", () => {
   test("a page requests the chunk of each component its document names and of no other", async () => {
     expect(await marksOf("/document-alert")).toEqual(["alert"])
     expect(await marksOf("/document-badge")).toEqual(["badge"])
-  })
-
-  test("a payload file whose data a second render wrote names the components of both renders", async () => {
-    const text = await Bun.file(join(app.root, ".output/public/document-turn/_payload.json")).text()
-    const { data, documentComponents } = parse(text) as {
-      data: Record<string, { name: string }>
-      documentComponents: string[]
-    }
-    expect(documentComponents).toContain(data["document-turn"]!.name)
-    expect(documentComponents).toEqual(["alert", "badge"])
   })
 
   test("a page without a renderer requests neither the list nor a component", async () => {

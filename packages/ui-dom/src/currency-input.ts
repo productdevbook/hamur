@@ -464,6 +464,7 @@ export class CurrencyInputController {
     const result = getCurrencyInputFallback({
       previousText,
       text,
+      caret: options.caret,
       typed: options.typed,
       state,
       config,

@@ -1,12 +1,17 @@
 import { Component } from "@angular/core"
-import { injectData, injectDeferred } from "@hamur/adapter-angular"
+import { injectData, injectDeferred, read } from "@hamur/adapter-angular"
 import type { PageMeta } from "hamur/app"
+import { getProduct, getReviews } from "#server"
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
+export const reads = {
+  product: read(getProduct, { id: "lamp" }),
+  reviews: read(getReviews, { id: "lamp" }, { lazy: true }),
+}
 
 @Component({
   template: `<main>
-    <h1>{{ data().title }}</h1>
+    <h1>{{ data().product.name }}</h1>
     @if (reviews.hasValue()) {
       <ul>
         @for (text of reviews.value(); track text) {
@@ -21,6 +26,6 @@ export const meta = { rules: { stream: true } } satisfies PageMeta
   </main>`,
 })
 export default class Reviews {
-  readonly data = injectData<{ title: string; reviews: Promise<string[]> }>()
+  readonly data = injectData(reads)
   readonly reviews = injectDeferred(this.data().reviews)
 }
