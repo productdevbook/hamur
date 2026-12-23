@@ -9,6 +9,7 @@ import { hamurVersion, homeSource } from "./build/home-source.ts"
 import { firstPartySentence } from "./lib/module-list.ts"
 import content from "@hamur/content"
 import fonts from "@hamur/fonts"
+import ogImage from "@hamur/og-image"
 import seo from "@hamur/seo"
 
 const BASE =
@@ -60,9 +61,11 @@ export default defineConfig(() => ({
           weights: ["100 900"],
           unicodeRange: LATIN,
         },
-        { name: "Paper Mono", src: "public/fonts/paper-mono.woff2", weights: ["400 600"] },
+        { name: "Paper Mono", src: "public/fonts/paper-mono-600.woff2", weights: ["400 600"] },
       ],
     }),
+    // The file name is what the module looks Paper Mono up by; the pictures use one weight of it.
+    ogImage({ fonts: ["Inter:700", "Paper Mono:600"], emoji: false }),
   ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
   runtimeConfig: {
