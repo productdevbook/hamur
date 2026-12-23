@@ -13,6 +13,7 @@ const NODE_MODULES = /[\\/]node_modules[\\/]/
 const HMR_RUNTIME = join(import.meta.dir, "runtime/hmr.ts")
 const CLIENT_RUNTIME = join(import.meta.dir, "runtime/client.ts")
 const HYDRATION_DEV = join(import.meta.dir, "runtime/hydration-dev.ts")
+const HEAD_TITLE = join(import.meta.dir, "HeadTitle.svelte")
 const AWAIT = join(import.meta.dir, "Await.svelte")
 const AWAIT_ASYNC = join(import.meta.dir, "AwaitAsync.svelte")
 const PREPROCESSED: Record<string, string> = {
@@ -40,6 +41,12 @@ interface MarkupNode {
   fragment?: { nodes: MarkupNode[] }
 }
 
+interface TitleRoot {
+  fragment: unknown
+  instance: { content: { start: number } } | null
+  module: { content: { start: number } } | null
+}
+
 /** The local names under which a script imports `DevOnly` from this adapter. */
 function devOnlyNames(source: string): Set<string> {
   const names = new Set<string>()
@@ -54,6 +61,13 @@ function devOnlyNames(source: string): Set<string> {
   }
   return names
 }
+
+/** Svelte parses a `<style>` block as CSS and throws on Sass or Less text; blanking it keeps every offset. */
+const withoutStyles = (source: string): string =>
+  source.replace(
+    STYLE_BLOCK,
+    (_, open: string, body: string, close: string) => `${open}${body.replace(/[^\n]/g, " ")}${close}`,
+  )
 
 /** Production: empties every `<DevOnly>` of the markup except its `fallback` snippet; the removed text leaves its line breaks. */
 export function dropDevOnlyMarkup(source: string): string {
@@ -89,17 +103,58 @@ export function dropDevOnlyMarkup(source: string): string {
 }
 
 /**
+ * A `<title>` in `<svelte:head>` becomes this adapter's `HeadTitle`, so Hamur's head is the one that writes the
+ * document's title, on the server and in the browser. No line moves; a source that does not parse is returned as it is.
+ */
+export function titleToHead(source: string, component = HEAD_TITLE): string {
+  if (!source.includes("<svelte:head") || !source.includes("<title")) return source
+  let root: TitleRoot
+  try {
+    root = parse(withoutStyles(source), { modern: true }) as unknown as TitleRoot
+  } catch {
+    return source
+  }
+  const edits: Array<[start: number, end: number, text: string]> = []
+  const seen = new Set<object>()
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null || seen.has(node)) return
+    seen.add(node)
+    if (Array.isArray(node)) return node.forEach(visit)
+    const { type, start, end, fragment } = node as MarkupNode
+    if (type === "TitleElement") {
+      const parts = fragment!.nodes
+      const only = parts.length === 1 && parts[0]!.type === "ExpressionTag"
+      const text = parts
+        .map((part) => {
+          const written = source.slice(part.start, part.end)
+          return part.type === "Text" ? written.replaceAll('"', "&quot;") : written
+        })
+        .join("")
+      edits.push([start, end, `<Hamur__Title title=${only ? text : `"${text}"`} />`])
+      return
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== "metadata" && key !== "parent") visit(value)
+  }
+  visit(root.fragment)
+  if (!edits.length) return source
+  const load = `import Hamur__Title from ${JSON.stringify(component)};`
+  const script = root.instance ?? root.module
+  if (script) edits.push([script.content.start, script.content.start, load])
+  else edits.push([0, 0, `<script>${load}</script>`])
+  let out = source
+  for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0]))
+    out = `${out.slice(0, start)}${text}${out.slice(end)}`
+  return out
+}
+
+/**
  * The source locator, dev only: gives the markup's single root element, when it is a plain HTML element, `data-hamur-src="<file>:<line>:<column>"`.
  * The insertion stays on its line, so no line moves; a source that does not parse is returned as it is.
  */
 export function locateRootElement(source: string, file: string): string {
   let root: { fragment: { nodes: MarkupNode[] } }
   try {
-    const scriptsOnly = source.replace(
-      STYLE_BLOCK,
-      (_, open: string, body: string, close: string) => `${open}${body.replace(/[^\n]/g, " ")}${close}`,
-    )
-    root = parse(scriptsOnly, { filename: file, modern: true }) as unknown as typeof root
+    root = parse(withoutStyles(source), { filename: file, modern: true }) as unknown as typeof root
   } catch {
     return source
   }
@@ -356,12 +411,7 @@ function stateRune(init: Node | null): string | undefined {
 export function hotTransform(source: string, file: string, rootDir: string, runtime = HMR_RUNTIME): string {
   let ast: { instance: Node | null; module: Node | null }
   try {
-    // Svelte parses a <style> block as CSS and throws on Sass or Less text; blanking it keeps every script offset.
-    const scriptsOnly = source.replace(
-      STYLE_BLOCK,
-      (_, open: string, body: string, close: string) => `${open}${body.replace(/[^\n]/g, " ")}${close}`,
-    )
-    ast = parse(scriptsOnly, { filename: file, modern: true }) as unknown as typeof ast
+    ast = parse(withoutStyles(source), { filename: file, modern: true }) as unknown as typeof ast
   } catch {
     return source
   }
@@ -522,11 +572,9 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
         const file = locatable(path)
         const entry = cache?.lookup(path, written, JSON.stringify(["svelte", file, hmr, svelteAsync, ctx.rootDir]))
         if (entry?.output) return entry.output
-        const marked = dev
-          ? file === undefined
-            ? written
-            : locateRootElement(written, file)
-          : dropDevOnlyMarkup(written)
+        const marked = titleToHead(
+          dev ? (file === undefined ? written : locateRootElement(written, file)) : dropDevOnlyMarkup(written),
+        )
         const id = appModule(path)
         const hot = id === undefined ? marked : hotTransform(marked, join(ctx.rootDir, id), ctx.rootDir)
         const preprocessed = await preprocessStyles(hot, path, ctx.preprocessStyle)

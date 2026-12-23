@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { redirect } from "hamur/app"
 import { defineHandler, fail, isActionFailure } from "hamur/server"
 
 declare const api: typeof import("./index.ts")
@@ -25,6 +26,24 @@ test("the state and failure of an action and the result of a form are typed from
     const result = api.useForm(add).result
     if (result && isActionFailure(result)) same<Equal<typeof result.data, { message: string }>>()
     return status
+  }
+  expect(typeof typed).toBe("function")
+})
+
+const leave = defineHandler({ handler: ({ a }: { a?: string }) => (a ? { a } : redirect("/done")) })
+const gone = defineHandler({ handler: () => redirect("/done") })
+const link = defineHandler({ handler: () => ({ to: "/a", status: 1, external: false, label: "kept" }) })
+
+test("a redirect() a handler returns is no part of what its action and form hold", () => {
+  const typed = () => {
+    const state = api.useAction(leave).state
+    same<Equal<typeof state, { a: string } | undefined>>()
+    const result = api.useForm(leave).result
+    same<Equal<typeof result, { a: string } | undefined>>()
+    const none = api.useAction(gone).state
+    same<Equal<typeof none, undefined>>()
+    const kept = api.useAction(link).state
+    same<Equal<typeof kept, { to: string; status: number; external: boolean; label: string } | undefined>>()
   }
   expect(typeof typed).toBe("function")
 })

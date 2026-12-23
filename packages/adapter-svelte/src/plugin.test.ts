@@ -21,6 +21,7 @@ import {
   preprocessStyles,
   styleGuard,
   sveltePlugin,
+  titleToHead,
 } from "./plugin.ts"
 import { cliEnv } from "../../../tests/utils/cli-env.ts"
 
@@ -587,6 +588,33 @@ describe("dropDevOnlyMarkup", () => {
     const other = `<script>\n  import DevOnly from "./DevOnly.svelte";\n</script>\n<DevOnly><p>x</p></DevOnly>\n`
     expect(dropDevOnlyMarkup(other)).toBe(other)
     expect(dropDevOnlyMarkup("<p>x</p>")).toBe("<p>x</p>")
+  })
+})
+
+describe("titleToHead", () => {
+  const load = 'import Hamur__Title from "/title.svelte";'
+
+  test("a title in svelte:head becomes HeadTitle, on the lines it was on", () => {
+    const page = (title: string, script = "") =>
+      `<script lang="ts">${script}\n  let n = 1;\n</script>\n<svelte:head>\n  {#if n}${title}{/if}\n</svelte:head>\n<svg><title>icon</title></svg>\n`
+    for (const [title, attribute] of [
+      ['<title>A &amp; "b"\n {n}</title>', 'title="A &amp; &quot;b&quot;\n {n}"'],
+      ['<title>{n ? "a" : "b"}</title>', 'title={n ? "a" : "b"}'],
+      ["<title>{n} of {n}</title>", 'title="{n} of {n}"'],
+    ] as const) {
+      const out = titleToHead(page(title), "/title.svelte")
+      expect(out).toBe(page(`<Hamur__Title ${attribute} />`, load))
+      for (const target of ["client", "server"] as const)
+        expect(() => compileSvelte("/app/page.svelte", out, target)).not.toThrow()
+    }
+  })
+
+  test("a file with no script gets one, and a file with no such title stays as it is", () => {
+    expect(titleToHead("<svelte:head><title>A</title></svelte:head>", "/title.svelte")).toBe(
+      `<script>${load}</script><svelte:head><Hamur__Title title="A" /></svelte:head>`,
+    )
+    const icon = '<svelte:head><meta name="a" /></svelte:head><svg><title>icon</title></svg>'
+    expect(titleToHead(icon)).toBe(icon)
   })
 })
 
