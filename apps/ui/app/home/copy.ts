@@ -109,12 +109,16 @@ export interface Copy extends Chrome {
     english?: string
     show: string
     all: string
-    update: string
+    breaking: string
+    /** How many releases show; both hold `{n}`. */
+    shown: string
+    breaks: string
+    newest: string
+    /** Holds `{version}`. */
+    rest: string
+    earlier: string
     groups: Record<ReceiptGroup, string>
-    marks: { new: string; better: string; fixed: string; changed: string }
-    total: string
     older: string
-    bye: string
   }
   benchmarks: {
     title: string
@@ -122,6 +126,7 @@ export interface Copy extends Chrome {
     /** Holds `{date}` and `{commit}`. */
     measured: string
     app: string
+    figure: string
     /** Holds `{runtime}`. */
     on: string
     /** The note of `install` holds `{size}`; the notes of the two p99 figures explain p99. */
@@ -129,8 +134,8 @@ export interface Copy extends Chrome {
     islands: string
     shorter: string
     longer: string
-    /** What the navigation figures stand for. */
-    phone: [title: string, text: string]
+    /** Where the page changes are measured. */
+    phone: string
     reload: string
     time: [title: string, text: string]
     past: [title: string, text: string]
@@ -138,6 +143,8 @@ export interface Copy extends Chrome {
     commit: string
     ran: string
     table: string
+    /** Holds `{name}`. */
+    apps: string
     framework: string
     /** The lines hold `{machine}`, `{node}` and `{bun}`. */
     how: { title: string; lines: string[]; nav: string }
@@ -151,14 +158,15 @@ export interface Copy extends Chrome {
     english?: string
     all: string
     minutes: string
-    slices: string
-    left: string
-    last: string
-    eaten: string
-    end: string
     edit: string
     older: string
     newer: string
+    /** The list's heading while it has one post. */
+    one: string
+    next: string
+    /** In the place of an older and of a newer post. */
+    first: string
+    soon: string
     /** A post's title and description by its slug; one that is not here shows the English ones. */
     posts: Record<string, [title: string, description: string]>
   }

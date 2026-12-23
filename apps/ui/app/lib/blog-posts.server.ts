@@ -48,16 +48,6 @@ export async function loadPosts(): Promise<PostMeta[]> {
   return (await sources()).map((source) => source.meta)
 }
 
-/** The index's rows with the number of each post's `##` sections. */
-export async function loadSliced() {
-  return Promise.all(
-    (await loadPosts()).map(async (meta) => {
-      const { toc } = (await loadPost(meta.slug))!
-      return { ...meta, slices: toc.filter((heading) => !heading.depth).length }
-    }),
-  )
-}
-
 /** One post, rendered, with its neighbours by date; null when no file has the slug. */
 export async function loadPost(slug: string): Promise<Post | null> {
   const all = await sources()

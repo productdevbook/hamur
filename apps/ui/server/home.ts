@@ -9,12 +9,12 @@ import type { Copy } from '../app/home/copy'
 import { DEMOS, type Demo } from '../app/home/demos'
 import { inLang, langOf, LANGS, PREFIXED, type Lang } from '../app/home/lang'
 import type { App } from '../app/home/metrics'
-import type { Receipt } from '../app/home/receipts'
+import type { Receipt, ReceiptLine } from '../app/home/receipts'
 import { loadReceipts } from '../app/home/receipts-source.server'
 import { readRuns, type AppRuns } from '../app/home/runs'
 import { TEST_RUN } from '../app/home/test-run'
 import { postImage, type Post, type PostMeta, type Share } from '../app/lib/blog'
-import { inline, loadPost, loadPosts, loadSliced } from '../app/lib/blog-posts.server'
+import { inline, loadPost, loadPosts, renderMarkdown } from '../app/lib/blog-posts.server'
 import { loadChangelog } from '../app/lib/changelog-source.server'
 import { exampleCode } from '../app/lib/code-blocks'
 import {
@@ -68,6 +68,8 @@ const linked = (lang: Lang, text: string) =>
   inline(
     text
       .replace('(changelog)', `(${inLang(lang, '/changelog')})`)
+      .replace('(benchmarks)', `(${inLang(lang, '/benchmarks')})`)
+      .replace('(rss)', '(/blog/rss.xml)')
       .replace('(github)', `(${GITHUB_URL}/releases)`)
       .replace('(issues)', `(${GITHUB_URL}/issues)`)
       .replace('(integrations)', '(/integrations)')
@@ -289,26 +291,65 @@ export const getHome = defineHandler({
   },
 })
 
+export interface ShownRelease extends Pick<
+  Receipt,
+  'id' | 'kind' | 'version' | 'date' | 'latest' | 'line' | 'groups'
+> {
+  /** The date without and with its year. */
+  shown: string
+  full: string
+  /** HTML. */
+  lead: string
+  breaking: ReceiptLine[]
+  notes: { title: string; html: string }[]
+}
+
 export interface ChangelogData {
-  t: Chrome & Pick<Copy, 'changelog'> & { latest: string }
+  t: Chrome & Pick<Copy, 'changelog'>
   /** HTML. */
   older: string
-  receipts: (Receipt & { shown: string })[]
+  releases: ShownRelease[]
   share: Share
+}
+
+const CHANGELOG = 'CHANGELOG.md'
+
+async function releaseIn(
+  lang: Lang,
+  { id, kind, version, date, latest, line, lead, groups, notes }: Receipt,
+): Promise<ShownRelease> {
+  return {
+    id,
+    kind,
+    version,
+    date,
+    latest,
+    line,
+    shown: dateIn(lang, date, 'long'),
+    full: dateIn(lang, date, 'long', true),
+    lead: (await renderMarkdown(lead, CHANGELOG)).html,
+    breaking: groups.find(({ title }) => title === 'Breaking Changes')?.lines ?? [],
+    groups: groups.filter(({ title }) => title !== 'Breaking Changes'),
+    notes: await Promise.all(
+      notes.map(async ({ title, text }) => ({
+        title,
+        html: (await renderMarkdown(text, CHANGELOG)).html,
+      })),
+    ),
+  }
 }
 
 export const getChangelog = defineHandler({
   method: 'GET',
   input: inLanguage,
-  handler({ lang }): ChangelogData {
+  async handler({ lang }): Promise<ChangelogData> {
     const t = COPY[lang]
     const { ui, server } = loadReceipts()
+    const releases = [...ui, ...server].toSorted((a, b) => b.date.localeCompare(a.date))
     return {
-      t: { ...chrome(t), changelog: t.changelog, latest: t.fresh.latest },
+      t: { ...chrome(t), changelog: t.changelog },
       older: linked(lang, t.changelog.older),
-      receipts: [...ui, ...server]
-        .toSorted((a, b) => b.date.localeCompare(a.date))
-        .map((receipt) => ({ ...receipt, shown: dateIn(lang, receipt.date, 'long') })),
+      releases: await Promise.all(releases.map((release) => releaseIn(lang, release))),
       // The notes are in English under every language, so the English page is the one to list.
       share: {
         title: t.changelog.title,
@@ -325,8 +366,6 @@ export interface BenchmarksData {
   apps: Record<App, AppRuns>
   /** The size of Hamur's own source in each app. */
   sources: Record<App, string>
-  /** The newest run measured page changes. */
-  navigation: boolean
   /** HTML. */
   measured: string
   wrong: string
@@ -340,7 +379,7 @@ export const getBenchmarks = defineHandler({
   handler({ lang }): BenchmarksData {
     const t = COPY[lang]
     const words = t.benchmarks
-    const { newest, apps, sources, navigation, versions } = readRuns(lang, words, (iso, month) =>
+    const { newest, apps, sources, navigation } = readRuns(lang, words, (iso, month) =>
       dateIn(lang, iso, month),
     )
     const commit = `[${newest.commit.slice(0, 7)}](${GITHUB_URL}/commit/${newest.commit})`
@@ -353,14 +392,13 @@ export const getBenchmarks = defineHandler({
       t: { ...chrome(t), benchmarks: words },
       apps,
       sources,
-      navigation,
       measured: inline(
         words.measured
           .replace('{date}', dateIn(lang, newest.date, 'long', true))
           .replace('{commit}', commit),
       ),
       wrong: linked(lang, words.wrong),
-      how: [...words.how.lines.map(fill), ...(navigation ? [words.how.nav] : []), versions],
+      how: [...words.how.lines.map(fill), ...(navigation ? [words.how.nav] : [])],
       share: {
         title: words.title.replace('\n', ' '),
         text: words.text,
@@ -383,7 +421,8 @@ export interface BlogData {
   t: BlogCopy
   /** HTML. */
   lead: string
-  posts: (Shown<PostMeta> & { slices: number })[]
+  next: string
+  posts: Shown<PostMeta>[]
   share: Share
 }
 
@@ -396,7 +435,8 @@ export const getBlog = defineHandler({
     return {
       t: { ...chrome(t), blog: t.blog },
       lead,
-      posts: (await loadSliced()).map((post) => postIn(lang, post)),
+      next: linked(lang, t.blog.next),
+      posts: (await loadPosts()).map((post) => postIn(lang, post)),
       share: { title: t.blog.title, text: lead.replace(/<[^>]+>/g, ''), image: homeImage(lang) },
     }
   },
@@ -404,6 +444,8 @@ export const getBlog = defineHandler({
 
 export interface PostData extends Shown<Post> {
   t: BlogCopy
+  /** HTML. */
+  soon: string
   share: Share
 }
 
@@ -422,6 +464,7 @@ export const getPost = defineHandler({
       older: near(post.older),
       newer: near(post.newer),
       t: { ...chrome(t), blog: t.blog },
+      soon: linked(lang, t.blog.soon),
       share: {
         title: post.title,
         text: post.description,
