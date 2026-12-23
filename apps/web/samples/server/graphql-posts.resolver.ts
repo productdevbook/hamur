@@ -20,6 +20,15 @@ export default defineResolvers({
       return post
     },
   },
+  Subscription: {
+    postAdded: {
+      async *subscribe(_parent, { authorId }) {
+        for (const post of posts.values()) {
+          if (authorId == null || post.authorId === authorId) yield { postAdded: post }
+        }
+      },
+    },
+  },
   Post: {
     author: (post) => ({ id: post.authorId, name: `User ${post.authorId}` }),
   },
