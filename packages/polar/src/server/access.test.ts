@@ -10,7 +10,15 @@ import type { Database } from "../../../db/src/types.ts"
 import { cachedHandler, calledNoStore, defineCachedFunction } from "../../../hamur/src/server/cache.ts"
 import { sharedRequestContext, type RequestStore } from "../../../hamur/src/server/context.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../../../hamur/src/server/event.ts"
+import { resolveGraphQL, type ResolvedGraphQLConfig } from "../../../hamur/src/config/graphql.ts"
+import { createGraphQL } from "../../../hamur/src/server/graphql/http.ts"
+import { parse } from "../../../hamur/src/server/graphql/parser.ts"
+import { defineResolvers } from "../../../hamur/src/server/graphql/resolvers.ts"
+import { buildSchema } from "../../../hamur/src/server/graphql/schema.ts"
+import * as subscriptions from "../../../hamur/src/server/graphql/subscribe.ts"
+import { validate } from "../../../hamur/src/server/graphql/validate.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
+import { upgradeSocket } from "../../../hamur/src/server/websocket.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
@@ -145,6 +153,61 @@ test("20 questions of one event read the copy once and never ask Polar", async (
   expect([reads, asked]).toEqual([1, []])
   await hasAccess(visit("u1"), "pro")
   expect(reads).toBe(2)
+})
+
+describe("a connection that stays open", () => {
+  const PRO = { benefits: ["pro"] }
+
+  test("reads the copy at each question of a socket, and not what its upgrade read", async () => {
+    const request = new Request("http://a.test/ws", {
+      headers: { cookie: "user=u1", upgrade: "websocket", connection: "Upgrade" },
+    })
+    const event = createEvent(request, { upgrade: () => true })
+    const { hasAccess, getBilling } = access()
+    expect(await hasAccess(event, "pro")).toBe(true)
+    await upgradeSocket(event, {}, "same")
+    await store("u1", {}, -50)
+    expect([await hasAccess(event, "pro"), (await getBilling(event)).access]).toEqual([false, []])
+    await store("u1", PRO, -40)
+    expect(await hasAccess(event, "pro")).toBe(true)
+    await store("u1", {}, -30)
+    expect(await run(event, () => hasAccess({ customer: "u1" }, "pro"))).toBe(false)
+  })
+
+  test("reads the copy at each event of a GraphQL subscription", async () => {
+    const { hasAccess } = access()
+    const resolvers = defineResolvers({
+      Subscription: {
+        pro: {
+          subscribe: async function* () {
+            yield {}
+            await store("u1", {}, -50)
+            yield {}
+            await store("u1", PRO, -40)
+            yield {}
+          },
+          resolve: (_parent: unknown, _args: unknown, { event }: { event: HamurEvent }) => hasAccess(event, "pro"),
+        },
+      },
+    })
+    const document = parse("type Query { ok: Boolean } type Subscription { pro: Boolean! }")
+    const server = createGraphQL({
+      config: resolveGraphQL({}, { dev: false, maxBodySize: 1_048_576 }) as ResolvedGraphQLConfig,
+      schema: buildSchema([{ file: "schema.graphql", document }]).compact!,
+      resolvers: { resolvers: [{ file: "a.resolver.ts", load: async () => ({ default: resolvers }) }] },
+      parse,
+      validate,
+      subscriptions,
+      dev: false,
+    })
+    const request = new Request("http://a.test/api/graphql", {
+      method: "POST",
+      headers: { cookie: "user=u1", accept: "text/event-stream", "content-type": "application/json" },
+      body: JSON.stringify({ query: "subscription { pro }" }),
+    })
+    const text = await (await server.serve(createEvent(request))).text()
+    expect([...text.matchAll(/"pro":(\w+)/g)].map((match) => match[1])).toEqual(["true", "false", "true"])
+  })
 })
 
 test("one event with two customers does not mix them, and a read that failed is tried again", async () => {

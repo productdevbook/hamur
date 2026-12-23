@@ -87,7 +87,7 @@ The log names a webhook's type, its ID and what was done, and never its body.
 function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
 ```
 
-Whether the customer may use `benefit`, out of the copy in the app's database and never by a call to Polar. The copy is read once for an event, however often `hasAccess` and `getBilling` ask. It is `false` without a customer, and for one whose row came from another server than `polar.server` names.
+Whether the customer may use `benefit`, out of the copy in the app's database and never by a call to Polar. The copy is read once for an event, however often `hasAccess` and `getBilling` ask; on an open WebSocket each question reads it, and in a GraphQL subscription each event does, so what a customer gains or loses counts at once. It is `false` without a customer, and for one whose row came from another server than `polar.server` names.
 
 ```ts
 import { hasAccess } from "@hamur/polar/server"

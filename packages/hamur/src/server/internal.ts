@@ -15,7 +15,7 @@ export { allowedPaths, appAccessRuleOf, requireFileAccess } from "./file-access.
 export { hasPlatformFiles } from "../shared/platform-files.ts"
 export { accessRuleOf } from "../shared/route-rules.ts"
 export { identityOf, perCaller, withIdentity } from "./identity.ts"
-export { clearMemo } from "./memo.ts"
+export { clearMemo, memoized } from "./memo.ts"
 export { callerOf } from "./telemetry/request-id.ts"
 export { sha256Hex, signV4 } from "./storage/sigv4.ts"
 export { paxRecords, tarHeader } from "../shared/archive-fetch.ts"

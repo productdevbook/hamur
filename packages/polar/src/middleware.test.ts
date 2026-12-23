@@ -24,14 +24,32 @@ export default defineEnv({ POLAR_ACCESS_TOKEN: { schema: optional }, POLAR_WEBHO
   "app/pages/book.ts": `export default () => "the handbook";`,
   "server/index.ts": `import { requireAccess } from "@hamur/polar/middleware";
 import { defineServer } from "hamur/server";
+import { syncedGuard } from "./synced-guard.ts";
 export { billing, login, report } from "./routes.ts";
+export { rpcSocket } from "./rpc.ts";
 export { proOnly } from "./pro-only.ts";
 export default defineServer({
+  plugins: [syncedGuard],
   middleware: [
     { route: "/pro", handler: requireAccess("pro") },
     { route: "/book", handler: requireAccess("handbook") },
     { route: "/typo", handler: requireAccess("por") },
   ],
+});
+`,
+  "server/rpc.ts": `import { requireAccess } from "@hamur/polar/middleware";
+import { hasAccess } from "@hamur/polar/server";
+import { defineHandler } from "hamur/server";
+const asks = defineHandler({ handler: (_, { event }) => hasAccess(event, "pro") });
+const guarded = defineHandler({ middleware: [requireAccess("pro")], handler: () => true });
+export const rpcSocket = defineHandler({ route: "/rpc", websocket: { origin: "any" }, jsonRpc: { methods: { asks, guarded } } });
+`,
+  "server/synced-guard.ts": `import { hasAccess } from "@hamur/polar/server";
+import { createError, definePlugin } from "hamur/server";
+export const syncedGuard = definePlugin((server) => {
+  server.hooks.hook("syncedState:access", async ({ event }) => {
+    if (!(await hasAccess(event, "pro"))) throw createError({ status: 403, message: "Not yours" });
+  });
 });
 `,
   "server/pro-only.ts": `import { requireAccess } from "@hamur/polar/middleware";
@@ -107,6 +125,7 @@ export default defineConfig(() => ({
   framework: "fake",
   preset: "bun",
   site: { url: "https://example.com" },
+  server: { syncedState: { path: "/sync" } },
   use: [${use}db({ migrate: "start" }), polar({
     accessToken: env("POLAR_ACCESS_TOKEN"),
     webhookSecret: env("POLAR_WEBHOOK_SECRET"),
@@ -176,6 +195,52 @@ export default defineConfig(() => ({
         return ((await response.json()) as { access: string[] }).access
       }
       expect([await accessOf("1"), await accessOf("2"), await accessOf()]).toEqual([["pro"], [], []])
+    })
+
+    /** Sends a frame and gives the next one that comes back. */
+    const socketOf = async (path: string, user: string) => {
+      const socket = new WebSocket(`${server.origin.replace("http", "ws")}${path}`, {
+        headers: as.get(user),
+      } as unknown as string[])
+      const opened = Promise.withResolvers<unknown>()
+      socket.onopen = opened.resolve
+      socket.onerror = opened.reject
+      await opened.promise
+      const ask = (frame: Record<string, unknown>) => {
+        const answered = Promise.withResolvers<Record<string, unknown>>()
+        socket.onmessage = ({ data }) => answered.resolve(JSON.parse(String(data)) as Record<string, unknown>)
+        socket.send(JSON.stringify(frame))
+        return answered.promise
+      }
+      return { ask, close: () => socket.close() }
+    }
+
+    test("an open JSON-RPC socket and synced state follow what the customer gains and loses", async () => {
+      const rpc = await socketOf("/rpc", "1")
+      const synced = await socketOf("/sync", "1")
+      const setBenefits = (...benefits: string[]) => {
+        using file = new SQLite(join(app.root, ".data/db.sqlite"))
+        const granted = benefits.map((benefit) => ({ grant: "g1", benefit }))
+        const state = JSON.stringify({ benefits: granted, subscriptions: [], meters: [] })
+        file.query("update polar_customers set state = ? where server = 'production' and id = '1'").run(state)
+      }
+      const seen = async () => {
+        const asks = await rpc.ask({ jsonrpc: "2.0", id: 1, method: "asks" })
+        const guarded = await rpc.ask({ jsonrpc: "2.0", id: 2, method: "guarded" })
+        const { t } = await synced.ask({ t: "sub", room: "r", key: "k" })
+        return [asks.result, guarded.result, t]
+      }
+      try {
+        expect(await seen()).toEqual([true, true, "val"])
+        setBenefits()
+        expect(await seen()).toEqual([false, undefined, "err"])
+        setBenefits("pro")
+        expect(await seen()).toEqual([true, true, "val"])
+      } finally {
+        setBenefits("pro")
+        rpc.close()
+        synced.close()
+      }
     })
 
     test("a benefit the config does not list opens nothing, and the log says which it does", async () => {

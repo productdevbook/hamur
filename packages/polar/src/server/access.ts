@@ -1,6 +1,6 @@
 import type { Database } from "@hamur/db"
-import { useEvent, type HamurEvent } from "hamur/server"
-import { callerOf, DiagnosticError, isCacheFork, leaveCache } from "hamur/server/internal"
+import { isSocketEvent, useEvent, type HamurEvent } from "hamur/server"
+import { callerOf, clearMemo, DiagnosticError, isCacheFork, leaveCache, memoized } from "hamur/server/internal"
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, billingOf, type Billing, type Names } from "./billing.ts"
@@ -58,7 +58,8 @@ function isForEveryone(event: HamurEvent): boolean {
 
 export function createAccess({ server, names, database, read, now, ...sources }: AccessOptions): Access {
   const benefits = benefitsOf(names)
-  const copies = new WeakMap<HamurEvent, Map<string, Promise<CustomerCopy>>>()
+  /** Owns the copies in the memo of an event. */
+  const copies = {}
   const refreshed = new Map<string, number>()
   const logged = new Set<string>()
 
@@ -99,19 +100,16 @@ export function createAccess({ server, names, database, read, now, ...sources }:
     return id === undefined ? undefined : { id, event: who }
   }
 
-  /** The copy, read once for an event; `again` reads it anew for what the event asks from now on. */
-  function copyOf({ id, event }: Asked, again = false): Promise<CustomerCopy> {
-    if (!event) return readCopy(database(), server, id)
-    const known = copies.get(event) ?? new Map<string, Promise<CustomerCopy>>()
-    copies.set(event, known)
-    const before = again ? undefined : known.get(id)
-    if (before) return before
-    const reading = readCopy(database(), server, id)
-    known.set(id, reading)
-    reading.catch(() => {
-      if (known.get(id) === reading) known.delete(id)
-    })
-    return reading
+  /** The copy, read once for a request. A socket keeps its event for hours, so each question on one reads the copy. */
+  function copyOf({ id, event }: Asked): Promise<CustomerCopy> {
+    const reading = async () => readCopy(database(), server, id)
+    return event && !isSocketEvent(event) ? memoized(event, copies, id, reading) : reading()
+  }
+
+  /** The copy as it is now, for what the event asks from here on too. */
+  function freshCopyOf(asked: Asked): Promise<CustomerCopy> {
+    if (asked.event) clearMemo(asked.event)
+    return copyOf(asked)
   }
 
   /** Takes the one read of 5 seconds for `id`; no other call of this instance gets it, since nothing is awaited here. */
@@ -160,13 +158,13 @@ export function createAccess({ server, names, database, read, now, ...sources }:
     async refreshBilling(who) {
       const asked = await askedOf("refreshBilling", who)
       if (!asked) return billingOf(undefined, names)
-      if (!mayRefresh(asked.id)) return billing(await copyOf(asked, true))
-      const copy = await copyOf(asked, true)
+      if (!mayRefresh(asked.id)) return billing(await freshCopyOf(asked))
+      const copy = await freshCopyOf(asked)
       // Another instance may have asked: the row says when Polar last did.
       if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(copy)
       const answer = await read(asked.id)
       await storeState(database(), server, asked.id, answer)
-      return billing(await copyOf(asked, true))
+      return billing(await freshCopyOf(asked))
     },
   }
 }
