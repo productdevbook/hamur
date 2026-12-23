@@ -1373,10 +1373,13 @@ export function doorModule(
       "export {};",
       "",
     ].join("\n")
+  const once = new Set<string>()
+  const first = (id: string) => !once.has(id) && once.add(id)
   return [
     `import { lazyFunction as __hamurLazy } from ${q(importPath(door, NAMING))};`,
     ...exported.flatMap(({ name, file, exported: bound, handler: { id, method, label, live } }) => [
-      `const ${HANDLER_NAME}${id} = /* @__PURE__ */ __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(entries.has(id) ? { entries: entries.get(id) } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
+      first(id) &&
+        `const ${HANDLER_NAME}${id} = /* @__PURE__ */ __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(entries.has(id) ? { entries: entries.get(id) } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
       `export { ${HANDLER_NAME}${id} as ${name} };`,
     ]),
     "export {};",
