@@ -2,8 +2,8 @@ import * as React from 'react'
 import * as CurrencyInputModule from '@base-ui/react/currency-input'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Field } from '@base-ui/react/field'
-import { Form } from '@base-ui/react/form'
 import { act, screen } from '@mui/internal-test-utils'
+import { wrapFormattedInput } from '../neutral/formattedInput'
 
 export { reasons, settle, tick, useWarningClock, values } from '../neutral/timing'
 export {
@@ -14,6 +14,7 @@ export {
   details,
   dispatchBeforeInput,
   edit,
+  editPastUndoLimit,
   entries,
   focus,
   inputOnly,
@@ -222,49 +223,7 @@ export function CurrencyFixture(props: FixtureProps) {
     currency
   )
 
-  const around = (
-    <React.Fragment>
-      <button type="button" data-testid={`before${suffix}`}>
-        before
-      </button>
-      {content}
-      <button type="button" data-testid={`after${suffix}`}>
-        after
-      </button>
-    </React.Fragment>
-  )
-
-  if (form === 'base') {
-    return (
-      <Form data-testid={`form${suffix}`} {...formProps}>
-        {around}
-        <button type="submit" data-testid={`submit${suffix}`}>
-          Submit
-        </button>
-        <button type="reset" data-testid={`reset${suffix}`}>
-          Reset
-        </button>
-      </Form>
-    )
-  }
-  if (form === 'native') {
-    return (
-      <form
-        data-testid={`form${suffix}`}
-        onSubmit={(event: any) => event.preventDefault()}
-        {...formProps}
-      >
-        {around}
-        <button type="submit" data-testid={`submit${suffix}`}>
-          Submit
-        </button>
-        <button type="reset" data-testid={`reset${suffix}`}>
-          Reset
-        </button>
-      </form>
-    )
-  }
-  return <div>{around}</div>
+  return wrapFormattedInput(content, suffix, form, formProps)
 }
 
 export function Price(props: FixtureProps) {
