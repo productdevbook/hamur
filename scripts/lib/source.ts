@@ -49,6 +49,11 @@ export function packageDirs(root: string): string[] {
     .filter((dir) => statSync(dir).isDirectory() && !isUiFolder(dir))
 }
 
+/** The packages a release builds and publishes: `packageDirs` without those whose manifest says `"private": true`, which are not released yet. */
+export function releasedDirs(root: string): string[] {
+  return packageDirs(root).filter((dir) => readPackageJson(dir)?.private !== true)
+}
+
 export function packageSourceFiles(packageDir: string): string[] {
   return [...sourceFiles(join(packageDir, "src")), ...sourceFiles(join(packageDir, "bin"))]
 }

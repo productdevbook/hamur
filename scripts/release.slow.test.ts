@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
-import { isUiFolder } from "./lib/source.ts"
+import { isUiFolder, releasedDirs } from "./lib/source.ts"
 import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
@@ -499,9 +499,7 @@ test("the published cms ships its migrations folder and lists it in files", () =
 })
 
 test("every published package has a README and it is copied into dist-publish", () => {
-  const names = readdirSync(join(repo, "packages")).filter(
-    (name) => !isUiFolder(join(repo, "packages", name)) && existsSync(join(repo, "packages", name, "package.json")),
-  )
+  const names = releasedDirs(repo).map((dir) => basename(dir))
   expect(names).toContain("adapter-html")
   expect(publishDirs.map((dir) => basename(dir)).sort()).toEqual([...names].sort())
   for (const name of names) {

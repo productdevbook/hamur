@@ -1042,9 +1042,9 @@ before that, an app adds:
 The package's own tests run in Chromium (custom elements and their upgrades are the browser's):
 `bunx vitest run --project web`. The upstream tests and the layer's suites run on the elements
 through the neutral layer, in jsdom (`NEUTRAL_COMPONENTS=<id> bunx vitest run --project neutral-web`;
-`web-jsdom-internals.ts` gives jsdom's `ElementInternals` the form side) and in Chromium (`VITEST_ENV=chromium`), with the adapter in `tests/ui/src/neutral/web-adapter.ts`. In jsdom the adapter swaps the 16 ms animation frame for a `setTimeout(0)`, as upstream's setup does, and `render` ends with a macrotask, so a popup's frame-deferred initial focus has landed when it resolves (BN-722). A component's
-ids join `neutral-web`'s list in `scripts/ui/test-all.ts` with its wave; until then the project runs the
-layer's own tests (`test/neutral/`). `test/ssr-html.test.ts` is the web column of the server HTML
+`web-jsdom-internals.ts` gives jsdom's `ElementInternals` the form side) and in Chromium (`VITEST_ENV=chromium`), with the adapter in `tests/ui/src/neutral/web-adapter.ts`. In jsdom the adapter swaps the 16 ms animation frame for a `setTimeout(0)`, as upstream's setup does, and `render` ends with a macrotask, so a popup's frame-deferred initial focus has landed when it resolves (BN-722). For a component
+supported by all five neutral adapters, add its ID to `common` in `scripts/ui/lib/neutral-components.ts`.
+The `neutral-web` project runs these components alongside the layer's own tests (`test/neutral/`). `test/ssr-html.test.ts` is the web column of the server HTML
 parity (`bun scripts/ui/ssr-html/ssr-html.ts <id>`), and `bun scripts/ui/canary.ts web primitive` and `web
 layer --neutral` prove a run reaches the renderer and the adapter.
 

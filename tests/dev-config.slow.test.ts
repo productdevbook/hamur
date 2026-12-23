@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, cp, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
+import { chmod, cp, link, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
 import { X509Certificate } from "node:crypto"
 import { networkInterfaces, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -730,7 +730,10 @@ test("a broken hamur.config.ts after start keeps hamur dev alive, and the next g
   )
   await Bun.sleep(3_000)
   expect(proc.exitCode).toBeNull()
-  await writeFile(config, good)
+  // The supervisor must also notice a correction that gives it no event for hamur.config.ts.
+  const alias = join(root, "corrected.txt")
+  await link(config, alias)
+  await writeFile(alias, good)
   await until(
     () => hello(base),
     (status) => status === 200,

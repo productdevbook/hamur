@@ -481,6 +481,11 @@ describe("a release against a registry", () => {
       "packages/icon/src/index.ts": "export const icon = 1\n",
       "packages/fresh/package.json": plain("@hamur/fresh", "0.0.1", { hamur: "workspace:*" }),
       "packages/fresh/src/index.ts": "export const fresh = 1\n",
+      "packages/draft/package.json": json({
+        ...JSON.parse(plain("@hamur/draft", "0.0.1", { hamur: "workspace:*" })),
+        private: true,
+      }),
+      "packages/draft/src/index.ts": "export const draft = 1\n",
       "packages/starters/package.json": json({
         name: "@hamur/starters",
         version: "0.0.2",
@@ -533,7 +538,7 @@ describe("a release against a registry", () => {
     await server?.stop(true)
   })
 
-  test("every package is built at the release's version, one whose files did not change too, with every first-party range exact", async () => {
+  test("every package but a private one is built at the release's version, one whose files did not change too, with every first-party range exact", async () => {
     const { value, lines } = await quietly(() => release(options("0.0.3")))
     expect(lines).toEqual([
       "@hamur/adapter-react 0.0.2 → 0.0.3",
@@ -681,6 +686,10 @@ describe("a release against a registry", () => {
       "name": "@hamur/adapter-react",
       "version": "${version}",
     },
+    "packages/draft": {
+      "name": "@hamur/draft",
+      "version": "0.0.1",
+    },
     "packages/hamur": {
       "name": "hamur",
       "version": "${version}",
@@ -715,6 +724,7 @@ describe("a release against a registry", () => {
       })
       expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.1.0", "0.1.0"))
       for (const dir of ALL) expect(read(`packages/${dir}/package.json`).version, dir).toBe("0.1.0")
+      expect(read("packages/draft/package.json").version).toBe("0.0.1")
       expect(read("packages/hamur/package.json").hamur.templateVersions["@hamur/adapter-react"]).toBe("0.1.0")
       const add = printed.find((line) => line.startsWith("  git add "))!
       expect(add.split(" ")).toEqual(

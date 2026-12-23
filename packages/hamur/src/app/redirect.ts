@@ -46,6 +46,14 @@ export const redirectFlags = ({ document, replace }: RedirectFlags): RedirectFla
   ...(replace ? { replace } : {}),
 })
 
+/** What a server function's answer carries: the flags, and `external` for a target the handler lets leave the origin. */
+export type AnswerFlags = RedirectFlags & { external?: boolean }
+
+export const answerFlags = ({ external, ...flags }: AnswerFlags): AnswerFlags => ({
+  ...redirectFlags(flags),
+  ...(external ? { external } : {}),
+})
+
 interface RedirectOptions {
   status?: number
   external?: boolean
@@ -89,8 +97,8 @@ export function permanentRedirect(
 }
 
 /** A redirect to an href that already carries the base, as a server answer gives it. */
-export function hrefRedirect(to: string, flags: RedirectFlags = {}): HamurRedirect {
-  return { to, status: 302, external: false, ...redirectFlags(flags), [BRAND]: true }
+export function hrefRedirect(to: string, flags: AnswerFlags = {}): HamurRedirect {
+  return { to, status: 302, external: false, ...answerFlags(flags), [BRAND]: true }
 }
 
 /** `to` on the page at `shown`, the URL being answered as the browser shows it, when it is a query alone; any other target as it is. */

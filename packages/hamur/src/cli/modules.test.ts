@@ -6,19 +6,20 @@ import { FIRST_PARTY_MODULES, moduleRange } from "./modules.ts"
 const packages = join(import.meta.dir, "../../..")
 
 describe("first-party module list", () => {
-  const peersOnHamur = (dir: string): boolean => {
+  const isReleasedModule = (dir: string): boolean => {
     try {
       const manifest = JSON.parse(readFileSync(join(packages, dir, "package.json"), "utf8")) as {
+        private?: boolean
         peerDependencies?: Record<string, string>
       }
-      return "hamur" in (manifest.peerDependencies ?? {})
+      return manifest.private !== true && "hamur" in (manifest.peerDependencies ?? {})
     } catch {
       return false
     }
   }
-  // A package with no hamur peer, such as @hamur/starters, is not a module and joins no module gate.
+  // A package with no hamur peer, such as @hamur/starters, is not a module, and a private one is not released yet: neither joins a module gate.
   const names = readdirSync(packages).filter(
-    (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && peersOnHamur(dir),
+    (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && isReleasedModule(dir),
   )
 
   test("each module has its range in templateVersions, the exact version of its package.json", async () => {
@@ -28,7 +29,7 @@ describe("first-party module list", () => {
     }
   })
 
-  test("lists every module package once", () => {
+  test("lists every released module package once", () => {
     expect(FIRST_PARTY_MODULES.map((item) => item.name).sort()).toEqual([...names].sort())
   })
 

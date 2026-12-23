@@ -1,3 +1,4 @@
+import { sqliteScope } from "./sqlite-transaction.ts"
 import { DiagnosticError } from "hamur/server/internal"
 import {
   insertId,
@@ -141,7 +142,11 @@ export default async function openClient({ name, dialect, client: load }: Connec
     ...sessionOf(client.query.bind(client)),
     transaction: <R>(fn: (session: TransactionSession) => Promise<R>) =>
       reserved("transaction needs", (query, broken) =>
-        inTransaction(query, broken, () => fn({ ...sessionOf(query), savepoint: savepoint(query) })),
+        inTransaction(query, broken, () =>
+          dialect === "sqlite"
+            ? sqliteScope(sessionOf(query), fn)
+            : fn({ ...sessionOf(query), savepoint: savepoint(query) }),
+        ),
       ),
     reserve: <R>(fn: (session: ReservedSession) => Promise<R>) =>
       reserved("migrations need", async (query, broken) => {
