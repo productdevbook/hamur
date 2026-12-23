@@ -126,11 +126,12 @@ which also keeps the site's own links in the app).
   (`app/error.tsx`) shows "Something went wrong" with a reload
   button for any other error.
 - `app/pages/brand.tsx` (`ip-`), `app/lib/brand.ts` and `app/lib/wordmark.generated.ts`:
-  `/brand`, the logo and the mark for dark and light backgrounds, the clear space and smallest
+  `/brand`, the logo and the mark for dark, light and yellow backgrounds, the clear space and smallest
   sizes, the colors, the type, the project's images and their use. `brand.ts` is the logo's one
   source: the context menu, the page and the files draw from it. `scripts/og/brand.ts` writes
-  `hamur-{logo,mark}-{dark,light}.{svg,png}` to `/brand/` when the build has prerendered the pages
-  (`scripts/og/module.ts`). The wordmark is outline paths from Paper Mono 500, made by
+  `hamur-{logo,mark}-{dark,light,yellow}.{svg,png}` to `/brand/` when the build has prerendered the pages
+  (`scripts/og/module.ts`), and `bun scripts/og/icons.ts` writes the icons of `public/` and the
+  favicon of `apps/web` again after the mark changes. The wordmark is outline paths from Paper Mono 500, made by
   Takumi (`bun scripts/og/wordmark.ts` writes them again).
 - `app/pages/apply.tsx`, `app/components/EarlyAccess.tsx` and `app/lib/takepart.css` (`tp-`):
   Apply, a page of its own. Ported from the showcase's `src/pages/apply.ts`: the same

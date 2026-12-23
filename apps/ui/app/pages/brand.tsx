@@ -12,7 +12,9 @@ import { Shell, type TocItem } from '../components/Shell'
 import { useCopyText } from '../components/Toasts'
 import {
   BRAND_NAMES,
+  DOME,
   GROUNDS,
+  KEYS,
   LOGO,
   MARK,
   brandFile,
@@ -43,14 +45,22 @@ const TOC: TocItem[] = [
 
 const VARIANTS: [BrandAsset, Ground][] = [
   ['logo', 'light'],
-  ['logo', 'dark'],
   ['mark', 'light'],
+  ['logo', 'dark'],
   ['mark', 'dark'],
+  ['logo', 'yellow'],
+  ['mark', 'yellow'],
 ]
 
 const PAPER = GROUNDS.dark.ink
-/** The background each coloring is drawn on. */
-const BACKGROUND: Record<Ground, string> = { light: PAPER, dark: GROUNDS.dark.fill }
+
+const LOGO_COLORS: [string, string][] = [
+  ['Key', KEYS.yellow.top],
+  ['Side', KEYS.yellow.side],
+  ['Dome', DOME],
+  ['White key', KEYS.white.top],
+  ['Its side', KEYS.white.side],
+]
 
 const NEUTRALS: [string, string][] = [
   ['Ink', '#111111'],
@@ -77,7 +87,7 @@ const IMAGES: { file: string; name: string; width: number; height: number }[] = 
   { file: '/brand/catalog-light.png', name: 'Catalog, light', width: 1280, height: CATALOG_HEIGHT },
 ]
 
-const LINES = { ink: 'currentColor', fill: 'none' }
+const LINES = { ink: 'currentColor' }
 
 const Art = ({ svg }: { svg: string }) => (
   <span className="br-svg" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
@@ -107,11 +117,11 @@ function SpaceDrawing() {
       aria-label="The logo with clear space of half the mark’s height on every side"
     >
       <rect x={left} width={w + x} height={x * 2} rx="8" fill={PAPER} />
-      <rect x={left + half} y={half} width={w} height={x} fill={GROUNDS.light.fill} />
+      <rect x={left + half} y={half} width={w} height={x} fill="#f8f8f6" />
       <g
         transform={`translate(${left + half} ${half})`}
         dangerouslySetInnerHTML={{
-          __html: brandSvg('logo', { ink: GROUNDS.light.ink, fill: 'none' }, scale),
+          __html: brandSvg('logo', 'light', scale),
         }}
       />
       <text x="24" y={half + x / 2 + 7} fontSize="22" fill="currentColor">
@@ -174,26 +184,28 @@ export default function Brand() {
             Copy mark SVG
           </CopyButton>
         </div>
-        <Cap
-          className="br-cap"
+        <button
+          type="button"
+          className="br-key"
           aria-label="Copy the mark as SVG"
           onClick={() => void copy(brandSvg('mark', 'light'), 'Mark SVG copied')}
         >
-          <Art svg={brandSvg('mark', LINES)} />
-        </Cap>
+          <Art svg={brandSvg('mark', 'light')} />
+        </button>
         <TocCase items={TOC} />
       </Wall>
       <div className="ds-wide br-page">
         <div className="u-prose">
           <Section id="logo" title="Logo">
             <p>
-              The logo is the mark and the name together. Use the mark alone where the space is
-              small or square. The files have no background.
+              The mark is a dome of dough on a keyboard key, and the logo is the mark and the name
+              together. Use the mark alone where the space is small or square. The key is yellow,
+              and white on a yellow background. The files have no background.
             </p>
             <ul className="br-tiles">
               {VARIANTS.map(([asset, ground]) => (
                 <li key={asset + ground} data-brand-tile={`${asset}-${ground}`}>
-                  <div style={{ background: BACKGROUND[ground] }}>
+                  <div style={{ background: GROUNDS[ground].background }}>
                     <Art svg={brandSvg(asset, ground)} />
                   </div>
                   <p>
@@ -282,9 +294,11 @@ export default function Brand() {
 
           <Section id="colors" title="Colors">
             <p>
-              The logo is ink on paper: two neutrals and the greys between them. The framework
-              colors mark each framework. Click a cap to copy its hex.
+              The logo is a yellow key with a dark dome, and the name in ink or paper. The greys are
+              for what stands around it. The framework colors mark each framework. Click a cap to
+              copy its hex.
             </p>
+            <ul className="br-colors">{LOGO_COLORS.map(([name, hex]) => swatch(name, hex))}</ul>
             <ul className="br-colors">{NEUTRALS.map(([name, hex]) => swatch(name, hex))}</ul>
             <ul className="br-colors">
               {[...frameworks, webFramework].map((f) => swatch(f.label, f.color))}
@@ -319,14 +333,16 @@ export default function Brand() {
                 <h3>Do</h3>
                 <ul>
                   <li>Write the name in lower case, hamur, when it stands for the logo.</li>
-                  <li>Use the light lines on dark backgrounds and the dark lines on light ones.</li>
+                  <li>Use the light name on dark backgrounds and the dark name on light ones.</li>
+                  <li>Use the white key on yellow, and the yellow key everywhere else.</li>
                   <li>Keep the clear space and the smallest sizes.</li>
                 </ul>
               </div>
               <div>
                 <h3>Don’t</h3>
                 <ul>
-                  <li>Recolor the mark or the name.</li>
+                  <li>Recolor the key, the dome or the name.</li>
+                  <li>Use the dome without its key.</li>
                   <li>Stretch, rotate or redraw the mark.</li>
                   <li>Add shadows, outlines, gradients or other effects.</li>
                   <li>Set the name in another typeface.</li>

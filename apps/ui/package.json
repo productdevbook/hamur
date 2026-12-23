@@ -6,6 +6,9 @@
   "imports": {
     "#app/*": "./app/*"
   },
+  "exports": {
+    "./brand": "./app/lib/brand.ts"
+  },
   "scripts": {
     "dev": "bun ../../packages/hamur/bin/hamur.ts dev .",
     "build": "bun ../../packages/hamur/bin/hamur.ts build .",

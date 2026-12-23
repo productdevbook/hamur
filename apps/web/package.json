@@ -20,6 +20,7 @@
     "@hamur/migrate-site": "workspace:*",
     "@hamur/og-image": "workspace:*",
     "@hamur/seo": "workspace:*",
+    "@hamur/ui-site": "workspace:*",
     "hamur": "workspace:*"
   },
   "devDependencies": {

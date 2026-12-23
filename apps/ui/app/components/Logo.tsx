@@ -10,7 +10,7 @@ export const LogoArt = ({ height }: { height: number }) => (
     className="ds-logo-art"
     aria-hidden="true"
     dangerouslySetInnerHTML={{
-      __html: brandSvg('logo', { ink: 'currentColor', fill: 'none' }, height / LOGO.height),
+      __html: brandSvg('logo', { ink: 'currentColor' }, height / LOGO.height),
     }}
   />
 )
