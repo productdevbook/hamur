@@ -1,5 +1,5 @@
 import { issuePath, type ValidationFailure } from "./action.ts"
-import { restoredResult, type RestoredResult } from "./action-runner.ts"
+import { restoredResult, type RestoredResult, type WithoutRedirect } from "./action-runner.ts"
 import { pendingRuns, storeKey, subscribeRuns, type RunChange } from "./optimistic.ts"
 import type { Handler } from "./server-function.ts"
 import { holds, textOf } from "./form-values.ts"
@@ -10,20 +10,20 @@ type Key = string | number
 
 export type FormIssue = ValidationFailure["issues"][number]
 
-export interface FieldAttributes {
+/** `T` is the type given to `as()`: libraries tell the attributes of an `<input>` apart by the literal, and `select` and `textarea` have no `type`. */
+export type FieldAttributes<T extends string = string> = {
   name: string
-  type?: string
   value?: string
   checked?: boolean
   /** Instead of `value` and `checked` when the form is made with `uncontrolled` (React). */
   defaultValue?: string
   defaultChecked?: boolean
   "aria-invalid"?: "true"
-}
+} & (string extends T ? { type?: string } : T extends "select" | "textarea" ? {} : { type: T })
 
 export interface Field {
   /** The attributes of an `<input>`, `<select>` or `<textarea>` for this field; spread them into the element. */
-  as(type: string, value?: string): FieldAttributes
+  as<T extends string>(type: T, value?: string): FieldAttributes<T>
   /** Issues whose path equals this field's path. */
   issues(): FormIssue[]
   /** Issues at or below this field's path. */
@@ -51,8 +51,8 @@ export interface HandlerFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   /** True while a run of this handler and instance is in `pendingRuns`. */
   readonly pending: boolean
-  /** What the last run returned, a `fail()` included. */
-  readonly result: O | undefined
+  /** What the last run returned, a `fail()` included; a `redirect()` is followed and leaves it. */
+  readonly result: WithoutRedirect<O> | undefined
 }
 
 export interface HandlerForm<I, O> extends HandlerFormInstance<I, O> {
@@ -144,7 +144,7 @@ function fieldTree(source: FieldSource): Fields {
           if (shown !== undefined) attributes[source.uncontrolled ? "defaultValue" : "value"] = shown
         }
         if (issues(false).length) attributes["aria-invalid"] = "true"
-        return attributes
+        return attributes as never
       },
       issues: () => issues(false),
       allIssues: () => issues(true),
@@ -234,7 +234,7 @@ export function createForm<I, O>(fn: Handler<I, O>, options: HandlerFormOptions)
       },
       get result() {
         const result = current()
-        return (result?.failure as O | undefined) ?? result?.state
+        return ((result?.failure as O | undefined) ?? result?.state) as WithoutRedirect<O> | undefined
       },
     }
   }

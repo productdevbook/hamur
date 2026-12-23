@@ -237,7 +237,7 @@ declare module "@hamur/adapter-solid" {
   interface UseFormInstance<I, O> {
     readonly fields: FieldsOf<I>
     pending: Accessor<boolean>
-    result: Accessor<O | undefined>
+    result: Accessor<HandlerFormInstance<I, O>["result"]>
   }
   export { UseLinkOptions } from "hamur/adapter"
   export { addRouteMiddleware } from "hamur/app"

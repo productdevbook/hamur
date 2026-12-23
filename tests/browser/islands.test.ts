@@ -1650,6 +1650,45 @@ browserDescribe("swaps between island pages · react", () => {
     )
   }
 
+  browserTest("a page without islands swaps in, and Back brings the islands with it", target, async (page) => {
+    await page.gotoScriptFree("/swap-a")
+    const count = () =>
+      page.evaluate<string | null>(
+        `document.querySelector('hamur-island[component$="Counter"] button')?.textContent ?? null`,
+      )
+    const counted = async (what: string) => {
+      const first = await count()
+      await page.waitFor(
+        async () => {
+          await page.evaluate(`document.querySelector('hamur-island[component$="Counter"] button')?.click()`)
+          return count()
+        },
+        (text) => text !== null && text !== first,
+        what,
+      )
+    }
+    await counted("the counter of Swap A to hydrate")
+    await page.evaluate(
+      `document.querySelector("nav").insertAdjacentHTML("beforeend", '<a href="/still">To still</a>')`,
+    )
+    const documents = page.documents.length
+    await page.click("To still")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text?.endsWith(" still") ?? false,
+      "the swap to show the page without islands",
+    )
+    await page.evaluate("history.back()")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap A",
+      "Back to swap to Swap A",
+    )
+    await counted("the counter of Swap A to hydrate again")
+    expect(page.documents.length).toBe(documents)
+    expect(page.problems()).toEqual([])
+  })
+
   browserTest("a kept island renders with the new page's props and keeps its state", target, async (page) => {
     const plays = await startedPlayer(page)
     await page.click("To D")

@@ -1,5 +1,5 @@
-import { component$, useComputed$ } from "@qwik.dev/core"
-import { Form, useData, read } from "@hamur/adapter-qwik"
+import { $, component$, useComputed$ } from "@qwik.dev/core"
+import { Form, useAction, useData, read } from "@hamur/adapter-qwik"
 import { createTodo, removeTodo, loadTodos } from "#server"
 
 export const reads = { todos: read(loadTodos) }
@@ -7,6 +7,9 @@ export const reads = { todos: read(loadTodos) }
 export default component$(() => {
   const loaded = useData(reads)
   const data = useComputed$(() => loaded.value.todos)
+  const create = useAction($(createTodo))
+  const remove = useAction($(removeTodo))
+  const error = (create.failure?.data as { errors?: { title?: string } } | undefined)?.errors?.title
   return (
     <main>
       <h1>Todos</h1>
@@ -26,6 +29,8 @@ export default component$(() => {
         <input name="title" />
         <button>Add</button>
       </Form>
+      {error ? <p>{`Error: ${error}`}</p> : null}
+      {remove.state?.removed ? <p>{`Removed: ${remove.state.removed}`}</p> : null}
     </main>
   )
 })

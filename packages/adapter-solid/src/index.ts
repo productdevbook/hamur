@@ -752,7 +752,7 @@ export function useFormStatus(): {
 interface UseFormInstance<I, O> {
   readonly fields: FieldsOf<I>
   pending: Accessor<boolean>
-  result: Accessor<O | undefined>
+  result: Accessor<HandlerFormInstance<I, O>["result"]>
 }
 
 export function useForm<I, O>(
