@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
 import { navigateToHref, setNavigateTarget } from "../app/redirect.ts"
 import { appGlobal } from "../shared/app-id.ts"
@@ -24,6 +24,7 @@ import {
   hydrateElement,
   ISLAND_APP_SPECIFIER,
   islandSlots,
+  loadIslandChunk,
   releaseElement,
   serverMarked,
   startIslands,
@@ -1301,6 +1302,39 @@ test("an island page imports a chunk its payload's table names by that URL and n
       expect(requested).toEqual([])
       expect(fetched).toEqual([])
       expect(graphs).toBe(0)
+    }),
+  ))
+
+test("the chunk graph's reader loads once when its own chunk has an import() that the graph answers", () =>
+  withChunkFiles(({ swap }) =>
+    onIslandPage(async ({ settle }) => {
+      const importer = globalThis.__hamur_import
+      globalThis.__hamur_import = undefined
+      const reader = join(await mkdtemp(join(tmpdir(), "hamur-graph-reader-")), "reader.js")
+      await writeFile(reader, "export const read = []\nexport const readParts = (keys) => void read.push(...keys)\n")
+      try {
+        const graph = "#hamur-chunk/chunk-graph"
+        islandDocument({
+          islands: true,
+          chunks: {
+            [graph]: reader,
+            "#hamur-chunk/islands/Counter": swap,
+            "#hamur-chunk/swap": swap,
+            "#hamur-chunk/island-waiting": join(import.meta.dir, "waiting-chunks.ts"),
+          },
+          waiting: { keys: [], of: {}, loads: { "islands/Counter": ["islands/Counter"], "chunk-graph": ["merged"] } },
+        })
+        startIslands({
+          libraries: [],
+          chunkGraph: () => globalThis.__hamur_import!(graph) as Promise<ChunkGraphModule>,
+        })
+        await loadIslandChunk("#hamur-chunk/islands/Counter")
+        for (let left = 20; left > 0; left--) await settle()
+        expect(((await import(reader)) as { read: string[] }).read).toEqual(["islands/Counter"])
+      } finally {
+        globalThis.__hamur_import = importer
+        await rm(dirname(reader), { recursive: true, force: true })
+      }
     }),
   ))
 

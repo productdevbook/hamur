@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
 import { setChunkTable, type WaitingChunks } from "./chunk-table.ts"
-import { resetImportMap } from "./import-map.ts"
 import { preloadWaiting } from "./waiting-chunks.ts"
 
 const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
@@ -9,14 +8,12 @@ afterEach(() => {
   if (saved) Object.defineProperty(globalThis, "document", saved)
   else delete (globalThis as Record<string, unknown>).document
   setChunkTable(undefined)
-  resetImportMap()
 })
 
 type Link = Record<string, string | undefined>
 
 /** A document whose import map names `react`, `dom` and `store`, with a link of the document's own for each of `linked`. */
 function page(linked: string[] = [], nonce?: string): Link[] {
-  resetImportMap()
   const added: Link[] = []
   const link = (href?: string) => {
     const attributes: Link = href === undefined ? {} : { rel: "modulepreload", href }
@@ -33,9 +30,9 @@ function page(linked: string[] = [], nonce?: string): Link[] {
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     value: {
-      querySelector: () => ({ textContent: JSON.stringify(map) }),
+      querySelector: () => (nonce ? { nonce } : null),
       querySelectorAll: (selector: string) =>
-        selector.startsWith("meta") ? (nonce ? [{ nonce }] : []) : [...links, ...added],
+        selector.startsWith("script") ? [{ textContent: JSON.stringify(map) }] : [...links, ...added],
       createElement: () => link(),
       head: { append: (element: Link) => void added.push(element) },
     },

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { basename, join } from "node:path"
+import type { WaitingChunks } from "../packages/hamur/src/runtime/chunk-table.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
 import { checkCeiling, type GraphFile, staticGraph } from "./utils/static-graph.ts"
 
@@ -163,12 +164,20 @@ describe.each(Object.entries(LIBRARIES))("an island page of one %s island", (lib
         `${setup}; useAsyncData("one", async () => 1)`,
         shown,
       ),
+      WeightLazy: source.island(
+        imports,
+        `${setup}; (globalThis as { later?: unknown }).later = () => import("../later.ts")`,
+        shown,
+      ),
     }
     app = await buildFixture(`islands-${library}`, {
       prepare: async (root) => {
+        await Bun.write(join(root, "app/later.ts"), 'export default "later"\n')
         for (const [name, text] of Object.entries(islands)) {
           await Bun.write(join(root, `app/islands/${name}.${source.extension}`), text)
           await Bun.write(join(root, `app/pages/${name.toLowerCase()}.${source.extension}`), source.page(name))
+          const waits = source.page(name).replace("<Island ", '<Island on="visible" ')
+          await Bun.write(join(root, `app/pages/${name.toLowerCase()}-waits.${source.extension}`), waits)
         }
       },
       config: { hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) } },
@@ -186,6 +195,32 @@ describe.each(Object.entries(LIBRARIES))("an island page of one %s island", (lib
     )
     const shared = library === "vue" ? ["adapter/instance.ts", ...CORE].toSorted() : CORE
     expect(modules.filter((name) => !name.startsWith(own))).toEqual(shared)
+  })
+
+  test("a waiting island has the chunk graph read only for an import() of its own", async () => {
+    const waiting = async (path: string) => {
+      const payloads = [...(await app.html(path)).matchAll(/<script type="application\/json"[^>]*>(.*?)<\/script>/gs)]
+      return payloads.map(([, text]) => JSON.parse(text!) as { waiting?: WaitingChunks }).find((data) => data.waiting)
+        ?.waiting
+    }
+    const counter = await waiting("/weight-waits")
+    expect(counter!.keys.length).toBeGreaterThan(0)
+    expect(counter!.loads).toBeUndefined()
+    expect(Object.keys(counter!.of)).not.toContain("chunk-graph")
+    expect((await waiting("/weightlazy-waits"))!.loads).toEqual({ "islands/WeightLazy": ["islands/WeightLazy"] })
+  })
+
+  test("a waiting island adds its directive and the one module that preloads its imports", async () => {
+    const at = await loaded("/weight")
+    const waits = await loaded("/weight-waits")
+    const names = new Set(at.map(({ url }) => url))
+    const added = waits.filter(({ url }) => !names.has(url))
+    expect(modulesOf(metafile, added)).toEqual([
+      "app/triggers/arm.ts",
+      "app/triggers/visible.ts",
+      "runtime/island-visible.ts",
+      "runtime/waiting-chunks.ts",
+    ])
   })
 
   test("a hook brings its own part of the app: useHead no async data, useAsyncData no head", async () => {

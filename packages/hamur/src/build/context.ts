@@ -187,8 +187,8 @@ export interface Manifest {
   /**
    * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the chunk
    * key of each (its specifier after `#<appId>-chunk/`, `""` for a file with none) and the positions of the files each one imports
-   * statically, direct imports only; `loads` holds the positions of the files with `import()`s that a part of the chunk graph named after
-   * their key lists, absent when none has one; the entry is not listed. A record's `js` lists its own files, and `chunkClosure` adds what they import.
+   * statically, direct imports only; `loads` holds the positions of the files with an `import()` of the app
+   * or its packages that the chunk graph answers, absent when none has one; the entry is not listed. A record's `js` lists its own files, and `chunkClosure` adds what they import.
    * Absent in dev.
    */
   chunks?: { urls: string[]; keys: string[]; imports: number[][]; loads?: number[] }

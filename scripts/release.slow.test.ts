@@ -223,7 +223,6 @@ test("the published hamur has no runtime export but still ships the runtime file
       "function",
       "handler",
       "hot-updates",
-      "import-map",
       "island-app",
       "island-chunk-graph",
       "island-hot",

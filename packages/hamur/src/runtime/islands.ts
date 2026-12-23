@@ -213,7 +213,8 @@ const WAITING_SPECIFIER = `${chunkPrefix()}${WAITING_CHUNK}`
 async function preloadImports(url: string, specifier: string): Promise<void> {
   const { preloadWaiting } = (await import(/* @hamur-ignore */ url)) as typeof import("./waiting-chunks.ts")
   const parts = preloadWaiting(specifier)
-  if (parts.length) (await chunkGraph?.())?.readParts(parts)
+  // The graph's reader is loaded through here too, and what it imports cannot wait for itself.
+  if (parts.length && specifier !== CHUNK_GRAPH_SPECIFIER) (await chunkGraph?.())?.readParts(parts)
 }
 
 /**

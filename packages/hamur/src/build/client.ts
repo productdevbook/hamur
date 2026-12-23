@@ -503,7 +503,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap, urls, graph, loads } = await trace.step("client/stable-chunks", () =>
+  const { metafile, importMap, urls, graph, loads, asking } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
@@ -536,7 +536,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
-    loads,
+    asking,
     ...(foreignIslands(hamur).length && !noEntry
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),

@@ -50,6 +50,8 @@ export interface StableChunks {
   /** The chunk graph without its CSS, which `writeChunkGraph` adds once the CSS files have their names. */
   graph: ChunkEdges & Pick<ChunkGraph, "files">
   loads: ChunkLoads
+  /** The keys of the chunks with an `import()` of the app or its packages that only the chunk graph answers. */
+  asking: Set<string>
 }
 
 /** By the part of the chunk graph that lists them, the keys of the chunks an `import()` names: the key of the chunk it is written in, or `entry`, with `/<hex digits>` for a table's. */
@@ -421,6 +423,27 @@ function tableTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) =>
   }
 }
 
+/** Every module of this package, whose own `import()`s run only for a failure, a redirect or a plugin. */
+const CORE_SOURCE = `${realPath(join(import.meta.dir, ".."))}${sep}`
+
+/** By output path, the outputs a module that is not Hamur's loads with `import()`. */
+function appTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) => ReadonlySet<string> {
+  const byEntry = new Map(
+    Object.entries(outputs).flatMap(([path, { entryPoint }]) => (path.endsWith(".js") ? [[entryPoint, path]] : [])),
+  )
+  const own = (input: string) =>
+    input.startsWith("hamur-virtual:") || realPath(metafilePath(input)).startsWith(CORE_SOURCE)
+  return (path) =>
+    new Set(
+      Object.keys(outputs[path]?.inputs ?? {}).flatMap((input) => {
+        const targets = (inputs[input]?.imports ?? []).flatMap(({ kind, entryPoint }) =>
+          kind === "dynamic-import" && entryPoint !== undefined ? (byEntry.get(entryPoint) ?? []) : [],
+        )
+        return targets.length && !own(input) ? targets : []
+      }),
+    )
+}
+
 const TRAILER_LINES = ["//# debugId=", "//# sourceMappingURL="]
 
 /**
@@ -676,6 +699,14 @@ export async function stableChunks(
       break
     }
   }
+  const fromApp = appTargets(output.metafile!)
+  const asking = new Set(
+    [...written].flatMap(([path, loaded]) => {
+      const asked = loaded.filter((target) => !mapped.has(target))
+      const app = asked.length ? fromApp(path) : undefined
+      return app && asked.some((target) => app.has(target)) ? [keyOf(path)] : []
+    }),
+  )
   const dynamic = dynamicImports(
     outputs,
     written,
@@ -857,6 +888,7 @@ export async function stableChunks(
     urls,
     graph: { ...edges, files: fileNames },
     loads,
+    asking,
   }
 }
 
