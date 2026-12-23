@@ -328,20 +328,16 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
     caseSensitive: matching.caseSensitive,
   })
   const { strict } = matching
-  const chains: LazyRoute[][] = []
-  collect(routes, [], (chain) => chains.push(chain))
-  const entries = chains.flatMap((chain) => {
+  const entries: { chain: LazyRoute[]; alias: string | undefined }[] = []
+  collect(routes, [], (chain) => {
     const route = chain[chain.length - 1]!
-    const own = hasOptionalChild(route) ? [] : [route.path]
-    return [...own, ...(route.aliases ?? [])].flatMap((pattern, index) =>
-      expandOptional(pattern).map((path) => ({ path, chain, alias: index < own.length ? undefined : pattern })),
-    )
+    if (!route.children.length || !hasOptionalChild(route)) entries.push({ chain, alias: undefined })
+    for (const alias of route.aliases ?? []) entries.push({ chain, alias })
   })
-  for (const { path, chain, alias } of inMatcherOrder(
-    entries,
-    (entry) => entry.chain[entry.chain.length - 1]!.matchers,
-  )) {
-    router.insert(path, { chain, alias }, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
+  for (const entry of inMatcherOrder(entries, ({ chain }) => chain[chain.length - 1]!.matchers)) {
+    const route = entry.chain[entry.chain.length - 1]!
+    const matchers = matchersOf(route.matchers)
+    for (const path of expandOptional(entry.alias ?? route.path)) router.insert(path, entry, { matchers })
   }
   return {
     match(pathname) {

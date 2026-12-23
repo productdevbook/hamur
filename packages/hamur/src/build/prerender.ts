@@ -75,7 +75,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { holdsNothing, listsEveryPayload, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
+import { listsEveryPayload, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -1907,17 +1907,18 @@ async function prerenderRoutes(
       log.warn(`prerender.cache: ${relative(options.rootDir, cacheDir)} was not written: ${messageOf(error)}`)
     }
   }
-  if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values(), payloadDocuments)
   const empty: string[] = []
-  if (!checkOnly)
-    for (const [key, name] of payloadFiles)
-      if (holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
   const lookups: string[] = []
-  if (!checkOnly && listsEveryPayload(options)) {
-    for (const [key, name] of payloadFiles)
-      if (!holdsNothing(await Bun.file(join(publicDir, name)).text())) lookups.push(key)
+  if (!checkOnly) {
+    const every = listsEveryPayload(options)
+    const blanks = await writePayloadParts(hamur, payloadFiles.values(), payloadDocuments)
+    for (const [key, name] of payloadFiles) {
+      if (blanks.has(name)) empty.push(key)
+      else if (every) lookups.push(key)
+    }
     // The redirect is the document's, so the file a click finds missing sends it there.
-    for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && table.match(path)) lookups.push(path)
+    if (every)
+      for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && table.match(path)) lookups.push(path)
   }
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)

@@ -41,6 +41,7 @@ export function inMatcherOrder<T>(
   items: readonly T[],
   names: (item: T) => Readonly<Record<string, string>> | undefined,
 ): T[] {
+  if (!items.some(names)) return [...items]
   const key = (item: T) => Object.values(names(item) ?? {}).join(",")
   return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
 }

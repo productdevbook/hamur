@@ -142,6 +142,7 @@ jobs:
             checks: "ui,ui-tests"
             chromium: "solid,web,neutral-web"
           - name: 10
+            site: true
             checks: "docs-site,server-bundle"
           - name: 11
             scripts: true
@@ -164,6 +165,10 @@ jobs:
       - name: Test UI scripts
         if: matrix.scripts
         run: bun scripts/ui/test-scripts.ts
+      - name: Typecheck the UI site
+        if: matrix.site
+        working-directory: apps/ui
+        run: bun run typecheck
       - name: Run the job
         env:
           JSDOM: ${{ matrix.jsdom }}

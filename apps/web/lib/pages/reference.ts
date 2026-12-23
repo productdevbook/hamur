@@ -3,7 +3,7 @@ import { elements, isTag, readTable, textOf } from "../ast.ts"
 import type { Article, DocPage, Variant } from "../article.ts"
 import { escapeHtml } from "../html.ts"
 import { MODULES } from "../module-list.ts"
-import { href, link, menuPages, sideNav, trail } from "../nav.ts"
+import { href, link, menu, sideNav, trail } from "../nav.ts"
 import { found, seek } from "../parts.ts"
 import { render } from "../render.ts"
 
@@ -35,7 +35,7 @@ function entriesOf(nodes: MdNode[], counts: Record<string, number>): Entry[] {
       tier: tier!,
     }
   })
-  const labels = new Map(menuPages().map(({ path, title }) => [path, title]))
+  const labels = new Map(menu().pages.map(({ path, title }) => [path, title]))
   const others = MODULES.filter(({ name }) => counts[name] && !listed.some(({ page }) => page === name)).map(
     ({ name, npm, description }): Entry => ({
       page: name,
@@ -95,7 +95,7 @@ export const isFunction = (path: string): boolean => /^\/api-reference\/[^/]+\/.
 /** The page of one function: its name is code, and its way goes through the page of its package. */
 export function functionPage({ path }: DocPage, { title }: Article): Variant {
   const [, , page, name] = path.split("/") as [string, string, string, string]
-  const parent = menuPages().find((entry) => entry.path === START + page)
+  const parent = menu().byPath.get(START + page)
   return {
     crumb: trail(
       [

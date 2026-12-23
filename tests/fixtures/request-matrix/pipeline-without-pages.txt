@@ -77,7 +77,7 @@ POST /about {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 569 bytes, sha256 b3b06a6ebb4ffced
+    body: 569 bytes, sha256 7dfe2d9da92768c1
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 HEAD /about {accept: text/html}
@@ -101,7 +101,7 @@ GET /shared {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 572 bytes, sha256 d0f722dbf8f48275
+    body: 572 bytes, sha256 2da1b6a69ed98fa5
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /lost {accept: text/html}
@@ -109,7 +109,7 @@ GET /lost {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 566 bytes, sha256 daee9f3d4926a546
+    body: 566 bytes, sha256 27fafc0637dfbcdd
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
@@ -117,7 +117,7 @@ GET /broken {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 572 bytes, sha256 f097fd44a534d0a5
+    body: 572 bytes, sha256 d44678cac9be4e81
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /hello.txt
@@ -125,7 +125,7 @@ GET /hello.txt
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 561 bytes, sha256 30eaf9baae323c30
+    body: 561 bytes, sha256 ecba8f158dcfc757
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /_hamur/fn/list
@@ -152,7 +152,7 @@ GET /nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope
@@ -176,7 +176,7 @@ GET /own
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 549 bytes, sha256 b5cdb4cf11c4c652
+    body: 549 bytes, sha256 d7a89e2e96db7841
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /old/a
@@ -191,7 +191,7 @@ GET /r/7 {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 568 bytes, sha256 3ea9a9d08aecf73f
+    body: 568 bytes, sha256 6530f26c152131fc
     calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/item {origin: https://app.example.com}

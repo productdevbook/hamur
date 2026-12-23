@@ -317,7 +317,10 @@ const sectionLife =
  * parameters, or a function among its children, is called for each row in order and renders its
  * `Treegrid.Row`. Other children render as they are.
  */
-const bodyLife: PartLife = (instance, props) => {
+const bodyLife: PartLife<{}, { default?: (slot: { rows: TreeRow[] }) => VNode[] }> = (
+  instance,
+  props,
+) => {
   const key = useId()
   const vm = getCurrentInstance()!
   provide(SectionKey, 'body')

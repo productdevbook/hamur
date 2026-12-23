@@ -92,7 +92,7 @@ GET /shared {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 1205 bytes, sha256 864c5ab8f5d59009
+    body: 1205 bytes, sha256 afa8c03eee163bf1
     calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
 
 GET /lost {accept: text/html}
@@ -100,7 +100,7 @@ GET /lost {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 574 bytes, sha256 c024caec99b64c67
+    body: 574 bytes, sha256 00ffc2c958a5d1f0
     calls: hook request > file lost > file lost/index.html > file lost.html > read lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /broken {accept: text/html}
@@ -109,7 +109,7 @@ GET /broken {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     x-request-id: <uuid>
-    body: 596 bytes, sha256 8c9556276ebd1a75
+    body: 596 bytes, sha256 6e9c9f7e59148a93
     calls: hook request > file broken > file broken/index.html > file broken.html > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 GET /hello.txt
@@ -147,7 +147,7 @@ GET /nope {accept: text/html}
     the default security headers
     content-type: text/html; charset=utf-8
     vary: accept
-    body: 551 bytes, sha256 8c19e83e21f5a72a
+    body: 551 bytes, sha256 3b151dc13d439a76
     calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 GET /api/nope

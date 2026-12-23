@@ -23,15 +23,37 @@ export interface MenuPage {
   group: Group
 }
 
+function indexMenu(missing: string[]) {
+  const pages: MenuPage[] = []
+  const byPath = new Map<string, MenuPage & { index: number }>()
+  const groups = new Map<Group, MenuPage[]>()
+  for (const section of SECTIONS)
+    for (const group of section.groups) {
+      const own: MenuPage[] = []
+      for (const [path, title] of Object.entries(group.pages)) {
+        if (missing.includes(path)) continue
+        const page = { path, title, section, group, index: pages.length }
+        byPath.set(path, page)
+        pages.push(page)
+        own.push(page)
+      }
+      groups.set(group, own)
+    }
+  return { pages, byPath, groups }
+}
+
+// One menu per build's public configuration. Resolve links and active states in the request.
+const menus = new WeakMap<string[], ReturnType<typeof indexMenu>>()
+
 /** The pages of the menu that this build has, in its order. */
-export const menuPages = (sections: Section[] = SECTIONS): MenuPage[] =>
-  sections.flatMap((section) =>
-    section.groups.flatMap((group) =>
-      Object.entries(group.pages)
-        .filter(([path]) => hasPage(path))
-        .map(([path, title]) => ({ path, title, section, group })),
-    ),
-  )
+export function menu(missing = docsConfig().docsMissingPages) {
+  let index = menus.get(missing)
+  if (!index) {
+    index = indexMenu(missing)
+    menus.set(missing, index)
+  }
+  return index
+}
 
 /** A link of the app, under `app.baseURL`; `children` is HTML. */
 export const link = (to: string, children: string, attributes: Record<string, string> = {}): string =>
@@ -74,7 +96,7 @@ function areaOf(path: string): Area | undefined {
   if (path === DOCS.path || path.startsWith(`${DOCS.path}/`)) return DOCS
   if (isDeployGuide(path)) return DOCS
   if (isModule(path)) return AREAS.find((area) => area.title === "Modules")
-  const listed = /^\/(?:errors|api-reference)\//.test(path) || menuPages().some((page) => page.path === path)
+  const listed = /^\/(?:errors|api-reference)\//.test(path) || menu().byPath.has(path)
   return listed ? AREAS.find((area) => area.sections.includes(sectionOf(path).title)) : undefined
 }
 
@@ -99,10 +121,9 @@ export const menuGroup = (title: string, list: string): string => `<div><h2>${es
 /** The menu beside a page: the groups of its section, those that start closed as a list to open. */
 export function sideNav(path: string, current?: "true"): string {
   const here = withoutSlash(path)
-  const section = sectionOf(here)
-  const pages = menuPages([section])
-  const groups = section.groups.map((group) => {
-    const own = pages.filter((page) => page.group === group)
+  const { groups: byGroup } = menu()
+  const groups = sectionOf(here).groups.map((group) => {
+    const own = byGroup.get(group)!
     if (!own.length) return ""
     const list = pageList(own, here, current)
     return group.collapsed && !(here in group.pages)
@@ -115,7 +136,7 @@ export function sideNav(path: string, current?: "true"): string {
 /** Where a page is: its area, or Docs, then its own name in the menu. */
 export function crumb(path: string, title: string): string {
   const here = withoutSlash(path)
-  const page = menuPages().find((page) => page.path === here)
+  const page = menu().byPath.get(here)
   const area = areaOf(here) ?? DOCS
   const way: [string, string][] = area.path === here ? [["/", "Server"]] : [[area.path, area.title]]
   if (isDeployGuide(here)) way.push(["/deploy", "Deploy"])
@@ -142,7 +163,7 @@ export const pager = (
 
 /** The pages before and after `path` in the menu. */
 export function neighbours(path: string): string {
-  const pages = menuPages()
-  const at = pages.findIndex((page) => page.path === withoutSlash(path))
-  return at < 0 ? "" : pager(pages[at - 1], pages[at + 1])
+  const { pages, byPath } = menu()
+  const at = byPath.get(withoutSlash(path))?.index
+  return at === undefined ? "" : pager(pages[at - 1], pages[at + 1])
 }

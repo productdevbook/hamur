@@ -1,6 +1,6 @@
 import { useHead } from "@hamur/adapter-html"
 import { count, escapeHtml } from "../../../lib/html.ts"
-import { link, menuPages, pageList, sectionId, trail } from "../../../lib/nav.ts"
+import { link, menu, pageList, sectionId, trail } from "../../../lib/nav.ts"
 import { SECTIONS } from "../../../lib/nav-groups.ts"
 import { block, frame, wall } from "../../../lib/page.ts"
 import { found, seek } from "../../../lib/parts.ts"
@@ -14,7 +14,7 @@ export const meta = { hydrate: "islands", rules: { prerender: true } }
 const PATH = "/docs/all"
 
 export default function EveryPage(): string {
-  const pages = menuPages()
+  const pages = menu().pages
   const description = `All ${pages.length} pages of the Hamur docs, by shelf and by name.`
   useHead({
     title: "Every docs page",

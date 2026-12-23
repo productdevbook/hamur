@@ -108,10 +108,11 @@ test('list_api finds Dialog.Root with its anchor, and every symbol without a fil
 })
 
 test('search_components finds a component by name and lists its parts and libraries', async () => {
-  const [first] = await data<Array<{ id: string; parts: string[]; libraries: string[] }>>('search_components', {
+  const [first] = await data<Array<{ id: string; description: string; parts: string[]; libraries: string[] }>>('search_components', {
     query: 'Alert Dialog',
   })
   expect(first!.id).toBe('alert-dialog')
+  expect(first!.description).toContain('A press outside does not close it.')
   expect(first!.parts).toContain('Root')
   expect(first!.libraries).toEqual(['react', 'vue', 'svelte', 'solid', 'angular', 'web'])
 })

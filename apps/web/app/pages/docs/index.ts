@@ -1,7 +1,7 @@
 import { useAsyncData, useHead } from "@hamur/adapter-html"
 import { getHome } from "#server"
 import { codeBlock } from "../../../lib/code.ts"
-import { crumb, link, menuPages, pageList } from "../../../lib/nav.ts"
+import { crumb, link, menu, pageList } from "../../../lib/nav.ts"
 import type { MenuPage } from "../../../lib/nav.ts"
 import { SECTIONS } from "../../../lib/nav-groups.ts"
 import type { Section } from "../../../lib/nav-groups.ts"
@@ -33,7 +33,7 @@ export default function DocsStart(): string {
   useSocial("Docs", DESCRIPTION, { path: "/docs", drawing: "o-book" })
   const { init, dev, firstHandler, firstPage } = data
   const terminal = (code: string) => codeBlock({ name: "Terminal", language: "sh", code })
-  const pages = menuPages()
+  const pages = menu().pages
   return frame(`${wall({
     crumb: crumb("/docs", "Docs"),
     title: "How do I start?",

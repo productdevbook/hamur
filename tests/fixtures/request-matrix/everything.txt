@@ -106,7 +106,7 @@ OPTIONS /api/item {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 793 bytes, sha256 77a2b668d9440ba3
+    body: 793 bytes, sha256 798f3c7b26fec38c
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
 
@@ -140,7 +140,7 @@ POST /api/item {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 793 bytes, sha256 77a2b668d9440ba3
+    body: 793 bytes, sha256 798f3c7b26fec38c
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
 
@@ -174,7 +174,7 @@ PUT /api/item {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 793 bytes, sha256 77a2b668d9440ba3
+    body: 793 bytes, sha256 798f3c7b26fec38c
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
 
@@ -208,7 +208,7 @@ DELETE /api/item {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 793 bytes, sha256 77a2b668d9440ba3
+    body: 793 bytes, sha256 798f3c7b26fec38c
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
 
@@ -242,7 +242,7 @@ PROPFIND /api/item {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 793 bytes, sha256 77a2b668d9440ba3
+    body: 793 bytes, sha256 798f3c7b26fec38c
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
 
@@ -276,7 +276,7 @@ GET /api/orders {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 797 bytes, sha256 da6ca28f8e654102
+    body: 797 bytes, sha256 8e0c097f9bac25dd
     calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn GET /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
 
@@ -344,7 +344,7 @@ OPTIONS /api/orders {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 797 bytes, sha256 da6ca28f8e654102
+    body: 797 bytes, sha256 8e0c097f9bac25dd
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
 
@@ -408,7 +408,7 @@ PUT /api/orders {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 797 bytes, sha256 da6ca28f8e654102
+    body: 797 bytes, sha256 8e0c097f9bac25dd
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
 
@@ -442,7 +442,7 @@ DELETE /api/orders {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 797 bytes, sha256 da6ca28f8e654102
+    body: 797 bytes, sha256 8e0c097f9bac25dd
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
 
@@ -476,7 +476,7 @@ PROPFIND /api/orders {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 797 bytes, sha256 da6ca28f8e654102
+    body: 797 bytes, sha256 8e0c097f9bac25dd
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
 
@@ -508,7 +508,7 @@ GET /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
 
@@ -572,7 +572,7 @@ OPTIONS /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
 
@@ -604,7 +604,7 @@ POST /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
 
@@ -636,7 +636,7 @@ PUT /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
 
@@ -668,7 +668,7 @@ DELETE /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
 
@@ -700,7 +700,7 @@ PROPFIND /api/nope {accept: text/html}
     vary: Origin, accept
     x-request-id: <uuid>
     x-rule: all
-    body: 775 bytes, sha256 b41887f06bbc79a4
+    body: 775 bytes, sha256 f688f696c3675128
     calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
 
@@ -717,7 +717,7 @@ GET /about {accept: text/html} (2)
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 1592 bytes, sha256 4842e61f78641f9e
+    body: 1592 bytes, sha256 96a91039e9025b4a
     calls: hook request > file about > file about/index.html > file about.html > outer before > render handler > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > outer after > hook beforeResponse 200 > log info GET /about 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
     after: spans storage.getItem cache, storage.getItems cache, render about, cache anonymous, middleware server/index.ts (middleware[0]), GET /about
 
@@ -751,7 +751,7 @@ OPTIONS /about {accept: text/html}
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 803 bytes, sha256 0885b6c2c5731539
+    body: 803 bytes, sha256 9a5186129eb37064
     calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), OPTIONS /about
 
@@ -769,7 +769,7 @@ POST /about {accept: text/html} (2)
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 803 bytes, sha256 0885b6c2c5731539
+    body: 803 bytes, sha256 9a5186129eb37064
     calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), POST /about
 
@@ -786,7 +786,7 @@ PUT /about {accept: text/html}
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 803 bytes, sha256 0885b6c2c5731539
+    body: 803 bytes, sha256 9a5186129eb37064
     calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), PUT /about
 
@@ -803,7 +803,7 @@ DELETE /about {accept: text/html}
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 803 bytes, sha256 0885b6c2c5731539
+    body: 803 bytes, sha256 9a5186129eb37064
     calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), DELETE /about
 
@@ -820,7 +820,7 @@ PROPFIND /about {accept: text/html}
     x-request-id: <uuid>
     x-robots-tag: noindex
     x-rule: all
-    body: 803 bytes, sha256 0885b6c2c5731539
+    body: 803 bytes, sha256 9a5186129eb37064
     calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), PROPFIND /about
 
@@ -849,7 +849,7 @@ GET /shared {accept: text/html} (2)
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 1647 bytes, sha256 a36a1b52af66403c
+    body: 1647 bytes, sha256 fef55f6c24db467a
     calls: hook request > file shared > file shared/index.html > file shared.html > outer before > render handler > render shared > hook render:html > outer after > hook beforeResponse 200 > log info GET /shared 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
     after: spans render shared, middleware server/index.ts (middleware[0]), GET /shared
 
@@ -915,7 +915,7 @@ POST /shared {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    body: 806 bytes, sha256 2c07e1f62c803d40
     calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), POST /shared
 
@@ -943,7 +943,7 @@ PUT /shared {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    body: 806 bytes, sha256 2c07e1f62c803d40
     calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), PUT /shared
 
@@ -971,7 +971,7 @@ DELETE /shared {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    body: 806 bytes, sha256 2c07e1f62c803d40
     calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), DELETE /shared
 
@@ -999,7 +999,7 @@ PROPFIND /shared {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    body: 806 bytes, sha256 2c07e1f62c803d40
     calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
     after: spans middleware server/index.ts (middleware[0]), PROPFIND /shared
 
@@ -1049,7 +1049,7 @@ OPTIONS /hello.txt {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 777 bytes, sha256 6990d7c9b1a740ba
+    body: 777 bytes, sha256 2191f6358ae559a5
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), OPTIONS
 
@@ -1064,7 +1064,7 @@ POST /hello.txt {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 777 bytes, sha256 6990d7c9b1a740ba
+    body: 777 bytes, sha256 2191f6358ae559a5
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), POST
 
@@ -1079,7 +1079,7 @@ PUT /hello.txt {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 777 bytes, sha256 6990d7c9b1a740ba
+    body: 777 bytes, sha256 2191f6358ae559a5
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), PUT
 
@@ -1094,7 +1094,7 @@ DELETE /hello.txt {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 777 bytes, sha256 6990d7c9b1a740ba
+    body: 777 bytes, sha256 2191f6358ae559a5
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), DELETE
 
@@ -1109,7 +1109,7 @@ PROPFIND /hello.txt {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 777 bytes, sha256 6990d7c9b1a740ba
+    body: 777 bytes, sha256 2191f6358ae559a5
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), PROPFIND
 
@@ -1126,7 +1126,7 @@ GET /nope {accept: text/html} (2)
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > file nope > file nope/index.html > file nope.html > outer before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), GET
 
@@ -1156,7 +1156,7 @@ OPTIONS /nope {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), OPTIONS
 
@@ -1171,7 +1171,7 @@ POST /nope {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), POST
 
@@ -1186,7 +1186,7 @@ PUT /nope {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), PUT
 
@@ -1201,7 +1201,7 @@ DELETE /nope {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), DELETE
 
@@ -1216,7 +1216,7 @@ PROPFIND /nope {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 767 bytes, sha256 472e6e2cdd5f9605
+    body: 767 bytes, sha256 e83b53c837dafc3d
     calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans middleware server/index.ts (middleware[0]), PROPFIND
 
@@ -1482,7 +1482,7 @@ GET /lost {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 790 bytes, sha256 9ad9c9c9e16dc749
+    body: 790 bytes, sha256 3ac27977fec7802c
     calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > read lost > hook error read: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans read lost, middleware server/index.ts (middleware[0]), GET /lost
 
@@ -1496,7 +1496,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     x-rule: all
-    body: 812 bytes, sha256 b914148028fe78a4
+    body: 812 bytes, sha256 2e39f77548d981be
     calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > read broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
     after: spans read broken, middleware server/index.ts (middleware[0]), GET /broken
 
@@ -1584,7 +1584,7 @@ GET /r/7 {accept: text/html}
     server-timing: mw;dur=<ms>, read;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
     x-request-id: <uuid>
     x-rule: all
-    body: 1725 bytes, sha256 9854f67c75f94312
+    body: 1725 bytes, sha256 b395dd11d068b6a2
     calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > outer before > render handler > read user > render user > hook render:html > outer after > hook beforeResponse 200 > log info GET /users/7 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
     after: spans read user, render user, middleware server/index.ts (middleware[0]), GET
 

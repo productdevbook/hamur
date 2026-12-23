@@ -36,11 +36,12 @@ export interface DefineIslandsOptions {
 /** The stylesheets of chunk `key` from the chunk graph, linked and loaded before an island mounts without server HTML. */
 function linkStyles(key: string): Promise<void> {
   return cssURL(key).then((url) => {
-    if (
-      !url ||
-      [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === url)
-    )
-      return
+    if (!url) return
+    const sheets = [...document.querySelectorAll('link[rel="stylesheet"], style[data-hamur-href]')]
+    const own = sheets.find((sheet) => (sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href")) === url)
+    // It may be a page's too, which a navigation would remove.
+    own?.setAttribute("data-hamur-component", "")
+    if (own || sheets.some((sheet) => sheet.getAttribute("data-hamur-holds")?.split(" ").includes(url))) return
     const link = document.createElement("link")
     link.rel = "stylesheet"
     link.href = url

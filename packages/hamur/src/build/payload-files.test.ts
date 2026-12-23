@@ -273,6 +273,21 @@ test("a value that shares an object with another read's value or with the rest o
   }
 })
 
+test("the parts pass reports empty payloads, including guarded files and excluding shared reads", async () => {
+  const out = await output()
+  out.hamur.routeRules = { "/office/**": { ipRestriction: { deny: ["0.0.0.0/0"] } } }
+  const blank = stringify({ route: "index", data: {}, state: {} })
+  await out.page("index", "", blank)
+  await out.page("office", "", blank)
+  for (const page of ["a", "b", "office/c"])
+    await out.page(page, "", filePayload(page, { layout: { nav: tree } }), false)
+  const names = ["index", "office", "a", "b", "office/c"].map((dir) => dir + "/_payload.json")
+  expect([...(await out.write(names))]).toEqual(names.slice(0, 2))
+  for (const name of names) expect(holdsNothing(await out.file(name).text())).toBe(names.slice(0, 2).includes(name))
+  expect(await out.hashes()).toHaveLength(1)
+  expect(parse(await out.file("office/c/_payload.json").text())).toHaveProperty("reads")
+})
+
 test("holdsNothing is true only for a file of route, empty data and state, modules and buildId", () => {
   const file = (extra: Record<string, unknown> = {}) =>
     stringify({ route: "about", data: {}, state: {}, buildId: "b1", ...extra }, "payload")

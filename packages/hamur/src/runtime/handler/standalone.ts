@@ -40,6 +40,7 @@ import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
   entryScript,
+  modulePreloads,
   envScript,
   importMapTag,
   stylePreloads,
@@ -325,6 +326,7 @@ export async function standaloneResponse(
         )
       : undefined
   const unscripted = !scripted && !shipped
+  const styles = { ...assets, islandCss: shipped?.css, held: manifest.islands?.held }
   const pageChunks = scripted ? chunkTable(manifest, roots, [], appId) : undefined
   const policy =
     mode &&
@@ -343,14 +345,15 @@ export async function standaloneResponse(
   const head = [
     ...withImportMap(
       documentTags(event, documentHead.head, nonce, unscripted),
-      ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+      ...(!unscripted && importMap ? stylePreloads(styles, nonce, subresources) : []),
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
-    ...assetTags({ ...assets, islandCss: shipped?.css }, nonce, !scripted, subresources),
+    ...assetTags(styles, nonce, subresources),
     ...(islands?.head ?? []),
-    ...(shipped ? assetTags({ ...shipped, css: [] }, nonce, false, subresources) : []),
   ]
+  const started = shipped ?? (scripted ? assets : undefined)
+  const preloads = started ? modulePreloads([started.entry, ...started.js], nonce, subresources) : ""
   const parts: RenderHtmlParts = {
     htmlAttrs: documentHead.htmlAttrs,
     head: policy && policy.meta ? withCspMeta(head, policy.meta) : head,
@@ -383,6 +386,7 @@ export async function standaloneResponse(
             app,
           ),
           envScript(env, nonce, taintCheck(event, dev), appId),
+          ...(preloads ? [preloads] : []),
           entryScript(shipped.entry, nonce, subresources),
           entryScript(manifest.registerSW ?? "", nonce, subresources),
           ...documentHead.bodyClose,
@@ -391,6 +395,7 @@ export async function standaloneResponse(
         ? [
             payloadTag(event, url, pageChunks ? { ...payload, chunks: pageChunks } : payload, nonce, app),
             envScript(env, nonce, taintCheck(event, dev), appId),
+            ...(preloads ? [preloads] : []),
             entryScript(manifest.entry, nonce, subresources),
             entryScript(manifest.registerSW ?? "", nonce, subresources),
             ...documentHead.bodyClose,

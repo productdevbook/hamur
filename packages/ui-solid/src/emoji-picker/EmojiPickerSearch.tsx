@@ -28,7 +28,7 @@ export interface EmojiPickerSearchState {
 export interface EmojiPickerSearchProps
   extends
     PartProps<EmojiPickerSearchState>,
-    Omit<JSX.HTMLAttributes<HTMLInputElement>, 'class' | 'style' | 'ref' | 'children'> {}
+    Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'class' | 'style' | 'ref' | 'children'> {}
 
 export namespace EmojiPickerSearch {
   export type State = EmojiPickerSearchState

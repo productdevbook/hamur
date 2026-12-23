@@ -7,7 +7,7 @@ import type { ModuleChoice, ModuleFacts } from "../module-facts.ts"
 import { MODULES, MODULE_NAMES, setupOf } from "../module-list.ts"
 import { addCommand, answer, configCode } from "../module-setup.ts"
 import type { Setup } from "../module-setup.ts"
-import { href, link, menuGroup, menuPages, pageList, trail } from "../nav.ts"
+import { href, link, menuGroup, menu, pageList, trail } from "../nav.ts"
 import { moduleObject } from "../objects.ts"
 import { block } from "../page.ts"
 import { cap, caps, command, dataTable, lamp, steps } from "../parts.ts"
@@ -30,7 +30,7 @@ const factsOf = (name: string): ModuleFacts => MODULE_FACTS[name]!
 const sideOf = (path: string): string => {
   const [, own] = Object.entries(MODULE_FACTS).find(([, { page }]) => page === path) ?? []
   // The pages below a module's own: the guides of the CMS.
-  const below = menuPages().filter((page) => page.path.startsWith(`${path}/`) && page.section.title === "Modules")
+  const below = menu().pages.filter((page) => page.path.startsWith(`${path}/`) && page.section.title === "Modules")
   const group = below.length ? below.filter((page) => page.group === below[0]!.group) : []
   return (
     (own && group.length ? menuGroup(own.title, pageList([{ path, title: "Overview" }, ...group], path)) : "") +

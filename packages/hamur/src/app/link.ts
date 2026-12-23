@@ -1,6 +1,6 @@
 import type { RouteValue } from "../adapter/api.ts"
 import type { ResolvedRoute, RouteMatch } from "../adapter/types.ts"
-import { locationHref, routesOfHref, type RouteLocation } from "./location.ts"
+import { locationHref, matchHref, routesOfHref, type RouteLocation } from "./location.ts"
 import type { Navigation } from "./navigation.ts"
 import type { AppContext } from "./app.ts"
 import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchResult } from "./prefetch.ts"
@@ -40,9 +40,9 @@ function routeQuery(query: LinkRoute["query"]): string {
 }
 
 /** The pattern of `match` filled with the params of the page on screen; `undefined` when one it needs is missing. */
-function filledPath({ name, path }: RouteMatch, params: LinkRoute["params"]): string | undefined {
+function filledPath(match: RouteMatch, params: LinkRoute["params"]): string | undefined {
   try {
-    return normalise(locationHref([{ name, path, children: [] }], { name, params } as never))
+    return normalise(matchHref(match, params))
   } catch {
     return undefined
   }
@@ -343,7 +343,7 @@ export function resolveRelative(
   const leaf = relative === "route" ? route.matched.at(-1) : undefined
   if (leaf) {
     try {
-      base = `${locationHref([{ name: leaf.name, path: leaf.path, children: [] }], { name: leaf.name, params: route.params } as never).replace(/\/$/, "")}/`
+      base = `${matchHref(leaf, route.params).replace(/\/$/, "")}/`
     } catch {}
   }
   const url = new URL(to, `http://hamur${base.startsWith("/") ? base : `/${base}`}`)
