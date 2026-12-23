@@ -25,18 +25,6 @@ const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).
 
 const titles = (t: Copy) => [
   t.hero.title,
-  ...t.stations.map(([title]) => title),
-  ...t.scenes.news,
-  t.cut.title,
-  t.cut.crust,
-  t.cut.crumb,
-  t.label.title,
-  t.two.title,
-  t.shelf.title,
-  t.fresh.title,
-  t.move.title,
-  t.sponsors.title,
-  t.ask.title,
   t.changelog.title,
   t.benchmarks.title,
   ...Object.values(t.benchmarks.metrics).map(([title]) => title),
