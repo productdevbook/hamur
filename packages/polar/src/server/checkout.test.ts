@@ -144,6 +144,16 @@ describe("someone with a subscription", () => {
     expect(app.calls).toEqual(["GET /v1/subscriptions/"])
   })
 
+  test("an ended card-free trial blocks a new checkout and a change of plan", async () => {
+    await app.act("endTrial", "u1", "pro-monthly")
+    for (const product of ["pro-monthly", "pro-yearly"])
+      expect(await start(product)).toEqual({ status: 409, reason: "unpaid", product: "pro-monthly" })
+    const answer = await app.portal.changePlan(app.visit("u1"), "pro-yearly" as never)
+    expect(isActionFailure(answer) && answer.data).toEqual({ reason: "unpaid" })
+    expect(made()).toBe(0)
+    expect(app.calls.some((call) => call.startsWith("PATCH"))).toBe(false)
+  })
+
   test("is told of the failed payment, with and without a grace period", async () => {
     await app.act("pay", "u1", "pro-monthly")
     await app.act("failPayment", "u1")

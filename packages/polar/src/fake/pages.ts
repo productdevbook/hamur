@@ -146,17 +146,20 @@ ${back(row.returnUrl)}`,
   function subscriptionPart(row: FakeSubscription) {
     const title = titleOf(row.product)
     const says =
-      row.status === "past_due"
-        ? "The last payment failed."
-        : row.cancelAtPeriodEnd
-          ? `Cancelled. It ends on ${day(row.periodEnd)}.`
-          : `${money(PRICE)} ${each(row.interval, row.intervalCount)}. It renews on ${day(row.periodEnd)}.`
+      row.status === "trial_ended"
+        ? "The trial ended without a card."
+        : row.status === "past_due"
+          ? "The last payment failed."
+          : row.cancelAtPeriodEnd
+            ? `Cancelled. It ends on ${day(row.periodEnd)}.`
+            : `${money(PRICE)} ${each(row.interval, row.intervalCount)}. It renews on ${day(row.periodEnd)}.`
     const button = (action: string, label: string) =>
       html`<button name="action" value="${action}" aria-describedby="${row.id}">${label}</button>`
     return html`<h2 id="${row.id}">${title}</h2>
 <p>${says}</p>
 <form method="post">
 <input type="hidden" name="subscription" value="${row.id}">
+${row.status === "trial_ended" && button("pay", "Add a card")}
 ${row.status === "past_due" && button("pay", "Pay")}
 ${row.cancelAtPeriodEnd ? button("resume", "Resume") : button("cancel", "Cancel")}
 </form>`
@@ -186,8 +189,11 @@ ${back(returnUrl)}`,
         (held) => held.id === form.get("subscription") && held.customer === session.customer && isBillable(held),
       )
       const action = form.get("action")
-      if (row && action === "pay" && row.status === "past_due") actions.payOpen(change, row)
-      if (row && action === "cancel" && !row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
+      if (row && action === "pay" && row.status !== "active") actions.payOpen(change, row)
+      if (row && action === "cancel" && !row.cancelAtPeriodEnd) {
+        if (row.status === "trial_ended") actions.cancelNow(change, row)
+        else actions.cancelAtEnd(change, row)
+      }
       if (row && action === "resume" && row.cancelAtPeriodEnd) actions.resume(change, row)
       return goTo(pathOf("portal", token))
     })

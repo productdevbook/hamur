@@ -56,7 +56,8 @@ export interface FakeSubscription {
   /** Every how many intervals it is paid; 1 in a file from before the fake wrote it. */
   intervalCount?: number
   checkout: string | null
-  status: "active" | "past_due" | "canceled"
+  status: "active" | "past_due" | "trial_ended" | "canceled"
+  trialEnd?: string
   periodStart: string
   periodEnd: string
   cancelAtPeriodEnd: boolean

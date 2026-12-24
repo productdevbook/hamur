@@ -94,12 +94,12 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     return customer
   }
 
-  /** A paid purchase. The state goes out once all of it is open; that of a new customer has gone out empty before. */
+  /** A purchase or an ended trial. The state goes out once all of it is open; that of a new customer has gone out empty before. */
   function buy(
     change: Change,
     customer: FakeCustomer,
     product: CatalogProduct,
-    { checkout, tax = 0 }: { checkout?: FakeCheckout; tax?: number } = {},
+    { checkout, tax = 0, endedTrial }: { checkout?: FakeCheckout; tax?: number; endedTrial?: boolean } = {},
   ): void {
     const { data, now } = change
     const { name, interval, intervalCount, benefits } = product
@@ -116,23 +116,29 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       sendState(change, customer)
       return
     }
-    const start = now()
+    const today = now()
+    const start = endedTrial ? new Date(Date.parse(today) - 24 * HOUR).toISOString() : today
     const subscription: FakeSubscription = {
       id: crypto.randomUUID(),
       createdAt: start,
       ...shared,
       interval,
       intervalCount,
-      status: "active",
+      status: endedTrial ? "trial_ended" : "active",
       periodStart: start,
-      periodEnd: periodEnd(start, interval, intervalCount),
+      periodEnd: endedTrial ? today : periodEnd(start, interval, intervalCount),
       cancelAtPeriodEnd: false,
       canceledAt: null,
-      endsAt: null,
+      endsAt: endedTrial ? periodEnd(today, "day", 14) : null,
       endedAt: null,
       pastDueAt: null,
     }
     data.subscriptions.push(subscription)
+    if (endedTrial) {
+      subscription.trialEnd = today
+      sendState(change, customer)
+      return
+    }
     const period = { start, end: subscription.periodEnd, interval, intervalCount }
     const paid = order(change, { ...shared, tax, subscription: subscription.id, reason: "subscription_create", period })
     sendOrder(change, "order.paid", paid)
@@ -180,8 +186,16 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       return session
     },
 
-    /** The card is charged again and pays the order that is open. */
+    /** Pay an open order, or start the first paid period after a trial. */
     payOpen(change: Change, subscription: FakeSubscription): void {
+      if (subscription.status === "trial_ended") {
+        subscription.status = "active"
+        subscription.endsAt = null
+        subscription.periodEnd = change.now()
+        sendOrder(change, "order.paid", startPeriod(change, subscription, true))
+        settle(change, subscription)
+        return
+      }
       const open = change.data.orders.find((row) => row.subscription === subscription.id && !row.paid)
       subscription.status = "active"
       subscription.pastDueAt = null
@@ -290,7 +304,10 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       customer.deletedAt = now
       send(change, "customer.deleted", bodies.customer(customer))
       sendState(change, customer)
-      const running = data.subscriptions.filter((row) => row.customer === customer.id && isBillable(row))
+      // Polar's customer deletion cancels billable and paused subscriptions, excluding ended trials.
+      const running = data.subscriptions.filter(
+        (row) => row.customer === customer.id && isBillable(row) && row.status !== "trial_ended",
+      )
       const kept = data.grants.filter((held) => held.customer !== customer.id)
       if (!running.length && kept.length === data.grants.length) return
       for (const subscription of running) {

@@ -428,7 +428,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
           customer_id: (row, values) => values.includes(row.customer_id),
           product_id: (row, values) => values.includes(row.product_id),
           status: (row, values) => values.includes(row.status),
-          active: (row, [value]) => (row.status === "active") === (value === "true"),
+          active: (row, [value]) => row.status === (value === "true" ? "active" : "canceled"),
         },
         "-started_at",
       )
@@ -469,6 +469,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         const name = text(body, field)
         if (name === null) throw new Unanswered()
         if (!isBillable(row) || row.cancelAtPeriodEnd) throw cancelled()
+        if (row.status === "trial_ended")
+          throw new Refusal(403, "InactiveSubscription", `Subscription ${row.id} is not active.`)
         const next = product(productWith(change.data, field === "product_id" ? "id" : "name", name), [field], name)
         if (next.interval === null) throw refused(field, "Product is not recurring.", name)
         actions.changeProduct(change, row, next)

@@ -198,6 +198,7 @@ declare module "@hamur/polar/test" {
         tax?: number
       },
     ): Promise<void>
+    endTrial(customer: string, product: ProductName): Promise<void>
     renew(customer: string): Promise<void>
     failPayment(customer: string): Promise<void>
     cancel(

@@ -57,7 +57,7 @@ const orderOf = (row: FakeOrder): TabOrder => ({
 /** What the Polar tab of the devtools does with the fake: by hand, and to one subscription, order or webhook, what `fakePolar` does in a test. */
 export function createTab({ store, actions, delivery }: FakeTabOptions): FakeTab {
   const onSubscription: Record<SubscriptionAction, (change: Change, row: FakeSubscription) => void> = {
-    renew: (change, row) => (row.status === "past_due" ? actions.payOpen(change, row) : actions.renew(change, row)),
+    renew: (change, row) => (row.status !== "active" ? actions.payOpen(change, row) : actions.renew(change, row)),
     failPayment: actions.failRenewal,
     endPeriod(change, row) {
       if (!row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
