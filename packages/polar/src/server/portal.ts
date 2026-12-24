@@ -59,7 +59,7 @@ export function createPortal(shop: Shop) {
         })
       const { id } = await shop.buyer(event)
       // The state at Polar, and so the copy, stays old for seconds after a change; the list does not.
-      const open = await shop.subscriptionsOf(id)
+      const open = shop.ownOf(await shop.subscriptionsOf(id))
       const running = open.filter(isRunning)
       if (running.length > 1) return fail(409, { reason: "several" })
       const subscription = running[0]

@@ -10,6 +10,7 @@ const BUY = { "pro-monthly": buyPro, handbook: buyHandbook }
 const WHY = {
   subscribed: "You have a plan already.",
   unpaid: "The last payment of your plan failed. Pay it from your account page.",
+  elsewhere: "You have a plan with another of our apps already.",
   owned: "You have this already.",
   busy: "Your checkout is being made. Try again in a moment.",
   email: "Confirm your email address first, or use another one.",

@@ -258,7 +258,7 @@ interface Billing {
 }
 ```
 
-A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` names what was paid in the last hour through [`startCheckout`](#startcheckout) and has a benefit that is not granted yet.
+A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription to a product that the options do not list stays, with `product: null`, so look for one with a `product` before you call [`changePlan`](#changeplan). A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` names what was paid in the last hour through [`startCheckout`](#startcheckout) and has a benefit that is not granted yet.
 
 ### `refreshBilling`
 
@@ -369,8 +369,8 @@ Each call makes a checkout of its own, so one address opens at most 10 in each m
 
 ```ts
 type CheckoutFailure =
-  | { reason: "subscribed" | "unpaid"; product: ProductName | null } // null: a product the config does not list
-  | { reason: "owned" | "busy" }
+  | { reason: "subscribed" | "unpaid"; product: ProductName }
+  | { reason: "elsewhere" | "owned" | "busy" }
   | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 ```
 
@@ -380,13 +380,14 @@ The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                        |
 | `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                  |
+| `elsewhere`  | the product is a subscription and the customer has one, paid or not, of a product that `polar.products` does not list, such as one of another app of your organization. If your organization allows several subscriptions, sell this one with `additional: true`                                            |
 | `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                       |
 | `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                   |
 | `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it |
 
 A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.
 
-`additional: true` leaves out the first three. It does not make a second checkout beside an open one.
+`additional: true` leaves out the first four. It does not make a second checkout beside an open one.
 
 ### The way back
 
@@ -428,7 +429,7 @@ The data of a `fail(409)`: Polar does not know the customer, who has bought noth
 function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
 ```
 
-Moves the customer's one active subscription to `product`, which must have an `interval`. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
+Moves the customer's one active subscription to `product`, which must have an `interval`. Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. So keep a plan in `polar.products` for as long as customers have it, also when you sell it no more. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
 ```ts
 export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
@@ -448,7 +449,7 @@ The data of the failure when the plan stays as it is:
 
 | `reason`    | Status | When                                                                                                                                                  |
 | ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `none`      | 409    | the customer has no subscription; sell one with [`startCheckout`](#startcheckout)                                                                     |
+| `none`      | 409    | the customer has no subscription to a product of `polar.products`; sell one with [`startCheckout`](#startcheckout)                                    |
 | `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)                                                       |
 | `several`   | 409    | the customer has more than one active subscription                                                                                                    |
 | `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |

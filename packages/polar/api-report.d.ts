@@ -87,10 +87,10 @@ declare module "@hamur/polar/server" {
   export type CheckoutFailure =
     | {
         reason: "subscribed" | "unpaid"
-        product: ProductName | null
+        product: ProductName
       }
     | {
-        reason: "owned" | "busy"
+        reason: "elsewhere" | "owned" | "busy"
       }
     | {
         reason: "email"

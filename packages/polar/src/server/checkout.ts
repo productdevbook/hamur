@@ -37,10 +37,11 @@ export interface CheckoutOptions {
   guest?: boolean
 }
 
-/** Why there is no checkout. `product` is what they are subscribed to; `null` for a product the config does not list. */
+/** Why there is no checkout. `product` is what they are subscribed to. */
 export type CheckoutFailure =
-  | { reason: "subscribed" | "unpaid"; product: ProductName | null }
-  | { reason: "owned" | "busy" }
+  | { reason: "subscribed" | "unpaid"; product: ProductName }
+  /** `elsewhere`: they are subscribed to a product the config does not list, such as one of another app of the organization. */
+  | { reason: "elsewhere" | "owned" | "busy" }
   /** The app has no email or has not verified it, Polar does not take it, or another customer has it. */
   | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 
@@ -108,19 +109,19 @@ export function createCheckout(shop: Shop) {
   async function refusal({ buyer, name, product }: Sale, paidAt?: Date): Promise<CheckoutFailure | undefined> {
     const state = paidAt ? await shop.refresh(buyer.id) : await shop.stateOf(buyer.id)
     if (product.interval) {
-      const subscribed = (held: Array<{ product: string | null }>): CheckoutFailure => ({
-        reason: "subscribed",
-        product: shop.nameOf((held.find((row) => row.product === name) ?? held[0]!).product),
+      const has = (reason: "subscribed" | "unpaid", held: Array<{ product: ProductName }>): CheckoutFailure => ({
+        reason,
+        product: (held.find((row) => row.product === name) ?? held[0]!).product,
       })
-      if (state?.subscriptions.length) return subscribed(state.subscriptions)
+      const copied = shop.ownOf(state?.subscriptions ?? [])
+      if (copied.length) return has("subscribed", copied)
       const open = await shop.subscriptionsOf(buyer.id)
-      const running = open.filter(isRunning)
-      if (running.length) return subscribed(running)
-      if (open.length)
-        return {
-          reason: "unpaid",
-          product: shop.nameOf((open.find((row) => row.product === name) ?? open[0]!).product),
-        }
+      const own = shop.ownOf(open)
+      const running = own.filter(isRunning)
+      if (running.length) return has("subscribed", running)
+      if (own.length) return has("unpaid", own)
+      // Whether Polar sells a second one is a setting of the organization, which the app knows and this call does not.
+      if (open.length) return { reason: "elsewhere" }
     }
     if (!product.benefits.length) return undefined
     if (holds(state, product)) return { reason: "owned" }
