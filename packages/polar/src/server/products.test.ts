@@ -86,7 +86,7 @@ onEachDatabase("hamur_polar_products", (db) => {
     ])
   })
 
-  test("a product paid every few intervals has their count, and a row from before the column has 1", async () => {
+  test("the first read fills a missing interval count after an upgrade, without refetching one-time products", async () => {
     const counts = async () => (await products.getProducts()).map(({ intervalCount }) => intervalCount)
     await products.store(product("p2", "handbook"), at(1))
     await products.store(product("p1", "pro", { ...PRO, recurring_interval_count: 3 }), at(1))
@@ -94,7 +94,10 @@ onEachDatabase("hamur_polar_products", (db) => {
     await products.store(product("p1", "pro", { ...PRO, recurring_interval_count: 6 }), at(2))
     expect(await counts()).toEqual([6, null])
     await db().run`update polar_products set interval_count = null`
-    expect(await counts()).toEqual([1, null])
+    answer({ items: [product("p1", "pro", { ...PRO, recurring_interval_count: 6 })] }, 3)
+    expect(await counts()).toEqual([6, null])
+    expect(await counts()).toEqual([6, null])
+    expect(asked.map(({ query }) => query?.external_id)).toEqual([["pro"]])
   })
 
   test("only the products without a row are asked for", async () => {

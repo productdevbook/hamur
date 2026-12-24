@@ -162,16 +162,21 @@ export function createProducts({ server, names, database, call, now }: ProductsO
   return {
     async getProducts() {
       let rows = await onSale()
-      const missing = listed.filter((name) => !rows.has(name))
+      // Recurring products copied before the migration have no count. Only Polar knows their price period.
+      const current = (name: string) => {
+        const row = rows.get(name)
+        return row?.billing_interval && row.interval_count === null ? undefined : row
+      }
+      const missing = listed.filter((name) => !current(name))
       if (missing.length) {
         await fill(missing)
         rows = await onSale()
       }
       return listed.map((name) => {
-        const row = rows.get(name)
+        const row = current(name)
         if (!row) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(name) })
         const { title, description, billing_interval: interval, trial_days: trialDays, amount, currency } = row
-        const intervalCount = interval && (row.interval_count ?? 1)
+        const intervalCount = row.interval_count
         const price = amount === null || currency === null ? null : { amount: Number(amount), currency }
         return { name: name as ProductName, title, description, interval, intervalCount, trialDays, price }
       })
