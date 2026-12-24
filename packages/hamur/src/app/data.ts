@@ -1,5 +1,5 @@
 import { queryFolder } from "../shared/payload-key.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
 import { CHUNK_RETRY_DELAY } from "./chunk.ts"
 import type { RedirectFlags } from "./redirect.ts"
 

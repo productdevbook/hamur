@@ -10,8 +10,10 @@ import { Cap } from '../components/Cap'
 import { Icon, type IconName } from '../components/icons'
 import { useExampleStyles } from '../components/example-styles'
 import { Stage } from '../components/Stage'
+import { useServed, Wait } from '../components/Wait'
 import { setPlay, type Library } from '../lib/examples'
 import { KEYS, watchKeys, type KeysState } from '../lib/keys'
+import { shapes } from '../lib/shapes/hero'
 import { stagePlan } from '../lib/stage'
 import { isWeb, type DocsFramework } from '../lib/web'
 import { MAIN, SIDE, type Key } from './board'
@@ -47,7 +49,8 @@ export function Hero({
   const [demo, setDemo] = useState<Demo>('menu')
   const stage = useRef<HTMLDivElement>(null)
   // The page links the first one's stylesheet itself.
-  const ready = useExampleStyles(demo === 'menu' ? null : demo)
+  const { ready, failed, retry } = useExampleStyles(demo === 'menu' ? null : demo)
+  const [served, setServed] = useState(useServed())
   const { file, data, keys } = demos[demo]
   const shown = useShown(stage)
   useEffect(() => {
@@ -78,7 +81,10 @@ export function Hero({
           <Tabs.Root
             className="hm-live"
             value={demo}
-            onValueChange={(value) => setDemo(value as Demo)}
+            onValueChange={(value) => {
+              setServed(false)
+              setDemo(value as Demo)
+            }}
           >
             <Tabs.List className="hm-tabs" aria-label={t.hero.component} activateOnFocus>
               {DEMOS.map((id) => (
@@ -94,9 +100,16 @@ export function Hero({
               data-hm-stage={demo}
               tabIndex={-1}
             >
-              {(demo === 'menu' || ready === demo) && (
+              <Wait
+                key={demo}
+                shape={shapes[demo]}
+                served={served}
+                pending={demo !== 'menu' && !ready}
+                failed={failed}
+                onRetry={retry}
+              >
                 <Stage key={demo} page={demo} file={file} library={fw.id} className="cp-mount" />
-              )}
+              </Wait>
             </Tabs.Panel>
           </Tabs.Root>
         </div>

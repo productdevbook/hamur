@@ -10,7 +10,8 @@ import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
-export const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
+// The specifier is only looked at: taken, the end of a string such as "An import" would hide the import after it.
+export const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(?=(["'])([^"'\n]+)\1)/g
 const COMPONENT = /\.(?:[jt]sx|vue|svelte)$/
 const EXTENSION = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/
 

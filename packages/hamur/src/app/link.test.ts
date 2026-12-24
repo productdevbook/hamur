@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RouteMatch } from "../adapter/types.ts"
 import type { AppContext } from "./app.ts"
+import { setSearchCodec } from "./search-codec.ts"
 import { createHref } from "./location.ts"
 import {
   LINK_DEFAULTS,
@@ -28,6 +29,36 @@ const route = (
   params: Record<string, string | string[]> = {},
   query: Record<string, string | string[]> = {},
 ) => ({ path, params, matched, query })
+
+test("active links follow the canonical pattern, params and codec on a reused match", () => {
+  const match = record("page", "/canonical")
+  const current = route("/alias", [match])
+  expect(linkState("/canonical", current).exact).toBe(true)
+  match.path = "/next"
+  expect(linkState("/canonical", current).active).toBe(false)
+  expect(linkState("/next", current).exact).toBe(true)
+  try {
+    let calls = 0
+    setSearchCodec({
+      parse: () => ({}),
+      stringify: () => {
+        calls++
+        return ""
+      },
+    })
+    expect(linkState("/next", current).exact).toBe(true)
+    expect(linkState("/next", current).exact).toBe(true)
+    expect(calls).toBe(2)
+  } finally {
+    setSearchCodec(undefined)
+  }
+  match.path = "/:id"
+  current.params.id = "one"
+  expect(linkState("/one", current).exact).toBe(true)
+  current.params.id = "two"
+  expect(linkState("/one", current).active).toBe(false)
+  expect(linkState("/two", current).exact).toBe(true)
+})
 
 test("a link to the current path is active and exact", () => {
   expect(linkState("/about", route("/about"))).toEqual({ active: true, exact: true })
@@ -215,23 +246,24 @@ describe("linkAttributes", () => {
     expect(linkAttributes({ href: "/a" })).toEqual({ href: "/a", "data-hamur-prefetch": "hover visible tap" })
   })
 
-  test('every prop that is set writes its attribute; external writes data-hamur-prefetch="false"', () => {
-    expect(
-      linkAttributes({
-        href: "/a",
-        replace: true,
-        viewTransition: { types: ["slide"] },
-        pendingClass: "busy",
-        trim: true,
-        mask: "/m",
-        unmaskOnReload: false,
-        ariaCurrent: "page",
-        target: "_blank",
-        prefetchedClass: "ready",
-        scroll: false,
-        prefetch: false,
-      }),
-    ).toEqual({
+  test('every set prop writes its attribute in order; external writes data-hamur-prefetch="false"', () => {
+    const attrs = linkAttributes({
+      href: "/a",
+      replace: true,
+      viewTransition: { types: ["slide"] },
+      pendingClass: "busy",
+      trim: true,
+      mask: "/m",
+      unmaskOnReload: false,
+      ariaCurrent: "page",
+      target: "_blank",
+      prefetchedClass: "ready",
+      scroll: false,
+      keepFocus: true,
+      prefetchDelay: 80,
+      prefetch: false,
+    })
+    const expected = {
       "aria-current": "page",
       href: "/a",
       "data-hamur-prefetch": "none",
@@ -245,7 +277,11 @@ describe("linkAttributes", () => {
       rel: "noopener noreferrer",
       "data-hamur-prefetched-class": "ready",
       "data-hamur-scroll": "false",
-    })
+      "data-hamur-keepfocus": "",
+      "data-hamur-prefetch-delay": "80",
+    }
+    expect(attrs).toEqual(expected)
+    expect(Object.keys(attrs)).toEqual(Object.keys(expected))
     expect(linkAttributes({ href: "/a", external: true })).toEqual({
       href: "/a",
       "data-hamur-prefetch": "false",

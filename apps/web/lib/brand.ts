@@ -1,8 +1,11 @@
+import { GROUNDS, LOGO, brandSvg } from "@hamur/ui-site/brand"
+import type { Ground } from "@hamur/ui-site/brand"
+
 export const SOCIAL = {
   github: { url: "https://github.com/productdevbook", label: "github.com/productdevbook" },
-  x: { url: "https://x.com/productdevbook", label: "@productdevbook" },
+  x: { url: "https://x.com/hamurdev", label: "@hamurdev" },
   discord: { url: "https://discord.hamur.dev", label: "discord.hamur.dev" },
-  bluesky: { url: "https://bsky.app/profile/productdevbook.bsky.social", label: "@productdevbook" },
+  bluesky: { url: "https://bsky.app/profile/productdevbook.com", label: "@productdevbook.com" },
 }
 
 export const SPONSOR = {
@@ -10,8 +13,6 @@ export const SPONSOR = {
   thanks: "They fund the work on GitHub. Thank you.",
 }
 
-export const ROADMAP_INTRO =
-  "Everything on this page ships in 1.0, the first stable release, planned for 2027. Until then the work is split into milestones, each one lands on main as it is built, and feedback on it shapes the next."
-
-/** The dough: hamur's mark, in a 30 by 22 box. */
-export const MARK = `<svg width="34" height="25" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 19C2 10 7 3 15 3C23 3 28 10 28 19C24 20.3 20 20.8 15 20.8C10 20.8 6 20.3 2 19Z" fill="#fff" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 11C8.6 8.4 11 7 13.6 6.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`
+/** The mark and the word, in the color of the text around them; the key is white on a yellow `ground`. */
+export const logo = (height: number, ground: Ground = "light"): string =>
+  `<span class="ds-logo-art" aria-hidden="true">${brandSvg("logo", { ink: "currentColor", key: GROUNDS[ground].key }, height / LOGO.height).trim()}</span>`

@@ -190,6 +190,19 @@ describe('<ImageCompare />', () => {
       expect(position()).toBe('30%')
     })
 
+    it('asks again for a value the parent refused', async () => {
+      const onValueChange = vi.fn()
+      await render(<Compare rootProps={{ value: 30, onValueChange }} />)
+      await focus(input())
+
+      await press('ArrowRight')
+      await press('ArrowRight')
+      expect(values(onValueChange)).toEqual([31, 31])
+      await fireEvent.change(input(), { target: { value: '31' } })
+      expect(values(onValueChange)).toEqual([31, 31, 31])
+      expect(position()).toBe('30%')
+    })
+
     it('shows the value a parent stores and one it sets from outside', async () => {
       await render(<Controlled initial={20} />)
       await focus(input())

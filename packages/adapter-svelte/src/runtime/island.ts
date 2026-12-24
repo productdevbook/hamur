@@ -1,11 +1,11 @@
 import { flushSync, hydrate, mount, unmount } from "svelte"
 import { ISLAND_ELEMENT, SLOT_ELEMENT } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import { islandSource } from "../context.ts"
-import type { AppState } from "../context.ts"
+import { islandSource } from "../island-source.ts"
+import type { AppState } from "../contexts.ts"
 import type { Source } from "../store.ts"
 import { whileHydratingPage } from "../hydrating.ts"
-import Root from "../Root.svelte"
+import IslandRoot from "../IslandRoot.svelte"
 
 const instances = new WeakMap<Element, Record<string, unknown>>()
 const sources = new WeakMap<
@@ -63,7 +63,7 @@ export function hydrateIsland(
   try {
     instances.set(
       el,
-      whileHydratingPage(() => hydrate(Root, options(el, component, props, ctx))),
+      whileHydratingPage(() => hydrate(IslandRoot, options(el, component, props, ctx))),
     )
     flushSync()
   } finally {
@@ -74,7 +74,7 @@ export function hydrateIsland(
 /** Mounts the island into `el` in place of the fallback it holds. */
 export function mountIsland(el: Element, component: unknown, props: Record<string, unknown>, ctx: IslandContext): void {
   el.replaceChildren()
-  instances.set(el, mount(Root, options(el, component, props, ctx)))
+  instances.set(el, mount(IslandRoot, options(el, component, props, ctx)))
   flushSync()
 }
 

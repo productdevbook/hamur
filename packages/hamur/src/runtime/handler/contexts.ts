@@ -249,6 +249,7 @@ export function buildContexts(values: HandlerValues) {
     importMap,
     earlyText,
     earlyTag,
+    heldTaps,
     headSubresource,
     securityHeaders,
     csp,
@@ -824,6 +825,7 @@ export function buildContexts(values: HandlerValues) {
 
   const standaloneContext: StandaloneContext = {
     scripts,
+    heldTaps,
     resumes,
     dev,
     appId,
@@ -852,7 +854,7 @@ export function buildContexts(values: HandlerValues) {
     report: (...args) => report(errorsContext, ...args),
     documentMode: (event, cached) => documentMode(documentContext, event, cached),
     documentPolicy: (...args) => documentPolicy(documentContext, ...args),
-    documentTags: (event, head, nonce, bare) => documentTags(documentContext, event, head, nonce, bare),
+    documentTags: (...args) => documentTags(documentContext, ...args),
     minifyBody,
     payloadTag,
     lateSignedCookie,
@@ -929,6 +931,7 @@ export function buildContexts(values: HandlerValues) {
     warnedSlots: new Set(),
     warnedSsr: new Set(),
     triggerText,
+    heldTaps,
     speculation,
     speculationHashes: {},
     prefetchURLs,

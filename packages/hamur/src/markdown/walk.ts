@@ -195,6 +195,17 @@ export function preProps(language: string, fence: FenceMeta | undefined, code: s
   return own
 }
 
+/** The text between the first `[` and the `]` that closes it, or the first `]` when none does: `[slug].tsx` has a pair inside. */
+function bracketed(text: string): string | undefined {
+  const start = text.indexOf("[")
+  let depth = 0
+  for (let at = start; at !== -1 && at < text.length; at++) {
+    if (text[at] === "[") depth++
+    else if (text[at] === "]" && --depth === 0) return text.slice(start + 1, at)
+  }
+  return between(text, "[", "]")
+}
+
 /** The text from the first `open` to the `close` after it; a pattern reads the rest of the text again for each `open` that is not closed. */
 function between(text: string, open: string, close: string): string | undefined {
   const start = text.indexOf(open)
@@ -204,7 +215,7 @@ function between(text: string, open: string, close: string): string | undefined 
 
 /** The `filename` (`[name]`) and `highlights` (`{1,3-4}`) a fence's meta string gives; `where` starts the message of a bad line list. */
 export function fenceMeta(meta: string, where = ""): FenceMeta {
-  const filename = between(meta, "[", "]")
+  const filename = bracketed(meta)
   const ranges: Array<[number, number]> = []
   const list = between(meta, "{", "}")
   for (const part of list === undefined || list.trim() === "" ? [] : list.split(",")) {

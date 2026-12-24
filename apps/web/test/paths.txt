@@ -9,6 +9,7 @@
 /api-reference/adapters
 /api-reference/alpine
 /api-reference/app
+/api-reference/app/read
 /api-reference/auth
 /api-reference/blob
 /api-reference/cms
@@ -141,6 +142,7 @@
 /devtools
 /directory-structure
 /docs
+/docs/all
 /environment
 /errors
 /errors/HAMUR_E0001
@@ -2278,6 +2280,9 @@
 /migration
 /module-list
 /modules
+/modules/css
+/modules/tailwind
+/modules/test-utils
 /navigation
 /notifications
 /nuxt-ui
@@ -2315,7 +2320,6 @@
 /recipes/zustand
 /releases
 /rendering-modes
-/roadmap
 /route-rules
 /routing
 /scripts

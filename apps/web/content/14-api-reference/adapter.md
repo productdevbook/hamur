@@ -721,7 +721,7 @@ function isHeld(value: unknown): boolean
 
 ### `HydrateOn`, `HydrateOnOptions`, `whenTriggered`, `replayInteraction`
 
-For `defineLazyHydrationComponent`. `whenTriggered(el, on, options?)` resolves once when the trigger fires for the `<hamur-hydrate>` element `el`: `"load"` at once, `"idle"` on `requestIdleCallback` (with `timeout`, default 2000 ms) or after 200 ms where the browser has none, `"visible"` when an `IntersectionObserver` with `rootMargin` (default `"0px"`) sees any element child of the element (the children of a child with `display: contents` in its place), or, with none, the element itself, or, when it has `display: contents`, an empty absolutely positioned `span` it holds at its place until the trigger fires, `"interaction"` on the first of `events` (default `pointerenter`, `focusin`, `click`) inside the element, listened for in the window's capture phase so a UI library's root listener cannot stop them first (`pointerenter`, `pointerleave`, `mouseenter` and `mouseleave` on the element, since browsers do not send them to the window), `{ media }` when `matchMedia(media)` matches now or later, `{ time }` after that many milliseconds. `"never"` never resolves. The promise never rejects. Firing, or an abort of `signal`, removes every observer, listener and timer it set up; after an abort the promise stays pending, so an adapter passes the signal it aborts when the component unmounts. `"interaction"` keeps its listeners after firing, until `replayInteraction(el)` or the abort: every click inside the element is stopped and the first is kept, also one made after a hover fired the trigger. `replayInteraction(el)` removes the listeners and dispatches a copy of the kept click once on its original target, unless that target has left the document, so an adapter calls it after the subtree hydrated. An unknown trigger throws `TypeError: defineLazyHydrationComponent: unknown trigger "hover"; use load, idle, visible, interaction, never, { media } or { time }`, and a `{ time }` that is not a non-negative finite number throws `TypeError: defineLazyHydrationComponent: time must be a number of milliseconds (got -1)`.
+For `defineLazyHydrationComponent`. `whenTriggered(el, on, options?)` resolves once when the trigger fires for the `<hamur-hydrate>` element `el`: `"load"` at once, `"idle"` on `requestIdleCallback` (with `timeout`, default 2000 ms) or after 200 ms where the browser has none, `"visible"` when an `IntersectionObserver` with `rootMargin` (default `"0px"`) sees any element child of the element (the children of a child with `display: contents` in its place), or, with none, the element itself, or, when it has `display: contents`, an empty absolutely positioned `span` it holds at its place until the trigger fires, `"interaction"` on the first of `events` (default `pointerenter`, `focusin`, `click`) inside the element, listened for in the window's capture phase so a UI library's root listener cannot stop them first (`pointerenter`, `pointerleave`, `mouseenter` and `mouseleave` on the element, since browsers do not send them to the window), `{ media }` when `matchMedia(media)` matches now or later, `{ time }` after that many milliseconds. `"never"` never resolves. The promise never rejects. Firing, or an abort of `signal`, removes every observer, listener and timer it set up; after an abort the promise stays pending, so an adapter passes the signal it aborts when the component unmounts. `"interaction"` fires at once when the visitor already tapped inside the element: the page's inline script [keeps such a tap](/recipes/hydration#taps-before-hydration), and the listeners stop nothing. `whenTriggered` marks the element, for a `{ media }` once the query matches, as a part that keeps its taps until `replayInteraction(el)`, which gives it, once and in order, what was kept, and keeps nothing for it from then on, so an adapter calls it after the subtree hydrated. An unknown trigger throws `TypeError: defineLazyHydrationComponent: unknown trigger "hover"; use load, idle, visible, interaction, never, { media } or { time }`, and a `{ time }` that is not a non-negative finite number throws `TypeError: defineLazyHydrationComponent: time must be a number of milliseconds (got -1)`.
 
 ```ts
 type HydrateOn = "load" | "idle" | "visible" | "interaction" | { media: string } | { time: number } | "never"
@@ -734,6 +734,14 @@ interface HydrateOnOptions {
 
 function whenTriggered(el: Element, on: HydrateOn, options?: HydrateOnOptions): Promise<void>
 function replayInteraction(el: Element): void
+```
+
+### `holdPendingParts`
+
+For a library that hydrates a page around a part whose code still loads. Call it before the page hydrates. `pending()` lists where such parts start: an element, or the comment that opens the part's range (`$` to `/$`, `&` to `/&`, `[` to `]`). A [tap on such a part](/recipes/hydration#taps-before-hydration) is then kept after the page hydrated too, and given back once `pending()` no longer lists the part. It is called on each tap until it lists nothing. A start inside a `<hamur-hydrate>` part or an island is left out, since each says itself when it hydrated.
+
+```ts
+function holdPendingParts(pending: () => Node[]): void
 ```
 
 ### `HYDRATE_ELEMENT`, `hydrateOnAttribute`, `parseHydrateOn`, `hydrateWrapper`
@@ -822,6 +830,8 @@ interface AdapterIslandEntry {
   updateIsland?(el: Element, props: Record<string, unknown>): void | Promise<void>
 }
 ```
+
+`hydrateIsland` and `mountIsland` return a promise when the library puts the island's listeners on the elements later than the call: once it resolves, the runtime gives the island the [taps made before](/recipes/hydration#taps-before-hydration).
 
 `AdapterServerEntry.renderComponent(component, props, ctx: ComponentRenderContext)` renders one component as a root of its own, read to the end, to `{ html, head? }`; `head` is added to the document head. Every adapter exports it with its `islandEntry`; html renders a function that returns a string or an object with a `render` function, which is what `defineIsland` returns.
 
@@ -1033,6 +1043,16 @@ interface CreateAppContextOptions {
 
 @include samples/api/app-context.ts
 
+### `headOf`, `asyncDataOf`, `wholeApp`
+
+An island page makes `app.head` and `app.asyncData` only when a module that reads them is on the page, so an adapter's hook reads each through the function that brings it. `headOf(app)` is `app.head` and `asyncDataOf(app)` is `app.asyncData`, each for a module that reads no other part. `wholeApp(app)` returns `app` itself with every part there, for a hook that hands the app to the user's code, as `useApp()` does; `null` and `undefined` are returned as they are. On a fully hydrated page and on the server every part is always there. A read of a part no module brought throws. So a third-party adapter that reads `app.head` or `app.asyncData` of an island's context directly calls these functions instead, and gives a user's callback `wholeApp(app)`.
+
+```ts
+function headOf(app: AppContext): Head
+function asyncDataOf(app: AppContext): AsyncData
+function wholeApp<T extends AppContext | null | undefined>(app: T): T
+```
+
 ### `runtimeConfigOf`
 
 What `useRuntimeConfig()` of every adapter returns (`ClientRuntimeConfig` of `hamur/app`). It builds the object once per app context and returns that object on every call.
@@ -1150,12 +1170,22 @@ function handlerSlots<R>(
 ): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }
 ```
 
-### `defaultGetCachedData`, `refreshCached`, `keepCached`
+### `defaultGetCachedData`, `askCached`, `refreshCached`, `keepCached`
 
-The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.
+The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `askCached(app, key, getCachedData, cause)` is what `getCachedData` has for the key; its `app` has no `head` by type, and under `hamur dev` a read of it throws. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.
 
 ```ts
-function defaultGetCachedData<T>(key: string, app: AppContext, context?: { cause: GetCachedDataCause }): T | undefined
+function defaultGetCachedData<T>(
+  key: string,
+  app: Omit<AppContext, "head">,
+  context?: { cause: GetCachedDataCause },
+): T | undefined
+function askCached<T>(
+  app: AppContext,
+  key: string,
+  getCachedData: GetCachedData<T>,
+  cause: GetCachedDataCause,
+): T | undefined
 function refreshCached<T, R>(
   app: AppContext,
   key: string,
@@ -1943,6 +1973,25 @@ interface RouterSource {
 }
 ```
 
+### `routerFrom`
+
+The `RouterApi` of what an adapter's root holds: a `RouterApi` as it is, and one made with [`createRouterApi`](#createrouterapi-routersource) from a `RouterSource`, the same one on every call with that source. An island's root holds the source, so an island whose components read no router loads none. A `RouterSource` it takes has `baseURL`.
+
+```ts
+function routerFrom(held: RouterApi | RouterSource): RouterApi
+```
+
+### `islandHref`
+
+The `href` an island's root gives its components, from `IslandContext` or `ComponentRenderContext`: the URL of `ctx.href(path)`, or `withBase(path, ctx.baseURL)` without one. An island holds no route table, so a target that names a route throws the error `named(name)` makes.
+
+```ts
+function islandHref(
+  context: { href?(path: string): string; baseURL: string },
+  named: (name: string) => Error,
+): (to: string | RouteLocation) => string
+```
+
 ### `navigationHook`, `NavigationHookKind`
 
 Registers `fn` on the navigator of the page and returns its remover; with no navigator (the server, or before `start`) it registers nothing and returns a function that does nothing. An adapter's `onBeforeNavigate`, `onNavigate` and `onAfterNavigate` call it when the component mounts and call the remover when it unmounts.
@@ -2099,7 +2148,11 @@ interface NavigationState {
 }
 
 type GetCachedDataCause = "initial" | "refresh:hook" | "refresh:manual" | "watch"
-type GetCachedData<T = unknown> = (key: string, app: AppContext, ctx: { cause: GetCachedDataCause }) => T | undefined
+type GetCachedData<T = unknown> = (
+  key: string,
+  app: Omit<AppContext, "head">,
+  ctx: { cause: GetCachedDataCause },
+) => T | undefined
 type AsyncDataHandler<R> = (ctx: ReadContext) => R | Promise<R>
 
 interface FetchRequest extends Omit<FetchOptions, "query" | "body"> {

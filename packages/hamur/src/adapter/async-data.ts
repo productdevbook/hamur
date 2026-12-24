@@ -70,7 +70,7 @@ export function handlerSlots<R>(
 /** The restored payload entry's data while the app hydrates; for a component's first call, what a read of the page on screen has for `key`, as `fetch` of the store takes it; else `undefined`. */
 export function defaultGetCachedData<T>(
   key: string,
-  app: AppContext,
+  app: Omit<AppContext, "head">,
   context?: { cause: GetCachedDataCause },
 ): T | undefined {
   if (isPreviewMode(app)) return undefined
@@ -78,6 +78,30 @@ export function defaultGetCachedData<T>(
   const entry = asyncData.hydrating ? asyncData.get<T>(key) : undefined
   if (entry?.status === "success") return entry.data
   return context?.cause === "initial" && asyncData.page ? (FROM_PAGE as unknown as T) : undefined
+}
+
+/** What `getCachedData` has for `key`. Under `hamur dev` a read of `app.head` in it throws on every page, as on a built island page without `useHead`. */
+export function askCached<T>(
+  app: AppContext,
+  key: string,
+  getCachedData: GetCachedData<T>,
+  cause: GetCachedDataCause,
+): T | undefined {
+  if (!(import.meta as { dev?: boolean }).dev) return getCachedData(key, app, { cause })
+  const head = Object.getOwnPropertyDescriptor(app, "head")
+  Object.defineProperty(app, "head", {
+    configurable: true,
+    enumerable: head?.enumerable ?? false,
+    get() {
+      throw new Error("getCachedData() got an app without head: set the head with useHead() in the component")
+    },
+  })
+  try {
+    return getCachedData(key, app, { cause })
+  } finally {
+    if (head) Object.defineProperty(app, "head", head)
+    else delete (app as { head?: unknown }).head
+  }
 }
 
 /** `refresh()`, `execute()` and a `watch` change: ask `getCachedData` with their cause, run `handler` when it has nothing. */
@@ -89,7 +113,7 @@ export function refreshCached<T, R>(
   getCachedData: GetCachedData<T>,
   cause: GetCachedDataCause,
 ): Promise<void> {
-  const cached = getCachedData(key, app, { cause })
+  const cached = askCached(app, key, getCachedData, cause)
   if (cached !== undefined) {
     app.asyncData.fetch<T, R>(key, handler, { ...options, cached })
     return Promise.resolve()

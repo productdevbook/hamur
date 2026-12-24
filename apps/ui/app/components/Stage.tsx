@@ -17,7 +17,9 @@ import {
   useState,
 } from 'react'
 import { exampleOf, onPlay, type Library } from '../lib/examples'
+import { SLOW, say } from '../lib/wait-words'
 import { webExampleOf } from '../lib/web'
+import { Said } from './Wait'
 
 /** An example waiting for its island to draw: laid out where it will show, not seen. */
 const WAITING = {
@@ -85,6 +87,9 @@ export const Stage = memo(function Stage({
   const rendered = useHydrated()
   const [gate] = useState(() => (typeof window === 'undefined' || rendered ? OPEN : closed()))
   const [settled, setSettled] = useState(shown)
+  // An example made in the browser has no HTML to keep: what stands around it waits for it.
+  const [made] = useState(rendered)
+  const slow = useHeld(hydrated && settled !== library)
   useEffect(() => {
     if (hydrated && library !== shown) startTransition(() => setShown(library))
   }, [hydrated, library, shown])
@@ -115,9 +120,9 @@ export const Stage = memo(function Stage({
     return () => observer.disconnect()
   }, [waiting, shown])
   const markHydrated = useCallback(() => setHydrated(true), [])
-  const examples = useMemo(
-    () => (
-      <Suspense fallback={<Served html={server} />}>
+  const examples = useMemo(() => {
+    const parts = (
+      <>
         {waiting && (
           <div key={settled} data-library={settled} style={{ display: 'contents' }}>
             <Playing page={page} file={file} library={settled as Library} gate={gate} />
@@ -132,16 +137,42 @@ export const Stage = memo(function Stage({
             onMounted={markHydrated}
           />
         </div>
-      </Suspense>
-    ),
-    [waiting, settled, shown, page, file, gate, markHydrated],
-  )
+      </>
+    )
+    return made ? parts : <Suspense fallback={<Served html={server} />}>{parts}</Suspense>
+  }, [waiting, settled, shown, page, file, gate, made, markHydrated])
   return (
-    <div className={className} ref={mount} style={waiting ? { position: 'relative' } : undefined}>
+    <div
+      className={className}
+      ref={mount}
+      style={waiting || slow ? { position: 'relative' } : undefined}
+    >
       {examples}
+      {slow && <Said word="slow" />}
     </div>
   )
 })
+
+/** While `held`, the key that asked for the example stays down; true once the wait is long. */
+function useHeld(held: boolean) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!held) return
+    const pressed = document.activeElement?.closest('button, [role="tab"]')
+    pressed?.setAttribute('data-wait', '')
+    const timer = setTimeout(() => {
+      setSlow(true)
+      say('slow')
+    }, SLOW)
+    return () => {
+      pressed?.removeAttribute('data-wait')
+      clearTimeout(timer)
+      setSlow(false)
+      say()
+    }
+  }, [held])
+  return slow
+}
 
 /** The server's HTML of the stage, kept in view while a boundary it was dropped from loads its example. */
 function Served({ html }: { html: { current: string } }) {

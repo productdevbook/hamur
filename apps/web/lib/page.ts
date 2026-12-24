@@ -1,81 +1,84 @@
-import { escapeHtml } from "./html.ts"
-import { crumb, neighbours, sideNav } from "./nav.ts"
-import { DISCORD_URL, GITHUB_URL } from "./shell.ts"
+import { SPONSOR } from "./brand.ts"
+import { attribute, escapeHtml } from "./html.ts"
+import { href } from "./nav.ts"
+import { DISCORD_URL, GITHUB_URL, X_URL } from "./shell.ts"
+import { SPONSORS } from "./sponsors-data.ts"
 
 export interface TocItem {
   id: string
   /** HTML. */
   label: string
-  depth: 0 | 1
+  /** An `h3` below its `h2`. */
+  inner?: boolean
 }
 
-/** The page's `h2` and `h3` headings, `h3` one step in. */
-export const tocOf = (html: string): TocItem[] =>
-  [...html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)].map((match) => ({
-    id: match[2]!,
-    label: match[3]!
-      .replace(/ <a class="anc"[\s\S]*?<\/a>/g, "")
+/** The `h2` headings of a page, and its `h3` ones with `deep`. */
+export const tocOf = (html: string, deep = false): TocItem[] =>
+  [
+    ...html.matchAll(
+      deep ? /<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g : /<h(2) id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g,
+    ),
+  ].map(([, depth, id, label]) => ({
+    id: id!,
+    label: label!
+      .replace(/ ?<span class="sv-count">.*?<\/span>/g, "")
       .replace(/<(?!\/?code>)[^>]+>/g, "")
       .trim(),
-    depth: match[1] === "3" ? 1 : 0,
+    inner: depth === "3",
   }))
 
-export const toc = (items: TocItem[], title = "On this page"): string =>
-  items.length
-    ? `<nav class="toc" aria-label="${title}"><h2>${title}</h2><ul>${items.map(({ id, label, depth }) => `<li class="d${depth}"><a href="#${id}">${label}</a></li>`).join("")}</ul></nav>`
-    : ""
-
-export interface Head {
+export interface Wall {
+  /** HTML of the way to the page. */
+  crumb?: string | undefined
   /** HTML. */
   title: string
   id?: string | undefined
-  /** HTML of the page's place in the menu; the menu's own by default. */
-  place?: string | undefined
   /** HTML. */
   lead?: string | undefined
-  /** What stands beside the title: a drawing, a command, some facts. */
+  /** HTML below the lead: a field, some keys. */
   object?: string | undefined
-  titleClass?: string
 }
 
 /** The yellow head of a page. */
-export const pageHead = (
-  path: string,
-  { title, id, place = crumb(path), lead, object = "", titleClass }: Head,
-): string =>
-  `<div class="dh"><div class="wrap dhead"><div>${place}<h1${id ? ` id="${escapeHtml(id)}"` : ""}${titleClass ? ` class="${titleClass}"` : ""}>${title}</h1>${lead ? `<p class="dlead">${lead}</p>` : ""}</div>${object}</div></div>`
+export const wall = ({ crumb = "", title, id, lead, object = "" }: Wall): string =>
+  `<section class="u-wall sv-top-wall">${crumb}<h1${attribute("id", id)}>${title}</h1>${lead ? `<p class="u-lead">${lead}</p>` : ""}${object}</section>`
 
-/** The request line below the head: the page's address, the heading the reader is at, and the buttons of the page. */
-export const requestLine = (path: string, { toc = true, tools = "" }: { toc?: boolean; tools?: string } = {}): string =>
-  `<div class="line dline"><div class="wrap"><button type="button" class="ghost only-s" data-open="side" aria-haspopup="dialog">Menu</button><b class="verb get">GET</b><code class="where"><span>${escapeHtml(path)}</span><em data-here></em></code><b class="stat ok">200</b>${tools}<span class="grow"></span>${toc ? `<button type="button" class="ghost" data-open="toc" aria-haspopup="dialog">On this page</button>` : ""}<button type="button" class="ghost" data-copy-link>Copy link</button></div></div>`
+/** What stands between the header and the footer; `side` is the menu beside it, as HTML. */
+export const frame = (content: string, side?: string): string =>
+  `<div class="ds-frame"${side ? " data-side" : ""}>${side ? `<div class="ds-side"><nav class="ds-nav" aria-label="Pages beside this one">${side}</nav></div>` : ""}<main id="main" class="ds-main" tabindex="-1">${content}</main></div>`
 
-/** The menu of the docs for a page that shows it only in the sheet of a narrow screen. */
-export const sheetMenu = (path: string): string => `<div hidden>${sideNav(path)}</div>`
-
-export const copyCommand = (command: string, className = "cmd"): string =>
-  `<span class="${className}"><code>${escapeHtml(command)}</code><button type="button" data-copy>Copy</button></span>`
-
-const editUrl = (source: string): string =>
-  `${GITHUB_URL}/edit/main/apps/web/content/${source.split("/").map(encodeURIComponent).join("/")}`
-
-/** The end of a page: how to correct it, and the pages beside it. `source` is its file in `content/`. */
-export const pageFoot = (path: string, source?: string): string =>
-  `<div class="dend"><p>${source ? `<a href="${escapeHtml(editUrl(source))}" rel="noreferrer">Edit this page</a>` : ""}<a href="${GITHUB_URL}" rel="noreferrer">Source on GitHub</a><a href="${GITHUB_URL}/issues/new" rel="noreferrer">Report an issue</a><a href="${DISCORD_URL}" rel="noreferrer">Chat on Discord</a></p>${neighbours(path)}</div>`
-
-export interface Choice {
-  value: string
-  label: string
-  count?: number
+export interface Rail {
+  toc: TocItem[]
+  /** The address of the page's source. */
+  source?: string | undefined
+  /** HTML before the sponsors. */
+  more?: string | undefined
 }
 
-/** One choice of several, as a row of buttons; the first is chosen. */
-export const choices = (name: string, legend: string, list: Choice[]): string =>
-  `<fieldset class="kinds" data-choices><legend class="sr">${escapeHtml(legend)}</legend>${list
+const faces = (): string =>
+  SPONSORS.sponsors
     .map(
-      ({ value, label, count }, at) =>
-        `<label><input type="radio" name="${name}" value="${escapeHtml(value)}"${at ? "" : " checked"}><span>${escapeHtml(label)}${count === undefined ? "" : ` <b>${count}</b>`}</span></label>`,
+      ({ login, name, avatarSmall }) =>
+        `<li><a href="https://github.com/${escapeHtml(login)}" title="${escapeHtml(name)}"><img src="${href(avatarSmall)}" alt="${escapeHtml(name)}" width="36" height="36" loading="lazy"></a></li>`,
     )
-    .join("")}</fieldset>`
+    .join("")
 
-export const filterField = (prefix: string, placeholder: string, label: string, attributes: string): string =>
-  `<label class="path filt"><span>${escapeHtml(prefix)}</span><input type="search" ${attributes} placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false" aria-label="${escapeHtml(label)}"></label>`
+/** The column beside a text: its headings, its source and the sponsors. */
+export const rail = ({ toc, source, more = "" }: Rail): string =>
+  `<aside class="ds-rail" aria-label="Page tools"><div class="ds-rail-in">${
+    toc.length
+      ? `<nav class="ds-toc" aria-labelledby="toc-t"><h2 id="toc-t">On this page</h2><ul>${toc.map(({ id, label, inner }) => `<li><a href="#${id}"${inner ? " data-inner" : ""}>${label}</a></li>`).join("")}</ul></nav>`
+      : ""
+  }<ul class="ds-rail-links">${source ? `<li><a href="${escapeHtml(source)}">Source on GitHub</a></li>` : ""}<li><a href="${DISCORD_URL}">Chat on Discord</a></li><li><a href="${X_URL}">Follow on X</a></li></ul>${more}<section aria-labelledby="sp-t"><h2 id="sp-t">Sponsors</h2><ul class="ds-sponsors">${faces()}</ul><a class="ds-become" href="${SPONSOR.url}">Become a sponsor</a></section></div></aside>`
+
+/** A text and the column beside it; `wide` gives the text more room. */
+export const article = (html: string, column: Rail, wide = false): string =>
+  `<div class="ds-article"><article class="u-prose${wide ? " sv-wide" : ""}">${html}</article>${rail(column)}</div>`
+
+/** A band of a page that has no column beside it. */
+export const block = (html: string, attributes: string): string =>
+  `<section class="sv-block" ${attributes}>${html}</section>`
+
+/** The address of a file of `content/` on GitHub. */
+export const sourceUrl = (source: string): string =>
+  `${GITHUB_URL}/blob/main/apps/web/content/${source.split("/").map(encodeURIComponent).join("/")}`

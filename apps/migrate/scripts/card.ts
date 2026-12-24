@@ -34,7 +34,7 @@ export const drawCard = (title: string, path: string): Promise<Uint8Array> => {
     ({ id, key }) => `<div class="key${path === `/${id}` ? " lit" : ""}"><div>${key}</div></div>`,
   ).join("")
   return render(
-    `<div class="card"><div class="logo">${brandSvg("logo", { ink: INK, fill: "none" }, 2.4)}</div><div class="address">migrate.hamur.dev${path}</div><div class="title">${escaped(title)}</div><div class="case">${keys}</div></div>`,
+    `<div class="card"><div class="logo">${brandSvg("logo", { ink: INK }, 2.4)}</div><div class="address">migrate.hamur.dev${path}</div><div class="title">${escaped(title)}</div><div class="case">${keys}</div></div>`,
     { width: WIDTH, height: HEIGHT, css, fonts },
   )
 }

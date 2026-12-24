@@ -328,11 +328,12 @@ function createAngleSliderRuntime(context: {
     )
   }
   const changeInput = (next: number, reason: AngleSliderChangeReason, event: Event) => {
+    applied = undefined
     const kept = setValue(snapAngle(next, options.step), reason, event)
     scope()?.setTouched(true)
     if (kept) commit(reason, event)
   }
-  // The value a change applied is the latest until the next render reads the value.
+  // The value a change applied is the latest until the next render or gesture: the app may refuse it.
   const stopValue = instance.watch((tracker) => {
     void instance.view(tracker).state.value
     applied = undefined
@@ -448,6 +449,7 @@ function createAngleSliderRuntime(context: {
       }
     },
     controlPointerDown(event) {
+      applied = undefined
       controller.pointerDown(toColorPointerDownEvent(event))
     },
     thumbPointerDown(event) {

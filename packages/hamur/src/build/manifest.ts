@@ -51,6 +51,8 @@ export interface ManifestOptions {
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
   chunkURLs?: Record<string, string>
+  /** The keys of the chunks with an `import()` that the chunk graph answers. */
+  asking?: ReadonlySet<string>
   /** The library of a metafile input that is an island reference (`.hamur/islands/<library>/…`); `undefined` for any other input. */
   reference?: (input: string) => string | undefined
   /** Called with each key of `foreignIslands` and the libraries of the island references its chunks reach. */
@@ -83,6 +85,7 @@ export function createManifest({
   registration,
   plugins = [],
   chunkURLs = {},
+  asking = new Set(),
   reference,
   onForeign,
 }: ManifestOptions): Manifest {
@@ -294,7 +297,7 @@ export function createManifest({
     for (const [key, libraries] of found) onForeign?.(key, [...libraries].sort())
     if (found.size) manifest.foreignIslands = [...found.keys()]
   }
-  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
+  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs, asking)
   return manifest
 }
 
@@ -344,6 +347,7 @@ function chunkTable(
   entry: string,
   url: (path: string) => string,
   chunkURLs: Record<string, string>,
+  asking: ReadonlySet<string>,
 ): NonNullable<Manifest["chunks"]> {
   const reached = new Set<string>()
   const queue = [...named]
@@ -360,12 +364,15 @@ function chunkTable(
     order.get(a)! < order.get(b)! ? -1 : order.get(a)! > order.get(b)! ? 1 : 0,
   )
   const position = new Map(paths.map((path, at) => [path, at]))
+  const keys = paths.map((path) => {
+    const specifier = specifiers.get(url(path))
+    return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
+  })
+  const loading = keys.flatMap((key, at) => (key && asking.has(key) ? [at] : []))
   return {
     urls: paths.map(url),
-    keys: paths.map((path) => {
-      const specifier = specifiers.get(url(path))
-      return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
-    }),
+    keys,
+    ...(loading.length ? { loads: loading } : {}),
     imports: paths.map((path) => {
       const edges = new Set<number>()
       for (const dependency of outputs[path]?.imports ?? []) {

@@ -54,12 +54,13 @@ export const listLangPostParams = defineHandler({
     (await loadPosts()).flatMap(({ slug }) => PREFIXED.map((lang) => ({ lang, slug }))),
 })
 
-const chrome = ({ lang, skip, home, nav, foot, ci }: Copy): Chrome => ({
+const chrome = ({ lang, skip, home, nav, foot, wait, ci }: Copy): Chrome => ({
   lang,
   skip,
   home,
   nav,
   foot,
+  wait,
   ci,
 })
 

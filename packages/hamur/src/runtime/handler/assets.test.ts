@@ -16,6 +16,7 @@ import {
   routeChunkTable,
   routeRoots,
   tableIslandKeys,
+  waitingOf,
   type IslandPageRender,
 } from "./assets.ts"
 
@@ -67,6 +68,7 @@ const manifest: Manifest = {
       "island-app": files("island-app"),
       swap: files("swap"),
       "chunk-graph": files("chunk-graph"),
+      "island-waiting": files("island-waiting"),
     },
     appLibraries: ["vue"],
   },
@@ -204,6 +206,7 @@ const pluginIslands: NonNullable<Manifest["islands"]> = {
     "island-libraries/react": { js: ["/_hamur/react.js"], css: [] },
     "island-libraries/html": { js: ["/_hamur/html.js"], css: [] },
     "island-app": { js: ["/_hamur/island-app.js"], css: [] },
+    "island-plugins": { js: ["/_hamur/island-plugins.js"], css: [] },
   },
   appLibraries: ["react"],
   plugins: [
@@ -285,7 +288,10 @@ test("an island page carries authz and the payload keys of its island plugins on
     "/_hamur/count.js",
     "/_hamur/html.js",
     "/_hamur/island-app.js",
+    "/_hamur/island-plugins.js",
   ])
+  expect(tableIslandKeys(html, false, [OWN])).toContain("island-plugins")
+  expect(tableIslandKeys(html, false)).not.toContain("island-plugins")
   const react = islandAssets(
     pluginManifest,
     pluginIslands,
@@ -295,4 +301,56 @@ test("an island page carries authz and the payload keys of its island plugins on
   ).js
   expect(react).toContain("/_hamur/i18n.js")
   expect(react).not.toContain("/_hamur/seo.js")
+})
+
+/** `card` imports `shared`, which imports `deep`, and has an `import()`; its library and the islands' app import `shared` alone. */
+const waitingManifest: Manifest = {
+  ...manifest,
+  chunks: {
+    urls: ["app", "card", "deep", "island-app", "shared", "vue"].map((name) => `/_hamur/${name}.js`),
+    keys: ["", "islands/vue/Card", "deep0001", "island-app", "shared01", "island-libraries/vue"],
+    imports: [[4], [4], [], [4], [2], [4]],
+    loads: [1],
+  },
+  importMap: { ...manifest.importMap, "#shop-chunk/deep0001": "/_hamur/deep.js" },
+}
+const waits = ["islands/vue/Card", "island-libraries/vue"]
+
+test("an island page tells what its waiting islands, their library and the islands' app import, and which have an import()", () => {
+  expect(waitingOf(waitingManifest, waits, [], false)).toEqual({
+    keys: ["deep0001", "shared01"],
+    of: { "islands/vue/Card": [0, 1], "island-libraries/vue": [0, 1], "island-app": [0, 1] },
+    loads: { "islands/vue/Card": ["islands/vue/Card"] },
+  })
+})
+
+test("a file the import map leaves out is told by its URL", () => {
+  expect(waitingOf({ ...waitingManifest, importMap: manifest.importMap }, waits, [], true)!.keys).toEqual([
+    "/_hamur/deep.js",
+    "shared01",
+  ])
+})
+
+test("a hydrated page leaves out the islands' app, and every page what its start loads", () => {
+  const waiting = waitingOf(waitingManifest, waits, ["/_hamur/deep.js"], true, "anonymous")
+  expect(waiting).toEqual({
+    keys: ["shared01"],
+    of: { "islands/vue/Card": [0], "island-libraries/vue": [0] },
+    loads: { "islands/vue/Card": ["islands/vue/Card"] },
+    crossOrigin: "anonymous",
+  })
+})
+
+test("a page none of whose islands waits tells nothing", () => {
+  expect(waitingOf(waitingManifest, [], [], false)).toBeUndefined()
+  expect(waitingOf(manifest, ["islands/vue/Card"], [], false)).toBeUndefined()
+})
+
+test("an island page with a waiting island loads what preloads its imports, one without does not", () => {
+  const keys = ["island-directives/visible", ...waits]
+  const js = (lazy: string[]) => islandAssets(waitingManifest, waitingManifest.islands!, keys, lazy).js
+  expect(js(waits)).toContain("/_hamur/island-waiting.js")
+  expect(js([])).not.toContain("/_hamur/island-waiting.js")
+  expect(tableIslandKeys(keys, false, [], waits)).toContain("island-waiting")
+  expect(tableIslandKeys(keys, false)).not.toContain("island-waiting")
 })

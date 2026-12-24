@@ -1334,6 +1334,7 @@ export function createComboboxRuntime(kernel: PopupKernel, host: ComboboxRuntime
 
   function bindInput(element: HTMLInputElement, part: PopupPart) {
     local.input = element
+    inputController.attach(element)
     const inside = () => Boolean(part.props.insidePopup) || aria().inline
     const sync = () => {
       inputDisabledProp = Boolean(part.props.disabled)

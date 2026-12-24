@@ -158,7 +158,7 @@ test("element click: a facade the page script marked before arming loads at once
   expect(facade.count()).toBe(0)
 })
 
-test("the facade script marks the closest [data-hamur-facade] of a click, captured on document, and is the one static head script", () => {
+test("the facade script marks the closest [data-hamur-facade] of a click, captured on window, where the page stops it before hydration, and is the one static head script", () => {
   const listeners: Array<{ name: string; run: (event: unknown) => void; capture: boolean }> = []
   class FakeElement {
     __hamurClicked?: boolean
@@ -168,11 +168,9 @@ test("the facade script marks the closest [data-hamur-facade] of a click, captur
       return this.facade
     }
   }
-  const document = {
-    addEventListener: (name: string, run: (event: unknown) => void, capture: boolean) =>
-      listeners.push({ name, run, capture }),
-  }
-  new Function("document", "Element", FACADE_SCRIPT)(document, FakeElement)
+  const addEventListener = (name: string, run: (event: unknown) => void, capture: boolean) =>
+    listeners.push({ name, run, capture })
+  new Function("addEventListener", "Element", FACADE_SCRIPT)(addEventListener, FakeElement)
   expect(listeners.map(({ name, capture }) => [name, capture])).toEqual([["click", true]])
   const facade = new FakeElement(null)
   const inside = new FakeElement(facade)

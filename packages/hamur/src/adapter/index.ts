@@ -7,6 +7,7 @@ export type { Activation } from "./activation.ts"
 export { activation, detach, later, setHidden, shown } from "./activation.ts"
 export { clientFallbackIds } from "./client-fallback.ts"
 export {
+  askCached,
   callHandler,
   defaultGetCachedData,
   fetchSlots,
@@ -47,6 +48,7 @@ export {
   whenTriggered,
 } from "../app/hydrate-on.ts"
 export type { HydrateOn, HydrateOnOptions } from "../app/hydrate-on.ts"
+export { holdPendingParts } from "../app/early-taps.ts"
 export {
   connectIslands,
   ISLAND_ELEMENT,
@@ -108,7 +110,7 @@ export type {
 export type { TransformContext, TransformResult } from "../build/transform-chain.ts"
 export { createAppContext, publicError, runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 export type { CreateAppContextOptions } from "../app/app.ts"
-export { asyncDataKey, createAsyncData } from "../app/async-data.ts"
+export { asyncDataKey, asyncDataOf, createAsyncData } from "../app/async-data.ts"
 export { fetchKey } from "../app/fetch-key.ts"
 export { TIME_PROPS, timeAttributes, timeView, watchTime } from "../app/time.ts"
 export type { TimeInput, TimeView } from "../app/time.ts"
@@ -175,12 +177,13 @@ export { snapshotResponse } from "../app/response.ts"
 export { cspHash } from "../shared/csp.ts"
 export { startPublicPath } from "../runtime/public-path.ts"
 export type { CreateAsyncDataOptions, HandlerReference } from "../app/async-data.ts"
-export { createHead, sanitizeHead, seoMetaToHead, SEO_META_KEYS, HEAD_MARK } from "../app/head.ts"
+export { createHead, headOf, sanitizeHead, seoMetaToHead, SEO_META_KEYS, HEAD_MARK } from "../app/head.ts"
 export type { CreateHeadOptions } from "../app/head.ts"
 export { createState, stateArguments } from "../app/state.ts"
 export { isPreviewMode, previewDraft } from "../app/preview.ts"
 export type { DraftPage } from "../app/preview.ts"
-export { reportClientError, reportIslandError } from "../app/client-error.ts"
+export { reportClientError } from "../app/client-error.ts"
+export { reportIslandError } from "../app/island-error.ts"
 export type { IslandPhase } from "../app/island-run.ts"
 export { prefetchAttribute } from "../app/prefetch.ts"
 export { viewTransitionAttribute } from "../app/view-transition-option.ts"
@@ -233,8 +236,10 @@ export type {
   UseLinkOptions,
 } from "../app/link.ts"
 export { isQueryLocation, locationHref, pathTarget } from "../app/location.ts"
+export { islandHref } from "../app/path-href.ts"
+export { wholeApp } from "../app/whole-app.ts"
 export type { CheckedTarget } from "../app/location.ts"
-export { createRouterApi } from "../app/router-api.ts"
+export { createRouterApi, routerFrom } from "../app/router-api.ts"
 export { navigationBlocker, navigationHook, routeGuard } from "../app/navigation.ts"
 export type {
   AfterNavigateHook,

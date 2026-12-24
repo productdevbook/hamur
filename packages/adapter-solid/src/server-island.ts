@@ -2,8 +2,14 @@ import { createComponent, createUniqueId, useContext } from "solid-js"
 import type { Component } from "solid-js"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
-import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { AppContext } from "./context.ts"
+import {
+  DiagnosticError,
+  SERVER_ISLAND_ELEMENT,
+  renderServerIsland,
+  serverIslandProps,
+  asyncDataOf,
+} from "hamur/adapter"
+import { AppContext } from "./contexts.ts"
 import { settledIsland } from "./island-html.ts"
 import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
 
@@ -35,7 +41,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
     })
   }
   // While hydrating, the server's element keeps its attributes and nodes: an element with no props and no children is left as it is.
-  if (app.asyncData.hydrating) return createComponent(ServerIslandElement, {})
+  if (asyncDataOf(app).hydrating) return createComponent(ServerIslandElement, {})
   const given =
     props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
   return createComponent(ServerIslandElement, {

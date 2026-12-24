@@ -538,6 +538,19 @@ describe('<AngleSlider />', () => {
       expect(now()).toBe('90')
     })
 
+    it('asks again for a value the parent refused', async () => {
+      const onValueChange = vi.fn()
+      await render(<Slider rootProps={{ value: 90, onValueChange }} />)
+      await focus(input())
+
+      await press('ArrowRight')
+      await press('ArrowRight')
+      expect(values(onValueChange)).toEqual([91, 91])
+      await fireEvent.change(input(), { target: { value: '91' } })
+      expect(values(onValueChange)).toEqual([91, 91, 91])
+      expect(now()).toBe('90')
+    })
+
     it('follows a controlled value, and fires nothing when it changes from outside', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Controlled initial={90} onValueChange={onValueChange} />)
@@ -1062,6 +1075,16 @@ describe('<AngleSlider />', () => {
       expect(now()).toBe('225')
       await pointer.press(control(), pointAt(45, CONTROL_SIZE / 2 - 2))
       expect(now()).toBe('45')
+    })
+
+    it('asks again on a second press for a value the parent refused', async () => {
+      const onValueChange = vi.fn()
+      await render(<Slider rootProps={{ value: 90, onValueChange }} />)
+
+      await pointer.press(control(), pointAt(225))
+      await pointer.press(control(), pointAt(225))
+      expect(values(onValueChange)).toEqual([225, 225])
+      expect(now()).toBe('90')
     })
 
     it.each(['mouse', 'touch', 'pen'] as PointerType[])(

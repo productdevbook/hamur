@@ -5,15 +5,19 @@
  */
 import { read, useData, useHead, useHydrated } from '@hamur/adapter-react'
 import { getUiCreate } from '#server'
-import { Suspense, lazy } from 'react'
 import { Shell } from '../../components/Shell'
+import { Case } from '../../components/parts'
+import { Down } from '../../components/Down'
+import { Wait } from '../../components/Wait'
+import { later } from '../../lib/later'
+import { creator, creatorKeys } from '../../lib/shapes/create'
 import { useUiFramework } from '../../lib/ui-framework'
 import '../../lib/component-page.css'
 import '../../lib/ui-tailwind.css'
 import '../../ui-create/fonts.css'
 import '../../ui-create/create.css'
 
-const Creator = lazy(() =>
+const Creator = later(() =>
   import('../../ui-create/Creator').then((mod) => ({ default: mod.Creator })),
 )
 
@@ -37,25 +41,25 @@ export default function UiCreate() {
   useHead(HEAD)
   const hydrated = useHydrated()
   const framework = useUiFramework()
-  const loading = (
-    <header className="u-wall uc-make">
-      <div className="uc-top">
-        <h1>Make a theme</h1>
-      </div>
-      <div className="uc-frame">
-        <p className="uc-loading">Loading the builder…</p>
-      </div>
-    </header>
-  )
   return (
     <Shell area="styled" side={false} framework={framework}>
-      {hydrated ? (
-        <Suspense fallback={loading}>
-          <Creator data={data} fw={framework[0]} setFramework={framework[1]} />
-        </Suspense>
-      ) : (
-        loading
-      )}
+      <Wait
+        shape={creator}
+        pending={!hydrated}
+        around={(late) => (
+          <header className="u-wall uc-make">
+            <div className="uc-top">
+              <h1>Make a theme</h1>
+              <Case join className="uc-keys" style={{ padding: 0 }}>
+                <Down shape={creatorKeys} />
+              </Case>
+            </div>
+            <div className="uc-frame uc-late">{late}</div>
+          </header>
+        )}
+      >
+        <Creator data={data} fw={framework[0]} setFramework={framework[1]} />
+      </Wait>
     </Shell>
   )
 }

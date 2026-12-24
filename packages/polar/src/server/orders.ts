@@ -127,7 +127,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (gone && !customer.deleted) await deleteAgain(database(), server, customer.externalId!, new Date(now()))
     if (customer.externalId !== null && !customer.deleted && !gone) {
       const settled = new Date(at.getTime() + settle)
-      if (settled.getTime() > now()) await checkFrom(database(), server, customer.externalId, settled)
+      if (settle > 0 && settled.getTime() > now()) await checkFrom(database(), server, customer.externalId, settled)
       else await checkBy(database(), server, customer.externalId, new Date(now()))
     }
     const shared = { customer: gone ? null : await buyerOf(customer), order: id, product, currency }

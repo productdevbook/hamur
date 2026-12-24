@@ -4,7 +4,7 @@ import type { AppContext } from "../app/app.ts"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { payloadTypesOf } from "../app/payload.ts"
-import { stringify, type DeferredWrite, type TaintCheck } from "../shared/serialize.ts"
+import { stringify, type DeferredWrite, type TaintCheck } from "../shared/stringify.ts"
 import { mergeAttributes, type DocumentTemplate } from "../shared/document-template.ts"
 import {
   appGlobal,
@@ -13,6 +13,7 @@ import {
   deferPartId,
   envTagId,
   globalAccess,
+  islandElement,
   modulesId,
   payloadId,
   scopedApp,
@@ -478,6 +479,19 @@ export function earlyImportText(
 ): string {
   const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : ""
   return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))},${jsonForScript(payloadId(appId))}${cross})`
+}
+
+/** The holder's call: `source` is the minified `earlyTaps` the build wrote, given its global and the elements it holds taps for: the server's islands and the app root `rootId`, or on an island page the islands alone and the URL of the code that gives them back. */
+export function earlyTapsText(source: string, appId: string, on: { rootId: string } | { replay: string }): string {
+  const root = "rootId" in on ? `[id=${JSON.stringify(on.rootId)}],` : ""
+  const replay = "replay" in on ? `,${jsonForScript(on.replay)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_taps", appId))},${jsonForScript(`${root}${islandElement(appId)}[ssr]`)}${replay})`
+}
+
+/** The scripts that hold the visitor's taps until hydration (`earlyTapsText`), of a page and of an island page. */
+export interface HeldTapsTexts {
+  page: string
+  islands: string | undefined
 }
 
 /** An inline classic script of `text`: the start trigger's, with the render keys of the page on screen as `data-hamur-render`, or the early importer's. */

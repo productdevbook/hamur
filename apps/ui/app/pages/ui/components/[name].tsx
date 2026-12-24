@@ -90,6 +90,7 @@ export default function UiComponentPage() {
                 <UiPreview
                   fw={fw}
                   id={main}
+                  shape={page.shapes[main]}
                   label={page.title}
                   keys={page.keys}
                   ids={page.keysOf}
@@ -153,7 +154,12 @@ export default function UiComponentPage() {
                         <a href="#preview">Its preview and code are at the top of the page.</a>
                       </p>
                     ) : (
-                      <UiExample fw={fw} id={e.id} label={`${page.title}: ${e.title}`} />
+                      <UiExample
+                        fw={fw}
+                        id={e.id}
+                        shape={page.shapes[e.id]}
+                        label={`${page.title}: ${e.title}`}
+                      />
                     )}
                   </div>
                 ))}

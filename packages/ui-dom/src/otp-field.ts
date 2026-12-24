@@ -333,6 +333,8 @@ function createOTPFieldRuntime(
   const scope = () =>
     (instance.api as unknown as { fieldScope(): OTPFieldScope | undefined }).fieldScope()
   let owner: Element | null = null
+  /** The slot a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  let composingSlot: Element | null = null
   let track: ((focused: boolean) => void) | undefined
   const trackField = (focused: boolean) => {
     const field = scope()
@@ -535,7 +537,9 @@ function createOTPFieldRuntime(
         return
       case 'compositionstart':
         // Some Android keyboards report all text as always composing: they commit on `input`.
-        if (!platform.os.android) set('composing', { index, value: slotValue })
+        if (platform.os.android) return
+        composingSlot = el
+        set('composing', { index, value: slotValue })
         return
       case 'compositionend':
         if (state.composing == null) return
@@ -664,6 +668,10 @@ function createOTPFieldRuntime(
         // another index (a leading input unmounted) keeps it.
         queueMicrotask(() => {
           if ([...slots.values()].includes(element)) return
+          if (composingSlot === element) {
+            composingSlot = null
+            set('composing', null)
+          }
           if (owner !== element) return
           owner = null
           setFocused(false)

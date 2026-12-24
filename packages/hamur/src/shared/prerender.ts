@@ -1,5 +1,6 @@
 import { currentOf, type RequestInput } from "./request-input.ts"
-import { parse, stringify } from "./serialize.ts"
+import { parse } from "./parse.ts"
+import { stringify } from "./stringify.ts"
 import type { Shell } from "./shells.ts"
 
 const KEY = Symbol.for("hamur.prerender.not-found")

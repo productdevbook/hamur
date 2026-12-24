@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { checkModules } from "./check-modules.ts"
 
 const roots: string[] = []
-const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
+const ALL = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
 const LIST = [
   { name: "i18n", package: "@hamur/i18n", page: "/i18n", description: "d", libraries: ALL, kind: "module" as const },
   {
@@ -77,13 +77,10 @@ test("an unknown framework id fails", () => {
   ])
 })
 
-test("qwik is a framework id and all does not expand to it", () => {
-  expect(
-    report([entry(), alpine(), entry({ name: "x", npm: "x", firstParty: false, frameworks: ["qwik", "react"] })]),
-  ).toEqual([])
-  const withQwik = [{ ...LIST[0]!, libraries: [...ALL, "qwik"] }, LIST[1]!]
-  expect(checkModules(registry([entry(), alpine()]), withQwik).map((v) => v.detail)).toEqual([
-    'modules.json entry "i18n" lists frameworks html, preact, react, solid, svelte, vue; packages/hamur/src/cli/modules.ts lists html, preact, qwik, react, solid, svelte, vue',
+test("all is every first-party adapter", () => {
+  const withoutQwik = [{ ...LIST[0]!, libraries: ALL.filter((id) => id !== "qwik") }, LIST[1]!]
+  expect(checkModules(registry([entry(), alpine()]), withoutQwik).map((v) => v.detail)).toEqual([
+    'modules.json entry "i18n" lists frameworks angular, html, preact, qwik, react, solid, svelte, vue; packages/hamur/src/cli/modules.ts lists angular, html, preact, react, solid, svelte, vue',
   ])
 })
 
@@ -107,7 +104,7 @@ test("a first-party module of the list that the registry lacks fails", () => {
 
 test("a first-party entry whose frameworks differ from the list fails", () => {
   expect(report([entry({ frameworks: ["react", "html"] }), alpine()])).toEqual([
-    'modules.json entry "i18n" lists frameworks html, react; packages/hamur/src/cli/modules.ts lists html, preact, react, solid, svelte, vue',
+    'modules.json entry "i18n" lists frameworks html, react; packages/hamur/src/cli/modules.ts lists angular, html, preact, qwik, react, solid, svelte, vue',
   ])
 })
 

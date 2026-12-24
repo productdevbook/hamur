@@ -204,7 +204,7 @@ if (import.meta.main) {
   const ids = shard(scope ? Object.keys(stateSpaces) : components, Number(index), Number(count))
   console.log(`${Object.keys(ungated).length} components outside the SSR pull request gate`)
   console.log(`SSR shard ${index} of ${count} (zero-based): ${ids.join(', ')}`)
-  const results = runSsrHtmlAll(ids)
+  const results = await runSsrHtmlAll(ids)
   for (const result of results) {
     const expected = stateSpaces[result.id].frameworks ?? FRAMEWORKS
     if (expected.length < 2 || expected.some((name) => !result.frameworks.includes(name))) {

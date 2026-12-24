@@ -11,7 +11,14 @@ import {
   type ResourceSnapshot,
   type Signal,
 } from "@angular/core"
-import { asyncDataArguments, asyncDataKey, dataOfLevel, isHandlerReference, isPending } from "hamur/adapter"
+import {
+  asyncDataArguments,
+  asyncDataKey,
+  asyncDataOf,
+  dataOfLevel,
+  isHandlerReference,
+  isPending,
+} from "hamur/adapter"
 import type {
   AsyncDataHandler,
   FetchRequest,
@@ -43,7 +50,15 @@ import {
   onServer,
   required,
 } from "./context.ts"
-import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
+import {
+  askCached,
+  defaultGetCachedData,
+  fetchSlots,
+  handlerSlots,
+  keepCached,
+  refreshCached,
+  valueOf,
+} from "hamur/adapter"
 
 /**
  * Angular's `Resource<T>` over an entry of the core's store, with `refresh()` and `clear()`. The core's `idle`,
@@ -123,7 +138,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   name: string,
 ): AsyncDataResource<PickFrom<T, K>, D> {
   const app = required(HAMUR_APP, name)
-  const store = app.asyncData
+  const store = asyncDataOf(app)
   const tasks = inject(PendingTasks)
   const destroy = inject(DestroyRef)
   const server = onServer()
@@ -158,7 +173,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     keepCached(app, active, getCachedData)
     const entry = store.fetch<T, R>(active, handlerFor(active), {
       ...settings,
-      cached: getCachedData(active, app, { cause: "initial" }),
+      cached: askCached(app, active, getCachedData, "initial"),
     })
     hold(entry)
     return entry
@@ -359,7 +374,7 @@ export function injectNuxtData<I, O>(fn: Handler<I, O>, input?: I | (() => I)): 
 export function injectNuxtData<T = unknown>(target: string | HandlerReference, input?: unknown): AsyncDataResource<T> {
   assertInInjectionContext(injectNuxtData)
   const app = required(HAMUR_APP, "injectNuxtData")
-  const store = app.asyncData
+  const store = asyncDataOf(app)
   const key = typeof target === "string" ? target : asyncDataKey(target, valueOf(input))
   const version = signal(0)
   const off = store.subscribe(key, () => version.update((count) => count + 1))

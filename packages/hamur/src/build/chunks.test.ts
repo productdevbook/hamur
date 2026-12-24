@@ -104,8 +104,32 @@ describe("importEdits", () => {
     expect(imports.dynamic).toEqual(["/_hamur/chunk-aaaa1111.js"])
   })
 
-  test("reads the imports the way a scan of every position does, a quote a literal closes included", () => {
-    const literal = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
+  test("rewrites an import after a string that ends in the word import or from", () => {
+    const lazy = `import("/_hamur/chunk-aaaa1111.js")`
+    const own = `__hamur_import("#hamur-chunk/0000000a")`
+    for (const before of [
+      't("An import",',
+      't("import",',
+      'x=["import","from","import",',
+      't("from",',
+      't("a import(",',
+    ])
+      expect(rewrite(`${before}${lazy})`)).toBe(`${before}${own})`)
+    expect(rewrite(`t='An import',l=()=>import('/_hamur/chunk-aaaa1111.js')`)).toBe(`t='An import',l=()=>${own}`)
+    expect(rewrite(`t="An import";import"/_hamur/chunk-bbbb2222.js"`)).toBe(
+      `t="An import";import"#hamur-chunk/0000000b"`,
+    )
+    const apart = new Map([
+      ...targets,
+      ["https://cdn.example.com/chunk-dddd4444.js", { specifier: "#hamur-chunk/0000000d" }],
+    ])
+    expect(applyEdits(`t("An import",${lazy})`, importEdits(`t("An import",${lazy})`, apart))).toBe(
+      `t("An import",${own})`,
+    )
+  })
+
+  test("reads the imports the way a scan of every position does", () => {
+    const literal = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(?=(["'`])([^"'`\\\n]*)\2(\s*\))?)/g
     const expected = (code: string) => {
       const edits: Array<{ start: number; end: number }> = []
       for (const found of code.matchAll(literal)) {
@@ -115,7 +139,7 @@ describe("importEdits", () => {
           start,
           end:
             found[1]!.includes("(") && found[4] !== undefined
-              ? found.index + found[0].length
+              ? start + found[1]!.length + found[3]!.length + 2 + found[4].length
               : start + found[3]!.length + 2,
         })
       }
@@ -227,6 +251,7 @@ describe("withoutTrailer", () => {
     ["a marker with no newline before it", "//# debugId=AB\n"],
     ["another comment after the trailer", "a();\n//# debugId=AB\n//# other=1\n"],
     ["a CRLF blank line after the trailer", "a();\n//# sourceMappingURL=a.map\r\n\r\n"],
+    ["a template literal that ends the file", "const s = `\n//# sourceMappingURL=x.map`;\n"],
   ])("keeps %s", (_name, code) => {
     expect(withoutTrailer(code)).toBe(code)
   })
@@ -746,6 +771,7 @@ describe("dynamicImports", () => {
   test("dynamicImportURLs reads the string literals of import() only", () => {
     const code = `import a from "/_hamur/a.js";import "/_hamur/b.js";export { c } from "/_hamur/c.js";const d = import("/_hamur/d.js"), e = import ( '/_hamur/e.js' ), f = import(\`/_hamur/f.js\`), g = import("/_hamur/" + name);`
     expect(dynamicImportURLs(code)).toEqual(["/_hamur/d.js", "/_hamur/e.js", "/_hamur/f.js"])
+    expect(dynamicImportURLs(`t("An import",import("/_hamur/d.js"))`)).toEqual(["/_hamur/d.js"])
   })
 })
 

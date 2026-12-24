@@ -1,4 +1,10 @@
 {
+  "packages/hamur/src/adapter/async-data.ts": [
+    {
+      "message": "getCachedData() got an app without head: set the head with useHead() in the component",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/adapter/devtools-hook.ts": [
     {
       "message": "The page hook has no app yet: the page has not started",
@@ -23,6 +29,12 @@
     {
       "message": "`The params file ${url} answered ${response.status}`",
       "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/app/parts.ts": [
+    {
+      "message": "`This island page did not load \"${name}\" of the app, as nothing its islands import reads it. Take the app from useApp() (injectApp() in Angular), which loads all of it.`",
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/app/route-manifest.ts": [
@@ -515,35 +527,7 @@
       "reason": "protocol"
     }
   ],
-  "packages/hamur/src/test/loader.ts": [
-    {
-      "message": "hamur/test: the test plugin is not registered yet",
-      "reason": "fault"
-    },
-    {
-      "message": "`hamur/test: no plugin of the build loads ${path} (namespace ${namespace})`",
-      "reason": "fault"
-    },
-    {
-      "message": "`hamur/test: the server entry has no ${ROUTES_IMPORT}`",
-      "reason": "fault"
-    }
-  ],
-  "packages/hamur/src/test/mount-server.ts": [
-    {
-      "message": "`hamur/test: the client entry has no ${ROUTES_IMPORT}`",
-      "reason": "fault"
-    },
-    {
-      "message": "`hamur/test: the client entry imports no ${RUNTIME_CLIENT}`",
-      "reason": "fault"
-    },
-    {
-      "message": "`hamur/test: the mount build of ${component} wrote no script`",
-      "reason": "fault"
-    }
-  ],
-  "packages/hamur/src/shared/serialize.ts": [
+  "packages/hamur/src/shared/parse.ts": [
     {
       "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
       "reason": "protocol"
@@ -577,19 +561,53 @@
       "reason": "protocol"
     },
     {
-      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
-      "reason": "rethrow"
-    },
-    {
       "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
       "reason": "rethrow"
-    },
+    }
+  ],
+  "packages/hamur/src/shared/revive.ts": [
     {
       "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
       "reason": "rethrow"
-    },
+    }
+  ],
+  "packages/hamur/src/shared/stringify.ts": [
+    {
+      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
+      "reason": "rethrow"
+    }
+  ],
+  "packages/hamur/src/shared/transport.ts": [
     {
       "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/test/loader.ts": [
+    {
+      "message": "hamur/test: the test plugin is not registered yet",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: no plugin of the build loads ${path} (namespace ${namespace})`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the server entry has no ${ROUTES_IMPORT}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/test/mount-server.ts": [
+    {
+      "message": "`hamur/test: the client entry has no ${ROUTES_IMPORT}`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the client entry imports no ${RUNTIME_CLIENT}`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the mount build of ${component} wrote no script`",
       "reason": "fault"
     }
   ]

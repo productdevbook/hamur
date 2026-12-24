@@ -1,5 +1,6 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { readFile, rm } from "node:fs/promises"
+import { barrelNames } from "./barrel-names.ts"
 import { restoreCssDirFiles } from "./css-dir.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
@@ -66,7 +67,9 @@ import {
   islandServerDir,
 } from "./islands.ts"
 import { COMPONENT_CHUNKS } from "./markdown-pages.ts"
+import { resumes } from "./module-parts.ts"
 import { registrationEntries } from "./service-worker.ts"
+import { joinStart } from "./start-chunks.ts"
 import { buildWorkers } from "./workers.ts"
 import {
   bundlesOnce,
@@ -238,6 +241,10 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
   }
 }
 
+/** An entry point as the metafile names it: a virtual one by its namespace, any other by its real path. */
+const entryPointOf = (hamur: HamurContext) => (entry: string) =>
+  entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
+
 /**
  * Deletes the scripts that only the style entries `styles` reach. What an entry of `shipped`, or one a hook added, reaches through
  * static and dynamic imports stays, so a chunk an island shares with a layout does too. Returns a hash of the deleted ones and the ids of the handlers they name.
@@ -269,8 +276,7 @@ async function dropUnshipped(
     for (const target of dynamic) lazy.add(target)
     imports.set(path, [...dynamic, ...pathsOf(urls.bare), ...outputs[path]!.imports.map(({ path }) => path)])
   }
-  const pointOf = (entry: string) =>
-    entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
+  const pointOf = entryPointOf(hamur)
   const styled = new Set(styles.map(pointOf))
   const asked = new Set([...shipped, ...config.entrypoints.filter((entry) => !styles.includes(entry))].map(pointOf))
   const kept = new Set(
@@ -414,6 +420,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? plugin
       : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+  if (!options.dev) {
+    const { imports, read } = barrelNames()
+    config.plugins = [...config.plugins.map(read), imports]
+  }
   if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
   const output = await runBuild(
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
@@ -521,8 +531,26 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap, urls, graph, loads, sheets } = await trace.step("client/stable-chunks", () =>
+  // Without an island page every document starts the page's client, and its islands load after that.
+  const inPages = buildsIslandPages(hamur) ? [] : islands.map(({ file }) => file)
+  const start =
+    options.dev || noEntry || resumes(hamur)
+      ? undefined
+      : await trace.step("client/join-start", () =>
+          joinStart(hamur, output.metafile!, {
+            ownDirs: [options.rootDir, ...options.layers.map((layer) => layer.rootDir)],
+            // `dropComponentChunks` has deleted the file of the components' entry point.
+            entrypoints: config.entrypoints.filter((entry) => entry !== COMPONENT_CHUNKS).map(entryPointOf(hamur)),
+            afterStart: inPages,
+            outdir: config.outdir!,
+            minify: withoutIdentifiers(config.minify),
+            maps: maps !== "none",
+          }),
+        )
+  if (start) output.metafile = start.metafile
+  const { metafile, importMap, urls, graph, loads, sheets, asking } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
+      ...(start ? { joined: start.joined } : {}),
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
       minify: config.minify,
@@ -555,6 +583,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
+    asking,
     ...(foreignIslands(hamur).length && !noEntry
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),

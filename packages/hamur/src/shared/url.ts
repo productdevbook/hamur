@@ -1,4 +1,5 @@
 import { stripBase } from "./strip-base.ts"
+import { blockedScheme, cleanTarget, isLinkProtocol, SCHEME, slashForm } from "./link-scheme.ts"
 
 import { DiagnosticError } from "./diagnostic-link.ts"
 import { HAMUR_E2169 } from "./diagnostics/server/HAMUR_E2169.ts"
@@ -6,24 +7,11 @@ import { HAMUR_E2475 } from "./diagnostics/server/HAMUR_E2475.ts"
 import { HAMUR_E2476 } from "./diagnostics/server/HAMUR_E2476.ts"
 
 export { stripBase }
+export { blockedScheme, DEFAULT_LINK_PROTOCOLS, linkScheme, setLinkProtocols, slashForm } from "./link-scheme.ts"
 
 /** The values of `app.trailingSlash`. */
 export const TRAILING_SLASH = ["ignore", "redirect", "always", "strict"] as const
 export type TrailingSlash = (typeof TRAILING_SLASH)[number]
-
-/** `pathname` with the slash `app.trailingSlash: "always"` wants, or undefined for the root, a file-like path, `/_hamur/` and a path that has it. */
-export function slashForm(pathname: string, baseURL: string): string | undefined {
-  const path = stripBase(pathname, baseURL)
-  if (
-    path === undefined ||
-    path.length < 2 ||
-    path.endsWith("/") ||
-    path.startsWith("/_hamur/") ||
-    path.lastIndexOf(".") > path.lastIndexOf("/")
-  )
-    return undefined
-  return `${pathname}/`
-}
 
 /** The other form of `pathname` where `app.trailingSlash` answers it with a redirect; undefined for a path in the right form. */
 export function redirectedForm(pathname: string, baseURL: string, trailingSlash: TrailingSlash): string | undefined {
@@ -36,30 +24,6 @@ export function redirectedForm(pathname: string, baseURL: string, trailingSlash:
 import { codedError, type HamurError } from "../app/error.ts"
 import { HAMUR_E3015 } from "./diagnostics/client/HAMUR_E3015.ts"
 import { fill } from "./diagnostics/row.ts"
-
-const SCHEME = /^[A-Za-z][A-Za-z\d+.-]*:/
-
-export const DEFAULT_LINK_PROTOCOLS: readonly string[] = ["http", "https", "mailto", "tel", "sms"]
-
-let linkProtocols: ReadonlySet<string> = new Set(DEFAULT_LINK_PROTOCOLS)
-
-/** Config `app.linkProtocols`, set by the client entry and `createAppHandler`. */
-export function setLinkProtocols(protocols: readonly string[] = DEFAULT_LINK_PROTOCOLS): void {
-  linkProtocols = new Set(protocols.map((protocol) => protocol.toLowerCase()))
-}
-
-/** The scheme of a target as the browser's URL parser reads it, lower-cased and without `:`; `undefined` for a path. */
-export function linkScheme(to: string): string | undefined {
-  const first = to.charCodeAt(0)
-  if (first === 0x2f || first === 0x3f || first === 0x23) return undefined
-  return SCHEME.exec(cleanTarget(to))?.[0].slice(0, -1).toLowerCase()
-}
-
-/** The scheme of `to` when `app.linkProtocols` does not list it. */
-export function blockedScheme(to: string): string | undefined {
-  const scheme = linkScheme(to)
-  return scheme !== undefined && !linkProtocols.has(scheme) ? scheme : undefined
-}
 
 /** Throws `HamurError` 400 for a target whose scheme `app.linkProtocols` does not list. */
 export function assertLinkProtocol(to: string): void {
@@ -104,10 +68,6 @@ export function locationHeaders(to: string, headers?: HeadersInit): Headers {
   return sent
 }
 
-function cleanTarget(to: string): string {
-  return to.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "")
-}
-
 function hasScheme(to: string, cleaned: string): boolean | "malformed" {
   const scheme = SCHEME.exec(cleaned)?.[0].toLowerCase()
   if (scheme === undefined) return false
@@ -141,7 +101,7 @@ export function appTarget(to: string, external: boolean): string {
   const cleaned = cleanTarget(to)
   const scheme = SCHEME.exec(cleaned)?.[0].slice(0, -1).toLowerCase()
   if (scheme !== undefined) {
-    if (!linkProtocols.has(scheme)) throw blockedTargetError(scheme)
+    if (!isLinkProtocol(scheme)) throw blockedTargetError(scheme)
     if (scheme !== "http" && scheme !== "https") {
       if (!external) throw externalTargetError(to)
       return cleaned

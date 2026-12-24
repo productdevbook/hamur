@@ -1,4 +1,4 @@
-import { createHooks, type Hooks } from "../hooks/index.ts"
+import type { Hooks } from "../hooks/index.ts"
 import type { AsyncData } from "./async-data.ts"
 import { createAsyncData } from "./async-data.ts"
 import type { CookieJar } from "./cookie.ts"
@@ -11,8 +11,9 @@ import type { AppHooks } from "./hooks.ts"
 import type { ConfigShape, HamurAppProvides, HamurPublicRuntimeConfig } from "./registry.ts"
 import { siteFromPayload, type SiteConfig } from "../shared/site.ts"
 import type { State } from "./state.ts"
-import { timed } from "./timing.ts"
-import { trackMounted } from "./ready.ts"
+import { createAppBase, withRuntimeConfig } from "./app-context.ts"
+
+export { normalizeRuntimeApp, runtimeConfigOf } from "./app-context.ts"
 
 /** The public config an app sees on both sides: `runtimeConfig.public`. */
 export interface AppConfigs {
@@ -38,31 +39,6 @@ export interface RuntimeApp {
 export interface ClientRuntimeConfig {
   public: ConfigShape<HamurPublicRuntimeConfig>
   app: RuntimeApp
-}
-
-const DEFAULT_RUNTIME_APP: RuntimeApp = { baseURL: "/", buildAssetsDir: "/_hamur/" }
-const clientConfigs = new WeakMap<AppContext, ClientRuntimeConfig>()
-
-/** `/docs`, `docs/` and `/docs/` all become `/docs/`. */
-export function normalizeRuntimeApp(value: Partial<RuntimeApp> = {}): RuntimeApp {
-  const slashed = (path: string) => `/${path.replace(/^\/+|\/+$/g, "")}/`.replace(/^\/\/$/, "/")
-  return {
-    baseURL: slashed(value.baseURL ?? DEFAULT_RUNTIME_APP.baseURL),
-    buildAssetsDir: slashed(value.buildAssetsDir ?? DEFAULT_RUNTIME_APP.buildAssetsDir),
-  }
-}
-
-/** The client runtime config of an app context, built once so every call in one request or page load returns the same object. */
-export function runtimeConfigOf(app: AppContext): ClientRuntimeConfig {
-  let config = clientConfigs.get(app)
-  if (!config) {
-    config = {
-      public: app.config.public as ClientRuntimeConfig["public"],
-      app: app.config.runtimeApp ?? DEFAULT_RUNTIME_APP,
-    }
-    clientConfigs.set(app, config)
-  }
-  return config
 }
 
 const siteConfigs = new WeakMap<AppContext, SiteConfig>()
@@ -117,31 +93,14 @@ export interface CreateAppContextOptions {
   modulePayload?: Record<string, unknown>
 }
 
-const hookTiming = (name: string, run: () => Promise<void>): Promise<void> => timed("hook", name, run)
-
 export function createAppContext({
-  state,
   asyncData = createAsyncData(),
-  config,
   head,
-  cookies,
-  fetch,
-  event,
-  modulePayload = {},
+  ...base
 }: CreateAppContextOptions): AppContext {
-  const app = {
-    state,
-    asyncData,
-    hooks: createHooks<AppHooks>({ wrap: hookTiming }),
-    config,
-    head,
-    modulePayload,
-    ...(cookies ? { cookies } : {}),
-    ...(fetch ? { fetch } : {}),
-    ...(event ? { event } : {}),
-  } as AppContext
-  asyncData.runtimeConfig = () => runtimeConfigOf(app)
-  trackMounted(app)
+  const app = createAppBase(base)
+  app.asyncData = withRuntimeConfig(asyncData, app)
+  app.head = head
   return app
 }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer } from '#test-utils'
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import {
   RevealOnStep,
   STEPS,
@@ -188,6 +188,25 @@ describe('Tour targets', () => {
       expect(progress()).toHaveTextContent('2 of 3')
       expect(popup()).not.toHaveAttribute('aria-busy')
       expect(popup()).not.toHaveAttribute('data-resolving')
+    })
+
+    it('shows the step it waits for when the app gives it a target that is there', async () => {
+      const { setProps } = await render(
+        <TourDemo
+          steps={steps({ two: { target: '#missing' } })}
+          rootProps={{ defaultOpen: true }}
+        />,
+      )
+      await tick(0)
+      await fireEvent.click(next())
+      await tick(500)
+      expect(popup()).toHaveAttribute('aria-busy', 'true')
+
+      await setProps({ steps: steps({ two: { target: '#target-two' } }) })
+      await tick(0)
+      expect(title()).toHaveTextContent('Search')
+      expect(progress()).toHaveTextContent('2 of 3')
+      expect(popup()).not.toHaveAttribute('aria-busy')
     })
 
     it('never shows the busy state for a target found at once', async () => {
@@ -408,6 +427,53 @@ describe('Tour targets', () => {
       expect(onStepChange.mock.calls[1][1].reason).toBe('target-missing')
       expect(title()).toHaveTextContent('Search')
       expect(popup()).toHaveAttribute('data-centered')
+    })
+
+    it('goes on from the shown step when the step it waits for is removed', async () => {
+      const { setProps } = await render(
+        <TourDemo
+          rootProps={{ defaultOpen: true, targetTimeout: 1000, missingTarget: 'skip' }}
+          pageProps={{ hidden: ['target-two'] }}
+        />,
+      )
+      await tick(0)
+      await fireEvent.click(next())
+      await tick(100)
+      expect(popup()).toHaveAttribute('data-resolving')
+
+      await setProps({ steps: [STEPS[0], STEPS[2]] })
+      await tick(5000)
+      expect(popup()).not.toHaveAttribute('data-resolving')
+      expect(title()).toHaveTextContent('Welcome')
+      expect(progress()).toHaveTextContent('1 of 2')
+
+      await fireEvent.click(next())
+      await tick(5000)
+      expect(title()).toHaveTextContent('Settings')
+    })
+
+    it('applies missingTarget to the step it waits for after an earlier step is removed', async () => {
+      const actionsRef = { current: null as any }
+      const { setProps } = await render(
+        <TourDemo
+          rootProps={{
+            defaultOpen: true,
+            targetTimeout: 1000,
+            missingTarget: 'center',
+            actionsRef,
+          }}
+          pageProps={{ hidden: ['target-three'] }}
+        />,
+      )
+      await tick(0)
+      await act(async () => actionsRef.current.goTo('three'))
+      await tick(100)
+      expect(popup()).toHaveAttribute('data-resolving')
+
+      await setProps({ steps: [STEPS[0], STEPS[2]] })
+      await tick(2000)
+      expect(title()).toHaveTextContent('Settings')
+      expect(popup()).not.toHaveAttribute('data-resolving')
     })
 
     it('stops waiting when the tour closes', async () => {

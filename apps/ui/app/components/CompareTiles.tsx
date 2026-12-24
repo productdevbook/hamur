@@ -22,6 +22,7 @@ import { Cap } from './Cap'
 import { Keyboard } from './Keyboard'
 import { ScrollBox } from './ScrollBox'
 import { Example } from './Stage'
+import { useServed, Wait } from './Wait'
 
 /** A frame's change: the event it fired, or the `open` this page set on it to follow another. */
 type Cell = { kind: 'event'; reason: string } | { kind: 'prop'; from: string }
@@ -258,6 +259,7 @@ export function CompareTiles({
   compare: ReturnType<typeof useCompare>
 }) {
   const { row, lasts, stages, isOpen } = compare
+  const served = useServed()
   const tiles = useRef<HTMLDivElement>(null)
   const go = (n: number) => {
     const f = info.fws[n - 1]
@@ -314,9 +316,11 @@ export function CompareTiles({
                   if (el) stages.current.set(f.id, el)
                 }}
               >
-                <div className="cp-mount">
-                  <Example page={info.id} file={info.example} library={f.id} />
-                </div>
+                <Wait shape={info.shape} served={served}>
+                  <div className="cp-mount">
+                    <Example page={info.id} file={info.example} library={f.id} />
+                  </div>
+                </Wait>
               </div>
               <p
                 data-ev-cell={f.id}

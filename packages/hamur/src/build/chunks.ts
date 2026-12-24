@@ -54,6 +54,8 @@ export interface StableChunks {
   loads: ChunkLoads
   /** By chunk key, the names of the CSS files of `ChunkOptions.sheets`. */
   sheets: Record<string, readonly string[]>
+  /** The keys of the chunks with an `import()` of the app or its packages that only the chunk graph answers. */
+  asking: Set<string>
 }
 
 /** By the part of the chunk graph that lists them, the keys of the chunks an `import()` names: the key of the chunk it is written in, or `entry`, with `/<hex digits>` for a table's. */
@@ -64,7 +66,8 @@ export const WORKER_PLACEHOLDER = /(["'`])__HAMUR_WORKER_([0-9a-f]{8})__\1/g
 // With 8 digits, two chunks of an app with some thousand chunks shared a key.
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12)
 
-const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
+// The literal is only looked at: taken, the end of a string such as "An import" would hide the import after it.
+const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(?=(["'`])([^"'`\\\n]*)\2(\s*\))?)/g
 
 const SPACE = /\s/
 
@@ -89,27 +92,6 @@ function keywordBefore(code: string, quote: number): { start: number; dynamic: b
   if (!word) return undefined
   const start = end - word.length
   return start === 0 || !isWord(code.charCodeAt(start - 1)) ? { start, dynamic } : undefined
-}
-
-/** Whether a literal opens at the quote `quote`: a keyword before it, and the quote is not the closing quote of an earlier literal. */
-function opensLiteral(code: string, quote: number): boolean {
-  let taken = 0
-  let opens: boolean
-  for (let at = quote; ;) {
-    if (!keywordBefore(code, at)) {
-      opens = false
-      break
-    }
-    let before = at - 1
-    while (before >= 0 && !isBreak(code.charCodeAt(before))) before--
-    if (before < 0 || code.charCodeAt(before) !== code.charCodeAt(at)) {
-      opens = true
-      break
-    }
-    taken++
-    at = before
-  }
-  return taken % 2 === 0 ? opens : !opens
 }
 
 interface ImportLiteral {
@@ -147,12 +129,13 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
     const found: ImportLiteral[] = []
     if (prefix === "" || targets.size === 0 || /["'`\\\n]/.test(prefix)) {
       for (const match of code.matchAll(IMPORT_LITERAL)) {
-        const [whole, keyword, , url, close] = match as unknown as [string, string, string, string, string | undefined]
+        const [keyword, , , url, close] = match as unknown as [string, string, string, string, string | undefined]
+        const quote = match.index + keyword.length
         if (targets.has(url))
           found.push({
             start: match.index,
-            end: match.index + whole.length,
-            quote: match.index + keyword.length,
+            end: quote + url.length + 2 + (close?.length ?? 0),
+            quote,
             url,
             dynamic: keyword.includes("("),
             closed: close !== undefined,
@@ -170,7 +153,7 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
       const url = code.slice(at, close)
       if (!targets.has(url)) continue
       const keyword = keywordBefore(code, quote)
-      if (!keyword || !opensLiteral(code, quote)) continue
+      if (!keyword) continue
       let end = close + 1
       let after = end
       while (after < code.length && SPACE.test(code[after]!)) after++
@@ -430,6 +413,27 @@ function tableTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) =>
   }
 }
 
+/** Every module of this package, whose own `import()`s run only for a failure, a redirect or a plugin. */
+const CORE_SOURCE = `${realPath(join(import.meta.dir, ".."))}${sep}`
+
+/** By output path, the outputs a module that is not Hamur's loads with `import()`. */
+function appTargets({ inputs, outputs }: Bun.BuildMetafile): (path: string) => ReadonlySet<string> {
+  const byEntry = new Map(
+    Object.entries(outputs).flatMap(([path, { entryPoint }]) => (path.endsWith(".js") ? [[entryPoint, path]] : [])),
+  )
+  const own = (input: string) =>
+    input.startsWith("hamur-virtual:") || realPath(metafilePath(input)).startsWith(CORE_SOURCE)
+  return (path) =>
+    new Set(
+      Object.keys(outputs[path]?.inputs ?? {}).flatMap((input) => {
+        const targets = (inputs[input]?.imports ?? []).flatMap(({ kind, entryPoint }) =>
+          kind === "dynamic-import" && entryPoint !== undefined ? (byEntry.get(entryPoint) ?? []) : [],
+        )
+        return targets.length && !own(input) ? targets : []
+      }),
+    )
+}
+
 /** An import map of up to this many entries is small on every page, so the edit of a chunk renames that chunk alone. */
 const MAP_ENTRIES = 256
 
@@ -478,7 +482,8 @@ export function withoutTrailer(code: string): string {
   while (end > 0 && code.charCodeAt(end - 1) === 10) end--
   let cut = -1
   for (let start = code.lastIndexOf("\n", end - 1); start !== -1; start = code.lastIndexOf("\n", end - 1)) {
-    if (!TRAILER_LINES.some((line) => code.startsWith(line, start + 1))) break
+    // With a backtick the line is the end of a template literal.
+    if (!TRAILER_LINES.some((line) => code.startsWith(line, start + 1)) || code.slice(start, end).includes("`")) break
     cut = end = start
     if (end === 0) break
   }
@@ -516,6 +521,8 @@ export interface ChunkOptions {
   noEntry?: boolean
   /** By entry point, the CSS files of each chunk an `import()` loads (`LazyStyles.parts`). */
   sheets?: ReadonlyMap<string, readonly string[]>
+  /** The file that took the place of each chunk `joinStart` joined, which other files still import by its old URL. */
+  joined?: ReadonlyMap<string, string>
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -613,6 +620,7 @@ export async function stableChunks(
     render,
     noEntry = false,
     sheets: sheetsOf = new Map(),
+    joined = new Map(),
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -653,14 +661,16 @@ export async function stableChunks(
   }
   if (!entry && !noEntry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
 
-  const byURL = new Map(js.map((path) => [`${base}${name(path)}`, path]))
+  const byURL = new Map(
+    [...js.map((path) => [path, path] as const), ...joined].map(([from, path]) => [`${base}${name(from)}`, path]),
+  )
   // Bun makes every import() target an entry point of its own output, so the import()s are read from each chunk's text, as the rewrite reads them.
   // An extracted async-data handler is fetched only when it runs, and a module of a table when the app picks it, so neither is prefetched.
   const handlers = `${realPath(asyncDataDir(hamur))}${sep}`
   const handler = (path: string) =>
     outputs[path]?.entryPoint !== undefined && realPath(metafilePath(outputs[path]!.entryPoint!)).startsWith(handlers)
   const targets = new Map<string, ImportTarget>()
-  for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
+  for (const [url, path] of byURL) targets.set(url, { specifier: specifiers.get(path)! })
   const cssFiles = (path: string) => sheetsOf.get(outputs[path]!.entryPoint ?? "") ?? []
   const editor = importEditor(targets, hamur.options.appId, (url) => cssFiles(byURL.get(url)!).length > 0)
   const tabled = tableTargets(output.metafile!)
@@ -682,6 +692,8 @@ export async function stableChunks(
     minified?: Minified
   }
   const prepared: Prepared[] = []
+  const statedBy = (path: string) =>
+    new Set(outputs[path]!.imports.flatMap(({ kind, path: to }) => (kind === "import-statement" ? to : [])))
   for (const path of js) {
     const file = join(outdir, name(path))
     const code = await readFile(file, "utf8")
@@ -703,9 +715,7 @@ export async function stableChunks(
         path,
         loaded.filter((target) => !handler(target) && !table.has(target)),
       )
-      const stated = new Set(
-        outputs[path]!.imports.flatMap(({ kind, path: to }) => (kind === "import-statement" ? to : [])),
-      )
+      const stated = statedBy(path)
       for (const url of bare) if (!stated.has(byURL.get(url)!)) mapped.add(byURL.get(url)!)
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
         const url = workers.get(found[2]!)
@@ -729,6 +739,15 @@ export async function stableChunks(
       break
     }
   }
+  const fromApp = appTargets(output.metafile!)
+  const asking = new Set(
+    [...written].flatMap(([path, loaded]) => {
+      const stated = statedBy(path)
+      const asked = loaded.filter((target) => !mapped.has(target) && !stated.has(target))
+      const app = asked.length ? fromApp(path) : undefined
+      return app && asked.some((target) => app.has(target)) ? [keyOf(path)] : []
+    }),
+  )
   const dynamic = dynamicImports(
     outputs,
     written,
@@ -943,6 +962,7 @@ export async function stableChunks(
     graph: { ...edges, files: fileNames },
     loads,
     sheets: Object.fromEntries(js.flatMap((path) => (cssFiles(path).length ? [[keyOf(path), cssFiles(path)]] : []))),
+    asking,
   }
 }
 

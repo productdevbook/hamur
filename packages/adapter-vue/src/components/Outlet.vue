@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject, provide } from "vue"
 import { noteOutlet } from "hamur/adapter"
-import { EntryKey, OutletKey, OutletValueKey, SlotsKey } from "../context.ts"
+import { EntryKey, OutletKey, OutletValueKey, SlotsKey } from "../keys.ts"
 
 const props = defineProps<{ context?: unknown; name?: string }>()
 const outlet = inject(OutletKey, null)

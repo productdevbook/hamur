@@ -29,6 +29,7 @@
  * - every page of the sitemap, and the page of an address that does not exist, has the CI strip once,
  *   and links Namespace only by the two addresses of `lib/urls.ts`, with the referrer; a press of the
  *   strip's key counts up to the run's full count and announces it once.
+ * - what shows while a page or a part of one is on its way, and when it did not come (`wait-check.ts`).
  *
  *   bun scripts/ui/docs/ui-check.ts --url http://localhost:5231 [--origin <registry origin>]
  *     [--items button,dialog,card,badge]
@@ -48,6 +49,7 @@ import { TEST_RUN } from '../../../apps/ui/app/home/test-run.ts'
 import { CI_ACTIONS_URL, CI_URL } from '../../../apps/ui/app/lib/urls.ts'
 import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
 import { baseTokens, registryLayout } from '../../../apps/ui/app/lib/ui-registry.server.ts'
+import { checkWaits } from './wait-check.ts'
 
 const args = process.argv.slice(2)
 const arg = (name: string) => {
@@ -374,6 +376,7 @@ try {
   await checkCi(page)
   await checkThemes(page)
   await checkCreate(page)
+  await checkWaits(browser, BASE, check)
 
   // The headless page links its styled page.
   await page.goto(at(`/docs/button`))

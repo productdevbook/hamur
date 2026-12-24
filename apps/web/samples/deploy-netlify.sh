@@ -1,2 +1,2 @@
 hamur build --preset netlify
-netlify dev --dir dist
+netlify deploy --no-build --dir dist --prod

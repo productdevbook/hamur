@@ -48,6 +48,14 @@ test("JSON values round-trip as JSON", () => {
   expect(JSON.parse(stringify(value))).toEqual(value)
 })
 
+test("a missing read input uses the same wire tag as a nested undefined", () => {
+  const types = createPayloadTypes()
+  types.reducers.set("Everything", () => "claimed")
+  const input = stringify(undefined, "input", undefined, types)
+  expect(input).toBe('["$u"]')
+  expect(stringify([undefined])).toBe(`[${input}]`)
+})
+
 test("undefined, NaN, Infinity and -0 survive in objects and arrays", () => {
   const out = roundTrip({ a: undefined, list: [undefined, NaN, Infinity, -Infinity, -0, 0] })
   expect("a" in out).toBe(true)
@@ -143,10 +151,9 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
   const out = roundTrip(err)
   expect(Object.hasOwn(out, "stack")).toBe(false)
 
-  const file = `${import.meta.dir}/serialize.ts`
-  const source = (await Bun.file(file).text()).replaceAll("(import.meta as { dev?: boolean }).dev", "true")
   const dir = `${(await import("node:os")).tmpdir()}/hamur-serialize-${crypto.randomUUID()}`
-  await Bun.write(`${dir}/serialize.ts`, source)
+  const source = await Bun.file(`${import.meta.dir}/stringify.ts`).text()
+  await Bun.write(`${dir}/stringify.ts`, source.replaceAll("(import.meta as { dev?: boolean }).dev", "true"))
   for (const name of [
     "deferred.ts",
     "diagnostic-link.ts",
@@ -154,6 +161,11 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
     "diagnostics/server/HAMUR_E2479.ts",
     "diagnostics/server/HAMUR_E2480.ts",
     "diagnostics/server/HAMUR_E2481.ts",
+    "parse.ts",
+    "payload-types.ts",
+    "revive.ts",
+    "serialize.ts",
+    "transport.ts",
   ])
     await Bun.write(`${dir}/${name}`, Bun.file(`${import.meta.dir}/${name}`))
   const dev = await import(`${dir}/serialize.ts`)

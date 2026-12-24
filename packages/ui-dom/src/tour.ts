@@ -466,6 +466,7 @@ interface Pending {
   timeout: Timeout
   frame: Frame
   observer: MutationObserver | null
+  retry(step: DomTourStep): void
 }
 
 /**
@@ -657,6 +658,9 @@ export class TourController {
     const index = getTourStepIndex(steps, requestedStepId)
     if (index === -1) {
       this.cancelPending()
+      if (view.resolving) {
+        params.setView({ resolving: false })
+      }
       if (steps.length === 0) {
         params.setOpen(false, createChangeEventDetails(REASONS.none))
       }
@@ -669,7 +673,11 @@ export class TourController {
       }
       return
     }
-    if (this.pending?.id === requestedStepId || requestedStepId === this.failedId) {
+    if (this.pending?.id === requestedStepId) {
+      this.pending.retry(steps[index])
+      return
+    }
+    if (requestedStepId === this.failedId) {
       return
     }
     this.resolve(index)
@@ -682,7 +690,7 @@ export class TourController {
   private resolve(index: number) {
     this.cancelPending()
     const params = this.getParams()
-    const step = params.steps[index]
+    let step = params.steps[index]
     const root = this.getRoot(params)
 
     const attempt = (final: boolean) => {
@@ -719,6 +727,10 @@ export class TourController {
       timeout: new Timeout(),
       frame: new Frame(),
       observer: null,
+      retry(next) {
+        step = next
+        attempt(false)
+      },
     }
     this.pending = pending
     const MutationObserverCtor = (root.ownerDocument ?? (root as Document)).defaultView
@@ -734,8 +746,9 @@ export class TourController {
       pending.observer.observe(root, { childList: true, subtree: true })
     }
     pending.timeout.start(timeout, () => {
-      if (this.pending === pending && !attempt(true)) {
-        this.missing(index)
+      const current = getTourStepIndex(this.getParams().steps, step.id)
+      if (this.pending === pending && current !== -1 && !attempt(true)) {
+        this.missing(current)
       }
     })
     if (params.view.shownStepId != null && !params.view.resolving) {

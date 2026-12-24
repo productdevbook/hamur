@@ -18,6 +18,8 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import { getFunctionPage } from "./function-page.ts"
+import { islandSwap } from "./island-page.ts"
+import { islandPageHref, type IslandHref } from "./island-target.ts"
 
 const BRAND = Symbol.for("hamur.redirect")
 const APP_PATH = Symbol.for("hamur.redirect.appPath")
@@ -267,25 +269,30 @@ function afterStart(next: () => Promise<NavigationFailure | undefined>): Promise
   return navigateTarget ? next() : Promise.resolve(undefined)
 }
 
-let islandTarget: NavigateTarget | undefined
+/** A navigation of an island page: a swap once the swap module runs and takes the URL, else a document load. */
+const islandNavigate =
+  (replace: boolean) =>
+  (to: string | RouteLocation, { external = false, document }: NavigateOptions = {}) => {
+    const target = typeof to === "string" ? to : onPage(locationHref([], to), new URL(location.href))
+    const url = new URL(appTarget(target, external), location.href)
+    const swapped = document ? undefined : islandSwap?.(url, replace)
+    if (swapped) return swapped
+    if (replace) location.replace(url.href)
+    else location.assign(url.href)
+    return Promise.resolve(undefined)
+  }
 
-/** Set by the islands' app: what `navigateTo` navigates with on an island page. */
-export function setIslandTarget(target: NavigateTarget | undefined): void {
-  islandTarget = target
-}
+const islandTarget = (href: IslandHref): NavigateTarget => ({
+  navigator: { navigate: islandNavigate(false), replace: islandNavigate(true) },
+  href: (to) => href(typeof to === "string" ? to : locationHref([], to)),
+  origin: location.href,
+})
 
 /** Makes the islands' app of an island page, outside a route middleware; `startIslands` sets it. */
 const islandApp = () =>
   middlewareRuns > 0
     ? undefined
     : ((globalThis as Record<string, unknown>)[appGlobal("_islands")] as (() => unknown) | undefined)
-
-/** The error of `navigate` of `useRouter()` where islands run and nothing navigates. */
-export let islandNavigateError: string | undefined
-
-export function setIslandNavigateError(message: string | undefined): void {
-  islandNavigateError = message
-}
 
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
@@ -345,7 +352,7 @@ export function navigateTo(
   options: NavigateToOptions = {},
 ): Promise<NavigationFailure | undefined> {
   const { replace = false, external = false, document, redirectCode = 302, open, block, state } = options
-  const current = navigateTarget ?? islandTarget
+  const current = navigateTarget ?? (islandPageHref && islandTarget(islandPageHref))
   // A page whose islands read no app has not loaded it.
   const makeApp = current ? undefined : islandApp()
   if (makeApp) return Promise.resolve(makeApp()).then(() => navigateTo(to, options))

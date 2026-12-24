@@ -44,6 +44,12 @@ export const ko: Copy = {
     fonts: '글꼴',
     snow: '눈 내리기',
   },
+  wait: {
+    slow: '아직 불러오는 중입니다',
+    gone: '이 부분을 불러오지 못했습니다.',
+    offline: '오프라인입니다.',
+    again: '다시 시도',
+  },
   ci: {
     label: '이 사이트의 CI 실행',
     run: 'CI 다시 보기',

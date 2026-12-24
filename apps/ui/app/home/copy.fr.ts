@@ -44,6 +44,12 @@ export const fr: Copy = {
     fonts: 'Polices',
     snow: 'Faire neiger',
   },
+  wait: {
+    slow: 'Chargement en cours',
+    gone: 'Cette partie n’a pas été chargée.',
+    offline: 'Vous êtes hors ligne.',
+    again: 'Réessayer',
+  },
   ci: {
     label: 'L’exécution de la CI de ce site',
     run: 'Relancer la CI',

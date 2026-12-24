@@ -1,6 +1,7 @@
 import { SERVER_INPUT_TYPES } from "../app/payload.ts"
 import { MAX_SEND_CONTEXT } from "../app/server-function.ts"
-import { MAX_INPUT_DEPTH, MAX_INPUT_REPEATS, parse, type DecodeGuard, type PayloadTypes } from "../shared/serialize.ts"
+import { parse } from "../shared/parse.ts"
+import { MAX_INPUT_DEPTH, MAX_INPUT_REPEATS, type DecodeGuard, type PayloadTypes } from "../shared/payload-types.ts"
 
 /**
  * The guard of one parse of a handler call's input: it refuses a value deeper than `MAX_INPUT_DEPTH`, a `$R` that names

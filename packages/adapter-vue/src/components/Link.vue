@@ -29,17 +29,9 @@ import {
   type Navigation,
   type PrefetchOn,
   warnRemovedLinkProps,
+  routerFrom,
 } from "hamur/adapter"
-import {
-  AppKey,
-  BaseURLKey,
-  HrefKey,
-  LinkHrefKey,
-  NavigationKey,
-  RouteKey,
-  RouterKey,
-  detachedHref,
-} from "../context.ts"
+import { AppKey, BaseURLKey, HrefKey, LinkHrefKey, NavigationKey, RouteKey, RouterKey, detachedHref } from "../keys.ts"
 
 defineOptions({ inheritAttrs: false })
 
@@ -85,34 +77,34 @@ const linkClasses = computed(() => ({
 }))
 const resolve = inject(HrefKey, detachedHref)
 const route = inject(RouteKey, null)
-const given = computed(() => props.to)
 const attrs = useAttrs()
 const linked = computed(() =>
   resolveLinkTarget(
     app,
-    route ? searchTarget(relativeTarget(given.value, route, props.relative), route, props.query) : given.value,
+    route ? searchTarget(relativeTarget(props.to, route, props.relative), route, props.query) : props.to,
     { ...props, ...attrs },
     resolve,
     props.external,
   ),
 )
-const target = computed(() => linked.value.to)
-const resolved = computed(() => resolve(target.value))
+const resolved = computed(() => resolve(linked.value.to))
 provide(LinkHrefKey, resolved)
 const matched = computed(() =>
   route
-    ? linkState(typeof target.value === "string" ? target.value : withoutBase(resolved.value, baseURL), route)
+    ? linkState(typeof linked.value.to === "string" ? linked.value.to : withoutBase(resolved.value, baseURL), route)
     : { active: false, exact: false },
 )
-const element = useTemplateRef<HTMLAnchorElement>("anchor")
-let kept: HTMLAnchorElement | null = null
-watchEffect(() => {
-  if (kept && kept !== element.value) setLinkState(kept, undefined)
-  kept = element.value
-  const before = props.onBeforeNavigate
-  if (kept) setLinkState(kept, plainState(props.state), before ? (nav) => props.onBeforeNavigate?.(nav) : undefined)
-})
-onUnmounted(() => kept && setLinkState(kept, undefined))
+if (typeof document !== "undefined") {
+  const element = useTemplateRef<HTMLAnchorElement>("anchor")
+  let kept: HTMLAnchorElement | null = null
+  watchEffect(() => {
+    if (kept && kept !== element.value) setLinkState(kept, undefined)
+    kept = element.value
+    const before = props.onBeforeNavigate
+    if (kept) setLinkState(kept, plainState(props.state), before ? (nav) => props.onBeforeNavigate?.(nav) : undefined)
+  })
+  onUnmounted(() => kept && setLinkState(kept, undefined))
+}
 
 function marked() {
   const { active, exact } = matched.value
@@ -127,7 +119,7 @@ function marked() {
     replace: props.replace,
     viewTransition: props.viewTransition,
     pendingClass: linkClasses.value.pending,
-    trim: !!props.query || isQueryLocation(given.value),
+    trim: !!props.query || isQueryLocation(props.to),
     mask: props.mask === undefined ? undefined : resolve(props.mask),
     unmaskOnReload: props.unmaskOnReload,
     ariaCurrent: exact && bound["aria-current"] === undefined ? props.ariaCurrentValue : undefined,
@@ -143,12 +135,13 @@ function marked() {
   return Object.assign(bound, rel === undefined ? {} : { rel }, written)
 }
 
-const router = inject(RouterKey, null)
+const heldRouter = inject(RouterKey, null)
+const router = heldRouter && routerFrom(heldRouter)
 const navigation = inject(NavigationKey, null)
 const linkSlot = computed(() =>
   createLinkSlot({
     href: resolved.value,
-    to: target.value,
+    to: linked.value.to,
     attrs: linkAttributes({
       href: resolved.value,
       external: props.external,
@@ -156,7 +149,7 @@ const linkSlot = computed(() =>
       replace: props.replace,
       viewTransition: props.viewTransition,
       pendingClass: linkClasses.value.pending,
-      trim: !!props.query || isQueryLocation(given.value),
+      trim: !!props.query || isQueryLocation(props.to),
       mask: props.mask === undefined ? undefined : resolve(props.mask),
       unmaskOnReload: props.unmaskOnReload,
       ariaCurrent: matched.value.exact ? props.ariaCurrentValue : undefined,

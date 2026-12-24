@@ -5561,9 +5561,9 @@ describe("server islands", () => {
     expect(page).toMatch(
       /<hamur-server-island name="Cart" uid="s0" p="[\w.-]+"><p>loading cart<\/p><\/hamur-server-island>/,
     )
-    expect(page).not.toContain("tea")
-    expect(renders()).toBe(0)
     const sealed = page.match(/ p="([^"]+)"/)![1]!
+    expect(page.replace(sealed, "")).not.toContain("tea")
+    expect(renders()).toBe(0)
     const answer = await island(`?p=${sealed}`)
     expect(answer.status).toBe(200)
     expect(answer.headers.get("content-type")).toBe("application/json; charset=utf-8")
@@ -6680,6 +6680,68 @@ describe("kept imports", () => {
     const on = counted()
     await twice(on.handler)
     expect(on.imports()).toBe(1)
+  })
+
+  test("app plugin imports retry after failure and only production reuses the module across fresh apps", async () => {
+    for (const production of [false, true]) {
+      keepImports(production)
+      let imports = 0
+      const apps: AppContext[] = []
+      const handler = createAppHandler({
+        routes: [route("home", "/")],
+        adapter: stringAdapter,
+        rootId: "r",
+        plugins: [
+          { name: "browser" },
+          {
+            name: "service",
+            load: async () => {
+              if (++imports === 1) throw new Error("plugin chunk failed")
+              return { default: (app: AppContext) => void apps.push(app) }
+            },
+          },
+        ],
+      })
+      for (const status of [500, 200, 200]) {
+        const response = await handler.fetch(new Request("http://localhost/"))
+        expect(response.status).toBe(status)
+        await response.text()
+      }
+      expect(imports).toBe(production ? 2 : 3)
+      expect(apps).toHaveLength(2)
+      expect(apps[0]).not.toBe(apps[1])
+    }
+  })
+
+  test("a route middleware import retries after rejection and the middleware still runs per request", async () => {
+    keepImports(true)
+    let imports = 0
+    let calls = 0
+    const handler = createAppHandler({
+      routes: [route("home", "/")],
+      adapter: stringAdapter,
+      rootId: "r",
+      middleware: [
+        {
+          name: "check",
+          load: async () => {
+            if (++imports === 1) throw new Error("chunk failed")
+            return {
+              default: () => {
+                calls++
+              },
+            }
+          },
+        },
+      ],
+    })
+    for (const status of [500, 200, 200]) {
+      const response = await handler.fetch(new Request("http://localhost/"))
+      expect(response.status).toBe(status)
+      await response.text()
+    }
+    expect(imports).toBe(2)
+    expect(calls).toBe(2)
   })
 
   test("a rejected import is tried again by the next request", async () => {

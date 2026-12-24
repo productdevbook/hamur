@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { FrameworkInfo } from '../../../ui-showcase/src/shared'
 import type { UiItem } from '../lib/ui-code'
 import { hasUiExample } from '../lib/ui-examples'
-import { Command } from './parts'
+import { useLookShape } from '../lib/look-shapes'
 import { UiMount } from './UiExample'
-import '../lib/peek.css'
+import { UiLook } from './UiLook'
+import { Down } from './Down'
 
 export function UiPeek({
   item,
@@ -21,6 +22,7 @@ export function UiPeek({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
+  const shape = useLookShape('styled', item.name)
   useEffect(() => {
     const seen = new IntersectionObserver(
       (entries) => entries.some((entry) => entry.isIntersecting) && setNear(true),
@@ -30,22 +32,14 @@ export function UiPeek({
     return () => seen.disconnect()
   }, [])
   return (
-    <aside className="u-peek" aria-label="Preview" data-peek={item.name}>
-      <div ref={box} className="u-peek-stage ui-surface">
-        {!hasUiExample(fw.id, item.name) ? (
-          <p className="cp-stage-note">No {fw.label} preview yet. Its page has the files.</p>
-        ) : (
-          near && <UiMount key={`${fw.id}/${item.name}`} fw={fw} id={item.name} />
-        )}
-      </div>
-      <h3>{item.title}</h3>
-      <p>{about}</p>
-      <Command command={command} label={`${item.title} command`} />
-      <p>
-        <a className="u-btn" data-variant="primary" href={`/ui/components/${item.name}`}>
-          Open {item.title}
-        </a>
-      </p>
-    </aside>
+    <UiLook item={item} about={about} command={command} stage={box}>
+      {!hasUiExample(fw.id, item.name) ? (
+        <p className="cp-stage-note">No {fw.label} preview yet. Its page has the files.</p>
+      ) : near ? (
+        <UiMount key={`${fw.id}/${item.name}`} fw={fw} id={item.name} />
+      ) : (
+        <Down shape={shape} />
+      )}
+    </UiLook>
   )
 }

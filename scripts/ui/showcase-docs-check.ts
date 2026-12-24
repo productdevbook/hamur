@@ -1648,8 +1648,8 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         )
         if (sections.join() !== BRAND_SECTIONS.join()) notes.push(`sections ${sections.join(', ')}`)
         notes.push(...(await tocProblems(page, BRAND_SECTIONS, '.u-toc-case a')))
-        if ((await page.locator('[data-brand-tile]').count()) !== 4)
-          notes.push('not four logo tiles')
+        if ((await page.locator('[data-brand-tile]').count()) !== 6)
+          notes.push('not six logo tiles')
         const broken: string[] = await page.evaluate(`(async () => {
           const images = [...document.querySelectorAll('#main img')]
           for (const img of images) img.loading = 'eager'
@@ -1671,7 +1671,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
   {
     const notes: string[] = []
     const files = ['logo', 'mark'].flatMap((asset) =>
-      ['dark', 'light'].flatMap((ground) =>
+      ['dark', 'light', 'yellow'].flatMap((ground) =>
         ['svg', 'png'].map((ext) => `/brand/hamur-${asset}-${ground}.${ext}`),
       ),
     )
@@ -1722,7 +1722,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         .waitFor({ timeout: 3000 })
         .catch(() => notes.push('no copied status after Copy logo as SVG'))
       const text: string = await page.evaluate('navigator.clipboard.readText()')
-      if (!text.startsWith('<svg') || !text.includes('stroke="#e6e6e2"'))
+      if (!text.startsWith('<svg') || !text.includes('fill="#e6e6e2"'))
         notes.push(`the copied logo is not the dark-theme SVG: ${text.slice(0, 60)}`)
       await open()
       await page.getByRole('menuitem', { name: 'Copy logo as PNG' }).click()

@@ -1,8 +1,9 @@
 /** The header, the phone's menu and the footer around a page: the parts of hamur.dev, with this site's links. */
 import { Link, useRoute } from "@hamur/adapter-react"
-import { lazy, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Bar, Foot, PhoneSheet, type FootColumn, type HomeLink } from "../../../ui/app/components/Frame.tsx"
 import { SearchButton } from "../../../ui/app/components/SearchButton.tsx"
+import { later } from "../../../ui/app/lib/later.ts"
 import { BLUESKY_URL, PACKAGES_URL, X_URL } from "../../../ui/app/lib/urls.ts"
 import { DISCORD_URL, GITHUB_URL } from "../../../ui-showcase/src/layout.ts"
 import { FRAMEWORKS, SERVER_URL, UI_URL, pagePath } from "../../data/frameworks.ts"
@@ -21,6 +22,7 @@ const HAMUR = [
   [SERVER_URL, "Hamur Server"],
   [GITHUB_URL, "GitHub"],
   [DISCORD_URL, "Discord"],
+  [X_URL, "X"],
 ] as const
 
 const COLUMNS: FootColumn[] = [
@@ -65,7 +67,7 @@ const COLUMNS: FootColumn[] = [
 ]
 
 const load = () => import("./SearchSheet.tsx")
-const SearchSheet = lazy(load)
+const SearchSheet = later(load)
 
 export function Shell({ children }: { children: ReactNode }) {
   const { path } = useRoute()

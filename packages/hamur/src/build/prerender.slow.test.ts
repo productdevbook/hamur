@@ -1149,7 +1149,7 @@ test("under server.csp a prerendered page carries a meta policy listing the hash
         .filter((text) => text !== "alert(1)")
         .map(cspHash),
     )
-    expect(written.length).toBe(3)
+    expect(written.length).toBe(4)
     expect(listed.toSorted()).toEqual(written.toSorted())
     expect(listed).not.toContain(await cspHash("alert(1)"))
     const scriptTags = html.match(/<script type="module" src=[^>]*>|<link rel="modulepreload"[^>]*>/g)!

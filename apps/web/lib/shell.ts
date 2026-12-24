@@ -1,75 +1,75 @@
 import { SITE_URL as MIGRATE_URL } from "@hamur/migrate-site/data/frameworks"
-import { MARK, SOCIAL } from "./brand.ts"
+import { island } from "@hamur/adapter-html"
+import Search from "../app/islands/Search.ts"
+import { SOCIAL, logo } from "./brand.ts"
 import { escapeHtml } from "./html.ts"
-import { docsConfig, link } from "./nav.ts"
+import { icon } from "./icons.ts"
+import { areaLinks, docsConfig, hasPage, href, link } from "./nav.ts"
 
 export const GITHUB_URL = "https://github.com/productdevbook/hamur"
 export const DISCORD_URL = SOCIAL.discord.url
-const SHOWCASE_URL = "https://showcase.hamur.dev"
+export const X_URL = SOCIAL.x.url
 export const UI_URL = "https://hamur.dev"
+const SHOWCASE_URL = "https://showcase.hamur.dev"
 
-const svg = (size: number, box: number, body: string) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`
+const home = (ground?: "yellow"): string =>
+  link("/", logo(22, ground), { class: "ds-logo", "aria-label": "Hamur Server, home" })
 
-const ICONS = {
-  discord: svg(
-    20,
-    24,
-    `<path d="M19.3 5.3A17 17 0 0 0 15 4l-.5 1.1a15.6 15.6 0 0 0-5 0L9 4a17 17 0 0 0-4.3 1.3C2 9.4 1.2 13.4 1.6 17.3A17.2 17.2 0 0 0 6.9 20l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 10.6 0l.4.3a11 11 0 0 1-1.7.8l1.1 1.8a17.1 17.1 0 0 0 5.3-2.7c.5-4.5-.8-8.5-3.1-12Zm-11 9.6c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2Zm7.4 0c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2Z" fill="currentColor"/>`,
-  ),
-  search: svg(
-    16,
-    16,
-    `<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
-  ),
-  github: svg(
-    20,
-    24,
-    `<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
-  ),
-  moon: svg(
-    19,
-    24,
-    `<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>`,
-  ),
-  menu: svg(
-    21,
-    24,
-    `<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
-  ),
+const iconButton = (name: "theme" | "menu" | "close", label: string, attributes: string): string =>
+  `<button type="button" class="ds-icon" ${attributes} aria-label="${label}">${icon(name)}</button>`
+
+/** The bar over every page: the three products, the areas of this one, search, links and the theme. */
+export const header = (path: string): string =>
+  `<header class="ds-head"${path === "/" ? " data-on" : ""}>${home(path === "/" ? "yellow" : undefined)}<nav class="ds-seg" aria-label="Product"><a href="${UI_URL}">UI</a>${link("/", "Server", { "aria-current": "true" })}<a href="${MIGRATE_URL}">Migrate</a></nav><nav class="ds-main-nav" aria-label="Main">${areaLinks(path).join("")}</nav><span class="ds-grow"></span><button type="button" class="ds-search" data-open="search" aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${icon("search")}<span>Search</span><kbd class="u-cap">⌘K</kbd></button><a class="ds-icon ds-ext" href="${GITHUB_URL}" aria-label="GitHub">${icon("github")}</a><a class="ds-icon ds-ext" href="${DISCORD_URL}" aria-label="Discord">${icon("discord")}</a><a class="ds-icon ds-ext" href="${X_URL}" aria-label="X">${icon("x")}</a>${iconButton("theme", "Dark theme", 'data-theme-toggle aria-pressed="false"')}<span class="ds-narrow">${iconButton("menu", "Menu", 'data-open="menu" aria-haspopup="dialog"')}</span></header>`
+
+/** The search box: `site.ts` opens it, and the island in it loads when the reader is there. */
+export const searchDialog = (): string =>
+  `<dialog class="sv-search" data-dialog="search" aria-label="Search the docs">${island(Search, { home: href("/"), missing: docsConfig().docsMissingPages }, { on: "interaction" })}</dialog>`
+
+const list = (links: string[]): string => `<ul>${links.map((html) => `<li>${html}</li>`).join("")}</ul>`
+
+/** The menu of a narrow screen. `site.ts` adds the page's own side menu on the first open. */
+export const menuDialog = (path: string): string =>
+  `<dialog class="sv-menu ds" data-dialog="menu" aria-label="Navigation"><div class="ds-sheet-head">${home()}${iconButton("close", "Close", "data-close")}</div><div class="ds-nav" data-menu><nav aria-label="Pages"><h2>Hamur Server</h2>${list([...areaLinks(path), ...pageLinks([["/modules", "Make a module"]])])}</nav><nav aria-label="Products"><h2>More of Hamur</h2>${list([`<a href="${UI_URL}">Hamur UI</a>`, `<a href="${MIGRATE_URL}">Move an app</a>`, `<a href="${GITHUB_URL}">GitHub</a>`, `<a href="${DISCORD_URL}">Discord</a>`, `<a href="${X_URL}">X</a>`])}</nav></div></dialog>`
+
+const pageLinks = (pages: [path: string, label: string][]): string[] =>
+  pages.filter(([path]) => hasPage(path.split("#")[0]!)).map(([path, label]) => link(path, label))
+
+const column = (title: string, links: string[]): string => `<div><h2>${title}</h2>${list(links)}</div>`
+
+export function footer(): string {
+  const away = (url: string, label: string) => `<a href="${url}">${label}</a>`
+  return `<footer class="ds-foot"><div class="ds-foot-cols"><div>${logo(30)}<p>Hamur is free and MIT licensed. Hamur Server ${escapeHtml(docsConfig().docsVersion)}.</p></div>${[
+    column("Docs", [
+      ...pageLinks([
+        ["/docs", "Server docs"],
+        ["/docs/all", "Every docs page"],
+        ["/modules", "Make a module"],
+      ]),
+      away(`${UI_URL}/components`, "UI docs"),
+      away(MIGRATE_URL, "Move an app"),
+      ...pageLinks([
+        ["/api-reference", "Reference"],
+        ["/ai-and-editors", "MCP and editors"],
+      ]),
+    ]),
+    column("News", [
+      ...pageLinks([["/changelog", "Changelog"]]),
+      away(`${UI_URL}/benchmarks`, "Benchmarks"),
+      away(`${UI_URL}/blog`, "Blog"),
+    ]),
+    column("Community", [
+      away(GITHUB_URL, "GitHub"),
+      away(DISCORD_URL, "Discord"),
+      away(X_URL, "X"),
+      away(SOCIAL.bluesky.url, "Bluesky"),
+      away(`${GITHUB_URL}/issues/new`, "Report an issue"),
+    ]),
+    column("Project", [
+      away(SHOWCASE_URL, "Showcase"),
+      ...pageLinks([["/#sponsors", "Sponsors"]]),
+      away(`${UI_URL}/brand`, "Brand"),
+      away(`${UI_URL}/privacy`, "Privacy"),
+    ]),
+  ].join("")}</div></footer>`
 }
-
-/** The bar over every page: the two products, the sections of the docs, search, links and the theme. */
-export const header = (sections: string): string => `<header class="mast"><div class="top wrap">
-  ${link("/", `${MARK}hamur`, { class: "logo", "aria-label": "Hamur server, home" })}
-  <nav class="switch" aria-label="Product"><a href="${UI_URL}">Components</a>${link("/", "Server", { "aria-current": "true" })}</nav>
-  <nav class="links" aria-label="Docs">${sections}<a href="${MIGRATE_URL}">Migrate</a></nav>
-  <span class="grow"></span>
-  <button type="button" class="find" data-search-open aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${ICONS.search}<span>Search the docs</span><kbd>⌘K</kbd></button>
-  <a class="ico" href="${DISCORD_URL}" aria-label="Discord" rel="noreferrer">${ICONS.discord}</a>
-  <a class="ico" href="${GITHUB_URL}" aria-label="GitHub" rel="noreferrer">${ICONS.github}</a>
-  <button type="button" class="ico" data-theme-toggle aria-pressed="false" aria-label="Dark mode">${ICONS.moon}</button>
-  <button type="button" class="ico menu" data-open="menu" aria-haspopup="dialog" aria-label="Menu">${ICONS.menu}</button>
-</div></header>`
-
-const CLOSE = `<button type="button" data-close>Close</button>`
-
-/** The menu of a narrow screen, and the two sheets that `menus.ts` fills with the page's own menu and contents. */
-export const menus = (
-  sections: string,
-): string => `<dialog class="sheetmenu" data-sheet="menu" aria-label="Menu">${CLOSE}${link("/getting-started", "Get started")}${sections}<a href="${MIGRATE_URL}">Move an app</a>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="${UI_URL}">Components, on hamur.dev</a></dialog>
-<dialog class="sheetmenu left" data-sheet="side" aria-label="Docs menu">${CLOSE}<div></div></dialog>
-<dialog class="sheetmenu" data-sheet="toc" aria-label="On this page">${CLOSE}<div></div></dialog>`
-
-export function searchDialog(): string {
-  const { docsMissingPages } = docsConfig()
-  return `<dialog class="pal" data-search data-home="${escapeHtml(/href="([^"]*)"/.exec(link("/", ""))![1]!)}" data-missing="${escapeHtml(docsMissingPages.join(" "))}" aria-label="Search the docs"><label>${ICONS.search}<span class="sr">Search the docs</span><input type="search" data-search-input placeholder="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list"><button type="button" data-search-close>Close</button></label><div class="hits" id="hits" role="listbox" aria-label="Pages" data-search-list></div><p data-search-count aria-live="polite"></p></dialog>`
-}
-
-export const footer = (): string => `<footer><div class="wrap">
-  <p class="say">A full-stack web framework for Bun.<br>${link("/changelog", `Version ${escapeHtml(docsConfig().docsVersion)}`)}</p>
-  <nav aria-label="Project"><h2>Project</h2>${link("/changelog", "Changelog")}${link("/roadmap", "Roadmap")}<a href="${MIGRATE_URL}">Move an app</a><a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a>${link("/#sponsors", "Sponsors")}</nav>
-  <nav aria-label="Help"><h2>Help</h2><a href="${DISCORD_URL}" rel="noreferrer">Chat on Discord</a><a href="${GITHUB_URL}" rel="noreferrer">Source on GitHub</a><a href="${GITHUB_URL}/issues/new" rel="noreferrer">Report an issue</a></nav>
-  <nav aria-label="Follow"><h2>Follow</h2><a href="${SOCIAL.x.url}" rel="noreferrer">X</a><a href="${SOCIAL.bluesky.url}" rel="noreferrer">Bluesky</a><a href="${UI_URL}">Hamur components</a></nav>
-  <p class="last">MIT licensed. <a href="/fonts/Inter-OFL.txt">Fonts</a></p>
-</div></footer>`

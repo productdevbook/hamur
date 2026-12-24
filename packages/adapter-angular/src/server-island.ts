@@ -1,5 +1,5 @@
 import { Component, PendingTasks, effect, inject, input, type OnInit, type TemplateRef } from "@angular/core"
-import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { DiagnosticError, asyncDataOf, renderServerIsland, serverIslandProps } from "hamur/adapter"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
 import { HostWriter } from "./island.ts"
@@ -26,7 +26,7 @@ export class ServerIsland extends HostWriter implements OnInit {
   constructor() {
     super()
     if (!this.app) throw new DiagnosticError(HAMUR_E4610, { name: "ServerIsland" })
-    this.kept = !this.server && this.app.asyncData.hydrating
+    this.kept = !this.server && asyncDataOf(this.app).hydrating
     if (this.server || this.kept) return
     effect(() => {
       const name = this.name()

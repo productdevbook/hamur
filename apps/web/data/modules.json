@@ -40,7 +40,7 @@
     "npm": "@hamur/content",
     "description": "Markdown and data collections",
     "category": "Content",
-    "frameworks": ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"],
+    "frameworks": "all",
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },
@@ -130,7 +130,7 @@
     "npm": "@hamur/og-image",
     "description": "Open Graph images from a page",
     "category": "SEO",
-    "frameworks": "all",
+    "frameworks": ["html", "preact", "react", "solid", "svelte", "vue"],
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },
@@ -166,7 +166,7 @@
     "npm": "@hamur/tailwind",
     "description": "Tailwind CSS 4 through Oxide, without PostCSS",
     "category": "Styling",
-    "frameworks": ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"],
+    "frameworks": "all",
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },
@@ -175,7 +175,7 @@
     "npm": "@hamur/test-utils",
     "description": "Helpers to test a Hamur app",
     "category": "Testing",
-    "frameworks": "all",
+    "frameworks": ["html", "preact", "react", "solid", "svelte", "vue"],
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },

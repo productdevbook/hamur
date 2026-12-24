@@ -1,6 +1,8 @@
 import { Outlet, useHead, useRoute } from "@hamur/adapter-react"
 import type { HeadInput } from "hamur/app"
+import { PageWait } from "../../ui/app/components/PageWait.tsx"
 import { PageToasts } from "../../ui/app/components/Toasts.tsx"
+import { ENGLISH } from "../../ui/app/lib/wait-words.ts"
 import { SITE_URL } from "../data/frameworks.ts"
 import { infoOf } from "./lib/pages.ts"
 import "../../ui/app/tokens.css"
@@ -31,6 +33,7 @@ function headOf(path: string): HeadInput {
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: info.title },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:site", content: "@hamurdev" },
       { name: "twitter:title", content: info.title },
       { name: "twitter:description", content: info.description },
       { name: "twitter:image", content: info.image },
@@ -54,6 +57,7 @@ export default function App() {
   return (
     <PageToasts>
       <Outlet />
+      <PageWait words={ENGLISH} />
     </PageToasts>
   )
 }

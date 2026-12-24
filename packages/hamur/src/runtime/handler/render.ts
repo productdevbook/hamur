@@ -90,6 +90,7 @@ import {
   type SpeculationKind,
   speculationRulesTag,
   startTriggerScript,
+  type HeldTapsTexts,
   stylePreloads,
   type Subresources,
   swapScript,
@@ -175,6 +176,7 @@ import {
   routeChunkTable,
   routeRoots,
   tableIslandKeys,
+  waitingOf,
 } from "./assets.ts"
 
 export const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" }
@@ -304,6 +306,7 @@ export interface PageRenderContext {
   warnedSsr: Set<string>
   triggerText: string | undefined
   triggerHash?: Promise<string>
+  heldTaps: HeldTapsTexts | undefined
   restoreText?: string
   speculation: Record<SpeculationKind, string> | undefined
   speculationHashes: Partial<Record<SpeculationKind, Promise<string>>>
@@ -354,7 +357,7 @@ export interface PageRenderContext {
     head: string[],
     nonce: string | undefined,
     bare?: boolean,
-    speculationTag?: string,
+    ...more: string[]
   ) => string[]
   payloadTag: (
     event: HamurEvent,
@@ -1164,7 +1167,7 @@ export async function pageResponse(
         ? chunkTable(
             manifest,
             islandPluginJs(manifest.islands, islandPlugins ?? []),
-            tableIslandKeys(islands.keys, false),
+            tableIslandKeys(islands.keys, false, islandPlugins, islands.lazy),
             appId,
           )
         : undefined
@@ -1202,6 +1205,22 @@ export async function pageResponse(
               appId,
             )
           : routeChunkTable(manifest, chain, layout, outlet, slotAssets, appId)
+    const waiting = unscripted
+      ? undefined
+      : shipped && islands
+        ? waitingOf(manifest, islands.lazy, [shipped.entry, ...shipped.js], false, subresources.crossOrigin)
+        : foreignAssets && foreignRendered
+          ? waitingOf(
+              manifest,
+              foreignRendered.lazy,
+              [
+                ...foreignAssets.js,
+                ...(triggered ? [] : routeAssets(manifest, chain, layout, outlet, slotAssets, components).js),
+              ],
+              true,
+              subresources.crossOrigin,
+            )
+          : undefined
     const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
@@ -1212,6 +1231,11 @@ export async function pageResponse(
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    const tapsText =
+      unscripted || triggered || !(serverRendered || islandPage)
+        ? undefined
+        : pageContext.heldTaps?.[islandPage ? "islands" : "page"]
+    if (tapsText && scriptHashes) scriptHashes.push(await scrollRestoreHash(tapsText))
     const policyAssets = () => {
       const { entry, js } = islandPage
         ? (shipped ?? { entry: "", js: [] })
@@ -1254,7 +1278,14 @@ export async function pageResponse(
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
-      documentTags(event, documentHead.head, nonce, unscripted, speculationRulesTag(rulesText, nonce)),
+      documentTags(
+        event,
+        documentHead.head,
+        nonce,
+        unscripted,
+        tapsText ? startTriggerScript(tapsText, nonce) : "",
+        speculationRulesTag(rulesText, nonce),
+      ),
       ...(unscripted ? [] : routeTags.styles),
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
       trace && !cached && !bare ? traceMeta(trace) : "",
@@ -1301,6 +1332,7 @@ export async function pageResponse(
                   islands: true,
                   ...path,
                   ...(islandChunks ? { chunks: islandChunks } : {}),
+                  ...(waiting ? { waiting } : {}),
                   ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
                   ...(payload.documentComponents ? { documentComponents: payload.documentComponents } : {}),
                   ...islandModules(
@@ -1328,7 +1360,7 @@ export async function pageResponse(
               payloadTag(
                 event,
                 url,
-                pageChunks ? { ...payload, chunks: pageChunks } : payload,
+                pageChunks ? { ...payload, chunks: pageChunks, ...(waiting ? { waiting } : {}) } : payload,
                 nonce,
                 app,
                 payloadScript,

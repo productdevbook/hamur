@@ -61,6 +61,7 @@ const noControlledMode = [
 /** The test renders the items from a children function (`<MentionInput.List>{(item) => ...}`, `<FileUpload.List>{(file) => ...}`): a web MentionInput's items are the author's markup and a FileUpload List renders its `<template>` for each file, so the list renders none (`noChildrenFunction`). */
 const noChildrenFunction = [
   '<MentionInput /> > composition > does not refilter while composing and does at compositionend',
+  '<MentionInput /> > composition > filters by what is typed in an Input that replaced the composing one',
   '<MentionInput /> > composition > replaces the composed text on a pointer pick, then filters the next query and Escape closes it',
   '<MentionInput /> > insertion > calls onItemInsert with the item, the trigger, the range and the text before inserting',
   '<MentionInput /> > insertion > does not insert past maxLength; the popup closes',

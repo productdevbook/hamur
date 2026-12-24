@@ -1,13 +1,15 @@
 import type { MdElement, MdNode } from "hamur/markdown"
 import { childrenOf, isTag, readTable, sectionAt, textOf } from "../ast.ts"
-import type { Article, DocPage } from "../article.ts"
+import type { Article, DocPage, Variant } from "../article.ts"
 import { errorMessage } from "../error-message.ts"
 import { publishedId } from "../heading-id.ts"
 import { count, escapeHtml, inlineCode } from "../html.ts"
-import { link } from "../nav.ts"
-import { stand } from "../objects.ts"
-import { pageFoot, pageHead, requestLine, sheetMenu } from "../page.ts"
+import { href, link, pager, sideNav, trail } from "../nav.ts"
+import { bigField, copyButton } from "../parts.ts"
 import { render } from "../render.ts"
+import { GITHUB_URL } from "../shell.ts"
+
+const LIST = "/api-reference/error-codes"
 
 interface Area {
   id: string
@@ -33,71 +35,72 @@ const areasOf = (nodes: MdNode[]): Area[] =>
     ]
   })
 
-/** Every code, by area. `error-list.ts` shows one area at a time and searches the codes, titles and messages. */
-export function errorListPage(page: DocPage, { title, id, nodes }: Article): string {
+const codeRow = (code: string, title: string, attributes = ""): string =>
+  `<li${attributes}>${link(`/errors/${code}`, `<code>${code}</code><span>${title}</span>`)}</li>`
+
+/** Every code, by area. `error-list.ts` searches the codes, their titles and their messages. */
+export function errorListPage(_: DocPage, { nodes }: Article): Variant {
   const areas = areasOf(nodes)
   const total = areas.reduce((sum, area) => sum + area.codes.length, 0)
-  const messages = /href="([^"]*)"/.exec(link("/error-messages.json", ""))![1]!
-  const menu = areas
-    .map(
-      ({ id, name, codes }) => `<li><a href="#${id}"><span>${escapeHtml(name)}</span><b>${codes.length}</b></a></li>`,
-    )
-    .join("")
-  const lists = areas
-    .map(
-      ({ id, name, codes }) =>
-        `<section data-area><h2 id="${id}">${escapeHtml(name)}</h2><ul class="elist">${codes
-          .map(
-            ({ code, title, retired }) =>
-              `<li${retired ? " data-retired" : ""}>${link(`/errors/${code}`, `<code>${code}</code><span>${render(title)}</span>${retired ? "<em>Retired</em>" : ""}`)}</li>`,
-          )
-          .join("")}</ul></section>`,
-    )
-    .join("")
+  const lists = areas.map(
+    ({ id, name, codes }) =>
+      `<details class="u-details sv-area" data-area id="${id}"><summary>${escapeHtml(name)} <span class="sv-count">${codes.length}</span></summary><ul class="sv-near">${codes
+        .map(({ code, title, retired }) =>
+          codeRow(code, render(title) + (retired ? " <em>Retired</em>" : ""), retired ? " data-retired" : ""),
+        )
+        .join("")}</ul></details>`,
+  )
   const intro = nodes.slice(
     0,
     nodes.findIndex((node) => isTag(node, "h2")),
   )
-  return `${pageHead(page.path, { title, id, lead: "Paste the line your terminal shows, or type a word from it.", object: stand("o-err") })}
-${requestLine(page.path, { toc: false })}
-<div class="ebig"><div class="wrap"><label><span class="sr">Code or message</span><input type="search" data-error-search data-messages="${messages}" autocomplete="off" spellcheck="false" placeholder="HAMUR_E2285 useSession was already called"></label><p data-error-count aria-live="polite">${count(total, "code")} in ${areas.length} areas</p></div></div>
-${sheetMenu(page.path)}
-<div class="wrap egrid"><nav class="eside" aria-label="Areas"><h2>Area</h2><ul>${menu}</ul><label class="chk"><input type="checkbox" data-show-retired> Show retired codes</label></nav>
-<main id="main" tabindex="-1"><div class="first-p">${render(intro)}</div><section data-matches hidden><h2>Matches</h2><ul class="elist"></ul><button type="button" class="btn" hidden></button></section><div data-areas>${lists}</div>${pageFoot(page.path, page.source)}</main></div>`
+  return {
+    nodes: intro,
+    title: "What does this error mean?",
+    lead: "Paste the line your terminal shows, or type a word from it.",
+    object: bigField("Code or message", "HAMUR_E2285 useSession was already called", {
+      "data-error-search": true,
+      "data-messages": href("/error-messages.json"),
+    }),
+    after: `<div class="sv-matches" data-matches hidden><h2>Matches</h2><ul class="sv-near"></ul><button type="button" class="u-btn" hidden></button></div><div data-areas><h2 id="codes">Every code</h2><p class="sv-fine" role="status" data-error-count>${count(total, "code")} in ${areas.length} areas</p><label class="sv-check"><input type="checkbox" data-show-retired> Show retired codes</label>${lists.join("")}</div>`,
+    wide: true,
+  }
 }
 
-const NAMES: Record<string, string> = { message: "What happened", cause: "Why", fix: "How to fix it" }
+const NAMES: Record<string, string> = { message: "What it says", cause: "Why it happens", fix: "How to fix it" }
 
-/** The page of one code: its line, the reason and the way out. */
-export function errorPage(page: DocPage, { id, nodes }: Article): string {
-  const { area, from, to, retired, usage, previous, next } = page.error!
+const STUCK = `<section aria-labelledby="stuck-t"><h2 id="stuck-t">Still stuck?</h2><ul class="ds-rail-links"><li><a href="${GITHUB_URL}/issues/new">Report an issue</a></li></ul></section>`
+
+/** The page of one code: what it says, the reason and the way out, then the codes beside it. */
+export function errorPage(page: DocPage, { nodes }: Article): Variant {
+  const { area, from, to, retired, usage, before, after } = page.error!
   const code = page.path.slice("/errors/".length)
   const message = errorMessage(page)
   const facts = [
     ...(usage ? ["The command exits with code 2."] : []),
     ...(message && /<\w+>/.test(message) ? ["The parts in angle brackets are filled in by your app."] : []),
   ].join(" ")
-  const fine = facts && `<p class="fine">${facts}</p>`
-  const line = (text: string) =>
-    `<div class="term"><p class="ln">${escapeHtml(text)}</p><button type="button" data-copy>Copy</button></div>`
+  const fine = facts && `<p class="sv-fine">${facts}</p>`
   const sections = nodes.flatMap((node, at) => {
     if (!isTag(node, "h2")) return []
     const id = publishedId(String(node[1].id))
     const own = sectionAt(nodes, at)
-    const rest = id === "message" ? own.filter((block) => !isTag(block, "pre")) : own
+    const isMessage = id === "message" && message
+    const rest = isMessage ? own.filter((block) => !isTag(block, "pre")) : own
     return [
-      `<section${id === "fix" ? ' class="fixit"' : ""}><h2 id="${id}">${NAMES[id] ?? render(childrenOf(node))}</h2>${id === "message" && message ? line(message) + fine : ""}${render(rest)}</section>`,
+      `<h2 id="${id}">${NAMES[id] ?? render(childrenOf(node))}</h2>${isMessage ? `<div class="sv-out" data-copy-box><pre tabindex="0" aria-label="The message">${escapeHtml(message)}</pre>${copyButton()}</div>${fine}` : ""}${render(rest)}`,
     ]
   })
-  const beside = (neighbour: typeof previous) =>
-    neighbour &&
-    link(`/errors/${neighbour.code}`, `<span>${neighbour.code}</span><b>${inlineCode(neighbour.title)}</b>`)
-  const place = `<p class="crumb">${[link("/docs", "Docs"), link("/api-reference/error-codes", "Error codes"), escapeHtml(area)].join(" / ")}</p>`
-  const title = (page.title ?? "").replace(/^\w+: /, "")
-  return `${pageHead(page.path, { title: code, id, titleClass: "ecode", place, lead: escapeHtml(title), object: stand("o-err") })}
-${requestLine(page.path, { toc: false })}
-${sheetMenu(page.path)}
-<main id="main" tabindex="-1" class="wrap epage">${message ? "" : fine}${sections.join("")}
-<dl><div><dt>Area</dt><dd>${escapeHtml(area)}</dd></div><div><dt>Codes</dt><dd>${from} to ${to}</dd></div><div><dt>Status</dt><dd>${retired ? "Retired" : "In use"}</dd></div></dl>
-<nav class="pn" aria-label="Neighbouring codes">${beside(previous) ?? "<i></i>"}${beside(next) ?? ""}</nav></main>`
+  const near = [...before.toReversed(), ...after]
+  const beside = ([first]: typeof before) => first && { path: `/errors/${first.code}`, title: first.code }
+  return {
+    nodes: [],
+    crumb: trail([[LIST, "Error codes"]], code),
+    title: inlineCode((page.title ?? "").replace(/^\w+: /, "")),
+    lead: `<b>${code}.</b> ${escapeHtml(area)}, codes ${from} to ${to}.${retired ? " It is retired: nothing writes it any more." : ""}`,
+    before: `${message ? "" : fine}${sections.join("")}<h2 id="beside">Errors beside it</h2><ul class="sv-near">${near.map(({ code, title }) => codeRow(code, inlineCode(title))).join("")}</ul>`,
+    more: STUCK,
+    pager: pager(beside(before), beside(after)),
+    side: sideNav(LIST, "true"),
+  }
 }

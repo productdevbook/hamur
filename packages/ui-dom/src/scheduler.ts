@@ -414,6 +414,9 @@ export class SchedulerController {
     if (!this.mounted) {
       return
     }
+    if (this.grab && !this.getParams().model.eventsById.has(this.grab.event.id)) {
+      this.cancelGrab()
+    }
     this.tryRestore(false)
     this.tryPendingFocus(false)
     if (this.initialScroll && this.slots.size > 0) {

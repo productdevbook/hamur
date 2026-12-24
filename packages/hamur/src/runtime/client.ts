@@ -22,12 +22,13 @@ import {
 } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
+import { earlyTaps } from "../app/early-taps.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
 import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
 import { cssURL, integrityOf, pageStyles, setStyledPage } from "./preload.ts"
-import { setChunkTable } from "./chunk-table.ts"
+import { setChunkTable, type WaitingChunks } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
@@ -65,7 +66,7 @@ import {
 import { callAppError, listenForWindowErrors, logShownError, reportClientError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { trustedTypesWarning } from "../app/trusted.ts"
-import { setFetchBaseURL } from "../app/fetch.ts"
+import { setFetchBaseURL, setRouteBase } from "../app/page-base.ts"
 import { setSocketRoutes } from "../app/websocket.ts"
 import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
@@ -114,7 +115,6 @@ import {
   startTarget,
 } from "../app/redirect.ts"
 import { isHashHistory, setHistoryBase, type History } from "../app/history.ts"
-import { setRouteBase } from "../app/route-paths.ts"
 import type { RouterOptions } from "../app/router-options.ts"
 import {
   boundaryCatch,
@@ -167,7 +167,9 @@ import { createState } from "../app/state.ts"
 import { startPreviewMode } from "../app/preview.ts"
 import { payloadTypesOf, warnMissingReviver } from "../app/payload.ts"
 import { receiveHydration } from "../app/hydration.ts"
-import { parse, ReducedValue, reviveDeferred, setAmbientPayloadTypes, type DeferredRead } from "../shared/serialize.ts"
+import { parse, type DeferredRead } from "../shared/parse.ts"
+import { ReducedValue, setAmbientPayloadTypes } from "../shared/payload-types.ts"
+import { reviveDeferred } from "../shared/revive.ts"
 import { restoreOnce } from "../app/once.ts"
 import { timed } from "../app/timing.ts"
 import { appTarget, isExternal, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
@@ -452,26 +454,37 @@ function reviveAfterPlugins(app: AppContext, payload: Payload): void {
 
 const logError = (error: unknown) => logClient("error", error)
 
+const adoptChunks = ({ chunks, waiting }: Payload): void =>
+  setChunkTable(chunks as Record<string, string> | undefined, waiting as WaitingChunks | undefined)
+
 /** The payload `loadAppModules` read, with the text it read it from, which `start` takes when the document still holds that text. */
 let readEarly: { text: string | null | undefined; read: ReturnType<typeof readPayload> } | undefined
 
 /**
  * The production entry's `#hamur/app-modules` import, once the payload's chunk table is set; `undefined` when it failed twice with a
- * chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` are released.
+ * chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` and the taps held for `rootId` are released.
  */
-export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldClicks): Promise<T | undefined> {
+export async function loadAppModules<T>(
+  load: () => Promise<T>,
+  rootId: string,
+  clicks?: HeldClicks,
+): Promise<T | undefined> {
+  const release = () => {
+    releaseClicks(clicks)
+    earlyTaps()?.(document.getElementById(rootId), true)
+  }
   readEarly = { text: document.getElementById(payloadId())?.textContent, read: readPayload() }
-  setChunkTable(readEarly.read.payload.chunks as Record<string, string> | undefined)
+  adoptChunks(readEarly.read.payload)
   try {
     return await loadChunk(load)
   } catch (error) {
     if (!isChunkError(error)) {
-      releaseClicks(clicks)
+      release()
       throw error
     }
     logClient("error", error)
     if (chunkErrorsMode() !== "manual" && reloadApp()) clicks?.stop()
-    else releaseClicks(clicks)
+    else release()
     return undefined
   }
 }
@@ -480,11 +493,16 @@ export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldCli
 export async function start(options: ClientOptions): Promise<void> {
   const painted = Promise.withResolvers<void>()
   const earlyReads = new AbortController()
+  const taps = earlyTaps()
+  if (taps) taps.load = () => import("../app/replay-taps.ts")
+  const page: { scripts?: Promise<void> | void } = {}
   try {
-    await startApp(options, painted.promise, earlyReads)
+    await startApp(options, painted.promise, earlyReads, page)
   } finally {
     earlyReads.abort()
     releaseClicks(options.clicks)
+    // After `app:mounted`, where a page without a UI library adds its listeners, and the start of the page's scripts.
+    void Promise.resolve(page.scripts).then(() => earlyTaps()?.(document.getElementById(options.rootId)))
     painted.resolve()
   }
 }
@@ -541,12 +559,13 @@ async function startApp(
   }: ClientOptions,
   painted: Promise<void>,
   earlyReads: AbortController,
+  first: { scripts?: Promise<void> | void },
 ): Promise<void> {
   const early = readEarly
   readEarly = undefined
   const { payload, deferred, pending } =
     early && early.text === document.getElementById(payloadId())?.textContent ? early.read : readPayload()
-  setChunkTable(payload.chunks as Record<string, string> | undefined)
+  adoptChunks(payload)
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL
@@ -790,7 +809,7 @@ async function startApp(
     },
     ...(resumed ? { resumed, loadErrorPage } : {}),
   }
-  const withPageScripts = (run: (scripts: PageScripts) => Promise<void>): void => {
+  const withPageScripts = (run: (scripts: PageScripts) => Promise<void>): Promise<void> => {
     pageScripts ??= featureOf(features, "pageScripts", FEATURE_CHUNKS.pageScripts).then(
       (feature) => feature.pageScriptsOf(document, pageScriptHost),
       (error) => {
@@ -798,15 +817,15 @@ async function startApp(
         throw error
       },
     )
-    void pageScripts.then(run).catch(logError)
+    return pageScripts.then(run).catch(logError)
   }
   /** Starts the page scripts a component named after its page was shown. */
   function nameScripts(): void {
     if (scriptsHeld || scriptsOf === null) return
     const listed = listedScripts()
-    if (listed.length) withPageScripts((scripts) => scripts.name(listed))
+    if (listed.length) void withPageScripts((scripts) => scripts.name(listed))
   }
-  const pageShown = (page?: string, first = false): void => {
+  const pageShown = (page?: string, first = false): Promise<void> | void => {
     if (first && scriptsOf !== null) return
     scriptsHeld = false
     painting = undefined
@@ -817,7 +836,7 @@ async function startApp(
     const listed = listedScripts()
     // Once asked for, every page goes to the module, so a page that lists none replaces the one whose request waits for it.
     if (!pageScripts && !listed.length && !document.querySelector(PAGE_SCRIPT_SELECTOR)) return
-    withPageScripts((scripts) => scripts.show(listed, first))
+    return withPageScripts((scripts) => scripts.show(listed, first))
   }
   /** The kept units, made before the first paint when the config or the first page turns keep-alive on. */
   const keepAliveFor = async (meta: ResolvedRoute["meta"]): Promise<void> => {
@@ -936,7 +955,7 @@ async function startApp(
           external: isExternal(redirected.to, url.href),
         }).catch(logError)
     }
-    pageShown(error ? undefined : `${shownURL.pathname}${shownURL.search}`, true)
+    first.scripts = pageShown(error ? undefined : `${shownURL.pathname}${shownURL.search}`, true)
   }
   const renderError = (props: ErrorPageProps) => {
     payload.error = props

@@ -5,6 +5,7 @@ import { loadContent } from '../app/lib/data'
 import { keyRowsOf, linkedKeys } from '../app/lib/keys'
 import { pageOf } from '../app/lib/pages'
 import { uiGuide, uiItemData, uiItems, uiNav, uiThemeCount, uiTools } from '../app/lib/ui-data'
+import { shapes } from '../app/lib/shapes/examples'
 import { headlessOf, POINTERS } from '../app/lib/ui-plan'
 
 /** The sidebar's Components group. */
@@ -23,8 +24,14 @@ export const getUiHome = defineHandler({
 export const getUiCli = defineHandler({ method: 'GET', handler: () => uiGuide('cli') })
 export const getUiCreate = defineHandler({ method: 'GET', handler: () => uiGuide('create') })
 export const getUiDarkMode = defineHandler({ method: 'GET', handler: () => uiGuide('dark-mode') })
-export const getUiInstallation = defineHandler({ method: 'GET', handler: () => uiGuide('installation') })
-export const getUiIntroduction = defineHandler({ method: 'GET', handler: () => uiGuide('introduction') })
+export const getUiInstallation = defineHandler({
+  method: 'GET',
+  handler: () => uiGuide('installation'),
+})
+export const getUiIntroduction = defineHandler({
+  method: 'GET',
+  handler: () => uiGuide('introduction'),
+})
 export const getUiThemes = defineHandler({ method: 'GET', handler: () => uiGuide('themes') })
 export const getUiTheming = defineHandler({ method: 'GET', handler: () => uiGuide('theming') })
 
@@ -49,10 +56,19 @@ export const getUiItem = defineHandler({
     const keyed = await Promise.all(
       [headless, ...linkedKeys(content).filter((id) => id !== headless)]
         .filter((id) => pageOf(id))
-        .map(async (id) => ({ id, rows: keyRowsOf(id === headless ? content : await loadContent(id)) })),
+        .map(async (id) => ({
+          id,
+          rows: keyRowsOf(id === headless ? content : await loadContent(id)),
+        })),
     )
     return {
       ...items[at],
+      /** What stands on each preview's stage until it is there. */
+      shapes: Object.fromEntries(
+        [name, `${name}-looks`, ...(prose?.examples.map((one) => one.id) ?? [])].flatMap((id) =>
+          shapes[id] ? [[id, shapes[id]]] : [],
+        ),
+      ) as Record<string, string[]>,
       prose,
       item,
       headless: pageOf(headless) ? headless : null,

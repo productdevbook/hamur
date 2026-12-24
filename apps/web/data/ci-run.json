@@ -1,0 +1,120 @@
+{
+  "id": 51419894339,
+  "date": "2026-12-23",
+  "seconds": 869,
+  "failed": 0,
+  "jobs": [
+    {
+      "name": "gate",
+      "label": "Gate",
+      "start": 0,
+      "seconds": 15,
+      "passed": 0
+    },
+    {
+      "name": "browser (3)",
+      "label": "Browser 3",
+      "start": 24,
+      "seconds": 251,
+      "passed": 1113
+    },
+    {
+      "name": "wrangler-dev",
+      "label": "Wrangler",
+      "start": 25,
+      "seconds": 145,
+      "passed": 273
+    },
+    {
+      "name": "static",
+      "label": "Static",
+      "start": 34,
+      "seconds": 87,
+      "passed": 0
+    },
+    {
+      "name": "check-macos (1)",
+      "label": "macOS 1",
+      "start": 49,
+      "seconds": 374,
+      "passed": 19458
+    },
+    {
+      "name": "check-macos (2)",
+      "label": "macOS 2",
+      "start": 51,
+      "seconds": 422,
+      "passed": 16242
+    },
+    {
+      "name": "webkit",
+      "label": "WebKit",
+      "start": 61,
+      "seconds": 24,
+      "passed": 11
+    },
+    {
+      "name": "packed",
+      "label": "Packed",
+      "start": 102,
+      "seconds": 182,
+      "passed": 7
+    },
+    {
+      "name": "browser (1)",
+      "label": "Browser 1",
+      "start": 103,
+      "seconds": 331,
+      "passed": 1156
+    },
+    {
+      "name": "workerd",
+      "label": "workerd",
+      "start": 166,
+      "seconds": 119,
+      "passed": 175
+    },
+    {
+      "name": "metrics",
+      "label": "Metrics",
+      "start": 183,
+      "seconds": 330,
+      "passed": 0
+    },
+    {
+      "name": "browser (2)",
+      "label": "Browser 2",
+      "start": 236,
+      "seconds": 251,
+      "passed": 902
+    },
+    {
+      "name": "conformance (bun cloudflare vercel aws-lambda)",
+      "label": "Bun, Cloudflare, Vercel, Lambda",
+      "start": 301,
+      "seconds": 137,
+      "passed": 6950
+    },
+    {
+      "name": "conformance (node static netlify standard)",
+      "label": "Node, Static, Netlify, Standard",
+      "start": 480,
+      "seconds": 92,
+      "passed": 4854
+    },
+    {
+      "name": "check (2)",
+      "label": "Check 2",
+      "start": 615,
+      "seconds": 254,
+      "passed": 15902
+    },
+    {
+      "name": "check (1)",
+      "label": "Check 1",
+      "start": 615,
+      "seconds": 240,
+      "passed": 17376
+    }
+  ]
+}

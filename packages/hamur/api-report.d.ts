@@ -1759,6 +1759,7 @@ declare module "hamur" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -5707,11 +5708,6 @@ declare global {
     readonly dev?: boolean
   }
 }
-declare global {
-  interface ImportMeta {
-    readonly server?: boolean
-  }
-}
 
 // hamur/server-only
 declare module "hamur/server-only" {}
@@ -9648,6 +9644,11 @@ declare module "hamur/server" {
     },
   ): Promise<T>
   export function writeEarlyHints(event: HamurEvent, hints: EarlyHintsOptions): void
+}
+declare global {
+  interface ImportMeta {
+    readonly server?: boolean
+  }
 }
 
 // hamur/server/http
@@ -20093,6 +20094,7 @@ declare module "hamur/kit" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -32510,7 +32512,7 @@ declare module "hamur/adapter" {
   }
   export type GetCachedData<T = unknown> = (
     key: string,
-    app: AppContext,
+    app: Omit<AppContext, "head">,
     ctx: {
       cause: GetCachedDataCause
     },
@@ -33451,6 +33453,7 @@ declare module "hamur/adapter" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>
@@ -35927,6 +35930,12 @@ declare module "hamur/adapter" {
   export function announcerActions(store: AnnouncerStore, politeness?: AnnouncerPoliteness): AnnouncerActions
   export function announcerRole(politeness: RouteAnnouncerPoliteness): "status" | "alert" | undefined
   export const appGlobal: (name: string, appId?: string) => string
+  export function askCached<T>(
+    app: AppContext,
+    key: string,
+    getCachedData: GetCachedData<T>,
+    cause: GetCachedDataCause,
+  ): T | undefined
   export function assertFormMethod(action: unknown, method: string | undefined): void
   export function asyncDataArguments(
     name: string,
@@ -35934,6 +35943,7 @@ declare module "hamur/adapter" {
     isKey?: (value: unknown) => boolean,
   ): [first: unknown, second: unknown, options: unknown]
   export function asyncDataKey(fn: Pick<HandlerReference, "id">, input?: unknown): string
+  export const asyncDataOf: (app: AppContext) => AsyncData
   export const callHandler: <R>(app: AppContext, fn: HandlerReference, input: unknown) => AsyncDataHandler<R>
   export function canonicalURL(
     site: SiteConfig,
@@ -35950,16 +35960,7 @@ declare module "hamur/adapter" {
   export function connectIslands(app: AppContext | (() => Promise<AppContext>)): void
   export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunnerConfig<O>): ActionRunner<I, O>
   export function createAnnouncer(app: AppContext): AnnouncerStore
-  export function createAppContext({
-    state,
-    asyncData,
-    config,
-    head,
-    cookies,
-    fetch,
-    event,
-    modulePayload,
-  }: CreateAppContextOptions): AppContext
+  export function createAppContext({ asyncData, head, ...base }: CreateAppContextOptions): AppContext
   export function createAppUpdate(app: AppContext): AppUpdateStore
   export function createAsyncData({
     ssr,
@@ -35998,7 +35999,7 @@ declare module "hamur/adapter" {
   export function defaultEstimatedProgress(duration: number, elapsed: number): number
   export function defaultGetCachedData<T>(
     key: string,
-    app: AppContext,
+    app: Omit<AppContext, "head">,
     context?: {
       cause: GetCachedDataCause
     },
@@ -36048,7 +36049,9 @@ declare module "hamur/adapter" {
     keyOf: () => string
     handlerFor: (key: string) => AsyncDataHandler<R>
   }
+  export const headOf: (app: AppContext) => Head
   export function hideAnnouncer(element: HTMLElement): void
+  export function holdPendingParts(pending: () => Node[]): void
   export function hydrateOnAttribute(on: HydrateOn): string
   export function hydrateWrapper(on: HydrateOn, html: string): string
   export function isHandlerReference(value: unknown): boolean
@@ -36064,6 +36067,16 @@ declare module "hamur/adapter" {
     on?: IslandOn,
     persist?: IslandPersist,
   ): Record<string, string>
+  export function islandHref(
+    {
+      href,
+      baseURL,
+    }: {
+      href?(path: string): string
+      baseURL: string
+    },
+    named: (name: string) => Error,
+  ): (to: string | RouteLocation) => string
   export function islandReference<L extends IslandLibraryName>(key: string, library: L): IslandComponent<L>
   export const islandReferenceKey: (component: IslandComponent) => string
   export function keepCached<T>(app: AppContext, key: string, getCachedData: GetCachedData<T>): void
@@ -36218,9 +36231,7 @@ declare module "hamur/adapter" {
     app: ClientErrorApp,
     el: Element,
     thrown: unknown,
-    {
-      render,
-    }: {
+    options: {
       render: boolean
     },
   ): void
@@ -36265,6 +36276,7 @@ declare module "hamur/adapter" {
   const routeContextValue: unique symbol
   export function routeGuard(kind: RouteGuardKind, entry: string | undefined, fn: NavigationGuard): () => void
   export function routeStateOf({ route, app, payload, tree }: StateSource): RouteState
+  export function routerFrom(held: RouterApi | RouterSource): RouterApi
   export function runFunctionForm<I, O>(
     app: object,
     fn: Handler<I, O>,
@@ -36340,6 +36352,7 @@ declare module "hamur/adapter" {
   export function watchTime(interval: number, update: (now: number) => void): () => void
   export function whenAppReady(app: AppContext, fn: () => void | Promise<unknown>): void
   export function whenTriggered(el: Element, on: HydrateOn, options?: HydrateOnOptions): Promise<void>
+  export const wholeApp: <T extends AppContext | null | undefined>(app: T) => T
   export function writeMarkdownView(views: MdView[], options?: WriteMarkdownOptions): string
   export function writeRouteAnnouncer(element: Element, state: RouteAnnouncerState): void
 }
@@ -40643,6 +40656,7 @@ declare module "hamur/test" {
       urls: string[]
       keys: string[]
       imports: number[][]
+      loads?: number[]
     }
     importMap?: Record<string, string>
     inline?: Record<string, string>

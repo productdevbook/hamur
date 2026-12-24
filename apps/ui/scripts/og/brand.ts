@@ -4,7 +4,7 @@
 //   preview.
 // - layers-{dark,light}.png: the three layers, core, dom and the five adapters.
 // - catalog-{dark,light}.png: every docs page's cover, A to Z.
-// - hamur-{logo,mark}-{dark,light}.{svg,png}: the logo kit of /brand (app/lib/brand.ts), the PNGs
+// - hamur-{logo,mark}-{dark,light,yellow}.{svg,png}: the logo kit of /brand (app/lib/brand.ts), the PNGs
 //   on no background.
 // Runs with build.ts when the build has prerendered the pages (`module.ts`), so the drawings follow the site.
 //   bun scripts/og/brand.ts --out <dir>
@@ -180,7 +180,7 @@ for (const [name, t] of [
   }
 }
 for (const asset of ['logo', 'mark'] as BrandAsset[]) {
-  for (const ground of ['dark', 'light'] as Ground[]) {
+  for (const ground of ['dark', 'light', 'yellow'] as Ground[]) {
     const name = `hamur-${asset}-${ground}`
     const svg = brandSvg(asset, ground)
     const { width, height } = pngSize(asset)

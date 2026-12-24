@@ -1,11 +1,11 @@
-/* `/brand` (prefix `br-`): the big key on the wall, the files, the images and the colors. */
-.u-wall:has(> .br-cap) {
+/* `/brand` (prefix `br-`): the mark on the wall, the files, the images and the colors. */
+.u-wall:has(> .br-key) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: 1fr auto auto 1fr auto;
   gap: 0 40px;
 }
-.u-wall:has(> .br-cap) > .u-wall-head {
+.u-wall:has(> .br-key) > .u-wall-head {
   grid-row: 2;
 }
 .br-copy {
@@ -14,19 +14,24 @@
   gap: 10px;
   margin-top: 24px;
 }
-.u-cap.br-cap {
-  --u: min(30svh, 250px);
+.br-key {
   grid-area: 1 / 2 / 5 / 3;
-  width: var(--u);
+  align-self: center;
+  width: min(30svh, 250px);
+  padding: 0;
+  border: 0;
+  border-radius: 20%;
+  background: none;
+  cursor: pointer;
 }
-.br-cap .br-svg {
-  width: calc(var(--u) * 0.42);
+.br-key:active {
+  transform: translateY(4px);
 }
-.u-cap.br-cap svg {
+.br-key svg {
   width: 100%;
   height: auto;
 }
-.u-wall:has(> .br-cap) > .u-toc-case {
+.u-wall:has(> .br-key) > .u-toc-case {
   grid-area: 5 / 1 / 6 / 3;
 }
 .br-svg,
@@ -180,20 +185,20 @@
   font: 400 42px/1.36 var(--font-mono);
 }
 @media (min-width: 1121px) {
-  .u-wall:has(> .br-cap) > .u-toc-case {
+  .u-wall:has(> .br-key) > .u-toc-case {
     grid-template-columns: repeat(7, auto);
   }
 }
 @media (max-width: 720px) {
-  .u-wall:has(> .br-cap) {
+  .u-wall:has(> .br-key) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
   }
-  .u-wall:has(> .br-cap) > * {
+  .u-wall:has(> .br-key) > * {
     grid-area: auto !important;
   }
-  .u-cap.br-cap {
-    --u: 150px;
+  .br-key {
+    width: 150px;
     margin-top: 26px;
   }
   .br-tiles,

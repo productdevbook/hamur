@@ -6,7 +6,7 @@ import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import { takeUnread } from "./server-html-root.ts"
 import type { HeadInput } from "./head.ts"
 import { trustedHTML, type TrustedHTML } from "./trusted.ts"
-import { stringify } from "../shared/serialize.ts"
+import { stringify } from "../shared/stringify.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3065 } from "../shared/diagnostics/client/HAMUR_E3065.ts"
 

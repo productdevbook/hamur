@@ -1,5 +1,5 @@
 import { defineOgTemplate, escapeHtml } from "@hamur/og-image/template"
-import { MARK } from "../../lib/brand.ts"
+import { logo } from "../../lib/brand.ts"
 import { object } from "../../lib/objects.ts"
 import type { ObjectName } from "../../lib/objects.ts"
 
@@ -43,18 +43,17 @@ const titleHtml = (title: string): string =>
 
 export default defineOgTemplate(
   ({ title, path, drawing }: { title: string; path: string; drawing: ObjectName }) => `<style>
-  body { position: relative; background: #ffcb45; color: #14213d; font-family: "Inter Latin Opsz", sans-serif; -webkit-font-smoothing: antialiased; --wall: #ffcb45; --hole: #ffcb45 }
-  .brand { position: absolute; left: 70px; top: 56px; display: flex; align-items: center; gap: 18px; font-size: 50px; font-weight: 700; letter-spacing: -0.03em }
-  .brand svg { width: 76px; height: 56px; color: #14213d }
+  body { position: relative; background: #ffcb3d; color: #14213d; font-family: "Onest", sans-serif; -webkit-font-smoothing: antialiased; --wall: #ffcb3d; --hole: #ffcb3d }
+  .brand { position: absolute; left: 70px; top: 56px; color: #14213d }
   h1 { position: absolute; left: 70px; bottom: 156px; width: ${COLUMN}px; margin: 0; font-weight: 700; letter-spacing: -0.03em; line-height: 1.04; text-wrap: balance }
   h1 span { white-space: nowrap }
   .drawing { position: absolute; right: 70px; bottom: 110px; width: 250px; height: 250px }
   .drawing svg { width: 100%; height: 100%; display: block }
-  .line { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; border-top: 8px solid #3b4f7c; background: #14213d; display: flex; align-items: center; gap: 24px; padding: 0 70px; color: #fff; font: 600 38px "Paper Mono", monospace; white-space: nowrap }
-  .verb { color: #ffcb45 }
+  .line { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; border-top: 8px solid #3b4f7c; background: #14213d; display: flex; align-items: center; gap: 24px; padding: 0 70px; color: #fff; font: 600 38px "JetBrains Mono", monospace; white-space: nowrap }
+  .verb { color: #ffcb3d }
   .stat { margin-left: 6px; padding: 4px 18px; border-radius: 8px; background: #8be3b4; color: #0a1224 }
 </style>
-<div class="brand">${MARK}hamur</div>
+<div class="brand">${logo(56, "yellow")}</div>
 <h1 style="font-size:${sizeOf(title)}px">${titleHtml(title)}</h1>
 <div class="drawing">${drawingOnWall(drawing)}</div>
 <div class="line"><b class="verb">GET</b><span>${escapeHtml(path)}</span><b class="stat">200</b></div>`,

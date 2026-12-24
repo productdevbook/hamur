@@ -7,7 +7,7 @@ import type { RenderContext, ResolvedRoute } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
 import { stringify } from "../../hamur/src/shared/serialize.ts"
-import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/island-target.ts"
 import {
   asyncDataKey,
   createAsyncData,
@@ -2843,7 +2843,7 @@ test("useRouter().navigate in an island throws on an island page and navigates o
     baseURL: "/",
     idPrefix: "i0",
   }
-  const { islandElement } = await import("./context.ts")
+  const { islandElement } = await import("./island-element.ts")
   const routerOn = (context: Parameters<typeof islandElement>[2]) => {
     let router: RouterApi | undefined
     const Probe = () => {
