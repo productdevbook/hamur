@@ -1,23 +1,19 @@
-import type { PolarInterval } from "../types.ts"
 import { POLAR_VERSION } from "../polar-fields.ts"
 import { refundedTax, type Bodies } from "./bodies.ts"
 import { ORGANIZATION, PRICE, type Catalog, type CatalogProduct } from "./catalog.ts"
-import type { Change, FakeCheckout, FakeCustomer, FakeOrder, FakeSession, FakeSubscription } from "./data.ts"
+import {
+  periodEnd,
+  type Change,
+  type FakeCheckout,
+  type FakeCustomer,
+  type FakeOrder,
+  type FakeSession,
+  type FakeSubscription,
+} from "./data.ts"
 
 const HOUR = 3_600_000
 
 export type Actions = ReturnType<typeof createActions>
-
-/** The end of the period that starts at `start`; the last day of a month stands for a day the month has not. */
-export function periodEnd(start: string, interval: PolarInterval, count = 1): string {
-  const from = new Date(start)
-  if (interval === "day" || interval === "week")
-    return new Date(from.getTime() + (interval === "day" ? 1 : 7) * count * 86_400_000).toISOString()
-  const end = new Date(from)
-  end.setUTCMonth(from.getUTCMonth() + (interval === "month" ? 1 : 12) * count)
-  if (end.getUTCDate() !== from.getUTCDate()) end.setUTCDate(0)
-  return end.toISOString()
-}
 
 export const isBillable = ({ status }: FakeSubscription): boolean => status !== "canceled"
 
@@ -239,18 +235,6 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       const interval = product.interval!
       const { intervalCount } = product
       const renewed = interval !== subscription.interval || intervalCount !== (subscription.intervalCount ?? 1)
-      // An older file kept the interval only on the subscription. Save it before changing the product.
-      for (const previous of change.data.orders) {
-        if (
-          previous.subscription !== subscription.id ||
-          previous.product !== subscription.product ||
-          !previous.period ||
-          previous.period.interval
-        )
-          continue
-        previous.period.interval = subscription.interval
-        previous.period.intervalCount = subscription.intervalCount ?? 1
-      }
       subscription.product = product.name
       if (renewed) {
         const start = change.now()

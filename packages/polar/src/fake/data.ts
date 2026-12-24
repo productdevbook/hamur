@@ -196,12 +196,36 @@ async function textOf(file: string): Promise<string | undefined> {
   }
 }
 
+/** The end of the period that starts at `start`; the last day of a month stands for a day the month has not. */
+export function periodEnd(start: string, interval: PolarInterval, count = 1): string {
+  const from = new Date(start)
+  if (interval === "day" || interval === "week")
+    return new Date(from.getTime() + (interval === "day" ? 1 : 7) * count * 86_400_000).toISOString()
+  const end = new Date(from)
+  end.setUTCMonth(from.getUTCMonth() + (interval === "month" ? 1 : 12) * count)
+  if (end.getUTCDate() !== from.getUTCDate()) end.setUTCDate(0)
+  return end.toISOString()
+}
+
 function dataOf(text: string | undefined, now: number): FakeData {
+  if (text === undefined) return emptyData(now)
+  let data: FakeData
   try {
-    return text === undefined ? emptyData(now) : { ...emptyData(now), ...(JSON.parse(text) as FakeData) }
+    data = { ...emptyData(now), ...(JSON.parse(text) as FakeData) }
   } catch {
     return emptyData(now)
   }
+  // Before interval counts, each period was exactly one interval. The product may have changed since.
+  for (const { period } of data.orders) {
+    if (!period || period.interval || !Number.isFinite(Date.parse(period.start))) continue
+    for (const interval of ["day", "week", "month", "year"] as const) {
+      if (periodEnd(period.start, interval) !== period.end) continue
+      period.interval = interval
+      period.intervalCount = 1
+      break
+    }
+  }
+  return data
 }
 
 /** All but the clock, which a call that only reads moves on too. */
