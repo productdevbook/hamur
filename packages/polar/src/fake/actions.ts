@@ -239,6 +239,18 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       const interval = product.interval!
       const { intervalCount } = product
       const renewed = interval !== subscription.interval || intervalCount !== (subscription.intervalCount ?? 1)
+      // An older file kept the interval only on the subscription. Save it before changing the product.
+      for (const previous of change.data.orders) {
+        if (
+          previous.subscription !== subscription.id ||
+          previous.product !== subscription.product ||
+          !previous.period ||
+          previous.period.interval
+        )
+          continue
+        previous.period.interval = subscription.interval
+        previous.period.intervalCount = subscription.intervalCount ?? 1
+      }
       subscription.product = product.name
       if (renewed) {
         const start = change.now()
