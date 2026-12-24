@@ -63,6 +63,7 @@ export async function customersOf(db: Database, server: PolarServer, polarId: st
 export interface Tells {
   seats?: boolean
   call?: PolarCall
+  onGrantFailure?: (error: unknown) => void
   /** Finish a signed webhook only while the exact state it supplied is current. */
   resolving?: boolean
   benefits: readonly string[]
@@ -231,7 +232,16 @@ export async function storeState(
     }
     const isNews = read !== null || row?.version !== LISTED
     const state = tells?.seats
-      ? await prepareGrants(db, server, id, polarId, row?.polar_id === polarId ? held : undefined, input, tells.call)
+      ? await prepareGrants(
+          db,
+          server,
+          id,
+          polarId,
+          row?.polar_id === polarId ? held : undefined,
+          input,
+          tells.call,
+          tells.onGrantFailure,
+        )
       : input
     const next = following(held, state, asOf)
     const { events, leaving } =

@@ -219,4 +219,11 @@ export const DIAGNOSTICS = {
     cause: "Polar keeps the last owner of a customer.",
     fix: "Give another team member the owner role in Polar.",
   },
+  HAMUR_W7234: {
+    title: "The first seat needs a manual assignment",
+    message:
+      "the first seat of checkout {checkout} could not be assigned. Check the seats and member address in Polar and assign the seat manually",
+    cause: "No seat is free, the address belongs to another member or the member is no longer available.",
+    fix: "Check the seat holders and the member address in Polar. Assign the seat to the intended person there.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

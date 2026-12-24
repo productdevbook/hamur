@@ -157,7 +157,7 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest or a deleted customer the copy does not have, an event the module does not use        |
 | 403    | no secret signed it, or it is too old. The log says `refused a webhook: it is 412 s old` or `refused a webhook: no secret of polar.webhookSecret signed it`, at most once a minute |
-| 413    | the body is over 8 MB                                                                                                                                                              |
+| 413    | the signing headers passed the initial check and the body is over 8 MiB                                                                                                            |
 | 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
 | 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
 
@@ -233,6 +233,8 @@ type Who = HamurEvent | { customer: string; member?: string }
 ```
 
 For an event, the customer is what the file of `polar.customer` returns, and without one the user of the `@hamur/auth` session or of the access token. The user's `id` is the customer's external ID in Polar unless you [linked a customer of another app](#a-customer-of-another-app). A number becomes a string. A user without an `id` is an error. `{ customer }` names one where no request asks, such as in a task. An ID alone is a type error, so one out of a request body is not passed by accident.
+
+Team and user IDs share one namespace. They must never coincide. For example, have `polar.customer` return `team:42` for team 42 and `42` for user 42. A person paying for themselves can omit `member`.
 
 With a team, have the file return `{ id, email, member: { id, email, emailVerified }, pays }`. Use the team's ID and billing address outside `member` and the signed-in person's details inside it. Give member IDs the same app prefix as customer IDs when sharing an organization. `pays` must be a boolean. With `false`, checkout and plan changes throw a 403 and billing shows access without the team's money.
 
@@ -369,7 +371,7 @@ interface CheckoutOptions {
 
 `to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
 
-A seat product requires a signed-in buyer (HAMUR_E7231). The first seat goes to the member, or to the customer in a personal app. The return, the payment webhook and `polar:sync` try the assignment. When Polar limits requests the product stays in `activating` while the buyer waits. Only the grant gives access. A second click for a different seat holder or while assignment is pending returns `busy`. A one-time seat product can be bought again. Seat purchases do not count as duplicates.
+A seat product requires a signed-in buyer (HAMUR_E7231). The first seat goes to the member, or to the customer in a personal app. The return, the payment webhook and `polar:sync` try the assignment. If no seat is free or the member cannot receive it, assignment stops with HAMUR_W7234. Check the address and assign the seat in Polar. When Polar limits requests the product stays in `activating` while the buyer waits. Only the grant gives access. A second click for a different seat holder or while assignment is pending returns `busy`. A one-time seat product can be bought again. Seat purchases do not count as duplicates.
 
 ### A guest
 
@@ -617,6 +619,8 @@ When the link starts, the app gets one `polar.access.granted` event for each con
 A checkout does not change the address or the name of such a customer. In the portal they see what they bought in each app. When the other app deletes the customer, their purchases of this app end too, and they buy again under your ID.
 
 ### `deleteCustomer`
+
+Use the same distinct IDs as in `polar.customer`. For example, `deleteCustomer("42")` deletes the user and `deleteCustomer("team:42")` deletes the team. If both have the same ID, deleting the user ends the team’s subscription too.
 
 ```ts
 function deleteCustomer(id: string | number): Promise<void>

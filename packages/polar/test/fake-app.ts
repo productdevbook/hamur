@@ -69,6 +69,7 @@ interface FakeAppState {
   emailVerified: unknown
   /** Runs once, before Polar is asked to make a customer. */
   beforeCustomer: (() => Promise<unknown>) | undefined
+  beforeCall?: (method: string, path: string) => void
   afterLookup?: (path: string) => Promise<void>
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
@@ -159,6 +160,7 @@ export async function fakeApp({
   /** The calls of the app to the API. */
   const calls: string[] = []
   const call = async (method: PolarMethod, path: string, options?: PolarRequestOptions) => {
+    state.beforeCall?.(method, path)
     calls.push(`${method} ${path}`)
     const before = state.beforeCustomer
     if (method === "POST" && path === "/v1/customers/" && before) {
@@ -220,6 +222,7 @@ export async function fakeApp({
   const syncing = {
     ...quiet,
     async call(...[method, path, options]: Parameters<typeof call>) {
+      state.beforeCall?.(method, path)
       synced.push(`${method} ${path}`)
       if (state.silent?.(path)) throw unavailable("did not answer", {})
       return callPolar(polar, method, path, options)

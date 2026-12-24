@@ -1,3 +1,6 @@
+import type { Logger } from "hamur/server"
+import { diagnostic } from "hamur/server/internal"
+import { HAMUR_W7234 } from "../diagnostics/HAMUR_W7234.ts"
 import type { Database } from "@hamur/db"
 import type { PolarServer } from "../types.ts"
 import { checkBy, deletedAt } from "./copy.ts"
@@ -78,7 +81,7 @@ async function assign(
       user_id: string | null
       ended_at: unknown
     }>`select user_id,ended_at from polar_members where server=${server} and member_id=${target}`
-    if (prior && (prior.ended_at || (prior.user_id && prior.user_id !== user))) return false
+    if (prior && (prior.ended_at || (prior.user_id && prior.user_id !== user))) return "blocked"
   }
   const held = list.data.seats.filter(isObject).find((s) => s.member_id === target && s.customer_id === polarId)
   if (held?.status === "revoked") return true
@@ -103,7 +106,16 @@ async function assign(
       }
       throw error
     })
-    if (!answer.ok) throw refused("POST", path, answer)
+    if (!answer.ok) {
+      if (
+        answer.status === 400 &&
+        (answer.type === "SeatNotAvailable" ||
+          answer.type === "MemberEmailMismatch" ||
+          answer.type === "SeatAlreadyAssigned")
+      )
+        return "blocked"
+      throw refused("POST", path, answer)
+    }
     seat = answer.data
   }
   if (
@@ -130,7 +142,14 @@ async function assign(
 }
 
 /** The return, webhook and sync compete for one attempt. A crash leaves a lease and the next attempt checks Polar first. */
-export async function firstSeat(db: Database, server: PolarServer, call: PolarCall, clock: () => number, key: string) {
+export async function firstSeat(
+  db: Database,
+  server: PolarServer,
+  call: PolarCall,
+  clock: () => number,
+  key: string,
+  log: Logger,
+) {
   const now = clock()
   const row =
     await db.first<Pending>`select customer_id,checkout_id,seat_user,seat_email,seat_due from polar_checkouts where server=${server} and checkout_id=${key} and seat_user is not null and seat_due<=${new Date(now)}`
@@ -139,7 +158,7 @@ export async function firstSeat(db: Database, server: PolarServer, call: PolarCa
   const take =
     await db.run`update polar_checkouts set seat_due=${until} where server=${server} and checkout_id=${key} and seat_due=${row.seat_due}`
   if (!take.changes) return
-  let done = false
+  let done: boolean | "blocked" = false
   try {
     if ((await deletedAt(db, server, row.customer_id)) || (await deletedAt(db, server, row.seat_user))) {
       done = true
@@ -153,9 +172,11 @@ export async function firstSeat(db: Database, server: PolarServer, call: PolarCa
     done = await assign(db, server, call, row, sale.polarId, sale.source, clock)
     await checkBy(db, server, row.customer_id, new Date(clock() + minute))
   } finally {
-    if (done)
-      await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and checkout_id=${key} and seat_due=${until}`
-    else
+    if (done) {
+      const cleared =
+        await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and checkout_id=${key} and seat_due=${until}`
+      if (cleared.changes && done === "blocked") log.warn(diagnostic(HAMUR_W7234, { checkout: key }))
+    } else
       await db.run`update polar_checkouts set seat_due=${new Date(clock() + minute)} where server=${server} and checkout_id=${key} and seat_due=${until}`
   }
 }

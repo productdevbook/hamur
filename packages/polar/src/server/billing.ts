@@ -64,6 +64,7 @@ const subscriptionOf = (
 export function billingOf(state: CustomerState | undefined, names: Names, paid: readonly string[] = []): Billing {
   const { benefits, subscriptions, meters: counted } = state ?? emptyState()
   const granted = new Set(benefits.map(({ benefit }) => benefit))
+  const seats = sellsSeats(names)
   const meters = counted
     .filter(({ meter }) => names.meters.includes(meter))
     .map(({ meter, used, included, balance }) => [meter, { used, included, balance }] as const)
@@ -72,7 +73,13 @@ export function billingOf(state: CustomerState | undefined, names: Names, paid: 
     subscriptions: subscriptions.map((subscription) => subscriptionOf(subscription, names)),
     meters: Object.fromEntries(meters) as Billing["meters"],
     activating: Object.entries(names.products)
-      .filter(([name, { benefits }]) => paid.includes(name) && !benefits.every((benefit) => granted.has(benefit)))
+      .filter(
+        ([name, product]) =>
+          paid.includes(name) &&
+          !product.benefits.every((benefit) =>
+            benefits.some((g) => g.benefit === benefit && (!seats || (product.per === "seat") === (g.to === "member"))),
+          ),
+      )
       .map(([name]) => name as ProductName),
   }
 }

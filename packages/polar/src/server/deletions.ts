@@ -73,74 +73,80 @@ export function createDeletions({
   const dueMembers = () =>
     database().sql<{
       member_id: string
-      customer_id: string
       polar_id: string
-      owner: number
       due_at: Date | string
-    }>`select member_id,customer_id,polar_id,owner,due_at from polar_members where server=${server} and ended_at is not null and due_at<=${at()} order by due_at limit 100`
+    }>`select member_id,polar_id,due_at from polar_members where server=${server} and ended_at is not null and due_at<=${at()} order by due_at limit 100`
   async function removeMembers() {
     const db = database()
     for (const row of await dueMembers()) {
-      const { member_id: member, polar_id: polar } = row
-      if (
-        !(
-          await db.run`update polar_members set due_at=${at(CLAIM)} where server=${server} and member_id=${member} and due_at=${row.due_at}`
-        ).changes
-      )
-        continue
-      const path = `/v1/customers/${encodeURIComponent(polar)}/members/${encodeURIComponent(member)}`
-      const result = await call("DELETE", path)
-      if (!result.ok && result.status === 422 && Number(row.owner)) {
-        // A seat can be taken before the first benefit is granted, or on a product with no benefits.
-        const sources: Array<{ order_id: string } | { subscription_id: string }> = []
-        for (const sub of await pages(call, "/v1/subscriptions/", { customer_id: polar })) {
-          if (
-            sub.customer_id === polar &&
-            typeof sub.id === "string" &&
-            typeof sub.seats === "number" &&
-            sub.status !== "canceled"
-          )
-            sources.push({ subscription_id: sub.id })
-        }
-        for (const order of await pages(call, "/v1/orders/", { customer_id: polar })) {
-          if (
-            order.customer_id === polar &&
-            typeof order.id === "string" &&
-            typeof order.seats === "number" &&
-            order.subscription_id === null &&
-            order.paid === true
-          )
-            sources.push({ order_id: order.id })
-        }
-        for (const query of sources) {
-          const answer = await call("GET", "/v1/customer-seats", {
-            query,
-          })
-          if (!answer.ok) throw refused("GET", "/v1/customer-seats", answer)
-          if (!isObject(answer.data) || !Array.isArray(answer.data.seats)) return
-          for (const seat of answer.data.seats) {
-            if (
-              !isObject(seat) ||
-              seat.member_id !== member ||
-              seat.customer_id !== polar ||
-              typeof seat.id !== "string" ||
-              seat.status === "revoked"
-            )
-              continue
-            const endpoint = `/v1/customer-seats/${encodeURIComponent(seat.id)}`
-            const revoked = await call("DELETE", endpoint)
-            if (!revoked.ok && !isMissing(revoked)) throw refused("DELETE", endpoint, revoked)
-          }
-        }
-        log().warn(diagnostic(HAMUR_W7233, {}))
-        await db.run`update polar_members set due_at=null where server=${server} and member_id=${member}`
-      } else if (result.ok || isMissing(result)) {
-        await db.run`delete from polar_members where server=${server} and member_id=${member} and ended_at is not null`
-      } else {
-        // This refusal concerns one membership. Its lease leaves it due for the next run.
-        log().error(`polar: ${refused("DELETE", path, result).message}`)
+      try {
+        await removeMember(db, row)
+      } catch (error) {
+        log().error(`polar: member removal will be retried: ${(error as Error).message}`)
+        // One missing scope affects every member, but not customer deletion.
+        if (error instanceof DiagnosticError) break
       }
     }
+  }
+
+  async function removeMember(db: Database, row: Awaited<ReturnType<typeof dueMembers>>[number]) {
+    const { member_id: member, polar_id: polar } = row
+    if (
+      !(
+        await db.run`update polar_members set due_at=${at(CLAIM)} where server=${server} and member_id=${member} and due_at=${row.due_at}`
+      ).changes
+    )
+      return
+    const path = `/v1/customers/${encodeURIComponent(polar)}/members/${encodeURIComponent(member)}`
+    const result = await call("DELETE", path)
+    // A member can have become the last owner since the grant was settled.
+    if (!result.ok && result.status === 422 && result.type === "PolarRequestValidationError") {
+      // A seat can be taken before the first benefit is granted, or on a product with no benefits.
+      const sources: Array<{ order_id: string } | { subscription_id: string }> = []
+      for (const sub of await pages(call, "/v1/subscriptions/", { customer_id: polar })) {
+        if (
+          sub.customer_id === polar &&
+          typeof sub.id === "string" &&
+          typeof sub.seats === "number" &&
+          sub.status !== "canceled"
+        )
+          sources.push({ subscription_id: sub.id })
+      }
+      for (const order of await pages(call, "/v1/orders/", { customer_id: polar })) {
+        if (
+          order.customer_id === polar &&
+          typeof order.id === "string" &&
+          typeof order.seats === "number" &&
+          order.subscription_id === null &&
+          order.paid === true
+        )
+          sources.push({ order_id: order.id })
+      }
+      for (const query of sources) {
+        const answer = await call("GET", "/v1/customer-seats", {
+          query,
+        })
+        if (!answer.ok) throw refused("GET", "/v1/customer-seats", answer)
+        if (!isObject(answer.data) || !Array.isArray(answer.data.seats)) return
+        for (const seat of answer.data.seats) {
+          if (
+            !isObject(seat) ||
+            seat.member_id !== member ||
+            seat.customer_id !== polar ||
+            typeof seat.id !== "string" ||
+            seat.status === "revoked"
+          )
+            continue
+          const endpoint = `/v1/customer-seats/${encodeURIComponent(seat.id)}`
+          const revoked = await call("DELETE", endpoint)
+          if (!revoked.ok && !isMissing(revoked)) throw refused("DELETE", endpoint, revoked)
+        }
+      }
+      log().warn(diagnostic(HAMUR_W7233, {}))
+      await db.run`update polar_members set due_at=null where server=${server} and member_id=${member}`
+    } else if (result.ok || isMissing(result)) {
+      await db.run`delete from polar_members where server=${server} and member_id=${member} and ended_at is not null`
+    } else throw refused("DELETE", path, result)
   }
 
   /**

@@ -8,7 +8,7 @@ import type { Events } from "./events.ts"
 import type { HeardWebhook } from "./heard.ts"
 import { orderOf, type Orders } from "./orders.ts"
 import type { Products } from "./products.ts"
-import { signingKeys, webhookProblem } from "./signature.ts"
+import { signingKeys, verifyWebhook } from "./signature.ts"
 import { emptyState, isObject, polarIdOf, stateOf, type DatedState } from "./state.ts"
 import { HAMUR_E7218 } from "../diagnostics/HAMUR_E7218.ts"
 import { HAMUR_W7219 } from "../diagnostics/HAMUR_W7219.ts"
@@ -151,9 +151,14 @@ export function createWebhook({
     const { headers } = event.request
     const at = new Date(now()).toISOString()
     const id = word(headers.get("webhook-id"))
-    const body = (await readBodyBytes(event, { maxBodySize: MAX_BODY })) ?? new Uint8Array()
-    const reason = await webhookProblem(headers, body, keys, now())
-    if (reason !== undefined) {
+    const body = await verifyWebhook(
+      headers,
+      async () => (await readBodyBytes(event, { maxBodySize: MAX_BODY })) ?? new Uint8Array(),
+      keys,
+      now,
+    )
+    if (typeof body === "string") {
+      const reason = body
       rarely("refused", () => log.warn(diagnostic(HAMUR_W7219, { reason })))
       heard?.({ id, type: "unknown", at, status: 403, did: `refused: ${reason}` })
       return empty(403)

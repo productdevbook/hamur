@@ -2276,3 +2276,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7231](/errors/HAMUR_E7231) | A seat needs a buyer |  |
 | [HAMUR_W7232](/errors/HAMUR_W7232) | The seat price and the product options differ |  |
 | [HAMUR_W7233](/errors/HAMUR_W7233) | A team still needs its owner |  |
+| [HAMUR_W7234](/errors/HAMUR_W7234) | The first seat needs a manual assignment |  |

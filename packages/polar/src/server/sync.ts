@@ -414,7 +414,7 @@ export function createSync({
             if (sellsSeats(names))
               for (const row of await waitingSeats(database(), server, now())) {
                 if (!run.goesOn()) break
-                await firstSeat(database(), server, call, now, row.checkout_id)
+                await firstSeat(database(), server, call, now, row.checkout_id, log)
               }
           },
         },
