@@ -258,7 +258,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5842: {
     title: "A locale code is not in i18n.locales",
-    message: 'i18n: "{code}" is not in i18n.locales',
+    message: 'i18n: "{code}" is not in i18n.locales ({locales})',
     cause: "A locale code passed to the i18n runtime is not one of `i18n.locales`.",
     fix: "Use a code of `i18n.locales`.",
   },
