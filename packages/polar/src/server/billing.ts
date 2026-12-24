@@ -15,6 +15,8 @@ export interface Billing {
     amount: number
     currency: string
     interval: PolarInterval
+    /** Every how many intervals it is paid; `null` where the config does not say, as for a product it does not list. */
+    intervalCount: number | null
     /** `null` once it is cancelled. */
     renewsAt: string | null
     endsAt: string | null
@@ -38,17 +40,22 @@ export const benefitsOf = ({ products }: Names): string[] => [
 const subscriptionOf = (
   { id, product, status, amount, currency, interval, periodEnd, cancelled, endsAt, trialEnd }: StateSubscription,
   names: Names,
-): Billing["subscriptions"][number] => ({
-  id,
-  product: product !== null && Object.hasOwn(names.products, product) ? (product as ProductName) : null,
-  status,
-  amount,
-  currency,
-  interval,
-  renewsAt: cancelled ? null : periodEnd,
-  endsAt,
-  trialEndsAt: status === "trialing" ? trialEnd : null,
-})
+): Billing["subscriptions"][number] => {
+  const listed = product !== null && Object.hasOwn(names.products, product) ? names.products[product]! : undefined
+  return {
+    id,
+    product: listed ? (product as ProductName) : null,
+    status,
+    amount,
+    currency,
+    interval,
+    // Polar's state of a customer has the interval and not the count.
+    intervalCount: listed?.interval === interval ? (listed.intervalCount ?? 1) : null,
+    renewsAt: cancelled ? null : periodEnd,
+    endsAt,
+    trialEndsAt: status === "trialing" ? trialEnd : null,
+  }
+}
 
 /** `paid`: the products whose checkout was paid a short time ago. */
 export function billingOf(state: CustomerState | undefined, names: Names, paid: readonly string[] = []): Billing {

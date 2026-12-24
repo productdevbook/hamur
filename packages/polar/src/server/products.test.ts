@@ -65,6 +65,7 @@ onEachDatabase("hamur_polar_products", (db) => {
         title: "Title of pro",
         description: "All of it",
         interval: "month",
+        intervalCount: 1,
         trialDays: 14,
         price: { amount: 1000, currency: "usd" },
       },
@@ -73,6 +74,7 @@ onEachDatabase("hamur_polar_products", (db) => {
         title: "Title of handbook",
         description: null,
         interval: null,
+        intervalCount: null,
         trialDays: null,
         price: { amount: 1000, currency: "usd" },
       },
@@ -82,6 +84,17 @@ onEachDatabase("hamur_polar_products", (db) => {
     expect(asked).toEqual([
       { path: "/v1/products/", query: { external_id: ["pro", "handbook"], catalog_status: "live", limit: 100 } },
     ])
+  })
+
+  test("a product paid every few intervals has their count, and a row from before the column has 1", async () => {
+    const counts = async () => (await products.getProducts()).map(({ intervalCount }) => intervalCount)
+    await products.store(product("p2", "handbook"), at(1))
+    await products.store(product("p1", "pro", { ...PRO, recurring_interval_count: 3 }), at(1))
+    expect(await counts()).toEqual([3, null])
+    await products.store(product("p1", "pro", { ...PRO, recurring_interval_count: 6 }), at(2))
+    expect(await counts()).toEqual([6, null])
+    await db().run`update polar_products set interval_count = null`
+    expect(await counts()).toEqual([1, null])
   })
 
   test("only the products without a row are asked for", async () => {
@@ -163,6 +176,28 @@ describe("with the fake", () => {
         ["handbook", null, 1000],
       ] as never)
       expect(app.calls).toEqual(["GET /v1/products/"])
+    } finally {
+      await app.close()
+    }
+  })
+
+  test("a plan for a quarter is sold, billed and left as one", async () => {
+    const app = await fakeApp({
+      products: {
+        "pro-quarterly": { interval: "month", intervalCount: 3, benefits: ["pro"] },
+        "pro-monthly": { interval: "month", benefits: ["pro"] },
+      },
+    })
+    try {
+      expect((await app.products.getProducts()).map(({ intervalCount }) => intervalCount)).toEqual([3, 1])
+      await app.act("pay", "u1", "pro-quarterly")
+      const plan = async () => (await app.access.refreshBilling(app.visit("u1"))).subscriptions[0]!
+      const { intervalCount, renewsAt } = await plan()
+      expect([intervalCount, renewsAt?.slice(0, 7)]).toEqual([3, "2027-04"])
+      await app.portal.changePlan(app.visit("u1"), "pro-monthly" as never)
+      app.state.now += 60_000
+      const changed = await plan()
+      expect([changed.intervalCount, changed.renewsAt?.slice(0, 7)]).toEqual([1, "2027-02"])
     } finally {
       await app.close()
     }

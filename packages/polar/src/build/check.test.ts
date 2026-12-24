@@ -106,23 +106,34 @@ test("another interval is named with the value for the config", async () => {
   )
 })
 
-test("a product that is billed once in several intervals is named, since the config has none of them", async () => {
-  const found = async (name: string) =>
+test("another count of intervals is named with the values for the config", async () => {
+  const found = async (name: string, count: number, options = {}) =>
     check(
       "/v1/products/",
-      only(name, (row) => ({ ...row, recurring_interval: "month", recurring_interval_count: 3 })),
+      only(name, (row) => ({ ...row, recurring_interval: "month", recurring_interval_count: count })),
+      options,
     )
-  expect(await found("pro-monthly")).toEqual([
+  expect(await found("pro-monthly", 3)).toEqual([
     {
       what: 'product "pro-monthly" is sold for each 3 months in Polar, and polar.products says interval: "month"',
       fix: [
-        'give the external ID "pro-monthly" to a product that is sold for each month: polar.products has no interval of 3 months, and Polar does not change the interval of a product',
+        'set interval: "month", intervalCount: 3 in polar.products["pro-monthly"]: Polar does not change the interval of a product',
       ],
     },
   ])
-  expect((await found("handbook"))[0]!.fix[0]).toStartWith(
-    'give the external ID "handbook" to a product that is sold once:',
+  expect((await found("handbook", 3))[0]!.fix[0]).toStartWith(
+    'set interval: "month", intervalCount: 3 in polar.products["handbook"]',
   )
+  const quarterly = { products: { ...PRODUCTS, "pro-monthly": { ...PRODUCTS["pro-monthly"]!, intervalCount: 3 } } }
+  expect(await found("pro-monthly", 3, quarterly)).toEqual([])
+  expect(await found("pro-monthly", 1, quarterly)).toEqual([
+    {
+      what: 'product "pro-monthly" is sold for each month in Polar, and polar.products says interval: "month", intervalCount: 3',
+      fix: [
+        'set interval: "month", intervalCount: 1 in polar.products["pro-monthly"]: Polar does not change the interval of a product',
+      ],
+    },
+  ])
 })
 
 test("a benefit that a product does not give is named, and the line keeps those it has", async () => {

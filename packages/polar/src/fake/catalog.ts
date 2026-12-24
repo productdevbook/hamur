@@ -32,6 +32,7 @@ export interface CatalogOptions {
 export interface CatalogProduct {
   name: string
   interval: PolarInterval | null
+  intervalCount: number
   benefits: readonly string[]
   archived: boolean
 }
@@ -44,11 +45,11 @@ export function createCatalog({ products, meters }: CatalogOptions) {
 
   const sold = (name: string): CatalogProduct | undefined => {
     if (!Object.hasOwn(products, name)) return undefined
-    const { benefits, interval } = products[name]!
-    return { name, interval: interval ?? null, benefits, archived: false }
+    const { benefits, interval, intervalCount = 1 } = products[name]!
+    return { name, interval: interval ?? null, intervalCount, benefits, archived: false }
   }
 
-  const base = ({ name, interval, archived }: CatalogProduct, createdAt: string) => ({
+  const base = ({ name, interval, intervalCount, archived }: CatalogProduct, createdAt: string) => ({
     id: idOf(`product:${name}`),
     ...dates(createdAt),
     trial_interval: null,
@@ -57,7 +58,7 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     description: null,
     visibility: "public",
     recurring_interval: interval,
-    recurring_interval_count: interval && 1,
+    recurring_interval_count: interval && intervalCount,
     meter_interval: null,
     meter_interval_count: null,
     is_recurring: interval !== null,
@@ -105,9 +106,15 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     names: Object.keys(products),
     meters,
     sold,
-    /** The product a subscription or an order has, also once the config lists it no longer. */
-    held: (name: string, interval: PolarInterval | null): CatalogProduct =>
-      sold(name) ?? { name, interval, benefits: [], archived: true },
+    /** The product a subscription or an order has, also once the config lists it no longer; `period` is the subscription's. */
+    held: (name: string, period?: { interval: PolarInterval; intervalCount?: number }): CatalogProduct =>
+      sold(name) ?? {
+        name,
+        interval: period?.interval ?? null,
+        intervalCount: period?.intervalCount ?? 1,
+        benefits: [],
+        archived: true,
+      },
     price,
     benefit,
     orderProduct: (product: CatalogProduct, createdAt: string) => ({ metadata: {}, ...base(product, createdAt) }),

@@ -57,15 +57,16 @@ const missing = (what: string) => page("Not found", html`<h1>Not found</h1><p>${
 
 const goTo = (location: string) => new Response(null, { status: 303, headers: { ...HEADERS, location } })
 
+const each = (interval: string, count = 1): string => `each ${count === 1 ? interval : `${count} ${interval}s`}`
 const back = (url: string | null) => url && html`<p><a href="${url}">Back</a></p>`
 
 /** The checkout and the portal as plain forms. Where they lead is what the app gave Polar's API, never what a request says. */
 export function createPages({ store, catalog, bodies, actions, pathOf, deliver }: PagesOptions) {
   function checkoutPage(row: FakeCheckout, status: string, problem?: string): Response {
     const name = row.products[0]!
-    const { interval } = catalog.held(name, null)
+    const { interval, intervalCount } = catalog.held(name)
     const title = titleOf(name)
-    const price = html`<h1>${title}</h1><p>${money(PRICE)}${interval && ` each ${interval}`}</p>`
+    const price = html`<h1>${title}</h1><p>${money(PRICE)}${interval && ` ${each(interval, intervalCount)}`}</p>`
     if (row.paid) return page(title, html`${price}<p role="status">Paid.</p>${back(row.successUrl ?? row.returnUrl)}`)
     if (status === "expired")
       return page(title, html`${price}<p role="status">This checkout is over 24 hours old.</p>${back(row.returnUrl)}`)
@@ -111,7 +112,7 @@ ${back(row.returnUrl)}`,
       confirming: change.data.lag.payment,
       declined: false,
     })
-    actions.buy(change, customer, catalog.held(row.products[0]!, null), { checkout: row })
+    actions.buy(change, customer, catalog.held(row.products[0]!), { checkout: row })
     return undefined
   }
 
@@ -149,7 +150,7 @@ ${back(row.returnUrl)}`,
         ? "The last payment failed."
         : row.cancelAtPeriodEnd
           ? `Cancelled. It ends on ${day(row.periodEnd)}.`
-          : `${money(PRICE)} each ${row.interval}. It renews on ${day(row.periodEnd)}.`
+          : `${money(PRICE)} ${each(row.interval, row.intervalCount)}. It renews on ${day(row.periodEnd)}.`
     const button = (action: string, label: string) =>
       html`<button name="action" value="${action}" aria-describedby="${row.id}">${label}</button>`
     return html`<h2 id="${row.id}">${title}</h2>

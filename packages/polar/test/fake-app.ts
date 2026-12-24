@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
@@ -6,7 +6,6 @@ import { createDatabase } from "../../db/src/runtime/database.ts"
 import type { Database } from "../../db/src/types.ts"
 import { createLogger, type LogRecord } from "../../hamur/src/log/logger.ts"
 import { createEvent, type HamurEvent } from "../../hamur/src/server/event.ts"
-import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createFake } from "../src/fake/fake.ts"
 import { createAccess } from "../src/server/access.ts"
 import { createCheckout } from "../src/server/checkout.ts"
@@ -35,6 +34,7 @@ import { createWebhook } from "../src/server/webhook.ts"
 import type { PolarEvents } from "../src/events.ts"
 import type { DatedState } from "../src/server/state.ts"
 import type { PolarProduct } from "../src/types.ts"
+import { tablesOf } from "./databases.ts"
 
 export const ORIGIN = "http://a.test"
 
@@ -109,7 +109,7 @@ export async function fakeApp({
   const db =
     given ??
     createDatabase("default", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
-  if (!given) await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
+  if (!given) await db.exec(await tablesOf("sqlite"))
   const webhooks: SentWebhook[] = []
   const state: FakeAppState = {
     now: Date.parse("2027-01-10T10:00:00Z"),

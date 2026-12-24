@@ -1,6 +1,4 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 import {
   customerState,
   PERSON,
@@ -10,12 +8,12 @@ import {
   WEBHOOK_SECRET,
 } from "../../../../tests/utils/polar.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import { tablesOf } from "../../test/databases.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database } from "../../../db/src/types.ts"
 import { setEnvValues } from "../../../hamur/src/runtime/env.ts"
 import { createLogger } from "../../../hamur/src/log/logger.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
-import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { claimCheckout, readCheckout, recordCheckout } from "./checkouts.ts"
 import { readCopy } from "./copy.ts"
 import { createEvents } from "./events.ts"
@@ -110,7 +108,7 @@ beforeAll(async () => {
   db = createDatabase("default", "sqlite", () =>
     openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
   )
-  await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
+  await db.exec(await tablesOf("sqlite"))
 })
 afterAll(() => db.close())
 beforeEach(async () => {

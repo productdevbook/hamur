@@ -10,6 +10,8 @@ export interface PolarProduct {
   benefits: string[]
   /** Set for a subscription. */
   interval?: PolarInterval
+  /** Every how many intervals it is paid, such as 3 with `"month"` for a quarter; default 1. */
+  intervalCount?: number
 }
 
 export interface PolarConfig {

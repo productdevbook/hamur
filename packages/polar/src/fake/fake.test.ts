@@ -283,6 +283,8 @@ describe("time and money", () => {
     expect(periodEnd("2027-12-10T10:00:00.000Z", "month")).toBe("2028-01-10T10:00:00.000Z")
     expect(periodEnd("2028-02-29T10:00:00.000Z", "year")).toBe("2029-02-28T10:00:00.000Z")
     expect(periodEnd("2027-01-01T10:00:00.000Z", "week")).toBe("2027-01-08T10:00:00.000Z")
+    expect(periodEnd("2026-11-30T10:00:00.000Z", "month", 3)).toBe("2027-02-28T10:00:00.000Z")
+    expect(periodEnd("2027-01-01T10:00:00.000Z", "week", 2)).toBe("2027-01-15T10:00:00.000Z")
   })
 })
 

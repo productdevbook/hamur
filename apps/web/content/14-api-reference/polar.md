@@ -95,6 +95,7 @@ interface PolarConfig {
 interface PolarProduct {
   benefits: string[] // external IDs, may be empty
   interval?: PolarInterval // set for a subscription
+  intervalCount?: number // every how many intervals it is paid, 3 with "month" for a quarter; default 1
 }
 type PolarInterval = "day" | "week" | "month" | "year"
 type PolarServer = "production" | "sandbox" | "fake"
@@ -249,6 +250,7 @@ interface Billing {
     amount: number // in the smallest unit of the currency
     currency: string
     interval: PolarInterval
+    intervalCount: number | null // out of the config; null: the config does not list the product
     renewsAt: string | null // null once it is cancelled
     endsAt: string | null
     trialEndsAt: string | null
@@ -290,6 +292,7 @@ interface Product {
   title: string
   description: string | null
   interval: PolarInterval | null // null for a one-time purchase
+  intervalCount: number | null // 3 with "month" for a quarter; null for a one-time purchase
   trialDays: number | null // null without a trial
   price: { amount: number; currency: string } | null // in the smallest unit of the currency
 }

@@ -53,7 +53,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
     amount: PRICE,
     currency: CURRENCY,
     recurring_interval: row.interval,
-    recurring_interval_count: 1,
+    recurring_interval_count: row.intervalCount ?? 1,
     status: row.status,
     current_period_start: row.periodStart,
     current_period_end: row.periodEnd,
@@ -156,7 +156,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       ...subscriptionBase(row),
       custom_field_data: {},
       customer: customer(customerOf(data, row.customer)),
-      product: catalog.product(catalog.held(row.product, row.interval), data.createdAt),
+      product: catalog.product(catalog.held(row.product, row), data.createdAt),
       discount: null,
       prices: [catalog.price(row.product, data.createdAt)],
       meters: [],
@@ -179,7 +179,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
 
     order(data: FakeData, row: FakeOrder) {
       const subscription = data.subscriptions.find(({ id }) => id === row.subscription)
-      const product = catalog.held(row.product, subscription?.interval ?? null)
+      const product = catalog.held(row.product, subscription)
       const held = customerOf(data, row.customer)
       const orderProduct = catalog.orderProduct(product, data.createdAt)
       const total = row.amount + row.tax
@@ -269,7 +269,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
     },
 
     checkout(data: FakeData, row: FakeCheckout, now: string) {
-      const products = row.products.map((name) => catalog.checkoutProduct(catalog.held(name, null), data.createdAt))
+      const products = row.products.map((name) => catalog.checkoutProduct(catalog.held(name), data.createdAt))
       const product = products[0]!
       const url = pageOf("checkout", row.id)
       return {

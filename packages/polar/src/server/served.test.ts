@@ -6,11 +6,13 @@ import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput }
 import { customerState, signedWebhook, stateChanged, WEBHOOK_SECRET } from "../../../../tests/utils/polar.ts"
 import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
+import { tablesOf } from "../../test/databases.ts"
 
 const REPO = resolve(import.meta.dir, "../../../..")
 const DEFINE_CONFIG = JSON.stringify(join(REPO, "packages/hamur/src/config/use.ts"))
 const TIMEOUT = 90_000
 const WEBHOOK = "/_hamur/polar/webhook"
+const tables = await tablesOf("sqlite")
 
 const FILES = {
   "app/env.ts": `import { defineEnv } from "hamur";
@@ -53,7 +55,7 @@ const worker = (
   root: string,
 ) => `import { fakeD1 } from ${JSON.stringify(join(REPO, "packages/db/src/connectors/d1-fake.ts"))};
 const DB = fakeD1(${JSON.stringify(join(root, ".data/db.sqlite"))});
-const tables = await Bun.file(${JSON.stringify(join(REPO, "packages/polar/migrations/sqlite/0001_polar.sql"))}).text();
+const tables = ${JSON.stringify(tables)};
 for (const statement of tables.split(";").filter((text) => text.trim())) await DB.prepare(statement).run();
 const env = { ...process.env, DB };
 Bun.plugin({ name: "cloudflare-workers", setup: (build) => build.module("cloudflare:workers", () => ({ exports: { env }, loader: "object" })) });

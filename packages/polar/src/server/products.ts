@@ -14,6 +14,8 @@ export interface Product {
   description: string | null
   /** `null` for a one-time purchase. */
   interval: PolarInterval | null
+  /** Every how many intervals it is paid; `null` for a one-time purchase. */
+  intervalCount: number | null
   /** `null` without a trial. */
   trialDays: number | null
   /** The first fixed price, in the smallest unit of its currency; `null` for a free, custom, seat or metered one. */
@@ -46,6 +48,8 @@ interface Row {
   title: string
   description: string | null
   billing_interval: PolarInterval | null
+  /** `null` too in a row from before the column. */
+  interval_count: number | null
   trial_days: number | null
   amount: number | string | null
   currency: string | null
@@ -69,7 +73,7 @@ function fixedPrice(prices: unknown): { amount: number; currency: string } | und
 
 function rowOf(data: unknown): Row | undefined {
   if (!isObject(data) || typeof data.id !== "string" || typeof data.name !== "string") return undefined
-  const { external_id: externalId, description, recurring_interval: interval } = data
+  const { external_id: externalId, description, recurring_interval: interval, recurring_interval_count: every } = data
   const { trial_interval: trial, trial_interval_count: count } = data
   const price = fixedPrice(data.prices)
   return {
@@ -78,6 +82,7 @@ function rowOf(data: unknown): Row | undefined {
     title: data.name,
     description: typeof description === "string" ? description : null,
     billing_interval: isInterval(interval) ? interval : null,
+    interval_count: isInterval(interval) ? (typeof every === "number" && every > 0 ? every : 1) : null,
     trial_days: isInterval(trial) && typeof count === "number" && count > 0 ? DAYS[trial] * count : null,
     amount: price?.amount ?? null,
     currency: price?.currency ?? null,
@@ -89,18 +94,29 @@ function rowOf(data: unknown): Row | undefined {
 export function createProducts({ server, names, database, call, now }: ProductsOptions): Products {
   async function write(row: Row, asOf: Date): Promise<void> {
     const db = database()
-    const { polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale } = row
+    const {
+      polar_id,
+      external_id,
+      title,
+      description,
+      billing_interval,
+      interval_count,
+      trial_days,
+      amount,
+      currency,
+      on_sale,
+    } = row
     if (db.dialect === "mysql")
       // MySQL sets the columns from left to right, so `as_of` is compared in each and set last.
-      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on duplicate key update external_id = if(values(as_of) >= as_of, values(external_id), external_id), title = if(values(as_of) >= as_of, values(title), title), description = if(values(as_of) >= as_of, values(description), description), billing_interval = if(values(as_of) >= as_of, values(billing_interval), billing_interval), trial_days = if(values(as_of) >= as_of, values(trial_days), trial_days), amount = if(values(as_of) >= as_of, values(amount), amount), currency = if(values(as_of) >= as_of, values(currency), currency), on_sale = if(values(as_of) >= as_of, values(on_sale), on_sale), as_of = greatest(values(as_of), as_of)`
+      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on duplicate key update external_id = if(values(as_of) >= as_of, values(external_id), external_id), title = if(values(as_of) >= as_of, values(title), title), description = if(values(as_of) >= as_of, values(description), description), billing_interval = if(values(as_of) >= as_of, values(billing_interval), billing_interval), interval_count = if(values(as_of) >= as_of, values(interval_count), interval_count), trial_days = if(values(as_of) >= as_of, values(trial_days), trial_days), amount = if(values(as_of) >= as_of, values(amount), amount), currency = if(values(as_of) >= as_of, values(currency), currency), on_sale = if(values(as_of) >= as_of, values(on_sale), on_sale), as_of = greatest(values(as_of), as_of)`
     else
-      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on conflict (server, polar_id) do update set external_id = excluded.external_id, title = excluded.title, description = excluded.description, billing_interval = excluded.billing_interval, trial_days = excluded.trial_days, amount = excluded.amount, currency = excluded.currency, on_sale = excluded.on_sale, as_of = excluded.as_of where polar_products.as_of <= excluded.as_of`
+      await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on conflict (server, polar_id) do update set external_id = excluded.external_id, title = excluded.title, description = excluded.description, billing_interval = excluded.billing_interval, interval_count = excluded.interval_count, trial_days = excluded.trial_days, amount = excluded.amount, currency = excluded.currency, on_sale = excluded.on_sale, as_of = excluded.as_of where polar_products.as_of <= excluded.as_of`
   }
 
   /** The rows on sale by external ID, of two the one Polar spoke of last. */
   async function onSale(): Promise<Map<string, Row>> {
     const rows = await database()
-      .sql<Row>`select polar_id, external_id, title, description, billing_interval, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale = 1 and external_id is not null order by as_of, polar_id`
+      .sql<Row>`select polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale = 1 and external_id is not null order by as_of, polar_id`
     return new Map(rows.map((row) => [row.external_id!, row]))
   }
 
@@ -155,8 +171,9 @@ export function createProducts({ server, names, database, call, now }: ProductsO
         const row = rows.get(name)
         if (!row) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(name) })
         const { title, description, billing_interval: interval, trial_days: trialDays, amount, currency } = row
+        const intervalCount = interval && (row.interval_count ?? 1)
         const price = amount === null || currency === null ? null : { amount: Number(amount), currency }
-        return { name: name as ProductName, title, description, interval, trialDays, price }
+        return { name: name as ProductName, title, description, interval, intervalCount, trialDays, price }
       })
     },
 

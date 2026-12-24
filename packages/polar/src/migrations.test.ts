@@ -12,7 +12,7 @@ import type { Database, Dialect } from "../../db/src/types.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 
-const FILE = "0001_polar.sql"
+const FILES = ["0001_polar.sql", "0002_interval_count.sql"]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
@@ -45,6 +45,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "currency",
       "on_sale",
       "as_of",
+      "interval_count",
     ],
     primaryKey: ["server", "polar_id"],
   },
@@ -81,10 +82,14 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
 }
 
 async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
-  const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILE), "utf8")
   const own = "create table todos (id integer primary key);\n"
+  const files = FILES.map(async (file) => {
+    const sql = await readFile(join(MIGRATIONS_DIR, dialect, file), "utf8")
+    const [id, name] = [file.slice(0, 4), file.slice(5, -4)]
+    return { id, name, file, sql, checksum: await checksumOf(sql), namespace: "polar" }
+  })
   return [
-    { id: "0001", name: "polar", file: FILE, sql, checksum: await checksumOf(sql), namespace: "polar" },
+    ...(await Promise.all(files)),
     { id: "0001", name: "init", file: "0001_init.sql", sql: own, checksum: await checksumOf(own) },
   ]
 }
@@ -138,7 +143,7 @@ function suite(
 
     afterAll(() => db.close())
 
-    test("the file makes the six tables beside the app's own 0001_init.sql", async () => {
+    test("the files make the tables beside the app's own 0001_init.sql", async () => {
       expect(await columnsOf(db, "todos")).toEqual(["id"])
       for (const [table, shape] of Object.entries(TABLES)) {
         expect(await columnsOf(db, table), `${table} columns`).toEqual(shape.columns)
@@ -193,10 +198,10 @@ suite(
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )
 
-test("each dialect has the one file, and every key starts with server", async () => {
+test("each dialect has the same files, and every key starts with server", async () => {
   for (const dialect of DIALECTS) {
-    expect(await readdir(join(MIGRATIONS_DIR, dialect))).toEqual([FILE])
-    const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILE), "utf8")
+    expect(await readdir(join(MIGRATIONS_DIR, dialect))).toEqual(FILES)
+    const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILES[0]!), "utf8")
     expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1])).toEqual(Object.keys(TABLES))
     expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(7)
   }

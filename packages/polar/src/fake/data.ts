@@ -53,6 +53,8 @@ export interface FakeSubscription {
   customer: string
   product: string
   interval: PolarInterval
+  /** Every how many intervals it is paid; 1 in a file from before the fake wrote it. */
+  intervalCount?: number
   checkout: string | null
   status: "active" | "past_due" | "canceled"
   periodStart: string
