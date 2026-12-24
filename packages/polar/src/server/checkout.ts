@@ -31,8 +31,11 @@ export interface CheckoutOptions {
   /** The ID of a discount in Polar. */
   discount?: string
   metadata?: Record<string, string | number | boolean>
-  /** Sells beside what the customer has: no check of a subscription and of what is owned. */
-  additional?: boolean
+  /**
+   * `true` sells beside what the customer has: no check of a subscription and of what is owned. `"elsewhere"` sells beside a subscription
+   * that would be the reason `elsewhere`, and checks the rest.
+   */
+  additional?: boolean | "elsewhere"
   /** Sells to a visitor without a customer too: Polar asks for the email address. */
   guest?: boolean
 }
@@ -106,7 +109,7 @@ export function createCheckout(shop: Shop) {
   }
 
   /** Why `product` is not sold to the customer; `paidAt` when their last checkout for it is paid, which the copy may not know yet. */
-  async function refusal({ buyer, name, product }: Sale, paidAt?: Date): Promise<CheckoutFailure | undefined> {
+  async function refusal({ buyer, name, product, options }: Sale, paidAt?: Date): Promise<CheckoutFailure | undefined> {
     const state = paidAt ? await shop.refresh(buyer.id) : await shop.stateOf(buyer.id)
     if (product.interval) {
       const has = (reason: "subscribed" | "unpaid", held: Array<{ product: ProductName }>): CheckoutFailure => ({
@@ -121,7 +124,7 @@ export function createCheckout(shop: Shop) {
       if (running.length) return has("subscribed", running)
       if (own.length) return has("unpaid", own)
       // Whether Polar sells a second one is a setting of the organization, which the app knows and this call does not.
-      if (open.length) return { reason: "elsewhere" }
+      if (open.length && options.additional !== "elsewhere") return { reason: "elsewhere" }
     }
     if (!product.benefits.length) return undefined
     if (holds(state, product)) return { reason: "owned" }
@@ -245,7 +248,7 @@ export function createCheckout(shop: Shop) {
           continue
         }
       }
-      if (row?.paidAt && !sale.options.additional && cleared !== row.checkoutId) {
+      if (row?.paidAt && sale.options.additional !== true && cleared !== row.checkoutId) {
         const failure = await refusal(sale, row.paidAt)
         if (failure) return failure
         cleared = row.checkoutId
@@ -316,7 +319,7 @@ export function createCheckout(shop: Shop) {
       if (text(email) && emailVerified !== undefined && !emailVerified)
         return fail(409, { reason: "email", problem: "unverified" })
       const sale: Sale = { event, buyer, name, product, to, back, options }
-      const failure = options.additional ? undefined : await refusal(sale)
+      const failure = options.additional === true ? undefined : await refusal(sale)
       const opened = failure ?? (await open(sale))
       if (typeof opened !== "string") return fail(409, opened)
       return sendTo(event, opened)
