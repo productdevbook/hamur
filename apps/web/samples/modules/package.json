@@ -8,6 +8,6 @@
     "dist"
   ],
   "peerDependencies": {
-    "hamur": "0.6.0"
+    "hamur": "0.7.0"
   }
 }
