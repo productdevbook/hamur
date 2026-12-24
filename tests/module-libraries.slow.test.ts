@@ -5,6 +5,7 @@ import { FIRST_PARTY_MODULES } from "../packages/hamur/src/cli/modules.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { linkOnce } from "./utils/links.ts"
+import { customerState, signedWebhook, stateChanged, WEBHOOK_SECRET } from "./utils/polar.ts"
 import { devFixture, linkFixtureDeps } from "./utils/vite-compat.ts"
 
 const LIBRARIES = ["angular", "qwik"] as const
@@ -80,6 +81,8 @@ const stylesheets = async (app: Fixture, html: string): Promise<string> => {
 }
 
 process.env.HAMUR_KEY ??= Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
+process.env.POLAR_ACCESS_TOKEN ??= "a-token-of-no-organization"
+process.env.POLAR_WEBHOOK_SECRET ??= WEBHOOK_SECRET
 
 for (const library of LIBRARIES) {
   test(`every module hamur module add takes in a ${library} app is in the app these tests build`, async () => {
@@ -149,6 +152,13 @@ for (const library of LIBRARIES) {
       expect(image.status).toBe(200)
       expect(image.headers.get("content-type")).toStartWith("image/")
       expect((await app.fetch("/_hamur/icons/brand.json?icons=logo")).status).toBe(200)
+    })
+
+    test("polar stores a signed webhook and refuses another", async () => {
+      const webhook = await signedWebhook(stateChanged(new Date(), customerState("u1", { benefits: ["handbook"] })))
+      expect((await app.fetch("/_hamur/polar/webhook", webhook)).status).toBe(202)
+      const forged = { ...webhook, headers: { ...(webhook.headers as Record<string, string>), "webhook-id": "msg_2" } }
+      expect((await app.fetch("/_hamur/polar/webhook", forged)).status).toBe(403)
     })
 
     test("cms sends a visitor of its admin to the sign-in", async () => {

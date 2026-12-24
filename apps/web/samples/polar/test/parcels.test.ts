@@ -1,6 +1,8 @@
 import { useDatabase } from "@hamur/db/server"
 import { fakePolar } from "@hamur/polar/test"
-import { expect, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
+
+afterAll(() => fakePolar.reset())
 
 test("a paid handbook is one parcel, and a plan is none", async () => {
   await fakePolar.reset()
