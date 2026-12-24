@@ -49,6 +49,7 @@ declare module "@hamur/polar" {
   export interface PolarProduct {
     benefits: string[]
     interval?: PolarInterval
+    intervalCount?: number
   }
   export type PolarServer = "production" | "sandbox" | "fake"
   export type ProductName = NameOf<"product">
@@ -68,6 +69,7 @@ declare module "@hamur/polar/server" {
       amount: number
       currency: string
       interval: PolarInterval
+      intervalCount: number | null
       renewsAt: string | null
       endsAt: string | null
       trialEndsAt: string | null
@@ -135,6 +137,7 @@ declare module "@hamur/polar/server" {
     title: string
     description: string | null
     interval: PolarInterval | null
+    intervalCount: number | null
     trialDays: number | null
     price: {
       amount: number
