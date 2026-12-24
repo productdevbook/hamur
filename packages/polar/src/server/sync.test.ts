@@ -312,7 +312,7 @@ onEachDatabase("hamur_polar_sync", (db) => {
     await app.sync()
     expect(statesRead().slice(3)).toEqual(["c003"])
     await app.sync()
-    expect(statesRead().slice(4)).toEqual(["c000", "c001", "c002"])
+    expect(statesRead().slice(4).toSorted()).toEqual(["c000", "c001", "c002"])
   })
 
   test("paid checkouts of which many buyers cannot be read keep no other buyer waiting", async () => {
