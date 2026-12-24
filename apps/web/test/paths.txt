@@ -1987,6 +1987,7 @@
 /errors/HAMUR_E7228
 /errors/HAMUR_E7229
 /errors/HAMUR_E7230
+/errors/HAMUR_E7231
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192
@@ -2247,6 +2248,8 @@
 /errors/HAMUR_W7222
 /errors/HAMUR_W7223
 /errors/HAMUR_W7224
+/errors/HAMUR_W7232
+/errors/HAMUR_W7233
 /events
 /experimental
 /factories-and-seeding
