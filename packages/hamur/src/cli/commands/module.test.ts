@@ -67,10 +67,8 @@ test.each(["angular", "qwik"])("module add takes a module that has a part for a 
   expect(result.config).toContain("cms()")
 })
 
-test.each(["angular", "qwik"])("module add refuses a module that has nothing for a %s app", async (library) => {
-  const result = await add(library, "og-image")
+test("module add refuses a module that has nothing for an angular app", async () => {
+  const result = await add("angular", "og-image")
   expect(result.code).toBe(1)
-  expect(result.errors).toContain(
-    `@hamur/og-image supports html, preact, react, solid, svelte, vue; this app uses ${library}`,
-  )
+  expect(result.errors).toContain("@hamur/og-image supports html, preact, qwik, react, solid, svelte, vue; this app uses angular")
 })

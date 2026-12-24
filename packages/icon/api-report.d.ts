@@ -243,6 +243,23 @@ declare module "@hamur/icon/html" {
   }
 }
 
+// @hamur/icon/qwik
+declare module "@hamur/icon/qwik" {
+  export const Icon: import("@qwik.dev/core/public.js").Component<QwikIconProps>
+  type IconCustomize = (content: string, name: string, prefix: string) => string
+  type IconMode = "svg" | "css"
+  export interface IconProps {
+    name: string
+    size?: string | number
+    mode?: IconMode
+    title?: string
+    customize?: IconCustomize
+  }
+  export type QwikIconProps = Omit<IconProps, "customize"> & {
+    customize$?: QRL<IconCustomize>
+  } & Omit<PropsOf<"svg">, keyof IconProps | "ref" | "children">
+}
+
 // @hamur/icon/angular
 declare module "@hamur/icon/angular" {
   export class Icon implements OnInit {

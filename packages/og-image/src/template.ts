@@ -27,15 +27,17 @@ export type OgTemplate<P = Record<string, unknown>> = (props: P, context: OgTemp
 /** The props parameter of a template, as typegen writes `OgTemplates`. */
 export type OgTemplateProps<T> = T extends OgTemplate<infer P> ? P : never
 
-/** The props of a component template: a Vue component's `$props`, the second parameter of a Svelte 5 component, else the first parameter of a function component. */
+/** The props of a component template: a Vue component's `$props`, the second parameter of a Svelte 5 component, the first of a Qwik `component$`, else the first parameter of a function component. */
 export type OgComponentProps<T> = T extends abstract new (...args: never) => { $props: infer P }
   ? P
   : T extends (...args: infer A) => unknown
-    ? A extends [unknown, infer P, ...unknown[]]
+    ? A extends [infer P, string | null, number, ...unknown[]]
       ? P
-      : A extends [(infer P)?, ...unknown[]]
+      : A extends [unknown, infer P, ...unknown[]]
         ? P
-        : never
+        : A extends [(infer P)?, ...unknown[]]
+          ? P
+          : never
     : never
 
 export function defineOgTemplate<P>(render: OgTemplate<P>): OgTemplate<P> {

@@ -13,9 +13,22 @@ export interface ComponentRequest {
 const COMMENT = /<!--[\s\S]*?-->/g
 const HYDRATION_KEY = /\s_hk(?:="[^"]*"|=[^\s>"]*)?(?=[\s>/])/g
 
-/** The renderers' hydration aids: the comment markers of React, Vue, Svelte and Solid and Solid's `_hk`; a template's text is escaped, so no `<!--` of its own survives as a comment. */
+const QWIK_CONTAINER = /^<hamur-component q:container=[^>]*>([\s\S]*)<\/hamur-component>$/
+const TAG = /<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>/g
+const ATTRIBUTE = /\s+([^\s=/>"']+)(?:="[^"]*")?/g
+
+/** Qwik's container and its `q:`, `q-` and `:` attributes: no XML parser reads them, and the container's id differs in every render. */
+function withoutQwikContainer(html: string): string {
+  const inside = QWIK_CONTAINER.exec(html)?.[1]
+  if (inside === undefined) return html
+  return inside.replace(TAG, (tag) =>
+    tag.replace(ATTRIBUTE, (attribute, name: string) => (/^(?::|q[:-])/.test(name) ? "" : attribute)),
+  )
+}
+
+/** The renderers' hydration aids: the comment markers of React, Vue, Svelte and Solid, Solid's `_hk` and Qwik's container; a template's text is escaped, so no `<!--` of its own survives as a comment. */
 export function withoutHydrationMarkers(html: string): string {
-  return html.replace(COMMENT, "").replace(HYDRATION_KEY, "")
+  return withoutQwikContainer(html.replace(COMMENT, "").replace(HYDRATION_KEY, ""))
 }
 
 /** `component` rendered to HTML by the adapter's `renderComponent` as a root of its own, for the request's page, with no hydration markers; the library escapes every prop. */

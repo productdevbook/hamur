@@ -45,11 +45,13 @@ declare module "@hamur/og-image/template" {
   }
     ? P
     : T extends (...args: infer A) => unknown
-      ? A extends [unknown, infer P, ...unknown[]]
+      ? A extends [infer P, string | null, number, ...unknown[]]
         ? P
-        : A extends [(infer P)?, ...unknown[]]
+        : A extends [unknown, infer P, ...unknown[]]
           ? P
-          : never
+          : A extends [(infer P)?, ...unknown[]]
+            ? P
+            : never
       : never
   export class OgHtml {
     readonly value: string
@@ -184,6 +186,25 @@ declare module "@hamur/og-image/solid" {
 
 // @hamur/og-image/html
 declare module "@hamur/og-image/html" {
+  interface DefaultProps {
+    title?: string
+    description?: string
+  }
+  export interface OgImageInput<N extends keyof OgTemplates = keyof OgTemplates> {
+    template?: N
+    props?: OgTemplates[N]
+    alt?: string
+    width?: number
+    height?: number
+  }
+  export interface OgTemplates {
+    Default: DefaultProps
+  }
+  export function defineOgImage<N extends keyof OgTemplates = "Default">(input?: OgImageInput<N>): void
+}
+
+// @hamur/og-image/qwik
+declare module "@hamur/og-image/qwik" {
   interface DefaultProps {
     title?: string
     description?: string

@@ -247,11 +247,14 @@ export function createImgEvents(
       loaded(false)
       handlers().error?.(event)
     },
-    replay(image) {
-      if (!image.complete || !image.getAttribute("src")) return
-      image.dispatchEvent(new Event(image.naturalWidth > 0 ? "load" : "error"))
-    },
+    replay: replayImage,
   }
+}
+
+/** Fires `load` or `error` on an image the browser finished before the listeners existed. */
+export function replayImage(image: HTMLImageElement): void {
+  if (!image.complete || !image.getAttribute("src")) return
+  image.dispatchEvent(new Event(image.naturalWidth > 0 ? "load" : "error"))
 }
 
 /**

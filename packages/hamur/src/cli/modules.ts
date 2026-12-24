@@ -20,6 +20,7 @@ export interface FirstPartyModule {
 const ALL = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
 
 // A module whose package gives nothing but its `./<library>` entries is refused where it ships none.
+const WITHOUT_ANGULAR = ALL.filter((library) => library !== "angular")
 const WITHOUT_ANGULAR_AND_QWIK = ALL.filter((library) => library !== "angular" && library !== "qwik")
 
 const entry = (
@@ -77,7 +78,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
     options: '{ from: "My app <hello@example.com>" }',
   }),
   entry("notifications", "/notifications", "Notifications by mail and webhook"),
-  entry("og-image", "/og-image", "Open Graph images from a page", WITHOUT_ANGULAR_AND_QWIK),
+  entry("og-image", "/og-image", "Open Graph images from a page", WITHOUT_ANGULAR),
   entry("polar", "/polar", "Payments with Polar; needs db, and auth to know who buys", ALL, {
     options: '{ products: { "pro-monthly": { interval: "month", benefits: ["pro"] } } }',
   }),
