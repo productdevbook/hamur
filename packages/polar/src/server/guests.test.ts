@@ -252,6 +252,7 @@ onEachDatabase("hamur_polar_guests", (db) => {
 
     test("is claimed though the state cannot be read then, which polar:sync does", async () => {
       await buy("handbook")
+      await app.act("holdWebhooks")
       app.state.failRead = true
       expect(await claim("u1")).toBe("claimed")
       expect(await app.benefits()).toBeUndefined()
