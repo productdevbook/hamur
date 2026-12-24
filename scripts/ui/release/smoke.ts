@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
 const args = process.argv.slice(2)
@@ -45,6 +46,34 @@ function sh(command: string, commandArgs: string[], cwd: string): string {
     )
   }
   return result.stdout
+}
+
+/** Give each bundle a fresh registry, so another entry cannot supply a missing definition. */
+async function registeredTags(app: string, source: string) {
+  const entry = join(app, 'entries/register.ts')
+  writeFileSync(entry, source)
+  const { outputs } = await Bun.build({ entrypoints: [entry], minify: true, target: 'browser' })
+  const registry = new Map<string, unknown>()
+  runInNewContext(await outputs[0].text(), {
+    customElements: { get: registry.get.bind(registry), define: registry.set.bind(registry) },
+  })
+  return registry
+}
+
+async function checkElements(app: string) {
+  const dir = join(app, 'node_modules/@hamur/ui-web')
+  const missing: string[] = []
+  for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+    const path = file.replaceAll('\\', '/')
+    if (!path.endsWith('/index.js')) continue
+    const name = `@hamur/ui-web/${path.slice(0, -'/index.js'.length)}`
+    const full = await registeredTags(app, `import * as parts from '${name}'; globalThis.parts = parts`)
+    const bare = await registeredTags(app, `import '${name}'`)
+    for (const tag of full.keys()) {
+      if (!bare.has(tag)) missing.push(`import '${name}' lost <${tag}>`)
+    }
+  }
+  if (missing.length) throw new Error(missing.join('\n'))
 }
 
 interface Framework {
@@ -215,6 +244,7 @@ for (const fw of frameworks.filter((f) => selected.includes(f.id))) {
   )
   try {
     sh('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts'], app)
+    if (fw.id === 'web') await checkElements(app)
     sh(join(app, 'node_modules/.bin/vite'), ['build'], app)
     const built = readFileSync(join(app, 'out/index.js'), 'utf8')
     if (built.length === 0) throw new Error('the build is empty')
