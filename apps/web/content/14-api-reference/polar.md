@@ -66,7 +66,7 @@ A task of the module that runs every 5 minutes, beside the app's own tasks of th
 - reads the other customers that are due, those due the longest first: a day after the last state, an hour after a period, a trial or a cancelled subscription ends, 2 minutes after a benefit that was gone is back, since Polar may answer with an old state for some seconds, and for 30 days after a customer lost everything, since a card that failed may still be charged;
 - reads, once an hour, the orders of the last 3 days and tells of those no webhook told of, none older than the module's first run;
 - reads, once an hour, the refunds since the last look and tells of those no webhook told of, however old the order is;
-- warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`;
+- warns once of an order that was paid 10 minutes ago and opened nothing: `order 7c0a1f0e… of "pro-monthly" is paid and Polar has granted none of its benefits (pro). Check the product benefits, seat assignment and connected accounts in Polar`;
 - sends the [usage](#trackusage) that is not sent yet, and deletes at Polar the [customers you deleted](#deletecustomer) that it still has;
 - looks once an hour at the checkouts that a deleted customer had open, until each is paid, expired or gone, and cancels what they began;
 - tells the [events](#events) that were not told;
@@ -251,7 +251,7 @@ interface Billing {
     currency: string
     interval: PolarInterval
     intervalCount: number | null // out of the config; null if the product is unlisted or its interval differs
-    renewsAt: string | null // null once it is cancelled
+    renewsAt: string | null // expected renewal, null once cancelled
     endsAt: string | null
     trialEndsAt: string | null
   }>
@@ -259,6 +259,8 @@ interface Billing {
   activating: ProductName[] // paid, and Polar has not granted yet
 }
 ```
+
+Polar’s customer state gives the end of the current period but omits scheduled pauses. `renewsAt` can therefore show a date even when the subscription will pause then. Show it as the end of the period on the account page.
 
 A Polar organization may serve several apps, so a benefit or a meter that the options do not list is left out. A subscription to a product that the options do not list stays, with `product: null`, so look for one with a `product` before you call [`changePlan`](#changeplan). A subscription whose payment failed is not in `subscriptions`; `access` keeps its benefits for as long as Polar does. `activating` names what was paid in the last hour through [`startCheckout`](#startcheckout) and has a benefit that is not granted yet.
 
@@ -298,7 +300,9 @@ interface Product {
 }
 ```
 
-`price` is the first fixed price. It is `null` for a free product and for a price the buyer chooses or that goes by seats, units or usage; write that one on the page yourself. A month of trial counts as 30 days and a year as 365.
+`price` gives an amount only for a single fixed positive price. Archived prices do not count. It is `null` for multiple currencies, a fixed fee plus usage, or any other combination of prices. It is also `null` for a free product or a price the buyer chooses or that goes by seats, units or usage. In those cases describe the pricing yourself or point the buyer to the checkout.
+
+A month of trial counts as 30 days and a year as 365. To limit each customer to one trial across all your products, turn on **Settings → Subscriptions → Prevent trial abuse** in Polar.
 
 ### `startCheckout`
 
@@ -411,6 +415,8 @@ function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<Po
 
 Sends the customer of the event to a new session of Polar's portal, where they cancel, change the card and read their invoices. The portal leads back to `polar.redirect.account`. Each call opens a session of its own, and its address is in no log line and no cache.
 
+The portal can offer products of other apps in the same Polar organization, even ones absent from `polar.products`. When a team shares one customer, everyone allowed to call `openPortal` gets the whole portal. Check billing permissions in the handler before calling it.
+
 ```ts
 export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
 ```
@@ -467,7 +473,9 @@ The data of the failure when the plan stays as it is:
 | `several`   | 409    | more than one subscription matches. Supply `from` to narrow the choice. Two subscriptions to that product still give `several`                        |
 | `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
 | `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
-| `payment`   | 402    | the card was refused                                                                                                                                  |
+| `payment`   | 402    | Polar could not collect payment. The card may be missing or declined. Send the customer to [`openPortal`](#openportal) to update it                   |
+
+Other refusals throw as for [`polarRequest`](#polarrequest). A missing, archived or non-recurring target product gives a diagnostic. Expect a [`PolarRefusedError`](#polarrefusederror) for a product version no longer sold, a visibility restriction, a missing price in the subscription currency, a custom price or a change from a seat plan to one without seats.
 
 ### `trackUsage`
 

@@ -18,7 +18,7 @@ const WHY = {
 }
 
 function price({ price, interval, intervalCount }: Product): string {
-  if (!price) return ""
+  if (!price) return "See price at checkout"
   const format = new Intl.NumberFormat("en", { style: "currency", currency: price.currency })
   const amount = format.format(price.amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2))
   if (!interval) return amount

@@ -134,7 +134,7 @@ onEachDatabase("hamur_polar_products", (db) => {
     )
   })
 
-  test("the price is the first fixed one, and null for every other kind", async () => {
+  test("only a single active fixed price gives a total", async () => {
     fill()
     await products.getProducts()
     const priceOf = async (second: number, ...prices: unknown[]) => {
@@ -148,7 +148,16 @@ onEachDatabase("hamur_polar_products", (db) => {
     expect(await priceOf(5, { ...other, amount_type: "unit_based", unit_amount: 5 })).toBeNull()
     expect(await priceOf(6, { ...other, amount_type: "metered_unit", unit_amount: "5" })).toBeNull()
     expect(await priceOf(7)).toBeNull()
-    expect(await priceOf(8, fixed(700, { is_archived: true }), fixed(900), fixed(800))).toBe(900)
+    expect(await priceOf(8, fixed(700, { is_archived: true }), fixed(900))).toBe(900)
+    expect(await priceOf(9, fixed(900), fixed(800, { price_currency: "eur" }))).toBeNull()
+    expect(await priceOf(10, fixed(900), fixed(800))).toBeNull()
+    let second = 11
+    for (const amount_type of ["seat_based", "unit_based", "metered_unit", "metered_tiers", "custom"]) {
+      const component = { ...other, amount_type }
+      expect(await priceOf(second++, fixed(900), component)).toBeNull()
+      expect(await priceOf(second++, component, fixed(900))).toBeNull()
+      expect(await priceOf(second++, fixed(900), { ...component, is_archived: true })).toBe(900)
+    }
   })
 
   test("what Polar says later takes the place of a row, and what it said earlier does not", async () => {

@@ -18,7 +18,7 @@ export interface Product {
   intervalCount: number | null
   /** `null` without a trial. */
   trialDays: number | null
-  /** The first fixed price, in the smallest unit of its currency; `null` for a free, custom, seat or metered one. */
+  /** The only active price, in the smallest unit of its currency. `null` unless it is fixed and positive. */
   price: { amount: number; currency: string } | null
 }
 
@@ -64,12 +64,16 @@ const isInterval = (value: unknown): value is PolarInterval => INTERVALS.has(val
 
 function fixedPrice(prices: unknown): { amount: number; currency: string } | undefined {
   if (!Array.isArray(prices)) return undefined
+  let total: { amount: number; currency: string } | undefined
   for (const price of prices) {
-    if (!isObject(price) || price.amount_type !== "fixed" || price.is_archived === true) continue
+    if (!isObject(price)) return undefined
+    if (price.is_archived === true) continue
+    if (total || price.amount_type !== "fixed") return undefined
     const { price_amount: amount, price_currency: currency } = price
-    if (typeof amount === "number" && amount > 0 && typeof currency === "string") return { amount, currency }
+    if (typeof amount !== "number" || !(amount > 0) || typeof currency !== "string") return undefined
+    total = { amount, currency }
   }
-  return undefined
+  return total
 }
 
 function rowOf(data: unknown): Row | undefined {

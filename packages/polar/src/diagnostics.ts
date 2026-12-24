@@ -135,9 +135,9 @@ export const DIAGNOSTICS = {
   HAMUR_W7221: {
     title: "A paid Polar order opened nothing",
     message:
-      "order {order} of {product} is paid and Polar has granted none of its benefits ({benefits}); attach them to the product in Polar",
-    cause: "The product has no such benefits in Polar, though `polar.products` lists them.",
-    fix: "Attach the benefits to the product in Polar, which then grants them to those who bought it.",
+      "order {order} of {product} is paid and Polar has granted none of its benefits ({benefits}). Check the product benefits, seat assignment and connected accounts in Polar",
+    cause: "The product may lack the benefits, or the buyer may still need to claim a seat or connect an account.",
+    fix: "Compare the product benefits with `polar.products`. If they match, check the seat and any required account connection.",
   },
   HAMUR_W7222: {
     title: "A deleted account has paid",
