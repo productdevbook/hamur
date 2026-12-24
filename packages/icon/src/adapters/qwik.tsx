@@ -1,13 +1,4 @@
-import {
-  $,
-  component$,
-  jsx,
-  useId,
-  useSignal,
-  type JSXOutput,
-  type PropsOf,
-  type QRL,
-} from "@qwik.dev/core"
+import { $, component$, jsx, useId, useSignal, type JSXOutput, type PropsOf, type QRL } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { useApp, useHead } from "@hamur/adapter-qwik"
 import { runtimeConfigOf, type SvgNode } from "hamur/adapter"

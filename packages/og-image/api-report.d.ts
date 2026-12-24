@@ -45,13 +45,11 @@ declare module "@hamur/og-image/template" {
   }
     ? P
     : T extends (...args: infer A) => unknown
-      ? A extends [infer P, string | null, number, ...unknown[]]
+      ? A extends [unknown, infer P, ...unknown[]]
         ? P
-        : A extends [unknown, infer P, ...unknown[]]
+        : A extends [(infer P)?, ...unknown[]]
           ? P
-          : A extends [(infer P)?, ...unknown[]]
-            ? P
-            : never
+          : never
       : never
   export class OgHtml {
     readonly value: string

@@ -51,19 +51,17 @@ interface ImageProps {
 }
 
 /** Loads the image of a custom render off the page, which may draw no `<img>` until it loaded. */
-const Watch = component$(
-  (props: { attrs: Record<string, unknown>; load$: ImageHandler; error$: ImageHandler }) => {
-    useVisibleTask$(
-      ({ cleanup }) => {
-        const listener = (handler$: ImageHandler) => (event: Event) =>
-          void handler$(event, event.target as HTMLImageElement)
-        cleanup(watchImage(props.attrs, { load: listener(props.load$), error: listener(props.error$) }))
-      },
-      { strategy: "document-ready" },
-    )
-    return null
-  },
-)
+const Watch = component$((props: { attrs: Record<string, unknown>; load$: ImageHandler; error$: ImageHandler }) => {
+  useVisibleTask$(
+    ({ cleanup }) => {
+      const listener = (handler$: ImageHandler) => (event: Event) =>
+        void handler$(event, event.target as HTMLImageElement)
+      cleanup(watchImage(props.attrs, { load: listener(props.load$), error: listener(props.error$) }))
+    },
+    { strategy: "document-ready" },
+  )
+  return null
+})
 
 /** The `<img>`, apart from `Img` so that a load renders it alone; it has no listener unless a prop asks for one. */
 const Image = component$((props: ImageProps) => {

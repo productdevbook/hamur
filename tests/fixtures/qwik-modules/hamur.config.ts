@@ -10,7 +10,10 @@ export default defineConfig(() => ({
   routeRules: { "/**": { stream: false } },
   hooks: {
     "icon:collections": (collections) => {
-      collections.test = { prefix: "test", icons: { dot: { body: '<circle cx="8" cy="8" r="6" fill="currentColor"/>' } } }
+      collections.test = {
+        prefix: "test",
+        icons: { dot: { body: '<circle cx="8" cy="8" r="6" fill="currentColor"/>' } },
+      }
     },
   },
 }))
