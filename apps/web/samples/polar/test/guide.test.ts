@@ -70,6 +70,15 @@ test("a signed-in visitor buys the plan and the handbook and manages the plan", 
   expect(await text("/account", cookie)).toContain("pro-monthly, ends on ")
 })
 
+test("a paid handbook awaiting its benefit cannot be bought again", async () => {
+  const cookie = await logIn("ada")
+  await fakePolar.pay("ada", "handbook", { grant: false })
+  expect((await open("/handbook", cookie)).headers.get("location")).toBe("/pricing")
+  const again = await press("/pricing", cookie, 1)
+  expect(again.status).toBe(409)
+  expect(await again.text()).toContain("You have this already.")
+})
+
 test("an address that is not confirmed buys nothing", async () => {
   const answer = await press("/pricing", await logIn("grace"))
   expect(answer.status).toBe(409)

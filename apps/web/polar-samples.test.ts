@@ -52,7 +52,7 @@ test("the app of the payments guide typechecks against its generated types", asy
 
 test("the tests of the payments guide pass", async () => {
   const result = await run(["test"])
-  expect(result).toEqual({ output: expect.stringContaining("7 pass"), code: 0 })
+  expect(result).toEqual({ output: expect.stringContaining("8 pass"), code: 0 })
 }, 120_000)
 
 test("the config the payments guide starts with needs no variable, and the one it ends with builds for production and for the sandbox", async () => {

@@ -169,6 +169,12 @@ onEachDatabase("hamur_polar_links", (db) => {
     expect(await links()).toEqual([])
   })
 
+  test("a linked buyer cannot pay again for a purchase awaiting a grant", async () => {
+    await app.act("pay", OTHER, "handbook", { grant: false })
+    expect(await claim()).toBe("claimed")
+    expect(await start("handbook")).toEqual({ reason: "owned" })
+  })
+
   test("a linked user buys, is let in, changes the plan and is told of under the app's ID", async () => {
     expect(await claim()).toBe("claimed")
     expect(await claim("u1", {})).toBe("claimed")

@@ -223,6 +223,26 @@ export function createCheckout(shop: Shop) {
     }
   }
 
+  /** A benefit may wait indefinitely for the buyer to connect an account. Even an older payment counts. */
+  async function paidPurchase({ buyer, product, name, options }: Sale): Promise<boolean> {
+    if (product.interval || !product.benefits.length || options.additional === true) return false
+    const customer = buyer.linked ? { customer_id: buyer.linked.polarId } : { external_customer_id: buyer.id }
+    const path = "/v1/orders/"
+    const answer = await call("GET", path, {
+      query: {
+        ...customer,
+        external_product_id: name,
+        billing_reason: "purchase",
+        status: ["paid", "partially_refunded"],
+        limit: 1,
+      },
+    })
+    if (!answer.ok) throw refused("GET", path, answer)
+    if (!isObject(answer.data) || !Array.isArray(answer.data.items))
+      throw unavailable(`answered GET ${path} without a list`, {})
+    return answer.data.items.length > 0
+  }
+
   /** The address of the customer's one checkout for the product, made here or by another call; a buyer never gets one that no row has. */
   async function open(sale: Sale): Promise<string | CheckoutFailure> {
     const key: CheckoutKey = { server, customer: sale.buyer.id, product: sale.name }
@@ -238,15 +258,15 @@ export function createCheckout(shop: Shop) {
         waited += STEP
         continue
       }
-      if (row?.url !== undefined && !row.paidAt) {
-        if (waited > 0) return row.url
+      let reuse = waited > 0 && !row?.paidAt ? row?.url : undefined
+      if (row?.url !== undefined && !row.paidAt && reuse === undefined) {
         const found = await read(row.checkoutId!)
         if (found.status !== "succeeded") {
           if (found.status !== "expired" && found.status !== "failed") {
             const own = await introduce(sale.buyer)
             if (typeof own !== "string") return own
             // Polar may have deleted the customer it was made for, and whoever pays it now would pay for that one.
-            if (found.customer === own) return row.url
+            if (found.customer === own) reuse = row.url
             polarId = own
           }
         } else if (await isOwn(sale.event, row.checkoutId!, found, sale.buyer.id)) {
@@ -259,6 +279,8 @@ export function createCheckout(shop: Shop) {
         if (failure) return failure
         cleared = row.checkoutId
       }
+      if (await paidPurchase(sale)) return { reason: "owned" }
+      if (reuse !== undefined) return reuse
       if (polarId === undefined) {
         const own = await introduce(sale.buyer)
         if (typeof own !== "string") return own

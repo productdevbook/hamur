@@ -78,11 +78,14 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
   const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     pay: ([customer, product, options]) =>
       act((change) => {
-        const { tax = 0 }: Record<string, unknown> = isObject(options) ? options : {}
+        const { tax = 0, grant }: Record<string, unknown> = isObject(options) ? options : {}
         const id = text("pay: customer", customer)
         const name = oneOf("pay: product", "polar.products", catalog.names, product)
         if (!isCount(tax)) throw new Wrong("pay: tax", "a whole number of cents", tax)
-        actions.buy(change, buyerOf(change, id), catalog.sold(name)!, { tax })
+        const item = catalog.sold(name)!
+        if (grant !== undefined && (grant !== false || item.interval))
+          throw new Wrong("pay: grant", "false for a one-time product, otherwise omitted", grant)
+        actions.buy(change, buyerOf(change, id), item, { tax, grant: grant !== false })
       }),
 
     endTrial: ([customer, product]) =>
