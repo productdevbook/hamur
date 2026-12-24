@@ -134,6 +134,10 @@ import { Icon } from "@hamur/icon/react"
 // <span class="i-mdi:home" role="img" aria-hidden="true" style="width:24px;height:24px"></span>
 ```
 
+## `@hamur/icon/qwik`
+
+Exports `Icon`, a `component$` with the props above and every attribute of the `<svg>` (`class` takes a string), and the type `QwikIconProps`. `customize` is the QRL prop `customize$`, since a resumed component carries no plain function. An icon the server render had none of is asked for when it is first seen.
+
 ## `@hamur/icon/angular`
 
 In Angular `Icon` is the component `<hamur-icon>` (`<hamur-icon name="mdi:home" mode="svg" />`, inputs `name`, `size`, `mode`, `title` and `customize`): the `<svg>` or `<span>` is drawn inside its own element, which the other libraries have not, and a class written on `<hamur-icon>` stays on it; a static `aria-label` or `aria-labelledby` is also written on the drawn element.

@@ -14,6 +14,7 @@
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
     "./html": "./src/adapters/html.ts",
+    "./qwik": "./src/adapters/qwik.tsx",
     "./angular": "./src/adapters/angular.ts",
     "./testing": "./src/testing.ts",
     "./diagnostics": "./src/diagnostics.ts"
@@ -41,7 +42,9 @@
     "svelte": "^5.57.2",
     "solid-js": "^2.0.4",
     "@solidjs/web": "^2.0.4",
-    "@angular/core": "^22.3.0"
+    "@angular/core": "^22.3.0",
+    "@hamur/adapter-qwik": "workspace:*",
+    "@qwik.dev/core": "2.0.0-rc.6"
   },
   "peerDependenciesMeta": {
     "@hamur/adapter-react": {
@@ -84,6 +87,12 @@
       "optional": true
     },
     "@angular/core": {
+      "optional": true
+    },
+    "@hamur/adapter-qwik": {
+      "optional": true
+    },
+    "@qwik.dev/core": {
       "optional": true
     }
   }

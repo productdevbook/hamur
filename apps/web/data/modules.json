@@ -130,7 +130,7 @@
     "npm": "@hamur/og-image",
     "description": "Open Graph images from a page",
     "category": "SEO",
-    "frameworks": ["html", "preact", "react", "solid", "svelte", "vue"],
+    "frameworks": ["html", "preact", "qwik", "react", "solid", "svelte", "vue"],
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },

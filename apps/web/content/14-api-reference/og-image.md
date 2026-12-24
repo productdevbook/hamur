@@ -97,7 +97,7 @@ The type of a template, of its second parameter, `OgTemplateProps<T>`, the props
 
 ### Component templates
 
-`app/og/<Name>.<ext>` in the app's library (`.tsx` for React, Preact and Solid, `.vue`, `.svelte`) is a template too: its default export is a component, which gets the props as component props.
+`app/og/<Name>.<ext>` in the app's library (`.tsx` for React, Preact, Solid and Qwik, `.vue`, `.svelte`) is a template too: its default export is a component, which gets the props as component props.
 
 ```tsx
 // app/og/Post.tsx
@@ -111,6 +111,10 @@ export default function Post(props: { title: string }) {
 ```
 
 The adapter's server render turns it into HTML as a root of its own, for the path of the page the image belongs to, with the library's own escaping (no raw-HTML escape hatch is needed or used for props) and with its hydration markers (comments and Solid's `_hk`) removed. No script or client code is shipped, and the component gets no `site` (a `.ts` template reads it from its second parameter). The `html` adapter has `.ts` templates only. A template's version, and so the URL of an image drawn at run time, changes with the component's file and every file it imports by a relative path.
+
+## `@hamur/og-image/qwik`
+
+Exports `defineOgImage` as above, called in the body of a page's or a layout's `component$`. A `.tsx` template of `app/og/` is a plain function component.
 
 ## `@hamur/og-image/server`
 

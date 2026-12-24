@@ -16,6 +16,7 @@
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
     "./html": "./src/adapters/html.ts",
+    "./qwik": "./src/adapters/qwik.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
   "hamur": {
@@ -33,7 +34,9 @@
     "@hamur/adapter-solid": "workspace:*",
     "@hamur/adapter-html": "workspace:*",
     "vue": "^3.5.44",
-    "solid-js": "^2.0.4"
+    "solid-js": "^2.0.4",
+    "@hamur/adapter-qwik": "workspace:*",
+    "@qwik.dev/core": "2.0.0-rc.6"
   },
   "peerDependenciesMeta": {
     "@hamur/fonts": {
@@ -61,6 +64,12 @@
       "optional": true
     },
     "solid-js": {
+      "optional": true
+    },
+    "@hamur/adapter-qwik": {
+      "optional": true
+    },
+    "@qwik.dev/core": {
       "optional": true
     }
   }

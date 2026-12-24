@@ -200,3 +200,22 @@ declare module "@hamur/og-image/html" {
   }
   export function defineOgImage<N extends keyof OgTemplates = "Default">(input?: OgImageInput<N>): void
 }
+
+// @hamur/og-image/qwik
+declare module "@hamur/og-image/qwik" {
+  interface DefaultProps {
+    title?: string
+    description?: string
+  }
+  export interface OgImageInput<N extends keyof OgTemplates = keyof OgTemplates> {
+    template?: N
+    props?: OgTemplates[N]
+    alt?: string
+    width?: number
+    height?: number
+  }
+  export interface OgTemplates {
+    Default: DefaultProps
+  }
+  export function defineOgImage<N extends keyof OgTemplates = "Default">(input?: OgImageInput<N>): void
+}

@@ -25,7 +25,9 @@ export function bindServerSide(app: AppContext, side: OgServerSide): void {
 export function appOfCall(useApp: () => AppContext): AppContext {
   try {
     return useApp()
-  } catch {
+  } catch (error) {
+    // Qwik's useApp throws the promise of the client's start, which the render waits for
+    if (error instanceof Promise) throw error
     throw new DiagnosticError(HAMUR_E6111, {})
   }
 }

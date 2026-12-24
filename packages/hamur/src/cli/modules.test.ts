@@ -90,8 +90,11 @@ describe("first-party module list", () => {
     expect(FIRST_PARTY_MODULES.find(({ name }) => name === "seo")!.libraries).toEqual([...FIRST_PARTY_ADAPTERS].sort())
   })
 
-  test.each(["angular", "qwik"])("%s is refused only by a module that has nothing for it", (library) => {
+  test.each([
+    ["angular", ["alpine", "og-image", "test-utils"]],
+    ["qwik", ["alpine", "test-utils"]],
+  ])("%s is refused only by a module that has nothing for it", (library, names) => {
     const refused = FIRST_PARTY_MODULES.filter((item) => !item.libraries.includes(library)).map((item) => item.name)
-    expect(refused).toEqual(["alpine", "og-image", "test-utils"])
+    expect(refused).toEqual(names)
   })
 })

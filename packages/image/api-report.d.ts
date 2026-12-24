@@ -1197,6 +1197,141 @@ declare module "@hamur/image/html" {
   export const getSizes: ImageApi["getSizes"]
 }
 
+// @hamur/image/qwik
+declare module "@hamur/image/qwik" {
+  type CommonModifier = "width" | "height" | "fit" | "format" | "quality"
+  type ElementProps = Omit<
+    PropsOf<"img">,
+    "src" | "alt" | "width" | "height" | "sizes" | "loading" | "srcset" | "onLoad$" | "onError$"
+  > & {
+    fetchpriority?: "high" | "low" | "auto"
+    onLoad$?: ImageHandler
+    onError$?: ImageHandler
+  }
+  type GetSizesOptions = {
+    preset?: HamurImagePreset
+    sizes?: SizesInput
+    width?: number
+    height?: number
+    densities?: number[]
+  } & ImageProviderChoice
+  type HamurImagePreset = keyof HamurImagePresets extends never ? string : keyof HamurImagePresets & string
+  interface HamurImagePresets {}
+  type HamurImageProvider = keyof HamurImageProviders extends never ? string : keyof HamurImageProviders & string
+  interface HamurImageProviders {}
+  interface ImageApi {
+    getImage<P extends HamurImageProvider = HamurImageProvider>(
+      src: string | ImageMeta,
+      modifiers?: ImageModifiersOf<P>,
+      options?: ImageCallOptions & {
+        provider?: P
+      },
+    ): {
+      url: string
+    }
+    getSizes(src: string | ImageMeta, options: GetSizesOptions): ImageSizes
+    getMeta(src: string | ImageMeta): ImageMeta | undefined
+  }
+  interface ImageCallOptions {
+    provider?: HamurImageProvider
+    preset?: HamurImagePreset
+  }
+  type ImageFit = "cover" | "contain" | "fill" | "inside" | "outside"
+  type ImageFormat = "avif" | "webp" | "jpeg" | "png"
+  type ImageHandler = QRL<(event: Event, element: HTMLImageElement) => void>
+  interface ImageModifiers {
+    width?: number
+    height?: number
+    fit?: ImageFit
+    format?: ImageFormat
+    quality?: number
+    rotate?: 90 | 180 | 270
+    flip?: boolean
+    flop?: boolean
+    background?: string
+    blur?: number
+    [provider: string]: string | number | boolean | undefined
+  }
+  type ImageModifiersOf<P extends string> = ModifiersIn<HamurImageProviders, P>
+  type ImageProviderChoice = ProviderChoiceIn<HamurImageProviders>
+  interface ImageSizes {
+    src: string
+    srcset?: string
+    sizes?: string
+    width?: number
+    height?: number
+  }
+  export const Img: import("@qwik.dev/core/public.js").Component<ImgProps>
+  interface ImgCommonOptions {
+    src: string | ImageMeta
+    alt: string
+    width?: ImgPixels
+    height?: ImgPixels
+    sizes?: SizesInput
+    densities?: number[]
+    format?: ImageFormat
+    quality?: number
+    fit?: ImageFit
+    preset?: HamurImagePreset
+    loading?: "lazy" | "eager"
+    preload?: boolean
+    placeholder?: string
+    placeholderClass?: string
+  }
+  type ImgOptions = ImgCommonOptions & ImageProviderChoice
+  type ImgPixels = number | `${number}` | `${number}px`
+  export type ImgProps = ImgOptions &
+    Omit<ElementProps, keyof ImgOptions> & {
+      custom$?: QRL<(state: ImgState) => JSXOutput>
+    }
+  export type ImgState = State
+  interface ImgState<Attributes extends object = Record<string, unknown>> {
+    imgAttrs: Attributes
+    src: string
+    isLoaded: boolean
+  }
+  type ModifiersIn<R, P extends string> = [keyof R] extends [never]
+    ? ImageModifiers
+    : [keyof R & string] extends [P]
+      ? ImageModifiers
+      : P extends keyof R
+        ? R[P] extends string
+          ? string extends R[P]
+            ? ImageModifiers
+            : {
+                [K in CommonModifier | R[P]]?: ImageModifiers[K]
+              }
+          : ImageModifiers
+        : ImageModifiers
+  export const Picture: import("@qwik.dev/core/public.js").Component<PictureProps>
+  type PictureOptions = Omit<ImgCommonOptions, "format"> &
+    ImageProviderChoice & {
+      format?: ImageFormat | ImageFormat[]
+      legacyFormat?: ImageFormat
+    }
+  export type PictureProps = PictureOptions & Omit<ElementProps, keyof PictureOptions>
+  type ProviderChoiceIn<R> =
+    | {
+        provider?: undefined
+        modifiers?: ImageModifiers
+      }
+    | ([keyof R] extends [never]
+        ? {
+            provider: string
+            modifiers?: ImageModifiers
+          }
+        : {
+            [P in keyof R & string]: {
+              provider: P
+              modifiers?: ModifiersIn<R, P>
+            }
+          }[keyof R & string])
+  type SizesInput = string | Readonly<Record<string, string | number>>
+  export const getImage: ImageApi["getImage"]
+  export const getMeta: ImageApi["getMeta"]
+  export const getSizes: ImageApi["getSizes"]
+}
+
 // @hamur/image/angular
 declare module "@hamur/image/angular" {
   type CommonModifier = "width" | "height" | "fit" | "format" | "quality"

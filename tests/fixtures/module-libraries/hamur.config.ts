@@ -11,6 +11,7 @@ import icon from "@hamur/icon"
 import image from "@hamur/image"
 import mail from "@hamur/mail"
 import notifications from "@hamur/notifications"
+import ogImage from "@hamur/og-image"
 import polar from "@hamur/polar"
 import pwa from "@hamur/pwa"
 import scripts from "@hamur/scripts"
@@ -37,6 +38,7 @@ export default defineConfig(() => ({
     image(),
     mail({ from: "App <hello@example.com>", transport: { type: "outbox", dir: ".data/outbox" } }),
     notifications(),
+    ogImage(),
     polar({
       products: { handbook: { benefits: ["handbook"] } },
       accessToken: env("POLAR_ACCESS_TOKEN"),
