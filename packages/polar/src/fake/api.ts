@@ -9,6 +9,7 @@ interface Call {
   change: Change
   /** The segment of the path in the place of `{id}` or `{external_id}`. */
   key: string
+  memberId: string
   query: URLSearchParams
   body: Record<string, unknown>
 }
@@ -337,7 +338,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       if (id === null) throw wrong("external_customer_id", "Field required", body, "missing")
       const customer = byExternalId(change, id)
       if (!customer) throw refused("external_customer_id", "Customer does not exist.", id)
+      const member = text(body, "member_id")
+      if (member && !change.data.members.some((m) => m.id === member && m.customer_id === customer.id)) throw notFound()
       const row = actions.openSession(change, customer.id, address(body, "return_url"))
+      if (member) row.member = member
       return { status: 201, body: bodies.session(change.data, row) }
     },
 
@@ -505,6 +509,124 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       )
     },
 
+    "GET /v1/subscriptions/{id}"({ change: { data }, key }) {
+      const row = data.subscriptions.find((s) => s.id === key)
+      if (!row) throw notFound()
+      return { status: 200, body: bodies.subscription(data, row) }
+    },
+    "GET /v1/benefit-grants/"({ change: { data }, query }) {
+      const rows = data.grants.map((g) => {
+        const member = data.members.find(
+          (m) => m.customer_id === g.customer && (g.member ? m.id === g.member : m.role === "owner"),
+        )
+        return {
+          id: g.id,
+          is_granted: true,
+          customer_id: g.customer,
+          member_id: member?.id,
+          member,
+          manually_granted_at: null,
+          subscription_id: data.subscriptions.find((s) => s.id === g.source)?.id ?? null,
+          order_id: data.orders.find((o) => o.id === g.source)?.id ?? null,
+        }
+      })
+      return page(
+        query,
+        rows,
+        {
+          external_customer_id: (r, v) =>
+            data.customers.some((c) => c.id === r.customer_id && c.externalId !== null && v.includes(c.externalId)),
+          is_granted: (_, v) => v.includes("true"),
+        },
+        "id",
+      )
+    },
+    "GET /v1/customers/external/{external_id}/members"({ change, key, query }) {
+      const c = customerWith(change, key)
+      return page(
+        query,
+        change.data.members.filter((m) => m.customer_id === c.id),
+        {},
+        "id",
+      )
+    },
+    "GET /v1/customers/{id}/members/{member_id}"({ change, key, memberId }) {
+      const member = change.data.members.find((m) => m.id === memberId && m.customer_id === key)
+      if (!member) throw notFound()
+      return { status: 200, body: member }
+    },
+    "DELETE /v1/customers/{id}/members/{member_id}"({ change, key, memberId }) {
+      const member = change.data.members.find((m) => m.id === memberId && m.customer_id === key)
+      if (!member) throw notFound()
+      if (member.role === "owner") throw refused("member_id", "Only owner", memberId)
+      change.data.members = change.data.members.filter((m) => m.id !== memberId)
+      for (const seat of change.data.seats) if (seat.member_id === memberId) seat.status = "revoked"
+      change.data.grants = change.data.grants.filter((g) => g.member !== memberId)
+      actions.sendState(
+        change,
+        change.data.customers.find((c) => c.id === key)!,
+      )
+      return { status: 204 }
+    },
+    "GET /v1/customer-seats"({ change: { data }, query }) {
+      const seats = data.seats.filter(
+        (s) => (s.subscription_id ?? s.order_id) === (query.get("subscription_id") ?? query.get("order_id")),
+      )
+      return {
+        status: 200,
+        body: { seats: seats.map((s) => ({ ...s, member: data.members.find((m) => m.id === s.member_id) })) },
+      }
+    },
+    "POST /v1/customer-seats"({ change, body }) {
+      const { data } = change
+      const subscription = data.subscriptions.find((s) => s.id === body.subscription_id)
+      const order = data.orders.find((o) => o.id === body.order_id)
+      const purchase = subscription ?? order
+      if (!purchase || catalog.sold(purchase.product)?.per !== "seat") throw notFound()
+      const customer = data.customers.find((c) => c.id === purchase.customer)!
+      let member = data.members.find(
+        (m) => m.customer_id === customer.id && (m.id === body.member_id || m.external_id === body.external_member_id),
+      )
+      if (!member && typeof body.email === "string" && typeof body.external_member_id === "string") {
+        member = {
+          id: crypto.randomUUID(),
+          customer_id: customer.id,
+          external_id: body.external_member_id,
+          email: body.email,
+          role: "member",
+        }
+        data.members.push(member)
+      }
+      if (!member) throw notFound()
+      if (data.seats.some((s) => (s.subscription_id ?? s.order_id) === purchase.id && s.status !== "revoked"))
+        throw new Refusal(400, "SeatNotAvailable", "No seats")
+      const seat = {
+        id: crypto.randomUUID(),
+        customer_id: customer.id,
+        member_id: member.id,
+        order_id: order?.id ?? null,
+        subscription_id: subscription?.id ?? null,
+        status: body.immediate_claim ? "claimed" : "pending",
+      }
+      data.seats.push(seat)
+      actions.grant(change, customer.id, purchase.id, catalog.held(purchase.product).benefits)
+      actions.sendState(change, customer)
+      return { status: 200, body: { ...seat, member } }
+    },
+    "DELETE /v1/customer-seats/{seat_id}"({ change, key }) {
+      const { data } = change
+      const seat = data.seats.find((s) => s.id === key)
+      if (!seat) throw notFound()
+      seat.status = "revoked"
+      data.grants = data.grants.filter(
+        (g) => g.member !== seat.member_id || g.source !== (seat.subscription_id ?? seat.order_id),
+      )
+      actions.sendState(
+        change,
+        data.customers.find((c) => c.id === seat.customer_id)!,
+      )
+      return { status: 204 }
+    },
     "GET /v1/orders/"({ change: { data }, query }) {
       const rows = data.orders.map((row) => bodies.order(data, row))
       return page(
@@ -515,6 +637,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
           created_before: (row, [value]) => Date.parse(row.created_at) < Date.parse(value!),
           external_customer_id: ({ customer }, values) => values.some((value) => value === customer.external_id),
           customer_id: (row, values) => values.includes(row.customer_id),
+          checkout_id: (row, values) => row.checkout_id !== null && values.includes(row.checkout_id),
           product_id: (row, values) => values.includes(row.product_id),
           external_product_id: (row, values) => values.some((value) => idOf(`product:${value}`) === row.product_id),
           billing_reason: (row, values) => values.includes(row.billing_reason),
@@ -661,7 +784,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     }
     if (body !== undefined && !isObject(body))
       throw invalid({ type: "dict_type", loc: ["body"], msg: "Input should be a valid dictionary", input: body })
-    return route.run({ change, key, query: searchParams, body: body ?? {} })
+    return route.run({ change, key, memberId: segments.at(-1)!, query: searchParams, body: body ?? {} })
   }
 
   /** The answer to a request of the module, or `undefined` for one the fake has none for. */

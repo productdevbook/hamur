@@ -528,11 +528,11 @@ describe("the answer", () => {
     expect(await rows()).toEqual([])
   })
 
-  test("is 413 to a body over 1 MB, and 202 to one of 1 MB", async () => {
+  test("is 413 to a body over 8 MB, and 202 to one of 8 MB", async () => {
     const payload = JSON.stringify({ type: "order.created", data: "" })
     const filled = (size: number) => payload.replace('""', `"${"x".repeat(size - payload.length)}"`)
-    expect(await send(filled(1024 * 1024))).toBe(202)
-    const large = send(filled(1024 * 1024 + 1))
+    expect(await send(filled(8 * 1024 * 1024))).toBe(202)
+    const large = send(filled(8 * 1024 * 1024 + 1))
     await expect(large).rejects.toMatchObject({ status: 413 })
   })
 

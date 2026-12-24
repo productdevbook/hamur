@@ -8,6 +8,7 @@ export interface StateSubscription {
   amount: number
   currency: string
   interval: PolarInterval
+  seats?: number | null
   periodEnd: string
   cancelled: boolean
   endsAt: string | null
@@ -15,15 +16,25 @@ export interface StateSubscription {
 }
 
 /** What `polar_customers.state` holds: what Polar says a customer has, of every app of the organization, and nobody's name or address. */
+export interface Grant {
+  grant: string
+  benefit: string
+  member?: string
+  user?: string
+  to?: "member" | "customer"
+  ask?: boolean
+  benefitId?: string
+  licenseKey?: string
+}
 export interface CustomerState {
   /** The external ID of each granted benefit, by the grant that gave it. */
-  benefits: Array<{ grant: string; benefit: string }>
+  benefits: Grant[]
   subscriptions: StateSubscription[]
   meters: Array<{ meter: string; used: number; included: number; balance: number }>
   /** Since when a customer who had something has nothing. */
   emptySince?: string
   /** Benefits that the last states lack and nobody was told of yet, each since when; with `back` one that a state has again since then. */
-  leaving?: Array<{ benefit: string; since: string; back?: string }>
+  leaving?: Array<{ benefit: string; member?: string; since: string; back?: string }>
 }
 
 /** A state, whose it is by Polar's own ID, and when Polar gave it. */
@@ -90,7 +101,7 @@ function rows(value: unknown): Record<string, unknown>[] {
   return value
 }
 
-function subscriptionOf(row: Record<string, unknown>): StateSubscription[] {
+function subscriptionOf(row: Record<string, unknown>, seats: boolean): StateSubscription[] {
   const { status, recurring_interval: interval } = row
   if (status !== "active" && status !== "trialing") return []
   if (!INTERVALS.has(interval)) throw new Unreadable()
@@ -103,6 +114,7 @@ function subscriptionOf(row: Record<string, unknown>): StateSubscription[] {
       amount: amount(row.amount),
       currency: text(row.currency),
       interval: interval as PolarInterval,
+      ...(seats && (row.seats === null || typeof row.seats === "number") ? { seats: row.seats } : {}),
       periodEnd: time(row.current_period_end),
       cancelled: row.cancel_at_period_end === true || endsAt !== null,
       endsAt,
@@ -112,14 +124,25 @@ function subscriptionOf(row: Record<string, unknown>): StateSubscription[] {
 }
 
 /** What is kept of a customer state of Polar; `undefined` for anything else, which must never read as a customer who has nothing. */
-export function stateOf(data: unknown): CustomerState | undefined {
+export function stateOf(data: unknown, seats = false): CustomerState | undefined {
   if (!isObject(data)) return undefined
   if (data.deleted_at !== null && data.deleted_at !== undefined) return emptyState()
   return readable(() => ({
-    benefits: rows(data.granted_benefits).flatMap(({ id, external_benefit_id: benefit }) =>
-      benefit === null ? [] : [{ grant: text(id), benefit: text(benefit) }],
-    ),
-    subscriptions: rows(data.active_subscriptions).flatMap(subscriptionOf),
+    benefits: rows(data.granted_benefits).flatMap((row) => {
+      if (row.external_benefit_id === null) return []
+      const grant: Grant = { grant: text(row.id), benefit: text(row.external_benefit_id) }
+      if (seats && typeof row.member_id === "string") grant.member = row.member_id
+      if (seats && typeof row.external_member_id === "string") grant.user = row.external_member_id
+      if (row.benefit_type === "downloadables" && typeof row.benefit_id === "string") grant.benefitId = row.benefit_id
+      if (
+        row.benefit_type === "license_keys" &&
+        isObject(row.properties) &&
+        typeof row.properties.license_key_id === "string"
+      )
+        grant.licenseKey = row.properties.license_key_id
+      return [grant]
+    }),
+    subscriptions: rows(data.active_subscriptions).flatMap((row) => subscriptionOf(row, seats)),
     meters: rows(data.active_meters).flatMap(({ external_meter_id: meter, ...units }) =>
       meter === null
         ? []
@@ -213,5 +236,6 @@ export function checkAt(state: CustomerState, asOf: Date, settle = 0): Date | nu
     .flatMap(({ periodEnd, trialEnd, endsAt }) => [periodEnd, trialEnd, endsAt])
     .flatMap((end) => (end === null ? [] : [Date.parse(end) + HOUR]))
     .filter((at) => at > now)
-  return new Date(Math.min(now + DAY, ...leaving, ...ends))
+  const retry = state.benefits.some((g) => g.ask) ? now + 60000 : now + DAY
+  return new Date(Math.min(retry, ...leaving, ...ends))
 }

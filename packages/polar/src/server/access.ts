@@ -3,7 +3,8 @@ import { isSocketEvent, useEvent, type HamurEvent } from "hamur/server"
 import { callerOf, clearMemo, DiagnosticError, isCacheFork, leaveCache, memoized } from "hamur/server/internal"
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
-import { benefitsOf, billingOf, type Billing, type Names } from "./billing.ts"
+import { memberCopy } from "./members.ts"
+import { benefitsOf, billingOf, sellsSeats, type Billing, type Names } from "./billing.ts"
 import { paidSince } from "./checkouts.ts"
 import { readCopy, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
@@ -14,7 +15,7 @@ import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
 /** The customer of a request, or one by the ID the app gives, for a task or a listener. */
-export type Who = HamurEvent | { customer: string }
+export type Who = HamurEvent | { customer: string; member?: string }
 
 export interface AccessOptions extends CustomerSources {
   server: PolarServer
@@ -42,6 +43,8 @@ export interface Access {
 
 /** Who is asked about, and the event the copy is read for; no event in a task. */
 export interface Asked {
+  member?: string
+  pays?: boolean
   id: string
   polarId?: string
   event: HamurEvent | undefined
@@ -49,6 +52,7 @@ export interface Asked {
 
 /** The copy of a customer, and the external ID it is kept under. */
 interface Held {
+  pays?: boolean
   id: string
   copy: CustomerCopy
 }
@@ -76,6 +80,7 @@ function isForEveryone(event: HamurEvent): boolean {
 }
 
 export function createAccess({ server, names, database, read, store, now, ...sources }: AccessOptions): Access {
+  const seats = sellsSeats(names)
   const benefits = benefitsOf(names)
   /** Owns the copies in the memo of an event. */
   const copies = {}
@@ -123,22 +128,25 @@ export function createAccess({ server, names, database, read, store, now, ...sou
       const id = customerId(`${call}: customer`, who.customer)
       const event = runningEvent()
       if (event) leaveCache(event, ASKED)
-      return { id, event }
+      return who.member === undefined ? { id, event } : { id, event, member: customerId(`${call}: member`, who.member) }
     }
     const found = await visitor(who)
-    return found && { id: found.id, event: who }
+    return found && { id: found.id, event: who, ...(found.member ? { member: found.member.id, pays: found.pays } : {}) }
   }
 
   /** The copy and its ID, read once for a request. A socket keeps its event for hours, so each question on one reads the copy. */
-  function heldBy({ id, event }: Asked): Promise<Held> {
+  function heldBy({ id, event, member, pays }: Asked): Promise<Held> {
     const reading = async () => {
+      if (seats) return memberCopy(database(), server, id, member)
       // At once, since hardly anyone is linked and nobody else is to wait for it.
       const [link, copy] = await Promise.all([linkFor(database(), server, id), readCopy(database(), server, id)])
       if (!link) return { id, copy }
       const linked = await readCopy(database(), server, link.customer, link.polarId)
       return linked ? { id: link.customer, copy: linked } : { id, copy }
     }
-    return event && !isSocketEvent(event) ? memoized(event, copies, id, reading) : reading()
+    const key = seats ? JSON.stringify([id, member]) : id
+    const copy = event && !isSocketEvent(event) ? memoized(event, copies, key, reading) : reading()
+    return pays === false ? copy.then((held) => ({ ...held, pays })) : copy
   }
 
   /** The copy as it is now, for what the event asks from here on too. */
@@ -162,8 +170,10 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     return true
   }
 
-  const billing = async ({ id, copy: { state } }: Held) =>
-    billingOf(state, names, await paidSince(database(), server, id, new Date(now() - ACTIVATING)))
+  const billing = async ({ id, copy: { state }, pays }: Held) =>
+    pays === false
+      ? billingOf({ benefits: state?.benefits ?? [], subscriptions: [], meters: [] }, names)
+      : billingOf(state, names, await paidSince(database(), server, id, new Date(now() - ACTIVATING)))
 
   function checkBenefit(call: string, benefit: unknown): void {
     if (typeof benefit === "string" && benefits.includes(benefit)) return

@@ -7,10 +7,12 @@ declare module "@hamur/polar" {
   export type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
   export interface PolarAccessGranted {
+    member: string | null
     customer: string
     benefit: BenefitName
   }
   export interface PolarAccessRevoked {
+    member: string | null
     customer: string
     benefit: BenefitName
   }
@@ -49,6 +51,7 @@ declare module "@hamur/polar" {
   }
   export interface PolarProduct {
     benefits: string[]
+    per?: "seat"
     interval?: PolarInterval
     intervalCount?: number
   }
@@ -107,6 +110,7 @@ declare module "@hamur/polar/server" {
     metadata?: Record<string, string | number | boolean>
     additional?: boolean | "elsewhere"
     guest?: boolean
+    seat?: false
   }
   export interface ClaimOptions {
     verifiedEmail: string
@@ -157,6 +161,7 @@ declare module "@hamur/polar/server" {
     | HamurEvent
     | {
         customer: string
+        member?: string
       }
   export function changePlan(
     event: HamurEvent,

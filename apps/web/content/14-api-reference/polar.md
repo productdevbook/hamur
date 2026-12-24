@@ -94,6 +94,7 @@ interface PolarConfig {
 }
 interface PolarProduct {
   benefits: string[] // external IDs, may be empty
+  per?: "seat" // a price by the seat
   interval?: PolarInterval // set for a subscription
   intervalCount?: number // every how many intervals it is paid, 3 with "month" for a quarter; default 1
 }
@@ -131,10 +132,12 @@ interface PolarOrderRefunded {
   full: boolean // nothing of the payment is left
 }
 interface PolarAccessGranted {
+  member: string | null
   customer: string
   benefit: BenefitName
 }
 interface PolarAccessRevoked {
+  member: string | null
   customer: string
   benefit: BenefitName
 }
@@ -154,7 +157,7 @@ A webhook is Polar's when one of the secrets signed its ID, its time and its byt
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 202    | what it says is stored, or there was nothing to store: an older state than the copy, a guest or a deleted customer the copy does not have, an event the module does not use        |
 | 403    | no secret signed it, or it is too old. The log says `refused a webhook: it is 412 s old` or `refused a webhook: no secret of polar.webhookSecret signed it`, at most once a minute |
-| 413    | the body is over 1 MB                                                                                                                                                              |
+| 413    | the body is over 8 MB                                                                                                                                                              |
 | 500    | the database failed or the payload could not be read; Polar sends it again                                                                                                         |
 | 503    | the variable of `polar.webhookSecret` is not set                                                                                                                                   |
 
@@ -226,10 +229,17 @@ An answer that asked for an event is `private, no-store`, and a cached handler o
 ### `Who`
 
 ```ts
-type Who = HamurEvent | { customer: string }
+type Who = HamurEvent | { customer: string; member?: string }
 ```
 
 For an event, the customer is what the file of `polar.customer` returns, and without one the user of the `@hamur/auth` session or of the access token. The user's `id` is the customer's external ID in Polar unless you [linked a customer of another app](#a-customer-of-another-app). A number becomes a string. A user without an `id` is an error. `{ customer }` names one where no request asks, such as in a task. An ID alone is a type error, so one out of a request body is not passed by accident.
+
+With a team, have the file return `{ id, email, member: { id, email, emailVerified }, pays }`. Use the team's ID and billing address outside `member` and the signed-in person's details inside it. Give member IDs the same app prefix as customer IDs when sharing an organization. `pays` must be a boolean. With `false`, checkout and plan changes throw a 403 and billing shows access without the team's money.
+
+- A person gets their own purchases and seats they hold, even when someone else pays.
+- With `member`, access is limited to this team's flat plans and this person's seats in the team. In a task, pass `{ customer: teamId, member: userId }`. Without `member` the question is about the customer as a person.
+- With any `per: "seat"` product, the module checks each new grant's purchase when storing it. Even a flat plan names a member. Until Polar answers, a new grant opens only for that member. Previous grants stay open during the first check. The module retries through `polar:sync`. Access events carry the member's app ID once known and the purchase confirmed, or `null` for customer access.
+- Without any such product, every grant opens for the customer as before. Keep a seat product configured as long as people hold seats. The first product read warns with HAMUR_W7232 when the price and config disagree.
 
 ### `getBilling`
 
@@ -353,10 +363,13 @@ interface CheckoutOptions {
   metadata?: Record<string, string | number | boolean>
   additional?: boolean | "elsewhere" // sells beside what the customer has, or only beside a subscription of the reason `elsewhere`
   guest?: boolean // sells to a visitor without a customer too
+  seat?: false // leave the first seat free
 }
 ```
 
 `to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
+
+A seat product requires a signed-in buyer (HAMUR_E7231). The first seat goes to the member, or to the customer in a personal app. The return, the payment webhook and `polar:sync` try the assignment. When Polar limits requests the product stays in `activating` while the buyer waits. Only the grant gives access. A second click for a different seat holder or while assignment is pending returns `busy`. A one-time seat product can be bought again. Seat purchases do not count as duplicates.
 
 ### A guest
 
@@ -446,7 +459,7 @@ function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<Po
 
 Sends the customer of the event to a new session of Polar's portal, where they cancel, change the card and read their invoices. The portal leads back to `polar.redirect.account`. Each call opens a session of its own, and its address is in no log line and no cache.
 
-The portal can offer products of other apps in the same Polar organization, even ones absent from `polar.products`. When a team shares one customer, everyone allowed to call `openPortal` gets the whole portal. Check billing permissions in the handler before calling it.
+The portal can offer products of other apps in the same Polar organization, even ones absent from `polar.products`. A payer gets the whole portal. A team member with `pays: false` or a person known only by a seat gets a member session for their own benefits when Polar confirms the member role. Otherwise the answer is `none`.
 
 ```ts
 export const manage = defineHandler({ method: "POST", handler: (_, { event }) => openPortal(event) })
@@ -628,6 +641,8 @@ It refunds nothing. A checkout that was open and is paid after the deletion open
 For a linked account, `polar:sync` checks for subscriptions until the last open checkout has expired or been paid. It then clears the checkout rows and keeps the ended link so a late payment or refund has `customer: null`. A new claim can replace that link. Orders created before the new claim still have `customer: null`.
 
 A deleted ID stays deleted for 100 days, so never give one to another account. The module revokes trials that ended without a card before deleting the customer. Give the token `customers:write`, `subscriptions:read` and `subscriptions:write`, and `checkouts:read` to follow an open checkout.
+
+Deleting a member ends their access at once. The deletion task removes the member at Polar. For the only owner, it revokes seats individually and warns with HAMUR_W7233 to appoint another owner.
 
 ### `polarRequest`
 

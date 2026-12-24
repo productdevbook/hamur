@@ -17,6 +17,8 @@ import { PolarRefusedError, refused, unreadable, type PolarCall } from "./reques
 import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
 import type { Usage } from "./usage.ts"
+import { firstSeat, waitingSeats } from "./first-seat.ts"
+import { sellsSeats } from "./billing.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
 
 export interface SyncOptions {
@@ -406,6 +408,16 @@ export function createSync({
       const run: Run = { log, asking, goesOn: () => asking.open && !signal.aborted, isListed: createListed() }
       const parts: Array<{ asks: boolean; again?: boolean; work(run: Run): Promise<void> }> = [
         { asks: true, work: readOrders },
+        {
+          asks: true,
+          work: async () => {
+            if (sellsSeats(names))
+              for (const row of await waitingSeats(database(), server, now())) {
+                if (!run.goesOn()) break
+                await firstSeat(database(), server, call, now(), row.checkout_id)
+              }
+          },
+        },
         { asks: true, work: listRefunds },
         { asks: true, work: readRefunds },
         { asks: true, work: list },
@@ -442,10 +454,11 @@ export function createSync({
       const db = database()
       if ((await fill.left()) === "due") return true
       const job =
-        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' limit 1`
+        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' and name <> 'seats' limit 1`
       if (job || (await waits(true)) || (await waits(false))) return true
       const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
       if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true
+      if (sellsSeats(names) && (await waitingSeats(database(), server, now())).length) return true
       return deletions.isDue()
     },
 

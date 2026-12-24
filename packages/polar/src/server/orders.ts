@@ -8,6 +8,7 @@ import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
 import { checkBy, checkFrom, deleteAgain, deletedAt } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
+import { firstSeat } from "./first-seat.ts"
 import { linkTo } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
@@ -43,6 +44,7 @@ export interface OrderNews {
 }
 
 export interface OrdersOptions {
+  later?(work: () => Promise<void>): void | Promise<void>
   server: PolarServer
   names: Names
   database(): Database
@@ -93,7 +95,18 @@ export const orderOf = (data: unknown): PolarOrder | undefined =>
   })
 
 /** What an order changes: the checkout it came from, and the events the app is told. */
-export function createOrders({ server, names, database, call, externalIdOf, events, settle, log, now }: OrdersOptions) {
+export function createOrders({
+  server,
+  names,
+  database,
+  call,
+  externalIdOf,
+  events,
+  settle,
+  log,
+  now,
+  later = (work) => work(),
+}: OrdersOptions) {
   /** The buyer by the app's ID. Polar still names a deleted customer by it when a new one has it, and the order is not the new one's. */
   async function buyerOf({ id, externalId, deleted }: PolarOrder["customer"]): Promise<string | null> {
     if (deleted || externalId === null) return null
@@ -121,9 +134,12 @@ export function createOrders({ server, names, database, call, externalIdOf, even
 
   /** A paid event can arrive before an earlier one. The order's creation time is not its payment time. */
   async function duplicateOf(order: PolarOrder, product: ProductName, from: Date): Promise<string | null> {
+    if (names.products[product]!.per === "seat") return null
     const benefits = names.products[product]!.benefits
     const covers = (name: string) =>
-      name !== product && benefits.every((benefit) => names.products[name]!.benefits.includes(benefit))
+      name !== product &&
+      names.products[name]!.per !== "seat" &&
+      benefits.every((benefit) => names.products[name]!.benefits.includes(benefit))
     if (!benefits.length || !Object.keys(names.products).some(covers)) return null
     const customer = order.customer.id
     const result = await call("GET", "/v1/events/", {
@@ -276,6 +292,12 @@ export function createOrders({ server, names, database, call, externalIdOf, even
       return { result: "not stored, the order is another customer's than the checkout" }
     await markPaid(database(), server, checkout, new Date(createdAt))
     await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
+    if (names.products[row.product]?.per === "seat")
+      await later(() =>
+        firstSeat(database(), server, call, now(), checkout).catch((error) =>
+          log().error(error, "polar: first seat will be tried again"),
+        ),
+      )
     return { result: "stored", checkedFrom: row.checkedFrom }
   }
 

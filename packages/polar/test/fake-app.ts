@@ -91,6 +91,7 @@ interface FakeAppState {
 }
 
 export interface FakeAppOptions {
+  customerFile?: (event: HamurEvent) => Promise<unknown>
   baseURL?: string
   products?: Record<string, PolarProduct>
   /** For how many milliseconds a benefit has to be gone before it is told. */
@@ -103,6 +104,7 @@ export interface FakeAppOptions {
 export async function fakeApp({
   baseURL = "/",
   products: listed = PRODUCTS,
+  customerFile,
   settle: gone = 0,
   db: given,
 }: FakeAppOptions = {}) {
@@ -175,10 +177,11 @@ export async function fakeApp({
     }
     return answer
   }
+  const seats = Object.values(listed).some((p) => p.per === "seat")
   const read = async (id: string) => {
     calls.push("GET state")
     if (state.failRead) throw new Error("no state")
-    const answer = await readState(polar, id)
+    const answer = await readState(polar, id, undefined, seats)
     return state.ungranted-- > 0 ? { ...answer, state: { ...answer.state, benefits: [] } } : answer
   }
   const base = {
@@ -205,6 +208,7 @@ export async function fakeApp({
   /** What a webhook asks Polar is not among the calls. */
   const quiet = { ...shared, call: (...args: Parameters<typeof call>) => callPolar(polar, ...args) }
   const orders = createOrders({
+    later: (work) => void afterwards.push(work),
     ...quiet,
     externalIdOf: createProducts(quiet).externalIdOf,
     events,
@@ -225,11 +229,13 @@ export async function fakeApp({
   /** A visitor is who the header `x-user` names. */
   const access = createAccess({
     ...shared,
-    customerFile: async (event) => {
-      const id = event.request.headers.get("x-user")
-      const { email = `${id}@buyer.test`, emailVerified } = state
-      return id === null ? null : { id, email, emailVerified, name: "Ada Lovelace" }
-    },
+    customerFile:
+      customerFile ??
+      (async (event) => {
+        const id = event.request.headers.get("x-user")
+        const { email = `${id}@buyer.test`, emailVerified } = state
+        return id === null ? null : { id, email, emailVerified, name: "Ada Lovelace" }
+      }),
     sessionUser: undefined,
   })
   const sleep = async (ms: number) => {
@@ -259,7 +265,7 @@ export async function fakeApp({
     ...syncing,
     async read(id) {
       synced.push(`GET state ${id}`)
-      return state.answerState ? state.answerState(id) : readState(polar, id)
+      return state.answerState ? state.answerState(id) : readState(polar, id, undefined, seats)
     },
     events: untold,
     orders: createOrders({
@@ -286,10 +292,11 @@ export async function fakeApp({
     sleep,
   })
   const webhook = createWebhook({
+    seats,
     server: "fake",
     secret: fake.secret,
     database: () => db,
-    read: (id) => readState(polar, id),
+    read: (id) => readState(polar, id, undefined, seats),
     store: events.store,
     products,
     orders,
@@ -314,7 +321,7 @@ export async function fakeApp({
     events,
     orders,
     synced,
-    readAt: (id: string) => readState(polar, id),
+    readAt: (id: string) => readState(polar, id, undefined, seats),
     /** One run of `polar:sync`, `minutes` later. */
     async sync(minutes = 5, signal = new AbortController().signal, all = false) {
       state.now += minutes * 60_000

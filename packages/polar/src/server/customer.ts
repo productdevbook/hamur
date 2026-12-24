@@ -9,6 +9,8 @@ export interface Customer {
   id: string
   /** The link, for a user who has the customer of another app of the organization. */
   linked?: Link
+  member?: { id: string; email?: unknown; emailVerified?: unknown }
+  pays?: boolean
   email?: unknown
   /** `false` for an address that may be another's; left out, the app vouches for it. */
   emailVerified?: unknown
@@ -41,7 +43,24 @@ export async function requestCustomer(
   const customerOf = (subject: string, found: unknown): Customer | undefined => {
     if (!found) return undefined
     const { id, email, emailVerified, name } = found as Record<string, unknown>
-    return { id: customerId(subject, id), email, emailVerified, name }
+    const buyer: Customer = { id: customerId(subject, id), email, emailVerified, name }
+    if (customerFile && typeof found === "object" && "member" in found && found.member !== undefined) {
+      const { member, pays } = found as Record<string, unknown>
+      if (typeof pays !== "boolean")
+        throw new DiagnosticError(HAMUR_E7201, {
+          subject: "the pays that polar.customer returns",
+          expected: "true or false beside member",
+          shown: typeof pays,
+        })
+      const person = (member ?? {}) as Record<string, unknown>
+      buyer.member = {
+        id: customerId("the member.id that polar.customer returns", person.id),
+        email: person.email,
+        emailVerified: person.emailVerified,
+      }
+      buyer.pays = pays
+    }
+    return buyer
   }
   if (customerFile) return customerOf("the id that polar.customer returns", await customerFile(event))
   // A request with an access token has no session: its user is on the context.

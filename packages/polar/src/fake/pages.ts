@@ -184,6 +184,7 @@ ${back(returnUrl)}`,
       const session = change.data.sessions.find((held) => held.token === token)
       if (!session || session.expiresAt <= change.now())
         return missing("This portal link is wrong or over an hour old. Open the portal from the app again.")
+      if (session.member) return page("Benefits", html`<h1>Benefits</h1>${back(session.returnUrl)}`)
       if (!form) return portalPage(change.data, session.customer, session.returnUrl)
       const row = change.data.subscriptions.find(
         (held) => held.id === form.get("subscription") && held.customer === session.customer && isBillable(held),

@@ -122,10 +122,14 @@ export function createShop(options: ShopOptions) {
     ...options,
 
     /** The customer of the request; a 401 without one, and for one whose account is deleted, whose session elsewhere may still go on. */
-    async buyer(event: HamurEvent): Promise<Customer> {
+    async buyer(event: HamurEvent, portal = false): Promise<Customer> {
       const found = await customer(event)
       if (!found || (await deletedAt(database(), server, found.linked?.id ?? found.id)))
         throw createError({ status: 401, message: "Unauthorized" })
+      if (found.member && (await deletedAt(database(), server, found.member.id)))
+        throw createError({ status: 401, message: "Unauthorized" })
+      if (!portal && found.pays === false)
+        throw createError({ status: 403, message: "This needs someone who pays for the team" })
       return found
     },
 

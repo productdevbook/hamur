@@ -15,6 +15,7 @@ import { HAMUR_W7219 } from "../diagnostics/HAMUR_W7219.ts"
 import { HAMUR_W7220 } from "../diagnostics/HAMUR_W7220.ts"
 
 export interface WebhookOptions {
+  seats?: boolean
   server: PolarServer
   /** The value of `polar.webhookSecret`, or the error that says it is not set. */
   secret(): string
@@ -29,7 +30,7 @@ export interface WebhookOptions {
   heard?(webhook: HeardWebhook): void
 }
 
-const MAX_BODY = 1024 * 1024
+const MAX_BODY = 8 * 1024 * 1024
 const MINUTE = 60_000
 
 const empty = (status: number) => new Response(null, { status })
@@ -50,6 +51,7 @@ const word = (value: unknown): string => (typeof value === "string" && /^[\w.-]{
 export function createWebhook({
   server,
   secret,
+  seats,
   database,
   read,
   store,
@@ -80,7 +82,7 @@ export function createWebhook({
 
   /** What a payload of the version the module reads says a customer has. */
   function stated({ type, data }: Record<string, unknown>, asOf: Date): DatedState {
-    const state = type === "customer.deleted" ? emptyState() : stateOf(data)
+    const state = type === "customer.deleted" ? emptyState() : stateOf(data, seats)
     if (!state || Number.isNaN(asOf.getTime())) throw unreadable(type)
     const deleted = type === "customer.deleted" || (isObject(data) && data.deleted_at != null)
     return { state, polarId: polarIdOf(data), asOf, deleted }
@@ -110,7 +112,7 @@ export function createWebhook({
         if (!ids.length) return "not stored, a customer the app has no ID of"
         const change = isRead(version, "the customer", log) ? stated(payload, told) : undefined
         let stored = false
-        for (const id of ids) if (await store(id, change ?? (await readAfter(told, id)))) stored = true
+        for (const id of ids) if (await store(id, change ?? (await readAfter(told, id)), true)) stored = true
         return stored ? "stored" : "dropped, the copy is as late"
       }
       case "product.created":

@@ -1,5 +1,7 @@
 import type { Database } from "@hamur/db"
-import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_W7232 } from "../diagnostics/HAMUR_W7232.ts"
+import { useLogger } from "hamur/server"
+import { diagnostic, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarInterval, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
@@ -142,7 +144,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       const answer = await call("GET", path, { query })
       if (!answer.ok) throw refused("GET", path, answer)
       const rows =
-        isObject(answer.data) && Array.isArray(answer.data.items) ? answer.data.items.map(rowOf) : [undefined]
+        isObject(answer.data) && Array.isArray(answer.data.items) ? answer.data.items.map(checked) : [undefined]
       const asOf = answer.at ?? new Date(now())
       for (const row of rows) {
         if (!row) throw unreadable(`answered GET ${path} without a list of products`)
@@ -160,13 +162,27 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       if (isMissing(answer)) return undefined
       throw refused("GET", path, answer)
     }
-    const row = rowOf(answer.data)
+    const row = checked(answer.data)
     if (!row) throw unreadable("answered GET /v1/products/<id> without a product")
     await write(row, answer.at ?? new Date(now()))
     return row
   }
 
   const listed = Object.keys(names.products)
+  const warned = new Set<string>()
+  function checked(data: unknown) {
+    const row = rowOf(data)
+    if (row?.external_id && listed.includes(row.external_id) && isObject(data) && Array.isArray(data.prices)) {
+      const seat = data.prices.some((p) => isObject(p) && p.amount_type === "seat_based" && !p.is_archived)
+      if (seat !== (names.products[row.external_id]!.per === "seat") && !warned.has(row.external_id)) {
+        warned.add(row.external_id)
+        useLogger()
+          .child({ name: "polar" })
+          .warn(diagnostic(HAMUR_W7232, { product: row.external_id }))
+      }
+    }
+    return row
+  }
 
   return {
     async getProducts() {
@@ -200,7 +216,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     },
 
     async store(data, asOf) {
-      const row = rowOf(data)
+      const row = checked(data)
       if (!row) return false
       await write(row, asOf)
       return true

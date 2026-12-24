@@ -41,6 +41,25 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
   /** Gives and takes grants until `source` has opened exactly `benefits`. */
   function grant({ data, now }: Change, customer: string, source: string, benefits: readonly string[]): void {
     data.grants = data.grants.filter((held) => held.source !== source || benefits.includes(held.benefit))
+    const subscription = data.subscriptions.find((s) => s.id === source)
+    const product = subscription?.product ?? data.orders.find((o) => o.id === source)?.product
+    if (product && catalog.sold(product)?.per === "seat") {
+      for (const seat of data.seats.filter(
+        (s) => (s.subscription_id ?? s.order_id) === source && s.status === "claimed",
+      )) {
+        for (const benefit of new Set(benefits))
+          if (!data.grants.some((g) => g.source === source && g.benefit === benefit && g.member === seat.member_id))
+            data.grants.push({
+              id: crypto.randomUUID(),
+              createdAt: now(),
+              customer,
+              benefit,
+              source,
+              member: seat.member_id,
+            })
+      }
+      return
+    }
     for (const benefit of new Set(benefits))
       if (!data.grants.some((held) => held.source === source && held.benefit === benefit))
         data.grants.push({ id: crypto.randomUUID(), createdAt: now(), customer, benefit, source })
@@ -90,6 +109,13 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       deletedAt: null,
       ...fields,
     }
+    data.members.push({
+      id: crypto.randomUUID(),
+      customer_id: customer.id,
+      external_id: customer.externalId,
+      email: customer.email,
+      role: "owner",
+    })
     data.customers.push(customer)
     return customer
   }
@@ -173,6 +199,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
 
   return {
     addCustomer,
+    grant,
     buy,
     sendState,
 

@@ -5,6 +5,7 @@ import type { ProductName } from "../index.ts"
 import { isAbout, refused, unavailable } from "./request.ts"
 import { isRunning, noteFailure, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
+import { sellsSeats } from "./billing.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
 /** Why there is no portal: Polar does not know the customer, who never bought anything. */
@@ -46,14 +47,46 @@ export function createPortal(shop: Shop) {
 
   return {
     async openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>> {
-      const { id, linked } = await shop.buyer(event)
-      const body = { external_customer_id: id, return_url: shop.addressOf(event, targets.account) }
+      const buyer = await shop.buyer(event, true)
+      const { id, linked, member, pays } = buyer
+      const restricted = pays === false
+      let holder = id
+      let person: string | undefined
+      let expected = linked?.polarId
+      if (restricted || (!member && sellsSeats(shop.names) && !linked && !(await shop.customerAt(id)))) {
+        const user = member?.id ?? id
+        const rows = await shop.database().sql<{ member_id: string; customer_id: string; polar_id: string }>`
+          select m.member_id,m.customer_id,m.polar_id from polar_members m join polar_customers c on c.server=m.server and c.id=m.customer_id and c.polar_id=m.polar_id
+          where m.server=${shop.server} and m.user_id=${user} and m.ended_at is null and c.deleted_at is null and c.delete_at is null and (${restricted ? 1 : 0}=0 or m.customer_id=${id}) order by m.member_id limit 1`
+        const found = rows[0]
+        if (!found || (expected && found.polar_id !== expected)) return fail(409, { reason: "none" })
+        const check = await call(
+          "GET",
+          `/v1/customers/${encodeURIComponent(found.polar_id)}/members/${encodeURIComponent(found.member_id)}`,
+        )
+        if (
+          !check.ok ||
+          !isObject(check.data) ||
+          check.data.id !== found.member_id ||
+          check.data.customer_id !== found.polar_id ||
+          check.data.role !== "member"
+        )
+          return fail(409, { reason: "none" })
+        holder = found.customer_id
+        person = found.member_id
+        expected = found.polar_id
+      }
+      const body = {
+        external_customer_id: holder,
+        ...(person ? { member_id: person } : {}),
+        return_url: shop.addressOf(event, targets.account),
+      }
       const answer = await call("POST", SESSIONS, { body })
       if (!answer.ok) {
         if (isAbout(answer, "external_customer_id")) return fail(409, { reason: "none" })
         throw refused("POST", SESSIONS, answer)
       }
-      if (linked && (!isObject(answer.data) || answer.data.customer_id !== linked.polarId))
+      if (expected && (!isObject(answer.data) || answer.data.customer_id !== expected))
         return fail(409, { reason: "none" })
       const url = isObject(answer.data) ? answer.data.customer_portal_url : undefined
       if (typeof url !== "string" || !/^https?:\/\//.test(url))

@@ -234,7 +234,7 @@ test("listeners hear of the payment and of the access", async () => {
       duplicateOf: null,
     paidAt: expect.any(String),
     },
-    { event: "polar.access.granted", customer: "u9", benefit: "handbook" },
+    { event: "polar.access.granted", customer: "u9", benefit: "handbook",member:null },
   ])
 })
 

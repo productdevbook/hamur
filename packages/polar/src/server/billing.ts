@@ -33,6 +33,9 @@ export interface Names {
   meters: readonly string[]
 }
 
+export const sellsSeats = ({ products }: Names): boolean =>
+  Object.values(products).some((product) => product.per === "seat")
+
 export const benefitsOf = ({ products }: Names): string[] => [
   ...new Set(Object.values(products).flatMap(({ benefits }) => benefits)),
 ]

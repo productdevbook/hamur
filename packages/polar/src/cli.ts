@@ -116,7 +116,12 @@ async function runSync({ options, hamur, access, deps, out }: Run, all: boolean)
       call,
       async read(id: string) {
         try {
-          const state = await readState(access, id, slow)
+          const state = await readState(
+            access,
+            id,
+            slow,
+            Object.values(options.products).some((p) => p.per === "seat"),
+          )
           done.add(id)
           missed.delete(id)
           return state

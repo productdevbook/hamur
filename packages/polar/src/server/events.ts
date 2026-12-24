@@ -2,13 +2,15 @@ import type { Database } from "@hamur/db"
 import type { Logger } from "hamur/server"
 import type { PolarAccessGranted, PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
-import { benefitsOf, type Names } from "./billing.ts"
+import type { PolarCall } from "./request.ts"
+import { benefitsOf, sellsSeats, type Names } from "./billing.ts"
 import { endTelling, linkCustomer, readCopy, storeState, takeTelling } from "./copy.ts"
 import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
 import { linkTo } from "./links.ts"
 import type { DatedState } from "./state.ts"
 
 export interface EventsOptions {
+  call?: PolarCall
   server: PolarServer
   names: Names
   database(): Database
@@ -26,7 +28,7 @@ export interface EventsOptions {
 export interface Events {
   link(id: string, customer: string, polarId: string): Promise<boolean>
   /** Stores a state with the events of what it changes; `false` when the copy is as late or later. */
-  store(id: string, state: DatedState): Promise<boolean>
+  store(id: string, state: DatedState, defer?: boolean): Promise<boolean>
   /** Writes the events that have no row yet, and tells them later; the IDs of those that are new. */
   write(events: NewEvent[]): Promise<string[]>
   /** Tells the events that are due, the oldest first. */
@@ -50,9 +52,11 @@ export function createEvents({
   later,
   log,
   now,
+  call,
   patience = CLAIM,
 }: EventsOptions): Events {
-  const tells = { benefits: benefitsOf(names), settle, now }
+  const seats = sellsSeats(names)
+  const tells = { benefits: benefitsOf(names), settle, now, seats, call }
 
   /** Whether the listeners are done in time; what one does after that is its own. */
   async function isHeard(work: Promise<void>): Promise<boolean> {
@@ -68,10 +72,30 @@ export function createEvents({
   }
 
   /** Whether the copy still says what an event of access does; `undefined` while a benefit is gone too short to know. */
-  async function isStill(name: string, { customer, benefit: about }: PolarAccessGranted): Promise<boolean | undefined> {
+  async function isStill(
+    name: string,
+    { customer, benefit: about, member }: PolarAccessGranted,
+  ): Promise<boolean | undefined> {
     const { state } = await readCopy(database(), server, customer)
-    if (state?.leaving?.some(({ benefit, back }) => benefit === about && !back)) return undefined
-    const held = state?.benefits.some(({ benefit }) => benefit === about) ?? false
+    if (state?.leaving?.some((mark) => mark.benefit === about && !mark.back && (mark.member ?? null) === member))
+      return undefined
+    let held =
+      state?.benefits.some(
+        (g) =>
+          g.benefit === about &&
+          (seats && g.to === "member" ? !g.ask && !!member && g.user === member : member === null),
+      ) ?? false
+    if (held && member) {
+      const ids = new Set(
+        state?.benefits
+          .filter((g) => g.benefit === about && g.to === "member" && !g.ask && g.user === member)
+          .map((g) => g.member),
+      )
+      const current = await database().sql<{
+        member_id: string
+      }>`select member_id from polar_members where server=${server} and customer_id=${customer} and user_id=${member} and ended_at is null`
+      held = current.some((row) => ids.has(row.member_id))
+    }
     return held === (name === "polar.access.granted")
   }
 
@@ -101,6 +125,7 @@ export function createEvents({
       row.name === "polar.access.granted" || row.name === "polar.access.revoked"
         ? (payload as PolarAccessGranted)
         : undefined
+    if (access && access.member === undefined) access.member = null
     const free = new Date(at.getTime() + LEASE)
     if (access && !(await takeTelling(db, server, access.customer, at, free))) {
       await db.run`update polar_events set due_at = ${new Date(at.getTime() + TURN)} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${until}`
@@ -157,9 +182,21 @@ export function createEvents({
       return true
     },
 
-    async store(id, state) {
-      const { stored, events } = await storeState(database(), server, id, state, tells)
+    async store(id, state, defer) {
+      const delayed = seats && defer
+      const { stored, events } = await storeState(
+        database(),
+        server,
+        id,
+        state,
+        delayed ? { ...tells, call: undefined } : tells,
+      )
       await tellLater(events)
+      if (stored && delayed && state.state.benefits.length)
+        await later(async () => {
+          const resolved = await storeState(database(), server, id, state, { ...tells, resolving: true })
+          for (const key of resolved.events) await tell(key)
+        })
       return stored
     },
 

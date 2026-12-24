@@ -39,6 +39,7 @@ export interface FakeCheckout {
 }
 
 export interface FakeSession {
+  member?: string
   id: string
   token: string
   createdAt: string
@@ -104,6 +105,7 @@ export interface FakeRefund {
 
 /** A benefit that a subscription or an order opened. */
 export interface FakeGrant {
+  member?: string
   id: string
   createdAt: string
   customer: string
@@ -145,6 +147,15 @@ export interface FakeData {
   subscriptions: FakeSubscription[]
   orders: FakeOrder[]
   refunds: FakeRefund[]
+  members: Array<{ id: string; customer_id: string; external_id: string | null; email: string; role: string }>
+  seats: Array<{
+    id: string
+    customer_id: string
+    member_id: string
+    order_id: string | null
+    subscription_id: string | null
+    status: string
+  }>
   grants: FakeGrant[]
   usage: FakeUsage[]
   webhooks: FakeWebhook[]
@@ -180,6 +191,8 @@ export const emptyData = (now: number): FakeData => ({
   orders: [],
   refunds: [],
   grants: [],
+  members: [],
+  seats: [],
   usage: [],
   webhooks: [],
   sent: [],

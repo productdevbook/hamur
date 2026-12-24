@@ -24,12 +24,12 @@ export function customerPath(id: string): string {
 }
 
 /** The state of the customer with the external ID `id`, asked of Polar; someone Polar does not know has nothing. */
-export async function readState(access: PolarAccess, id: string, deps?: PolarDeps): Promise<DatedState> {
+export async function readState(access: PolarAccess, id: string, deps?: PolarDeps, seats = false): Promise<DatedState> {
   const path = `${customerPath(id)}/state`
   const request = `GET ${shownPath(path)}`
   const answer = await callPolar(access, "GET", path, {}, deps)
   if (!answer.ok && !isMissing(answer)) throw new PolarRefusedError(request, answer.status, answer.type, answer.detail)
-  const state = answer.ok ? stateOf(answer.data) : emptyState()
+  const state = answer.ok ? stateOf(answer.data, seats) : emptyState()
   if (!state || !answer.at) throw unreadable(`answered ${request} without ${state ? "a date" : "a customer state"}`)
   return { state, polarId: answer.ok ? polarIdOf(answer.data) : undefined, asOf: answer.at }
 }

@@ -15,6 +15,8 @@ import {
   releaseCheckout,
   type CheckoutKey,
 } from "./checkouts.ts"
+import { firstSeat } from "./first-seat.ts"
+import { HAMUR_E7231 } from "../diagnostics/HAMUR_E7231.ts"
 import { linkFor } from "./links.ts"
 import type { Customer } from "./customer.ts"
 import { isAbout, refused, unavailable, type PolarRefusal } from "./request.ts"
@@ -39,6 +41,8 @@ export interface CheckoutOptions {
   additional?: boolean | "elsewhere"
   /** Sells to a visitor without a customer too: Polar asks for the email address. */
   guest?: boolean
+  /** Leave the first seat free for someone else. */
+  seat?: false
 }
 
 /** Why there is no checkout. `product` is what they are subscribed to. */
@@ -127,7 +131,7 @@ export function createCheckout(shop: Shop) {
       // Whether Polar sells a second one is a setting of the organization, which the app knows and this call does not.
       if (open.length && options.additional !== "elsewhere") return { reason: "elsewhere" }
     }
-    if (!product.benefits.length) return undefined
+    if (product.per === "seat" || !product.benefits.length) return undefined
     if (holds(state, product)) return { reason: "owned" }
     // Paid, and Polar has not granted yet: a second checkout now would be a second payment.
     if (paidAt && !product.interval && now() - paidAt.getTime() < HOUR) return { reason: "owned" }
@@ -235,7 +239,8 @@ export function createCheckout(shop: Shop) {
 
   /** A benefit may wait indefinitely for the buyer to connect an account. Even an older payment counts. */
   async function paidPurchase({ buyer, product, name, options }: Sale): Promise<boolean> {
-    if (product.interval || !product.benefits.length || options.additional === true) return false
+    if (product.per === "seat" || product.interval || !product.benefits.length || options.additional === true)
+      return false
     const customer = buyer.linked ? { customer_id: buyer.linked.polarId } : { external_customer_id: buyer.id }
     const path = "/v1/orders/"
     const answer = await call("GET", path, {
@@ -255,6 +260,11 @@ export function createCheckout(shop: Shop) {
 
   /** The address of the customer's one checkout for the product, made here or by another call; a buyer never gets one that no row has. */
   async function open(sale: Sale): Promise<string | CheckoutFailure> {
+    const person = sale.buyer.member ?? sale.buyer
+    const seat =
+      sale.product.per === "seat" && sale.options.seat !== false && text(person.email)
+        ? { user: sale.buyer.member?.id ?? sale.buyer.linked?.id ?? sale.buyer.id, email: person.email }
+        : undefined
     const key: CheckoutKey = { server, customer: sale.buyer.id, product: sale.name }
     const { to, back } = sale
     let waited = 0
@@ -290,7 +300,9 @@ export function createCheckout(shop: Shop) {
         cleared = row.checkoutId
       }
       if (await paidPurchase(sale)) return { reason: "owned" }
+      if (row?.paidAt && row.seatUser) return { reason: "busy" }
       if (reuse !== undefined) {
+        if (row?.seatUser !== (seat?.user ?? null)) return { reason: "busy" }
         // A later click can explicitly ask to buy again using the same address.
         if (sale.options.additional === true)
           await database()
@@ -315,7 +327,7 @@ export function createCheckout(shop: Shop) {
           await releaseCheckout(database(), key, until)
           return made
         }
-        if (await recordCheckout(database(), key, until, made)) return made.url
+        if (await recordCheckout(database(), key, until, { ...made, seat })) return made.url
       } catch (error) {
         // Where this fails too, the claim lapses.
         await releaseCheckout(database(), key, until).catch(() => {})
@@ -358,11 +370,18 @@ export function createCheckout(shop: Shop) {
       const to = pathOf("to", options.to, targets.account)
       const back = pathOf("back", options.back, targets.pricing)
       if (options.guest && !(await shop.customer(event))) {
+        if (product.per === "seat") throw new DiagnosticError(HAMUR_E7231, { product: name })
         await shop.limitGuest(event)
         const opened = await openForGuest({ event, name, to, back, options })
         return typeof opened === "string" ? sendTo(event, opened) : fail(409, opened)
       }
       const buyer = await shop.standing(event, await shop.buyer(event))
+      if (product.per === "seat" && options.seat !== false) {
+        const person = buyer.member ?? buyer
+        if (!text(person.email)) return fail(409, { reason: "email", problem: "missing" })
+        if (person.emailVerified !== undefined && !person.emailVerified)
+          return fail(409, { reason: "email", problem: "unverified" })
+      }
       const { email, emailVerified } = buyer
       // An address of someone else would take it from them at Polar. A database may have 0 or null for false.
       if (text(email) && emailVerified !== undefined && !emailVerified)
@@ -400,6 +419,7 @@ export function createCheckout(shop: Shop) {
       const product = Object.hasOwn(products, row.product) ? products[row.product] : undefined
       let granted = false
       try {
+        if (product?.per === "seat") await firstSeat(database(), server, call, now(), id)
         granted = await awaitBenefits(visitor.id, product)
       } catch (error) {
         noteFailure(event, error)

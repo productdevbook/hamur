@@ -12,7 +12,13 @@ import type { Database, Dialect } from "../../db/src/types.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 
-const FILES = ["0001_polar.sql", "0002_interval_count.sql", "0003_links.sql", "0004_checkout_intent.sql"]
+const FILES = [
+  "0001_polar.sql",
+  "0002_interval_count.sql",
+  "0003_links.sql",
+  "0004_checkout_intent.sql",
+  "0005_members.sql",
+]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
@@ -64,8 +70,26 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "order_id",
       "check_at",
       "checked_from",
+      "seat_user",
+      "seat_email",
+      "seat_due",
     ],
     primaryKey: ["server", "customer_id", "product"],
+  },
+  polar_members: {
+    columns: [
+      "server",
+      "member_id",
+      "customer_id",
+      "polar_id",
+      "owner",
+      "user_id",
+      "email",
+      "seat_of",
+      "due_at",
+      "ended_at",
+    ],
+    primaryKey: ["server", "member_id"],
   },
   polar_links: {
     columns: ["server", "id", "customer", "polar_id", "orders_from", "ended_at", "due_at"],
@@ -222,6 +246,6 @@ test("each dialect has the same files, and every key starts with server", async 
     expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1]!).toSorted()).toEqual(
       Object.keys(TABLES).toSorted(),
     )
-    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(8)
+    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(Object.keys(TABLES).length)
   }
 })
