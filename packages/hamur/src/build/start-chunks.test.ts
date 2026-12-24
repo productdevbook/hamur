@@ -53,16 +53,15 @@ describe("startRuns", () => {
     expect(runs({})).toEqual(["e1 e2", "m1 m2", "r1 r2 r3"])
   })
 
-  test("parts the packages' code from the app's where that moves the fewest bytes, and never changes the order", () => {
+  test("parts the packages' code from the app's, but for a few bytes of packages between it, and never changes the order", () => {
     const own = (name: string) => chunk("", { input: `/app/lib/${name}.ts` })
+    const large = chunk("", { bytes: 40_000 })
     expect(
       runs({
-        root: chunk("r1 r2 r3 r4 r5", { point: ROOT }),
-        r2: chunk("", { bytes: 90 }),
-        r4: own("r4"),
-        r5: own("r5"),
+        root: chunk("r1 r2 r3 r4 r5 r6 r7", { point: ROOT }),
+        ...{ r2: large, r3: own("r3"), r4: chunk(), r5: own("r5"), r6: large, r7: chunk() },
       }),
-    ).toEqual(["e1 e2", "m1 m2", "r1 r2 r3", "r4 r5"])
+    ).toEqual(["e1 e2", "m1 m2", "r1 r2", "r3 r4 r5", "r6 r7"])
   })
 
   test("keeps a chunk an island loads out of a run the island does not load as a whole", () => {

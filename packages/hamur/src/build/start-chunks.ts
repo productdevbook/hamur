@@ -28,6 +28,7 @@ export interface StartGraph {
 }
 
 const NAMESPACE = "hamur-start"
+const PACKAGES_APART = 32 * 1024
 const NAMESPACED = /^[a-z][\w+.-]+:/i
 
 const linksOf = (outputs: Outputs, path: string, kinds: readonly string[]): string[] =>
@@ -55,22 +56,33 @@ function reachable(outputs: Outputs, roots: readonly string[], stops: ReadonlySe
   return seen
 }
 
-/** How many chunks of `order` come before the point that best parts the packages' code from the app's, so an edit of the app leaves the packages' file as it was. */
-function packagesEnd(outputs: Outputs, order: readonly string[], ownDirs: readonly string[]): number {
+/**
+ * Whether each chunk of `order` goes with the app's own code, so an edit of the app leaves the files of its packages as they were.
+ * Packages of fewer than `PACKAGES_APART` bytes in a row are not worth a file and go with the app's code beside them.
+ */
+function withApp(outputs: Outputs, order: readonly string[], ownDirs: readonly string[]): boolean[] {
   const own = (input: string) => {
     if (NAMESPACED.test(input) && !isAbsolute(input)) return true
     const path = realPath(metafilePath(input))
     return !/[\\/]node_modules[\\/]/.test(path) && ownDirs.some((dir) => isInside(path, realPath(dir)))
   }
-  let packages = 0
-  let most = 0
-  let end = 0
-  for (const [at, path] of order.entries()) {
+  const sizes = order.map((path) => {
+    let app = 0
+    let packages = 0
     for (const [input, { bytesInOutput }] of Object.entries(outputs[path]!.inputs))
-      packages += own(input) ? -bytesInOutput : bytesInOutput
-    if (packages > most) [most, end] = [packages, at + 1]
+      if (own(input)) app += bytesInOutput
+      else packages += bytesInOutput
+    return { app: app > packages, bytes: app + packages }
+  })
+  const marks: boolean[] = []
+  while (marks.length < sizes.length) {
+    const next = sizes.findIndex(({ app }, at) => at >= marks.length && app)
+    const stretch = sizes.slice(marks.length, next === -1 ? undefined : next)
+    const small = stretch.reduce((sum, { bytes }) => sum + bytes, 0) < PACKAGES_APART
+    marks.push(...stretch.map(() => small))
+    if (next !== -1) marks.push(true)
   }
-  return end
+  return marks
 }
 
 /** The chunks a page's document, plugins and root load, in the order they run, and `stages`, the three that load them. */
@@ -112,12 +124,12 @@ export function startRuns(outputs: Outputs, { ownDirs, root, afterStart = [] }: 
   mark(reachable(outputs, [modules], new Set(stages)), "early:", (path) => !beforeRoot.has(path))
 
   const ofEntry = new Set(runOrder(outputs, [entry]))
-  const end = packagesEnd(outputs, order, ownDirs)
+  const app = withApp(outputs, order, ownDirs)
   const runs: string[][] = []
   let last: string | undefined
   for (const [at, path] of order.entries()) {
     // An entry point keeps its file: an import() or the document names it.
-    const kind = outputs[path]!.entryPoint ? undefined : `${ofEntry.has(path)} ${at < end} ${kinds.get(path)}`
+    const kind = outputs[path]!.entryPoint ? undefined : `${ofEntry.has(path)} ${app[at]} ${kinds.get(path)}`
     if (kind !== undefined) {
       if (kind === last) runs.at(-1)!.push(path)
       else runs.push([path])
