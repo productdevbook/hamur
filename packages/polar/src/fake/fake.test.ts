@@ -5,6 +5,7 @@ import { signingKeys, webhookProblem } from "../server/signature.ts"
 import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
 import { problemsOf, type SchemaName } from "../../test/schema.ts"
 import { periodEnd } from "./actions.ts"
+import type { FakeData } from "./data.ts"
 import { NOTE } from "./pages.ts"
 
 const DAY = 86_400_000
@@ -479,18 +480,28 @@ describe("the API", () => {
     expect(await app.benefits()).toEqual(["pro"])
   })
 
-  test("an order keeps the period of an archived product after a change of plan", async () => {
-    await app.act("pay", "u1", "pro-monthly")
-    const [{ id }] = (await stateOf()).active_subscriptions
-    app.state.now += DAY
-    await ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: "pro-yearly" }, 200, "Subscription")
-    await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"pro-monthly"', '"old-plan"'))
-    const [plan] = await list("/v1/products/?external_id=old-plan&catalog_status=live", "Product")
-    const original = (await list("/v1/orders/", "Order")).find((row) => row.billing_reason === "subscription_create")
-    const period = { recurring_interval: "month", recurring_interval_count: 1 }
-    expect(original?.product).toMatchObject(period)
-    expect(plan).toMatchObject(period)
-  })
+  test.each(["current", "legacy"])(
+    "an order in a %s file keeps the period of an archived product after a change of plan",
+    async (version) => {
+      await app.act("pay", "u1", "pro-monthly")
+      if (version === "legacy") {
+        const file: FakeData = JSON.parse(await readFile(app.file, "utf8"))
+        delete file.orders[0]!.period!.interval
+        delete file.orders[0]!.period!.intervalCount
+        delete file.subscriptions[0]!.intervalCount
+        await writeFile(app.file, JSON.stringify(file))
+      }
+      const [{ id }] = (await stateOf()).active_subscriptions
+      app.state.now += DAY
+      await ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: "pro-yearly" }, 200, "Subscription")
+      await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"pro-monthly"', '"old-plan"'))
+      const [plan] = await list("/v1/products/?external_id=old-plan&catalog_status=live", "Product")
+      const original = (await list("/v1/orders/", "Order")).find((row) => row.billing_reason === "subscription_create")
+      const period = { recurring_interval: "month", recurring_interval_count: 1 }
+      expect(original?.product).toMatchObject(period)
+      expect(plan).toMatchObject(period)
+    },
+  )
 
   test("a subscription changes its product, is cancelled and is resumed", async () => {
     await app.act("pay", "u1", "pro-monthly")
