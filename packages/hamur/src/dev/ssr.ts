@@ -23,6 +23,7 @@ import {
   runtimeConfigLines,
   serverEntryOptions,
   webManifestOption,
+  earlyTapsOption,
 } from "../build/modules/server-entry.ts"
 import { devAssetUrl, loaderGuard, preprocessorGuard } from "../build/assets.ts"
 import { queryGuard } from "../build/query.ts"
@@ -347,6 +348,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
         `devRoot: ${q(hamur.options.rootDir)}`,
         ...(devBindings ? [`devBindings: ${q(devBindings)}`] : []),
         `adapterName: ${q(hamur.adapter.name)}`,
+        ...earlyTapsOption(hamur),
         `resourceInfo: ${q(resourceInfo(hamur.options.rootDir))}`,
         ...(recordSpans(hamur) ? ["devSpans: true"] : []),
         `devSlowWarning: ${q(hamur.options.devServer.slowWarning)}`,

@@ -22,6 +22,7 @@ import {
 } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
+import { earlyTaps } from "../app/early-taps.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
 import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
@@ -461,21 +462,29 @@ let readEarly: { text: string | null | undefined; read: ReturnType<typeof readPa
 
 /**
  * The production entry's `#hamur/app-modules` import, once the payload's chunk table is set; `undefined` when it failed twice with a
- * chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` are released.
+ * chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` and the taps held for `rootId` are released.
  */
-export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldClicks): Promise<T | undefined> {
+export async function loadAppModules<T>(
+  load: () => Promise<T>,
+  rootId: string,
+  clicks?: HeldClicks,
+): Promise<T | undefined> {
+  const release = () => {
+    releaseClicks(clicks)
+    earlyTaps()?.(document.getElementById(rootId), true)
+  }
   readEarly = { text: document.getElementById(payloadId())?.textContent, read: readPayload() }
   adoptChunks(readEarly.read.payload)
   try {
     return await loadChunk(load)
   } catch (error) {
     if (!isChunkError(error)) {
-      releaseClicks(clicks)
+      release()
       throw error
     }
     logClient("error", error)
     if (chunkErrorsMode() !== "manual" && reloadApp()) clicks?.stop()
-    else releaseClicks(clicks)
+    else release()
     return undefined
   }
 }
@@ -484,11 +493,16 @@ export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldCli
 export async function start(options: ClientOptions): Promise<void> {
   const painted = Promise.withResolvers<void>()
   const earlyReads = new AbortController()
+  const taps = earlyTaps()
+  if (taps) taps.load = () => import("../app/replay-taps.ts")
+  const page: { scripts?: Promise<void> | void } = {}
   try {
-    await startApp(options, painted.promise, earlyReads)
+    await startApp(options, painted.promise, earlyReads, page)
   } finally {
     earlyReads.abort()
     releaseClicks(options.clicks)
+    // After `app:mounted`, where a page without a UI library adds its listeners, and the start of the page's scripts.
+    void Promise.resolve(page.scripts).then(() => earlyTaps()?.(document.getElementById(options.rootId)))
     painted.resolve()
   }
 }
@@ -545,6 +559,7 @@ async function startApp(
   }: ClientOptions,
   painted: Promise<void>,
   earlyReads: AbortController,
+  first: { scripts?: Promise<void> | void },
 ): Promise<void> {
   const early = readEarly
   readEarly = undefined
@@ -792,7 +807,7 @@ async function startApp(
     },
     ...(resumed ? { resumed, loadErrorPage } : {}),
   }
-  const withPageScripts = (run: (scripts: PageScripts) => Promise<void>): void => {
+  const withPageScripts = (run: (scripts: PageScripts) => Promise<void>): Promise<void> => {
     pageScripts ??= featureOf(features, "pageScripts", FEATURE_CHUNKS.pageScripts).then(
       (feature) => feature.pageScriptsOf(document, pageScriptHost),
       (error) => {
@@ -800,15 +815,15 @@ async function startApp(
         throw error
       },
     )
-    void pageScripts.then(run).catch(logError)
+    return pageScripts.then(run).catch(logError)
   }
   /** Starts the page scripts a component named after its page was shown. */
   function nameScripts(): void {
     if (scriptsHeld || scriptsOf === null) return
     const listed = listedScripts()
-    if (listed.length) withPageScripts((scripts) => scripts.name(listed))
+    if (listed.length) void withPageScripts((scripts) => scripts.name(listed))
   }
-  const pageShown = (page?: string, first = false): void => {
+  const pageShown = (page?: string, first = false): Promise<void> | void => {
     if (first && scriptsOf !== null) return
     scriptsHeld = false
     painting = undefined
@@ -819,7 +834,7 @@ async function startApp(
     const listed = listedScripts()
     // Once asked for, every page goes to the module, so a page that lists none replaces the one whose request waits for it.
     if (!pageScripts && !listed.length && !document.querySelector(PAGE_SCRIPT_SELECTOR)) return
-    withPageScripts((scripts) => scripts.show(listed, first))
+    return withPageScripts((scripts) => scripts.show(listed, first))
   }
   /** The kept units, made before the first paint when the config or the first page turns keep-alive on. */
   const keepAliveFor = async (meta: ResolvedRoute["meta"]): Promise<void> => {
@@ -938,7 +953,7 @@ async function startApp(
           external: isExternal(redirected.to, url.href),
         }).catch(logError)
     }
-    pageShown(error ? undefined : `${shownURL.pathname}${shownURL.search}`, true)
+    first.scripts = pageShown(error ? undefined : `${shownURL.pathname}${shownURL.search}`, true)
   }
   const renderError = (props: ErrorPageProps) => {
     payload.error = props

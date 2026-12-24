@@ -35,12 +35,13 @@ export interface PrefetchProps {
 }
 
 /** What a `Link` prefetches on when neither it nor `app.link` names a trigger. */
-const DEFAULT_PREFETCH_ON = { interaction: true, visibility: true, tap: true } as const
+const DEFAULT_PREFETCH = "hover visible tap"
 
 /** The `data-hamur-prefetch` value of a `Link`. */
 export function prefetchAttribute({ prefetch, prefetchOn }: PrefetchProps): string {
   if (prefetch === false) return "none"
-  const on: PrefetchOn = prefetchOn ?? DEFAULT_PREFETCH_ON
+  if (prefetchOn == null) return DEFAULT_PREFETCH
+  const on = prefetchOn
   const has = (name: "interaction" | "visibility" | "tap" | "render") =>
     on === name || (typeof on === "object" && on[name] === true)
   const words = [

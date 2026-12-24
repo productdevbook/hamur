@@ -6682,6 +6682,37 @@ describe("kept imports", () => {
     expect(on.imports()).toBe(1)
   })
 
+  test("a route middleware import retries after rejection and the middleware still runs per request", async () => {
+    keepImports(true)
+    let imports = 0
+    let calls = 0
+    const handler = createAppHandler({
+      routes: [route("home", "/")],
+      adapter: stringAdapter,
+      rootId: "r",
+      middleware: [
+        {
+          name: "check",
+          load: async () => {
+            if (++imports === 1) throw new Error("chunk failed")
+            return {
+              default: () => {
+                calls++
+              },
+            }
+          },
+        },
+      ],
+    })
+    for (const status of [500, 200, 200]) {
+      const response = await handler.fetch(new Request("http://localhost/"))
+      expect(response.status).toBe(status)
+      await response.text()
+    }
+    expect(imports).toBe(2)
+    expect(calls).toBe(2)
+  })
+
   test("a rejected import is tried again by the next request", async () => {
     keepImports(true)
     let calls = 0

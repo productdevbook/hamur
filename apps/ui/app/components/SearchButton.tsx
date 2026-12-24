@@ -2,9 +2,14 @@
  * The bar's search button. ⌘K (Ctrl+K) opens the sheet, or closes it when open; `load` brings the
  * sheet's code when the reader comes near it.
  */
-import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { atFirstSign } from '../lib/first-sign'
 import { Cap } from './Cap'
 import { Icon } from './icons'
+
+type Around = typeof import('./SearchWait').SearchWait
+
+let loaded: Around | undefined
 
 export function SearchButton({
   label,
@@ -19,6 +24,18 @@ export function SearchButton({
   const [open, setOpen] = useState(false)
   // The sheet stays mounted once opened, so its exit runs and focus goes back to the button.
   const [used, setUsed] = useState(false)
+  // What stands for the sheet until it is here loads at the reader's first sign, or when they ask again.
+  const [Wait, setWait] = useState<Around | undefined>(() => loaded)
+  useEffect(() => {
+    if (Wait) return
+    const bring = () =>
+      void import('./SearchWait').then(
+        ({ SearchWait }) => setWait(() => (loaded = SearchWait)),
+        () => setOpen(false),
+      )
+    if (open) bring()
+    else return atFirstSign(bring)
+  }, [Wait, open])
   const change = (next: boolean) => {
     if (next) setUsed(true)
     setOpen(next)
@@ -52,7 +69,11 @@ export function SearchButton({
           ⌘K
         </Cap>
       </button>
-      {used && <Suspense>{children(open, change)}</Suspense>}
+      {used && Wait && (
+        <Wait label={label} open={open} onOpenChange={change}>
+          {children(open, change)}
+        </Wait>
+      )}
     </>
   )
 }

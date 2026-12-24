@@ -89,15 +89,16 @@ const textOf = (page: Page, id: string) =>
   page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
 const title = (page: Page) => page.evaluate<string>("document.title")
 
-/** The page's chunk table without the prefix of its keys, and the URLs of the files `waiting` lists. */
+/** The page's chunk table without the prefix of its keys, the URLs of the files `waiting` lists, and that of `replay-taps.ts`. */
 const readChunks = (page: Page) =>
-  page.evaluate<{ table: Record<string, string>; waiting: string[] }>(`(() => {
+  page.evaluate<{ table: Record<string, string>; waiting: string[]; replay: string }>(`(() => {
     const payload = [...document.querySelectorAll('script[type="application/json"]')].map((script) => JSON.parse(script.textContent)).find((data) => data.chunks)
     const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent)
     const strip = (key) => key.slice(key.indexOf("/") + 1)
     return {
       table: Object.fromEntries(Object.entries(payload.chunks).map(([key, url]) => [strip(key), new URL(url, location.href).href])),
       waiting: (payload.waiting?.keys ?? []).map((key) => new URL(imports["#hamur-chunk/" + key], location.href).href),
+      replay: new URL([...document.scripts].find((script) => !script.src && script.textContent.includes("compositionend")).textContent.match(/\\/_hamur\\/\\w+\\.js/)[0], location.href).href,
     }
   })()`)
 
@@ -156,13 +157,39 @@ for (const [library, { extension, first, late, page: source, deep, waves }] of O
       },
     )
 
+    browserTest("a tap on an island that has hydrated asks for no file", target, async (page) => {
+      await page.gotoScriptFree("/parts")
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(`(() => {
+            const taps = globalThis[Object.keys(globalThis).find((key) => key.endsWith("_taps"))]
+            return taps.done.has(taps.rootOf(document.getElementById("first")))
+          })()`),
+        Boolean,
+        "the first island to hydrate",
+      )
+      await page.waitForQuiet()
+      const { replay } = await readChunks(page)
+      const requested = page.requests.length
+      await page.evaluate('document.getElementById("first").click()')
+      await page.waitFor(
+        () => textOf(page, "first"),
+        (text) => text === "first 1",
+        "the first island to count once",
+      )
+      await page.waitForQuiet()
+      expect(page.requests).toHaveLength(requested)
+      expect(page.requests).not.toContain(replay)
+      expect(page.problems()).toEqual([])
+    })
+
     browserTest(
       "an island a directive starts asks for every file it imports in one wave, and for none before",
       target,
       async (page) => {
         await page.gotoScriptFree("/waves")
         await page.waitForQuiet()
-        const { table, waiting } = await readChunks(page)
+        const { table, waiting, replay } = await readChunks(page)
         const own = Object.entries(table).flatMap(([key, url]) =>
           /^(?:islands\/|island-libraries\/|(?:island-app|chunk-graph)$)/.test(key) ? [url] : [],
         )
@@ -190,7 +217,10 @@ for (const [library, { extension, first, late, page: source, deep, waves }] of O
         )
         await page.waitForQuiet()
         const second = js(start).filter((url) => !first.has(url))
-        expect(second).toHaveLength(1)
+        expect(second).toHaveLength(2)
+        expect(second).toContain(replay)
+        const [later] = second.filter((url) => url !== replay)
+        expect(await (await fetch(later!)).text()).toContain('"later"')
         const loaded = page.requests.filter((url) => new URL(url).pathname.endsWith(".js"))
         expect(loaded).toHaveLength(new Set(loaded).size)
         expect(page.requests.filter((url) => new URL(url).pathname.endsWith(".json")).length).toBeGreaterThan(0)

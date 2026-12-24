@@ -6,6 +6,8 @@ on:
     paths:
       - "apps/web/**"
       - "apps/migrate/data/**"
+      - "apps/ui/app/lib/brand.ts"
+      - "apps/ui/app/lib/wordmark.generated.ts"
       - "packages/**"
       - "CHANGELOG.md"
       - "package.json"

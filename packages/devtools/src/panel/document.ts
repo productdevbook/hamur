@@ -1,4 +1,5 @@
-import { HAMUR_MARK, SETTINGS_ICON, WINDOW_ICON } from "../icons.ts"
+import { SETTINGS_ICON, WINDOW_ICON } from "../icons.ts"
+import { hamurMark } from "../mark.ts"
 import type { Placement } from "./settings.ts"
 import { PANEL_CSS } from "./style.ts"
 import { UI } from "./ui.ts"
@@ -39,7 +40,7 @@ export function panelDocument(config: PanelConfig, error?: string): string {
 </head>
 <body class="flex bg-app text-fg text-sm">
 <aside class="flex-none flex flex-col w-56 min-h-0">
-<div data-drag class="flex-none flex items-center gap-2 h-12 px-3.5"><span class="inline-flex items-center justify-center size-5 rounded-md bg-accent text-app">${HAMUR_MARK}</span><span class="flex-1 font-medium text-sm">Hamur</span>${windowButton}</div>
+<div data-drag class="flex-none flex items-center gap-2 h-12 px-3.5">${hamurMark(20)}<span class="flex-1 font-medium text-sm">Hamur</span>${windowButton}</div>
 <nav data-tabs aria-label="Devtools tabs" class="flex-1 min-h-0 overflow-auto flex flex-col px-2 pb-2"></nav>
 <footer class="flex-none flex items-center gap-0.5 h-10 px-2.5 border-t border-line"><button type="button" data-settings aria-label="Settings" title="Settings" class="inline-flex items-center justify-center size-7 border-0 rounded-md bg-transparent text-side-icon cursor-pointer hover:bg-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">${SETTINGS_ICON}</button>${shortcut}</footer>
 </aside>

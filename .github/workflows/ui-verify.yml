@@ -296,6 +296,8 @@ jobs:
       - run: bun run build --analyze=json
         working-directory: apps/ui
       - run: bun scripts/ui/check-site-size.ts
+      - run: bun scripts/ui/docs/shapes.ts --check
+      - run: bun scripts/ui/docs/wait-check.ts
 
   # `@hamur/ui-nuxt` in Nuxt apps that install the packed packages (`nuxt-check.ts`): the starter's page hydrates and its
   # client bundle holds only the entry points of the components it uses, and every Vue example renders and hydrates with

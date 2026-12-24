@@ -11,21 +11,24 @@
  */
 import { read, useData, useHead, useHydrated } from '@hamur/adapter-react'
 import { getUiThemes } from '#server'
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Cap } from '../../components/Cap'
 import { Case, CodeBlock, Command, Section, Wall } from '../../components/parts'
 import { Article, type TocItem } from '../../components/Shell'
 import { UiLayout, UiPager, addCommand, registryDir, uiLinks } from '../../components/UiLayout'
+import { Wait } from '../../components/Wait'
+import { later } from '../../lib/later'
+import { themeCards, themeParts } from '../../lib/shapes/themes'
 import { useThemeChoice, useTheme } from '../../lib/theme'
 import { countWord } from '../../lib/ui-code'
 import { PresetCaps } from '../../ui-themes/PresetCaps'
 import { declarations, type Mode, type Tokens } from '../../ui-themes/tokens'
 import '../../lib/ui-tailwind.css'
 
-const ThemeCards = lazy(() =>
+const ThemeCards = later(() =>
   import('../../ui-themes/ThemeCards').then((mod) => ({ default: mod.ThemeCards })),
 )
-const MoreParts = lazy(() =>
+const MoreParts = later(() =>
   import('../../ui-themes/ThemeCards').then((mod) => ({ default: mod.MoreParts })),
 )
 
@@ -102,11 +105,9 @@ export default function UiThemes() {
             lead="shadcn/ui's base colors, each one an item in the registry. Pick one, change any token, copy the result."
           >
             <div className="ui-theme-stage">
-              {hydrated && (
-                <Suspense fallback={null}>
-                  <ThemeCards />
-                </Suspense>
-              )}
+              <Wait shape={themeCards} pending={!hydrated}>
+                <ThemeCards />
+              </Wait>
             </div>
             <Case join className="ui-bar">
               <span>Base color</span>
@@ -192,11 +193,9 @@ export default function UiThemes() {
             </Section>
             <Section id="more" title="More parts">
               <p>The same theme on the other looks, a menu and a switch.</p>
-              {hydrated && (
-                <Suspense fallback={null}>
-                  <MoreParts />
-                </Suspense>
-              )}
+              <Wait shape={themeParts} pending={!hydrated}>
+                <MoreParts />
+              </Wait>
             </Section>
             <Section id="export" title="Export">
               <p>

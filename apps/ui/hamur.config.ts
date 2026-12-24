@@ -37,6 +37,8 @@ export default defineConfig(() => ({
           provider: 'npm',
           weights: ['100 800'],
           subsets: ['latin'],
+          // On a slow line the stylesheets of the first paint wait for a preloaded font.
+          preload: false,
         },
         ...SYSTEM_FONTS.map((name) => ({ name, provider: 'none' as const })),
       ],

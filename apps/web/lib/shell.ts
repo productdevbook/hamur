@@ -12,14 +12,15 @@ export const X_URL = SOCIAL.x.url
 export const UI_URL = "https://hamur.dev"
 const SHOWCASE_URL = "https://showcase.hamur.dev"
 
-const home = (): string => link("/", logo(22), { class: "ds-logo", "aria-label": "Hamur Server, home" })
+const home = (ground?: "yellow"): string =>
+  link("/", logo(22, ground), { class: "ds-logo", "aria-label": "Hamur Server, home" })
 
 const iconButton = (name: "theme" | "menu" | "close", label: string, attributes: string): string =>
   `<button type="button" class="ds-icon" ${attributes} aria-label="${label}">${icon(name)}</button>`
 
 /** The bar over every page: the three products, the areas of this one, search, links and the theme. */
 export const header = (path: string): string =>
-  `<header class="ds-head"${path === "/" ? " data-on" : ""}>${home()}<nav class="ds-seg" aria-label="Product"><a href="${UI_URL}">UI</a>${link("/", "Server", { "aria-current": "true" })}<a href="${MIGRATE_URL}">Migrate</a></nav><nav class="ds-main-nav" aria-label="Main">${areaLinks(path).join("")}</nav><span class="ds-grow"></span><button type="button" class="ds-search" data-open="search" aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${icon("search")}<span>Search</span><kbd class="u-cap">⌘K</kbd></button><a class="ds-icon ds-ext" href="${GITHUB_URL}" aria-label="GitHub">${icon("github")}</a><a class="ds-icon ds-ext" href="${DISCORD_URL}" aria-label="Discord">${icon("discord")}</a><a class="ds-icon ds-ext" href="${X_URL}" aria-label="X">${icon("x")}</a>${iconButton("theme", "Dark theme", 'data-theme-toggle aria-pressed="false"')}<span class="ds-narrow">${iconButton("menu", "Menu", 'data-open="menu" aria-haspopup="dialog"')}</span></header>`
+  `<header class="ds-head"${path === "/" ? " data-on" : ""}>${home(path === "/" ? "yellow" : undefined)}<nav class="ds-seg" aria-label="Product"><a href="${UI_URL}">UI</a>${link("/", "Server", { "aria-current": "true" })}<a href="${MIGRATE_URL}">Migrate</a></nav><nav class="ds-main-nav" aria-label="Main">${areaLinks(path).join("")}</nav><span class="ds-grow"></span><button type="button" class="ds-search" data-open="search" aria-haspopup="dialog" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K">${icon("search")}<span>Search</span><kbd class="u-cap">⌘K</kbd></button><a class="ds-icon ds-ext" href="${GITHUB_URL}" aria-label="GitHub">${icon("github")}</a><a class="ds-icon ds-ext" href="${DISCORD_URL}" aria-label="Discord">${icon("discord")}</a><a class="ds-icon ds-ext" href="${X_URL}" aria-label="X">${icon("x")}</a>${iconButton("theme", "Dark theme", 'data-theme-toggle aria-pressed="false"')}<span class="ds-narrow">${iconButton("menu", "Menu", 'data-open="menu" aria-haspopup="dialog"')}</span></header>`
 
 /** The search box: `site.ts` opens it, and the island in it loads when the reader is there. */
 export const searchDialog = (): string =>

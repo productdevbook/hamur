@@ -54,6 +54,8 @@ export interface CompareData {
   label: string
   /** The example's name in the libraries. */
   example: string
+  /** What stands in a frame until its example is there. */
+  shape: string[]
   /** The Root has `modal`: Compare sets it to false, so the five can be open at once. */
   modal: boolean
   /** Enter on the example's first control opens it. */

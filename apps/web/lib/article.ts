@@ -132,11 +132,9 @@ export function dressed(list: MdNode[]): MdNode[] {
   })
 }
 
-/** The file named at the opening of a block. The parser ends it at the first `]`, which `[slug].tsx` has inside. */
-function sampleOf({ 1: { meta, filename } }: MdElement): string | undefined {
-  const named = /^\[(.+)\]$/.exec(String(meta ?? "").trim())?.[1]
-  return named ?? (typeof filename === "string" ? filename : undefined)
-}
+/** The file named at the opening of a block. */
+const sampleOf = ({ 1: { filename } }: MdElement): string | undefined =>
+  typeof filename === "string" ? filename : undefined
 
 const isBlock = (node: MdNode): boolean => typeof node !== "string" || node.trim() !== ""
 
