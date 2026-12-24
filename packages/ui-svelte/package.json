@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-svelte",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Headless, accessible, unstyled UI components for Svelte.",
   "keywords": [
     "accessibility",
@@ -21,7 +21,15 @@
     "directory": "packages/ui-svelte"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/button/index.ts",
+    "./src/combobox/index.ts",
+    "./src/form/index.ts",
+    "./src/number-field/index.ts",
+    "./src/phone-input/index.ts",
+    "./src/select/index.ts",
+    "./src/slider/index.ts"
+  ],
   "svelte": "./src/index.ts",
   "exports": {
     ".": {

@@ -221,7 +221,7 @@ export class MentionInputController extends SuggestionController<MentionInputCon
     if (!element || !query) {
       return
     }
-    this.composing = false
+    this.composingInput = null
     const params = this.getParams()
     const insertion = getMentionInputInsertion({
       value: element.value,

@@ -126,6 +126,18 @@ interface PendingFocus {
   report?: boolean | undefined
 }
 
+/** The step last asked for: what follows the move waits until the value is it. */
+interface AskedStep {
+  value: any
+  direction: StepperActivationDirection
+  /** The steps left with a passing validation, more than one when moves share a render. */
+  passed: any[]
+  focus: PendingFocus | null
+  announce: boolean
+  /** What had focus: focus the user has moved to another control since then stays there. */
+  focused: Element | null
+}
+
 /**
  * The style of a Title's state text: hidden from view but inline, so it joins the Title's text in
  * the Trigger's name ("Address, completed"). A positioned element (`visuallyHidden`) is
@@ -164,13 +176,20 @@ export class StepperController {
   private lastValue: any
   private hasLastValue = false
   private pendingFocus: PendingFocus | null = null
+  private asked: AskedStep | null = null
+  private direction: StepperActivationDirection = 'none'
   private validating = false
   private revealScheduled = false
   private caughtInvalid: HTMLElement[] = []
   private revealEvent: Event | undefined
   private itemInvalid = new Map<any, boolean | undefined>()
   /** The direction of the last change, for the Panels' `data-activation-direction`. */
-  activationDirection: StepperActivationDirection = 'none'
+  get activationDirection() {
+    const { asked } = this
+    return asked && Object.is(asked.value, this.getParams().getValue())
+      ? asked.direction
+      : this.direction
+  }
 
   constructor(private readonly getParams: () => StepperControllerParams) {}
 
@@ -441,8 +460,8 @@ export class StepperController {
 
   /**
    * Moves to the step with `value`: validates the step being left as `getStepperMoveCheck` says,
-   * asks `onValueChange`, then records completion, focus and the announcement. Returns whether
-   * the step changed.
+   * then asks `onValueChange`. Completion, the direction, focus and the announcement follow once
+   * the value is the new one (`syncValue`). Returns whether the step changed.
    */
   move(
     value: any,
@@ -477,22 +496,33 @@ export class StepperController {
     }
 
     const details = createStepperChangeDetails(reason, event, trigger ?? undefined, check.direction)
-    if (!params.commit(value, details)) {
+    const triggerHoldsFocus = trigger != null && focused === trigger
+    const { asked } = this
+    const left = asked && Object.is(asked.value, fromValue) ? asked.passed : []
+    const committed = this.ask(details, {
+      value,
+      direction: check.direction,
+      passed: passed ? [...left, fromValue] : left,
+      focus: focusInside && !triggerHoldsFocus ? { value } : null,
+      announce: focusInside && !(params.pattern === 'tabs' && triggerHoldsFocus),
+      focused,
+    })
+    if (!committed) {
+      return false
+    }
+    this.notify()
+    return true
+  }
+
+  private ask(details: StepperChangeEventDetails, asked: AskedStep) {
+    const previous = this.asked
+    // Set first, since an adapter may render (and sync) inside `commit`.
+    this.asked = asked
+    if (!this.getParams().commit(asked.value, details)) {
+      this.asked = previous
       this.notify()
       return false
     }
-    if (passed) {
-      this.completion.complete(fromValue)
-    }
-    this.lastValue = value
-    this.hasLastValue = true
-    this.activationDirection = check.direction
-    const triggerHoldsFocus = trigger != null && focused === trigger
-    this.pendingFocus = focusInside && !triggerHoldsFocus ? { value } : null
-    if (focusInside && !(params.pattern === 'tabs' && triggerHoldsFocus)) {
-      this.announce('status', value)
-    }
-    this.notify()
     return true
   }
 
@@ -532,7 +562,7 @@ export class StepperController {
   expectValue(value: any) {
     this.lastValue = value
     this.hasLastValue = true
-    this.activationDirection = 'none'
+    this.direction = 'none'
   }
 
   /**
@@ -546,14 +576,30 @@ export class StepperController {
       return
     }
     if (!Object.is(value, this.lastValue)) {
-      const steps = this.getSteps()
-      const from = getStepperIndex(steps, this.lastValue)
-      const to = getStepperIndex(steps, value)
-      this.activationDirection = from < 0 || to < 0 ? 'none' : to > from ? 'forward' : 'backward'
+      const from = this.lastValue
+      this.direction = getStepperActivationDirectionOf(this.getSteps(), from, value)
       this.lastValue = value
       const doc = this.root ? ownerDocument(this.root) : null
       const focused = doc ? activeElement(doc) : null
-      if (this.root && focused && contains(this.root, focused)) {
+      const inside = Boolean(this.root && focused && contains(this.root, focused))
+      const { asked } = this
+      this.asked = null
+      this.pendingFocus = null
+      if (asked && Object.is(asked.value, value)) {
+        for (const step of asked.passed) {
+          if (!this.completion.isInvalid(step)) {
+            this.completion.complete(step)
+          }
+        }
+        const lost =
+          !focused || focused === doc?.body || contains(this.findPanel(from)?.element, focused)
+        if (lost || focused === asked.focused) {
+          this.pendingFocus = asked.focus
+        }
+        if (asked.announce && (lost || inside)) {
+          this.announce('status', value)
+        }
+      } else if (inside) {
         this.pendingFocus = { value }
         this.announce('status', value)
       }
@@ -699,15 +745,17 @@ export class StepperController {
       undefined,
       getStepperActivationDirectionOf(steps, current, target.value),
     )
-    if (!params.commit(target.value, details)) {
-      this.notify()
-      return
+    const asked = {
+      value: target.value,
+      direction: details.activationDirection,
+      passed: [],
+      focus: { value: target.value, control: first, report: native.includes(first) },
+      announce: false,
+      focused: activeElement(ownerDocument(root)),
     }
-    this.lastValue = target.value
-    this.hasLastValue = true
-    this.activationDirection = details.activationDirection
-    this.pendingFocus = { value: target.value, control: first, report: native.includes(first) }
-    this.notify()
+    if (this.ask(details, asked)) {
+      this.notify()
+    }
   }
 
   // -------------------------------------------------------------------------------------------

@@ -710,7 +710,8 @@ const OpenCount = () => usePart(trackedPopover, 'count', {}, 'span')
 
 `bun run build` writes `dist/`: ESM and `.d.ts`, one file per source module (tsdown, unbundled,
 `'use client'` kept per module), and a publishable `package.json` whose `exports` map
-`./<component>` to `./<component>/index.js`. `sideEffects` is `false`. The `@hamur/ui-utils`
+`./<component>` to `./<component>/index.js`. `sideEffects` lists the entries that enable
+the action props (`clickAction`, `valueChangeAction`). The `@hamur/ui-utils`
 modules it imports are bundled into `dist/vendor/utils/` (upstream's published `@base-ui/utils` is behind
 this workspace's), which adds `reselect` to its dependencies. `dist/` is what gets
 published; `bun pm pack` packs it for `scripts/ui/pack-check.ts`.

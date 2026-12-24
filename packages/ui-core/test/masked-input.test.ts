@@ -465,6 +465,24 @@ describe('MaskedInputHistory', () => {
     expect(last?.before.value).toBe('1')
   })
 
+  it('restores the entries and the position of the last save, unless it was cleared', () => {
+    const history = new MaskedInputHistory()
+    history.push(entry('', '5'))
+    history.push(entry('5', '55'))
+    history.undo()
+    history.save()
+    history.undo()
+    history.push(entry('', '6'))
+    history.restore()
+    expect(history.peekUndo()).toEqual(entry('', '5'))
+    expect(history.peekRedo()).toEqual(entry('5', '55'))
+
+    history.save()
+    history.clear()
+    history.restore()
+    expect(history.size).toBe(0)
+  })
+
   it('drops the redo entries on a new edit', () => {
     const history = new MaskedInputHistory()
     history.push(entry('', '5'))

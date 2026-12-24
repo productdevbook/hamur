@@ -48,6 +48,9 @@ export interface ActionRunnerOptions<T> {
   rollback?(): void
   /** Whether the action runs outside the action scope, so the app's updates inside it show at once. */
   readonly unscoped?: boolean
+  /** Registers a cleanup with the instance. */
+  own(cleanup: () => void): void
+  destroyed(): boolean
 }
 
 export interface ActionRunner<T> {
@@ -97,6 +100,7 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
   const { batch, order, state } = options
   let running: Run<T> | undefined
   let waiting: Run<T> | undefined
+  let owned = false
 
   const write = (next: Partial<ActionSnapshot<T>>) => {
     const current = state.get()
@@ -166,10 +170,27 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
     )
   }
 
+  const dispose = () => {
+    running?.controller.abort()
+    if (running) end()
+  }
+  // An instance destroyed and kept again in the same task (StrictMode) keeps its runs.
+  const own = () => {
+    owned = true
+    options.own(() =>
+      queueMicrotask(() => {
+        owned = false
+        if (options.destroyed()) dispose()
+        else own()
+      }),
+    )
+  }
+
   return {
     request(value, details, hold) {
       const action = options.action()
       if (!action) return false
+      if (!owned) own()
       const run: Run<T> = { value, details, action, controller: new AbortController(), hold }
       if (state.get().error !== undefined) write({ error: undefined })
       if (!running) {
@@ -184,10 +205,7 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
       }
       return true
     },
-    dispose() {
-      running?.controller.abort()
-      if (running) end()
-    },
+    dispose,
   }
 }
 
@@ -276,7 +294,7 @@ class ActionKey implements ControlledKey {
     if (!this.runner && !option()) return false
     if (!this.runner) {
       const committed = this.suffix === 'CommittedAction'
-      const runner = (this.runner = createActionRunner<unknown>({
+      this.runner = createActionRunner<unknown>({
         state: {
           get: () => field.value,
           set(next) {
@@ -292,11 +310,9 @@ class ActionKey implements ControlledKey {
         onError: () =>
           init.core.optionFields.onActionError?.value as ((error: unknown) => void) | undefined,
         changed: init.wrote,
-      }))
-      // An instance destroyed and kept again in the same task (StrictMode) keeps its runs.
-      const own = () =>
-        init.own(() => queueMicrotask(() => (init.destroyed() ? runner.dispose() : own())))
-      own()
+        own: init.own,
+        destroyed: init.destroyed,
+      })
     }
     return this.runner.request(value, details, hold)
   }
@@ -336,7 +352,7 @@ export function stateActionRunner<T>(
   let runner = stateRunners.get(context.instance)
   if (!runner) {
     let snapshot: ActionSnapshot<T> = IDLE
-    const made = (runner = createActionRunner<T>({
+    runner = createActionRunner<T>({
       state: {
         get: () => snapshot,
         set(next) {
@@ -353,11 +369,10 @@ export function stateActionRunner<T>(
         (context.options as { onActionError?: (error: unknown) => void }).onActionError,
       changed: noop,
       unscoped,
-    }))
-    stateRunners.set(context.instance, made)
-    const own = () =>
-      context.own(() => queueMicrotask(() => (context.instance.destroyed ? made.dispose() : own())))
-    own()
+      own: context.own,
+      destroyed: () => context.instance.destroyed,
+    })
+    stateRunners.set(context.instance, runner)
   }
   return runner
 }

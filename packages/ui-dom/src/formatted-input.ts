@@ -138,7 +138,8 @@ export class FormattedInputController<
   private inputListeners: AbortController | null = null
   private connected = false
   private focusedState = false
-  private composing = false
+  /** The input a composition runs in: a removed one ends without `compositionend` in Chromium. */
+  private composingInput: HTMLInputElement | null = null
   private compositionBase: FormattedInputSnapshot<Value> | null = null
   private pending: { inputType: string; selectionStart: number; selectionEnd: number } | null = null
   private uncanceled: Uncanceled<Value> | null = null
@@ -157,6 +158,10 @@ export class FormattedInputController<
     private readonly getParams: () => FormattedInputParams<Value, ChangeDetails, InvalidDetails>,
     private readonly model: FormattedInputModel<Value, Context, ChangeDetails, InvalidDetails>,
   ) {}
+
+  private get composing() {
+    return this.composingInput !== null && this.composingInput === this.input
+  }
 
   get focused() {
     return this.focusedState
@@ -228,7 +233,7 @@ export class FormattedInputController<
     this.inputListeners = null
     this.boundInput = null
     this.formReset.dispose()
-    this.composing = false
+    this.composingInput = null
     this.compositionBase = null
     this.pending = null
     this.uncanceled = null
@@ -273,7 +278,10 @@ export class FormattedInputController<
     }
 
     if (expected) {
-      if (view.value !== expected.value && expected.kind === 'edit') {
+      const refused = view.value !== expected.value
+      if (refused && view.value === expected.before.value) {
+        this.history.restore()
+      } else if (refused && expected.kind === 'edit') {
         this.history.drop()
       }
     } else if (valueChanged) {
@@ -483,7 +491,7 @@ export class FormattedInputController<
       return
     }
     this.pending = null
-    this.composing = true
+    this.composingInput = input
     this.compositionBase = this.snapshot()
   }
 
@@ -493,7 +501,7 @@ export class FormattedInputController<
     if (!this.composing || !input || !base) {
       return
     }
-    this.composing = false
+    this.composingInput = null
     this.compositionBase = null
     const data = event.data ?? ''
     if (data === '' || !this.canEdit()) {
@@ -650,6 +658,9 @@ export class FormattedInputController<
       return 'kept'
     }
     this.current = { value: next.value }
+    if (!this.expected) {
+      this.history.save()
+    }
     this.expected = {
       value: next.value,
       kind,

@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import { PreviewCard } from '@base-ui/react/preview-card'
@@ -688,6 +689,37 @@ describe.skipIf(!ported)('<Citation />', () => {
 
       expect(byTestId('title').textContent).toBe('Source 1')
       expect(byTestId('many')).toHaveAttribute('aria-expanded', 'true')
+    })
+  })
+
+  it('letters the back links in the order of the text after its markers move', async () => {
+    function Moving() {
+      const [ids, setIds] = React.useState(['x', 'y'])
+      return (
+        <div>
+          <button type="button" data-testid="move" onClick={() => setIds(['y', 'x'])}>
+            Move
+          </button>
+          <Citation.Root sources={SOURCES}>
+            {ids.map((id) => (
+              <Citation.NoteRef key={id} id={id} source="alpha" />
+            ))}
+            <Citation.List>
+              <Citation.ListItem source="alpha">
+                <Citation.BackLink data-testid="first" reference={1} />
+              </Citation.ListItem>
+            </Citation.List>
+          </Citation.Root>
+        </div>
+      )
+    }
+    const { user } = await render(<Moving />)
+    await waitFor(() => {
+      expect(byTestId('first')).toHaveAttribute('href', '#x')
+    })
+    await press(user, 'move')
+    await waitFor(() => {
+      expect(byTestId('first')).toHaveAttribute('href', '#y')
     })
   })
 

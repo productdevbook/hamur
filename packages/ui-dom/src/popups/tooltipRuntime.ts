@@ -414,7 +414,7 @@ export function createTooltipRuntime(kernel: PopupKernel) {
       get tree() {
         return tree()
       },
-      shouldOpen: () => !nested.hovered,
+      shouldOpen: () => !nested.hovered && !triggerDisabled(),
     }
     add(
       () => [!triggerDisabled(), store.select('isTriggerActive', id()), handleClose()],

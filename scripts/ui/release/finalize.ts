@@ -30,6 +30,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { build } from 'tsdown'
+import { droppedEntries } from './side-effects'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
 const UTILS = resolve(ROOT, 'packages/ui-utils')
@@ -298,6 +299,18 @@ function checkSolidRuntimeNames() {
   }
 }
 
+/** `./src/x/index.ts` → `./x/index.js`, once per build for Solid. */
+function mapSideEffects(sideEffects: false | string[] = false) {
+  if (!sideEffects) return false
+  const paths = sideEffects.flatMap((path) => {
+    const output = map(path, '.js')
+    return isSolid
+      ? ['source', 'browser', 'server'].map((folder) => output.replace('./', `./${folder}/`))
+      : output
+  })
+  return [...new Set(paths)]
+}
+
 const KEEP = [
   'name',
   'version',
@@ -310,7 +323,6 @@ const KEEP = [
   'bugs',
   'keywords',
   'type',
-  'sideEffects',
   'engines',
 ]
 let manifest: Record<string, unknown>
@@ -328,7 +340,7 @@ if (isAngular) {
 } else {
   manifest = {}
   for (const key of KEEP) if (pkg[key] !== undefined) manifest[key] = pkg[key]
-  manifest.sideEffects ??= false
+  manifest.sideEffects = mapSideEffects(pkg.sideEffects)
   if (pkg.publishConfig) manifest.publishConfig = pkg.publishConfig
   if (pkg.svelte) manifest.svelte = './index.js'
   manifest.exports = isSolid ? mapSolidExports(pkg.exports) : mapExports(pkg.exports)
@@ -367,6 +379,13 @@ manifest.files = readdirSync(dist)
   .filter((name) => !['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md'].includes(name) && !name.endsWith('.tsbuildinfo') && !name.startsWith('.'))
   .sort()
 writeFileSync(resolve(dist, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+
+const dropped = await droppedEntries(dist, manifest.exports as Record<string, string>)
+if (dropped.length > 0) {
+  throw new Error(
+    `${pkg.name}: an app's bundler drops the top-level calls of ${dropped.join(', ')}, so what they enable does nothing in its build: list the entries' sources in the package's sideEffects`,
+  )
+}
 
 for (const name of ['LICENSE', 'NOTICE', 'README.md', 'CHANGELOG.md']) {
   if (existsSync(resolve(pkgDir, name))) copyFileSync(resolve(pkgDir, name), resolve(dist, name))
