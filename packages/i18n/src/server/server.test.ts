@@ -211,6 +211,29 @@ describe("missingPage", () => {
 })
 
 describe("translationOf", () => {
+  test("a named translator selects its own messages, numbers and dates on the same event", async () => {
+    messageStore.install({
+      en: async () => ({ default: { hello: "Hello" } }),
+      fr: async () => ({ default: { hello: "Bonjour" } }),
+    })
+    const server = createServerI18n(config)
+    const event = eventOf("/about", {}, "en")
+    const [fr, en] = await Promise.all([translationOf(server, event, "fr"), translationOf(server, event)])
+    expect([fr.t.dynamic("hello"), en.t("hello")]).toEqual(["Bonjour", "Hello"])
+    expect(fr.n(1.5)).toBe("1,5")
+    expect(fr.d(0, { month: "long" })).toBe("janvier")
+    expect(event.context.locale).toBe("en")
+  })
+
+  test("an unknown code reports the configured locales", async () => {
+    const server = createServerI18n(config)
+    const event = eventOf("/fr/about", {}, "fr")
+    await expect(translationOf(server, event, "de" as never)).rejects.toMatchObject({
+      code: "HAMUR_E5842",
+      text: 'i18n: "de" is not in i18n.locales (en, fr)',
+    })
+  })
+
   test("loads a locale's messages once per process and resolves an event the middleware did not see", async () => {
     const sv = mock(async () => ({ default: { hi: "Hej" } }))
     const da = mock(async () => ({ default: { hi: "Hej da" } }))

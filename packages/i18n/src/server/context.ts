@@ -149,9 +149,12 @@ export function localePathOf(
   return onDomain(configOf(runtime), runtime.localePath(to, code), code, localeOf(server, event).code, baseURL)
 }
 
-export async function translationOf(server: ServerI18n, event: HamurEvent): Promise<ServerTranslation> {
+export async function translationOf(
+  server: ServerI18n,
+  event: HamurEvent,
+  code: HamurLocale = localeOf(server, event).code,
+): Promise<ServerTranslation> {
   const { runtime } = server
-  const { code } = localeOf(server, event)
   const catalog = serverCatalog()
   await Promise.all([runtime.load(code), catalog?.(code, { event, baseURL: server.baseURL })])
   const { locale, t, n, d, dynamic } = runtime.translator(code)

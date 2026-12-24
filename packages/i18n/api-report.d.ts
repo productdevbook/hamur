@@ -221,7 +221,7 @@ declare module "@hamur/i18n/server" {
   export function localePath(event: HamurEvent, to: string | I18nRouteLocation, code: HamurLocale): Promise<string>
   export const preferredLocale: (event: HamurEvent) => LocaleInfo | undefined
   export const preferredLocaleList: (event: HamurEvent) => LocaleInfo[]
-  export function useTranslation(event: HamurEvent): Promise<ServerTranslation>
+  export function useTranslation(event: HamurEvent, code?: HamurLocale): Promise<ServerTranslation>
 }
 declare module "hamur/server" {
   interface HamurEventContext {
