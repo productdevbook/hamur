@@ -54,12 +54,13 @@ export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFai
   return portal.openPortal(event)
 }
 
-/** Moves the one active subscription of the request's customer to `product`, which Polar charges for as the organization is set up. */
+/** Moves one subscription to `product`. Name its current product in `from` when the customer has several. */
 export function changePlan(
   event: HamurEvent,
   product: ProductName,
+  options?: { from: ProductName },
 ): Promise<HamurRedirect | ActionFailure<PlanFailure>> {
-  return portal.changePlan(event, product)
+  return portal.changePlan(event, product, options)
 }
 
 /**

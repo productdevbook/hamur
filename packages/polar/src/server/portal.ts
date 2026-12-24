@@ -23,6 +23,15 @@ const SESSIONS = "/v1/customer-sessions/"
 export function createPortal(shop: Shop) {
   const { redirect: targets, call } = shop
 
+  function checkPlan(name: unknown) {
+    if (!shop.productOf("changePlan", name).interval)
+      throw new DiagnosticError(HAMUR_E7201, {
+        subject: "changePlan: product",
+        expected: "a product with an interval",
+        shown: JSON.stringify(name),
+      })
+  }
+
   /**
    * What Polar is to change for the subscription to be, or become, one for `name`; `undefined` when it is, and `"busy"` when that
    * would also undo what the seller planned for the next period.
@@ -52,20 +61,22 @@ export function createPortal(shop: Shop) {
       return sendTo(event, url)
     },
 
-    async changePlan(event: HamurEvent, name: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>> {
-      if (!shop.productOf("changePlan", name).interval)
-        throw new DiagnosticError(HAMUR_E7201, {
-          subject: "changePlan: product",
-          expected: "a product with an interval",
-          shown: JSON.stringify(name),
-        })
+    async changePlan(
+      event: HamurEvent,
+      name: ProductName,
+      options?: { from: ProductName },
+    ): Promise<HamurRedirect | ActionFailure<PlanFailure>> {
+      checkPlan(name)
+      const from = options?.from
+      if (options !== undefined) checkPlan(from)
       const { id, linked } = await shop.buyer(event)
       // The state at Polar, and so the copy, stays old for seconds after a change; the list does not.
       const open = shop.ownOf(await shop.subscriptionsOf(id, linked))
-      const running = open.filter(isRunning)
-      if (running.length > 1) return fail(409, { reason: "several" })
-      const subscription = running[0]
-      if (!subscription) return fail(409, { reason: open.length ? "unpaid" : "none" })
+      const matches = from === undefined ? open : open.filter((row) => row.product === from)
+      if (matches.length > 1) return fail(409, { reason: "several" })
+      const subscription = matches[0]
+      if (!subscription) return fail(409, { reason: "none" })
+      if (!isRunning(subscription)) return fail(409, { reason: "unpaid" })
       // Polar takes the present plan without a word, and the subscription still ends.
       if (subscription.cancelled) return fail(409, { reason: "cancelled" })
       const body = await changeTo(name, subscription)

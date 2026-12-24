@@ -429,13 +429,22 @@ The data of a `fail(409)`: Polar does not know the customer, who has bought noth
 ### `changePlan`
 
 ```ts
-function changePlan(event: HamurEvent, product: ProductName): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+function changePlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { from: ProductName },
+): Promise<HamurRedirect | ActionFailure<PlanFailure>>
 ```
 
-Moves the customer's one active subscription to `product`, which must have an `interval`. Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. So keep a plan in `polar.products` for as long as customers have it, also when you sell it no more. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
+Moves one active or trial subscription to `product`. If the customer has several subscriptions, name the current product in `from`. Both products must have an `interval`. A subscription with a failed payment or a pause still counts when choosing which to change. If the choice is ambiguous, nothing changes.
+
+Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. So keep a plan in `polar.products` for as long as customers have it, also when you sell it no more. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
 ```ts
-export const goYearly = defineHandler({ method: "POST", handler: (_, { event }) => changePlan(event, "pro-yearly") })
+export const goYearly = defineHandler({
+  method: "POST",
+  handler: (_, { event }) => changePlan(event, "pro-yearly", { from: "pro-monthly" }),
+})
 ```
 
 Without a customer it throws a 401. A plan may show in `getBilling` some seconds after the redirect, when Polar's webhook has come. The access token needs the scopes `subscriptions:read`, `subscriptions:write`, `customers:read` and `products:read`.
@@ -452,9 +461,9 @@ The data of the failure when the plan stays as it is:
 
 | `reason`    | Status | When                                                                                                                                                  |
 | ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `none`      | 409    | the customer has no subscription to a product of `polar.products`; sell one with [`startCheckout`](#startcheckout)                                    |
+| `none`      | 409    | no subscription matches. With `from`, the customer may already be on another plan                                                                     |
 | `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)                                                       |
-| `several`   | 409    | the customer has more than one active subscription to products of `polar.products`                                                                    |
+| `several`   | 409    | more than one subscription matches. Supply `from` to narrow the choice. Two subscriptions to that product still give `several`                        |
 | `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
 | `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
 | `payment`   | 402    | the card was refused                                                                                                                                  |
