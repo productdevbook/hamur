@@ -12,6 +12,7 @@ import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
 import { createGuestLimit } from "./guests.ts"
 import { createOrders } from "./orders.ts"
+import { createPlans } from "./plans.ts"
 import { createPortal } from "./portal.ts"
 import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
@@ -107,6 +108,7 @@ const shop = createShop({
 
 export const checkout = createCheckout(shop)
 
+export const plans = createPlans(shop, access)
 export const portal = createPortal(shop)
 
 export const claimPurchases = createClaim(shop)

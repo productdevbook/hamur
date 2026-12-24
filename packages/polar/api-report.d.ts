@@ -90,6 +90,18 @@ declare module "@hamur/polar/server" {
     >
     activating: ProductName[]
   }
+  export type CancelFailure = {
+    reason: "none" | "several" | "busy"
+  }
+  export type CancelReason =
+    | "customer_service"
+    | "low_quality"
+    | "missing_features"
+    | "switched_service"
+    | "too_complex"
+    | "too_expensive"
+    | "unused"
+    | "other"
   export type CheckoutFailure =
     | {
         reason: "subscribed" | "unpaid"
@@ -120,6 +132,9 @@ declare module "@hamur/polar/server" {
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export type PauseFailure = {
+    reason: CancelFailure["reason"] | "cancelled" | "trial" | "paused" | "until"
+  }
   export interface PlanFailure {
     reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
   }
@@ -152,6 +167,28 @@ declare module "@hamur/polar/server" {
   }
   type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
+  export type ResumeFailure = {
+    reason: CancelFailure["reason"] | "unpaid" | "paused"
+  }
+  export interface Subscription {
+    id: string
+    product: ProductName
+    status: "active" | "trialing" | "past_due" | "unpaid" | "paused" | "trial_ended"
+    amount: number
+    currency: string
+    interval: PolarInterval
+    intervalCount: number
+    quantity: number | null
+    renewsAt: string | null
+    endsAt: string | null
+    pausesAt: string | null
+    resumesAt: string | null
+    next: {
+      product: ProductName | null
+      quantity: number | null
+      at: string
+    } | null
+  }
   export interface TrackOptions {
     id?: string
     amount?: number
@@ -163,6 +200,14 @@ declare module "@hamur/polar/server" {
         customer: string
         member?: string
       }
+  export function cancelPlan(
+    event: HamurEvent,
+    product: ProductName,
+    options?: {
+      reason?: CancelReason
+      comment?: string
+    },
+  ): Promise<HamurRedirect | ActionFailure<CancelFailure>>
   export function changePlan(
     event: HamurEvent,
     product: ProductName,
@@ -174,10 +219,25 @@ declare module "@hamur/polar/server" {
   export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
   export function getProducts(): Promise<Product[]>
+  export function getSubscriptions(who: Who): Promise<Subscription[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
+  export function pausePlan(
+    event: HamurEvent,
+    product: ProductName,
+    options?: {
+      until?: Date | string
+    },
+  ): Promise<HamurRedirect | ActionFailure<PauseFailure>>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
+  export function resumePlan(
+    event: HamurEvent,
+    product: ProductName,
+    options?: {
+      charge?: true
+    },
+  ): Promise<HamurRedirect | ActionFailure<ResumeFailure>>
   export function startCheckout(
     event: HamurEvent,
     product: ProductName,

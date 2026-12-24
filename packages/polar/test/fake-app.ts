@@ -16,6 +16,7 @@ import { createEvents } from "../src/server/events.ts"
 import { createGuestLimit } from "../src/server/guests.ts"
 import type { HeardWebhook } from "../src/server/heard.ts"
 import { createOrders } from "../src/server/orders.ts"
+import { createPlans } from "../src/server/plans.ts"
 import { createPortal } from "../src/server/portal.ts"
 import { createProducts } from "../src/server/products.ts"
 import { readState } from "../src/server/read-state.ts"
@@ -337,6 +338,7 @@ export async function fakeApp({
     products,
     access,
     checkout: createCheckout(shop),
+    plans: createPlans(shop, access),
     portal: createPortal(shop),
     claimPurchases: createClaim(shop),
     limitGuest,

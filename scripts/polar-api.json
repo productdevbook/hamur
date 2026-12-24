@@ -145,6 +145,15 @@
     "pagination": "Pagination"
   },
   "Subscription": {
+    "amount": "integer",
+    "currency": "string",
+    "recurring_interval": "RecurringInterval",
+    "recurring_interval_count": "integer",
+    "current_period_end": "time",
+    "ends_at": "time|null",
+    "pause_at_period_end": "boolean",
+    "resumes_at": "time|null",
+    "units": "integer|null",
     "seats?": "integer|null",
     "customer_id": "uuid",
     "id": "uuid",
@@ -159,6 +168,7 @@
     "external_id?": "string|null"
   },
   "PendingSubscriptionUpdate": {
+    "applies_at": "time",
     "product_id": "uuid|null",
     "seats": "integer|null",
     "units": "integer|null",
@@ -173,7 +183,21 @@
     "pending_update": "null"
   },
   "SubscriptionRevoke": {
-    "revoke": "true"
+    "revoke": "true",
+    "customer_cancellation_reason?": "CustomerCancellationReason|null",
+    "customer_cancellation_comment?": "string|null"
+  },
+  "SubscriptionCancel": {
+    "cancel_at_period_end": "boolean",
+    "customer_cancellation_reason?": "CustomerCancellationReason|null",
+    "customer_cancellation_comment?": "string|null"
+  },
+  "SubscriptionPause": {
+    "pause_at_period_end": "boolean",
+    "resumes_at?": "time|null"
+  },
+  "SubscriptionResume": {
+    "resume": "true"
   },
   "ListResource_Order_": {
     "items": "Order[]",

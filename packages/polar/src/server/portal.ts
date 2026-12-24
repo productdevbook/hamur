@@ -1,12 +1,10 @@
-import { redirect, type HamurRedirect } from "hamur/app"
+import type { HamurRedirect } from "hamur/app"
 import { fail, type ActionFailure, type HamurEvent } from "hamur/server"
-import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import { isAbout, refused, unavailable } from "./request.ts"
-import { isRunning, noteFailure, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
+import { isRunning, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
 import { sellsSeats } from "./billing.ts"
-import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
 /** Why there is no portal: Polar does not know the customer, who never bought anything. */
 export interface PortalFailure {
@@ -23,15 +21,6 @@ const SESSIONS = "/v1/customer-sessions/"
 /** `openPortal` and `changePlan`. */
 export function createPortal(shop: Shop) {
   const { redirect: targets, call } = shop
-
-  function checkPlan(name: unknown) {
-    if (!shop.productOf("changePlan", name).interval)
-      throw new DiagnosticError(HAMUR_E7201, {
-        subject: "changePlan: product",
-        expected: "a product with an interval",
-        shown: JSON.stringify(name),
-      })
-  }
 
   /**
    * What Polar is to change for the subscription to be, or become, one for `name`; `undefined` when it is, and `"busy"` when that
@@ -102,9 +91,9 @@ export function createPortal(shop: Shop) {
       name: ProductName,
       options?: { from: ProductName },
     ): Promise<HamurRedirect | ActionFailure<PlanFailure>> {
-      checkPlan(name)
+      shop.checkPlan("changePlan", name)
       const from = options?.from
-      if (options !== undefined) checkPlan(from)
+      if (options !== undefined) shop.checkPlan("changePlan", from)
       const { id, linked } = await shop.buyer(event)
       // The state at Polar, and so the copy, stays old for seconds after a change; the list does not.
       const open = shop.ownOf(await shop.subscriptionsOf(id, linked))
@@ -127,14 +116,7 @@ export function createPortal(shop: Shop) {
           throw refused("PATCH", path, answer)
         }
       }
-      try {
-        await shop.refresh(id)
-      } catch (error) {
-        noteFailure(event, error)
-      }
-      if (body) await shop.readAgain(id)
-      clearMemo(event)
-      return redirect(targets.account, 303)
+      return shop.afterPlan(event, id, !!body)
     },
   }
 }

@@ -521,6 +521,73 @@ The data of the failure when the plan stays as it is:
 
 Other refusals throw as for [`polarRequest`](#polarrequest). A missing, archived or non-recurring target product gives a diagnostic. Expect a [`PolarRefusedError`](#polarrefusederror) for a product version no longer sold, a visibility restriction, a missing price in the subscription currency, a custom price or a change from a seat plan to one without seats.
 
+### `getSubscriptions`
+
+```ts
+function getSubscriptions(who: Who): Promise<Subscription[]>
+
+interface Subscription {
+  id: string
+  product: ProductName
+  status: "active" | "trialing" | "past_due" | "unpaid" | "paused" | "trial_ended"
+  amount: number
+  currency: string
+  interval: PolarInterval
+  intervalCount: number
+  quantity: number | null
+  renewsAt: string | null
+  endsAt: string | null
+  pausesAt: string | null
+  resumesAt: string | null
+  next: { product: ProductName | null; quantity: number | null; at: string } | null
+}
+```
+
+Reads Polar for the plans of this customer in `polar.products`, including ended trials, paused plans and payments due. Use it for the billing page. [`getBilling`](#getbilling) reads the local copy of active plans. An event needs a signed-in customer (401 without one) who may pay for the team (403 otherwise). Reserve `{ customer }` for your own administration.
+
+`amount` is in the smallest unit of `currency`. `quantity` counts seats or units where the plan has them. Times are ISO strings. `renewsAt` is null when the plan will end, pause or is already stopped. `next` describes a scheduled change, with a null product if none of your products is named.
+
+### `cancelPlan`, `pausePlan`, `resumePlan`
+
+```ts
+function cancelPlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { reason?: CancelReason; comment?: string },
+): Promise<HamurRedirect | ActionFailure<CancelFailure>>
+function pausePlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { until?: Date | string },
+): Promise<HamurRedirect | ActionFailure<PauseFailure>>
+function resumePlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { charge?: true },
+): Promise<HamurRedirect | ActionFailure<ResumeFailure>>
+
+type CancelReason =
+  | "customer_service"
+  | "low_quality"
+  | "missing_features"
+  | "switched_service"
+  | "too_complex"
+  | "too_expensive"
+  | "unused"
+  | "other"
+type CancelFailure = { reason: "none" | "several" | "busy" }
+type PauseFailure = { reason: "none" | "several" | "busy" | "cancelled" | "trial" | "paused" | "until" }
+type ResumeFailure = { reason: "none" | "several" | "busy" | "unpaid" | "paused" }
+```
+
+Use POST handlers with the same payer requirement as `getSubscriptions`. Your app decides which actions to allow. Polar's portal settings apply only in the portal. Each action checks the named plan at Polar, skips a change already in place, refreshes the copy on success and redirects to `redirect.account` (303). A failure returns 409. `none` means no matching plan, `several` means more than one of that product (use the portal), and `busy` means Polar locked the plan (try later).
+
+- `cancelPlan` ends an active plan or trial at the period boundary, replacing any scheduled pause. It immediately ends a paused, past due or unpaid plan or an ended trial and voids an outstanding order.
+- `pausePlan` stops access and charges after this period. At `until`, if given, Polar resumes the plan and bills for a new period. Use an ISO timestamp or a Date after both now and the period end (`until` on failure). A trial returns `trial`, a scheduled cancellation returns `cancelled`, and an inactive plan awaiting payment returns `none`. An existing pause or a different scheduled pause returns `paused`. Undo a scheduled pause before changing its date.
+- `resumePlan` undoes a scheduled pause or cancellation without a charge. An ended trial or a payment due returns `unpaid` (open the portal). A pause already in effect returns `paused` unless you pass `charge: true` after confirming the price with the customer. That starts access and a new period immediately. Polar attempts payment about 15 minutes later, even if the customer has no card. If payment fails, the plan becomes `past_due` and access ends. To wait for payment, listen for `polar.order.paid` with reason `subscription_cycle`.
+
+With the fake, `renew` applies a scheduled pause. Call it again at or after `until` to restart. After a restart use `renew` or `failPayment` to simulate the later charge.
+
 ### `trackUsage`
 
 ```ts
