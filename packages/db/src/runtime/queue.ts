@@ -58,7 +58,7 @@ export interface QueueTable {
   insert(task: string, payload: string, delaySeconds: number): Promise<string>
   /** Up to `limit` due rows, locked for `LOCK_MS` and their `attempts` and `claims` raised, in one transaction. */
   claim(limit: number): Promise<ClaimedRow[]>
-  /** Extends the lock; `false` when another claim took the row. */
+  /** Extends the lock; `false` when another claim took the row, or its run has ended. */
   renew(row: ClaimedRow): Promise<boolean>
   /** Deletes the row of a run that resolved; after a throw, sets it due after the backoff, or keeps it failed after `maxAttempts`. */
   finish(row: ClaimedRow, failure?: { error: unknown }): Promise<void>
@@ -221,7 +221,7 @@ export function createQueueTable(
       const { db, t } = await named()
       const result = await write(
         db,
-        `UPDATE ${t} SET locked_until = ? WHERE id = ? AND claims = ? AND failed_at IS NULL`,
+        `UPDATE ${t} SET locked_until = ? WHERE id = ? AND claims = ? AND locked_until IS NOT NULL`,
         [now() + LOCK_MS, claimed.id, claimed.claim],
       )
       return result.changes > 0
@@ -296,16 +296,16 @@ export function startQueueWorker(queue: QueueTable, options: QueueWorkerOptions)
   const { concurrency, run, error } = options
   const pollMs = options.pollMs ?? POLL_MS
   /** Keyed by claim, not by row: the same row claimed again after its lock expired is another entry. */
-  const running = new Map<string, { row: ClaimedRow; lost: boolean; done: Promise<void> }>()
+  const running = new Map<string, { row: ClaimedRow; lost: boolean; ended: boolean; done: Promise<void> }>()
   let stopped = false
   let claiming: Promise<void> | undefined
   let again = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const renewal = setInterval(() => {
     for (const held of running.values()) {
-      if (held.lost) continue
+      if (held.lost || held.ended) continue
       void queue.renew(held.row).then((kept) => {
-        if (kept || held.lost) return
+        if (kept || held.lost || held.ended) return
         held.lost = true
         error(
           new Error(
@@ -339,10 +339,11 @@ export function startQueueWorker(queue: QueueTable, options: QueueWorkerOptions)
 
   const start = (row: ClaimedRow): void => {
     const key = `${row.id}\0${row.claim}`
-    const held = { row, lost: false, done: Promise.resolve() }
+    const held = { row, lost: false, ended: false, done: Promise.resolve() }
     running.set(key, held)
     held.done = (async () => {
       const failure = row.attempts > queue.maxAttempts ? { error: new Error(LOST) } : await run(row)
+      held.ended = true
       await queue.finish(row, failure)
     })()
       .catch(error)
