@@ -1,6 +1,6 @@
 # zustand
 
-Goal: zustand in a React app, with a store made for each request and its server-set state in the browser at hydration. The runnable sample is `examples/data-react/`; `zustand` is a devDependency of that example, and Hamur has no module for it.
+Goal: zustand in a React app, with a store made for each request and its server-set state in the browser at hydration. The runnable sample is `examples/data-react/` ([open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/data-react)); `zustand` is a devDependency of that example, and Hamur has no module for it.
 
 When Hamur's own state is enough: `useState(key, init)` is state shared by key that travels with the page ([State](/state)). Reach for zustand when the state is a store with its own actions and selectors, or already is one. The two work together.
 

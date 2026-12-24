@@ -2,6 +2,8 @@
 
 A Bun workspace with one layer package and two Hamur apps on html (`@hamur/adapter-html`) that use it.
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/monorepo).
+
 The [Monorepo recipe](https://server.hamur.dev/recipes/monorepo) walks through how it is wired, run, typed and deployed.
 
 | Folder                     | What                                                                                                                                                                            |

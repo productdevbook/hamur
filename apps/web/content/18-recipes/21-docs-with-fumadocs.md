@@ -1,6 +1,6 @@
 # Docs with Fumadocs
 
-Goal: a docs site with [Fumadocs](https://fumadocs.dev) on a Hamur React app: its layout and sidebar, MDX pages, search at `/api/search` and dark mode. The runnable sample is `examples/fumadocs/`; `@hamur/fumadocs` ([API](/api-reference/fumadocs)) connects Fumadocs to Hamur's router, and `fumadocs-ui` and `fumadocs-mdx` are dependencies of the app.
+Goal: a docs site with [Fumadocs](https://fumadocs.dev) on a Hamur React app: its layout and sidebar, MDX pages, search at `/api/search` and dark mode. The runnable sample is `examples/fumadocs/` ([open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/fumadocs)); `@hamur/fumadocs` ([API](/api-reference/fumadocs)) connects Fumadocs to Hamur's router, and `fumadocs-ui` and `fumadocs-mdx` are dependencies of the app.
 
 When a plain Markdown site is enough: `@hamur/content` renders `content/` pages with no UI kit ([Content](/content)). Reach for Fumadocs when you want its sidebar, table of contents, search dialog and MDX components.
 

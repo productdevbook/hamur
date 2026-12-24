@@ -2,6 +2,8 @@
 
 A Hamur app on html (`@hamur/adapter-html`) with a chat in rooms over a WebSocket: `server/chat.ts` is one `defineHandler({ route, websocket })` that subscribes each peer to its room's topic and `publish`es every message to it. The guide is [Realtime](https://github.com/productdevbook/hamur/blob/main/apps/web/content/08.6-realtime.md).
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/websocket-chat).
+
 | URL                                  | What                                                                                                                                         |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                  | the last 20 messages of the room, rendered on the server and escaped with `escapeHtml`; `?room=name` picks another room (`lobby` by default) |

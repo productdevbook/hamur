@@ -2,6 +2,8 @@
 
 A docs site on Hamur React with [Fumadocs](https://fumadocs.dev): `fumadocs-ui` for the layout, sidebar and dark mode, MDX through the Bun plugin of `fumadocs-mdx`, search at `/api/search`, and Tailwind v4 through `@hamur/css` with `@tailwindcss/postcss`. `@hamur/fumadocs` gives Fumadocs the router of Hamur.
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/fumadocs).
+
 | URL           | What                                                                                           |
 | ------------- | ---------------------------------------------------------------------------------------------- |
 | `/`           | the home page, `HomeLayout`                                                                    |

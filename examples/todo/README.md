@@ -2,6 +2,8 @@
 
 A to-do list on React (`@hamur/adapter-react`) with handlers, a sealed session cookie, CSRF tokens and file storage. Each visitor has their own list, kept by the session.
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/todo).
+
 Every operation is a handler in `server/todos.ts`, exported from `server/index.ts`. The page calls them from `#server`, and each also has a `route`, so other clients can use it as an API.
 
 | URL                     | What                                                                                    |
