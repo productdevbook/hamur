@@ -84,17 +84,12 @@ const AREAS: Area[] = [
   CHANGELOG,
 ]
 
-/** The pages of the Deploy section that are not about a host are docs. */
-const isDeployGuide = (path: string): boolean =>
-  sectionOf(path).title === "Deploy" && path !== "/deploy" && !path.startsWith("/deploy/")
-
 /** The page of a module can be in the menu of another section, as `/auth` is. */
 const isModule = (path: string): boolean => Object.values(MODULE_FACTS).some(({ page }) => page === path)
 
 function areaOf(path: string): Area | undefined {
   if (path === CHANGELOG.path || path.startsWith(`${CHANGELOG.path}/`)) return CHANGELOG
   if (path === DOCS.path || path.startsWith(`${DOCS.path}/`)) return DOCS
-  if (isDeployGuide(path)) return DOCS
   if (isModule(path)) return AREAS.find((area) => area.title === "Modules")
   const listed = /^\/(?:errors|api-reference)\//.test(path) || menu().byPath.has(path)
   return listed ? AREAS.find((area) => area.sections.includes(sectionOf(path).title)) : undefined
@@ -171,7 +166,6 @@ export function crumb(path: string, title: string): string {
   const page = menu().byPath.get(here)
   const area = areaOf(here) ?? DOCS
   const way: [string, string][] = area.path === here ? [["/", "Server"]] : [[area.path, area.title]]
-  if (isDeployGuide(here)) way.push(["/deploy", "Deploy"])
   // "Overview" says nothing without the group above it.
   const own = area.path === here ? area.title : page?.title === "Overview" ? page.group.title : page?.title
   return trail(way, own ? escapeHtml(own) : title)
