@@ -969,7 +969,7 @@ describe("a load file that moves", () => {
       dir,
       pages.map(({ path }) => path),
     )
-    expect(await planReads(dir, PLACES)).toEqual({ changes: [], moved: [], review: [], left: [] })
+    expect(await planReads(dir, PLACES)).toEqual({ changes: [], moved: [], review: [], left: [], types: [] })
   })
 })
 
@@ -3381,6 +3381,95 @@ export const load = async () => {
   test("a value in parentheses is named whole", async () => {
     const { left } = await planned(app(returning("(api as Api).posts")))
     expect(left[0]).toContain("does not say whether (api as Api).posts gives a promise")
+  })
+})
+
+describe("a component that reads data, brought by the 404 page", () => {
+  const files = (missing: string, more: Files = {}): Files =>
+    app(USER_LOAD, {
+      "app/components/docs.tsx": `import { useData } from "@hamur/adapter-react"
+
+export function Docs() {
+  const { post } = useData<any>()
+  return <h1>{post.title}</h1>
+}
+
+export function Missing() {
+  return <h1>Not found</h1>
+}
+
+export const Framed = () => <Docs />
+`,
+      "app/pages/_not-found.tsx": missing,
+      ...more,
+    })
+  const reason = (root: string) => [
+    `app/pages/me.load.ts:1 handler: app/components/docs.tsx, which ${root} brings to the page, reads its data too; hand it on as a prop, or write its reads by hand`,
+  ]
+
+  test.each([
+    `export { Missing as default } from "../components/docs.tsx"\n`,
+    `import { Missing } from "../components/docs.tsx"\n\nexport default () => <Missing />\n`,
+  ])("an export the 404 page does not take holds no page back: %s", async (missing) => {
+    const result = await planned(files(missing))
+    expect(result.left).toEqual([])
+    expect(result.after["app/pages/me.load.ts"]).toBeNull()
+  })
+
+  test.each([
+    `export { Docs as default } from "../components/docs.tsx"\n`,
+    `export { Framed as default } from "../components/docs.tsx"\n`,
+    `import * as docs from "../components/docs.tsx"\n\nexport default () => <docs.Missing />\n`,
+    `import { Missing } from "../components/docs.tsx"\n\nexport const more = () => import("../components/docs.tsx")\nexport default () => <Missing />\n`,
+  ])("one it takes, or may take, does, and the line names the 404 page: %s", async (missing) => {
+    const result = await planned(files(missing))
+    expect(result.left).toEqual(reason("app/pages/_not-found.tsx"))
+    expect(result.plan.changes).toEqual([])
+  })
+
+  test("so does another file of the 404 page that takes it", async () => {
+    const result = await planned(
+      files(
+        `import { Missing } from "../components/docs.tsx"\nimport { Frame } from "../components/frame.tsx"\n\nexport default () => <Frame><Missing /></Frame>\n`,
+        { "app/components/frame.tsx": `export { Docs as Frame } from "./docs.tsx"\n` },
+      ),
+    )
+    expect(result.left).toEqual(reason("app/pages/_not-found.tsx"))
+  })
+})
+
+describe("a use of LoaderData", () => {
+  const TITLE = `import type { LoaderData } from "hamur/app"
+
+type Post = LoaderData<"index">["post"]
+export function Title({ post, name }: { post: Post; name: LoaderData<"index">["name"] }) {
+  return <h1>{post.title}{name}</h1>
+}
+`
+  const VUE = `<script setup lang="ts">
+import type { LoaderData as Data } from "hamur/app"
+defineProps<{ post: Data<"index"> }>()
+</script>
+`
+  const REASON =
+    "LoaderData is gone; write Awaited<ReturnType<typeof handler>> with the handler of #server that gives the value"
+
+  test.each([
+    ["beside a load file that moves", app(USER_LOAD)],
+    ["once no load file is left", {}],
+  ])("%s is listed with its line", async (_, files) => {
+    const { plan } = await planned({
+      ...files,
+      "app/components/Title.tsx": TITLE,
+      "app/components/Title.vue": VUE,
+      "app/components/own.ts": "export type LoaderData = string\n",
+    })
+    expect(plan.types).toEqual([
+      { path: "app/components/Title.tsx", line: 3, reason: REASON },
+      { path: "app/components/Title.tsx", line: 4, reason: REASON },
+      { path: "app/components/Title.vue", line: 3, reason: REASON },
+    ])
+    expect(withReads({ changes: [], fixed: [], left: [] }, plan).left).toHaveLength(3)
   })
 })
 
