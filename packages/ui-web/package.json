@@ -22,8 +22,8 @@
   },
   "type": "module",
   "sideEffects": [
-    "./src/*/index.ts",
-    "./*/index.js"
+    "./src/**/index.ts",
+    "./src/slider/base.ts"
   ],
   "exports": {
     ".": "./src/index.ts",
