@@ -23,6 +23,7 @@ export const MODULE_SAMPLES: Record<string, { configure?: string; use?: string }
     use: "mail/server/notifications/invoice-paid.ts",
   },
   "og-image": { configure: "og-image/config.ts", use: "og-image/post-template.ts" },
+  polar: { configure: "polar/start/hamur.config.ts", use: "polar/server/shop.ts" },
   pwa: { configure: "pwa/config/pwa-config.ts", use: "pwa/react/update-prompt.tsx" },
   scripts: { configure: "scripts/registry/google-analytics.ts", use: "scripts/react/registry.tsx" },
   seo: { configure: "seo/site-config.ts", use: "seo/sitemap-source.ts" },
