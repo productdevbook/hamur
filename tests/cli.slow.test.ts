@@ -1879,6 +1879,43 @@ describe("hamur upgrade", () => {
     expect(await Bun.file(join(root, "package.json")).text()).toBe(upgraded("1.2.0"))
   })
 
+  test("a run after a failed install does the steps that were left", async () => {
+    const { root, log, env } = await app()
+    expect((await hamur(["upgrade", root], { env: env({ FAKE_EXIT: "1" }) })).code).toBe(1)
+    const dry = await hamur(["upgrade", root, "--dry-run"], { env: env() })
+    expect(dry).toEqual({ stdout: "Already on hamur 1.2.0\n", stderr: "", code: 0 })
+    const again = await hamur(["upgrade", root], { env: env() })
+    expect(again.code, again.stderr).toBe(0)
+    expect(again.stdout).toBe(
+      [
+        ...changes,
+        "AGENTS.md left as it is: " + join(root, "node_modules/.bin/hamur") + " not found",
+        "Changelog " + changelog,
+        FIX_HINT,
+        "",
+      ].join("\n"),
+    )
+    expect(await Bun.file(log).text()).toBe((realpathSync(root) + " install\n").repeat(2))
+    expect(await exists(join(root, ".hamur"))).toBe(false)
+    const last = await hamur(["upgrade", root], { env: env() })
+    expect(last.stdout).toBe("Already on hamur 1.2.0\n")
+  })
+
+  test("the typegen of an install leaves load files to upgrade --fix, and any other typegen fails on them", async () => {
+    const { root } = await fakeApp({
+      "app/pages/old.ts": 'export default () => "<p>hi</p>"\n',
+      "app/pages/old.load.ts": "export const load = () => ({ name: 1 })\n",
+    })
+    const message = "HAMUR_E1507 load files are gone"
+    const install = await hamur(["typegen", root], { env: { ...cleanEnv(), npm_lifecycle_event: "postinstall" } })
+    expect(install.code, install.stderr).toBe(0)
+    expect(install.stdout + install.stderr).toContain(message)
+    expect(install.stdout + install.stderr).toContain("Run: hamur upgrade --fix")
+    const own = await hamur(["typegen", root], { env: { ...cleanEnv(), npm_lifecycle_event: "typecheck" } })
+    expect(own.code).toBe(1)
+    expect(own.stderr).toContain(message)
+  })
+
   test("a new major needs --major; --no-install runs no package manager", async () => {
     const { root, log, env } = await app()
     const refused = await hamur(["upgrade", root, "--to", "next"], { env: env() })

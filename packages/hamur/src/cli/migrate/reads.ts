@@ -18,6 +18,7 @@ import {
   isLoadFile,
   LeftError,
   parseLoadFile,
+  usesOf,
   withContextPattern,
   type LoadFile,
 } from "./load-file.ts"
@@ -62,6 +63,8 @@ export interface ReadsPlan {
   /** What was written and a person has to look at, at the file that holds it now. */
   review: Array<Row & { reason: string }>
   left: Array<Row & { reason: string }>
+  /** The uses of a type that went with the load files. */
+  types: Array<Omit<Row, "kind"> & { reason: string }>
 }
 
 /** The id the lines of this plan are printed under. */
@@ -185,7 +188,7 @@ export async function planReads(
 ): Promise<ReadsPlan> {
   // files of layers and packages are known by their real path
   const dir = await realpath(root).catch(() => root)
-  const plan: ReadsPlan = { changes: [], moved: [], review: [], left: [] }
+  const plan: ReadsPlan = { changes: [], moved: [], review: [], left: [], types: [] }
   const { files } = await collect(dir, {
     config: [],
     dirs: places.roots,
@@ -202,10 +205,13 @@ export async function planReads(
           ? "it is in the layer of a package, which has to move it"
           : "it is in a layer; run hamur upgrade --fix in the folder of the layer",
       })
-  if (!files.some(isLoadFile)) return plan
   const texts = new Map<string, string>()
   for (const path of [...new Set(files)].sort(order))
     texts.set(path, edited.get(path) ?? (await Bun.file(join(dir, path)).text()))
+  if (!files.some(isLoadFile)) {
+    plan.types = goneTypesIn(texts)
+    return plan
+  }
   const app: AppFiles = {
     ...resolverOf(dir, places.srcDir, texts),
     door:
@@ -276,7 +282,38 @@ export async function planReads(
     ...removed.sort(byPath),
   ]
   plan.left.sort((a, b) => order(a.path, b.path))
+  plan.types = goneTypesIn(now)
   return plan
+}
+
+const GONE_TYPE = "LoaderData"
+
+/** Each use of `LoaderData` of `hamur/app` outside the load files. Which handler gives its value is not in the text, so a person writes it. */
+function goneTypesIn(texts: ReadonlyMap<string, string>): ReadsPlan["types"] {
+  return [...texts].flatMap(([path, source]) => {
+    if (isLoadFile(path) || !source.includes(GONE_TYPE)) return []
+    const lineOf = lineAt(source)
+    return sourceFile(path, source).code.flatMap(({ start, end, lang }) => {
+      const text = source.slice(start, end)
+      const masked = mask(text, { jsx: lang !== "ts" })
+      return importsIn(text, masked).flatMap((statement) => {
+        const local =
+          statement.specifier === "hamur/app"
+            ? statement.bindings.find(({ imported }) => imported === GONE_TYPE)?.local
+            : undefined
+        if (local === undefined) return []
+        const uses = usesOf(masked, local).filter(({ index }) => index < statement.start || index >= statement.end)
+        const lines = new Set(
+          (uses.length ? uses : [{ index: statement.start }]).map(({ index }) => lineOf(start + index)),
+        )
+        return [...lines].map((line) => ({
+          path,
+          line,
+          reason: `${GONE_TYPE} is gone; write Awaited<ReturnType<typeof handler>> with the handler of #server that gives the value`,
+        }))
+      })
+    })
+  })
 }
 
 function kindIn(path: string, text: string): LoadKind {
@@ -364,7 +401,7 @@ const globbed = (pattern: string) => new Bun.Glob(pattern.replace(/[[\]{}?!]/g, 
 export function withReads(fixes: FixPlan, reads: ReadsPlan): FixPlan & { review: FixPlan["left"] } {
   const before = new Map(fixes.changes.map((change) => [change.path, change.before]))
   const again = new Set(reads.changes.map(({ path }) => path))
-  const listed = (rows: ReadsPlan["left"]) =>
+  const listed = (rows: ReadsPlan["types"]) =>
     rows.map(({ path, line, reason }) => ({ path, line, id: READS_ID, reason }))
   const files = reads.changes.length
   return {
@@ -375,7 +412,7 @@ export function withReads(fixes: FixPlan, reads: ReadsPlan): FixPlan & { review:
       ),
     ],
     fixed: [...fixes.fixed, ...(reads.moved.length ? [{ id: READS_ID, uses: reads.moved.length, files }] : [])],
-    left: [...fixes.left, ...listed(reads.left)].sort(
+    left: [...fixes.left, ...listed(reads.left), ...listed(reads.types)].sort(
       (a, b) => order(a.path, b.path) || a.line - b.line || order(a.id, b.id),
     ),
     review: listed(reads.review).sort((a, b) => order(a.path, b.path)),
@@ -435,6 +472,8 @@ interface World {
   adders: string[]
   files: ReadonlyMap<string, string>
   reach(path: string): Set<string>
+  /** `from` alone imports `path` of all it reaches, by name, and no name it takes reads the data of the page. */
+  spares(from: string, path: string): boolean
 }
 
 function worldOf(
@@ -545,6 +584,66 @@ function worldOf(
     adders,
     files: texts,
     reach,
+    spares: (from, path) => {
+      const names = namesTaken(app, from, path)
+      return (
+        names !== undefined &&
+        [...reach(from)].every((other) => !takenBy(app, other).includes(path)) &&
+        !readsUnder(path, app.text(path)!, names)
+      )
+    },
+  }
+}
+
+/** The names `from` takes of the script `path`; `undefined` when it takes them in another form than by name. */
+function namesTaken(app: AppFiles, from: string, path: string): Set<string> | undefined {
+  const names = new Set<string>()
+  let statements = 0
+  for (const { start, end, lang } of sourceFile(from, app.text(from)!).code) {
+    const text = app.text(from)!.slice(start, end)
+    const masked = mask(text, { jsx: lang !== "ts" })
+    for (const { specifier, bindings, typeOnly } of importsIn(text, masked)) {
+      if (typeOnly || app.resolve(from, specifier) !== path) continue
+      statements++
+      if (!bindings.length || bindings.some(({ imported }) => imported === "*")) return undefined
+      for (const { imported } of bindings) names.add(imported)
+    }
+    for (const found of masked.matchAll(/(?<![\w$.])export\s*\{([^}]*)\}\s*from\s*(["'])/g)) {
+      const quote = found.index + found[0].length
+      if (app.resolve(from, text.slice(quote, masked.indexOf(found[2]!, quote))) !== path) continue
+      statements++
+      for (const part of found[1]!.split(",")) {
+        const name = part
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+/)[0]
+        if (name) names.add(name)
+      }
+    }
+  }
+  return takenBy(app, from).filter((target) => target === path).length === statements ? names : undefined
+}
+
+/** Whether the script still calls the data hook once the exports outside `names` are gone; `true` when it cannot be told. */
+function readsUnder(path: string, source: string, names: ReadonlySet<string>): boolean {
+  const loader = SCRIPT_LOADERS[SCRIPT_FILE.exec(path)?.[1] ?? ""]
+  if (!loader) return true
+  try {
+    // A default export may be used in the file under a name of its own, so it stays.
+    const gone = new Bun.Transpiler({ loader })
+      .scan(source)
+      .exports.filter((name) => name !== "default" && !names.has(name))
+    const left = new Bun.Transpiler({ loader, exports: { eliminate: gone }, trimUnusedImports: true }).transformSync(
+      source,
+    )
+    const masked = mask(left, { jsx: false })
+    return (
+      hidesHook("left.js", left) ||
+      hookCallsOf("left.js", left).length > 0 ||
+      gone.some((name) => usesOf(masked, name).length > 0)
+    )
+  } catch {
+    return true
   }
 }
 
@@ -1005,11 +1104,20 @@ function checkReaders(places: AppPlaces, world: World, level: Level): void {
     const shell = below(places.srcDir, path)
     return shell !== undefined && shell.startsWith("plugins/")
   })
-  const shown = [...new Set([own, ...beside].flatMap((path) => [path, ...world.reach(path)]))]
+  const spared = (root: string, path: string) =>
+    world.reads(path) && world.hidden(path) === undefined && world.spares(root, path)
+  const from = new Map<string, string>()
+  for (const root of [own, ...beside])
+    for (const path of [root, ...world.reach(root)])
+      if (!from.has(path) && (root === own || path === root || !spared(root, path))) from.set(path, root)
+  const shown = [...from.keys()]
   const hidden = shown.map((path) => world.hidden(path)).find((reason) => reason !== undefined)
   if (hidden) throw new LeftError(hidden)
   const other = shown.find((path) => path !== own && world.reads(path))
-  if (other) throw new LeftError(`${other} reads its data too; hand it on as a prop, or write its reads by hand`)
+  if (!other) return
+  const root = from.get(other)!
+  const brought = root === own || root === other ? "" : `, which ${root} brings to the page,`
+  throw new LeftError(`${other}${brought} reads its data too; hand it on as a prop, or write its reads by hand`)
 }
 
 /** The app's code that moves to the server with the load has to be free of views and of a branch on the side it runs. */
