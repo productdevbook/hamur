@@ -373,7 +373,7 @@ Each call makes a checkout of its own, so one address opens at most 10 in each m
 ```ts
 type CheckoutFailure =
   | { reason: "subscribed" | "unpaid"; product: ProductName }
-  | { reason: "elsewhere" | "owned" | "busy" }
+  | { reason: "elsewhere" | "owned" | "busy" | "discount" }
   | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 ```
 
@@ -386,6 +386,7 @@ The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 | `elsewhere`  | the product is a subscription and the customer has one, paid or not, of a product that `polar.products` does not list, such as one of another app of your organization. If your organization allows several subscriptions, sell this one with `additional: "elsewhere"`. For a plan of your own that you sell no more, put it back in `polar.products` and move them with [`changePlan`](#changeplan)                                                           |
 | `owned`      | every benefit is already open, or the customer has a paid one-time order for the product, even if a benefit still needs them to connect an account. A product without benefits is never owned                                                                                                                                                                                                                                                                   |
 | `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                                                                                                                                                                       |
+| `discount`   | Polar refused the discount when creating the checkout. Let the buyer choose whether to continue without it. Polar checks a per-customer limit on its checkout page, so that limit does not give this answer                                                                                                                                                                                                                                                     |
 | `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it, such as a guest or a buyer of another of your apps; once you have proved the address, [`claimPurchases`](#claimpurchases) gives them that customer |
 
 For a one-time product with benefits, the checkout checks Polar’s orders with `orders:read` before offering a new or existing checkout. A partial refund still counts as a purchase. A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.

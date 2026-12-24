@@ -12,6 +12,7 @@ const WHY = {
   unpaid: "The last payment of your plan failed. Pay it from your account page.",
   elsewhere: "You have another plan of ours already.",
   owned: "You have this already.",
+  discount: "This discount is unavailable. You have not been charged.",
   busy: "Your checkout is being made. Try again in a moment.",
   email: "Confirm your email address first, or use another one.",
 }
