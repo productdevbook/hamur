@@ -6682,6 +6682,37 @@ describe("kept imports", () => {
     expect(on.imports()).toBe(1)
   })
 
+  test("app plugin imports retry after failure and only production reuses the module across fresh apps", async () => {
+    for (const production of [false, true]) {
+      keepImports(production)
+      let imports = 0
+      const apps: AppContext[] = []
+      const handler = createAppHandler({
+        routes: [route("home", "/")],
+        adapter: stringAdapter,
+        rootId: "r",
+        plugins: [
+          { name: "browser" },
+          {
+            name: "service",
+            load: async () => {
+              if (++imports === 1) throw new Error("plugin chunk failed")
+              return { default: (app: AppContext) => void apps.push(app) }
+            },
+          },
+        ],
+      })
+      for (const status of [500, 200, 200]) {
+        const response = await handler.fetch(new Request("http://localhost/"))
+        expect(response.status).toBe(status)
+        await response.text()
+      }
+      expect(imports).toBe(production ? 2 : 3)
+      expect(apps).toHaveLength(2)
+      expect(apps[0]).not.toBe(apps[1])
+    }
+  })
+
   test("a route middleware import retries after rejection and the middleware still runs per request", async () => {
     keepImports(true)
     let imports = 0

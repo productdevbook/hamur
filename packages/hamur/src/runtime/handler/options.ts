@@ -491,7 +491,7 @@ export function handlerOptions({
     notFoundHydrate,
     notFoundMode,
     middleware: middleware.map((record) => ({ ...record, load: memoImport(record.load) })),
-    appPlugins,
+    appPlugins: appPlugins.map((record) => (record.load ? { ...record, load: memoImport(record.load) } : record)),
     adapter,
     rootId,
     appId,
