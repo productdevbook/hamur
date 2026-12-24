@@ -165,7 +165,7 @@ async function title(text: string, box: { width: number; height: number; max: nu
 }
 
 const LOGO_HEIGHT = 40
-const LOGO_ART = brandSvg('logo', { ink: INK, fill: 'none' }, LOGO_HEIGHT / LOGO.height)
+const LOGO_ART = brandSvg('logo', { ink: INK }, LOGO_HEIGHT / LOGO.height)
 
 const card = (area: Area, address: string, body: string) =>
   render(

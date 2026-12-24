@@ -1,4 +1,4 @@
-/** The 16 px SVG icons of the built-in tabs (by tab name), the locator app, the settings button and the Hamur mark. */
+/** The 16 px SVG icons of the built-in tabs (by tab name), the locator app, the settings button and the window button. */
 export const TAB_ICONS = {
   overview:
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.5c0-5.5 3.6-9.5 8-9.5s8 4 8 9.5z" fill="currentColor" fill-opacity="0.16" stroke="none"></path><path d="M4 16.5c0-5.5 3.6-9.5 8-9.5s8 4 8 9.5M3 16.5h18M9.5 12v1M14.5 12v1"></path></svg>',
@@ -43,6 +43,3 @@ export const SETTINGS_ICON =
 
 export const WINDOW_ICON =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5h13a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM4.5 9.5h15M13 13.5l3-3M13.5 10.5H16v2.5"></path></svg>'
-
-export const HAMUR_MARK =
-  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16c0-5 3.4-9 7.5-9s7.5 4 7.5 9M3.5 16h17M9.5 12.5v.5M14.5 12.5v.5"></path></svg>'

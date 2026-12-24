@@ -53,7 +53,7 @@ export default defineOgTemplate(
   .verb { color: #ffcb3d }
   .stat { margin-left: 6px; padding: 4px 18px; border-radius: 8px; background: #8be3b4; color: #0a1224 }
 </style>
-<div class="brand">${logo(56)}</div>
+<div class="brand">${logo(56, "yellow")}</div>
 <h1 style="font-size:${sizeOf(title)}px">${titleHtml(title)}</h1>
 <div class="drawing">${drawingOnWall(drawing)}</div>
 <div class="line"><b class="verb">GET</b><span>${escapeHtml(path)}</span><b class="stat">200</b></div>`,

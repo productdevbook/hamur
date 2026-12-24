@@ -1,0 +1,3 @@
+/** Hamur's mark as inline SVG, `size` pixels square: a dome of dough on a keyboard key. */
+export const hamurMark = (size: number): string =>
+  `<svg width="${size}" height="${size}" viewBox="-.9 0 28.2 28.2" aria-hidden="true"><rect y="1" width="26.4" height="27.2" rx="5.4" fill="#0c0e12"/><rect width="26.4" height="26.8" rx="5.4" fill="#a37a12"/><rect x="1.4" y=".8" width="23.6" height="22.2" rx="4.2" fill="#ffcb3d"/><path d="M4.18 17.39C4.18 10.01 7.87 5.09 13.2 5.09C18.53 5.09 22.22 10.01 22.22 17.39C19.43 18.38 16.48 18.71 13.2 18.71C9.92 18.71 6.97 18.38 4.18 17.39Z" fill="#16181d"/></svg>`
