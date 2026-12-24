@@ -4,8 +4,7 @@ import { readFile, writeFile } from "node:fs/promises"
 import { signingKeys, webhookProblem } from "../server/signature.ts"
 import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
 import { problemsOf, type SchemaName } from "../../test/schema.ts"
-import { periodEnd } from "./actions.ts"
-import type { FakeData } from "./data.ts"
+import { periodEnd, type FakeData } from "./data.ts"
 import { NOTE } from "./pages.ts"
 
 const DAY = 86_400_000
@@ -502,6 +501,26 @@ describe("the API", () => {
       expect(plan).toMatchObject(period)
     },
   )
+
+  test("a legacy order keeps its own period when the same product name is sold yearly later", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const [{ id }] = (await stateOf()).active_subscriptions
+    const change = (product: string) =>
+      ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: product }, 200, "Subscription")
+    await change("team-monthly")
+    // The old product is now configured as pro-yearly. The legacy order only recorded its dates.
+    const file: FakeData = JSON.parse(await readFile(app.file, "utf8"))
+    const order = file.orders[0]!
+    order.product = "pro-yearly"
+    delete order.period!.interval
+    delete order.period!.intervalCount
+    await writeFile(app.file, JSON.stringify(file))
+    await change("pro-yearly")
+    await change("team-monthly")
+    await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"pro-yearly"', '"old-plan"'))
+    const original = (await list("/v1/orders/", "Order")).find((row) => row.id === order.id)
+    expect(original?.product).toMatchObject({ recurring_interval: "month", recurring_interval_count: 1 })
+  })
 
   test("a subscription changes its product, is cancelled and is resumed", async () => {
     await app.act("pay", "u1", "pro-monthly")
