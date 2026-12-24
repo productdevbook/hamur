@@ -376,6 +376,7 @@ describe("an order", () => {
     order: "a7000000-0000-4000-8000-000000000001",
     product: "handbook",
     currency: "usd",
+    duplicateOf: null,
     amount: 1200,
     tax: 200,
     reason: "purchase",

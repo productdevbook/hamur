@@ -22,6 +22,7 @@ export interface StoredCheckout {
 }
 
 export interface ReturningCheckout {
+  checkedFrom?: Date
   /** A random ID for a guest. */
   customer: string
   guest: boolean
@@ -94,10 +95,10 @@ export async function recordCheckout(
   db: Database,
   { server, customer, product }: CheckoutKey,
   until: Date,
-  { id, url, expiresAt }: { id: string; url: string; expiresAt: Date },
+  { id, url, expiresAt, checkedFrom }: { id: string; url: string; expiresAt: Date; checkedFrom?: Date },
 ): Promise<boolean> {
   const { changes } =
-    await db.run`update polar_checkouts set checkout_id = ${id}, url = ${url}, expires_at = ${expiresAt}, check_at = ${new Date(until.getTime() + PAID_BY)} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
+    await db.run`update polar_checkouts set checkout_id = ${id}, checked_from = ${checkedFrom ?? null}, url = ${url}, expires_at = ${expiresAt}, check_at = ${new Date(until.getTime() + PAID_BY)} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
   return changes > 0
 }
 
@@ -141,11 +142,13 @@ export async function checkoutById(
     product: string
     to_path: string
     back_path: string
-  }>`select customer_id, guest, product, to_path, back_path from polar_checkouts where server = ${server} and checkout_id = ${id}`
+    checked_from: Date | string | null
+  }>`select customer_id, guest, product, to_path, back_path, checked_from from polar_checkouts where server = ${server} and checkout_id = ${id}`
   if (!row) return undefined
   return {
     customer: row.customer_id,
     guest: Number(row.guest) === 1,
+    ...(row.checked_from ? { checkedFrom: new Date(row.checked_from) } : {}),
     product: row.product,
     to: row.to_path,
     back: row.back_path,

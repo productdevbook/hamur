@@ -80,6 +80,7 @@ export interface FakeOrder {
   checkout: string | null
   reason: "purchase" | "subscription_create" | "subscription_cycle" | "subscription_update"
   paid: boolean
+  paidAt?: string
   /** The price, without the tax on top of it, as is what was refunded of it. */
   amount: number
   tax: number

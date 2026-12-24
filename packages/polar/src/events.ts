@@ -7,6 +7,8 @@ export interface PolarOrderPaid {
   customer: string | null
   /** Polar's ID of the order, the key for work that must be done once. */
   order: string
+  /** Earlier paid order covering all of this purchase, or null without proof. */
+  duplicateOf: string | null
   product: ProductName
   /** With the tax. */
   amount: number
@@ -96,6 +98,7 @@ export default defineAppEvents({
     reason: "string",
     subscription: "text",
     paidAt: "string",
+    duplicateOf: "text",
   }),
   "polar.order.refunded": object<PolarOrderRefunded>({
     customer: "text",

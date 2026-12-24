@@ -206,6 +206,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       subscription.pastDueAt = null
       if (open) {
         open.paid = true
+        open.paidAt = change.now()
         sendOrder(change, "order.paid", open)
       }
       settle(change, subscription)

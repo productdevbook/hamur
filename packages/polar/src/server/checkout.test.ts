@@ -7,6 +7,7 @@ import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
 import type { FakeCheckout, FakeCustomer } from "../fake/data.ts"
+import type { PolarOrderPaid } from "../events.ts"
 import type { CheckoutOptions } from "./checkout.ts"
 import { claimCheckout } from "./checkouts.ts"
 import { storeState } from "./copy.ts"
@@ -71,6 +72,72 @@ async function statesIn(work: () => Promise<unknown>): Promise<number> {
 }
 const activating = async (user = "u1"): Promise<string[]> => (await app.access.getBilling(app.visit(user))).activating
 const checkouts = async (): Promise<FakeCheckout[]> => JSON.parse(await readFile(app.file, "utf8")).checkouts
+
+describe("overlapping checkouts", () => {
+  const payments = () =>
+    app.told.filter((row) => row.name === "polar.order.paid").map((row) => row.payload as PolarOrderPaid)
+  test.each([false, true])("two payments in the same second, redelivered and reversed: %p", async (reversed) => {
+    await app.act("holdWebhooks")
+    const old = await start("pro-monthly")
+    const lifetime = await start("pro-forever")
+    await pay(lifetime)
+    app.state.now -= 1000
+    await pay(old)
+    await app.act("releaseWebhooks", { reversed, twice: true })
+    await app.settle()
+    const pair = payments()
+    expect(pair).toHaveLength(2)
+    const earlier = pair.find((row) => (row.product as string) === "pro-forever")!
+    const later = pair.find((row) => (row.product as string) === "pro-monthly")!
+    expect(later.paidAt.slice(0, 19)).toBe(earlier.paidAt.slice(0, 19))
+    expect(earlier.duplicateOf).toBeNull()
+    expect(later.duplicateOf).toBe(earlier.order)
+    await app.act("renew", "u1", "pro-monthly")
+    await app.settle()
+    expect(payments().at(-1)).toMatchObject({ reason: "subscription_cycle", duplicateOf: null })
+  })
+
+  test.each([false, true])("an exact payment time tie has only one duplicate, reversed: %p", async (reversed) => {
+    await app.act("holdWebhooks")
+    const old = await start("pro-forever")
+    await pay(await start("pro-monthly"))
+    await pay(old)
+    const data = JSON.parse(await readFile(app.file, "utf8"))
+    data.orders[0].paidAt = data.orders[1].createdAt
+    await writeFile(app.file, JSON.stringify(data))
+    await app.act("releaseWebhooks", { reversed, twice: true })
+    await app.settle()
+    const pair = payments().sort((a, b) => (a.order < b.order ? -1 : 1))
+    expect(pair).toHaveLength(2)
+    expect(pair.map((p) => p.duplicateOf)).toEqual([null, pair[0]!.order])
+  })
+
+  test.each(["additional", "reuse", "more", "empty", "refunded", "partial", "missing", "silent", "sync"])(
+    "the checkout and earlier payment decide: %s",
+    async (kind) => {
+      await app.act("holdWebhooks")
+      const name = kind === "more" ? "team-monthly" : kind === "empty" ? "tip" : "pro-monthly"
+      const old = await start(name, { additional: kind === "additional" })
+      if (kind === "reuse") expect(await start(name, { additional: true })).toBe(old)
+      if (kind === "missing") await app.db.run`update polar_checkouts set checked_from = null`
+      await pay(await start("pro-forever"))
+      if (kind === "refunded" || kind === "partial")
+        await app.act("refund", "u1", "pro-forever", kind === "partial" ? { amount: 100 } : {})
+      await pay(old)
+      const missed = kind === "sync" || kind === "silent"
+      await app.act("releaseWebhooks", { drop: missed })
+      if (kind === "silent") app.state.silent = (path) => path === "/v1/events/"
+      if (missed) await app.sync(1)
+      await app.settle()
+      const pair = payments()
+      expect(pair).toHaveLength(2)
+      const earlier = pair.find((row) => (row.product as string) === "pro-forever")!
+      expect(pair.find((row) => (row.product as string) === name)!.duplicateOf).toBe(
+        kind === "sync" || kind === "partial" ? earlier.order : null,
+      )
+    },
+  )
+})
 
 describe("a purchase", () => {
   test("ends on the page of the app with access, though no webhook came", async () => {

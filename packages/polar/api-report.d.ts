@@ -30,6 +30,7 @@ declare module "@hamur/polar" {
   export interface PolarOrderPaid {
     customer: string | null
     order: string
+    duplicateOf: string | null
     product: ProductName
     amount: number
     tax: number

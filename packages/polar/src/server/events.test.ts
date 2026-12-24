@@ -21,6 +21,7 @@ const paid = (order: string): NewEvent => ({
     currency: "usd",
     reason: "purchase",
     subscription: null,
+    duplicateOf: null,
     paidAt: "2027-01-10T10:00:00.000Z",
   },
 })
@@ -77,6 +78,15 @@ onEachDatabase("hamur_polar_events", (db) => {
     failing = false
     hanging = []
     logged = []
+  })
+
+  test("a payment waiting since before the upgrade is told without a known duplicate", async () => {
+    const { events, settle } = processOf()
+    const old = paid("old")
+    Reflect.deleteProperty(old.payload, "duplicateOf")
+    await events.write([old])
+    await settle()
+    expect(told).toEqual(["old"])
   })
 
   test("a listener that never ends holds up only the events of its name, for one wait, and gets them later", async () => {
