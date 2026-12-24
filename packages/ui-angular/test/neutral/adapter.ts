@@ -25,7 +25,7 @@ import {
 } from '@angular/core'
 import type { ApplicationRef, ComponentRef, Provider, Type } from '@angular/core'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { fireEvent as domFireEvent } from '@testing-library/dom'
 import {
   Fragment,
@@ -342,7 +342,10 @@ function factoryOf<T>(token: InjectionToken<T>): () => T {
  * environment injector with the state an application of its own would have: `PLATFORM_ID`, the
  * transfer state, the ids and the server rendering state.
  */
-const serverRenderHost = await createEnv()
+let serverRenderHost: Awaited<ReturnType<typeof createEnv>>
+beforeAll(async () => {
+  serverRenderHost = await createEnv()
+})
 
 function renderEnvironment(providers: Provider[]): Base {
   const injector = createEnvironmentInjector(

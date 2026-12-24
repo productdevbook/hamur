@@ -98,7 +98,9 @@ jobs:
   # one at a time with the builds and checks beside them (four workers for one suite, three for a group's suites, two for
   # neutral-angular, whose three were killed for memory on 8x16, as two suites of a group at once were), then Chromium
   # alone in four shards at once, which keeps the CPU busy where two left it idle; the single-frame tests do not survive
-  # a browser sharing CPU with a build. The styled
+  # a browser sharing CPU with a build. The neutral suites run from a bundle in Chromium, in two processes of seven
+  # workers; `prebuilt/check.ts` breaks a source to prove that the bundle's tests still fail, and the nightly run compares
+  # the names with a run on the dev server. The styled
   # layer's checks (a Vitest process over five projects beside five type checks), the site's build and the MCP test's own
   # build of it each take 4 to 9 GB, and together more than the 16 GB of the runner, so each of the three has a job.
   verify:
@@ -117,19 +119,16 @@ jobs:
         include:
           - name: 1
             chromium: "neutral-solid"
-            # Four of its shards at once need more than the runner's 16 GB.
-            jobs: 2
           - name: 2
-            chromium: "neutral-svelte,svelte"
+            chromium: "neutral-svelte svelte"
           - name: 3
-            chromium: "neutral-angular,angular"
-            slots: 1
-            size: 16x32
+            chromium: "neutral-angular angular"
+            jobs: 2
           - name: 4
             chromium: "react-next-upstream"
             builds: "core,dom,react-next,vue,svelte,solid,angular,web"
           - name: 5
-            chromium: "neutral-vue,vue,dom"
+            chromium: "neutral-vue vue,dom"
           - name: 6
             jsdom: "neutral-solid neutral-svelte"
           - name: 7
@@ -140,7 +139,7 @@ jobs:
             checks: "docs,logic-budget,gen-parts"
           - name: 9
             checks: "ui,ui-tests"
-            chromium: "solid,web,neutral-web"
+            chromium: "neutral-web solid,web"
           - name: 10
             site: true
             checks: "docs-site,server-bundle"
@@ -173,7 +172,7 @@ jobs:
         env:
           JSDOM: ${{ matrix.jsdom }}
           CHROMIUM: ${{ matrix.chromium }}
-          CHROMIUM_SLOTS: ${{ matrix.slots }}
+          PREBUILT_NAMES: ${{ github.event_name == 'schedule' }}
           CHROMIUM_JOBS: ${{ matrix.jobs }}
           JSDOM_WORKERS: ${{ matrix.workers }}
           BUILDS: ${{ matrix.builds }}
@@ -191,20 +190,24 @@ jobs:
             shift
             for only in "$@"; do
               extra=()
-              [ "$env" != jsdom ] || case $only in *,*) extra=(--workers 3 --jobs 1) ;; *) extra=(--workers "${JSDOM_WORKERS:-4}") ;; esac
-              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${args[@]}" "${extra[@]}" || status=1
+              case "$env $only" in
+                jsdom*,*) extra=(--workers 3 --jobs 1) ;;
+                jsdom*) extra=(--workers "${JSDOM_WORKERS:-4}") ;;
+                "chromium neutral-"*) extra=(--prebuilt --jobs 2 --workers 7) ;;
+                *) extra=(--shards 4 --jobs "${CHROMIUM_JOBS:-4}") ;;
+              esac
+              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${extra[@]}" || { status=1; continue; }
+              [[ "$env $only" != "chromium neutral-"* ]] || bun scripts/ui/prebuilt/check.ts "${only#neutral-}" || status=1
+              [[ "$PREBUILT_NAMES $env $only" != "true chromium neutral-"* ]] || bun scripts/ui/prebuilt/check.ts "${only#neutral-}" --names || status=1
             done
           }
           [ -z "$BUILDS" ] || run builds bun scripts/ui/test-all.ts --builds-only --only "$BUILDS"
           [ -z "$CHECKS" ] || run checks bun scripts/ui/test-all.ts --only "$CHECKS" --jobs 1
-          args=()
           tests jsdom $JSDOM
           for i in "${!pids[@]}"; do
             wait "${pids[$i]}" || { echo "FAILED: ${names[$i]}"; status=1; }
           done
-          args=(--shards 2)
-          [ -n "$CHROMIUM_SLOTS" ] || args=(--shards 4 --jobs "${CHROMIUM_JOBS:-4}")
-          BASE_UI_BROWSER_SLOTS=${CHROMIUM_SLOTS:-4} tests chromium $CHROMIUM
+          BASE_UI_BROWSER_SLOTS=4 tests chromium $CHROMIUM
           exit $status
         shell: bash
       - if: failure()
