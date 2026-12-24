@@ -81,7 +81,7 @@
 import { withTypescript6 } from './lib/sources'
 import { stripVTControlCharacters } from 'node:util'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
 import { relative, resolve } from 'node:path'
 import {
@@ -103,7 +103,8 @@ import { buildInputHash, differing, readEntry, shortKey, testKey, writeEntry } f
 
 const ROOT = resolve(import.meta.dirname, '../..')
 process.env.NODE_OPTIONS = withTypescript6()
-const WORK = resolve(ROOT, 'node_modules/.cache/test-all')
+/** `prebuilt/check.ts` has a directory of its own. */
+const WORK = process.env.UI_TEST_ALL_DIR ?? resolve(ROOT, 'node_modules/.cache/test-all')
 const BASELINE_FILE = resolve(ROOT, 'scripts/ui/reports/tests-baseline.json')
 const BY_COMPONENT_FILE = resolve(ROOT, 'scripts/ui/reports/tests-by-component.json')
 const COMPONENTS_FILE = resolve(ROOT, 'scripts/ui/reports/docs/index.json')
@@ -292,6 +293,12 @@ const failFast = flag('fail-fast')
 const maxReruns = arg('max-reruns') === undefined ? Infinity : Number(arg('max-reruns'))
 const reuse = flag('reuse')
 const prebuilt = flag('prebuilt')
+if (prebuilt && reuse) {
+  console.error(
+    '--prebuilt cannot be used with --reuse: a stored result does not say which bundle it ran from.',
+  )
+  process.exit(1)
+}
 /** Whether `--prebuilt` runs this suite from its bundle. */
 const bundles = (suite: string, env: string) =>
   prebuilt && env === 'chromium' && suite.startsWith('neutral-')
@@ -663,7 +670,18 @@ const failing = (job: Job, outcome: Outcome) =>
   !!outcome.error ||
   outcome.unhandled > 0
 
-const bundleDir = (suite: string) => resolve(WORK, `${suite.replace(/\W+/g, '_')}_prebuilt`)
+/** This run's own bundles, so another run in the checkout cannot replace them; removed when it exits. */
+let bundlesDir: string | undefined
+function bundleDir(suite: string) {
+  if (!bundlesDir) {
+    mkdirSync(WORK, { recursive: true })
+    const dir = mkdtempSync(resolve(WORK, 'prebuilt-'))
+    bundlesDir = dir
+    process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+    process.once('SIGINT', () => process.exit(130)).once('SIGTERM', () => process.exit(143))
+  }
+  return resolve(bundlesDir, suite)
+}
 /** The bundle of each suite, built once for its processes; the error when it did not build. */
 const built = new Map<string, Promise<string | undefined>>()
 function buildBundle(job: Job): Promise<string | undefined> {
@@ -954,13 +972,7 @@ function resultKey(job: Job): Record<string, string> {
       build && !build.optIn && !build.check && build.cwd.startsWith('packages/')
         ? build.command
         : undefined,
-    env: JSON.stringify({
-      suite: job.suite.env,
-      vars: job.vars,
-      env: job.env,
-      TZ: 'UTC',
-      ...(bundles(name, job.env) ? { prebuilt } : {}),
-    }),
+    env: JSON.stringify({ suite: job.suite.env, vars: job.vars, env: job.env, TZ: 'UTC' }),
     files: JSON.stringify({ files: rel(job.files), list: rel(job.list), shard: job.shard }),
     version: RESULT_CACHE_VERSION,
   })

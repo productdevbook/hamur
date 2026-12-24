@@ -4,48 +4,19 @@
  *   bun scripts/ui/prebuilt/check.ts <vue|svelte|solid|angular|web>
  *   bun scripts/ui/prebuilt/check.ts <adapter> --names
  *
- * Without a flag it breaks a source, runs the tests of one component from a new bundle and requires
- * them to fail, once per entry of `BREAKS`. The sources are restored, also on a signal.
+ * Without a flag it breaks a source in a new bundle (the files stay as they are), runs the tests of
+ * one component from it and requires them to fail, once per entry of `BREAKS`.
  * `--names` runs the whole suite both ways and requires the same passed and the same skipped tests.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { BREAKS, type Break } from './breaks.ts'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
-const WORK = resolve(ROOT, 'node_modules/.cache/test-all')
+/** Apart from the real run's, whose logs a failed job uploads. */
+const WORK = resolve(ROOT, 'node_modules/.cache/prebuilt-check')
 const ADAPTERS = ['vue', 'svelte', 'solid', 'angular', 'web']
-
-interface Break {
-  name: string
-  adapters: string[]
-  source: string
-  change: (code: string) => string
-  component: string
-  /** The test file that has to fail. */
-  file: string
-}
-
-const BREAKS: Break[] = [
-  {
-    name: 'an attribute with another name',
-    adapters: ADAPTERS,
-    source: 'packages/ui-core/src/switch.ts',
-    change: (code) => code.replaceAll("'aria-checked'", "'aria-broken'"),
-    component: 'switch',
-    file: 'tests/ui-upstream/react/src/switch/root/SwitchRoot.test.tsx',
-  },
-  {
-    // Button does not use this module: only what it does when it loads can break the tests.
-    name: 'a listener added by a module that loads',
-    adapters: ['vue', 'svelte', 'solid', 'angular'],
-    source: 'packages/ui-dom/src/swipe-dismiss.ts',
-    change: (code) =>
-      `${code}\ndocument.addEventListener('click', (event) => event.stopImmediatePropagation(), true)\n`,
-    component: 'button',
-    file: 'tests/ui/src/button/ButtonAction.test.tsx',
-  },
-]
 
 const [adapter] = process.argv.slice(2)
 if (!ADAPTERS.includes(adapter))
@@ -68,7 +39,10 @@ const reportFiles = () =>
     : []
 
 /** Runs `test-all.ts` for the suite; its exit code and the reports of its processes. */
-function run(args: string[]): { status: number | null; output: string; reports: Report[] } {
+function run(
+  args: string[],
+  env: Record<string, string> = {},
+): { status: number | null; output: string; reports: Report[] } {
   for (const file of reportFiles()) rmSync(file)
   const { status, stdout, stderr } = spawnSync(
     'bun',
@@ -82,7 +56,12 @@ function run(args: string[]): { status: number | null; output: string; reports: 
       '--cold',
       ...args,
     ],
-    { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 },
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      env: { ...process.env, ...env, UI_TEST_ALL_DIR: WORK },
+    },
   )
   const reports = reportFiles().map((file) => JSON.parse(readFileSync(file, 'utf8')) as Report)
   return { status, output: `${stdout}${stderr}`, reports }
@@ -93,28 +72,11 @@ const fail = (message: string, output: string) => {
   process.exitCode = 1
 }
 
-function checkBreak({ name, source, change, component, file }: Break) {
-  const path = resolve(ROOT, source)
-  const original = readFileSync(path, 'utf8')
-  const broken = change(original)
-  if (broken === original) {
-    fail(`${name}: ${source} has nothing to break any more`, '')
-    return
-  }
-  const restore = () => writeFileSync(path, original)
-  const stop = () => {
-    restore()
-    process.exit(1)
-  }
-  process.once('SIGINT', stop).once('SIGTERM', stop)
-  let result: ReturnType<typeof run>
-  try {
-    writeFileSync(path, broken)
-    result = run(['--prebuilt', '--no-rerun', '--components', component])
-  } finally {
-    restore()
-    process.off('SIGINT', stop).off('SIGTERM', stop)
-  }
+function checkBreak({ name, source, component, file }: Break) {
+  // Only the bundle has the break, so a test that fails for it ran from the bundle.
+  const result = run(['--prebuilt', '--no-rerun', '--components', component], {
+    UI_PREBUILT_BREAK: name,
+  })
   const tests = result.reports
     .flatMap((report) => report.testResults)
     .filter((entry) => relative(ROOT, entry.name) === file)

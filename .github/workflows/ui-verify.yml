@@ -196,7 +196,7 @@ jobs:
                 "chromium neutral-"*) extra=(--prebuilt --jobs 2 --workers 7) ;;
                 *) extra=(--shards 4 --jobs "${CHROMIUM_JOBS:-4}") ;;
               esac
-              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${extra[@]}" || status=1
+              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${extra[@]}" || { status=1; continue; }
               [[ "$env $only" != "chromium neutral-"* ]] || bun scripts/ui/prebuilt/check.ts "${only#neutral-}" || status=1
               [[ "$PREBUILT_NAMES $env $only" != "true chromium neutral-"* ]] || bun scripts/ui/prebuilt/check.ts "${only#neutral-}" --names || status=1
             done

@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import type { Plugin } from 'vitest/config'
+import { BREAKS } from './breaks.ts'
 import { ALONE, needsDevServer } from './files.ts'
 import { BASE, type Manifest } from './plugin.mts'
 
@@ -85,6 +86,20 @@ const keepCompiled: Plugin = {
   },
 }
 
+const breakName = process.env.UI_PREBUILT_BREAK
+const toBreak = BREAKS.find((item) => item.name === breakName)
+if (breakName && !toBreak) throw new Error(`no break is named "${breakName}" (breaks.ts)`)
+let broken = false
+const breakSource: Plugin = {
+  name: 'prebuilt-break',
+  transform(code, id) {
+    if (!toBreak || id.split('?')[0] !== resolve(ROOT, toBreak.source)) return undefined
+    const changed = toBreak.change(code)
+    broken ||= changed !== code
+    return { code: changed, map: null }
+  },
+}
+
 function chunkOf(id: string) {
   if (id.startsWith('\0') && !id.includes('/packages/')) return 'lib'
   const path = id.split('?')[0]
@@ -106,7 +121,7 @@ await build({
   mode: 'test',
   base: BASE,
   logLevel: 'warn',
-  plugins: [externalVitest, ...(config.plugins ?? []), keepCompiled],
+  plugins: [externalVitest, ...(config.plugins ?? []), breakSource, keepCompiled],
   resolve: config.resolve,
   oxc: config.oxc,
   define: {
@@ -131,7 +146,6 @@ await build({
         ...Object.entries(setup).map(([file, name]) => [name, file]),
       ]),
       preserveEntrySignatures: false,
-      shimMissingExports: true,
       onwarn() {},
       // Every module still runs what it does when it loads, as on the dev server. Tree shaking leaves
       // out a module whose exports are not used, and a source that breaks there would pass.
@@ -156,6 +170,8 @@ await build({
     },
   },
 })
+
+if (toBreak && !broken) throw new Error(`${toBreak.source} has nothing to break any more`)
 
 const withExtension = (names: Record<string, string>) =>
   Object.fromEntries(Object.entries(names).map(([file, name]) => [file, `${name}.js`]))

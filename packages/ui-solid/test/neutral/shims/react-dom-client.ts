@@ -39,6 +39,9 @@ export function hydrateRoot(container: HTMLElement, element: unknown) {
   return hydrated
 }
 
+/** `vitest-browser-react` imports the default. */
+export default { createRoot, hydrateRoot }
+
 /** The server markup of `element`, which the test writes into a container itself. */
 export const renderToString = (element: unknown) => renderServerMarkup(element).html
 
