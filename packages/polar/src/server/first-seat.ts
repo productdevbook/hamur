@@ -55,7 +55,7 @@ async function assign(
   row: Pending,
   polarId: string,
   source: Source,
-  now: number,
+  now: () => number,
 ) {
   const { seat_user: user, seat_email: email, customer_id: id } = row
   const list = await call("GET", path, { query: source })
@@ -90,16 +90,16 @@ async function assign(
       ...(target ? { member_id: target } : { email, external_member_id: user }),
     }
     const waiting =
-      await db.first`select name from polar_sync where server=${server} and name='seats' and due_at>${new Date(now)}`
+      await db.first`select name from polar_sync where server=${server} and name='seats' and due_at>${new Date(now())}`
     if (waiting) return false
     const answer = await call("POST", path, { body }).catch(async (error) => {
       const seconds = retrySeconds(error)
       if (seconds !== undefined) {
-        const due = new Date(now + seconds * 1000)
+        const due = new Date(now() + seconds * 1000)
         if (db.dialect === "mysql")
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now)}) on duplicate key update due_at=greatest(due_at,values(due_at))`
+          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on duplicate key update due_at=greatest(due_at,values(due_at))`
         else
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now)}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
+          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
       }
       throw error
     })
@@ -130,7 +130,8 @@ async function assign(
 }
 
 /** The return, webhook and sync compete for one attempt. A crash leaves a lease and the next attempt checks Polar first. */
-export async function firstSeat(db: Database, server: PolarServer, call: PolarCall, now: number, key: string) {
+export async function firstSeat(db: Database, server: PolarServer, call: PolarCall, clock: () => number, key: string) {
+  const now = clock()
   const row =
     await db.first<Pending>`select customer_id,checkout_id,seat_user,seat_email,seat_due from polar_checkouts where server=${server} and checkout_id=${key} and seat_user is not null and seat_due<=${new Date(now)}`
   if (!row) return
@@ -149,13 +150,13 @@ export async function firstSeat(db: Database, server: PolarServer, call: PolarCa
       done = sale === null
       return
     }
-    done = await assign(db, server, call, row, sale.polarId, sale.source, now)
-    await checkBy(db, server, row.customer_id, new Date(now + minute))
+    done = await assign(db, server, call, row, sale.polarId, sale.source, clock)
+    await checkBy(db, server, row.customer_id, new Date(clock() + minute))
   } finally {
     if (done)
       await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and checkout_id=${key} and seat_due=${until}`
     else
-      await db.run`update polar_checkouts set seat_due=${new Date(now + minute)} where server=${server} and checkout_id=${key} and seat_due=${until}`
+      await db.run`update polar_checkouts set seat_due=${new Date(clock() + minute)} where server=${server} and checkout_id=${key} and seat_due=${until}`
   }
 }
 

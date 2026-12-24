@@ -15,6 +15,7 @@ import {
   releaseCheckout,
   type CheckoutKey,
 } from "./checkouts.ts"
+import { sellsSeats } from "./billing.ts"
 import { firstSeat } from "./first-seat.ts"
 import { HAMUR_E7231 } from "../diagnostics/HAMUR_E7231.ts"
 import { linkFor } from "./links.ts"
@@ -101,6 +102,7 @@ interface Sale extends GuestSale {
 export function createCheckout(shop: Shop) {
   const { server, redirect: targets, database, call, sleep, now } = shop
 
+  const seats = sellsSeats(shop.names)
   const read = (id: string) => readCheckoutState(call, id)
 
   /** Whether the paid checkout `id` is the customer's own. Polar can sell to another one, who has the same email address. */
@@ -132,7 +134,7 @@ export function createCheckout(shop: Shop) {
       if (open.length && options.additional !== "elsewhere") return { reason: "elsewhere" }
     }
     if (product.per === "seat" || !product.benefits.length) return undefined
-    if (holds(state, product)) return { reason: "owned" }
+    if (holds(state, product, seats)) return { reason: "owned" }
     // Paid, and Polar has not granted yet: a second checkout now would be a second payment.
     if (paidAt && !product.interval && now() - paidAt.getTime() < HOUR) return { reason: "owned" }
     return undefined
@@ -338,13 +340,13 @@ export function createCheckout(shop: Shop) {
   }
 
   /** Reads the state until the product's benefits are in the copy, for as long as a buyer waits for a page; whether they are. */
-  async function awaitBenefits(id: string, product: PolarProduct | undefined): Promise<boolean> {
+  async function awaitBenefits(id: string, product: PolarProduct | undefined, user?: string): Promise<boolean> {
     for (const pause of PAUSES) {
       if (pause) await sleep(pause)
       const state = await shop.refresh(id)
       // Without a benefit nothing in the state tells whether the payment is in it.
       if (!product?.benefits.length) return false
-      if (holds(state, product)) return true
+      if (holds(state, product, seats, user)) return true
     }
     return false
   }
@@ -419,8 +421,8 @@ export function createCheckout(shop: Shop) {
       const product = Object.hasOwn(products, row.product) ? products[row.product] : undefined
       let granted = false
       try {
-        if (product?.per === "seat") await firstSeat(database(), server, call, now(), id)
-        granted = await awaitBenefits(visitor.id, product)
+        if (product?.per === "seat") await firstSeat(database(), server, call, now, id)
+        granted = await awaitBenefits(visitor.id, product, visitor.member?.id ?? visitor.linked?.id ?? visitor.id)
       } catch (error) {
         noteFailure(event, error)
       }

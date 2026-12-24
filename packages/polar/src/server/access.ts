@@ -52,6 +52,7 @@ export interface Asked {
 
 /** The copy of a customer, and the external ID it is kept under. */
 interface Held {
+  payers?: Map<string, Date | undefined>
   pays?: boolean
   id: string
   copy: CustomerCopy
@@ -213,13 +214,17 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     async refreshBilling(who) {
       const asked = await askedOf("refreshBilling", who)
       if (!asked) return billingOf(undefined, names)
-      if (!mayRefresh(asked.id)) return billing(await heldNow(asked))
       const held = await heldNow(asked)
-      const { asOf } = held.copy
-      // Another instance may have asked: the row says when Polar last did.
-      if (asOf && Math.abs(now() - asOf.getTime()) < REFRESH_EVERY) return billing(held)
-      await store(held.id, await read(held.id))
-      return billing(await heldNow(asked))
+      // A person can hold seats bought by other customers. Each payer has its own freshness window.
+      const payers = held.payers ?? new Map<string, Date | undefined>()
+      payers.set(held.id, held.copy.asOf)
+      let changed = false
+      for (const [id, asOf] of payers) {
+        if (!mayRefresh(id) || (asOf && Math.abs(now() - asOf.getTime()) < REFRESH_EVERY)) continue
+        await store(id, await read(id))
+        changed = true
+      }
+      return billing(changed ? await heldNow(asked) : held)
     },
   }
 }

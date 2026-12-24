@@ -51,7 +51,7 @@ export async function memberCopy(
   server: PolarServer,
   account: string,
   member?: string,
-): Promise<{ id: string; copy: CustomerCopy }> {
+): Promise<{ id: string; copy: CustomerCopy; payers: Map<string, Date | undefined> }> {
   const user = member ?? account
   const rows = await db.sql<{
     member_id: string | null
@@ -79,10 +79,10 @@ export async function memberCopy(
   let asOf: Date | undefined
   const id = rows[0]?.primary_id ?? account
   const members = new Map(rows.map((row) => [row.member_id, row.id]))
-  const seen = new Set<string>()
+  const payers = new Map<string, Date | undefined>()
   for (const row of rows) {
-    if (!row.state || seen.has(row.id)) continue
-    seen.add(row.id)
+    if (!row.state || payers.has(row.id)) continue
+    payers.set(row.id, row.as_of ? new Date(row.as_of) : undefined)
     const held: CustomerState = typeof row.state === "string" ? JSON.parse(row.state) : row.state
     if (row.id === id) {
       state = held
@@ -95,6 +95,7 @@ export async function memberCopy(
   }
   return {
     id,
+    payers,
     copy: { state: state || benefits.length ? { subscriptions: [], meters: [], ...state, benefits } : undefined, asOf },
   }
 }

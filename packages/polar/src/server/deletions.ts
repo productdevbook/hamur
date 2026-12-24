@@ -136,7 +136,10 @@ export function createDeletions({
         await db.run`update polar_members set due_at=null where server=${server} and member_id=${member}`
       } else if (result.ok || isMissing(result)) {
         await db.run`delete from polar_members where server=${server} and member_id=${member} and ended_at is not null`
-      } else throw refused("DELETE", path, result)
+      } else {
+        // This refusal concerns one membership. Its lease leaves it due for the next run.
+        log().error(`polar: ${refused("DELETE", path, result).message}`)
+      }
     }
   }
 

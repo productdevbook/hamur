@@ -194,8 +194,17 @@ export function createShop(options: ShopOptions) {
 }
 
 /** Whether every benefit of the product is open. */
-export function holds(state: CustomerState | undefined, { benefits }: PolarProduct): boolean {
-  const granted = new Set(state?.benefits.map(({ benefit }) => benefit))
+export function holds(
+  state: CustomerState | undefined,
+  { benefits, per }: PolarProduct,
+  seats: boolean,
+  user?: string,
+): boolean {
+  const granted = new Set(
+    state?.benefits
+      .filter((g) => !seats || (per === "seat" ? g.to === "member" && !!user && g.user === user : g.to !== "member"))
+      .map(({ benefit }) => benefit),
+  )
   return benefits.every((benefit) => granted.has(benefit))
 }
 

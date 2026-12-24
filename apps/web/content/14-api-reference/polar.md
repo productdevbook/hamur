@@ -239,7 +239,7 @@ With a team, have the file return `{ id, email, member: { id, email, emailVerifi
 - A person gets their own purchases and seats they hold, even when someone else pays.
 - With `member`, access is limited to this team's flat plans and this person's seats in the team. In a task, pass `{ customer: teamId, member: userId }`. Without `member` the question is about the customer as a person.
 - With any `per: "seat"` product, the module checks each new grant's purchase when storing it. Even a flat plan names a member. Until Polar answers, a new grant opens only for that member. Previous grants stay open during the first check. The module retries through `polar:sync`. Access events carry the member's app ID once known and the purchase confirmed, or `null` for customer access.
-- Without any such product, every grant opens for the customer as before. Keep a seat product configured as long as people hold seats. The first product read warns with HAMUR_W7232 when the price and config disagree.
+- Without any such product, every grant opens for the customer as before. Keep a seat product configured as long as people hold seats. A fresh product response from Polar warns with HAMUR_W7232 when the price and config disagree.
 
 ### `getBilling`
 

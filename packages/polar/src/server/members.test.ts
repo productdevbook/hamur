@@ -447,3 +447,42 @@ test("the old copy stays open during the switch, then a flat subscription become
   expect(await opens("bob")).toBe(false)
   expect(await opens("alice")).toBe(true)
 })
+
+test("the holder of one seat does not make the team own the flat product", async () => {
+  await shop()
+  await buy("pass")
+  await app.settle()
+  await app.settle()
+  expect(await app.access.hasAccess(app.visit("bob"), "pro")).toBe(false)
+  await buy("flat")
+  await app.settle()
+  expect(await app.access.hasAccess(app.visit("bob"), "pro")).toBe(true)
+})
+
+test("a personal refresh sees the loss of a seat before the webhook", async () => {
+  await shop()
+  await buy("seats")
+  await app.settle()
+  await app.settle()
+  const who = { customer: "alice" }
+  expect(await app.access.hasAccess(who, "pro")).toBe(true)
+  await app.act("holdWebhooks")
+  await app.act("failPayment", "team")
+  app.state.now += 6000
+  expect((await app.access.refreshBilling(who)).access).toEqual([])
+})
+
+test("a seat assigned during a payment failure gives access only after payment", async () => {
+  await shop()
+  await buy("seats", false)
+  await app.settle()
+  await app.act("failPayment", "team")
+  const answer = await app.call("GET", "/v1/subscriptions/")
+  if (!answer.ok) throw new Error("subscriptions")
+  const id = (answer.data as { items: { id: string }[] }).items[0]!.id
+  const assigned = await app.call("POST", "/v1/customer-seats", {
+    body: { subscription_id: id, email: "alice@buyer.test", external_member_id: "alice", immediate_claim: true },
+  })
+  expect(assigned.ok).toBe(true)
+  expect((await app.readAt("team")).state.benefits).toHaveLength(0)
+})

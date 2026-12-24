@@ -40,10 +40,13 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
 
   /** Gives and takes grants until `source` has opened exactly `benefits`. */
   function grant({ data, now }: Change, customer: string, source: string, benefits: readonly string[]): void {
-    data.grants = data.grants.filter((held) => held.source !== source || benefits.includes(held.benefit))
     const subscription = data.subscriptions.find((s) => s.id === source)
     const product = subscription?.product ?? data.orders.find((o) => o.id === source)?.product
-    if (product && catalog.sold(product)?.per === "seat") {
+    const seats = product !== undefined && catalog.sold(product)?.per === "seat"
+    data.grants = data.grants.filter(
+      (held) => held.source !== source || (benefits.includes(held.benefit) && !!held.member === seats),
+    )
+    if (seats) {
       for (const seat of data.seats.filter(
         (s) => (s.subscription_id ?? s.order_id) === source && s.status === "claimed",
       )) {
@@ -200,6 +203,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
   return {
     addCustomer,
     grant,
+    grantSubscription,
     buy,
     sendState,
 

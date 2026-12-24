@@ -57,24 +57,27 @@ export function createPortal(shop: Shop) {
         const user = member?.id ?? id
         const rows = await shop.database().sql<{ member_id: string; customer_id: string; polar_id: string }>`
           select m.member_id,m.customer_id,m.polar_id from polar_members m join polar_customers c on c.server=m.server and c.id=m.customer_id and c.polar_id=m.polar_id
-          where m.server=${shop.server} and m.user_id=${user} and m.ended_at is null and c.deleted_at is null and c.delete_at is null and (${restricted ? 1 : 0}=0 or m.customer_id=${id}) order by m.member_id limit 1`
-        const found = rows[0]
-        if (!found || (expected && found.polar_id !== expected)) return fail(409, { reason: "none" })
-        const check = await call(
-          "GET",
-          `/v1/customers/${encodeURIComponent(found.polar_id)}/members/${encodeURIComponent(found.member_id)}`,
-        )
-        if (
-          !check.ok ||
-          !isObject(check.data) ||
-          check.data.id !== found.member_id ||
-          check.data.customer_id !== found.polar_id ||
-          check.data.role !== "member"
-        )
-          return fail(409, { reason: "none" })
-        holder = found.customer_id
-        person = found.member_id
-        expected = found.polar_id
+          where m.server=${shop.server} and m.user_id=${user} and m.ended_at is null and c.deleted_at is null and c.delete_at is null and (${restricted ? 1 : 0}=0 or m.customer_id=${id}) order by m.member_id`
+        for (const found of rows) {
+          if (expected && found.polar_id !== expected) continue
+          const check = await call(
+            "GET",
+            `/v1/customers/${encodeURIComponent(found.polar_id)}/members/${encodeURIComponent(found.member_id)}`,
+          )
+          if (
+            !check.ok ||
+            !isObject(check.data) ||
+            check.data.id !== found.member_id ||
+            check.data.customer_id !== found.polar_id ||
+            check.data.role !== "member"
+          )
+            continue
+          holder = found.customer_id
+          person = found.member_id
+          expected = found.polar_id
+          break
+        }
+        if (!person) return fail(409, { reason: "none" })
       }
       const body = {
         external_customer_id: holder,

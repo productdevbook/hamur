@@ -574,7 +574,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       )
       return {
         status: 200,
-        body: { seats: seats.map((s) => ({ ...s, member: data.members.find((m) => m.id === s.member_id) })) },
+        body: { seats: seats.map((s) => ({ ...s, member: data.members.find((m) => m.id === s.member_id) ?? null })) },
       }
     },
     "POST /v1/customer-seats"({ change, body }) {
@@ -609,7 +609,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         status: body.immediate_claim ? "claimed" : "pending",
       }
       data.seats.push(seat)
-      actions.grant(change, customer.id, purchase.id, catalog.held(purchase.product).benefits)
+      if (subscription) actions.grantSubscription(change, subscription)
+      else actions.grant(change, customer.id, purchase.id, catalog.held(purchase.product).benefits)
       actions.sendState(change, customer)
       return { status: 200, body: { ...seat, member } }
     },
