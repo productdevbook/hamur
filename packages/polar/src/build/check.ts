@@ -14,6 +14,7 @@ export interface Difference {
 
 export interface CheckOptions extends Pick<ResolvedPolarOptions, "products" | "meters"> {
   server: string
+  notice?(line: string): void
   call: PolarCall
   /** The address of the app's webhook step; `undefined` where Polar cannot reach the app. */
   webhookUrl: string | undefined
@@ -90,7 +91,14 @@ const adds = (aggregation: unknown): boolean =>
   (aggregation.func === "count" || (aggregation.func === "sum" && aggregation.property === AMOUNT))
 
 /** What Polar has otherwise than the config says. It only reads. */
-export async function checkPolar({ server, call, products, meters, webhookUrl }: CheckOptions): Promise<Difference[]> {
+export async function checkPolar({
+  server,
+  call,
+  products,
+  meters,
+  webhookUrl,
+  notice,
+}: CheckOptions): Promise<Difference[]> {
   async function listOf(path: string, query: Record<string, string[] | string> = {}): Promise<Row[]> {
     const found: Row[] = []
     for (let page = 1; ; page++) {
@@ -170,11 +178,7 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
         continue
       }
       const { id, archived, interval, count, benefits: held } = product
-      if (archived)
-        differences.push({
-          what: `product ${shown(name)} is archived in Polar's ${server} and not on sale`,
-          fix: [command(`products update ${id}`, { is_archived: false })],
-        })
+      if (archived) notice?.(`product ${shown(name)} is archived in Polar's ${server} and not on sale`)
       const { benefits } = products[name]!
       differences.push(...intervalOf(name, products[name]!, interval, count))
       const missing = [...new Set(benefits)].filter((benefit) => !held.some(({ external }) => external === benefit))

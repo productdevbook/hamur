@@ -53,6 +53,7 @@ export default function Pricing() {
   return (
     <main>
       <h1>Pricing</h1>
+      {products.length === 0 && <p>Nothing is on sale right now.</p>}
       {products.map((product) => (
         <Offer key={product.name} product={product} />
       ))}

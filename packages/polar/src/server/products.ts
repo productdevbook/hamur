@@ -53,6 +53,7 @@ interface Row {
   trial_days: number | null
   amount: number | string | null
   currency: string | null
+  /** 1 on sale, -1 current but archived, 0 an older version or an old copy to check again. */
   on_sale: number
 }
 
@@ -86,7 +87,7 @@ function rowOf(data: unknown): Row | undefined {
     trial_days: isInterval(trial) && typeof count === "number" && count > 0 ? DAYS[trial] * count : null,
     amount: price?.amount ?? null,
     currency: price?.currency ?? null,
-    on_sale: data.is_archived === false && data.is_current === true ? 1 : 0,
+    on_sale: data.is_current !== true || typeof data.is_archived !== "boolean" ? 0 : data.is_archived ? -1 : 1,
   }
 }
 
@@ -117,10 +118,10 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       await db.run`update polar_products set interval_count = ${interval_count} where server = ${server} and polar_id = ${polar_id} and billing_interval = ${billing_interval} and interval_count is null`
   }
 
-  /** The rows on sale by external ID, of two the one Polar spoke of last. */
-  async function onSale(): Promise<Map<string, Row>> {
+  /** Prefer an on-sale version over an archived one with the same name, then the newest answer. */
+  async function currentProducts(): Promise<Map<string, Row>> {
     const rows = await database()
-      .sql<Row>`select polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale = 1 and external_id is not null order by as_of, polar_id`
+      .sql<Row>`select polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale <> 0 and external_id is not null order by on_sale, as_of, polar_id`
     return new Map(rows.map((row) => [row.external_id!, row]))
   }
 
@@ -165,7 +166,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
 
   return {
     async getProducts() {
-      let rows = await onSale()
+      let rows = await currentProducts()
       // Recurring products copied before the migration have no count. Only Polar knows their price period.
       const current = (name: string) => {
         const row = rows.get(name)
@@ -174,11 +175,12 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       const missing = listed.filter((name) => !current(name))
       if (missing.length) {
         await fill(missing)
-        rows = await onSale()
+        rows = await currentProducts()
       }
-      return listed.map((name) => {
+      return listed.flatMap((name) => {
         const row = current(name)
         if (!row) throw new DiagnosticError(HAMUR_E7217, { server, product: JSON.stringify(name) })
+        if (row.on_sale === -1) return []
         const { title, description, billing_interval: interval, trial_days: trialDays, amount, currency } = row
         const intervalCount = row.interval_count
         const price = amount === null || currency === null ? null : { amount: Number(amount), currency }
@@ -205,7 +207,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     },
 
     async refreshAll() {
-      const held = await onSale()
+      const held = await currentProducts()
       const found = await fill(listed)
       for (const name of listed) {
         const row = held.get(name)

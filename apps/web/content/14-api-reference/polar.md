@@ -282,7 +282,7 @@ The products of the options, in their order, with what Polar says of each, for a
 export const listPrices = defineHandler({ method: "GET", handler: () => getProducts() })
 ```
 
-A product that Polar does not sell under its name is an error that says how to correct it: `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`. The access token needs the scope `products:read`.
+Archived products stay out of the list. A name with no current product in Polar is an error that says how to correct it: `Polar's sandbox has no product "pro-monthly" on sale; give one that external ID: polar products update <id> --data '{"external_id":"pro-monthly"}'`. The access token needs the scope `products:read`.
 
 ### `Product`
 
@@ -439,7 +439,7 @@ function changePlan(
 
 Moves one active or trial subscription to `product`. If the customer has several subscriptions, name the current product in `from`. Both products must have an `interval`. A subscription with a failed payment, a pause or a [trial](https://polar.sh/docs/features/trials) that ended without a card still counts when choosing which to change. If the choice is ambiguous, nothing changes.
 
-Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. So keep a plan in `polar.products` for as long as customers have it, also when you sell it no more. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
+Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. To stop selling a plan, archive it in Polar and keep it in `polar.products` while customers have it. `getProducts` leaves it out, `hamur polar check` reports the archive without asking you to undo it, and `changePlan` can still move a customer from it to a plan on sale. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
 ```ts
 export const goYearly = defineHandler({

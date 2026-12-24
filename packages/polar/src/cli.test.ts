@@ -173,6 +173,29 @@ test(
 )
 
 test(
+  "check reports an archived plan without putting it back on sale or failing",
+  async () => {
+    const hamur = await contextOf(false, { server: 'server: "sandbox"' })
+    const { deps } = wire(async (request) => {
+      const response = await polar.fake.answer(request)
+      if (new URL(request.url).pathname !== "/v1/products/") return response
+      const body = (await response!.json()) as { items: Array<{ external_id: string; is_archived: boolean }> }
+      for (const product of body.items) if (product.external_id === "pro-monthly") product.is_archived = true
+      return Response.json(body, response)
+    })
+    expect(await run("check", hamur, deps)).toEqual({
+      code: 0,
+      lines: [
+        `product "pro-monthly" is archived in Polar's sandbox and not on sale`,
+        "The webhook endpoint is not checked without --prod: Polar does not reach hamur dev",
+        "Polar's sandbox has what the config names",
+      ],
+    })
+  },
+  TIMEOUT,
+)
+
+test(
   "check without --prod asks the sandbox and leaves the endpoint out",
   async () => {
     const hamur = await contextOf(false, { server: 'server: "sandbox"' })
