@@ -76,13 +76,16 @@ export function createDeletions({
       polar_id: string
       due_at: Date | string
     }>`select member_id,polar_id,due_at from polar_members where server=${server} and ended_at is not null and due_at<=${at()} order by due_at limit 100`
-  async function removeMembers() {
+  async function removeMembers(run?: { asking: Asking; goesOn(): boolean }) {
     const db = database()
     for (const row of await dueMembers()) {
+      if (run && !run.goesOn()) return
       try {
         await removeMember(db, row)
       } catch (error) {
         log().error(`polar: member removal will be retried: ${(error as Error).message}`)
+        // Report the failure at the end of sync without closing the gate on unrelated deletions.
+        if (run) run.asking.error ??= { value: error }
         // One missing scope affects every member, but not customer deletion.
         if (error instanceof DiagnosticError) break
       }
@@ -301,8 +304,9 @@ export function createDeletions({
       void later(() => removeNow(id))
     },
 
-    async sendDue({ asking, goesOn }) {
-      if (seats && goesOn()) await removeMembers()
+    async sendDue(run) {
+      const { asking, goesOn } = run
+      if (seats && goesOn()) await removeMembers(run)
       const customers = await dueDeletions(database(), server, at(), MOST)
       const links = await dueLinks(database(), server, at(), MOST)
       for (const work of [...customers.map((due) => () => remove(due)), ...links.map((due) => () => unlink(due))]) {

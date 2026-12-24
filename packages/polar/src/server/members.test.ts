@@ -516,7 +516,7 @@ test.each(["now", "sync"])("a missing member scope leaves an account deletion in
   await app.deleteCustomer("other")
   if (when === "sync") {
     app.stop()
-    await app.sync()
+    await expect(app.sync()).rejects.toThrow("members:write")
   } else await app.settle()
   expect(JSON.stringify(app.logs)).toContain("members:write")
   expect((await app.call("GET", "/v1/customers/external/other")).ok).toBe(false)
@@ -614,4 +614,24 @@ test.each(["personal", "team"])("a later seat held by the owner names only a kno
   await app.settle()
   await app.settle()
   expect(app.told.filter((e) => e.name === "polar.access.revoked").map((e) => e.payload)).toEqual(expected)
+})
+
+test("an interrupted sync leaves the next membership unclaimed", async () => {
+  await shop()
+  const stop = new AbortController()
+  const time = new Date(app.state.now)
+  for (let n = 0; n < 2; n++) {
+    await app.db
+      .run`insert into polar_members(server,member_id,customer_id,polar_id,user_id,owner,ended_at,due_at) values('fake',${crypto.randomUUID()},'team',${crypto.randomUUID()},${String(n)},0,${time},${time})`
+  }
+  let attempts = 0
+  app.state.beforeCall = (method, path) => {
+    if (method === "DELETE" && path.includes("/members/")) {
+      attempts++
+      stop.abort()
+    }
+  }
+  await app.sync(5, stop.signal)
+  expect(attempts).toBe(1)
+  expect(await app.db.sql`select member_id from polar_members where due_at=${time}`).toHaveLength(1)
 })
