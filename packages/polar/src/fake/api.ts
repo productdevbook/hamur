@@ -208,7 +208,9 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       ...lost.map((name) =>
         catalog.held(
           name,
-          subscriptions.find((row) => row.product === name),
+          subscriptions.find((row) => row.product === name) ??
+            orders.find((row) => row.product === name && row.period?.interval)?.period ??
+            undefined,
         ),
       ),
     ]

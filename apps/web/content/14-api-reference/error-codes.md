@@ -1395,6 +1395,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3083](/errors/HAMUR_E3083) | A pending, error or not-found component asks for the data of its page |  |
 | [HAMUR_E3084](/errors/HAMUR_E3084) | A layout picked at run time reads a param the page does not have |  |
 | [HAMUR_E3085](/errors/HAMUR_E3085) | Code calls the handler that lists the paths of a page |  |
+| [HAMUR_W3086](/errors/HAMUR_W3086) | useSeoMeta ignores an unknown key |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

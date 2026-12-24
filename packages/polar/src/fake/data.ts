@@ -84,7 +84,7 @@ export interface FakeOrder {
   tax: number
   refunded: number
   /** The period it pays for. */
-  period: { start: string; end: string } | null
+  period: { start: string; end: string; interval?: PolarInterval; intervalCount?: number } | null
   metadata: Record<string, unknown>
 }
 

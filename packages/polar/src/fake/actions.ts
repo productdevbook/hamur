@@ -137,7 +137,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       pastDueAt: null,
     }
     data.subscriptions.push(subscription)
-    const period = { start, end: subscription.periodEnd }
+    const period = { start, end: subscription.periodEnd, interval, intervalCount }
     const paid = order(change, { ...shared, tax, subscription: subscription.id, reason: "subscription_create", period })
     sendOrder(change, "order.paid", paid)
     grantSubscription(change, subscription)
@@ -154,7 +154,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       subscription: subscription.id,
       reason: "subscription_cycle",
       paid,
-      period: { start, end: subscription.periodEnd },
+      period: { start, end: subscription.periodEnd, interval, intervalCount },
     })
   }
 
@@ -254,7 +254,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
           subscription: subscription.id,
           reason: "subscription_update",
           amount: PRICE - Math.floor(PRICE * Math.min(1, left / whole)),
-          period: { start, end: subscription.periodEnd },
+          period: { start, end: subscription.periodEnd, interval, intervalCount },
         })
         sendOrder(change, "order.paid", paid)
       }

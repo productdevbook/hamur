@@ -2197,6 +2197,7 @@
 /errors/HAMUR_W3014
 /errors/HAMUR_W3016
 /errors/HAMUR_W3017
+/errors/HAMUR_W3086
 /errors/HAMUR_W5104
 /errors/HAMUR_W5105
 /errors/HAMUR_W5106

@@ -566,4 +566,11 @@ export const DIAGNOSTICS = {
       "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`.",
     fix: "Write a second `defineHandler` over the same function, export it from the door and call that one.",
   },
+  HAMUR_W3086: {
+    title: "useSeoMeta ignores an unknown key",
+    message: "useSeoMeta does not know {key}; {hint}",
+    cause:
+      "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function.",
+    fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

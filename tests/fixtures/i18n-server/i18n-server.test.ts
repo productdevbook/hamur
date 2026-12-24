@@ -48,9 +48,9 @@ describe("useTranslation", () => {
       await fixture.fetch("/api/saved", { method: "POST", headers: language ? { "accept-language": language } : {} })
     ).json()
 
-  test("answers in the request's locale", async () => {
-    expect(await save("fr")).toEqual({ message: "Enregistré" })
-    expect(await save()).toEqual({ message: "Saved" })
+  test("a named translator leaves the request translator in its own locale", async () => {
+    expect(await save("fr")).toEqual({ message: "Enregistré", french: "Enregistré", code: "fr" })
+    expect(await save()).toEqual({ message: "Saved", french: "Enregistré", code: "fr" })
   })
 })
 
@@ -241,7 +241,7 @@ describe("hamur dev", () => {
   test("the locale middleware, useTranslation and the localized error pages run", async () => {
     expect(await (await fetch(`${origin}/api/locale`, { headers: { "accept-language": "fr" } })).text()).toBe("fr")
     const saved = await fetch(`${origin}/api/saved`, { method: "POST", headers: { "accept-language": "fr" } })
-    expect(await saved.json()).toEqual({ message: "Enregistré" })
+    expect(await saved.json()).toEqual({ message: "Enregistré", french: "Enregistré", code: "fr" })
     const fr = await fetch(`${origin}/fr/nope`, { headers: html })
     const page = await fr.text()
     expect(fr.status).toBe(404)

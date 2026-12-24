@@ -151,6 +151,10 @@ export const routeBaseName = (name: string): string => {
   return index === -1 ? name : name.slice(0, index)
 }
 
+export function unknownLocale(code: string, locales: readonly LocaleInfo[]) {
+  return new DiagnosticError(HAMUR_E5842, { code, locales: locales.map((locale) => locale.code).join(", ") })
+}
+
 /** `app.i18n` over the route table and the resolved locales. */
 export function createI18nRuntime(config: I18nConfig): I18nRuntime {
   const matcher = createMatcher(config)
@@ -170,7 +174,7 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
   })
   const localeFor = (code: string): LocaleInfo => {
     const locale = byCode.get(code)
-    if (!locale) throw new DiagnosticError(HAMUR_E5842, { code })
+    if (!locale) throw unknownLocale(code, config.locales)
     return locale
   }
   const firstSegment = (path: string) => /^\/?([^/?#]*)/.exec(path)![1]!
@@ -363,7 +367,7 @@ export function forApp(
     },
     load(code) {
       const locale = known(code)
-      if (!locale) return Promise.reject(new DiagnosticError(HAMUR_E5842, { code }))
+      if (!locale) return Promise.reject(unknownLocale(code, config.locales))
       return loadRoute(
         locale.code,
         route?.name ? routeBaseName(route.name) : matchers.get(i18n)?.matchPath(startPath)?.name,
@@ -371,7 +375,7 @@ export function forApp(
     },
     async setLocale(code) {
       const locale = known(code)
-      if (!locale) throw new DiagnosticError(HAMUR_E5842, { code })
+      if (!locale) throw unknownLocale(code, config.locales)
       if (!single) {
         if (!options.navigate) throw new DiagnosticError(HAMUR_E5847, {})
         await options.navigate(

@@ -6,7 +6,8 @@ export const postApiSaved = defineHandler({
   method: "POST",
   raw: true,
   async handler(_, { event }) {
+    const french = await useTranslation(event, "fr")
     const { t } = await useTranslation(event)
-    return { message: t("api.saved") }
+    return { message: t("api.saved"), french: french.t("api.saved"), code: french.locale.code }
   },
 })
