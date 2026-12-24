@@ -2273,3 +2273,6 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7228](/errors/HAMUR_E7228) | hamur polar is run with the fake Polar |  |
 | [HAMUR_E7229](/errors/HAMUR_E7229) | hamur polar runs in an app without polar() in use |  |
 | [HAMUR_E7230](/errors/HAMUR_E7230) | hamur polar sync cannot reach a D1 database |  |
+| [HAMUR_E7231](/errors/HAMUR_E7231) | A seat needs a buyer |  |
+| [HAMUR_W7232](/errors/HAMUR_W7232) | The seat price and the product options differ |  |
+| [HAMUR_W7233](/errors/HAMUR_W7233) | A team still needs its owner |  |

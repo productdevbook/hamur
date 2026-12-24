@@ -820,4 +820,4 @@ Internal: an app never imports it, and any release may change it. It is the brow
 
 ## `@hamur/polar/diagnostics`
 
-Internal: an app never imports it, and any release may change it. It is the table of the module's errors and warnings, `HAMUR_E7201` to `HAMUR_E7230`.
+Internal: an app never imports it, and any release may change it. It is the table of the module's errors and warnings, `HAMUR_E7201` to `HAMUR_W7233`.
