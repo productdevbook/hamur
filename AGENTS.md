@@ -1,7 +1,7 @@
 # Hamur
 
 Full-stack web framework in the spirit of Nuxt, written for Bun: ESM only, zero runtime dependencies, one core for every UI library
-(React, Vue, Preact, Svelte, Solid, Angular, Qwik, plain HTML) through adapters. Setup, pull requests and questions: [CONTRIBUTING.md](CONTRIBUTING.md).
+(React, Vue, Preact, Svelte, Solid, Angular, plain HTML) through adapters. Setup, pull requests and questions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 
