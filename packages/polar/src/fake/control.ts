@@ -67,6 +67,14 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
     await delivery.deliver()
   }
 
+  function buyerOf(change: Change, id: string) {
+    const known = customerOf(change, id)
+    if (known) return known
+    const buyer = actions.addCustomer(change, { externalId: id, email: emailOf(id), name: null })
+    actions.sendState(change, buyer)
+    return buyer
+  }
+
   const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     pay: ([customer, product, options]) =>
       act((change) => {
@@ -74,25 +82,29 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         const id = text("pay: customer", customer)
         const name = oneOf("pay: product", "polar.products", catalog.names, product)
         if (!isCount(tax)) throw new Wrong("pay: tax", "a whole number of cents", tax)
-        let buyer = customerOf(change, id)
-        if (!buyer) {
-          buyer = actions.addCustomer(change, { externalId: id, email: emailOf(id), name: null })
-          actions.sendState(change, buyer)
-        }
-        actions.buy(change, buyer, catalog.sold(name)!, { tax })
+        actions.buy(change, buyerOf(change, id), catalog.sold(name)!, { tax })
+      }),
+
+    endTrial: ([customer, product]) =>
+      act((change) => {
+        const id = text("endTrial: customer", customer)
+        const name = oneOf("endTrial: product", "polar.products", catalog.names, product)
+        const plan = catalog.sold(name)!
+        if (!plan.interval) throw new Wrong("endTrial: product", "a product with an interval", name)
+        actions.buy(change, buyerOf(change, id), plan, { endedTrial: true })
       }),
 
     renew: ([customer]) =>
       act((change) => {
         for (const row of subscriptionsOf(change, "renew", customer))
-          if (row.status === "past_due") actions.payOpen(change, row)
+          if (row.status !== "active") actions.payOpen(change, row)
           else actions.renew(change, row)
       }),
 
     failPayment: ([customer]) =>
       act((change) => {
         for (const row of subscriptionsOf(change, "failPayment", customer)) {
-          if (row.status === "past_due") continue
+          if (row.status !== "active") continue
           if (row.cancelAtPeriodEnd) actions.renew(change, row)
           else actions.failRenewal(change, row)
         }
@@ -102,7 +114,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
       act((change) => {
         const now = isObject(options) && options.now === true
         for (const row of subscriptionsOf(change, "cancel", customer))
-          if (now) actions.cancelNow(change, row)
+          if (now || row.status === "trial_ended") actions.cancelNow(change, row)
           else if (!row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
       }),
 

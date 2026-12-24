@@ -41,7 +41,7 @@ The `url` of a checkout and the `customer_portal_url` of a customer session are 
 - A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/discounts/`.
 - An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
 - A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
-- There are no discounts and no trials, an order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar) or in the [tab of the devtools](#the-devtools-tab).
+- The checkout offers no discounts or trials. Use `fakePolar.endTrial` to test a trial that ended without a card. An order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar) or in the [tab of the devtools](#the-devtools-tab).
 
 A production build has no part of the fake, and no option, variable or header turns it on there.
 
@@ -382,7 +382,7 @@ The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 | `reason`     | When                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                                                                                                                                                                            |
-| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                                                                                                                                                                      |
+| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed, that is paused or whose trial ended without a card. Send them to [`openPortal`](#openportal)                                                                                                                                                                                                                                                                          |
 | `elsewhere`  | the product is a subscription and the customer has one, paid or not, of a product that `polar.products` does not list, such as one of another app of your organization. If your organization allows several subscriptions, sell this one with `additional: "elsewhere"`. For a plan of your own that you sell no more, put it back in `polar.products` and move them with [`changePlan`](#changeplan)                                                           |
 | `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                                                                                                                                                                           |
 | `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -436,7 +436,7 @@ function changePlan(
 ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
 ```
 
-Moves one active or trial subscription to `product`. If the customer has several subscriptions, name the current product in `from`. Both products must have an `interval`. A subscription with a failed payment or a pause still counts when choosing which to change. If the choice is ambiguous, nothing changes.
+Moves one active or trial subscription to `product`. If the customer has several subscriptions, name the current product in `from`. Both products must have an `interval`. A subscription with a failed payment, a pause or a [trial](https://polar.sh/docs/features/trials) that ended without a card still counts when choosing which to change. If the choice is ambiguous, nothing changes.
 
 Only a subscription to a product of `polar.products` counts and changes; one of another app of your organization stays as it is. So keep a plan in `polar.products` for as long as customers have it, also when you sell it no more. Polar charges the difference as your organization's proration setting says; with the setting for the next period, the plan changes when that begins, and until then `getBilling` shows the present one. A call for the present plan takes such a change back. A customer without a card can get a plan with a price at once and unpaid when its interval is the same; with another interval Polar charges at once, and without a card that is `payment`. Then the customer is read from Polar and stored, and the answer is a redirect to `polar.redirect.account`. For the plan they have or change to already nothing is changed. A subscription that ends with its period stays as it is, and the answer is `cancelled`, for the present plan too.
 
@@ -462,7 +462,7 @@ The data of the failure when the plan stays as it is:
 | `reason`    | Status | When                                                                                                                                                  |
 | ----------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `none`      | 409    | no subscription matches. With `from`, the customer may already be on another plan                                                                     |
-| `unpaid`    | 409    | the last payment failed or the subscription is paused; send them to [`openPortal`](#openportal)                                                       |
+| `unpaid`    | 409    | the last payment failed, the subscription is paused or its trial ended without a card. Send them to [`openPortal`](#openportal)                       |
 | `several`   | 409    | more than one subscription matches. Supply `from` to narrow the choice. Two subscriptions to that product still give `several`                        |
 | `cancelled` | 409    | the subscription ends with its period; the customer resumes it in the portal of [`openPortal`](#openportal)                                           |
 | `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
@@ -587,7 +587,7 @@ It refunds nothing. A checkout that was open and is paid after the deletion open
 
 For a linked account, `polar:sync` checks for subscriptions until the last open checkout has expired or been paid. It then clears the checkout rows and keeps the ended link so a late payment or refund has `customer: null`. A new claim can replace that link. Orders created before the new claim still have `customer: null`.
 
-A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scope `customers:write`, and to follow an open checkout `checkouts:read` and `subscriptions:read`, which [`startCheckout`](#startcheckout) needs already, and `subscriptions:write`, which [`changePlan`](#changeplan) needs already.
+A deleted ID stays deleted for 100 days, so never give one to another account. The module revokes trials that ended without a card before deleting the customer. Give the token `customers:write`, `subscriptions:read` and `subscriptions:write`, and `checkouts:read` to follow an open checkout.
 
 ### `polarRequest`
 
@@ -687,6 +687,7 @@ export const listReports = defineHandler({
 const fakePolar: FakePolar
 interface FakePolar {
   pay(customer: string, product: ProductName, options?: { tax?: number }): Promise<void>
+  endTrial(customer: string, product: ProductName): Promise<void>
   renew(customer: string): Promise<void>
   failPayment(customer: string): Promise<void>
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
@@ -726,6 +727,7 @@ Each method resolves once the app has answered the webhooks of what it did, so t
 | Method            | What it does                                                                                                                                                                                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pay`             | buys the product, for a customer Polar need not know yet, whose address is then `<id>@buyer.test`; `tax` is the cents on top of the price                                                                                                       |
+| `endTrial`        | creates a subscription whose trial ended without a card. It grants no access. Use `renew` or add a card in the fake portal to pay for the first period                                                                                          |
 | `renew`           | ends the period of the customer's subscriptions: the next one is paid, a cancelled one is over, and a payment that had failed is paid                                                                                                           |
 | `failPayment`     | ends the period with a card that is refused; the benefits are gone until `renew`                                                                                                                                                                |
 | `cancel`          | cancels at the end of the period, which keeps the benefits until `renew`, or with `now` at once                                                                                                                                                 |

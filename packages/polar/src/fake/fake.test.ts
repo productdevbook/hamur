@@ -219,6 +219,24 @@ describe("time and money", () => {
     expect(await app.benefits()).toEqual(["pro"])
   })
 
+  test("an ended trial appears only in the full or status list and can be paid in the portal", async () => {
+    await app.act("endTrial", "u1", "pro-monthly")
+    expect((await stateOf()).active_subscriptions).toEqual([])
+    expect(await app.benefits()).toEqual([])
+    expect(await list("/v1/orders/", "Order")).toEqual([])
+    const path = "/v1/subscriptions/?external_customer_id=u1"
+    const [trial] = await list(path, "Subscription")
+    expect(trial?.status).toBe("trial_ended")
+    expect(await list(path + "&status=trial_ended", "Subscription")).toEqual([trial])
+    for (const active of [true, false]) expect(await list(path + "&active=" + active, "Subscription")).toEqual([])
+    const token = last((await portal()).customer_portal_url)
+    expect(await (await app.page("portal", token)).text()).toContain("Add a card")
+    await app.page("portal", token, { action: "pay", subscription: trial!.id })
+    expect(await app.benefits()).toEqual(["pro"])
+    expect((await stateOf()).active_subscriptions).toMatchObject([{ id: trial!.id, status: "active" }])
+    expect(await list("/v1/orders/", "Order")).toHaveLength(1)
+  })
+
   test("a failed renewal takes the benefits until the open order is paid", async () => {
     await app.act("pay", "u1", "pro-monthly")
     await app.act("failPayment", "u1")

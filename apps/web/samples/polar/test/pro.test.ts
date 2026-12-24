@@ -31,3 +31,14 @@ test("the reports open for a subscriber, until the subscription ends", async () 
   await fakePolar.renew("ada")
   expect(await read()).toBe(403)
 })
+
+test("a trial that ended without a card gives no access until the first payment", async () => {
+  const cookie = await logIn("ada@buyer.test")
+  const read = async () => (await fetch("/api/reports", { headers: { cookie } })).status
+
+  await fakePolar.endTrial("ada", "pro-monthly")
+  expect(await read()).toBe(403)
+  await fakePolar.renew("ada")
+  expect(await read()).toBe(200)
+  await fakePolar.cancel("ada", { now: true })
+})

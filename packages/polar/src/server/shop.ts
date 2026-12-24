@@ -59,17 +59,18 @@ export interface PolarCustomer {
 const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
-const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+const OPEN = ["active", "trialing", "past_due", "unpaid", "paused", "trial_ended"]
 
 /** Read every page before revoking anything, since a revocation changes the pages. */
 export async function openSubscriptions(
   call: PolarCall,
   customer: { customer_id: string } | { external_customer_id: string },
+  status = OPEN,
 ) {
   const path = "/v1/subscriptions/"
   const result: Array<Record<string, unknown> & { id: string }> = []
   for (let page = 1; ; page++) {
-    const answer = await call("GET", path, { query: { ...customer, status: OPEN, limit: 100, page } })
+    const answer = await call("GET", path, { query: { ...customer, status, limit: 100, page } })
     if (!answer.ok) throw refused("GET", path, answer)
     const data = answer.data
     if (!isObject(data) || !Array.isArray(data.items)) throw unavailable(`answered GET ${path} without a list`, {})

@@ -71,6 +71,22 @@ onEachDatabase("hamur_polar_deletions", (db) => {
     ])
   })
 
+  test("an ended trial is revoked before deleting the customer, retrying a failed revoke", async () => {
+    await act("endTrial", "u1", "pro-monthly")
+    app.state.failPatch = 403
+    await app.deleteCustomer("u1")
+    await app.settle()
+    expect(await left()).toEqual(["u1"])
+    expect(await row()).toMatchObject({ due: true, deleted: true })
+    app.state.failPatch = undefined
+    await app.sync(61)
+    expect((await data()).subscriptions.map(({ status }) => status)).toEqual(["canceled"])
+    expect(await left()).toEqual([])
+    // Revoking sent a state webhook for the deleted account, which schedules one last check.
+    await app.sync(5)
+    expect(await row()).toMatchObject(DONE)
+  })
+
   test("what the deletion ends is told to nobody", async () => {
     await act("pay", "u1", "handbook")
     app.told.length = 0

@@ -80,6 +80,9 @@ export function createDeletions({
         await moveDeletion(database(), server, claimed, at(MINUTE))
         return false
       }
+      // Polar leaves ended trials out of the subscriptions it cancels on customer deletion.
+      for (const trial of await openSubscriptions(call, { external_customer_id: due.id }, ["trial_ended"]))
+        await revoke(trial.id)
       const path = customerPath(due.id)
       const answer = await call("DELETE", path, { query: { anonymize: true } })
       if (!answer.ok && !isMissing(answer)) throw refused("DELETE", path, answer)

@@ -254,6 +254,15 @@ onEachDatabase("hamur_polar_links", (db) => {
     expect(app.told).toMatchObject([{ name: "polar.order.paid", payload: { customer: null } }])
   })
 
+  test("deleting a linked account revokes an ended trial before it can be paid", async () => {
+    await claim()
+    await app.act("endTrial", OTHER, "pro-monthly")
+    await app.deleteCustomer("u1")
+    await app.settle()
+    expect((await data()).subscriptions.map(({ status }) => status)).toEqual(["canceled"])
+    expect(await customers()).toHaveLength(1)
+  })
+
   describe("deleting the account", () => {
     beforeEach(async () => {
       await claim()

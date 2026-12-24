@@ -11,6 +11,8 @@ import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 export interface FakePolar {
   /** Buys `product`, as a paid checkout does, with `tax` cents on top of the price. */
   pay(customer: string, product: ProductName, options?: { tax?: number }): Promise<void>
+  /** Gives the customer an ended card-free trial of a subscription product, ready to pay with `renew`. */
+  endTrial(customer: string, product: ProductName): Promise<void>
   /** Ends the period of the customer's subscriptions: the next one is paid, and one that was cancelled is over. A payment that had failed is paid instead. */
   renew(customer: string): Promise<void>
   /** Ends the period with a card that is refused, so Polar takes the benefits away until `renew`. */
@@ -76,6 +78,9 @@ async function call(method: keyof FakePolar, ...args: unknown[]): Promise<unknow
 export const fakePolar: FakePolar = {
   async pay(customer, product, options) {
     await call("pay", customer, product, options)
+  },
+  async endTrial(customer, product) {
+    await call("endTrial", customer, product)
   },
   async renew(customer) {
     await call("renew", customer)
