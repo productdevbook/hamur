@@ -92,7 +92,7 @@ declare module "@hamur/polar/server" {
         product: ProductName
       }
     | {
-        reason: "elsewhere" | "owned" | "busy"
+        reason: "elsewhere" | "owned" | "busy" | "discount"
       }
     | {
         reason: "email"

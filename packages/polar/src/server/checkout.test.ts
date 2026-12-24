@@ -108,6 +108,20 @@ describe("a purchase", () => {
     expect([second!.ip, third!.ip, second!.allowTrial]).toEqual(["8.8.8.8", null, true])
   })
 
+  test.each([false, true])(
+    "a refused discount leaves no checkout and the buyer can retry (guest: %p)",
+    async (guest) => {
+      const visit = () => app.visit(guest ? undefined : "u1")
+      const discount = crypto.randomUUID()
+      expect(await start("handbook", { guest, discount }, visit())).toEqual({ status: 409, reason: "discount" })
+      expect(made()).toBe(1)
+      expect(existsSync(app.file) ? await checkouts() : []).toEqual([])
+      expect(await start("handbook", { guest }, visit())).toStartWith(ORIGIN)
+      expect(made()).toBe(2)
+      expect(app.state.slept).toEqual([])
+    },
+  )
+
   test("needs a customer, a listed product and paths of the app", async () => {
     await expect(start("handbook", {}, app.visit(undefined))).rejects.toMatchObject({ status: 401 })
     await expect(start("book")).rejects.toThrow(

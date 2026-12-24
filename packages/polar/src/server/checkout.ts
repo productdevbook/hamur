@@ -45,7 +45,7 @@ export interface CheckoutOptions {
 export type CheckoutFailure =
   | { reason: "subscribed" | "unpaid"; product: ProductName }
   /** `elsewhere`: they are subscribed to a product the config does not list, such as one of another app of the organization. */
-  | { reason: "elsewhere" | "owned" | "busy" }
+  | { reason: "elsewhere" | "owned" | "busy" | "discount" }
   /** The app has no email or has not verified it, Polar does not take it, or another customer has it. */
   | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 
@@ -190,6 +190,7 @@ export function createCheckout(shop: Shop) {
     }
     const answer = await call("POST", PATH, { body })
     if (!answer.ok) {
+      if (options.discount !== undefined && isAbout(answer, "discount_id")) return { reason: "discount" }
       const failure = emailFailure(answer, "customer_email")
       if (failure) return failure
       throw refused("POST", PATH, answer)
