@@ -99,7 +99,12 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     change: Change,
     customer: FakeCustomer,
     product: CatalogProduct,
-    { checkout, tax = 0, endedTrial }: { checkout?: FakeCheckout; tax?: number; endedTrial?: boolean } = {},
+    {
+      checkout,
+      tax = 0,
+      endedTrial,
+      grant: give = true,
+    }: { checkout?: FakeCheckout; tax?: number; endedTrial?: boolean; grant?: boolean } = {},
   ): void {
     const { data, now } = change
     const { name, interval, intervalCount, benefits } = product
@@ -112,7 +117,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     if (interval === null) {
       const paid = order(change, { ...shared, tax, reason: "purchase" })
       sendOrder(change, "order.paid", paid)
-      grant(change, customer.id, paid.id, benefits)
+      if (give) grant(change, customer.id, paid.id, benefits)
       sendState(change, customer)
       return
     }

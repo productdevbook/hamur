@@ -492,6 +492,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
           external_customer_id: ({ customer }, values) => values.some((value) => value === customer.external_id),
           customer_id: (row, values) => values.includes(row.customer_id),
           product_id: (row, values) => values.includes(row.product_id),
+          external_product_id: (row, values) => values.some((value) => idOf(`product:${value}`) === row.product_id),
+          billing_reason: (row, values) => values.includes(row.billing_reason),
           status: (row, values) => values.includes(row.status),
         },
         "-created_at",

@@ -196,6 +196,7 @@ declare module "@hamur/polar/test" {
       product: ProductName,
       options?: {
         tax?: number
+        grant?: false
       },
     ): Promise<void>
     endTrial(customer: string, product: ProductName): Promise<void>

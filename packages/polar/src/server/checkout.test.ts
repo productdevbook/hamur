@@ -218,6 +218,31 @@ describe("someone who owns it", () => {
     expect(made()).toBe(0)
   })
 
+  test("an order without a grant counts even behind a newer refund and without a checkout here", async () => {
+    await app.act("pay", "u1", "handbook", { grant: false, tax: 100 })
+    await app.act("refund", "u1", "handbook", { amount: 500 })
+    await app.act("pay", "u1", "handbook", { grant: false })
+    await app.act("refund", "u1", "handbook")
+    app.state.now += 48 * HOUR
+    expect(await app.benefits()).toEqual([])
+    expect(await start("handbook")).toEqual(OWNED)
+    expect(made()).toBe(0)
+    expect(await start("handbook", {}, app.visit("u2"))).toStartWith(ORIGIN)
+    expect(await start("pro-forever")).toStartWith(ORIGIN)
+    expect(await start("handbook", { additional: true })).toStartWith(ORIGIN)
+    expect(await start("handbook")).toEqual(OWNED)
+    await app.act("refund", "u1", "handbook")
+    expect(await start("handbook")).toStartWith(ORIGIN)
+  })
+
+  test("does not sell when the order list cannot be read", async () => {
+    await app.act("pay", "u1", "handbook", { grant: false })
+    await app.act("fail", 503)
+    await expect(start("handbook")).rejects.toMatchObject({ status: 503 })
+    expect(app.calls).toContain("GET /v1/orders/")
+    expect(made()).toBe(0)
+  })
+
   test("is sold a subscription that opens one benefit more", async () => {
     await app.act("pay", "u1", "pro-forever")
     expect(await start("team-monthly")).toStartWith(ORIGIN)
@@ -229,6 +254,7 @@ describe("someone who owns it", () => {
     const second = await start("tip")
     expect(second).toStartWith(ORIGIN)
     expect(second).not.toBe(first)
+    expect(app.calls).not.toContain("GET /v1/orders/")
   })
 
   test("is sold it with additional, as someone with a subscription or a failed payment is", async () => {
@@ -386,13 +412,14 @@ describe("one checkout for a customer and a product", () => {
     expect(await app.benefits()).toEqual(["handbook", "pro"])
   })
 
-  test("that was paid is not sold again while Polar has not granted it, for an hour", async () => {
+  test("that was paid is not sold again while Polar has not granted it, even after an hour", async () => {
     await app.act("holdWebhooks")
     await pay(await start("handbook"))
     app.state.ungranted = 2
     expect(await start("handbook")).toEqual({ status: 409, reason: "owned" })
     app.state.now += HOUR
-    expect(await start("handbook")).toStartWith(ORIGIN)
+    expect(await start("handbook")).toEqual({ status: 409, reason: "owned" })
+    expect(made()).toBe(1)
   })
 
   test("is sold again once it was paid and taken back", async () => {
