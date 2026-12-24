@@ -14,7 +14,8 @@ export default function Account() {
       {billing.activating.length ? <p>Your payment has arrived. Access opens in a moment.</p> : null}
       {billing.subscriptions.map(({ id, product, renewsAt, endsAt }) => (
         <p key={id}>
-          {product}, {renewsAt ? `renews on ${date(renewsAt)}` : endsAt ? `ends on ${date(endsAt)}` : "active"}
+          {product},{" "}
+          {renewsAt ? `current period ends on ${date(renewsAt)}` : endsAt ? `ends on ${date(endsAt)}` : "active"}
         </p>
       ))}
       <Form action={manage}>

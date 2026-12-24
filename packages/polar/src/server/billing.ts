@@ -17,7 +17,7 @@ export interface Billing {
     interval: PolarInterval
     /** Every how many intervals it is paid; `null` where the config does not say, as for a product it does not list. */
     intervalCount: number | null
-    /** `null` once it is cancelled. */
+    /** Expected renewal, `null` once cancelled. Customer state omits scheduled pauses. */
     renewsAt: string | null
     endsAt: string | null
     trialEndsAt: string | null

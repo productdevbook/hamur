@@ -579,7 +579,7 @@ onEachDatabase("hamur_polar_sync", (db) => {
     const { order } = app.told[0]!.payload as { order: string }
     expect(warnings()).toEqual([
       expect.stringContaining(
-        `order ${order} of "pro-monthly" is paid and Polar has granted none of its benefits (pro); attach them to the product in Polar`,
+        `order ${order} of "pro-monthly" is paid and Polar has granted none of its benefits (pro). Check the product benefits, seat assignment and connected accounts in Polar`,
       ),
     ])
   })

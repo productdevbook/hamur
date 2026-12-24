@@ -6,7 +6,7 @@ A shop on React (`@hamur/adapter-react`) that sells one plan and one thing with 
 | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `/`         | the home page; links to what the visitor has, and to the prices of what they have not                                    |
 | `/pricing`  | the two products with the prices Polar has, and a form for each that posts to `buyPro` or `buyHandbook`                  |
-| `/account`  | the plan with its next payment, and **Manage billing**, which opens the portal                                           |
+| `/account`  | the plan with its period end, and **Manage billing**, which opens the portal                                             |
 | `/reports`  | needs the benefit `pro`: `requireAccess("pro")` guards the page in `server/index.ts` and the data in `server/reports.ts` |
 | `/handbook` | needs the benefit `handbook`                                                                                             |
 | `/login`    | a password form; the demo account is `ada@buyer.test` with the password `analytical-engine`                              |

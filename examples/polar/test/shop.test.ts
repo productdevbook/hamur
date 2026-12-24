@@ -39,7 +39,7 @@ test("the plan opens the reports and the handbook is sold once", async () => {
 
   const back = await pay(await press("/pricing", cookie), cookie)
   expect([back.status, back.headers.get("location")]).toEqual([303, "/account"])
-  expect(await text("/account", cookie)).toContain("pro-monthly, renews on ")
+  expect(await text("/account", cookie)).toContain("pro-monthly, current period ends on ")
   expect(await text("/reports", cookie)).toContain("November 2026")
   expect((await open("/handbook", cookie)).headers.get("location")).toBe("/pricing")
 
