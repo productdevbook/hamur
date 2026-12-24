@@ -9,6 +9,7 @@ create table polar_customers (
   deleted_at text,
   version text,
   waiting integer not null default 0,
+  telling_until text,
   primary key (server, id)
 );
 

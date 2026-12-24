@@ -28,6 +28,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "deleted_at",
       "version",
       "waiting",
+      "telling_until",
     ],
     primaryKey: ["server", "id"],
   },
