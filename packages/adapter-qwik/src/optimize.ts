@@ -137,7 +137,10 @@ export function diagnosticLine(diagnostic: Diagnostic): string {
 
 const optimizers = new Map<string, Promise<Optimizer>>()
 
-/** The app's own `@qwik.dev/core/optimizer`, loaded once per install. */
+/**
+ * The app's own `@qwik.dev/core/optimizer`, loaded once per install. Its WebAssembly build, which runs where the package has no
+ * native one, leaves `undefined` where the types say `null`.
+ */
 export function optimizerOf(rootDir: string): Promise<Optimizer> {
   const file = Bun.resolveSync("@qwik.dev/core/optimizer", rootDir)
   let optimizer = optimizers.get(file)
@@ -348,7 +351,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
       }
       for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
         useLogger("qwik").warn(diagnosticLine(warning))
-      const parent = output.modules.find((module) => module.segment === null)
+      const parent = output.modules.find((module) => !module.segment)
       if (!parent) throw new Error(`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`)
       if (!library) {
         if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
@@ -369,7 +372,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
             file: id,
             ctxKind: module.segment.ctxKind,
             ctxName: module.segment.ctxName,
-            parent: module.segment.parent,
+            parent: module.segment.parent ?? null,
           })
         }
       }

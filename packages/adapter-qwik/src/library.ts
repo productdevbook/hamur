@@ -40,7 +40,7 @@ export async function compileLibrary(packageDir: string, from = packageDir): Pro
     })
     const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
     if (errors.length) throw new DiagnosticError(HAMUR_E4703, { errors: errors.map(diagnosticLine).join("\n") })
-    const modules = output.modules.filter((module) => module.segment === null)
+    const modules = output.modules.filter((module) => !module.segment)
     if (modules.length !== 1 || output.modules.length !== 1)
       throw new Error(
         `@hamur/adapter-qwik: the lib compile of ${path} emitted ${output.modules.length} modules, not one`,
