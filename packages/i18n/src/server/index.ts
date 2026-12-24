@@ -6,9 +6,9 @@ export { preferredLocale, preferredLocaleList } from "./preferred.ts"
 export { i18nRedirect } from "./redirect.ts"
 export { defineCatalog, type CatalogDefinition } from "../runtime/catalog.ts"
 
-/** The translator of `event.context.locale`, or of the locale the middleware would have set. */
-export async function useTranslation(event: HamurEvent): Promise<ServerTranslation> {
-  return translationOf(await serverI18n(), event)
+/** The translator of `code`, or of the request's locale when omitted. Does not change the request's locale. */
+export async function useTranslation(event: HamurEvent, code?: HamurLocale): Promise<ServerTranslation> {
+  return translationOf(await serverI18n(), event, code)
 }
 
 /** `localePath(to, code)` of a render, for the request: the app path of the page in `code`, absolute when `i18n.domains` gives `code` another host than the request's. */

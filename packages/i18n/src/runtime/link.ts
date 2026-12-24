@@ -1,8 +1,7 @@
 import type { LinkResolver } from "hamur/app"
 import type { I18nRuntime } from "../types.ts"
 import { createMatcher, type Matcher } from "./match.ts"
-import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5842 } from "../diagnostics/HAMUR_E5842.ts"
+import { unknownLocale } from "./locale.ts"
 
 const UNLOCALIZED = /^\/(?:api|_hamur)(?:[/?#]|$)/
 const FILE = /\.[A-Za-z0-9]+$/
@@ -35,7 +34,7 @@ export function i18nLinkResolver(i18n: I18nRuntime, server: Matcher): LinkResolv
       const code = typeof locale === "string" && locale !== "" ? locale : undefined
       if (code === undefined && namesLocale(i18n, to)) return to
       const target = code === undefined ? i18n.locale : i18n.locales.find((info) => info.code === code)
-      if (!target) throw new DiagnosticError(HAMUR_E5842, { code: String(code) })
+      if (!target) throw unknownLocale(String(code), i18n.locales)
       return i18n.localePath(to, target.code)
     },
   }
