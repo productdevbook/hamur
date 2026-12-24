@@ -2,6 +2,8 @@
 
 A small Hamur app on Solid (`@hamur/adapter-solid`): pages in `app/pages/` (`.tsx` files), a default layout with links, a page that gets its data from a handler with `useAsyncData`, and a handler with a route.
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/solid-basic).
+
 | URL           | What                                                                                                                                                                            |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`           | the home page, with a counter and the current route path                                                                                                                        |

@@ -2,6 +2,8 @@
 
 A to-do list on React (`@hamur/adapter-react`) with SQL through `@hamur/db`: the `bun-sqlite` connector, one migration and a task that seeds the table. One shared list, no sign-in.
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/todo-db).
+
 | File                                 | What                                                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `hamur.config.ts`                    | the `@hamur/db` module, `migrate: "start"`, the `default` connection on `.data/todos.sqlite`, and `tasks.runOnStart: ["todos:seed"]` |

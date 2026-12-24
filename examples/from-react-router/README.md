@@ -2,6 +2,8 @@
 
 A React Router (framework mode) app converted to Hamur, on one route: `contacts/:id` with its `loader`, `action` and `ErrorBoundary`. The conversion is explained in the docs page "Migrating from Remix and React Router".
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/from-react-router).
+
 | React Router                             | Hamur                                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `routes/contacts.$id.tsx`, its component | `app/pages/contacts/[id].tsx`                                                                     |

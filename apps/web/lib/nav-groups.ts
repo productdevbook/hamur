@@ -20,6 +20,7 @@ export const SECTIONS: Section[] = [
         title: "First steps",
         pages: {
           "/getting-started": "Getting started",
+          "/playground": "Playground",
           "/directory-structure": "Directory structure",
           "/configuration": "Configuration",
           "/environment": "Environment variables",

@@ -2,6 +2,8 @@
 
 A sign-in on React (`@hamur/adapter-react`) with `@hamur/auth`: registration, a password login, GitHub OAuth and passkeys, a page and a handler that need a session, and the session shown in the layout. The guide is [Auth](https://github.com/productdevbook/hamur/blob/main/apps/web/content/10.6-auth.md).
 
+[Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/auth).
+
 | URL                                                       | What                                                                                                                                                                                                  |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                                       | the home page; `AuthState` shows who is signed in once the session is read                                                                                                                            |

@@ -1,6 +1,6 @@
 # pinia
 
-Goal: pinia in a Vue app, with a value the server set already in the store when the browser hydrates, and no request to fetch it. The runnable sample is `examples/data-vue/`; `pinia` is a devDependency of that example, and Hamur has no module for it.
+Goal: pinia in a Vue app, with a value the server set already in the store when the browser hydrates, and no request to fetch it. The runnable sample is `examples/data-vue/` ([open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/data-vue)); `pinia` is a devDependency of that example, and Hamur has no module for it.
 
 When Hamur's own state is enough: `useState(key, init)` is state shared by key that travels with the page, and `useCookie` keeps a value in a cookie ([State](/state)). Reach for pinia when the app already has stores, or you want its actions, getters and devtools. The two work together; pinia's state is carried the way `useState`'s is, through the page payload.
 

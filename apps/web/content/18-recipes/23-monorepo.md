@@ -1,6 +1,6 @@
 # Monorepo
 
-Goal: two Hamur apps in one Bun workspace share a layout, a component, a handler and a module's options through a layer package. The runnable sample is `examples/monorepo/`: the package `packages/base/` and the apps `apps/web/` and `apps/admin/`, all on the `html` adapter. Copy the folder out of the Hamur repository before you install it, so that it is a workspace of its own.
+Goal: two Hamur apps in one Bun workspace share a layout, a component, a handler and a module's options through a layer package. The runnable sample is `examples/monorepo/`: the package `packages/base/` and the apps `apps/web/` and `apps/admin/`, all on the `html` adapter. [Open it in the playground](https://play.hamur.dev/github/productdevbook/hamur/tree/main/examples/monorepo). Copy the folder out of the Hamur repository before you install it, so that it is a workspace of its own.
 
 1. List the packages and the apps in the root `package.json`, and put the dependencies every part needs there:
 

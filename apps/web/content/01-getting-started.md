@@ -1,6 +1,6 @@
 # Getting started
 
-Make a Hamur app with two pages and a server endpoint in five minutes.
+Make a Hamur app with two pages and a server endpoint in five minutes. To look around first with nothing to install, open the [playground](/playground).
 
 ## What you need
 
