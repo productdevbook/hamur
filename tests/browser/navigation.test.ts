@@ -551,9 +551,7 @@ browserDescribe("navigation races, history keys and prefetch", () => {
   }
 })
 
-// The first line runs, so Bun may not fold the module into a chunk every page loads.
-const heavyModule = `(globalThis as { heavyLoaded?: boolean }).heavyLoaded = true;
-export function heavy(count: number): string {
+const heavyModule = `export function heavy(count: number): string {
   let text = "";
   for (let i = 0; i < count; i++) text += String.fromCharCode(97 + (i % 26));
   return "heavy " + text.length + " " + text.slice(0, 3);

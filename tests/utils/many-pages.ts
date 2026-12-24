@@ -9,6 +9,20 @@ const uses = (page: number) => [...new Set([page % PARTS, (page * 3 + 1) % PARTS
 const named = (parts: readonly number[], from: string) =>
   parts.map((part) => `import { part${part} } from "${from}/part${part}.js";\n`).join("")
 
+/** The root of `writeManyPages`, with `before` ahead of its other imports and `body` after them. */
+export const appOf = (before = "", body = ""): string => `import "./root.css";
+${before}
+import { Link } from "@hamur/adapter-react";
+${named(
+  Array.from({ length: PARTS }, (_, part) => part),
+  "./parts",
+)}${body}
+${mark("root")}
+export default function App({ children }) {
+  return <div><p id="parts">{[${Array.from({ length: PARTS }, (_, part) => `part${part}()`)}].join(" ")}</p><nav><Link to="/">home</Link> <Link to="/p1">one</Link> <Link to="/p2">two</Link></nav>{children}</div>;
+}
+`
+
 /**
  * An app over `tests/fixtures/basic-react` whose root uses ${PARTS} modules and whose ${PAGES} pages each name three of them, so a build
  * that cuts a module by the pages that name it gives the start a chunk for each. Every module writes its name to `__order` as it runs.
@@ -27,13 +41,7 @@ import { definePlugin } from "hamur/app";
 export default definePlugin(() => {});
 `,
     "app/root.css": "h1 { color: rgb(4, 5, 6); }\n",
-    "app/app.jsx": `import "./root.css";
-import { Link } from "@hamur/adapter-react";
-${named(all, "./parts")}${mark("root")}
-export default function App({ children }) {
-  return <div><p id="parts">{[${all.map((part) => `part${part}()`)}].join(" ")}</p><nav><Link to="/">home</Link> <Link to="/p1">one</Link></nav>{children}</div>;
-}
-`,
+    "app/app.jsx": appOf(),
     "app/pages/index.jsx": `${mark("home")}export default () => <h1>home</h1>;\n`,
   }
   for (const part of all)

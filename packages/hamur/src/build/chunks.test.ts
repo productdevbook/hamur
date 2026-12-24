@@ -227,6 +227,7 @@ describe("withoutTrailer", () => {
     ["a marker with no newline before it", "//# debugId=AB\n"],
     ["another comment after the trailer", "a();\n//# debugId=AB\n//# other=1\n"],
     ["a CRLF blank line after the trailer", "a();\n//# sourceMappingURL=a.map\r\n\r\n"],
+    ["a template literal that ends the file", "const s = `\n//# sourceMappingURL=x.map`;\n"],
   ])("keeps %s", (_name, code) => {
     expect(withoutTrailer(code)).toBe(code)
   })

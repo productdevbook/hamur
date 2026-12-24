@@ -493,7 +493,8 @@ export function withoutTrailer(code: string): string {
   while (end > 0 && code.charCodeAt(end - 1) === 10) end--
   let cut = -1
   for (let start = code.lastIndexOf("\n", end - 1); start !== -1; start = code.lastIndexOf("\n", end - 1)) {
-    if (!TRAILER_LINES.some((line) => code.startsWith(line, start + 1))) break
+    // With a backtick the line is the end of a template literal.
+    if (!TRAILER_LINES.some((line) => code.startsWith(line, start + 1)) || code.slice(start, end).includes("`")) break
     cut = end = start
     if (end === 0) break
   }
@@ -529,6 +530,8 @@ export interface ChunkOptions {
   render?: RenderImports
   /** The build has no client entry: every document is an island page. */
   noEntry?: boolean
+  /** The file that took the place of each chunk `joinStart` joined, which other files still import by its old URL. */
+  joined?: ReadonlyMap<string, string>
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -625,6 +628,7 @@ export async function stableChunks(
     minifyFile: minifyOne = minifyFile,
     render,
     noEntry = false,
+    joined = new Map(),
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -665,14 +669,16 @@ export async function stableChunks(
   }
   if (!entry && !noEntry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
 
-  const byURL = new Map(js.map((path) => [`${base}${name(path)}`, path]))
+  const byURL = new Map(
+    [...js.map((path) => [path, path] as const), ...joined].map(([from, path]) => [`${base}${name(from)}`, path]),
+  )
   // Bun makes every import() target an entry point of its own output, so the import()s are read from each chunk's text, as the rewrite reads them.
   // An extracted async-data handler is fetched only when it runs, and a module of a table when the app picks it, so neither is prefetched.
   const handlers = `${realPath(asyncDataDir(hamur))}${sep}`
   const handler = (path: string) =>
     outputs[path]?.entryPoint !== undefined && realPath(metafilePath(outputs[path]!.entryPoint!)).startsWith(handlers)
   const targets = new Map<string, ImportTarget>()
-  for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
+  for (const [url, path] of byURL) targets.set(url, { specifier: specifiers.get(path)! })
   const editor = importEditor(targets, hamur.options.appId)
   const tabled = tableTargets(output.metafile!)
   const keyOf = (path: string) => specifiers.get(path)!.slice(chunkPrefix(hamur.options.appId).length)
