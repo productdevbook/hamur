@@ -1,3 +1,4 @@
+import { lockCustomer } from "./links.ts"
 import type { Database } from "@hamur/db"
 import type { PolarServer } from "../types.ts"
 
@@ -84,7 +85,7 @@ export async function claimCheckout(
       ? db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on duplicate key update product = values(product)`
       : db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on conflict do nothing`
   const claim = db.run`update polar_checkouts set checkout_id = null, url = null, to_path = ${to}, back_path = ${back}, expires_at = ${until}, paid_at = null, order_id = null, check_at = null where server = ${server} and customer_id = ${customer} and product = ${product} and expires_at = ${before?.read ?? FREE}`
-  const written = await db.batch([...(before ? [] : [add]), claim])
+  const written = await db.batch([lockCustomer(db, server, customer), ...(before ? [] : [add]), claim])
   return written.at(-1)!.changes > 0
 }
 
@@ -234,6 +235,19 @@ export async function moveCheck(db: Database, server: PolarServer, { id, read }:
 /** Frees the row of a checkout whose whole payment was given back. Its ID stays, for the way back and for a webhook that comes late. */
 export async function markRefunded(db: Database, server: PolarServer, checkoutId: string): Promise<void> {
   await db.run`update polar_checkouts set url = null, paid_at = null, order_id = null, check_at = null, expires_at = ${FREE} where server = ${server} and checkout_id = ${checkoutId}`
+}
+
+/** Whether the app made a checkout for the customer; with `openAfter` one that could still be paid then. */
+export async function hasCheckout(
+  db: Database,
+  server: PolarServer,
+  customer: string,
+  openAfter?: Date,
+): Promise<boolean> {
+  const row = openAfter
+    ? await db.first`select product from polar_checkouts where server = ${server} and customer_id = ${customer} and paid_at is null and expires_at > ${openAfter} limit 1`
+    : await db.first`select product from polar_checkouts where server = ${server} and customer_id = ${customer} limit 1`
+  return row !== undefined
 }
 
 /** The products whose checkout the customer paid after `since`. */

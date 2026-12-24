@@ -3,8 +3,9 @@ import type { Logger } from "hamur/server"
 import type { PolarAccessGranted, PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, type Names } from "./billing.ts"
-import { endTelling, readCopy, storeState, takeTelling } from "./copy.ts"
+import { endTelling, linkCustomer, readCopy, storeState, takeTelling } from "./copy.ts"
 import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
+import { linkTo } from "./links.ts"
 import type { DatedState } from "./state.ts"
 
 export interface EventsOptions {
@@ -23,6 +24,7 @@ export interface EventsOptions {
 }
 
 export interface Events {
+  link(id: string, customer: string, polarId: string): Promise<boolean>
   /** Stores a state with the events of what it changes; `false` when the copy is as late or later. */
   store(id: string, state: DatedState): Promise<boolean>
   /** Writes the events that have no row yet, and tells them later; the IDs of those that are new. */
@@ -83,8 +85,9 @@ export function createEvents({
     const row = await db.first<{
       name: keyof PolarEvents
       payload: unknown
+      recipient: string | null
       due_at: Date | string
-    }>`select name, payload, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
+    }>`select name, payload, recipient, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
     if (!row) return true
     const until = new Date(at.getTime() + CLAIM)
     const { changes } =
@@ -103,11 +106,21 @@ export function createEvents({
     let isOver = true
     try {
       // One that was told late would be the last word on access that has changed since.
-      const still = access ? await isStill(row.name, access) : true
+      const { customer } = payload as { customer: string | null }
+      const link = customer === null ? undefined : await linkTo(db, server, customer)
+      const owner =
+        link || row.recipient !== null
+          ? link && !link.endedAt && link.id === row.recipient
+            ? link.id
+            : null
+          : customer
+      const still = !access ? true : owner === null ? false : await isStill(row.name, access)
       if (still === undefined) return true
       if (still) {
         try {
-          isOver = await isHeard(emit(row.name, payload))
+          isOver = await isHeard(
+            emit(row.name, owner === customer ? payload : { ...(payload as object), customer: owner }),
+          )
         } catch (error) {
           log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
           return true
@@ -122,7 +135,7 @@ export function createEvents({
     } finally {
       if (access && isOver) await endTelling(db, server, access.customer, free)
     }
-    await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null where server = ${server} and id = ${id}`
+    await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null, recipient = null where server = ${server} and id = ${id}`
     return true
   }
 
@@ -134,6 +147,13 @@ export function createEvents({
   }
 
   return {
+    async link(id, customer, polarId) {
+      const grants = await linkCustomer(database(), server, id, customer, polarId, tells)
+      if (!grants) return false
+      await tellLater(grants)
+      return true
+    },
+
     async store(id, state) {
       const { stored, events } = await storeState(database(), server, id, state, tells)
       await tellLater(events)

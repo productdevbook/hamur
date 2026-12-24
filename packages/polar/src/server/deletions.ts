@@ -2,20 +2,23 @@ import type { Database } from "@hamur/db"
 import type { Logger } from "hamur/server"
 import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
+import type { Names } from "./billing.ts"
 import { runningEvent } from "./access.ts"
 import type { Asking } from "./asking.ts"
 import { readCheckoutState } from "./checkout-state.ts"
-import { dueOfDeleted, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
+import { dueOfDeleted, hasCheckout, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { deleteAgain, dueDeletions, markDeleted, moveDeletion, type DueDeletion } from "./copy.ts"
 import { customerId } from "./customer.ts"
+import { dueLinks, moveLink, settleLink, type DueLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
-import { isMissing, PolarRefusedError, refused, unavailable, type PolarCall } from "./request.ts"
-import { OPEN } from "./shop.ts"
+import { isMissing, PolarRefusedError, refused, type PolarCall } from "./request.ts"
+import { openSubscriptions } from "./shop.ts"
 import { isObject } from "./state.ts"
 import type { Usage } from "./usage.ts"
 
 export interface DeletionsOptions {
   server: PolarServer
+  names: Names
   database(): Database
   call: PolarCall
   usage: Pick<Usage, "sendSoon" | "isUnsent">
@@ -27,9 +30,9 @@ export interface DeletionsOptions {
 
 export interface Deletions {
   deleteCustomer(id: string | number): Promise<void>
-  /** Deletes at Polar the customers that are due. */
+  /** Deletes at Polar the customers that are due, and ends there what the due links say. */
   sendDue(run: { asking: Asking; goesOn(): boolean }): Promise<void>
-  /** Whether a customer is due to be deleted at Polar, or a checkout of a deleted account to be looked at. */
+  /** Whether a customer is due to be deleted at Polar, a link to be looked at, or a checkout of a deleted account to be looked at. */
   isDue(): Promise<boolean>
   /** Looks at the checkouts a deleted account can still pay, and ends what came of those it has paid. */
   followCheckouts(run: { asking: Asking; goesOn(): boolean }): Promise<void>
@@ -52,7 +55,16 @@ const GIVEN_UP = 7 * 24 * 60 * MINUTE
 const SUBSCRIPTIONS = "/v1/subscriptions/"
 
 /** Ends what a customer has here, and later at Polar. */
-export function createDeletions({ server, database, call, usage, later, log, now }: DeletionsOptions): Deletions {
+export function createDeletions({
+  server,
+  names,
+  database,
+  call,
+  usage,
+  later,
+  log,
+  now,
+}: DeletionsOptions): Deletions {
   const at = (ms = 0) => new Date(now() + ms)
 
   /**
@@ -83,11 +95,53 @@ export function createDeletions({ server, database, call, usage, later, log, now
   async function removeNow(id: string): Promise<void> {
     try {
       if (await usage.isUnsent(id)) await usage.sendSoon()
+      for (const due of await dueLinks(database(), server, at(), 1, id)) {
+        if (await usage.isUnsent(due.customer)) await usage.sendSoon()
+        await unlink(due)
+      }
       for (const due of await dueDeletions(database(), server, at(), 1, id)) await remove(due)
     } catch (error) {
       // A Polar that is down is in the log already.
       if ((error as { status?: unknown } | null)?.status !== 503)
         log().error(`polar: a customer is not deleted at Polar yet, polar:sync does it: ${(error as Error).message}`)
+    }
+  }
+
+  async function revoke(id: string): Promise<void> {
+    const path = `${SUBSCRIPTIONS}${encodeURIComponent(id)}`
+    const answer = await call("PATCH", path, { body: { revoke: true } })
+    if (!answer.ok && !isMissing(answer) && answer.type !== "AlreadyCanceledSubscription")
+      throw refused("PATCH", path, answer)
+  }
+
+  /**
+   * Ends what a deleted account bought here under the customer of another app, which keeps the customer. Only a record of the link stays once nothing was
+   * left to end and no checkout can be paid any more. `false` when another call has it; a failure leaves it for later and is thrown.
+   */
+  async function unlink(due: DueLink): Promise<boolean> {
+    const until = at(CLAIM)
+    if (!(await moveLink(database(), server, due, until))) return false
+    const claimed = { ...due, read: until }
+    try {
+      if (now() - due.endedAt.getTime() < USAGE_FOR && (await usage.isUnsent(due.customer))) {
+        await moveLink(database(), server, claimed, at(MINUTE))
+        return false
+      }
+      // Before the list, which then has what the last of them began.
+      const isOpen = await hasCheckout(database(), server, due.customer, at(-OVER))
+      const own = (await openSubscriptions(call, { customer_id: due.polarId })).filter(({ product }) => {
+        const name = isObject(product) ? product.external_id : undefined
+        return typeof name === "string" && Object.hasOwn(names.products, name)
+      })
+      for (const { id } of own) await revoke(id)
+      if (isOpen || own.length || now() - due.endedAt.getTime() < LOOK)
+        await moveLink(database(), server, claimed, at(LOOK))
+      else await settleLink(database(), server, claimed)
+      return true
+    } catch (error) {
+      const wait = error instanceof PolarRefusedError ? REFUSED : UNANSWERED
+      await moveLink(database(), server, claimed, at(wait)).catch(() => {})
+      throw error
     }
   }
 
@@ -97,18 +151,11 @@ export function createDeletions({ server, database, call, usage, later, log, now
    */
   async function cancel({ id, customer }: DueCheckout, polarId: unknown): Promise<void> {
     if (typeof polarId !== "string") return
-    const answer = await call("GET", SUBSCRIPTIONS, { query: { customer_id: polarId, status: OPEN, limit: 100 } })
-    if (!answer.ok) throw refused("GET", SUBSCRIPTIONS, answer)
-    const items: unknown = isObject(answer.data) ? answer.data.items : undefined
-    if (!Array.isArray(items)) throw unavailable(`answered GET ${SUBSCRIPTIONS} without a list`, {})
-    for (const item of items as unknown[]) {
-      if (!isObject(item) || typeof item.id !== "string" || item.checkout_id !== id) continue
+    for (const item of await openSubscriptions(call, { customer_id: polarId })) {
+      if (item.checkout_id !== id) continue
       const holder = isObject(item.customer) ? item.customer.external_id : undefined
       if (typeof holder === "string" && holder !== customer) continue
-      const path = `${SUBSCRIPTIONS}${encodeURIComponent(item.id)}`
-      const ended = await call("PATCH", path, { body: { revoke: true } })
-      if (!ended.ok && !isMissing(ended) && ended.type !== "AlreadyCanceledSubscription")
-        throw refused("PATCH", path, ended)
+      await revoke(item.id)
     }
   }
 
@@ -151,7 +198,9 @@ export function createDeletions({ server, database, call, usage, later, log, now
     async isDue() {
       const db = database()
       return (
-        (await dueDeletions(db, server, at(), 1)).length > 0 || (await dueOfDeleted(db, server, at(), 1)).length > 0
+        (await dueDeletions(db, server, at(), 1)).length > 0 ||
+        (await dueLinks(db, server, at(), 1)).length > 0 ||
+        (await dueOfDeleted(db, server, at(), 1)).length > 0
       )
     },
 
@@ -166,10 +215,12 @@ export function createDeletions({ server, database, call, usage, later, log, now
     },
 
     async sendDue({ asking, goesOn }) {
-      for (const due of await dueDeletions(database(), server, at(), MOST)) {
+      const customers = await dueDeletions(database(), server, at(), MOST)
+      const links = await dueLinks(database(), server, at(), MOST)
+      for (const work of [...customers.map((due) => () => remove(due)), ...links.map((due) => () => unlink(due))]) {
         if (!goesOn()) return
         try {
-          if (await remove(due)) asking.heard()
+          if (await work()) asking.heard()
         } catch (error) {
           asking.failed(error)
           if (error instanceof DiagnosticError) return

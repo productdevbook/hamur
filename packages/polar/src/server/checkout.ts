@@ -15,6 +15,7 @@ import {
   releaseCheckout,
   type CheckoutKey,
 } from "./checkouts.ts"
+import { linkFor } from "./links.ts"
 import type { Customer } from "./customer.ts"
 import { isAbout, refused, unavailable, type PolarRefusal } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
@@ -118,7 +119,7 @@ export function createCheckout(shop: Shop) {
       })
       const copied = shop.ownOf(state?.subscriptions ?? [])
       if (copied.length) return has("subscribed", copied)
-      const open = await shop.subscriptionsOf(buyer.id)
+      const open = await shop.subscriptionsOf(buyer.id, buyer.linked)
       const own = shop.ownOf(open)
       const running = own.filter(isRunning)
       if (running.length) return has("subscribed", running)
@@ -138,8 +139,10 @@ export function createCheckout(shop: Shop) {
    * cannot be. Polar sells a checkout for an ID it does not know to whoever has the email address, and it is asked each time: a
    * customer in the copy may be deleted there.
    */
-  async function introduce({ id, email, name }: Customer): Promise<string | CheckoutFailure> {
+  async function introduce({ id, linked, email, name }: Customer): Promise<string | CheckoutFailure> {
     const known = await shop.customerAt(id)
+    // The address is the other app's to change, and a customer who has gone from Polar just now has no link the next time.
+    if (linked) return known?.id === linked.polarId ? known.id : { reason: "busy" }
     if (known) {
       if (!text(email) || email.toLowerCase() === known.email?.toLowerCase()) return known.id
       const path = `${CUSTOMERS}${encodeURIComponent(known.id)}`
@@ -171,11 +174,12 @@ export function createCheckout(shop: Shop) {
     buyer?: Customer,
   ): Promise<{ id: string; url: string; expiresAt: Date } | CheckoutFailure> {
     const ip = getRequestIP(event)
+    const own = buyer?.linked === undefined ? buyer : undefined
     const body = {
       external_products: [name],
       ...(buyer ? { external_customer_id: buyer.id } : {}),
-      ...(text(buyer?.email) ? { customer_email: buyer.email } : {}),
-      ...(text(buyer?.name) ? { customer_name: buyer.name.slice(0, LONGEST_NAME) } : {}),
+      ...(own && text(own.email) ? { customer_email: own.email } : {}),
+      ...(own && text(own.name) ? { customer_name: own.name.slice(0, LONGEST_NAME) } : {}),
       ...(ip !== undefined && !privateAddress(ip) ? { customer_ip_address: ip } : {}),
       // Polar puts the ID in the place of the braces, which must not be escaped.
       success_url: `${shop.addressOf(event, "/_hamur/polar/return")}?checkout_id={CHECKOUT_ID}`,
@@ -190,6 +194,8 @@ export function createCheckout(shop: Shop) {
       if (failure) return failure
       throw refused("POST", PATH, answer)
     }
+    if (buyer?.linked && (!isObject(answer.data) || answer.data.customer_id !== buyer.linked.polarId))
+      return { reason: "busy" }
     const { id, url, expires_at: expires }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
     if (!text(id) || !text(url) || !/^https?:\/\//.test(url))
       throw unavailable(`answered POST ${PATH} without a checkout`, {})
@@ -261,6 +267,11 @@ export function createCheckout(shop: Shop) {
       const until = new Date(now() + CLAIM)
       if (!(await claimCheckout(database(), key, row, { to, back, until }))) continue
       try {
+        // The reservation and adoption lock the same customer. A link won while we were introducing the buyer.
+        if (!sale.buyer.linked && (await linkFor(database(), server, key.customer))) {
+          await releaseCheckout(database(), key, until)
+          return { reason: "busy" }
+        }
         const made = await create(sale, sale.buyer)
         if ("reason" in made) {
           await releaseCheckout(database(), key, until)
@@ -313,7 +324,7 @@ export function createCheckout(shop: Shop) {
         const opened = await openForGuest({ event, name, to, back, options })
         return typeof opened === "string" ? sendTo(event, opened) : fail(409, opened)
       }
-      const buyer = await shop.buyer(event)
+      const buyer = await shop.standing(event, await shop.buyer(event))
       const { email, emailVerified } = buyer
       // An address of someone else would take it from them at Polar. A database may have 0 or null for false.
       if (text(email) && emailVerified !== undefined && !emailVerified)

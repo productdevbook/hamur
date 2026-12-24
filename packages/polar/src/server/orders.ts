@@ -8,6 +8,7 @@ import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
 import { checkBy, checkFrom, deleteAgain, deletedAt } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
+import { linkTo } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
@@ -98,7 +99,10 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (deleted || externalId === null) return null
     const row = await database().first<{
       polar_id: string | null
-    }>`select polar_id from polar_customers where server = ${server} and id = ${externalId}`
+      linked: string | null
+    }>`select (select polar_id from polar_customers where server = ${server} and id = ${externalId}) as polar_id,
+      (select polar_id from polar_links where server = ${server} and customer = ${externalId}) as linked`
+    if (row?.linked && row.linked !== id) return null
     if (!row?.polar_id || row.polar_id === id) return externalId
     const path = customerPath(externalId)
     const answer = await call("GET", path)
@@ -136,6 +140,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
       news.push({
         id: paidEventId(id),
         name: "polar.order.paid",
+        orderedAt: new Date(order.createdAt),
         payload: {
           ...shared,
           amount: order.amount,
@@ -149,6 +154,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
       news.push({
         id: refundEventId(id, order.refunded),
         name: "polar.order.refunded",
+        orderedAt: new Date(order.createdAt),
         payload: { ...shared, refunded: order.refunded, full: order.full },
       })
     return news
@@ -156,7 +162,9 @@ export function createOrders({ server, names, database, call, externalIdOf, even
 
   /** Warns of a payment for an account the app had deleted: its deletion ends the subscription and gives no money back. */
   async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date): Promise<void> {
-    const gone = customer.externalId === null ? undefined : await deletedAt(database(), server, customer.externalId)
+    if (customer.externalId === null) return
+    const link = await linkTo(database(), server, customer.externalId)
+    const gone = link?.polarId === customer.id ? link.endedAt : await deletedAt(database(), server, customer.externalId)
     if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
   }
 

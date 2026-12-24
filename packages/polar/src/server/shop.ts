@@ -1,13 +1,14 @@
 import type { Database } from "@hamur/db"
 import { redirect, type HamurRedirect } from "hamur/app"
 import { createError, type HamurEvent } from "hamur/server"
-import { absoluteUrl, DiagnosticError } from "hamur/server/internal"
+import { absoluteUrl, clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { ProductName } from "../index.ts"
 import type { PolarProduct, PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
 import { checkBy, deletedAt, readCopy } from "./copy.ts"
 import type { Customer } from "./customer.ts"
 import type { Events } from "./events.ts"
+import { removeLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
 import { isObject, polarIdOf, type CustomerState, type DatedState } from "./state.ts"
@@ -23,6 +24,7 @@ export interface ShopOptions {
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
   store: Events["store"]
+  link: Events["link"]
   /** The external ID of the product with Polar's ID. */
   externalIdOf(polarId: string): Promise<string | null>
   /** The customer of the request, whose answer no cache keeps. */
@@ -57,7 +59,29 @@ export interface PolarCustomer {
 const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
-export const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+const OPEN = ["active", "trialing", "past_due", "unpaid", "paused"]
+
+/** Read every page before revoking anything, since a revocation changes the pages. */
+export async function openSubscriptions(
+  call: PolarCall,
+  customer: { customer_id: string } | { external_customer_id: string },
+) {
+  const path = "/v1/subscriptions/"
+  const result: Array<Record<string, unknown> & { id: string }> = []
+  for (let page = 1; ; page++) {
+    const answer = await call("GET", path, { query: { ...customer, status: OPEN, limit: 100, page } })
+    if (!answer.ok) throw refused("GET", path, answer)
+    const data = answer.data
+    if (!isObject(data) || !Array.isArray(data.items)) throw unavailable(`answered GET ${path} without a list`, {})
+    for (const item of data.items) {
+      if (!isObject(item) || typeof item.id !== "string")
+        throw unavailable(`answered GET ${path} with what is no subscription`, {})
+      result.push({ ...item, id: item.id })
+    }
+    const last = isObject(data.pagination) ? data.pagination.max_page : undefined
+    if (typeof last !== "number" || page >= last || !data.items.length) return result
+  }
+}
 
 /** What else can wait for the next period, or say that the seller planned it. */
 const PLANNED = ["seats", "units", "discount_id", "catalog_migration_id"]
@@ -79,13 +103,27 @@ export type Shop = ReturnType<typeof createShop>
 export function createShop(options: ShopOptions) {
   const { server, names, baseURL, database, call, read, store, customer, origin, now } = options
 
+  /** The customer, asked of Polar; `undefined` for one it does not know. */
+  async function customerAt(id: string): Promise<PolarCustomer | undefined> {
+    const path = customerPath(id)
+    const answer = await call("GET", path)
+    if (!answer.ok) {
+      if (isMissing(answer)) return undefined
+      throw refused("GET", path, answer)
+    }
+    const polarId = polarIdOf(answer.data)
+    if (polarId === undefined) throw unavailable("answered GET /v1/customers/external/<id> without a customer", {})
+    const email = isObject(answer.data) ? answer.data.email : undefined
+    return { id: polarId, email: typeof email === "string" ? email : undefined }
+  }
+
   return {
     ...options,
 
     /** The customer of the request; a 401 without one, and for one whose account is deleted, whose session elsewhere may still go on. */
     async buyer(event: HamurEvent): Promise<Customer> {
       const found = await customer(event)
-      if (!found || (await deletedAt(database(), server, found.id)))
+      if (!found || (await deletedAt(database(), server, found.linked?.id ?? found.id)))
         throw createError({ status: 401, message: "Unauthorized" })
       return found
     },
@@ -120,29 +158,23 @@ export function createShop(options: ShopOptions) {
     /** For a state that may be the one before a change: has it read again in a minute, since the webhook that corrects it may be lost. */
     readAgain: (id: string): Promise<void> => checkBy(database(), server, id, new Date(now() + MINUTE)),
 
-    /** The customer, asked of Polar; `undefined` for one it does not know. */
-    async customerAt(id: string): Promise<PolarCustomer | undefined> {
-      const path = customerPath(id)
-      const answer = await call("GET", path)
-      if (!answer.ok) {
-        if (isMissing(answer)) return undefined
-        throw refused("GET", path, answer)
-      }
-      const polarId = polarIdOf(answer.data)
-      if (polarId === undefined) throw unavailable("answered GET /v1/customers/external/<id> without a customer", {})
-      const email = isObject(answer.data) ? answer.data.email : undefined
-      return { id: polarId, email: typeof email === "string" ? email : undefined }
+    customerAt,
+
+    /** The buyer, whose link ends here when the other app's customer is gone from Polar: whoever came back under that ID would be deleted by that app again. */
+    async standing(event: HamurEvent, buyer: Customer): Promise<Customer> {
+      const { id, linked } = buyer
+      if (!linked || (await customerAt(id))?.id === linked.polarId) return buyer
+      await removeLink(database(), server, linked)
+      clearMemo(event)
+      return { ...buyer, id: linked.id, linked: undefined }
     },
 
-    async subscriptionsOf(id: string): Promise<OpenSubscription[]> {
-      const path = "/v1/subscriptions/"
-      const answer = await call("GET", path, { query: { external_customer_id: id, status: OPEN, limit: 100 } })
-      if (!answer.ok) throw refused("GET", path, answer)
-      const items = isObject(answer.data) ? answer.data.items : undefined
-      if (!Array.isArray(items)) throw unavailable(`answered GET ${path} without a list`, {})
-      return items.map((item: unknown) => {
-        if (!isObject(item) || typeof item.id !== "string" || typeof item.status !== "string")
-          throw unavailable(`answered GET ${path} with what is no subscription`, {})
+    async subscriptionsOf(id: string, linked?: Customer["linked"]): Promise<OpenSubscription[]> {
+      const customer = linked ? { customer_id: linked.polarId } : { external_customer_id: id }
+      const items = await openSubscriptions(call, customer)
+      return items.map((item) => {
+        if (typeof item.status !== "string")
+          throw unavailable(`answered GET /v1/subscriptions/ with what is no subscription`, {})
         const product = isObject(item.product) ? item.product.external_id : undefined
         return {
           id: item.id,

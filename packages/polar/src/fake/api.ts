@@ -250,7 +250,12 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return [
         { type: "dict_type", loc: ["body", "events", at], msg: "Input should be a valid dictionary", input: event },
       ]
-    known(event, POLAR_FIELDS.schemas.EventCreateExternalCustomer)
+    known(
+      event,
+      "customer_id" in event
+        ? POLAR_FIELDS.schemas.EventCreateCustomer
+        : POLAR_FIELDS.schemas.EventCreateExternalCustomer,
+    )
     const { name, timestamp, metadata: about, external_customer_id: customer } = event
     const missing = (kind: string, field: string) => issue(kind, field, "Field required", event, "missing")
     const shared = (kind: string): Issue[] => {
@@ -267,6 +272,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         found.push(issue(kind, "metadata", "Input should be a valid dictionary", about, "dict_type"))
       return found
     }
+    if (typeof event.customer_id === "string") return shared("EventCreateCustomer")
     const external = shared("EventCreateExternalCustomer")
     if (customer === undefined) external.push(missing("EventCreateExternalCustomer", "external_customer_id"))
     else if (typeof customer !== "string")
@@ -568,11 +574,18 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         const id = event.external_id == null ? null : String(event.external_id)
         if (id !== null && ids.has(id)) return []
         if (id !== null) ids.add(id)
+        const linked = event.customer_id
+        const external =
+          typeof linked === "string"
+            ? data.customers.find((customer) => customer.id === linked && customer.deletedAt === null)?.externalId
+            : String(event.external_customer_id)
+        if (external == null) return []
         const amount = Number((event.metadata as { amount?: unknown } | undefined)?.amount ?? 0)
         return [
           {
             id,
-            externalCustomerId: String(event.external_customer_id),
+            externalCustomerId: external,
+            ...(typeof linked === "string" ? { customerId: linked } : {}),
             name: String(event.name),
             at: new Date(event.timestamp === undefined ? now() : String(event.timestamp)).toISOString(),
             amount: Number.isFinite(amount) ? amount : 0,

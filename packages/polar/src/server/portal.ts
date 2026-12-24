@@ -37,13 +37,15 @@ export function createPortal(shop: Shop) {
 
   return {
     async openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>> {
-      const { id } = await shop.buyer(event)
+      const { id, linked } = await shop.buyer(event)
       const body = { external_customer_id: id, return_url: shop.addressOf(event, targets.account) }
       const answer = await call("POST", SESSIONS, { body })
       if (!answer.ok) {
         if (isAbout(answer, "external_customer_id")) return fail(409, { reason: "none" })
         throw refused("POST", SESSIONS, answer)
       }
+      if (linked && (!isObject(answer.data) || answer.data.customer_id !== linked.polarId))
+        return fail(409, { reason: "none" })
       const url = isObject(answer.data) ? answer.data.customer_portal_url : undefined
       if (typeof url !== "string" || !/^https?:\/\//.test(url))
         throw unavailable(`answered POST ${SESSIONS} without a portal`, {})
@@ -57,9 +59,9 @@ export function createPortal(shop: Shop) {
           expected: "a product with an interval",
           shown: JSON.stringify(name),
         })
-      const { id } = await shop.buyer(event)
+      const { id, linked } = await shop.buyer(event)
       // The state at Polar, and so the copy, stays old for seconds after a change; the list does not.
-      const open = shop.ownOf(await shop.subscriptionsOf(id))
+      const open = shop.ownOf(await shop.subscriptionsOf(id, linked))
       const running = open.filter(isRunning)
       if (running.length > 1) return fail(409, { reason: "several" })
       const subscription = running[0]

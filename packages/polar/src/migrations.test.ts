@@ -12,7 +12,7 @@ import type { Database, Dialect } from "../../db/src/types.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 
-const FILES = ["0001_polar.sql", "0002_interval_count.sql"]
+const FILES = ["0001_polar.sql", "0002_interval_count.sql", "0003_links.sql"]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
@@ -66,16 +66,32 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     ],
     primaryKey: ["server", "customer_id", "product"],
   },
+  polar_links: {
+    columns: ["server", "id", "customer", "polar_id", "orders_from", "ended_at", "due_at"],
+    primaryKey: ["server", "id"],
+  },
   polar_guests: {
     columns: ["server", "address", "minute", "used"],
     primaryKey: ["server", "address", "minute"],
   },
   polar_events: {
-    columns: ["server", "id", "name", "payload", "due_at", "emitted_at"],
+    columns: ["server", "id", "name", "payload", "due_at", "emitted_at", "recipient"],
     primaryKey: ["server", "id"],
   },
   polar_usage: {
-    columns: ["server", "id", "call_id", "customer_id", "meter", "amount", "used_at", "due_at", "claim", "error"],
+    columns: [
+      "server",
+      "id",
+      "call_id",
+      "customer_id",
+      "meter",
+      "amount",
+      "used_at",
+      "due_at",
+      "claim",
+      "error",
+      "polar_id",
+    ],
     primaryKey: ["server", "id"],
   },
   polar_sync: { columns: ["server", "name", "due_at", "since", "seen_to"], primaryKey: ["server", "name"] },
@@ -201,8 +217,10 @@ suite(
 test("each dialect has the same files, and every key starts with server", async () => {
   for (const dialect of DIALECTS) {
     expect((await readdir(join(MIGRATIONS_DIR, dialect))).sort()).toEqual(FILES)
-    const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILES[0]!), "utf8")
-    expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1])).toEqual(Object.keys(TABLES))
-    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(7)
+    const sql = (await migrationsOf(dialect)).map((file) => (file.namespace ? file.sql : "")).join("\n")
+    expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1]!).toSorted()).toEqual(
+      Object.keys(TABLES).toSorted(),
+    )
+    expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(8)
   }
 })
