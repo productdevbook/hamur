@@ -22,6 +22,8 @@ export interface JoinedStart {
 export interface StartGraph {
   /** The app's folders: code in them is its own, all other code its packages'. */
   ownDirs: readonly string[]
+  /** The entry points Bun was asked for, by file; it makes others of what an `import()` names. */
+  entrypoints: readonly string[]
   /** Files that are entry points and yet load only after a page's start. */
   afterStart?: readonly string[]
 }
@@ -96,7 +98,7 @@ function withApp(outputs: Outputs, order: readonly string[], ownDirs: readonly s
  * `app/router.options.ts`, which may come before the app's modules. The pages, the layouts and the app root come after both: the client
  * loads the page before the root and may leave the root out, so no order of the root's chunks holds for every page.
  */
-function startLoads({ inputs, outputs }: Metafile, afterStart: readonly string[]): string[][] {
+function startLoads({ inputs, outputs }: Metafile, { entrypoints, afterStart = [] }: StartGraph): string[][] {
   const fileOf = (input: string) => (input.startsWith(VIRTUAL) ? input : realPath(metafilePath(input)))
   const scripts = Object.keys(outputs).filter((path) => path.endsWith(".js"))
   const points = new Map(
@@ -110,7 +112,13 @@ function startLoads({ inputs, outputs }: Metafile, afterStart: readonly string[]
     [...reachable(outputs, roots, new Set(start))].filter((path) => outputs[path]!.entryPoint)
   const lazy = new Set(scripts.flatMap((path) => linksOf(outputs, path, ["dynamic-import"])))
   const ofPages = new Set([...start, ...pointsOf([ROUTE_CHUNKS_INPUT, ...afterStart])])
-  const alone = [...points.values()].filter((path) => !lazy.has(path) && !ofPages.has(path))
+  // Bun writes one file for an entry point that is also import()ed, so the metafile does not say that a document may load it.
+  const asked = new Set(entrypoints.map(fileOf))
+  const found = new Set(Object.values(outputs).flatMap(({ entryPoint }) => (entryPoint ? [fileOf(entryPoint)] : [])))
+  const allFound = asked.isSubsetOf(found)
+  const alone = [...points].flatMap(([file, path]) =>
+    !ofPages.has(path) && (!allFound || asked.has(file) || !lazy.has(path)) ? [path] : [],
+  )
   // The import()s of Hamur's virtual modules are the app's modules and the routes, which `start` loads after them.
   const early = runOrder(outputs, [entry])
     .flatMap((path) => Object.keys(outputs[path]!.inputs))
@@ -123,14 +131,14 @@ function startLoads({ inputs, outputs }: Metafile, afterStart: readonly string[]
  * The runs of chunks of the start that every load runs side by side and in one order, or not at all. As one file each, every load runs
  * the same chunks in the same order as before.
  */
-export function startRuns(metafile: Metafile, { ownDirs, afterStart = [] }: StartGraph): string[][] {
+export function startRuns(metafile: Metafile, graph: StartGraph): string[][] {
   const { outputs } = metafile
-  const loads = startLoads(metafile, afterStart).map((roots) => runOrder(outputs, roots))
+  const loads = startLoads(metafile, graph).map((roots) => runOrder(outputs, roots))
   const order = loads[1] ?? []
   const places = loads.map((load) => new Map(load.map((path, at) => [path, at])))
   const together = (path: string, next: string) =>
     places.every((at) => (at.has(path) ? at.get(next) === at.get(path)! + 1 : !at.has(next)))
-  const app = withApp(outputs, order, ownDirs)
+  const app = withApp(outputs, order, graph.ownDirs)
   const runs: string[][] = []
   for (const [at, path] of order.entries()) {
     // An entry point keeps its file: an import() or the document names it.
@@ -222,7 +230,7 @@ async function prepareJoin(
   const { outputs } = metafile
   let runs = startRuns(metafile, graph)
   if (!runs.length) return ": no two of them always load together"
-  const loads = startLoads(metafile, graph.afterStart ?? [])
+  const loads = startLoads(metafile, graph)
   const order = runOrder(outputs, loads[1]!)
   const chunks = new Map(
     await Promise.all(

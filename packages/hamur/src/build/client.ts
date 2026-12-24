@@ -240,6 +240,10 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
   }
 }
 
+/** An entry point as the metafile names it: a virtual one by its namespace, any other by its real path. */
+const entryPointOf = (hamur: HamurContext) => (entry: string) =>
+  entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
+
 /**
  * Deletes the scripts that only the style entries `styles` reach. What an entry of `shipped`, or one a hook added, reaches through
  * static and dynamic imports stays, so a chunk an island shares with a layout does too. Returns a hash of the deleted ones and the ids of the handlers they name.
@@ -271,8 +275,7 @@ async function dropUnshipped(
     for (const target of dynamic) lazy.add(target)
     imports.set(path, [...dynamic, ...pathsOf(urls.bare), ...outputs[path]!.imports.map(({ path }) => path)])
   }
-  const pointOf = (entry: string) =>
-    entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
+  const pointOf = entryPointOf(hamur)
   const styled = new Set(styles.map(pointOf))
   const asked = new Set([...shipped, ...config.entrypoints.filter((entry) => !styles.includes(entry))].map(pointOf))
   const kept = new Set(
@@ -514,6 +517,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : await trace.step("client/join-start", () =>
           joinStart(hamur, output.metafile!, {
             ownDirs: [options.rootDir, ...options.layers.map((layer) => layer.rootDir)],
+            // `dropComponentChunks` has deleted the file of the components' entry point.
+            entrypoints: config.entrypoints.filter((entry) => entry !== COMPONENT_CHUNKS).map(entryPointOf(hamur)),
             afterStart: inPages,
             outdir: config.outdir!,
             minify: withoutIdentifiers(config.minify),

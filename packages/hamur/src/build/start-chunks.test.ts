@@ -41,9 +41,14 @@ const start = {
   page: chunk("r2 r1 m2", { point: "/app/pages/index.tsx" }),
   ...Object.fromEntries(["e1", "e2", "m1", "m2", "r1", "r2"].map((name) => [name, chunk()])),
 }
-const runs = (chunks: Record<string, Outputs[string]>, { inputs = {}, afterStart = [] as string[] } = {}) =>
+const START = [CLIENT_ENTRY_INPUT, APP_MODULES_INPUT]
+const runs = (
+  chunks: Record<string, Outputs[string]>,
+  { inputs = {}, afterStart = [] as string[], entrypoints = START } = {},
+) =>
   startRuns({ inputs, outputs: outputs({ ...start, ...chunks }) } as Bun.BuildMetafile, {
     ownDirs: ["/app"],
+    entrypoints,
     afterStart,
   }).map((run) => run.map((path) => path.slice(2, -3)).join(" "))
 
@@ -81,6 +86,22 @@ describe("startRuns", () => {
     expect(runs({ box }, { afterStart: ["/app/islands/Box.tsx"] })).toEqual(["e1 e2", "m1 m2"])
   })
 
+  test("takes an entry point that a page also loads with import() as loaded without the start", () => {
+    const file = "/app/islands/Box.tsx"
+    const chunks = { box: chunk("m2", { point: file }), page: chunk("m1 m2 ~box", { point: "/app/pages/index.tsx" }) }
+    expect(runs(chunks, { entrypoints: [...START, file] })).toEqual(["e1 e2"])
+    expect(runs(chunks, { entrypoints: [...START, file], afterStart: [file] })).toEqual(["e1 e2", "m1 m2"])
+    expect(runs(chunks)).toEqual(["e1 e2", "m1 m2"])
+  })
+
+  test("takes every entry point as loaded without the start when one that was asked for is not found", () => {
+    const chunks = {
+      box: chunk("m2", { point: "/app/islands/Box.tsx" }),
+      page: chunk("~box", { point: "/app/page.tsx" }),
+    }
+    expect(runs(chunks, { entrypoints: [...START, "/app/islands/Box"] })).toEqual(["e1 e2"])
+  })
+
   test("keeps apart what an import() of the entry's own modules loads before the plugins", () => {
     const late = chunk("m2 m1", { point: "/app/late.ts" })
     const e2 = chunk("~late", { input: "/app/router.options.ts" })
@@ -96,7 +117,7 @@ describe("startRuns", () => {
 
   test("is empty without the page's client", () => {
     const { entry: _, ...rest } = start
-    expect(startRuns({ inputs: {}, outputs: outputs(rest) }, { ownDirs: ["/app"] })).toEqual([])
+    expect(startRuns({ inputs: {}, outputs: outputs(rest) }, { ownDirs: ["/app"], entrypoints: START })).toEqual([])
   })
 })
 
@@ -126,7 +147,13 @@ async function join2(code: Record<string, string> = {}) {
   const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
   try {
     const hamur = { options: { app: { baseURL: "/", buildAssetsDir: "/_hamur/" }, dev: false } } as HamurContext
-    const result = await joinStart(hamur, metafile, { ownDirs: ["/app"], outdir, minify: true, maps: false })
+    const result = await joinStart(hamur, metafile, {
+      ownDirs: ["/app"],
+      entrypoints: START,
+      outdir,
+      minify: true,
+      maps: false,
+    })
     return { outdir, before, metafile, result, reason: lines.filter((line) => line.startsWith("start chunks")) }
   } finally {
     remove()

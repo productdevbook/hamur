@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { createSourceMapper, type SourceMapV3 } from "../../packages/hamur/src/shared/sourcemap.ts"
-import { appOf, errorPageOf, PARTS, writeManyPages } from "../utils/many-pages.ts"
+import { appOf, errorPageOf, PARTS, writeManyPages, writeManyPagesAndIsland } from "../utils/many-pages.ts"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 type Server = Awaited<ReturnType<typeof previewFixture>>
@@ -256,6 +256,36 @@ ${ran("part3")}export const part3 = () => "part 3";
     await page.waitForText("part 1 part 4 part 12 1")
     expect(failing.failed()).toBe(1)
     expect(page.documents.length).toBeLessThanOrEqual(2)
+  })
+})
+
+browserDescribe("an island that a page also loads with import()", () => {
+  let server: Server | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "start-island", (root) =>
+      writeManyPagesAndIsland(root, {
+        "app/pages/p2.jsx": `export default () => <button type="button" onClick={() => import("../islands/Box.jsx")}>load</button>;\n`,
+        "app/parts/part0.js": `if (typeof window !== "undefined") throw new Error("the island does not name part 0");
+export const part0 = () => "part 0";
+`,
+      }),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "react-start-island", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("runs only what it names on an island page", target, async (page) => {
+    await page.gotoScriptFree("/alone")
+    await page.waitFor(
+      () =>
+        page.evaluate<string>(
+          "(() => { const box = document.querySelector('button'); box.click(); return box.textContent; })()",
+        ),
+      (text) => /^part 2 box [1-9]/.test(text),
+      "the island to count",
+    )
+    expect((await order(page)).filter((name) => name.startsWith("part"))).toEqual(["part2"])
+    expect(page.problems()).toEqual([])
   })
 })
 

@@ -73,7 +73,7 @@ export default function Page() {
 }
 
 /** An island page beside those pages, `/alone`, whose island names a module of the root too. */
-export async function writeManyPagesAndIsland(root: string): Promise<void> {
+export async function writeManyPagesAndIsland(root: string, more: Record<string, string> = {}): Promise<void> {
   await writeManyPages(root, {
     "hamur.config.ts": `import { defineConfig } from "hamur"
 export default defineConfig(() => ({ framework: "react", islands: true }))
@@ -90,5 +90,6 @@ import Box from "../islands/Box.jsx";
 export const meta = { hydrate: "islands" };
 export default () => <main><h1>alone</h1><Island component={Box} /></main>;
 `,
+    ...more,
   })
 }
