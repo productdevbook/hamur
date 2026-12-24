@@ -925,24 +925,16 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   function armTimer() {
     autoplay.clear()
     if (!state().playing || !isOpen() || hidden || items().length < 2) return
-    autoplay.start(
-      Math.max(0, options().autoplayInterval),
-      () => {
-        const target = getLightboxControlState(
-          'next',
-          state().value,
-          items().length,
-          options().loop,
-        )
-        if (target.disabled) {
-          changePlaying(false, REASONS.autoplay)
-          return
-        }
-        changeValue(target.value, REASONS.autoplay)
-        // The app may refuse the change, which changes nothing the watch would see.
-        armTimer()
-      },
-    )
+    autoplay.start(Math.max(0, options().autoplayInterval), () => {
+      const target = getLightboxControlState('next', state().value, items().length, options().loop)
+      if (target.disabled) {
+        changePlaying(false, REASONS.autoplay)
+        return
+      }
+      changeValue(target.value, REASONS.autoplay)
+      // The app may refuse the change, which changes nothing the watch would see.
+      armTimer()
+    })
   }
 
   // -------------------------------------------------------------------------------------------
