@@ -57,7 +57,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 
 ### Fixes
 
-- Actions such as `clickAction` and `valueChangeAction` run in production builds of Vite and other bundlers based on Rolldown, which dropped them.
+- The action props (`clickAction`, `submitAction`, `valueChangeAction`, `valueCommittedAction`) run in production builds of Vite, webpack and Rollup, which dropped them without a word.
 - Slider and AngleSlider have their name in the server HTML when the Label comes before the thumb.
 - Slider gives the focus back after a key only once the new value is in the page.
 - ImageCropper keeps Ctrl or Cmd with the wheel from zooming the page at a zoom limit.
@@ -82,7 +82,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 - Splitter keeps the sizes of the app when the app refuses a change and the container is resized.
 - MaskedInput and CurrencyInput undo and redo an edit again after the app refused it.
 - Typing with an input method works again when the input is replaced during a composition: SearchField, TagsInput, MentionInput, TokenField, OTPField, Combobox, Autocomplete and the Menu filter.
-- Six entries grow by about 1% gzip from these fixes.
+- Entries with action props grow by about 1.4 kB gzip, the code that was missing, and some others by about 1%.
 
 ## 0.7.0 (2026-12-19)
 

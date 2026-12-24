@@ -57,7 +57,6 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 
 ### Fixes
 
-- Actions such as `clickAction` and `valueChangeAction` run in production builds of Vite and other bundlers based on Rolldown, which dropped them.
 - Slider gives the focus back after a key only once the new value is in the page.
 - ImageCropper keeps Ctrl or Cmd with the wheel from zooming the page at a zoom limit.
 - Tooltip waits for its delay again after the trigger of an earlier tooltip was removed.
@@ -88,7 +87,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 - JsonTreeView keeps the server's rows and the focus in them when it upgrades.
 - Elements no longer write attributes again on upgrade when the server HTML already has them, and an element you hid stays hidden.
 - The server renderer keeps a semicolon inside a string or a `url()` of a style.
-- Six entries grow by about 1% gzip from these fixes.
+- Some entries grow by about 1% gzip from these fixes.
 
 ## 0.7.0 (2026-12-19)
 

@@ -57,7 +57,6 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 
 ### Fixes
 
-- Actions such as `clickAction` and `valueChangeAction` run in production builds of Vite and other bundlers based on Rolldown, which dropped them.
 - Slider and AngleSlider have their name in the server HTML when the Label comes before the thumb.
 - Slider gives the focus back after a key only once the new value is in the page.
 - ImageCropper keeps Ctrl or Cmd with the wheel from zooming the page at a zoom limit.
@@ -83,7 +82,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 - MaskedInput and CurrencyInput undo and redo an edit again after the app refused it.
 - Typing with an input method works again when the input is replaced during a composition: SearchField, TagsInput, MentionInput, TokenField, OTPField, Combobox, Autocomplete and the Menu filter.
 - Tabs and SegmentGroup: the indicator no longer keeps its place from the server HTML when the page changed before hydration.
-- Six entries grow by about 1% gzip from these fixes.
+- Some entries grow by about 1% gzip from these fixes.
 
 ## 0.7.0 (2026-12-19)
 

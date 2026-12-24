@@ -60,7 +60,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 
 ### Fixes
 
-- Actions such as `clickAction` and `valueChangeAction` run in production builds of Vite and other bundlers based on Rolldown, which dropped them.
+- The action props (`clickAction`, `submitAction`, `valueChangeAction`, `valueCommittedAction`) run in production builds of Vite, webpack and Rollup, which dropped them without a word.
 - Slider and AngleSlider have their name in the server HTML when the Label comes before the thumb.
 - Slider gives the focus back after a key only once the new value is in the page.
 - ImageCropper keeps Ctrl or Cmd with the wheel from zooming the page at a zoom limit.
@@ -88,7 +88,7 @@ Thirty-two new components, from a page header to a voice recorder, and a long pr
 - Tabs and SegmentGroup in Angular: the indicator no longer keeps its place from the server HTML when the page changed before hydration.
 - Vue: a part whose rendered component is absent at first works once it appears.
 - Web components: SearchField, Tree, TreeSelect, Input and JsonTreeView upgrade and move without losing text, rows or focus.
-- Six entries grow by about 1% gzip from these fixes.
+- Entries with action props grow by about 1.4 kB gzip, the code that was missing, and some others by about 1%.
 
 ## 0.7.0 (2026-12-19)
 
