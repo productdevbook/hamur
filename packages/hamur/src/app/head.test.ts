@@ -868,8 +868,41 @@ describe("jsonLd", () => {
 })
 
 describe("seo meta", () => {
-  test("the key map has 31 keys", () => {
-    expect(Object.keys(SEO_META_KEYS)).toHaveLength(31)
+  test("the key map has 37 keys", () => {
+    expect(Object.keys(SEO_META_KEYS)).toHaveLength(37)
+  })
+
+  test("article properties keep each author and tag in order", () => {
+    const head = createHead()
+    head.push(
+      seoMetaToHead({
+        articlePublishedTime: "2026-03-01",
+        articleModifiedTime: "2026-03-02",
+        articleExpirationTime: "2027-03-01",
+        articleAuthor: ["one", "two"],
+        articleSection: "News",
+        articleTag: ["a", "b"],
+      }),
+    )
+    expect(head.render().head).toEqual(
+      [
+        "published_time:2026-03-01",
+        "modified_time:2026-03-02",
+        "expiration_time:2027-03-01",
+        "author:one",
+        "author:two",
+        "section:News",
+        "tag:a",
+        "tag:b",
+      ].map((pair) => {
+        const [property, content] = pair.split(":")
+        return `<meta property="article:${property}" content="${content}" data-hamur-head>`
+      }),
+    )
+    expect(seoMetaToHead({ articleAuthor: "one", articleTag: "a" }).meta).toEqual([
+      { property: "article:author", content: "one" },
+      { property: "article:tag", content: "a" },
+    ])
   })
 
   const rows: Array<[string, SeoMetaInput, Array<Record<string, string>>]> = [
@@ -1813,6 +1846,17 @@ describe("sanitizeHead (useHeadSafe)", () => {
         script: [{ type: "module", innerHTML: "secret()" }],
         style: [{ innerHTML: "secret{}" }],
       }
+      const extra = { ogImageWidth: 1200, unknown: "secret", constructor: "private" }
+      const seo = { title: "News", titleTemplate: "%s", articleTag: "news", ...extra }
+      dev.seoMetaToHead(seo)
+      dev.seoMetaToHead(seo)
+      seoMetaToHead(seo)
+      expect(lines.splice(0)).toEqual([
+        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know ogImageWidth; write ogImage: { url, width }"),
+        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know unknown; write custom meta tags with useHead"),
+        "[hamur] " +
+          diagnostic("HAMUR_W3086", "useSeoMeta does not know constructor; write custom meta tags with useHead"),
+      ])
       dev.sanitizeHead(input)
       dev.sanitizeHead(input)
     } finally {

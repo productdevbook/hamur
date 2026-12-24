@@ -26,6 +26,7 @@ import { HAMUR_E3026 } from "../shared/diagnostics/client/HAMUR_E3026.ts"
 import { HAMUR_E3027 } from "../shared/diagnostics/client/HAMUR_E3027.ts"
 import { HAMUR_W3005 } from "../shared/diagnostics/client/HAMUR_W3005.ts"
 import { HAMUR_W3006 } from "../shared/diagnostics/client/HAMUR_W3006.ts"
+import { HAMUR_W3086 } from "../shared/diagnostics/client/HAMUR_W3086.ts"
 
 type Attrs = Record<string, string>
 // A tag list a function returns widens each tag with `?: undefined` for the attributes only its siblings set.
@@ -1160,6 +1161,12 @@ export interface SeoMetaInput {
   ogType?: string
   ogSiteName?: string
   ogLocale?: string
+  articlePublishedTime?: string
+  articleModifiedTime?: string
+  articleExpirationTime?: string
+  articleAuthor?: string | string[]
+  articleSection?: string
+  articleTag?: string | string[]
   twitterCard?: string
   twitterTitle?: string
   twitterDescription?: string
@@ -1194,6 +1201,12 @@ export const SEO_META_KEYS = {
   ogType: ["property", "og:type"],
   ogSiteName: ["property", "og:site_name"],
   ogLocale: ["property", "og:locale"],
+  articlePublishedTime: ["property", "article:published_time"],
+  articleModifiedTime: ["property", "article:modified_time"],
+  articleExpirationTime: ["property", "article:expiration_time"],
+  articleAuthor: ["property", "article:author"],
+  articleSection: ["property", "article:section"],
+  articleTag: ["property", "article:tag"],
   twitterCard: ["name", "twitter:card"],
   twitterTitle: ["name", "twitter:title"],
   twitterDescription: ["name", "twitter:description"],
@@ -1223,7 +1236,23 @@ const OG_IMAGE_PARTS = [
   ["alt", "og:image:alt"],
 ] as const
 
+function warnUnknownSeoKeys(input: SeoMetaInput): void {
+  for (const key of Object.keys(input)) {
+    if (key === "title" || key === "titleTemplate" || Object.hasOwn(SEO_META_KEYS, key)) continue
+    const part = OG_IMAGE_PARTS.find(([field]) => key === "ogImage" + field[0]!.toUpperCase() + field.slice(1))
+    const hint = part
+      ? part[0] === "url"
+        ? "write ogImage instead"
+        : `write ogImage: { url, ${part[0]} }`
+      : key === "twitterImageAlt"
+        ? "write twitterImage: { url, alt }"
+        : "write custom meta tags with useHead"
+    warnOnce(`[hamur] ${diagnostic(HAMUR_W3086, { key, hint })}`)
+  }
+}
+
 export function seoMetaToHead(input: SeoMetaInput): HeadInput {
+  if ((import.meta as { dev?: boolean }).dev) warnUnknownSeoKeys(input)
   const head: HeadInput = {}
   if (input.title !== undefined) head.title = input.title
   if (input.titleTemplate !== undefined) head.titleTemplate = input.titleTemplate
@@ -1305,7 +1334,10 @@ const droppedLines = new Set<string>()
 
 function drop(where: string, reason: string): void {
   if (!(import.meta as { dev?: boolean }).dev) return
-  const line = `[hamur] ${diagnostic(HAMUR_W3006, { where, reason })}`
+  warnOnce(`[hamur] ${diagnostic(HAMUR_W3006, { where, reason })}`)
+}
+
+function warnOnce(line: string): void {
   if (droppedLines.has(line)) return
   if (droppedLines.size >= 256) droppedLines.clear()
   droppedLines.add(line)
