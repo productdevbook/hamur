@@ -157,9 +157,9 @@ export function linkDefaultsOf(
 
 /** The prefetch props of a `Link`, or the defaults' when the element carries neither; a `prefetch` that is not a boolean is ignored. */
 export function linkPrefetchProps(props: PrefetchProps, defaults: LinkDefaults): PrefetchProps {
-  const prefetch = typeof props.prefetch === "boolean" ? props.prefetch : undefined
-  const { prefetchOn } = props
-  if (prefetch !== undefined || prefetchOn !== undefined) return { prefetch, prefetchOn }
+  const { prefetch, prefetchOn } = props
+  if (typeof prefetch === "boolean") return { prefetch, prefetchOn }
+  if (prefetchOn !== undefined) return { prefetch: undefined, prefetchOn }
   return { prefetch: defaults.prefetch, prefetchOn: defaults.prefetchOn }
 }
 
@@ -182,17 +182,17 @@ export function linkRel({
   external,
   externalRelAttribute = "noopener noreferrer",
 }: LinkRelInput): string | undefined {
-  const given = typeof rel === "string" ? rel : undefined
-  const safe =
-    given ??
-    (!noRel &&
-    externalRelAttribute !== false &&
-    ((typeof target === "string" && target.toLowerCase() === "_blank") || OTHER_ORIGIN.test(href))
-      ? externalRelAttribute || undefined
-      : undefined)
-  if (!external) return given === undefined ? safe : undefined
-  if (safe?.toLowerCase().split(/\s+/).includes("external")) return safe
-  return safe ? `external ${safe}` : "external"
+  const given = typeof rel === "string"
+  const value = given
+    ? rel
+    : !noRel &&
+        externalRelAttribute &&
+        ((typeof target === "string" && target.toLowerCase() === "_blank") || OTHER_ORIGIN.test(href))
+      ? externalRelAttribute
+      : undefined
+  if (!external) return given ? undefined : value
+  if (!value) return "external"
+  return value.toLowerCase().split(/\s+/).includes("external") ? value : `external ${value}`
 }
 
 export interface LinkExtraInput extends LinkRelInput {
@@ -212,17 +212,19 @@ export function setLinkCheck(check: ((href: string) => void) | undefined): void 
 
 /** The attributes the `Link` adds to the anchor of a `Link`, only for the props that are set. */
 export function linkExtraAttributes(input: LinkExtraInput): Record<string, string> {
+  return addExtraAttributes(input, {})
+}
+
+function addExtraAttributes(input: LinkExtraInput, attrs: Record<string, string>): Record<string, string> {
   if ((import.meta as { dev?: boolean }).dev && !input.external) linkCheck?.(input.href)
   const rel = linkRel(input)
-  return {
-    ...(rel === undefined ? {} : { rel }),
-    ...(input.prefetchedClass ? { "data-hamur-prefetched-class": input.prefetchedClass } : {}),
-    ...(input.scroll === false ? { "data-hamur-scroll": "false" } : {}),
-    ...(input.keepFocus ? { "data-hamur-keepfocus": "" } : {}),
-    ...(!input.external && input.prefetchDelay !== undefined && input.prefetchDelay > 0
-      ? { "data-hamur-prefetch-delay": String(input.prefetchDelay) }
-      : {}),
-  }
+  if (rel !== undefined) attrs.rel = rel
+  if (input.prefetchedClass) attrs["data-hamur-prefetched-class"] = input.prefetchedClass
+  if (input.scroll === false) attrs["data-hamur-scroll"] = "false"
+  if (input.keepFocus) attrs["data-hamur-keepfocus"] = ""
+  if (!input.external && (input.prefetchDelay ?? 0) > 0)
+    attrs["data-hamur-prefetch-delay"] = String(input.prefetchDelay)
+  return attrs
 }
 
 /** In dev, one warning per prop name and process for `href`, `noPrefetch` and a string `prefetch` of a `Link`; the adapters read none of the three. */
@@ -251,21 +253,21 @@ export interface LinkAttributeInput extends LinkExtraInput, PrefetchProps {
 /** Every attribute a `Link` writes on its anchor, for a custom render to spread on its own `<a>`; an unset prop writes none. */
 export function linkAttributes(input: LinkAttributeInput): Record<string, string> {
   const view = viewTransitionAttribute(input.viewTransition)
-  return {
-    ...(input.ariaCurrent === undefined ? {} : { "aria-current": input.ariaCurrent }),
-    href: input.href,
-    "data-hamur-prefetch": input.external ? "false" : prefetchAttribute(input),
-    ...(input.replace ? { "data-hamur-replace": "" } : {}),
-    ...(view === undefined ? {} : { "data-hamur-view-transition": view }),
-    ...(input.pendingClass === undefined || input.pendingClass === LINK_DEFAULTS.pendingClass
-      ? {}
-      : { "data-hamur-pending-class": input.pendingClass }),
-    ...(input.trim ? { "data-hamur-trim": "" } : {}),
-    ...(input.mask === undefined ? {} : { "data-hamur-mask": input.mask }),
-    ...(input.mask !== undefined && input.unmaskOnReload === false ? { "data-hamur-unmask": "false" } : {}),
-    ...(typeof input.target === "string" ? { target: input.target } : {}),
-    ...linkExtraAttributes(input),
+  const attrs: Record<string, string> = {}
+  if (input.ariaCurrent !== undefined) attrs["aria-current"] = input.ariaCurrent
+  attrs.href = input.href
+  attrs["data-hamur-prefetch"] = input.external ? "false" : prefetchAttribute(input)
+  if (input.replace) attrs["data-hamur-replace"] = ""
+  if (view !== undefined) attrs["data-hamur-view-transition"] = view
+  if (input.pendingClass !== undefined && input.pendingClass !== LINK_DEFAULTS.pendingClass)
+    attrs["data-hamur-pending-class"] = input.pendingClass
+  if (input.trim) attrs["data-hamur-trim"] = ""
+  if (input.mask !== undefined) {
+    attrs["data-hamur-mask"] = input.mask
+    if (input.unmaskOnReload === false) attrs["data-hamur-unmask"] = "false"
   }
+  if (typeof input.target === "string") attrs.target = input.target
+  return addExtraAttributes(input, attrs)
 }
 
 /** The navigation attributes a `Form` writes on its `<form>`, as `Link` writes them; `undefined` for an unset prop. */

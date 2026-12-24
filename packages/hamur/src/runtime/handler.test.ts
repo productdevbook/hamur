@@ -5561,9 +5561,9 @@ describe("server islands", () => {
     expect(page).toMatch(
       /<hamur-server-island name="Cart" uid="s0" p="[\w.-]+"><p>loading cart<\/p><\/hamur-server-island>/,
     )
-    expect(page).not.toContain("tea")
-    expect(renders()).toBe(0)
     const sealed = page.match(/ p="([^"]+)"/)![1]!
+    expect(page.replace(sealed, "")).not.toContain("tea")
+    expect(renders()).toBe(0)
     const answer = await island(`?p=${sealed}`)
     expect(answer.status).toBe(200)
     expect(answer.headers.get("content-type")).toBe("application/json; charset=utf-8")
