@@ -10,6 +10,7 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `format.ts` | `bun run ui:format` checks the same UI packages and tests as `bun run ui:lint`. The UI verify workflow runs both. |
 | `verify.ts` | The checks of a tier (`change`, `push`, `milestone`). |
 | `test-all.ts` | Every test suite, each in its own Vitest process; `test-quarantine.json` lists quarantined tests. |
+| `prebuilt/` | The bundle `test-all.ts --prebuilt` runs the neutral suites from in Chromium, and `check.ts`, which proves that a broken source still fails there. |
 | `test-scripts.ts` | Runs each `scripts/ui/**/*.test.ts` in its own process. The UI verify workflow runs the suite once per verification. |
 | `check-site-size.ts` | Fails when a built site's server bundle is over a ceiling of its `size-budget.json` or holds a package listed as absent. |
 | `affected.ts` | Which components a change can affect, per adapter. |

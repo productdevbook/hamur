@@ -6,6 +6,7 @@ import type { Plugin } from 'vite'
 import { awaitEvents } from './awaitEvents.mts'
 import { browserCommands } from './browser-commands.mts'
 import { portalRemoved } from './portalRemoved.mts'
+import { prebuilt } from '../../scripts/ui/prebuilt/plugin.mts'
 import { playwright } from '@vitest/browser-playwright'
 
 const DIR = dirname(fileURLToPath(import.meta.url))
@@ -293,7 +294,7 @@ export function neutralProject(options: NeutralProjectOptions) {
     root: REACT,
     // `scripts/ui/test-all.ts` gives each Vitest process its own optimizer cache, so parallel runs cannot share one.
     cacheDir: process.env.BASE_UI_VITE_CACHE_DIR,
-    plugins: [awaitEventsPlugin, portalRemoved(), ...(options.plugins ?? [])],
+    plugins: [...prebuilt(), awaitEventsPlugin, portalRemoved(), ...(options.plugins ?? [])],
     optimizeDeps: options.optimizeDepsExclude
       ? { exclude: options.optimizeDepsExclude }
       : undefined,

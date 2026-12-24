@@ -6,6 +6,12 @@
  *     [--shards 2] [--workers 6] [--no-rerun] [--save-baseline] [--size] [--cold]
  *     [--changed <ref> | --components combobox,select] [--dry-run]
  *     [--no-builds | --builds-only] [--fail-fast] [--max-reruns 5] [--env-dedupe] [--reuse]
+ *     [--prebuilt]
+ *
+ * `--prebuilt` runs the neutral suites in Chromium from a bundle (`scripts/ui/prebuilt/build.mts`),
+ * two processes per suite, instead of the Vite dev server. Failing files, quarantined files and
+ * the files of `scripts/ui/prebuilt/files.ts` run on the dev server. A test file with no result
+ * fails the run; `scripts/ui/prebuilt/check.ts` checks that a broken source still fails.
  *
  * Result reuse (BN-351, BN-709; `testKey` and the store in `scripts/ui/lib/reuse.ts`): with `--reuse`
  * (only `verify.ts --tier change` and the CI's changed mode pass it) every passing, non-flaky
@@ -92,6 +98,7 @@ import { logTail, noReportReason } from './lib/no-report'
 import { acquire, priorityOf, SLOTS, tryAcquire, withMutex, type Lease } from './lib/lock'
 import { listFiles } from './lib/sources'
 import { packageDir, splitPackage } from './lib/layout'
+import { ALONE } from './prebuilt/files'
 import { buildInputHash, differing, readEntry, shortKey, testKey, writeEntry } from './lib/reuse'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -284,6 +291,10 @@ const buildsOnly = flag('builds-only')
 const failFast = flag('fail-fast')
 const maxReruns = arg('max-reruns') === undefined ? Infinity : Number(arg('max-reruns'))
 const reuse = flag('reuse')
+const prebuilt = flag('prebuilt')
+/** Whether `--prebuilt` runs this suite from its bundle. */
+const bundles = (suite: string, env: string) =>
+  prebuilt && env === 'chromium' && suite.startsWith('neutral-')
 
 /** The packages each suite tests, for the rules of `--changed`. */
 const SUITE_PACKAGES: Record<string, string[]> = {
@@ -652,8 +663,45 @@ const failing = (job: Job, outcome: Outcome) =>
   !!outcome.error ||
   outcome.unhandled > 0
 
-function vitest(job: Job, files: string[], tag: string): Promise<Outcome> {
-  if (stoppedBy) return Promise.resolve({ ...blank(job.id), error: STOPPED })
+const bundleDir = (suite: string) => resolve(WORK, `${suite.replace(/\W+/g, '_')}_prebuilt`)
+/** The bundle of each suite, built once for its processes; the error when it did not build. */
+const built = new Map<string, Promise<string | undefined>>()
+function buildBundle(job: Job): Promise<string | undefined> {
+  const suite = job.suite.name
+  const known = built.get(suite)
+  if (known) return known
+  const building = new Promise<string | undefined>((done) => {
+    const begun = Date.now()
+    const out = bundleDir(suite)
+    const config = `packages/${packageDir(suite.slice('neutral-'.length))}/vitest.neutral.config.mts`
+    const child = spawn('node', ['scripts/ui/prebuilt/build.mts', config, out], {
+      cwd: ROOT,
+      env: { ...process.env, ...job.suite.env, ...job.vars },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let log = ''
+    child.stdout.on('data', (d) => (log += d))
+    child.stderr.on('data', (d) => (log += d))
+    child.on('close', (code, signal) => {
+      const seconds = Math.round((Date.now() - begun) / 1000)
+      process.stderr.write(`  ${suite} bundle: ${logTail(log, code === 0 ? 1 : 15)}, ${seconds}s\n`)
+      done(
+        code === 0 && existsSync(resolve(out, 'manifest.json'))
+          ? undefined
+          : `the bundle did not build (${signal ?? `exit ${code}`})`,
+      )
+    })
+  })
+  built.set(suite, building)
+  return building
+}
+
+async function vitest(job: Job, files: string[], tag: string): Promise<Outcome> {
+  if (stoppedBy) return { ...blank(job.id), error: STOPPED }
+  // The rerun of a failing file is on the dev server, where a stack names the source.
+  const bundled = bundles(job.suite.name, job.env) && !job.quarantine && files.length === 0
+  const buildError = bundled ? await buildBundle(job) : undefined
+  if (buildError) return { ...blank(job.id), error: buildError }
   const dir = resolve(WORK, `${job.id.replace(/\W+/g, '_')}${tag}`)
   // The module and optimizer caches stay between runs (BN-341); `--cold` starts them afresh.
   if (cold)
@@ -693,6 +741,7 @@ function vitest(job: Job, files: string[], tag: string): Promise<Outcome> {
         TZ: 'UTC',
         BASE_UI_VITE_CACHE_DIR: resolve(dir, 'vite'),
         VITEST_ENV: job.env === 'jsdom' ? '' : job.env,
+        UI_PREBUILT: bundled ? bundleDir(job.suite.name) : '',
         // Collect Chromium's leaked test documents after every file; otherwise a long run loses the page's network link (vitest #11702).
         ...(job.env === 'jsdom'
           ? {}
@@ -905,7 +954,13 @@ function resultKey(job: Job): Record<string, string> {
       build && !build.optIn && !build.check && build.cwd.startsWith('packages/')
         ? build.command
         : undefined,
-    env: JSON.stringify({ suite: job.suite.env, vars: job.vars, env: job.env, TZ: 'UTC' }),
+    env: JSON.stringify({
+      suite: job.suite.env,
+      vars: job.vars,
+      env: job.env,
+      TZ: 'UTC',
+      ...(bundles(name, job.env) ? { prebuilt } : {}),
+    }),
     files: JSON.stringify({ files: rel(job.files), list: rel(job.list), shard: job.shard }),
     version: RESULT_CACHE_VERSION,
   })
@@ -1060,7 +1115,10 @@ const quarantine: Quarantined[] = existsSync(QUARANTINE_FILE)
   if (unexplained.length) process.exit(1)
 }
 const quarantinedIn = (suite: string, env: string) =>
-  quarantine.filter((q) => q.suite === suite && q.env === env).map((q) => resolve(ROOT, q.file))
+  [
+    ...quarantine.filter((q) => q.suite === suite && q.env === env).map((q) => q.file),
+    ...(bundles(suite, env) ? ALONE : []),
+  ].map((file) => resolve(ROOT, file))
 
 /** The test files a suite's project runs in `env` (`vitest list`), absolute. */
 function projectFiles(suite: (typeof SUITES)[number], env: string, vars?: Record<string, string>) {
@@ -1226,7 +1284,10 @@ const jobsList: Job[] = (buildsOnly ? [] : envs).flatMap((env) =>
     }
     if (files?.length === 0 || list?.length === 0) return []
     // A narrowed suite has at most one process per file.
-    const n = Math.min(env === 'jsdom' ? 1 : (suite.shards ?? shards), files?.length ?? Infinity)
+    const n = Math.min(
+      env === 'jsdom' ? 1 : bundles(suite.name, env) ? 2 : (suite.shards ?? shards),
+      files?.length ?? Infinity,
+    )
     return Array.from({ length: n }, (_, i) => ({
       id: `${suite.name}/${env}${n > 1 ? `#${i + 1}` : ''}`,
       suite,
@@ -1467,6 +1528,20 @@ for (const outcome of [...outcomes, ...(await builds)]) {
     total.fileSeconds = (total.fileSeconds ?? 0) + (outcome.fileSeconds ?? 0)
     total.error ??= outcome.error
   }
+}
+
+// A bundled suite accounts for every test file of its project.
+for (const [suite, error] of built) {
+  const total = totals.get(`${suite}/chromium`)
+  if (narrowed || !total || total.error || (await error)) continue
+  const manifest = JSON.parse(readFileSync(resolve(bundleDir(suite), 'manifest.json'), 'utf8'))
+  const left = new Set(leftOut.get(total.id))
+  const missing = (manifest.files as string[])
+    .map((file) => relative(ROOT, file))
+    .filter((file) => !left.has(file) && !total.files[file])
+  if (!missing.length) continue
+  total.error = `${missing.length} test files gave no result`
+  for (const file of missing) console.log(`NO RESULT ${total.id}: ${file}`)
 }
 
 /** A check row's baseline (BN-345) also has its outcome and seconds. */

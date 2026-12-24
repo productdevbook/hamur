@@ -15,7 +15,12 @@ export default neutralProject({
   // Reached by the optimizer's scan of `tests/ui-upstream/react`; it needs the real React.
   optimizeDepsExclude: ['react-router'],
   plugins: [
-    angular({ jit: true, tsconfig: resolve(DIR, 'tsconfig.json'), workspaceRoot: DIR }),
+    angular({
+      jit: true,
+      tsconfig: resolve(DIR, 'tsconfig.json'),
+      workspaceRoot: DIR,
+      transformFilter: (code) => !code.startsWith('/* prebuilt */'),
+    }),
     {
       // Aliases a plugin returns run before the project's, which stub the contexts for every adapter.
       name: 'neutral-angular-shims',
