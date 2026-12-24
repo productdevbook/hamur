@@ -5072,6 +5072,12 @@ declare module "hamur/app" {
     ogType?: string
     ogSiteName?: string
     ogLocale?: string
+    articlePublishedTime?: string
+    articleModifiedTime?: string
+    articleExpirationTime?: string
+    articleAuthor?: string | string[]
+    articleSection?: string
+    articleTag?: string | string[]
     twitterCard?: string
     twitterTitle?: string
     twitterDescription?: string
@@ -14200,6 +14206,12 @@ declare module "hamur/kit" {
       readonly message: "{name} is the entries of {path}: the build calls it, and it has no address. Write another handler for the browser"
       readonly cause: "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`."
       readonly fix: "Write a second `defineHandler` over the same function, export it from the door and call that one."
+    }
+    readonly HAMUR_W3086: {
+      readonly title: "useSeoMeta ignores an unknown key"
+      readonly message: "useSeoMeta does not know {key}; {hint}"
+      readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
+      readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -27239,6 +27251,12 @@ declare module "hamur/adapter" {
       readonly cause: "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`."
       readonly fix: "Write a second `defineHandler` over the same function, export it from the door and call that one."
     }
+    readonly HAMUR_W3086: {
+      readonly title: "useSeoMeta ignores an unknown key"
+      readonly message: "useSeoMeta does not know {key}; {hint}"
+      readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
+      readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
   } & {
     readonly HAMUR_E0001: {
       readonly title: "More than one adapter is installed"
@@ -34759,6 +34777,12 @@ declare module "hamur/adapter" {
     readonly ogType: readonly ["property", "og:type"]
     readonly ogSiteName: readonly ["property", "og:site_name"]
     readonly ogLocale: readonly ["property", "og:locale"]
+    readonly articlePublishedTime: readonly ["property", "article:published_time"]
+    readonly articleModifiedTime: readonly ["property", "article:modified_time"]
+    readonly articleExpirationTime: readonly ["property", "article:expiration_time"]
+    readonly articleAuthor: readonly ["property", "article:author"]
+    readonly articleSection: readonly ["property", "article:section"]
+    readonly articleTag: readonly ["property", "article:tag"]
     readonly twitterCard: readonly ["name", "twitter:card"]
     readonly twitterTitle: readonly ["name", "twitter:title"]
     readonly twitterDescription: readonly ["name", "twitter:description"]
@@ -35145,6 +35169,12 @@ declare module "hamur/adapter" {
     ogType?: string
     ogSiteName?: string
     ogLocale?: string
+    articlePublishedTime?: string
+    articleModifiedTime?: string
+    articleExpirationTime?: string
+    articleAuthor?: string | string[]
+    articleSection?: string
+    articleTag?: string | string[]
     twitterCard?: string
     twitterTitle?: string
     twitterDescription?: string

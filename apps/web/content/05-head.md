@@ -20,6 +20,10 @@ The tags are in the HTML the server sends, and they change when the visitor goes
 
 @include samples/react/seo-page.tsx
 
+For a post, `articleAuthor` and `articleTag` each take a string or a list. A list writes one `<meta>` per value in order. The [full list of keys](/api-reference/app#seometainput-ogimage) includes publication, modification and expiration times.
+
+`hamur dev` warns once per unknown key, including keys from a spread. For example, put the width in `ogImage: { url, width }` instead of `ogImageWidth`. Production ignores unknown keys.
+
 ## Use the data of the page
 
 `useHead` and `useSeoMeta` take the values of the page's [reads](/data). `jsonLd` holds the structured data:
