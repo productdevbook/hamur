@@ -119,7 +119,8 @@ onEachDatabase("hamur_polar_fill", (db) => {
     await people(120)
     let asked = 0
     app.state.silent = (path) => path === "/v1/customers/" && ++asked === 3
-    expect(await all()).toEqual({ read: 100, unread: 0, stopped: true })
+    expect(await all()).toEqual({ read: 101, unread: 0, stopped: true }) // The waiting buyer and the first 100 others.
+    expect(await app.benefits()).toEqual(["pro"])
     expect(await places()).toEqual(["fill:all:2"])
     app.state.silent = undefined
     await app.sync()
