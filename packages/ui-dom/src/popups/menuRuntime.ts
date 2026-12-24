@@ -1246,6 +1246,7 @@ export function createMenuRuntime(
 
   function bindInput(element: HTMLInputElement) {
     inputRef.current = element
+    inputController.attach(element)
     kernel.set('inputFocused', activeElement(element.ownerDocument) === element)
     syncFilterValue()
     // React's `onChange` also follows a `change` event that carries a new value.
@@ -1584,7 +1585,8 @@ export function createMenuRuntime(
       triggerElementRef: { current: element },
       mouseOnly: true,
       tree: treeRoot(),
-      shouldOpen: () => (props().shouldOpen ? props().shouldOpen() : true),
+      shouldOpen: () =>
+        !props().disabled && !store.select('disabled') && (props().shouldOpen?.() ?? true),
     }
     add(
       () => [hover().enabled, store.select('isTriggerActive', id())],

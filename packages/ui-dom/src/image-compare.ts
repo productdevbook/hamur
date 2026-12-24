@@ -227,9 +227,10 @@ function createImageCompareRuntime(context: {
     )
   }
   const changeInput = (next: number, reason: ImageCompareChangeReason, event: Event) => {
+    applied = undefined
     if (setValue(getImageCompareValue(next, options.step), reason, event)) commit(reason, event)
   }
-  // The value a change applied is the latest until the next render reads the value.
+  // The value a change applied is the latest until the next render or gesture: the app may refuse it.
   const stopValue = context.instance.watch((tracker) => {
     void context.instance.view(tracker).state.value
     applied = undefined
@@ -372,6 +373,7 @@ function createImageCompareRuntime(context: {
           : event.clientX - (box.left + box.right) / 2
       }
       const touch = event.pointerType === 'touch'
+      applied = undefined
       session = {
         pointerId: event.pointerId,
         touch,
@@ -417,6 +419,7 @@ function createImageCompareRuntime(context: {
       if (!hovered) return
       hovered = false
       commit(REASONS.pointer, event)
+      applied = undefined
     },
     inputChange(event) {
       if (input && !disabled()) changeInput(input.valueAsNumber, REASONS.inputChange, event)

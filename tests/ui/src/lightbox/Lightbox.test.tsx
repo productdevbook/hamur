@@ -141,6 +141,70 @@ describe('Lightbox', () => {
     })
   })
 
+  describe('slideshow', () => {
+    const played = (spy: { mock: { calls: unknown[][] } }) =>
+      reasons(spy).filter((reason) => reason === 'autoplay').length
+
+    it('goes on after onValueChange cancels a change', async () => {
+      const onValueChange = vi.fn((_value: number, details: any) => {
+        if (played(onValueChange) === 1) details.cancel()
+      })
+      const rootProps = { defaultPlaying: true, autoplayInterval: 40, loop: true, onValueChange }
+      const { user } = await render(<Gallery rootProps={rootProps} />)
+      await user.click(byId('trigger-1'))
+      await waitFor(() => {
+        expect(played(onValueChange)).toBeGreaterThan(2)
+      })
+    })
+
+    it('asks again for an item a controlled value did not take', async () => {
+      const onValueChange = vi.fn()
+      const asked = () =>
+        onValueChange.mock.calls
+          .filter(([, details]) => details.reason === 'autoplay')
+          .map(([value]) => value)
+      function Held() {
+        const [value, setValue] = React.useState(0)
+        const rootProps = {
+          value,
+          defaultPlaying: true,
+          autoplayInterval: 40,
+          loop: true,
+          onValueChange: (next: number, details: any) => {
+            onValueChange(next, details)
+            if (asked().length > 1) setValue(next)
+          },
+        }
+        return <Gallery rootProps={rootProps} />
+      }
+      const { user } = await render(<Held />)
+      await user.click(byId('trigger-0'))
+      await waitFor(() => {
+        expect(asked().slice(0, 3)).toEqual([1, 1, 2])
+      })
+    })
+
+    it('plays when it is open from the start', async () => {
+      const onValueChange = vi.fn()
+      const rootProps = { defaultPlaying: true, autoplayInterval: 40, loop: true, onValueChange }
+      await render(<Gallery rootProps={{ ...rootProps, defaultOpen: true }} />)
+      await waitFor(() => {
+        expect(played(onValueChange)).toBeGreaterThan(2)
+      })
+    })
+
+    it('announces the item Next shows when it is open from the start', async () => {
+      const { user } = await render(<Gallery rootProps={{ defaultOpen: true }} />)
+      await user.click(byId('next'))
+      expect(byId('value')).toHaveTextContent('2 of 4')
+      await waitFor(() => {
+        expect(byId('popup').querySelector('[role="status"]')).toHaveTextContent(
+          'Image 2 of 4: A hill',
+        )
+      })
+    })
+  })
+
   describe('zoom', () => {
     // A browser decodes the fixture's images on its own, so only jsdom holds an image loading.
     it.skipIf(!isJSDOM)('keeps the zoom buttons disabled until the image has loaded', async () => {
@@ -244,7 +308,9 @@ describe('Lightbox', () => {
       const html = await renderToString(<Gallery rootProps={{ defaultOpen: true }} />)
       const container = document.createElement('div')
       container.innerHTML = html
-      for (const element of container.querySelectorAll('[aria-describedby],[aria-labelledby],[aria-controls]')) {
+      for (const element of container.querySelectorAll(
+        '[aria-describedby],[aria-labelledby],[aria-controls]',
+      )) {
         for (const name of ['aria-describedby', 'aria-labelledby', 'aria-controls']) {
           const ids = element.getAttribute(name)?.split(/\s+/).filter(Boolean) ?? []
           for (const id of ids) expect(container.querySelector(`[id="${id}"]`)).not.toBe(null)

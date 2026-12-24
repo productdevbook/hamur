@@ -138,6 +138,7 @@ export interface ClipboardControllerParams {
 export class ClipboardController {
   private status: ClipboardStatus = 'idle'
   private token = 0
+  private interrupted = false
   private readonly timeout = new Timeout()
   private readonly liveStatus = new LiveStatus()
 
@@ -197,14 +198,19 @@ export class ClipboardController {
   /** Registers the status region the Root renders as its last child. */
   setStatusElement(element: HTMLElement | null) {
     this.liveStatus.setStatusElement(element)
+    if (element && this.interrupted) {
+      this.interrupted = false
+      this.change('idle', createGenericEventDetails(REASONS.none))
+    }
   }
 
   getStatusProps(): Props {
     return this.liveStatus.getStatusProps()
   }
 
-  /** Clears the timer and drops a pending result; the status is kept. */
+  /** Clears the timer and drops a pending result; `setStatusElement` then returns to `idle`. */
   dispose() {
+    this.interrupted ||= this.status === 'copying' || this.timeout.isStarted()
     this.timeout.clear()
     this.token += 1
   }

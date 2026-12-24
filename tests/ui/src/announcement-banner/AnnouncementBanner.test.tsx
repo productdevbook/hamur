@@ -4,7 +4,8 @@ import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { readAnnouncementBannerStorage } from '../../../../packages/ui-core/src/announcement-banner'
-import { frames, settle } from '../neutral/timing'
+import { holdAnimation } from '../neutral/heldAnimation'
+import { frames, perform, settle } from '../neutral/timing'
 import { padding, useStickyLayout } from '../sticky/fixtures'
 import {
   AnnouncementOnly,
@@ -587,6 +588,29 @@ describe('<AnnouncementBanner />', () => {
       await setProps({ items: [OUTAGE, RELEASE, SURVEY] })
       await waitFor(() => expect(warn.mock.calls.join('\n')).toContain('there is no Status'))
     })
+  })
+
+  it('keeps a message that is reset while it leaves, with no second enter', async () => {
+    const finish = holdAnimation('[data-testid="item-outage"][data-ending-style]')
+    const actionsRef: { current: any } = { current: null }
+    await render(<Banner rootProps={{ actionsRef }} />)
+    await expectShown('outage')
+    await frames(2)
+    await perform(() => actionsRef.current.dismiss('outage'))
+    await frames(2)
+    expect(item('outage')).toHaveAttribute('data-ending-style')
+    await perform(() => actionsRef.current.reset('outage'))
+    await waitFor(() => expect(item('outage')).not.toHaveAttribute('data-ending-style'))
+    const changes: (string | null)[] = []
+    const observer = new MutationObserver((records) => {
+      for (const { attributeName } of records) changes.push(attributeName)
+    })
+    observer.observe(item('outage'), { attributeFilter: ['hidden', 'data-starting-style'] })
+    await perform(finish)
+    await frames(3)
+    observer.disconnect()
+    expect(changes).toEqual([])
+    expect(shown()).toEqual(['outage'])
   })
 
   describe.skipIf(isJSDOM)('transitions', () => {

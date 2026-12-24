@@ -218,6 +218,29 @@ describe('switchPrimitive: checkedChangeAction', () => {
     expect(instance.state.checked).toBe(false)
   })
 
+  it('aborts the signal on a second destroy, after it was kept again', async () => {
+    const signals: AbortSignal[] = []
+    const instance = create({
+      checkedChangeAction: (_: boolean, details: { signal: AbortSignal }) => {
+        signals.push(details.signal)
+        return new Promise(() => {})
+      },
+    })
+    instance.keep()
+    instance.api.toggle()
+    instance.destroy()
+    await flush()
+    instance.keep()
+    instance.api.toggle()
+    instance.destroy()
+    instance.keep()
+    await flush()
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false])
+    instance.destroy()
+    await flush()
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true])
+  })
+
   it('writes the value at once without an action', () => {
     const instance = create()
     instance.api.toggle()

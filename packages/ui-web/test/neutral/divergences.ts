@@ -789,6 +789,7 @@ export const reactOnly = [
  * five keep a controlled value until the author updates it.
  */
 export const noControlledMode = [
+  'Lightbox > slideshow > asks again for an item a controlled value did not take',
   '<ReasoningDisclosure /> > on a clock > prop: open > asks for each change and follows the app',
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Select.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',

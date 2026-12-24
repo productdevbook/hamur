@@ -9,6 +9,7 @@ import {
   Basic,
   Controlled,
   InField,
+  MentionInput,
   PEOPLE,
   Server,
   SingleLine,
@@ -82,6 +83,27 @@ const useStatusTimers = () => {
 }
 
 const preventDefault = (event: Event) => event.preventDefault()
+
+function Replaced(props: { field: string }) {
+  return (
+    <MentionInput.Root items={PEOPLE}>
+      <MentionInput.Input key={props.field} data-testid="input" aria-label="Comment" />
+      <MentionInput.Portal>
+        <MentionInput.Positioner>
+          <MentionInput.Popup>
+            <MentionInput.List data-testid="list" aria-label="People">
+              {(item: any) => (
+                <MentionInput.Item key={item.id} value={item} data-testid={`item-${item.id}`}>
+                  {item.label}
+                </MentionInput.Item>
+              )}
+            </MentionInput.List>
+          </MentionInput.Popup>
+        </MentionInput.Positioner>
+      </MentionInput.Portal>
+    </MentionInput.Root>
+  )
+}
 
 /** Cancels every insertion and writes `Hi [<id>] ` itself. */
 function CancelsAndRewrites() {
@@ -1517,6 +1539,19 @@ describe.skipIf(!ported)('<MentionInput />', () => {
       await compositionEnd('＠')
 
       expect(isOpen()).toBe(true)
+    })
+
+    it('filters by what is typed in an Input that replaced the composing one', async () => {
+      const { setProps } = await render(<Replaced field="one" />)
+      const replaced = input()
+      await focus()
+      await compositionStart()
+      await setProps({ field: 'two' })
+      expect(input()).not.toBe(replaced)
+
+      await focus()
+      await type('@al')
+      expect(options()).toEqual(['Alice', 'Alan'])
     })
 
     it('does nothing on Enter and Escape while composing', async () => {

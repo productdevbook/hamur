@@ -584,7 +584,7 @@ that does not change).
 
 ## Build
 
-`bun run build` writes `dist/` (tsdown, unbundled ESM and `.d.ts`, one file per source module) and a publishable `dist/package.json`: `exports` maps `./<component>` to `./<component>/index.js`, `sideEffects` is `false`, the workspace versions are resolved, and the `@hamur/ui-utils` modules the output imports are bundled into `dist/vendor/utils/` with only the names it uses (the published `@hamur/ui-utils` is behind this workspace's, and its hook modules import React). `bun scripts/ui/pack-check.ts --frameworks vue` packs it with `bun pm pack` and installs it in a fresh Vite app.
+`bun run build` writes `dist/` (tsdown, unbundled ESM and `.d.ts`, one file per source module) and a publishable `dist/package.json`: `exports` maps `./<component>` to `./<component>/index.js`, `sideEffects` lists the entries that enable the action props (`clickAction`, `valueChangeAction`), the workspace versions are resolved, and the `@hamur/ui-utils` modules the output imports are bundled into `dist/vendor/utils/` with only the names it uses (the published `@hamur/ui-utils` is behind this workspace's, and its hook modules import React). `bun scripts/ui/pack-check.ts --frameworks vue` packs it with `bun pm pack` and installs it in a fresh Vite app.
 
 ## Testing
 

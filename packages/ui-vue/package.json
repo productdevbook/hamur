@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-vue",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Headless, accessible, unstyled UI components for Vue.",
   "keywords": [
     "accessibility",
@@ -21,7 +21,14 @@
     "directory": "packages/ui-vue"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/button/index.ts",
+    "./src/combobox/index.ts",
+    "./src/form/index.ts",
+    "./src/number-field/index.ts",
+    "./src/select/index.ts",
+    "./src/slider/index.ts"
+  ],
   "exports": {
     "./primitive": "./src/primitive-api.ts",
     "./*": "./src/*/index.ts"

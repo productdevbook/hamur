@@ -483,6 +483,7 @@ export class ToastController<T extends ToastLike> {
     if (clearInteraction) {
       updates.hovering = false
       updates.focused = false
+      this.areTimersPaused = false
     }
 
     this.host.update(updates)
