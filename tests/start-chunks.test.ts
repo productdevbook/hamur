@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { realpathSync } from "node:fs"
-import { readdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { basename, join, resolve } from "node:path"
 import { build as buildApp } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createSourceMapper, type SourceMapV3 } from "../packages/hamur/src/shared/sourcemap.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
-import { PARTS, writeManyPages, writeManyPagesAndIsland } from "./utils/many-pages.ts"
+import { STARTED, writeManyPages, writeManyPagesAndIsland } from "./utils/many-pages.ts"
 import { staticGraph } from "./utils/static-graph.ts"
 
 const THROWS: Record<string, string> = {
@@ -81,8 +81,42 @@ test("an island page loads no module it did not load before the start's chunks w
   }
 }, 240_000)
 
+test("a joined file that cannot be written fails the build with the error of the file system", async () => {
+  const taken: Bun.BunPlugin = {
+    name: "taken",
+    setup(build) {
+      if (build.config.target === "browser")
+        build.onEnd(() => mkdir(join(build.config.outdir!, "start-0.js"), { recursive: true }) as Promise<never>)
+    },
+  }
+  const app = buildFixture("basic-react", { prepare: writeManyPages, config: { build: { plugins: [taken] } } })
+  expect(await app.then((built) => built.close(), String)).toContain("EISDIR")
+}, 240_000)
+
 const scriptsOf = async (root: string) =>
   (await readdir(join(root, ".output/public/_hamur"))).filter((file) => file.endsWith(".js")).sort()
+
+test("what the router options import() before the app's modules keeps its own order", async () => {
+  const app = await buildFixture("basic-react", {
+    prepare: (root) =>
+      writeManyPages(root, {
+        "app/router.options.js": 'import("./late.js");\nexport default {};\n',
+        "app/late.js": `import { part1 } from "./parts/part1.js";
+import { part0 } from "./parts/part0.js";
+globalThis.late = [part1(), part0()];
+`,
+      }),
+  })
+  try {
+    const dir = join(app.root, ".output/public/_hamur")
+    const texts = await Promise.all((await scriptsOf(app.root)).map((file) => readFile(join(dir, file), "utf8")))
+    const holder = (part: number) => texts.findIndex((text) => new RegExp(`["'\`]part ${part}["'\`]`).test(text))
+    expect(new Set([0, 1, 2].map(holder)).size).toBe(3)
+    expect(new Set([2, 3, 4, 5, 6, 7, 8, 9].map(holder)).size).toBe(1)
+  } finally {
+    await app.close()
+  }
+}, 240_000)
 
 describe("an app of many pages that share modules", () => {
   let app: Fixture
@@ -97,10 +131,15 @@ describe("an app of many pages that share modules", () => {
   }, 240_000)
   afterAll(() => app?.close())
 
-  test("a page's document loads a few scripts, not one for each shared module", async () => {
+  test("a page's document loads one script for the modules the error page names, not one for each", async () => {
     for (const path of ["/", "/p1", "/p23"]) {
       const files = await staticGraph(app.root, await app.html(path))
-      expect(files.length, files.map(({ url }) => url).join("\n")).toBeLessThan(PARTS / 2)
+      const texts = await Promise.all(files.map(async ({ url }) => (await app.fetch(url)).text()))
+      const holders = Array.from({ length: STARTED }, (_, part) =>
+        texts.flatMap((text, at) => (new RegExp(`["'\`]part ${part}["'\`]`).test(text) ? [at] : [])),
+      )
+      expect(new Set(holders.flat()).size).toBe(1)
+      expect(holders.every((at) => at.length === 1)).toBe(true)
     }
   })
 
@@ -177,7 +216,7 @@ describe("an app of many pages that share modules", () => {
       if (at === -1) continue
       const map = JSON.parse(await readFile(join(dir, `${file}.map`), "utf8")) as SourceMapV3
       const inputs = Object.keys(metafile.outputs[`./${file}`]!.inputs)
-      expect(inputs.length).toBeGreaterThan(10)
+      expect(inputs.length).toBeGreaterThanOrEqual(STARTED)
       const line = code.slice(0, at).split("\n").length
       const found = createSourceMapper(map)(line, at - code.lastIndexOf("\n", at))!
       expect(realpathSync(resolve(dir, found.source))).toBe(realpathSync(join(app.root, "app/parts/part5.js")))
@@ -188,5 +227,17 @@ describe("an app of many pages that share modules", () => {
       checked++
     }
     expect(checked).toBe(1)
+  })
+
+  test("the map of a page keeps the page's text as it is", async () => {
+    const dir = join(app.root, ".output/public/_hamur")
+    const source = await readFile(join(app.root, "app/pages/p1.jsx"), "utf8")
+    const maps = (await readdir(dir)).filter((file) => file.endsWith(".map"))
+    const texts = await Promise.all(
+      maps.map(
+        async (file) => (JSON.parse(await readFile(join(dir, file), "utf8")) as SourceMapV3).sourcesContent ?? [],
+      ),
+    )
+    expect(texts.flat().filter((text) => text?.includes('push("page1")'))).toEqual([source])
   })
 })

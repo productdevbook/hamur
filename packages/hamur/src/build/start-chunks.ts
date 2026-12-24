@@ -10,7 +10,8 @@ import type { HamurContext } from "./context.ts"
 import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, ROUTE_CHUNKS_INPUT } from "./manifest.ts"
 import { metafilePath, realPath } from "./paths.ts"
 
-type Outputs = Bun.BuildMetafile["outputs"]
+type Metafile = Bun.BuildMetafile
+type Outputs = Metafile["outputs"]
 
 export interface JoinedStart {
   metafile: Bun.BuildMetafile
@@ -21,32 +22,36 @@ export interface JoinedStart {
 export interface StartGraph {
   /** The app's folders: code in them is its own, all other code its packages'. */
   ownDirs: readonly string[]
-  /** The app root's file. */
-  root?: string | undefined
   /** Files that are entry points and yet load only after a page's start. */
   afterStart?: readonly string[]
 }
 
 const NAMESPACE = "hamur-start"
+const VIRTUAL = "hamur-virtual:"
+const NOT_JOINED = "start chunks not joined"
 const PACKAGES_APART = 32 * 1024
 const NAMESPACED = /^[a-z][\w+.-]+:/i
 
 const linksOf = (outputs: Outputs, path: string, kinds: readonly string[]): string[] =>
   outputs[path]!.imports.flatMap((entry) => (kinds.includes(entry.kind) && outputs[entry.path] ? [entry.path] : []))
 
-/** The chunks a load of `roots` runs, in the order it runs them. */
-export function runOrder(outputs: Outputs, roots: readonly string[]): string[] {
+/** What a load of `roots` runs, in the order it runs it. */
+function depthFirst(roots: readonly string[], links: (path: string) => readonly string[]): string[] {
   const seen = new Set<string>()
   const order: string[] = []
   const visit = (path: string) => {
     if (seen.has(path)) return
     seen.add(path)
-    linksOf(outputs, path, ["import-statement"]).forEach(visit)
+    links(path).forEach(visit)
     order.push(path)
   }
   roots.forEach(visit)
   return order
 }
+
+/** The chunks a load of `roots` runs, in the order it runs them. */
+export const runOrder = (outputs: Outputs, roots: readonly string[]): string[] =>
+  depthFirst(roots, (path) => linksOf(outputs, path, ["import-statement"]))
 
 /** Every chunk that `roots` load now or later, up to `stops`. */
 function reachable(outputs: Outputs, roots: readonly string[], stops: ReadonlySet<string>): Set<string> {
@@ -85,56 +90,54 @@ function withApp(outputs: Outputs, order: readonly string[], ownDirs: readonly s
   return marks
 }
 
-/** The chunks a page's document, plugins and root load, in the order they run, and `stages`, the three that load them. */
-function startOrder(outputs: Outputs, root: string | undefined) {
-  const fileOf = (input: string) => (input.startsWith("hamur-virtual:") ? input : realPath(metafilePath(input)))
+/**
+ * The entry points of each load that can run a chunk of the start before the start has run them all: the client entry, then the app's
+ * modules; every entry point a document loads without them, such as an island; and what the entry's own modules `import()`, such as
+ * `app/router.options.ts`, which may come before the app's modules. The pages, the layouts and the app root come after both: the client
+ * loads the page before the root and may leave the root out, so no order of the root's chunks holds for every page.
+ */
+function startLoads({ inputs, outputs }: Metafile, afterStart: readonly string[]): string[][] {
+  const fileOf = (input: string) => (input.startsWith(VIRTUAL) ? input : realPath(metafilePath(input)))
+  const scripts = Object.keys(outputs).filter((path) => path.endsWith(".js"))
   const points = new Map(
-    Object.entries(outputs).flatMap(([path, { entryPoint }]) =>
-      entryPoint && path.endsWith(".js") ? [[fileOf(entryPoint), path] as const] : [],
-    ),
+    scripts.flatMap((path) => (outputs[path]!.entryPoint ? [[fileOf(outputs[path]!.entryPoint!), path] as const] : [])),
   )
   const pointsOf = (files: readonly string[]) => files.flatMap((file) => points.get(fileOf(file)) ?? [])
   const start = pointsOf([CLIENT_ENTRY_INPUT, APP_MODULES_INPUT])
-  const stages = start.length === 2 ? [...start, ...pointsOf(root ? [root] : [])] : []
-  return { stages, order: runOrder(outputs, stages), pointsOf }
+  const [entry] = start
+  if (!entry || start.length !== 2) return []
+  const loadedBy = (roots: readonly string[]) =>
+    [...reachable(outputs, roots, new Set(start))].filter((path) => outputs[path]!.entryPoint)
+  const lazy = new Set(scripts.flatMap((path) => linksOf(outputs, path, ["dynamic-import"])))
+  const ofPages = new Set([...start, ...pointsOf([ROUTE_CHUNKS_INPUT, ...afterStart])])
+  const alone = [...points.values()].filter((path) => !lazy.has(path) && !ofPages.has(path))
+  // The import()s of Hamur's virtual modules are the app's modules and the routes, which `start` loads after them.
+  const early = runOrder(outputs, [entry])
+    .flatMap((path) => Object.keys(outputs[path]!.inputs))
+    .flatMap((input) => (input.startsWith(VIRTUAL) ? [] : (inputs[input]?.imports ?? [])))
+    .flatMap(({ kind, path }) => (kind === "dynamic-import" && outputs[path] && !start.includes(path) ? [path] : []))
+  return [[entry], start, ...loadedBy(alone).map((path) => [path]), ...loadedBy(early).map((path) => [entry, path])]
 }
 
 /**
- * The runs of chunks that every start of a page loads one after the other. As one file each, every load runs the same chunks in the
- * same order as before: a chunk that anything loads without the rest of its run, such as an island, is not in that run.
+ * The runs of chunks of the start that every load runs side by side and in one order, or not at all. As one file each, every load runs
+ * the same chunks in the same order as before.
  */
-export function startRuns(outputs: Outputs, { ownDirs, root, afterStart = [] }: StartGraph): string[][] {
-  const { stages, order, pointsOf } = startOrder(outputs, root)
-  const [entry, modules] = stages
-  if (!entry || !modules) return []
-  const scripts = Object.keys(outputs).filter((path) => path.endsWith(".js"))
-  const lazy = new Set(scripts.flatMap((path) => linksOf(outputs, path, ["dynamic-import"])))
-  const ofPages = new Set([...stages, ...pointsOf([ROUTE_CHUNKS_INPUT, ...afterStart])])
-  const alone = scripts.filter((path) => outputs[path]!.entryPoint && !lazy.has(path) && !ofPages.has(path))
-  const beforeRoot = new Set(runOrder(outputs, [entry, modules]))
-  const kinds = new Map(order.map((path) => [path, beforeRoot.has(path) ? "before" : "root"]))
-  const mark = (loads: Iterable<string>, kind: string, of: (path: string) => boolean) => {
-    for (const load of loads)
-      if (outputs[load]!.entryPoint)
-        for (const path of runOrder(outputs, [load]))
-          if (kinds.has(path) && of(path)) kinds.set(path, `${kinds.get(path)} ${kind}${load}`)
-  }
-  mark(reachable(outputs, alone, new Set(stages)), "alone:", () => true)
-  // A plugin may load these with import() before the root, when what the entry and the plugins import has already run.
-  mark(reachable(outputs, [modules], new Set(stages)), "early:", (path) => !beforeRoot.has(path))
-
-  const ofEntry = new Set(runOrder(outputs, [entry]))
+export function startRuns(metafile: Metafile, { ownDirs, afterStart = [] }: StartGraph): string[][] {
+  const { outputs } = metafile
+  const loads = startLoads(metafile, afterStart).map((roots) => runOrder(outputs, roots))
+  const order = loads[1] ?? []
+  const places = loads.map((load) => new Map(load.map((path, at) => [path, at])))
+  const together = (path: string, next: string) =>
+    places.every((at) => (at.has(path) ? at.get(next) === at.get(path)! + 1 : !at.has(next)))
   const app = withApp(outputs, order, ownDirs)
   const runs: string[][] = []
-  let last: string | undefined
   for (const [at, path] of order.entries()) {
     // An entry point keeps its file: an import() or the document names it.
-    const kind = outputs[path]!.entryPoint ? undefined : `${ofEntry.has(path)} ${app[at]} ${kinds.get(path)}`
-    if (kind !== undefined) {
-      if (kind === last) runs.at(-1)!.push(path)
-      else runs.push([path])
-    }
-    last = kind
+    if (outputs[path]!.entryPoint) continue
+    const run = runs.at(-1)
+    if (run?.at(-1) === order[at - 1] && app[at] === app[at - 1] && together(order[at - 1]!, path)) run!.push(path)
+    else runs.push([path])
   }
   return runs.filter((run) => run.length > 1)
 }
@@ -143,17 +146,12 @@ export function startRuns(outputs: Outputs, { ownDirs, root, afterStart = [] }: 
 async function joinRun(
   run: readonly string[],
   chunks: ReadonlyMap<string, string>,
+  names: ReadonlyMap<string, readonly string[]>,
   { base, outdir, minify, maps }: { base: string; outdir: string; minify: Bun.BuildConfig["minify"]; maps: boolean },
 ): Promise<{ code: string; map?: string }> {
-  const parser = new Bun.Transpiler({ loader: "js" })
-  const owner = new Map<string, string>()
   const lines = run.map((path) => {
-    const names = parser.scan(chunks.get(path)!).exports
-    for (const name of names) {
-      if (owner.has(name)) throw new Error(`${owner.get(name)} and ${path} both export ${name}`)
-      owner.set(name, path)
-    }
-    return `${names.length ? `export {${names.join()}} from` : "import"} ${JSON.stringify(`${base}${path.slice(2)}`)};`
+    const exported = names.get(path)!
+    return `${exported.length ? `export {${exported.join()}} from` : "import"} ${JSON.stringify(`${base}${path.slice(2)}`)};`
   })
   const inRun = new Set(run)
   const output = await Bun.build({
@@ -209,60 +207,104 @@ function joinedMetafile(metafile: Bun.BuildMetafile, runs: ReadonlyMap<string, r
   return { metafile: { ...metafile, outputs }, joined }
 }
 
-/**
- * Joins the chunks a page's start always loads into a few files. Bun gives a shared module a chunk for each set of pages that reach
- * it, though the start has loaded them all before any page. Only Bun's finished files are read and written, so what the app's code
- * and plugins do is settled; without a join they stay as they are, and the debug log says why.
- */
-export async function joinStart(
+interface JoinOptions extends StartGraph {
+  outdir: string
+  minify: Bun.BuildConfig["minify"]
+  maps: boolean
+}
+
+/** The joined files by name and what they make of the metafile, with nothing written; a text says why there are none. */
+async function prepareJoin(
   hamur: HamurContext,
-  metafile: Bun.BuildMetafile,
-  { outdir, minify, maps, ...graph }: StartGraph & { outdir: string; minify: Bun.BuildConfig["minify"]; maps: boolean },
-): Promise<JoinedStart> {
-  const log = buildLogger("hamur")
-  const plain: JoinedStart = { metafile, joined: new Map() }
-  try {
-    let runs = startRuns(metafile.outputs, graph)
-    if (!runs.length) {
-      log.debug("start chunks not joined: no two of them always load together")
-      return plain
-    }
-    const { order } = startOrder(metafile.outputs, graph.root)
-    const chunks = new Map(
-      await Promise.all(
-        order.map(async (path) => [path, withoutTrailer(await readFile(join(outdir, path), "utf8"))] as const),
+  metafile: Metafile,
+  { outdir, minify, maps, ...graph }: JoinOptions,
+): Promise<{ files: Map<string, string>; result: JoinedStart } | string> {
+  const { outputs } = metafile
+  let runs = startRuns(metafile, graph)
+  if (!runs.length) return ": no two of them always load together"
+  const loads = startLoads(metafile, graph.afterStart ?? [])
+  const order = runOrder(outputs, loads[1]!)
+  const chunks = new Map(
+    await Promise.all(
+      [...new Set(loads.flatMap((roots) => runOrder(outputs, roots)))].map(
+        async (path) => [path, withoutTrailer(await readFile(join(outdir, path), "utf8"))] as const,
       ),
-    )
-    // What a chunk waits for at its top level may import a chunk that runs after it, and would then wait for the whole file.
-    const waiting = order.findIndex(
-      (path) =>
-        metafile.outputs[path]!.entryPoint !== CLIENT_ENTRY_INPUT &&
-        new SourceTextModule(chunks.get(path)!).hasTopLevelAwait(),
-    )
-    if (waiting !== -1) {
-      runs = runs.filter((run) => order.indexOf(run.at(-1)!) < waiting)
-      const inputs = Object.keys(metafile.outputs[order[waiting]!]!.inputs).join(", ")
-      log.debug(`start chunks not joined from ${order[waiting]} on: it has a top-level await (${inputs})`)
-    }
-    const base = publicPath(hamur)
-    const files = await Promise.all(runs.map((run) => joinRun(run, chunks, { base, outdir, minify, maps })))
-    const named = new Map(runs.map((run, at) => [`./start-${at}.js`, run]))
-    const result = joinedMetafile(metafile, named)
-    await Promise.all(
-      files.flatMap(({ code, map }, at) => [
-        writeFile(join(outdir, `start-${at}.js`), code),
-        ...(map === undefined ? [] : [writeFile(join(outdir, `start-${at}.js.map`), map)]),
-      ]),
-    )
-    await Promise.all(
-      [...result.joined.keys()].flatMap((path) => [
-        rm(join(outdir, path), { force: true }),
-        rm(join(outdir, `${path}.map`), { force: true }),
-      ]),
-    )
-    return result
-  } catch (error) {
-    log.debug(`start chunks not joined: ${error instanceof Error ? error.message : String(error)}`)
-    return plain
+    ),
+  )
+  // What a chunk waits for at its top level may import a chunk that runs after it, and would then wait for the whole file.
+  const waiting = order.findIndex(
+    (path) =>
+      outputs[path]!.entryPoint !== CLIENT_ENTRY_INPUT && new SourceTextModule(chunks.get(path)!).hasTopLevelAwait(),
+  )
+  if (waiting !== -1) {
+    runs = runs.filter((run) => order.indexOf(run.at(-1)!) < waiting)
+    const why = ` from ${order[waiting]} on: it has a top-level await (${Object.keys(outputs[order[waiting]!]!.inputs).join(", ")})`
+    if (!runs.length) return why
+    buildLogger("hamur").debug(`${NOT_JOINED}${why}`)
   }
+  const base = publicPath(hamur)
+  const parser = new Bun.Transpiler({ loader: "js" })
+  const names = new Map(runs.flat().map((path) => [path, parser.scan(chunks.get(path)!).exports]))
+  for (const run of runs) {
+    const owner = new Map<string, string>()
+    for (const path of run)
+      for (const name of names.get(path)!) {
+        if (owner.has(name)) return `: ${owner.get(name)} and ${path} both export ${name}`
+        owner.set(name, path)
+      }
+  }
+  const files = await Promise.all(runs.map((run) => joinRun(run, chunks, names, { base, outdir, minify, maps })))
+  const runOf = new Map(runs.map((run, at) => [`./start-${at}.js`, run]))
+  const result = joinedMetafile(metafile, runOf)
+
+  const importsOf = (code: string) =>
+    parser
+      .scanImports(code)
+      .flatMap(({ kind, path }) =>
+        kind === "import-statement" ? [path.startsWith(base) ? `./${path.slice(base.length)}` : path] : [],
+      )
+  const links = new Map([...chunks].map(([path, code]) => [path, importsOf(code)]))
+  const joinedLinks = new Map([...runOf.keys()].map((path, at) => [path, importsOf(files[at]!.code)]))
+  const joinedName = (path: string) => result.joined.get(path) ?? path
+  for (const roots of loads) {
+    const before = depthFirst(roots, (path) => links.get(path) ?? [])
+    const after = depthFirst(roots, (path) => (joinedLinks.get(path) ?? links.get(path) ?? []).map(joinedName))
+    if (after.flatMap((path) => runOf.get(path) ?? [path]).join() !== before.join())
+      return `: a load of ${roots.at(-1)} would run them in another order`
+  }
+  return {
+    result,
+    files: new Map(
+      files.flatMap(({ code, map }, at) => [
+        [`start-${at}.js`, code] as const,
+        ...(map === undefined ? [] : [[`start-${at}.js.map`, map] as const]),
+      ]),
+    ),
+  }
+}
+
+/**
+ * Joins chunks a page's start always loads into a few files. Bun gives a shared module a chunk for each set of pages that reach it,
+ * though the start has loaded it before any page. Only Bun's finished files are read and written, so what the app's code and plugins
+ * do is settled. Without a join they stay as they are, and the debug log says why; once the joined files are being written, an error
+ * of the file system fails the build.
+ */
+export async function joinStart(hamur: HamurContext, metafile: Metafile, options: JoinOptions): Promise<JoinedStart> {
+  const prepared = await prepareJoin(hamur, metafile, options).catch(
+    (error: unknown) => `: ${error instanceof Error ? error.message : String(error)}`,
+  )
+  if (typeof prepared === "string") {
+    buildLogger("hamur").debug(`${NOT_JOINED}${prepared}`)
+    return { metafile, joined: new Map() }
+  }
+  const { files, result } = prepared
+  const { outdir } = options
+  await Promise.all([...files].map(([name, text]) => writeFile(join(outdir, name), text)))
+  await Promise.all(
+    [...result.joined.keys()].flatMap((path) => [
+      rm(join(outdir, path), { force: true }),
+      rm(join(outdir, `${path}.map`), { force: true }),
+    ]),
+  )
+  return result
 }

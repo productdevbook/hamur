@@ -3,6 +3,8 @@ import { dirname, join } from "node:path"
 
 export const PARTS = 16
 export const PAGES = 24
+/** The error page names the first so many parts too, so they are loaded before every page. */
+export const STARTED = 10
 
 const mark = (name: string) => `(globalThis.__order ??= []).push(${JSON.stringify(name)});\n`
 const uses = (page: number) => [...new Set([page % PARTS, (page * 3 + 1) % PARTS, (page * 7 + 5) % PARTS])]
@@ -23,8 +25,17 @@ export default function App({ children }) {
 }
 `
 
+/** The error page of `writeManyPages`, which names the first `STARTED` parts, with `before` ahead of them and `body` after them. */
+export const errorPageOf = (before = "", body = ""): string => `${before}
+${named(
+  Array.from({ length: STARTED }, (_, part) => part),
+  "./parts",
+)}${body}
+export default () => <p>{[${Array.from({ length: STARTED }, (_, part) => `part${part}()`)}].join(" ")}</p>;
+`
+
 /**
- * An app over `tests/fixtures/basic-react` whose root uses ${PARTS} modules and whose ${PAGES} pages each name three of them, so a build
+ * An app over `tests/fixtures/basic-react` whose root uses ${PARTS} modules, whose error page uses the first ${STARTED} of them and whose ${PAGES} pages each name three of them, so a build
  * that cuts a module by the pages that name it gives the start a chunk for each. Every module writes its name to `__order` as it runs.
  */
 export async function writeManyPages(root: string, more: Record<string, string> = {}): Promise<void> {
@@ -40,6 +51,7 @@ export default defineConfig(() => ({
 import { definePlugin } from "hamur/app";
 export default definePlugin(() => {});
 `,
+    "app/error.jsx": errorPageOf(),
     "app/root.css": "h1 { color: rgb(4, 5, 6); }\n",
     "app/app.jsx": appOf(),
     "app/pages/index.jsx": `${mark("home")}export default () => <h1>home</h1>;\n`,

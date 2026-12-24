@@ -14,8 +14,6 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-const ROOT = "/app/app.tsx"
-
 /** A chunk with what it imports; `~` before a name is an `import()`. */
 function chunk(imports = "", { point, input, bytes = 10 }: { point?: string; input?: string; bytes?: number } = {}) {
   return {
@@ -39,18 +37,19 @@ const outputs = (chunks: Record<string, Outputs[string]>): Outputs =>
 const start = {
   entry: chunk("e1 e2 ~modules ~root ~page", { point: CLIENT_ENTRY_INPUT }),
   modules: chunk("e1 m1 m2", { point: APP_MODULES_INPUT }),
-  root: chunk("m1 r1 r2 r3", { point: ROOT }),
-  page: chunk("r1 r3 own", { point: "/app/pages/index.tsx" }),
-  ...Object.fromEntries(["e1", "e2", "m1", "m2", "r1", "r2", "r3", "own"].map((name) => [name, chunk()])),
+  root: chunk("m1 r1 r2", { point: "/app/app.tsx" }),
+  page: chunk("r2 r1 m2", { point: "/app/pages/index.tsx" }),
+  ...Object.fromEntries(["e1", "e2", "m1", "m2", "r1", "r2"].map((name) => [name, chunk()])),
 }
-const runs = (chunks: Record<string, Outputs[string]>, more = {}) =>
-  startRuns(outputs({ ...start, ...chunks }), { ownDirs: ["/app"], root: ROOT, ...more }).map((run) =>
-    run.map((path) => path.slice(2, -3)).join(" "),
-  )
+const runs = (chunks: Record<string, Outputs[string]>, { inputs = {}, afterStart = [] as string[] } = {}) =>
+  startRuns({ inputs, outputs: outputs({ ...start, ...chunks }) } as Bun.BuildMetafile, {
+    ownDirs: ["/app"],
+    afterStart,
+  }).map((run) => run.map((path) => path.slice(2, -3)).join(" "))
 
 describe("startRuns", () => {
-  test("gives the entry, the plugins and the root a run each, and leaves out what only a page loads", () => {
-    expect(runs({})).toEqual(["e1 e2", "m1 m2", "r1 r2 r3"])
+  test("gives the entry and the plugins a run each, and leaves out what the root and the pages load", () => {
+    expect(runs({})).toEqual(["e1 e2", "m1 m2"])
   })
 
   test("parts the packages' code from the app's, but for a few bytes of packages between it, and never changes the order", () => {
@@ -58,40 +57,46 @@ describe("startRuns", () => {
     const large = chunk("", { bytes: 40_000 })
     expect(
       runs({
-        root: chunk("r1 r2 r3 r4 r5 r6 r7", { point: ROOT }),
-        ...{ r2: large, r3: own("r3"), r4: chunk(), r5: own("r5"), r6: large, r7: chunk() },
+        modules: chunk("m1 m2 m3 m4 m5 m6 m7", { point: APP_MODULES_INPUT }),
+        ...{ m2: large, m3: own("m3"), m4: chunk(), m5: own("m5"), m6: large, m7: chunk() },
       }),
-    ).toEqual(["e1 e2", "m1 m2", "r1 r2", "r3 r4 r5", "r6 r7"])
+    ).toEqual(["e1 e2", "m1 m2", "m3 m4 m5", "m6 m7"])
   })
 
-  test("keeps a chunk an island loads out of a run the island does not load as a whole", () => {
-    const island = { islands: chunk("r2", { point: "hamur-virtual:#hamur/islands" }), r4: chunk() }
-    const root = chunk("r1 r2 r3 r4", { point: ROOT })
-    expect(runs({ ...island, root })).toEqual(["e1 e2", "m1 m2", "r3 r4"])
+  test("joins what an island loads only where the island runs the chunks side by side and in the same order", () => {
+    const point = "hamur-virtual:#hamur/islands"
+    const modules = chunk("m1 m2 m3", { point: APP_MODULES_INPUT })
+    const withIsland = (imports: string) =>
+      runs({ modules, m3: chunk(), x: chunk(), islands: chunk(imports, { point }) })
+    expect(withIsland("m1 m2 m3")).toEqual(["e1 e2", "m1 m2 m3"])
+    expect(withIsland("m2")).toEqual(["e1 e2"])
+    expect(withIsland("m1 m2")).toEqual(["e1 e2", "m1 m2"])
+    expect(withIsland("m2 m1 m3")).toEqual(["e1 e2"])
+    expect(withIsland("m1 x m2 m3")).toEqual(["e1 e2", "m2 m3"])
   })
 
   test("takes an entry point that loads after the start as part of a page", () => {
-    const box = chunk("r2", { point: "/app/islands/Box.tsx" })
-    expect(runs({ box })).toEqual(["e1 e2", "m1 m2"])
-    expect(runs({ box }, { afterStart: ["/app/islands/Box.tsx"] })).toEqual(["e1 e2", "m1 m2", "r1 r2 r3"])
+    const box = chunk("m2", { point: "/app/islands/Box.tsx" })
+    expect(runs({ box })).toEqual(["e1 e2"])
+    expect(runs({ box }, { afterStart: ["/app/islands/Box.tsx"] })).toEqual(["e1 e2", "m1 m2"])
   })
 
-  test("keeps apart what a plugin's import() loads before the root", () => {
-    const late = chunk("r3", { point: "/app/late.ts" })
-    expect(runs({ late, modules: chunk("e1 m1 m2 ~late", { point: APP_MODULES_INPUT }) })).toEqual([
-      "e1 e2",
-      "m1 m2",
-      "r1 r2",
-    ])
+  test("keeps apart what an import() of the entry's own modules loads before the plugins", () => {
+    const late = chunk("m2 m1", { point: "/app/late.ts" })
+    const e2 = chunk("~late", { input: "/app/router.options.ts" })
+    const inputs = {
+      "/app/router.options.ts": { bytes: 1, imports: [{ path: "./late.js", kind: "dynamic-import" }] },
+    }
+    expect(runs({ late, e2 }, { inputs })).toEqual(["e1 e2"])
   })
 
   test("leaves the file of an entry point alone, also inside the start", () => {
-    expect(runs({ r2: chunk("", { point: "/app/pages/two.tsx" }) })).toEqual(["e1 e2", "m1 m2"])
+    expect(runs({ m2: chunk("", { point: "/app/pages/two.tsx" }) })).toEqual(["e1 e2"])
   })
 
   test("is empty without the page's client", () => {
     const { entry: _, ...rest } = start
-    expect(startRuns(outputs(rest), { ownDirs: ["/app"], root: ROOT })).toEqual([])
+    expect(startRuns({ inputs: {}, outputs: outputs(rest) }, { ownDirs: ["/app"] })).toEqual([])
   })
 })
 

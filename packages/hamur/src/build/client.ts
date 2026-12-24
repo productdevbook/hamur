@@ -514,7 +514,6 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : await trace.step("client/join-start", () =>
           joinStart(hamur, output.metafile!, {
             ownDirs: [options.rootDir, ...options.layers.map((layer) => layer.rootDir)],
-            root: hamur.appRoot,
             afterStart: inPages,
             outdir: config.outdir!,
             minify: withoutIdentifiers(config.minify),

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdir, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { createSourceMapper, type SourceMapV3 } from "../../packages/hamur/src/shared/sourcemap.ts"
-import { appOf, PARTS, writeManyPages } from "../utils/many-pages.ts"
+import { appOf, errorPageOf, PARTS, writeManyPages } from "../utils/many-pages.ts"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 type Server = Awaited<ReturnType<typeof previewFixture>>
@@ -40,12 +41,18 @@ const virtual = `plugins: [{ name: "virtual", setup(build) {
   build.onLoad({ filter: /.*/, namespace: "my" }, () => ({ contents: 'globalThis.config = { value: 7 }; export const a = 1;', loader: "js" }))
 } }]`
 
+/** The root and the error page with the same code, so what it imports is in the chunks that are joined. */
+const everywhere = (before: string, body = "") => ({
+  "app/app.jsx": appOf(before, body),
+  "app/error.jsx": errorPageOf(before, body),
+})
+
 /** What a rebuild of the start from its source gets wrong. */
 const CASES: Record<string, Case> = {
   "JSX in a .js file": {
     files: {
       "app/Box.js": `export const Box = () => <b>box</b>;\n${ran("box")}`,
-      "app/app.jsx": appOf('import { Box } from "./Box.js";', "globalThis.__given = Box().type;"),
+      ...everywhere('import { Box } from "./Box.js";', "globalThis.__given = Box().type;"),
     },
     gives: ["globalThis.__given", "b"],
   },
@@ -53,7 +60,7 @@ const CASES: Record<string, Case> = {
     files: {
       "app/macro.js": 'export async function now() { await 1; return "macro" }\n',
       "app/uses-macro.js": 'import { now } from "./macro.js" with { type: "macro" };\nexport const value = now();\n',
-      "app/app.jsx": appOf('import { value } from "./uses-macro.js";', "globalThis.__given = value;"),
+      ...everywhere('import { value } from "./uses-macro.js";', "globalThis.__given = value;"),
     },
     gives: ["globalThis.__given", "macro"],
   },
@@ -68,15 +75,22 @@ const CASES: Record<string, Case> = {
     gives: ["globalThis.__given", "object"],
     order: ["plugin b", "page1", "plugin a", "root"],
   },
+  "a top-level await in the start": {
+    files: {
+      "app/slow.js": `const page = globalThis.fast ? () => 1 : await import("./pages/p1.jsx");
+${ran("slow")}export const slow = typeof page;
+`,
+      ...everywhere('import { slow } from "./slow.js";', "globalThis.__given = slow;"),
+    },
+    gives: ["globalThis.__given", "object"],
+    order: ["page1", "slow", "root"],
+  },
   "a root module with CSS that a later one needs": {
     files: {
       "app/theme.css": "h2 { color: red; }\n",
       "app/theme.js": `import "./theme.css";\nglobalThis.theme = { color: "red" };\n${ran("theme")}`,
       "app/uses-theme.js": `${ran("uses theme")}export const color = globalThis.theme.color;\n`,
-      "app/app.jsx": appOf(
-        'import "./theme.js";\nimport { color } from "./uses-theme.js";',
-        "globalThis.__given = color;",
-      ),
+      ...everywhere('import "./theme.js";\nimport { color } from "./uses-theme.js";', "globalThis.__given = color;"),
     },
     gives: ["globalThis.__given", "red"],
     order: ["theme", "uses theme", "root"],
@@ -85,24 +99,21 @@ const CASES: Record<string, Case> = {
     files: {
       "hamur.config.ts": config(virtual),
       "app/reads.js": "export const value = globalThis.config.value;\n",
-      "app/app.jsx": appOf('import "my:config";\nimport { value } from "./reads.js";', "globalThis.__given = value;"),
+      ...everywhere('import "my:config";\nimport { value } from "./reads.js";', "globalThis.__given = value;"),
     },
     gives: ["globalThis.__given", 7],
   },
   "a conditional require()": {
     files: {
       "app/legacy.cjs": 'globalThis.__legacy = true;\nthrow new Error("legacy browser only");\n',
-      "app/app.jsx": appOf("", 'if (!globalThis.fetch) require("./legacy.cjs");'),
+      ...everywhere("", 'if (!globalThis.fetch) require("./legacy.cjs");'),
     },
     gives: ["globalThis.__legacy === undefined", true],
   },
   "a .js file imported as text": {
     files: {
       "app/snippet.js": `${ran("snippet")}export const a = 1;\n`,
-      "app/app.jsx": appOf(
-        'import snippet from "./snippet.js" with { type: "text" };',
-        "globalThis.__given = snippet;",
-      ),
+      ...everywhere('import snippet from "./snippet.js" with { type: "text" };', "globalThis.__given = snippet;"),
     },
     gives: ['[globalThis.__given.includes("export const a"), globalThis.__order.includes("snippet")]', [true, false]],
   },
@@ -125,7 +136,7 @@ export default () => <main><h1>page 1</h1><pre>{text}{part1()}</pre></main>;
       "node_modules/counting/index.js": `${ran("counting")}export let count = 0;\nexport const add = () => ++count;\n`,
       "app/cycle/a.js": `import { b } from "./b.js";\n${ran("a")}export const a = () => "a";\nexport const viaB = () => b();\n`,
       "app/cycle/b.js": `import { a } from "./a.js";\n${ran("b")}export const b = () => a() + "b";\n`,
-      "app/app.jsx": appOf(
+      ...everywhere(
         'import { add } from "counting";\nimport { viaB } from "./cycle/a.js";',
         "globalThis.__add = add; globalThis.__cycle = viaB();",
       ),
@@ -205,21 +216,25 @@ ${ran("part3")}export const part3 = () => "part 3";
     return file
   }
 
-  browserTest("the plugins' modules run first, then the root's, and the page works", target, async (page) => {
-    await page.goto("/p1")
-    await page.click("part 1 part 4 part 12 0")
-    await page.waitForText("part 1 part 4 part 12 1")
-    const names = await order(page)
-    expect(names).toEqual([...new Set(names)])
-    expect(names.slice(0, 3)).toEqual(["part9", "plugin a", "plugin b"])
-    expect(names.indexOf("plugin b runs")).toBeLessThan(names.indexOf("part0"))
-    expect(names.filter((name) => /^part(?!9)/.test(name) || name === "root")).toEqual([
-      ...Array.from({ length: PARTS }, (_, at) => `part${at}`).filter((name) => name !== "part9"),
-      "root",
-    ])
-    expect(await page.evaluate<string>("getComputedStyle(document.querySelector('h1')).color")).toBe("rgb(4, 5, 6)")
-    expect(page.problems()).toEqual([])
-  })
+  browserTest(
+    "the error page's modules run first, then the plugins, the page's, then the root's, and the page works",
+    target,
+    async (page) => {
+      await page.goto("/p1")
+      await page.click("part 1 part 4 part 12 0")
+      await page.waitForText("part 1 part 4 part 12 1")
+      const parts = (...numbers: number[]) => numbers.map((part) => `part${part}`)
+      const later = /runs$|^page2$|^home$/
+      expect((await order(page)).filter((name) => !later.test(name))).toEqual([
+        ...parts(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+        ...["plugin a", "plugin b"],
+        ...[...parts(12), "page1"],
+        ...[...parts(10, 11, 13, 14, 15), "root"],
+      ])
+      expect(await page.evaluate<string>("getComputedStyle(document.querySelector('h1')).color")).toBe("rgb(4, 5, 6)")
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest("the stack of an error in a joined file leads to the app's file and line", target, async (page) => {
     await page.goto("/p1")
@@ -242,4 +257,85 @@ ${ran("part3")}export const part3 = () => "part 3";
     expect(failing.failed()).toBe(1)
     expect(page.documents.length).toBeLessThanOrEqual(2)
   })
+})
+
+/** `b` sets what `a` needs; the root names `a` first, and `more` has the page. */
+const beforeRoot = (more: Record<string, string>, a: string) => ({
+  "app/app.jsx": `import { a } from "./a.js";
+import { b } from "./b.js";
+${ran("root")}export default ({ children }) => <div>{a}{b}{children}</div>;
+`,
+  "app/a.js": `if (typeof window !== "undefined" && ${a}) throw new Error("a runs too early");\n${ran("a")}export const a = "a";\n`,
+  "app/b.js": `globalThis.installed = true;\n${ran("b")}export const b = "b";\n`,
+  "app/pages/index.jsx": 'import { a } from "../a.js";\nexport default () => <p>{a}</p>;\n',
+  "app/pages/p1.jsx": `import { b } from "../b.js";
+import { a } from "../a.js";
+${ran("page")}export default () => <p>page {b}{a}</p>;
+`,
+  ...more,
+})
+
+const BEFORE_ROOT: Record<string, { files: Record<string, string>; text: string; order: string[] }> = {
+  "a page that names two modules of the root the other way round": {
+    files: beforeRoot({}, "!globalThis.installed"),
+    text: "page ba",
+    order: ["b", "a", "page", "root"],
+  },
+  "a plugin that waits for such a page": {
+    files: beforeRoot(
+      {
+        "app/plugins/a.client.js": `import { definePlugin } from "hamur/app";
+export default definePlugin(async () => { await import("../pages/p1.jsx"); });
+`,
+      },
+      "!globalThis.installed",
+    ),
+    text: "page ba",
+    order: ["b", "a", "page", "root"],
+  },
+  "a page without the app root that names one of its modules": {
+    files: beforeRoot(
+      {
+        "app/pages/p1.jsx": `import { b } from "../b.js";
+${ran("page")}export const meta = { appRoot: false };
+export default () => <p>page {b}</p>;
+`,
+      },
+      "true",
+    ),
+    text: "page b",
+    order: ["b", "page"],
+  },
+}
+
+browserDescribe("a page runs what it names, in its own order, before the root", () => {
+  const servers = new Map<string, Server>()
+  beforeAll(async () => {
+    for (const [at, [name, { files }]] of Object.entries(BEFORE_ROOT).entries())
+      servers.set(
+        name,
+        await previewFixture("basic-react", `start-before-root-${at}`, async (root) => {
+          for (const [file, content] of Object.entries(files)) {
+            await mkdir(dirname(join(root, file)), { recursive: true })
+            await writeFile(join(root, file), content)
+          }
+        }),
+      )
+  }, SERVER_TIMEOUT)
+  afterAll(() => Promise.all([...servers.values()].map((server) => server.stop())))
+
+  for (const [at, [name, { text, order: expected }]] of Object.entries(BEFORE_ROOT).entries()) {
+    const target = {
+      label: `react-start-before-root-${at}`,
+      origin: () => servers.get(name)!.origin,
+      output: () => servers.get(name)?.output() ?? "",
+    }
+    browserTest(name, target, async (page) => {
+      await page.goto("/p1")
+      await page.waitForText(text)
+      await page.settle()
+      expect(await order(page)).toEqual(expected)
+      expect(page.problems()).toEqual([])
+    })
+  }
 })
