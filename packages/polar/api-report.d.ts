@@ -160,6 +160,9 @@ declare module "@hamur/polar/server" {
   export function changePlan(
     event: HamurEvent,
     product: ProductName,
+    options?: {
+      from: ProductName
+    },
   ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
   export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
   export function deleteCustomer(id: string | number): Promise<void>

@@ -189,6 +189,41 @@ describe("changePlan", () => {
     expect(app.calls.filter((call) => call !== SUBSCRIPTIONS)).toEqual([])
   })
 
+  const move = async (from: string) =>
+    shown(await app.portal.changePlan(app.visit("u1"), "pro-yearly" as never, { from: from as never }))
+
+  test("a failed payment on the plan never makes the add-on the plan", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    await app.act("failPayment", "u1")
+    await app.act("pay", "u1", "team-monthly")
+    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "several" })
+    expect(await move("pro-monthly")).toEqual({ status: 409, reason: "unpaid" })
+    expect(app.calls).toEqual([SUBSCRIPTIONS, SUBSCRIPTIONS])
+  })
+
+  test("from selects one current product and never falls back to another", async () => {
+    await app.act("pay", "u1", "team-monthly")
+    expect(await move("pro-monthly")).toEqual({ status: 409, reason: "none" })
+    await app.act("pay", "u1", "pro-monthly")
+    const [addon, plan] = await sold()
+    expect(await move("pro-monthly")).toEqual(ACCOUNT)
+    expect(app.calls.filter((call) => call.startsWith("PATCH"))).toEqual([`PATCH /v1/subscriptions/${plan.id}`])
+    expect((await sold())[0]).toEqual(addon)
+  })
+
+  test("from still refuses two subscriptions to the same product", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    await app.act("pay", "u1", "pro-monthly")
+    expect(await move("pro-monthly")).toEqual({ status: 409, reason: "several" })
+    expect(app.calls).toEqual([SUBSCRIPTIONS])
+  })
+
+  test("from must name a configured subscription product", async () => {
+    await expect(move("other-app")).rejects.toThrow("HAMUR_E7212")
+    await expect(move("handbook")).rejects.toThrow("HAMUR_E7201")
+    expect(app.calls).toEqual([])
+  })
+
   /** Has the first subscription be one of another app of the organization. */
   const elsewhere = async () => {
     const data = await stored()
