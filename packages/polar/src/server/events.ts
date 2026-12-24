@@ -3,7 +3,7 @@ import type { Logger } from "hamur/server"
 import type { PolarAccessGranted, PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, type Names } from "./billing.ts"
-import { endTelling, readCopy, storeState, takeTelling } from "./copy.ts"
+import { endTelling, linkCustomer, readCopy, storeState, takeTelling } from "./copy.ts"
 import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
 import { linkTo } from "./links.ts"
 import type { DatedState } from "./state.ts"
@@ -24,6 +24,7 @@ export interface EventsOptions {
 }
 
 export interface Events {
+  link(id: string, customer: string, polarId: string): Promise<boolean>
   /** Stores a state with the events of what it changes; `false` when the copy is as late or later. */
   store(id: string, state: DatedState): Promise<boolean>
   /** Writes the events that have no row yet, and tells them later; the IDs of those that are new. */
@@ -146,6 +147,13 @@ export function createEvents({
   }
 
   return {
+    async link(id, customer, polarId) {
+      const grants = await linkCustomer(database(), server, id, customer, polarId, tells)
+      if (!grants) return false
+      await tellLater(grants)
+      return true
+    },
+
     async store(id, state) {
       const { stored, events } = await storeState(database(), server, id, state, tells)
       await tellLater(events)

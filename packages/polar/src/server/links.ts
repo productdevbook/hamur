@@ -46,19 +46,11 @@ export async function linkTo(db: Database, server: PolarServer, customer: string
   )
 }
 
-/** Links the two; `false` when either has another link. */
-export async function addLink(
-  db: Database,
-  server: PolarServer,
-  id: string,
-  customer: string,
-  polarId: string,
-): Promise<boolean> {
-  await (db.dialect === "mysql"
-    ? db.run`insert into polar_links (server, id, customer, polar_id) values (${server}, ${id}, ${customer}, ${polarId}) on duplicate key update server = values(server)`
-    : db.run`insert into polar_links (server, id, customer, polar_id) values (${server}, ${id}, ${customer}, ${polarId}) on conflict do nothing`)
-  const link = await linkTo(db, server, customer)
-  return link?.id === id && link.polarId === polarId && link.endedAt === undefined
+/** Even an existing row must be locked through the batch. A claim, a checkout and deletion all take this lock first. */
+export function lockCustomer(db: Database, server: PolarServer, id: string): ReturnType<Database["run"]> {
+  return db.dialect === "mysql"
+    ? db.run`insert into polar_customers (server, id) values (${server}, ${id}) on duplicate key update id = values(id)`
+    : db.run`insert into polar_customers (server, id) values (${server}, ${id}) on conflict (server, id) do update set id = excluded.id`
 }
 
 /** Ends the link of a deleted account, and has what it bought looked at. */
@@ -69,8 +61,16 @@ export function endLink(db: Database, server: PolarServer, id: string, at: Date)
 /** Takes the link away with the checkouts that were made under it, so that another user can have the customer. */
 export async function removeLink(db: Database, server: PolarServer, { id, customer, polarId }: Link): Promise<void> {
   await db.batch([
-    db.run`delete from polar_checkouts where server = ${server} and customer_id = ${customer} and exists (select 1 from polar_links where server = ${server} and id = ${id} and polar_id = ${polarId})`,
-    db.run`delete from polar_links where server = ${server} and id = ${id} and customer = ${customer} and polar_id = ${polarId}`,
+    db.run`delete from polar_checkouts where server = ${server} and customer_id = ${customer} and exists (select 1 from polar_links where server = ${server} and id = ${id} and polar_id = ${polarId} and ended_at is null)`,
+    db.run`delete from polar_links where server = ${server} and id = ${id} and customer = ${customer} and polar_id = ${polarId} and ended_at is null`,
+  ])
+}
+
+/** Late order events still belong to a deleted account. A later claim can replace a settled link. */
+export async function settleLink(db: Database, server: PolarServer, { id, customer, read }: DueLink): Promise<void> {
+  await db.batch([
+    db.run`update polar_links set due_at = null where server = ${server} and id = ${id} and customer = ${customer} and due_at = ${read}`,
+    db.run`delete from polar_checkouts where server = ${server} and customer_id = ${customer} and exists (select 1 from polar_links where server = ${server} and id = ${id} and customer = ${customer} and ended_at is not null and due_at is null)`,
   ])
 }
 

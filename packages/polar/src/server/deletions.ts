@@ -9,7 +9,7 @@ import { readCheckoutState } from "./checkout-state.ts"
 import { dueOfDeleted, hasCheckout, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { deleteAgain, dueDeletions, markDeleted, moveDeletion, type DueDeletion } from "./copy.ts"
 import { customerId } from "./customer.ts"
-import { dueLinks, moveLink, removeLink, type DueLink } from "./links.ts"
+import { dueLinks, moveLink, settleLink, type DueLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, PolarRefusedError, refused, type PolarCall } from "./request.ts"
 import { openSubscriptions } from "./shop.ts"
@@ -95,8 +95,11 @@ export function createDeletions({
   async function removeNow(id: string): Promise<void> {
     try {
       if (await usage.isUnsent(id)) await usage.sendSoon()
+      for (const due of await dueLinks(database(), server, at(), 1, id)) {
+        if (await usage.isUnsent(due.customer)) await usage.sendSoon()
+        await unlink(due)
+      }
       for (const due of await dueDeletions(database(), server, at(), 1, id)) await remove(due)
-      for (const due of await dueLinks(database(), server, at(), 1, id)) await unlink(due)
     } catch (error) {
       // A Polar that is down is in the log already.
       if ((error as { status?: unknown } | null)?.status !== 503)
@@ -112,7 +115,7 @@ export function createDeletions({
   }
 
   /**
-   * Ends what a deleted account bought here under the customer of another app, which keeps the customer. The link goes once nothing was
+   * Ends what a deleted account bought here under the customer of another app, which keeps the customer. Only a record of the link stays once nothing was
    * left to end and no checkout can be paid any more. `false` when another call has it; a failure leaves it for later and is thrown.
    */
   async function unlink(due: DueLink): Promise<boolean> {
@@ -120,6 +123,10 @@ export function createDeletions({
     if (!(await moveLink(database(), server, due, until))) return false
     const claimed = { ...due, read: until }
     try {
+      if (now() - due.endedAt.getTime() < USAGE_FOR && (await usage.isUnsent(due.customer))) {
+        await moveLink(database(), server, claimed, at(MINUTE))
+        return false
+      }
       // Before the list, which then has what the last of them began.
       const isOpen = await hasCheckout(database(), server, due.customer, at(-OVER))
       const own = (await openSubscriptions(call, { customer_id: due.polarId })).filter(({ product }) => {
@@ -129,7 +136,7 @@ export function createDeletions({
       for (const { id } of own) await revoke(id)
       if (isOpen || own.length || now() - due.endedAt.getTime() < LOOK)
         await moveLink(database(), server, claimed, at(LOOK))
-      else await removeLink(database(), server, due)
+      else await settleLink(database(), server, claimed)
       return true
     } catch (error) {
       const wait = error instanceof PolarRefusedError ? REFUSED : UNANSWERED

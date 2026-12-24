@@ -550,6 +550,8 @@ Here `hasAccount` looks up an ID in this app's user database.
 
 `adopt` gets the external ID and answers `true` only when it is no account of this app; otherwise two of your users would share what they paid for. From then on the visitor has that customer: every function of this module and every event still takes and gives your own ID, and a row of `polar_links` holds the pair. It is `taken` whatever `adopt` says when another user has the customer already, or when this app sold to that ID.
 
+When the link starts, the app gets one `polar.access.granted` event for each configured benefit the customer already has. Repeating the claim creates no further grants. The usual listener retries apply.
+
 A checkout does not change the address or the name of such a customer. In the portal they see what they bought in each app. When the other app deletes the customer, their purchases of this app end too, and they buy again under your ID.
 
 ### `deleteCustomer`
@@ -573,6 +575,8 @@ export const deleteAccount = defineHandler({
 ```
 
 It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again and a subscription or a trial is cancelled. [`polar:sync`](#polarsync) looks at each such checkout until it is paid or has expired, so a trial ends before its first charge though its webhooks are lost. For a payment `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
+
+For a linked account, `polar:sync` checks for subscriptions until the last open checkout has expired or been paid. It then clears the checkout rows and keeps the ended link so a late payment or refund has `customer: null`. A new claim can replace that link. Orders created before the new claim still have `customer: null`.
 
 A deleted ID stays deleted for 100 days, so never give one to another account. The access token needs the scope `customers:write`, and to follow an open checkout `checkouts:read` and `subscriptions:read`, which [`startCheckout`](#startcheckout) needs already, and `subscriptions:write`, which [`changePlan`](#changeplan) needs already.
 

@@ -2,7 +2,6 @@ import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { HamurEvent } from "hamur/server"
 import { hasCheckout } from "./checkouts.ts"
 import { deletedAt } from "./copy.ts"
-import { addLink, endLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isAbout, isMissing, refused, unavailable } from "./request.ts"
 import { noteFailure, type Shop } from "./shop.ts"
@@ -72,12 +71,7 @@ export function createClaim(shop: Shop) {
     customerPath(externalId)
     const [own, shared] = await Promise.all([shop.customerAt(id), shop.customerAt(externalId)])
     if (own || shared?.id !== polarId || !shared.email || folded(shared.email) !== folded(email)) return "taken"
-    if (await deletedAt(db, server, id)) return "taken"
-    if (!(await addLink(db, server, id, externalId, polarId))) return "taken"
-    // The account may have been deleted meanwhile, when there was no link to end yet.
-    if (!(await deletedAt(db, server, id))) return "claimed"
-    await endLink(db, server, id, new Date(shop.now()))
-    return "taken"
+    return (await shop.link(id, externalId, polarId)) ? "claimed" : "taken"
   }
 
   return async function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult> {

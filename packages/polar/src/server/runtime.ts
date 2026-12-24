@@ -87,6 +87,7 @@ export const sync = createSync({
 })
 
 const shop = createShop({
+  link: events.link,
   ...shared,
   redirect,
   baseURL,

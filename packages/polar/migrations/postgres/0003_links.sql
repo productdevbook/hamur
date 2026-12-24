@@ -3,6 +3,7 @@ create table polar_links (
   id text not null,
   customer text not null,
   polar_id text not null,
+  orders_from timestamptz,
   ended_at timestamptz,
   due_at timestamptz,
   primary key (server, id)

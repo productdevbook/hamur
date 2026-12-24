@@ -3,7 +3,7 @@ import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
-import { endLink } from "./links.ts"
+import { endLink, linkTo, lockCustomer } from "./links.ts"
 import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
 import {
@@ -74,11 +74,16 @@ export interface Stored {
 }
 
 /** The events of a stored state. Their keys name the state, so two calls that store it write one row for each. */
-const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange): Promise<NewEvent[]> =>
+const accessEvents = (
+  id: string,
+  asOf: Date,
+  { granted, revoked }: AccessChange,
+  claim?: string,
+): Promise<NewEvent[]> =>
   Promise.all(
     (["granted", "revoked"] as const).flatMap((kind) =>
       (kind === "granted" ? granted : revoked).map(async (benefit): Promise<NewEvent> => {
-        const fact = await sha256Hex(JSON.stringify([id, benefit, asOf.toISOString()]))
+        const fact = await sha256Hex(JSON.stringify([id, benefit, claim ?? asOf.toISOString()]))
         return {
           id: `access.${kind}:${fact}`,
           name: `polar.access.${kind}`,
@@ -87,6 +92,55 @@ const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange
       }),
     ),
   )
+
+/**
+ * Publish a link and the grants of the copy it starts with together. The version marks this attempt only if the
+ * snapshot still holds. An earlier state change makes us retry and a later one sees the link.
+ */
+export async function linkCustomer(
+  db: Database,
+  server: PolarServer,
+  id: string,
+  customer: string,
+  polarId: string,
+  tells: Tells,
+): Promise<string[] | undefined> {
+  for (let attempt = 0; attempt <= REPEATS; attempt++) {
+    const row =
+      await db.first<StateRow>`select version, polar_id, state, as_of from polar_customers where server = ${server} and id = ${customer}`
+    const held = row?.polar_id === polarId ? parsed(row) : undefined
+    const now = new Date(tells.now())
+    const version = crypto.randomUUID()
+    const grants = held
+      ? await accessEvents(customer, now, accessChange(undefined, held, now, tells.benefits, 0), version)
+      : []
+    const [, , marked, replaced, added] = await db.batch([
+      lockCustomer(db, server, id < customer ? id : customer),
+      lockCustomer(db, server, id < customer ? customer : id),
+      db.run`update polar_customers set version = ${version} where server = ${server} and id = ${customer}
+        and coalesce(version,'') = ${row?.version ?? ""} and deleted_at is null and delete_at is null
+        and not exists (select 1 from polar_checkouts where server = ${server} and customer_id in (${id},${customer}))
+        and not exists (select 1 from polar_links where server = ${server} and (id = ${id} or (customer = ${customer} and (ended_at is null or due_at is not null))))`,
+      db.run`update polar_links set id = ${id}, polar_id = ${polarId}, orders_from = ${now}, ended_at = null
+        where server = ${server} and customer = ${customer} and ended_at is not null and due_at is null
+        and exists (select 1 from polar_customers where server = ${server} and id = ${customer} and version = ${version})
+        and exists (select 1 from polar_customers where server = ${server} and id = ${id} and deleted_at is null and delete_at is null)`,
+      db.run`insert into polar_links (server,id,customer,polar_id)
+        select server, id, ${customer}, ${polarId} from polar_customers where server = ${server} and id = ${id} and deleted_at is null and delete_at is null
+        and exists (select 1 from polar_customers where server = ${server} and id = ${customer} and version = ${version})
+        and not exists (select 1 from polar_links where server = ${server} and customer = ${customer})`,
+      ...grants.map((event) => db.run`${insertEvent(server, event, now, { customer, version, recipient: id })}`),
+    ])
+    if (replaced.changes || added.changes) return grants.map((event) => event.id)
+    const link = await linkTo(db, server, customer)
+    if (link?.id === id && link.polarId === polarId && !link.endedAt) return []
+    if (marked.changes) return undefined
+    const current =
+      await db.first<StateRow>`select version from polar_customers where server = ${server} and id = ${customer}`
+    if ((current?.version ?? null) === (row?.version ?? null)) return undefined
+  }
+  return undefined
+}
 
 /**
  * Stores the state Polar gave at `asOf`, with the events of what it changes, unless the copy is as late or later. The one update holds
@@ -135,7 +189,7 @@ export async function storeState(
     const version = crypto.randomUUID()
     const update =
       read === null
-        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null and deleted_at is null and delete_at is null`
+        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null and coalesce(version,'') = ${row?.version ?? ""} and deleted_at is null and delete_at is null`
         : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read} and deleted_at is null and delete_at is null`
     const added = row ? [] : [newRow(db, server, id)]
     const told = events.map(
@@ -293,7 +347,7 @@ export async function readCopy(
 export async function markDeleted(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
   await db.batch([
     newRow(db, server, id),
-    db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = case when exists (select 1 from polar_links where server = ${server} and id = ${id}) then null else coalesce(deleted_at, ${at}) end where server = ${server} and id = ${id}`,
+    db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = ${at} where server = ${server} and id = ${id}`,
     checkOpen(db, server, id, at),
     endLink(db, server, id, at),
   ])

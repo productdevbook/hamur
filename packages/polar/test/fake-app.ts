@@ -69,6 +69,7 @@ interface FakeAppState {
   emailVerified: unknown
   /** Runs once, before Polar is asked to make a customer. */
   beforeCustomer: (() => Promise<unknown>) | undefined
+  afterLookup?: (path: string) => Promise<void>
   /** Runs once, after Polar made a checkout and before the app has its answer. */
   afterCheckout: (() => Promise<unknown>) | undefined
   /** No state can be read. */
@@ -165,6 +166,7 @@ export async function fakeApp({
     const failing = method === "PATCH" ? state.failPatch : undefined
     if (failing) await fake.control({ method: "fail", args: [failing] })
     const answer = await callPolar(polar, method, path, options)
+    if (method === "GET") await state.afterLookup?.(path)
     if (failing) await fake.control({ method: "fail", args: [null] })
     const after = state.afterCheckout
     if (method === "POST" && path === "/v1/checkouts/" && after) {
@@ -273,6 +275,7 @@ export async function fakeApp({
   })
   const limitGuest = createGuestLimit({ ...base, key: () => "key" })
   const shop = createShop({
+    link: events.link,
     ...shared,
     baseURL,
     externalIdOf: products.externalIdOf,

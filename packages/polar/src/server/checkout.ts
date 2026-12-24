@@ -15,6 +15,7 @@ import {
   releaseCheckout,
   type CheckoutKey,
 } from "./checkouts.ts"
+import { linkFor } from "./links.ts"
 import type { Customer } from "./customer.ts"
 import { isAbout, refused, unavailable, type PolarRefusal } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
@@ -266,6 +267,11 @@ export function createCheckout(shop: Shop) {
       const until = new Date(now() + CLAIM)
       if (!(await claimCheckout(database(), key, row, { to, back, until }))) continue
       try {
+        // The reservation and adoption lock the same customer. A link won while we were introducing the buyer.
+        if (!sale.buyer.linked && (await linkFor(database(), server, key.customer))) {
+          await releaseCheckout(database(), key, until)
+          return { reason: "busy" }
+        }
         const made = await create(sale, sale.buyer)
         if ("reason" in made) {
           await releaseCheckout(database(), key, until)

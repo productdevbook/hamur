@@ -140,6 +140,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
       news.push({
         id: paidEventId(id),
         name: "polar.order.paid",
+        orderedAt: new Date(order.createdAt),
         payload: {
           ...shared,
           amount: order.amount,
@@ -153,6 +154,7 @@ export function createOrders({ server, names, database, call, externalIdOf, even
       news.push({
         id: refundEventId(id, order.refunded),
         name: "polar.order.refunded",
+        orderedAt: new Date(order.createdAt),
         payload: { ...shared, refunded: order.refunded, full: order.full },
       })
     return news
@@ -161,9 +163,8 @@ export function createOrders({ server, names, database, call, externalIdOf, even
   /** Warns of a payment for an account the app had deleted: its deletion ends the subscription and gives no money back. */
   async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date): Promise<void> {
     if (customer.externalId === null) return
-    const gone =
-      (await deletedAt(database(), server, customer.externalId)) ??
-      (await linkTo(database(), server, customer.externalId))?.endedAt
+    const link = await linkTo(database(), server, customer.externalId)
+    const gone = link?.polarId === customer.id ? link.endedAt : await deletedAt(database(), server, customer.externalId)
     if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
   }
 

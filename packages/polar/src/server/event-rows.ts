@@ -8,7 +8,7 @@ type Dialect = Database["dialect"]
 
 /** An event to tell. Its `id` is made from the fact, so a fact that is heard of twice is one row. */
 export type NewEvent = {
-  [N in keyof PolarEvents]: { id: string; name: N; payload: PolarEvents[N] }
+  [N in keyof PolarEvents]: { id: string; name: N; payload: PolarEvents[N]; orderedAt?: Date }
 }[keyof PolarEvents]
 
 /** A text for a JSON column. MariaDB, which has the dialect of MySQL, has no cast to JSON; both take a text. */
@@ -54,9 +54,9 @@ export const listedRows = (rows: string[][]): SqlFragment =>
 /** The statement that writes an event that is due at `due`, unless its row is there; with `state` only where that state of the customer was stored. */
 export const insertEvent = (
   server: PolarServer,
-  { id, name, payload }: NewEvent,
+  { id, name, payload, orderedAt }: NewEvent,
   due: Date,
-  state?: { customer: string; version: string },
+  state?: { customer: string; version: string; recipient?: string },
 ): SqlFragment =>
   createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
@@ -67,14 +67,19 @@ export const insertEvent = (
     }
     const row = [bind(server), bind(id), bind(name), jsonText(dialect, bind(JSON.stringify(payload))), bind(due)]
     // A listener can be retried after the link has ended. Remember whose event it was in the same statement.
-    row.push(
-      payload.customer === null
-        ? "null"
-        : `(select id from polar_links where server = ${bind(server)} and customer = ${bind(payload.customer)}${state ? ` and polar_id = (select polar_id from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)})` : ""})`,
-    )
-    const where = state
+    if (payload.customer === null) row.push("null")
+    else {
+      let owner = `select id from polar_links where server = ${bind(server)} and customer = ${bind(payload.customer)}`
+      if (state)
+        owner += ` and polar_id = (select polar_id from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)})`
+      if (orderedAt) owner += ` and (orders_from is null or orders_from <= ${bind(orderedAt)})`
+      row.push(`(${owner})`)
+    }
+    let where = state
       ? `exists (select 1 from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)} and version = ${bind(state.version)})`
       : "1 = 1"
+    if (state?.recipient !== undefined)
+      where += ` and exists (select 1 from polar_links where server = ${bind(server)} and id = ${bind(state.recipient)} and customer = ${bind(state.customer)} and ended_at is null)`
     const [from, twice] =
       dialect === "mysql" ? [" from dual", "on duplicate key update id = values(id)"] : ["", "on conflict do nothing"]
     return {

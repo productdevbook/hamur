@@ -1,3 +1,4 @@
+import { lockCustomer } from "./links.ts"
 import type { Database } from "@hamur/db"
 import type { PolarServer } from "../types.ts"
 
@@ -84,7 +85,7 @@ export async function claimCheckout(
       ? db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on duplicate key update product = values(product)`
       : db.run`insert into polar_checkouts (server, customer_id, product, to_path, back_path, expires_at) values (${server}, ${customer}, ${product}, ${to}, ${back}, ${FREE}) on conflict do nothing`
   const claim = db.run`update polar_checkouts set checkout_id = null, url = null, to_path = ${to}, back_path = ${back}, expires_at = ${until}, paid_at = null, order_id = null, check_at = null where server = ${server} and customer_id = ${customer} and product = ${product} and expires_at = ${before?.read ?? FREE}`
-  const written = await db.batch([...(before ? [] : [add]), claim])
+  const written = await db.batch([lockCustomer(db, server, customer), ...(before ? [] : [add]), claim])
   return written.at(-1)!.changes > 0
 }
 

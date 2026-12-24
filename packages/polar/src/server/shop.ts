@@ -24,6 +24,7 @@ export interface ShopOptions {
   /** The state of a customer, asked of Polar. */
   read(id: string): Promise<DatedState>
   store: Events["store"]
+  link: Events["link"]
   /** The external ID of the product with Polar's ID. */
   externalIdOf(polarId: string): Promise<string | null>
   /** The customer of the request, whose answer no cache keeps. */
