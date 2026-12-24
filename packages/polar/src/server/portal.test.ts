@@ -189,6 +189,31 @@ describe("changePlan", () => {
     expect(app.calls.filter((call) => call !== SUBSCRIPTIONS)).toEqual([])
   })
 
+  /** Has the first subscription be one of another app of the organization. */
+  const elsewhere = async () => {
+    const data = await stored()
+    data.subscriptions[0].product = "other-app"
+    await writeFile(app.file, JSON.stringify(data))
+  }
+
+  test("never changes the subscription of another app, which is none here", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    await elsewhere()
+    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "none" })
+    await app.act("failPayment", "u1")
+    expect(await change("pro-yearly")).toEqual({ status: 409, reason: "none" })
+    expect(app.calls.filter((call) => call.startsWith("PATCH"))).toEqual([])
+    expect(await sold()).toMatchObject([{ product: "other-app" }])
+  })
+
+  test("changes the one of this app beside one of another", async () => {
+    await app.act("pay", "u1", "team-monthly")
+    await elsewhere()
+    await app.act("pay", "u1", "pro-monthly")
+    expect(await change("pro-yearly")).toEqual(ACCOUNT)
+    expect((await sold()).map(({ product }) => product)).toEqual(["other-app", "pro-yearly"])
+  })
+
   test("is payment for a 402 and busy for a 409, and the plan stays", async () => {
     await app.act("pay", "u1", "pro-monthly")
     app.state.failPatch = 402

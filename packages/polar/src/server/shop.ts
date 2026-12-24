@@ -100,9 +100,12 @@ export function createShop(options: ShopOptions) {
       })
     },
 
-    /** `null` for a product the config does not list. */
-    nameOf: (product: string | null): ProductName | null =>
-      product !== null && Object.hasOwn(names.products, product) ? (product as ProductName) : null,
+    /** Those of a product the config lists. The others may belong to another app of the organization. */
+    ownOf: <T extends { product: string | null }>(held: readonly T[]): Array<T & { product: ProductName }> =>
+      held.filter(
+        (row): row is T & { product: ProductName } =>
+          row.product !== null && Object.hasOwn(names.products, row.product),
+      ),
 
     addressOf: (event: HamurEvent, path: string): string => absoluteUrl(origin(event), baseURL, path),
 

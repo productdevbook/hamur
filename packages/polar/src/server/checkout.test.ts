@@ -159,6 +159,41 @@ describe("someone with a subscription", () => {
     expect(await start("pro-monthly")).toEqual(unpaid)
     expect(made()).toBe(0)
   })
+
+  /** Sells `product` and has the first subscription be one of another app. */
+  const elsewhere = async (...products: string[]) => {
+    for (const product of products) await app.act("pay", "u1", product)
+    const data = JSON.parse(await readFile(app.file, "utf8"))
+    data.subscriptions[0].product = "other-app"
+    await writeFile(app.file, JSON.stringify(data))
+    app.state.now += 60_000
+    await app.access.refreshBilling(app.visit("u1"))
+    app.calls.length = 0
+  }
+
+  test("of another app is told so, whether it is paid or not, and is sold one when the call says so", async () => {
+    await elsewhere("pro-monthly")
+    expect(await start("pro-monthly")).toEqual({ status: 409, reason: "elsewhere" })
+    await app.act("failPayment", "u1")
+    expect(await start("pro-monthly")).toEqual({ status: 409, reason: "elsewhere" })
+    expect(made()).toBe(0)
+    const url = await start("pro-monthly", { additional: "elsewhere" })
+    expect(url).toStartWith(ORIGIN)
+    expect(await start("pro-monthly", { additional: true })).toBe(url)
+    await pay(url)
+    expect(await start("pro-monthly", { additional: "elsewhere" })).toEqual(SUBSCRIBED)
+  })
+
+  test("of another app is not sold what they own", async () => {
+    await elsewhere("team-monthly")
+    await app.act("pay", "u1", "pro-forever")
+    expect(await start("pro-monthly", { additional: "elsewhere" })).toEqual({ status: 409, reason: "owned" })
+  })
+
+  test("of another app and one of this app is told of the one of this app", async () => {
+    await elsewhere("team-monthly", "pro-monthly")
+    expect(await start("pro-yearly")).toEqual(SUBSCRIBED)
+  })
 })
 
 describe("someone who owns it", () => {
