@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { writeManyPagesAndIsland } from "../utils/many-pages.ts"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 /** Two rules of one specificity on one element: the later one wins. */
@@ -479,3 +480,154 @@ for (const bundle of ["split", "single"] as const)
       },
     )
   })
+
+/** Who has a rule for each probe; one stylesheet of the page has them in the order page, joined, own, with the layout's ahead. */
+const PROBES = { "joined-framed": 31, "joined-own": 33, "framed-own": 33, "page-joined": 31, "page-framed": 34 }
+const OWNERS = { joined: 31, framed: 32, own: 33, page: 34, boxed: 35 }
+const sheetOf = (name: keyof typeof OWNERS) =>
+  [`only-${name}`, ...Object.keys(PROBES).filter((probe) => probe.split("-").includes(name))]
+    .map((selector) => rule(selector, OWNERS[name]))
+    .join("")
+const latePart = (name: string) => `import "./${name}.css"
+export default () => <p id="${name}" className="only-${name}">${name}</p>
+`
+const opener = (name: string, Part: string) =>
+  `<button type="button" id="open-${name}" onClick={() => setOpen((now) => now + " ${name}")} />
+      <Suspense>{open.includes("${name}") && <${Part} />}</Suspense>`
+
+/** A page that opens what a module of a joined file loads with import(), and a part of its own. */
+const latePage = (title: string, open = "") => `import { lazy, Suspense, useState } from "react"
+import "../late/page.css"
+import { Joined, part1 } from "../parts/part1.js"
+const Own = lazy(() => import("../late/own.jsx"))
+export default function Page() {
+  const [open, setOpen] = useState("${open}")
+  return (
+    <main>
+      <h1>${title}</h1>
+      ${Object.keys(PROBES)
+        .map((probe) => `<i id="${probe}" className="${probe}">{part1()}</i>`)
+        .join("\n      ")}
+      ${opener("joined", "Joined")}
+      ${opener("own", "Own")}
+    </main>
+  )
+}
+`
+
+browserDescribe("the CSS of what a module of a joined file loads with import()", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "lazy-styles-joined", (root) =>
+      writeManyPagesAndIsland(root, {
+        "hamur.config.ts": `import { defineConfig } from "hamur"
+export default defineConfig(() => ({ framework: "react", islands: true, routeRules: { "/p2": { prerender: true } } }))
+`,
+        ...Object.fromEntries(
+          Object.keys(OWNERS).flatMap((name) => [
+            [`app/late/${name}.css`, sheetOf(name as keyof typeof OWNERS)],
+            [`app/late/${name}.jsx`, latePart(name)],
+          ]),
+        ),
+        "app/parts/part1.js": `import { lazy } from "react"
+export const Joined = lazy(() => import("../late/joined.jsx"))
+export const part1 = () => "part 1"
+`,
+        "app/layouts/default.jsx": `import { lazy, Suspense, useState } from "react"
+const Framed = lazy(() => import("../late/framed.jsx"))
+export default function Layout({ children }) {
+  const [open, setOpen] = useState("")
+  return (
+    <section>
+      ${opener("framed", "Framed")}
+      {children}
+    </section>
+  )
+}
+`,
+        "app/pages/p1.jsx": latePage("page 1"),
+        "app/pages/p2.jsx": latePage("page 2", "joined"),
+        "app/islands/Box.jsx": `import { lazy, Suspense, useState } from "react"
+import { part2 } from "../parts/part2.js"
+const Boxed = lazy(() => import("../late/boxed.jsx"))
+export default function Box() {
+  const [open, setOpen] = useState("")
+  return (
+    <div>
+      {part2()}
+      ${opener("boxed", "Boxed")}
+    </div>
+  )
+}
+`,
+      }),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "lazy-styles-joined",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+  const probes = async (page: Page) =>
+    Object.fromEntries(
+      await Promise.all(Object.keys(PROBES).map(async (probe) => [probe, await red(page, probe)] as const)),
+    )
+  const linked = async (page: Page) => {
+    const text = (await sheets(page)).join("")
+    return Object.keys(OWNERS).filter((name) => text.includes(`.only-${name}`))
+  }
+
+  browserTest("the module is in one file with others of the start", target, async () => {
+    const dir = join(server!.root, ".output/public/_hamur")
+    const texts = await Promise.all(
+      (await readdir(dir)).filter((name) => name.endsWith(".js")).map((name) => Bun.file(join(dir, name)).text()),
+    )
+    const holding = (part: number) => texts.findIndex((text) => new RegExp(`["'\`]part ${part}["'\`]`).test(text))
+    expect(holding(1)).toBeGreaterThan(-1)
+    expect(holding(1)).toBe(holding(0))
+  })
+
+  for (const [how, first] of [
+    ["a first load", "/p1"],
+    ["a navigation", "/"],
+  ] as const)
+    for (const order of [
+      ["joined", "framed", "own"],
+      ["own", "framed", "joined"],
+    ])
+      browserTest(`comes with the import(), in the page's order: ${how}, ${order.join()}`, target, async (page) => {
+        await page.goto(first)
+        if (first === "/") await follow(page, "/p1", "page 1")
+        expect(await linked(page)).toEqual(["page"])
+        for (const [at, name] of order.entries()) {
+          await open(page, name)
+          expect((await linked(page)).toSorted()).toEqual(["page", ...order.slice(0, at + 1)].toSorted())
+        }
+        expect(await probes(page)).toEqual(PROBES)
+        expect(page.problems()).toEqual([])
+      })
+
+  browserTest("is linked by a prerendered page that shows it, and the rest comes later", target, async (page) => {
+    await page.goto("/p2")
+    expect(await linked(page)).toEqual(["joined", "page"])
+    expect(await red(page, "joined")).toBe(OWNERS.joined)
+    for (const name of ["own", "framed"]) await open(page, name)
+    expect(await probes(page)).toEqual(PROBES)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("is styled in an island of an island page", target, async (page) => {
+    await page.gotoScriptFree("/alone")
+    await page.waitFor(
+      () =>
+        page.evaluate<boolean>(
+          "(() => { document.getElementById('open-boxed').click(); return document.getElementById('boxed') !== null })()",
+        ),
+      (shown) => shown,
+      "the island's part",
+    )
+    expect(await red(page, "boxed")).toBe(OWNERS.boxed)
+    expect(page.problems()).toEqual([])
+  })
+})
