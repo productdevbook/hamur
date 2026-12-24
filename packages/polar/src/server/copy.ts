@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
+import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
@@ -77,7 +78,11 @@ const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange
     (["granted", "revoked"] as const).flatMap((kind) =>
       (kind === "granted" ? granted : revoked).map(async (benefit): Promise<NewEvent> => {
         const fact = await sha256Hex(JSON.stringify([id, benefit, asOf.toISOString()]))
-        return { id: `access.${kind}:${fact}`, name: `polar.access.${kind}`, payload: { customer: id, benefit } }
+        return {
+          id: `access.${kind}:${fact}`,
+          name: `polar.access.${kind}`,
+          payload: { customer: id, benefit: benefit as BenefitName },
+        }
       }),
     ),
   )

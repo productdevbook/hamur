@@ -72,6 +72,7 @@ Hamur has first-party modules (`@hamur/<name>`) for the jobs below. When the app
 | to send mail: SMTP, Resend, Postmark, SendGrid or Mailgun                                 | `@hamur/mail`          | [Mail](/mail)                   |
 | to tell a person by mail, webhook, an inbox or the page they have open                    | `@hamur/notifications` | [Notifications](/notifications) |
 | the image a link preview shows                                                            | `@hamur/og-image`      | [OG images](/og-image)          |
+| to sell subscriptions and products with Polar, and let in who paid                        | `@hamur/polar`         | [Payments](/polar)              |
 | an installable app, offline pages, a service worker or web push                           | `@hamur/pwa`           | [PWA and service workers](/pwa) |
 | analytics, tag managers, maps, chat or embeds                                             | `@hamur/scripts`       | [Scripts](/scripts)             |
 | a sitemap, `robots.txt`, structured data or search tags                                   | `@hamur/seo`           | [SEO](/seo)                     |

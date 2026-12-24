@@ -30,6 +30,8 @@ const OBJECTS = {
     '<path d="M32 6c-13 0-18 10-18 22 0 12-6 16-8 24h52c-2-8-8-12-8-24C50 16 45 6 32 6z" fill="#f0a830"/><path d="M34 6c11 1 16 10 16 22 0 12 6 16 8 24H46c0-18 0-36-12-46z" fill="rgba(16,22,32,.17)"/><path d="M24 54h16a8 8 0 0 1-16 0z" fill="#8a5a34"/>',
   "m-og-image":
     '<rect x="3" y="12" width="58" height="50" rx="4" fill="#dbe5f4"/><path d="M3 16a4 4 0 0 1 4-4h50a4 4 0 0 1 4 4v24H3z" fill="#7c5cd6"/><path d="M12 32l9-10 8 8 6-5 10 9" fill="none" stroke="#fff" stroke-width="4"/><path d="M10 48h34M10 55h22" stroke="#7d92b5" stroke-width="4"/>',
+  "m-polar":
+    '<rect x="3" y="14" width="58" height="40" rx="5" fill="#3a78d8"/><path d="M3 22h58v9H3z" fill="#14213d"/><rect x="10" y="38" width="12" height="9" rx="2" fill="#f0a830"/><path d="M28 43h14" stroke="#bfe0f7" stroke-width="4"/><path d="M50 14h6a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5h-6z" fill="rgba(16,22,32,.17)"/>',
   "m-pwa":
     '<rect x="15" y="4" width="34" height="58" rx="6" fill="#14213d"/><rect x="19" y="10" width="26" height="44" fill="#8db6f3"/><rect x="23" y="15" width="8" height="8" rx="2" fill="#e4574c"/><rect x="34" y="15" width="8" height="8" rx="2" fill="#2fa36b"/><rect x="23" y="27" width="8" height="8" rx="2" fill="#f0a830"/><path d="M41 4h2a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6h-2z" fill="rgba(16,22,32,.17)"/>',
   "m-scripts":
