@@ -106,11 +106,26 @@ const fieldOf = (schema: Schema | undefined, name: string): string | undefined =
   return property && typeOf(property)
 }
 
-/** The types of the fields the module uses, as the file has them. */
+/** Represent query parameters like schema fields so both use the same type and optionality checks. */
+function queryOf(doc: OpenApi, key: string): Schema | undefined {
+  const [method, path] = key.split(" ") as [string, string]
+  const operation = doc.paths[path]?.[method.toLowerCase()]
+  if (!operation) return undefined
+  const query = operation.parameters?.filter((p) => p.in === "query") ?? []
+  return {
+    properties: Object.fromEntries(query.map((p) => [p.name, p.schema ?? {}])),
+    required: query.filter((p) => p.required).map((p) => p.name),
+  }
+}
+
 export function typesOf(doc: OpenApi, fields: Fields): Types {
+  const all = {
+    ...fields.schemas,
+    ...Object.fromEntries(Object.entries(fields.operations).filter(([, query]) => query.length)),
+  }
   return Object.fromEntries(
-    Object.entries(fields.schemas).map(([name, used]) => {
-      const schema = doc.components.schemas[name]
+    Object.entries(all).map(([name, used]) => {
+      const schema = name.includes(" ") ? queryOf(doc, name) : doc.components.schemas[name]
       const named = used.flatMap((field) => {
         const type = fieldOf(schema, field)
         return type === undefined ? [] : [[schema?.required?.includes(field) ? field : `${field}?`, type]]
@@ -150,7 +165,7 @@ function sentSchemas(doc: OpenApi, operations: string[]): Set<string> {
 
 function changesOf(recorded: Types, doc: OpenApi, same: (before: string, now: string) => boolean): string[] {
   return Object.entries(recorded).flatMap(([name, before]) => {
-    const schema = doc.components.schemas[name]
+    const schema = name.includes(" ") ? queryOf(doc, name) : doc.components.schemas[name]
     if (!schema) return [`${name} is gone`]
     if (typeof before === "string") {
       const now = typeOf(schema)
@@ -159,7 +174,7 @@ function changesOf(recorded: Types, doc: OpenApi, same: (before: string, now: st
     return Object.entries(before).flatMap(([key, type]) => {
       const field = key.replace("?", "")
       const now = fieldOf(schema, field)
-      if (now === undefined) return [`${name}.${field} is gone`]
+      if (now === undefined) return [name.includes(" ") ? `${name} takes no ${field}` : `${name}.${field} is gone`]
       const optional = !schema.required?.includes(field)
       return [
         ...(same(type, now) ? [] : [`${name}.${field} is ${now} and was ${type}`]),

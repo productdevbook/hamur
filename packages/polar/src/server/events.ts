@@ -94,6 +94,9 @@ export function createEvents({
       await db.run`update polar_events set due_at = ${until} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${row.due_at}`
     if (changes === 0) return true
     const payload: unknown = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload
+    // A listener can still be waiting on an event stored before duplicate detection.
+    if (row.name === "polar.order.paid" && payload && typeof payload === "object" && !("duplicateOf" in payload))
+      Object.assign(payload, { duplicateOf: null })
     const access =
       row.name === "polar.access.granted" || row.name === "polar.access.revoked"
         ? (payload as PolarAccessGranted)

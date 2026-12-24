@@ -13,6 +13,7 @@
   },
   "Checkout": {
     "id": "uuid",
+    "created_at": "time",
     "status": "CheckoutStatus",
     "url": "string",
     "expires_at": "time",
@@ -23,7 +24,8 @@
     "return_url?": "string|null"
   },
   "CustomerSession": {
-    "customer_portal_url": "string"
+    "customer_portal_url": "string",
+    "customer_id": "uuid"
   },
   "CustomerStateIndividual": {
     "external_id?": "string|null",
@@ -133,11 +135,33 @@
     "refunded_amount": "integer",
     "refunded_tax_amount": "integer",
     "currency": "string",
+    "subscription": "OrderSubscription|null",
     "billing_reason": "OrderBillingReason",
     "product_id": "uuid|null",
     "subscription_id": "uuid|null",
     "checkout_id": "uuid|null",
     "customer": "OrderCustomer"
+  },
+  "OrderSubscription": {
+    "status": "SubscriptionStatus",
+    "product_id": "uuid",
+    "current_period_start": "time",
+    "current_period_end": "time"
+  },
+  "ListResource_Event_": {
+    "items": "Event[]",
+    "pagination": "Pagination"
+  },
+  "OrderPaidEvent": {
+    "name": "\"order.paid\"",
+    "source": "\"system\"",
+    "timestamp": "time",
+    "customer_id": "uuid|null",
+    "metadata": "OrderPaidMetadata"
+  },
+  "OrderPaidMetadata": {
+    "order_id": "string",
+    "product_id?": "string"
   },
   "OrderCustomer": {
     "id": "uuid",
@@ -259,6 +283,13 @@
   "EventsIngest": {
     "events": "(EventCreateCustomer|EventCreateExternalCustomer)[]"
   },
+  "EventCreateCustomer": {
+    "name": "string",
+    "external_id?": "string|null",
+    "customer_id": "uuid",
+    "timestamp?": "time",
+    "metadata?": "EventMetadataInput"
+  },
   "EventCreateExternalCustomer": {
     "name": "string",
     "external_id?": "string|null",
@@ -313,5 +344,67 @@
     "loc": "(string|integer)[]",
     "msg": "string",
     "type": "string"
+  },
+  "GET /v1/customers/": {
+    "email?": "string|null",
+    "active?": "boolean|null",
+    "page?": "integer",
+    "limit?": "integer",
+    "sorting?": "CustomerSortProperty[]|null"
+  },
+  "DELETE /v1/customers/external/{external_id}": {
+    "anonymize?": "boolean"
+  },
+  "GET /v1/subscriptions/": {
+    "external_customer_id?": "string|string[]|null",
+    "customer_id?": "uuid|uuid[]|null",
+    "status?": "SubscriptionStatus|SubscriptionStatus[]|null",
+    "limit?": "integer",
+    "page?": "integer"
+  },
+  "GET /v1/orders/": {
+    "customer_id?": "uuid|uuid[]|null",
+    "external_customer_id?": "string|string[]|null",
+    "external_product_id?": "string|string[]|null",
+    "billing_reason?": "OrderBillingReason|OrderBillingReason[]|null",
+    "status?": "OrderStatus|OrderStatus[]|null",
+    "created_after?": "time|null",
+    "page?": "integer",
+    "limit?": "integer",
+    "sorting?": "OrderSortProperty[]|null"
+  },
+  "GET /v1/events/": {
+    "customer_id?": "uuid|uuid[]|null",
+    "source?": "EventSource|EventSource[]|null",
+    "name?": "string|string[]|null",
+    "start_timestamp?": "time|null",
+    "limit?": "integer"
+  },
+  "GET /v1/refunds/": {
+    "order_id?": "uuid|uuid[]|null",
+    "page?": "integer",
+    "limit?": "integer",
+    "sorting?": "RefundSortProperty[]|null"
+  },
+  "GET /v1/products/": {
+    "external_id?": "string|string[]|null",
+    "catalog_status?": "CatalogStatus|CatalogStatus[]|null",
+    "page?": "integer",
+    "limit?": "integer"
+  },
+  "GET /v1/benefits/": {
+    "external_id?": "string|string[]|null",
+    "page?": "integer",
+    "limit?": "integer"
+  },
+  "GET /v1/meters/": {
+    "external_id?": "string|string[]|null",
+    "catalog_status?": "CatalogStatus|CatalogStatus[]|null",
+    "page?": "integer",
+    "limit?": "integer"
+  },
+  "GET /v1/webhooks/endpoints": {
+    "page?": "integer",
+    "limit?": "integer"
   }
 }

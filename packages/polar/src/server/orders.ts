@@ -11,7 +11,7 @@ import type { Events } from "./events.ts"
 import { linkTo } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
-import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
+import { amount, fieldsOf, isObject, orNull, polarIdOf, readable, text, time } from "./state.ts"
 import { HAMUR_W7222 } from "../diagnostics/HAMUR_W7222.ts"
 
 /** What is read of an order of Polar. */
@@ -119,7 +119,82 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     return name !== null && Object.hasOwn(names.products, name) ? (name as ProductName) : undefined
   }
 
-  async function newsOf(order: PolarOrder, { at, paidAt, refunded }: OrderNews): Promise<NewEvent[]> {
+  /** A paid event can arrive before an earlier one. The order's creation time is not its payment time. */
+  async function duplicateOf(order: PolarOrder, product: ProductName, from: Date): Promise<string | null> {
+    const benefits = names.products[product]!.benefits
+    const covers = (name: string) =>
+      name !== product && benefits.every((benefit) => names.products[name]!.benefits.includes(benefit))
+    if (!benefits.length || !Object.keys(names.products).some(covers)) return null
+    const customer = order.customer.id
+    const result = await call("GET", "/v1/events/", {
+      query: {
+        customer_id: customer,
+        source: "system",
+        name: "order.paid",
+        start_timestamp: from.toISOString(),
+        limit: 100,
+      },
+    })
+    if (!result.ok || !isObject(result.data) || !Array.isArray(result.data.items)) return null
+    const payments = []
+    for (const item of result.data.items) {
+      if (!isObject(item) || item.source !== "system" || item.name !== "order.paid" || item.customer_id !== customer)
+        continue
+      const { metadata, timestamp } = item
+      if (
+        !isObject(metadata) ||
+        typeof metadata.order_id !== "string" ||
+        typeof metadata.product_id !== "string" ||
+        typeof timestamp !== "string"
+      )
+        continue
+      const at = Date.parse(timestamp)
+      if (!(at >= from.getTime())) continue
+      // Keep Polar's microseconds. Its order ID breaks exact ties regardless of webhook order.
+      const micros = at * 1000 + Number((/\.(\d+)/.exec(timestamp)?.[1] ?? "").padEnd(6, "0").slice(3, 6))
+      payments.push({ id: metadata.order_id, product: metadata.product_id, micros })
+    }
+    const current = payments.find((p) => p.id === order.id && p.product === order.product)
+    if (!current) return null
+    for (const p of payments) {
+      if (p.id === order.id || p.micros > current.micros || (p.micros === current.micros && p.id > order.id)) continue
+      const name = await externalIdOf(p.product)
+      if (!name || !Object.hasOwn(names.products, name) || !covers(name)) continue
+      const answer = await call("GET", `/v1/orders/${encodeURIComponent(p.id)}`)
+      if (!answer.ok) return null
+      const prior = orderOf(answer.data)
+      if (
+        !prior ||
+        prior.id !== p.id ||
+        prior.customer.id !== customer ||
+        prior.product !== p.product ||
+        !prior.paid ||
+        prior.full ||
+        prior.amount <= 0
+      )
+        continue
+      if (prior.reason === "purchase") return prior.id
+      if (prior.reason !== "subscription_create" || !isObject(answer.data)) continue
+      const sub = answer.data.subscription
+      if (
+        isObject(sub) &&
+        sub.status === "active" &&
+        sub.product_id === p.product &&
+        typeof sub.current_period_start === "string" &&
+        Date.parse(sub.current_period_start) <= current.micros / 1000 &&
+        typeof sub.current_period_end === "string" &&
+        Date.parse(sub.current_period_end) > current.micros / 1000
+      )
+        return prior.id
+    }
+    return null
+  }
+
+  async function newsOf(
+    order: PolarOrder,
+    { at, paidAt, refunded }: OrderNews,
+    checkedFrom?: Date,
+  ): Promise<NewEvent[]> {
     const paid = order.paid ? paidAt : undefined
     const givenBack = refunded === true && order.refunded > 0
     if (!paid && !givenBack) return []
@@ -143,6 +218,15 @@ export function createOrders({ server, names, database, call, externalIdOf, even
         orderedAt: new Date(order.createdAt),
         payload: {
           ...shared,
+          // Missing scope or inconclusive evidence must never prevent a payment notification.
+          duplicateOf:
+            checkedFrom &&
+            shared.customer &&
+            !order.full &&
+            order.amount > 0 &&
+            (order.reason === "purchase" || order.reason === "subscription_create")
+              ? await duplicateOf(order, product, checkedFrom).catch(() => null)
+              : null,
           amount: order.amount,
           tax: order.tax,
           reason: order.reason,
@@ -168,23 +252,31 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
   }
 
-  async function markCheckout({ id, checkout, full, paid, createdAt, customer }: PolarOrder): Promise<string> {
-    if (checkout === null) return "nothing to do"
+  async function markCheckout({
+    id,
+    checkout,
+    full,
+    paid,
+    createdAt,
+    customer,
+  }: PolarOrder): Promise<{ result: string; checkedFrom?: Date }> {
+    if (checkout === null) return { result: "nothing to do" }
     if (full) {
       await markRefunded(database(), server, checkout)
-      return "stored"
+      return { result: "stored" }
     }
     const row = await checkoutById(database(), server, checkout)
-    if (!row || !paid) return "nothing to do"
+    if (!row || !paid) return { result: "nothing to do" }
     // Polar may sell to a customer of the app who has the email address of the guest.
     if (row.guest) {
       await markPaid(database(), server, checkout, new Date(createdAt))
-      return "stored"
+      return { result: "stored" }
     }
-    if (customer.externalId !== row.customer) return "not stored, the order is another customer's than the checkout"
+    if (customer.externalId !== row.customer)
+      return { result: "not stored, the order is another customer's than the checkout" }
     await markPaid(database(), server, checkout, new Date(createdAt))
     await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
-    return "stored"
+    return { result: "stored", checkedFrom: row.checkedFrom }
   }
 
   return {
@@ -205,11 +297,11 @@ export function createOrders({ server, names, database, call, externalIdOf, even
 
     /** Marks the checkout of the order, has its buyer read and writes the events of `news`; says what was done. */
     async apply(order: PolarOrder, news: OrderNews): Promise<string> {
-      const marked = await markCheckout(order)
-      const told = await newsOf(order, news)
+      const { result, checkedFrom } = await markCheckout(order)
+      const told = await newsOf(order, news, checkedFrom)
       const written = await events.write(told)
       if (news.paidAt && written.includes(paidEventId(order.id))) await warnOfDeleted(order, news.paidAt)
-      return told.length && marked === "nothing to do" ? "stored" : marked
+      return told.length && result === "nothing to do" ? "stored" : result
     },
   }
 }

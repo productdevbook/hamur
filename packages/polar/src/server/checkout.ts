@@ -172,7 +172,7 @@ export function createCheckout(shop: Shop) {
   async function create(
     { event, name, back, options }: GuestSale,
     buyer?: Customer,
-  ): Promise<{ id: string; url: string; expiresAt: Date } | CheckoutFailure> {
+  ): Promise<{ id: string; url: string; expiresAt: Date; checkedFrom?: Date } | CheckoutFailure> {
     const ip = getRequestIP(event)
     const own = buyer?.linked === undefined ? buyer : undefined
     const body = {
@@ -197,11 +197,20 @@ export function createCheckout(shop: Shop) {
     }
     if (buyer?.linked && (!isObject(answer.data) || answer.data.customer_id !== buyer.linked.polarId))
       return { reason: "busy" }
-    const { id, url, expires_at: expires }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
+    const {
+      id,
+      url,
+      expires_at: expires,
+      created_at: created,
+    }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
     if (!text(id) || !text(url) || !/^https?:\/\//.test(url))
       throw unavailable(`answered POST ${PATH} without a checkout`, {})
     const expiresAt = Date.parse(String(expires))
-    return { id, url, expiresAt: new Date(Number.isNaN(expiresAt) ? now() + DAY : expiresAt) }
+    const checkedFrom =
+      buyer && options.additional !== true && typeof created === "string" && Number.isFinite(Date.parse(created))
+        ? new Date(created)
+        : undefined
+    return { id, url, checkedFrom, expiresAt: new Date(Number.isNaN(expiresAt) ? now() + DAY : expiresAt) }
   }
 
   /** The address of a checkout of its own for each call: nothing tells a guest from the next one. */
@@ -281,7 +290,13 @@ export function createCheckout(shop: Shop) {
         cleared = row.checkoutId
       }
       if (await paidPurchase(sale)) return { reason: "owned" }
-      if (reuse !== undefined) return reuse
+      if (reuse !== undefined) {
+        // A later click can explicitly ask to buy again using the same address.
+        if (sale.options.additional === true)
+          await database()
+            .run`update polar_checkouts set checked_from = null where server = ${server} and checkout_id = ${row!.checkoutId!}`
+        return reuse
+      }
       if (polarId === undefined) {
         const own = await introduce(sale.buyer)
         if (typeof own !== "string") return own

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { POLAR_FIELDS } from "../packages/polar/src/polar-fields.ts"
 import { problemsOf, typeOf, typesOf, versionsIn, type Fields, type OpenApi } from "./check-polar-api.ts"
 
 const FIELDS: Fields = {
@@ -97,6 +98,23 @@ test.each<[string, (doc: any) => void, string[]]>([
 ])("%s: the line names it", (_, change, problems) => {
   expect(after(change)).toEqual(problems)
 })
+
+test.each(["external_customer_id", "customer_id", "external_product_id", "billing_reason", "status"])(
+  "orders filter %s is watched for removal and type changes",
+  (name) => {
+    const key = "GET /v1/orders/"
+    expect(POLAR_FIELDS.operations[key]).toContain(name)
+    const fields = { ...FIELDS, operations: { [key]: [name] } }
+    const doc = file()
+    const filter = { name, in: "query", schema: { type: "string" } }
+    doc.paths["/v1/orders/"]!.get!.parameters = [filter]
+    const before = typesOf(doc, fields)
+    filter.schema.type = "integer"
+    expect(problemsOf(doc, fields, before, {})).toEqual([`${key}.${name} is integer and was string`])
+    doc.paths["/v1/orders/"]!.get!.parameters = []
+    expect(problemsOf(doc, fields, before, {})).toEqual([`${key} takes no ${name}`])
+  },
+)
 
 test("a type is one line of text", () => {
   expect(typeOf({ type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } })).toBe(

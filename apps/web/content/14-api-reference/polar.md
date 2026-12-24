@@ -119,6 +119,7 @@ interface PolarOrderPaid {
   currency: string
   reason: string // "purchase", "subscription_create", "subscription_cycle" for a renewal, or another of Polar's
   subscription: string | null // Polar's ID; null for a one-time purchase
+  duplicateOf: string | null // earlier order covering this purchase
   paidAt: string // an ISO 8601 time
 }
 interface PolarOrderRefunded {
@@ -396,6 +397,36 @@ The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 For a one-time product with benefits, the checkout checks Polar’s orders with `orders:read` before offering a new or existing checkout. A partial refund still counts as a purchase. A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.
 
 `additional: true` leaves out the first four, so a second click can sell the same plan twice; `"elsewhere"` leaves out only that one. It does not make a second checkout beside an open one.
+
+### Two checkouts for the same benefits
+
+Polar cannot close a checkout that the buyer already opened. Someone who opens a monthly plan, buys lifetime access in another tab and then pays for the monthly plan can be charged twice.
+
+On `polar.order.paid`, `duplicateOf` names an earlier paid order for another product that covers every benefit of this purchase. The earlier order must still have money on it. Polar’s payment timestamps decide even if the webhooks arrive in reverse order. Order IDs break an exact tie. A renewal, a product without benefits, one with an extra benefit and a checkout requested with `additional: true` give `null`.
+
+Give the token `events:read` or `events:write` for this check, as well as `orders:read`. Without evidence, including for a guest, an older checkout without a recorded start, or a missing payment in the last 100 payment events since checkout, the field is `null`. That does not prove there was only one payment.
+
+Your app decides whether to refund. This listener refunds a one-time purchase only if its full price before tax is still refundable. It needs `refunds:write`. Polar handles tax. For a subscription, review future payments separately because refunding an order does not cancel the plan.
+
+```ts
+// server/listeners/refund-duplicate.ts
+import { polarRequest } from "@hamur/polar/server"
+import { defineListener } from "hamur/server"
+
+export default defineListener({
+  on: "polar.order.paid",
+  async run({ order, duplicateOf, reason, amount, tax }) {
+    if (!duplicateOf || reason !== "purchase") return
+    const current = await polarRequest("GET", `/v1/orders/${encodeURIComponent(order)}`)
+    if (!current || typeof current !== "object" || !("refundable_amount" in current)) return
+    const refundable = current.refundable_amount
+    if (typeof refundable !== "number" || refundable <= 0 || refundable !== amount - tax) return
+    await polarRequest("POST", "/v1/refunds/", {
+      body: { order_id: order, reason: "duplicate", amount: refundable },
+    })
+  },
+})
+```
 
 ### The way back
 

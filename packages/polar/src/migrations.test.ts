@@ -12,7 +12,7 @@ import type { Database, Dialect } from "../../db/src/types.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 
-const FILES = ["0001_polar.sql", "0002_interval_count.sql", "0003_links.sql"]
+const FILES = ["0001_polar.sql", "0002_interval_count.sql", "0003_links.sql", "0004_checkout_intent.sql"]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
@@ -63,6 +63,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "paid_at",
       "order_id",
       "check_at",
+      "checked_from",
     ],
     primaryKey: ["server", "customer_id", "product"],
   },

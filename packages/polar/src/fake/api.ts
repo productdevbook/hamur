@@ -481,6 +481,30 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: bodies.subscription(change.data, row) }
     },
 
+    "GET /v1/events/"({ change: { data }, query }) {
+      const rows = data.orders
+        .filter((row) => row.paid)
+        .map((row) => ({
+          id: idOf(`paid:${row.id}`),
+          source: "system",
+          name: "order.paid",
+          customer_id: row.customer,
+          timestamp: row.paidAt ?? row.createdAt,
+          metadata: { order_id: row.id, product_id: idOf(`product:${row.product}`), amount: row.amount + row.tax },
+        }))
+      return page(
+        query,
+        rows,
+        {
+          customer_id: (row, values) => values.includes(row.customer_id),
+          source: (row, values) => values.includes(row.source),
+          name: (row, values) => values.includes(row.name),
+          start_timestamp: (row, [start]) => Date.parse(row.timestamp) >= Date.parse(start!),
+        },
+        "-timestamp",
+      )
+    },
+
     "GET /v1/orders/"({ change: { data }, query }) {
       const rows = data.orders.map((row) => bodies.order(data, row))
       return page(
