@@ -84,8 +84,9 @@ export function createEvents({
     const row = await db.first<{
       name: keyof PolarEvents
       payload: unknown
+      recipient: string | null
       due_at: Date | string
-    }>`select name, payload, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
+    }>`select name, payload, recipient, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
     if (!row) return true
     const until = new Date(at.getTime() + CLAIM)
     const { changes } =
@@ -106,13 +107,18 @@ export function createEvents({
       // One that was told late would be the last word on access that has changed since.
       const { customer } = payload as { customer: string | null }
       const link = customer === null ? undefined : await linkTo(db, server, customer)
-      // What the deletion of an account ends is told to nobody.
-      const still = !access ? true : link?.endedAt ? false : await isStill(row.name, access)
+      const owner =
+        link || row.recipient !== null
+          ? link && !link.endedAt && link.id === row.recipient
+            ? link.id
+            : null
+          : customer
+      const still = !access ? true : owner === null ? false : await isStill(row.name, access)
       if (still === undefined) return true
       if (still) {
         try {
           isOver = await isHeard(
-            emit(row.name, link ? { ...(payload as object), customer: link.endedAt ? null : link.id } : payload),
+            emit(row.name, owner === customer ? payload : { ...(payload as object), customer: owner }),
           )
         } catch (error) {
           log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
@@ -128,7 +134,7 @@ export function createEvents({
     } finally {
       if (access && isOver) await endTelling(db, server, access.customer, free)
     }
-    await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null where server = ${server} and id = ${id}`
+    await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null, recipient = null where server = ${server} and id = ${id}`
     return true
   }
 

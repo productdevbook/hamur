@@ -66,13 +66,19 @@ export const insertEvent = (
       return `cast($${first + values.length - 1} as ${typeof value === "string" ? "text" : "timestamptz"})`
     }
     const row = [bind(server), bind(id), bind(name), jsonText(dialect, bind(JSON.stringify(payload))), bind(due)]
+    // A listener can be retried after the link has ended. Remember whose event it was in the same statement.
+    row.push(
+      payload.customer === null
+        ? "null"
+        : `(select id from polar_links where server = ${bind(server)} and customer = ${bind(payload.customer)}${state ? ` and polar_id = (select polar_id from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)})` : ""})`,
+    )
     const where = state
       ? `exists (select 1 from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)} and version = ${bind(state.version)})`
       : "1 = 1"
     const [from, twice] =
       dialect === "mysql" ? [" from dual", "on duplicate key update id = values(id)"] : ["", "on conflict do nothing"]
     return {
-      text: `insert into polar_events (server, id, name, payload, due_at) select ${row.join(", ")}${from} where ${where} ${twice}`,
+      text: `insert into polar_events (server, id, name, payload, due_at, recipient) select ${row.join(", ")}${from} where ${where} ${twice}`,
       values,
     }
   })

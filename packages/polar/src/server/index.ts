@@ -71,16 +71,16 @@ export function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): 
 }
 
 /**
- * Gives the customer of the request what a guest bought with `verifiedEmail`: `"claimed"`, `"none"` without such a guest, or `"taken"`, which
- * changes nothing. Whoever has the address gets the purchases, so call it only once the app has proved that it is the visitor's.
+ * Gives the customer of the request what a guest bought with `verifiedEmail`. With `adopt`, the account can also claim a customer of
+ * another app in your organization. Whoever has the address gets the purchases, so call it only once the app has proved that it is the visitor's.
  */
 export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult> {
   return claim(event, options)
 }
 
 /**
- * Ends what the customer with your ID `id` has, at once, and has them deleted at Polar after the answer, which ends their subscriptions and
- * refunds nothing. Call it when you delete the account, and give its ID to nobody else.
+ * Ends access at once and deletes the customer at Polar after the answer. A linked customer stays at Polar and only this app's
+ * subscriptions end. Neither case refunds a payment. Call it when you delete the account, and give its ID to nobody else.
  */
 export function deleteCustomer(id: string | number): Promise<void> {
   return deletions.deleteCustomer(id)

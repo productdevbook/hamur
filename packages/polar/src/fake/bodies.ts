@@ -17,10 +17,15 @@ const customerOf = (data: FakeData, id: string): FakeCustomer => data.customers.
 export const refundedTax = ({ tax, refunded, amount }: FakeOrder): number => Math.round((tax * refunded) / amount)
 
 /** The units of `meter` the customer with the external ID used. */
-export const usedUnits = (data: FakeData, externalId: string | null, meter: string): number =>
-  data.usage
-    .filter(({ externalCustomerId, name }) => externalCustomerId === externalId && name === meter)
+export function usedUnits(data: FakeData, externalId: string | null, meter: string): number {
+  const id = data.customers.find((customer) => customer.externalId === externalId && customer.deletedAt === null)?.id
+  return data.usage
+    .filter(
+      ({ externalCustomerId, customerId, name }) =>
+        externalCustomerId === externalId && (!customerId || customerId === id) && name === meter,
+    )
     .reduce((sum, { amount }) => sum + amount, 0)
+}
 
 /** What the file holds, written as Polar's API version 2027-01 writes it. `pageOf` gives the address of a page of the fake. */
 export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "portal", key: string) => string) {
@@ -133,8 +138,11 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       active_meters: catalog.meters.flatMap((meter) => {
         if (row.deletedAt !== null) return []
         const first = data.usage.find(
-          ({ externalCustomerId, name }) =>
-            row.externalId !== null && externalCustomerId === row.externalId && name === meter,
+          ({ externalCustomerId, customerId, name }) =>
+            (!customerId || customerId === row.id) &&
+            row.externalId !== null &&
+            externalCustomerId === row.externalId &&
+            name === meter,
         )
         if (!first) return []
         const used = usedUnits(data, row.externalId, meter)

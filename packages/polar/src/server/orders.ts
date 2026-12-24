@@ -99,7 +99,10 @@ export function createOrders({ server, names, database, call, externalIdOf, even
     if (deleted || externalId === null) return null
     const row = await database().first<{
       polar_id: string | null
-    }>`select polar_id from polar_customers where server = ${server} and id = ${externalId}`
+      linked: string | null
+    }>`select (select polar_id from polar_customers where server = ${server} and id = ${externalId}) as polar_id,
+      (select polar_id from polar_links where server = ${server} and customer = ${externalId}) as linked`
+    if (row?.linked && row.linked !== id) return null
     if (!row?.polar_id || row.polar_id === id) return externalId
     const path = customerPath(externalId)
     const answer = await call("GET", path)

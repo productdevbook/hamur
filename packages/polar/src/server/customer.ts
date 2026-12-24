@@ -1,3 +1,4 @@
+import type { Link } from "./links.ts"
 import type { HamurEvent } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
@@ -6,8 +7,8 @@ import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 export interface Customer {
   /** The external ID in Polar. */
   id: string
-  /** The app's ID, for a user who has the customer of another app of the organization. */
-  linked?: string
+  /** The link, for a user who has the customer of another app of the organization. */
+  linked?: Link
   email?: unknown
   /** `false` for an address that may be another's; left out, the app vouches for it. */
   emailVerified?: unknown

@@ -53,6 +53,7 @@ interface UsageRow {
   /** What Polar counts once. */
   id: string
   customer_id: string
+  polar_id: string | null
   meter: string
   amount: number
   used_at: Date | string
@@ -96,10 +97,10 @@ function refusalsOf({ detail }: PolarRefusal, count: number): Map<number, { fiel
   return found
 }
 
-const eventOf = ({ id, customer_id, meter, amount, used_at }: UsageRow) => ({
+const eventOf = ({ id, customer_id, polar_id, meter, amount, used_at }: UsageRow) => ({
   name: meter,
   external_id: id,
-  external_customer_id: customer_id,
+  ...(polar_id ? { customer_id: polar_id } : { external_customer_id: customer_id }),
   timestamp: new Date(used_at).toISOString(),
   metadata: { amount: Number(amount) },
 })
@@ -141,7 +142,7 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       await db.run`update polar_usage set due_at = ${until}, claim = ${claim} where server = ${server} and due_at <= ${at()} and id in (${listValues(ids)})`
     }
     const rows =
-      await db.sql<UsageRow>`select id, customer_id, meter, amount, used_at from polar_usage where server = ${server} and due_at = ${until} and claim = ${claim}`
+      await db.sql<UsageRow>`select id, customer_id, polar_id, meter, amount, used_at from polar_usage where server = ${server} and due_at = ${until} and claim = ${claim}`
     return { claim, until, rows, more: due.length === PAGE }
   }
 
@@ -276,7 +277,8 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       if (!(usedAt instanceof Date) || Number.isNaN(usedAt.getTime()))
         throw wrong("at", "a Date", usedAt instanceof Date ? "an invalid Date" : typeof usedAt)
       if (usedAt.getTime() > now() + AHEAD) throw wrong("at", "a time that has been", usedAt.toISOString())
-      const customer = (await asked("trackUsage", who))?.id
+      const buyer = await asked("trackUsage", who)
+      const customer = buyer?.id
       const db = database()
       const isDeleted = async (id: string) => (await deletedAt(db, server, id)) !== undefined
       if (customer === undefined || (await isDeleted(customer))) throw unauthorized()
@@ -284,9 +286,9 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       const id = callId === undefined ? crypto.randomUUID() : await sha256Hex(JSON.stringify([customer, meter, callId]))
       const due = new Date(Math.max(now(), usedAt.getTime()))
       if (db.dialect === "mysql")
-        await db.run`insert into polar_usage (server, id, call_id, customer_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${meter}, ${amount}, ${usedAt}, ${due}) on duplicate key update id = values(id)`
+        await db.run`insert into polar_usage (server, id, call_id, customer_id, polar_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${buyer?.polarId ?? null}, ${meter}, ${amount}, ${usedAt}, ${due}) on duplicate key update id = values(id)`
       else
-        await db.run`insert into polar_usage (server, id, call_id, customer_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${meter}, ${amount}, ${usedAt}, ${due}) on conflict do nothing`
+        await db.run`insert into polar_usage (server, id, call_id, customer_id, polar_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${buyer?.polarId ?? null}, ${meter}, ${amount}, ${usedAt}, ${due}) on conflict do nothing`
       // Of an account that was deleted meanwhile the row may have come too late to be counted.
       if (await isDeleted(customer)) throw unauthorized()
       void later(sendSoon)

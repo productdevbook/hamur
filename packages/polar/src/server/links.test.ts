@@ -26,7 +26,7 @@ onEachDatabase("hamur_polar_links", (db) => {
 
   interface Data {
     customers: Array<{ externalId: string | null; email: string; name: string | null; deletedAt: string | null }>
-    subscriptions: Array<{ product: string; status: string }>
+    subscriptions: Array<{ id: string; createdAt: string; product: string; status: string }>
     usage: Array<{ externalCustomerId: string }>
   }
   const data = (): Promise<Data> => Bun.file(app.file).json()
@@ -79,6 +79,7 @@ onEachDatabase("hamur_polar_links", (db) => {
     expect(String(((await app.portal.openPortal(app.visit("u1"))) as { to: unknown }).to)).toContain("/portal/")
     await app.usage.trackUsage(app.visit("u1"), "api-calls" as never)
     await app.settle()
+    expect(app.ingested[0]!.events[0]).toHaveProperty("customer_id", expect.any(String))
     expect((await data()).usage.map(({ externalCustomerId }) => externalCustomerId)).toEqual([OTHER])
   })
 
@@ -105,6 +106,46 @@ onEachDatabase("hamur_polar_links", (db) => {
     expect([await claim(), await links()]).toEqual(["taken", []])
   })
 
+  test("a claim that finishes after the account was deleted leaves no link to settle", async () => {
+    await app.act("pay", OTHER, "pro-yearly")
+    await app.settle()
+    const result = await claim("u1", {
+      async adopt() {
+        await app.deleteCustomer("u1")
+        await app.settle()
+        return true
+      },
+    })
+    expect(result).toBe("taken")
+    await app.sync()
+    expect(await links()).toEqual([])
+    expect((await data()).subscriptions.map(({ status }) => status)).toEqual(["active"])
+  })
+
+  test("a linked account is deleted locally without asking Polar to delete a customer", async () => {
+    await claim()
+    await app.deleteCustomer("u1")
+    await app.settle()
+    expect(app.calls.filter((call) => call.startsWith("DELETE "))).toEqual([])
+    await expect(start("handbook")).rejects.toMatchObject({ status: 401 })
+  })
+
+  test("an order whose listener retries after the link ends has no account", async () => {
+    await claim()
+    app.state.listener = async (name) => {
+      if (name === "polar.order.paid") throw new Error("offline")
+    }
+    await pay(await start("handbook"))
+    await app.deleteCustomer("u1")
+    await app.settle()
+    await app.sync(HOUR + 1)
+    expect(await links()).toEqual([])
+    app.state.listener = undefined
+    app.told.length = 0
+    await app.sync(10)
+    expect(app.told).toMatchObject([{ name: "polar.order.paid", payload: { customer: null } }])
+  })
+
   describe("deleting the account", () => {
     beforeEach(async () => {
       await claim()
@@ -128,6 +169,25 @@ onEachDatabase("hamur_polar_links", (db) => {
       await app.sync(HOUR)
       expect([await links(), await app.isDue()]).toEqual([[], false])
       expect(await claim("u2")).toBe("claimed")
+    })
+
+    test("only the plan of this app ends, even on a later page of subscriptions", async () => {
+      const file = await data()
+      const own = file.subscriptions[0]!
+      for (let i = 0; i < 100; i++)
+        file.subscriptions.push({
+          ...own,
+          id: crypto.randomUUID(),
+          createdAt: new Date(app.state.now + i + 1).toISOString(),
+          product: "other-plan",
+        })
+      await Bun.write(app.file, JSON.stringify(file))
+      app.state.now += 1_000
+      await app.deleteCustomer("u1")
+      await app.settle()
+      expect((await data()).subscriptions.filter(({ status }) => status === "canceled")).toMatchObject([
+        { product: "pro-yearly" },
+      ])
     })
 
     test("is done again by polar:sync when Polar is down", async () => {

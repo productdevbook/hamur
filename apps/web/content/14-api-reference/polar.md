@@ -228,7 +228,7 @@ An answer that asked for an event is `private, no-store`, and a cached handler o
 type Who = HamurEvent | { customer: string }
 ```
 
-For an event, the customer is what the file of `polar.customer` returns, and without one the user of the `@hamur/auth` session or of the access token. The user's `id` is the customer's external ID in Polar; a number is made a string, and a user without an `id` is an error. `{ customer }` names one where no request asks, such as in a task. An ID alone is a type error, so one out of a request body is not passed by accident.
+For an event, the customer is what the file of `polar.customer` returns, and without one the user of the `@hamur/auth` session or of the access token. The user's `id` is the customer's external ID in Polar unless you [linked a customer of another app](#a-customer-of-another-app). A number becomes a string. A user without an `id` is an error. `{ customer }` names one where no request asks, such as in a task. An ID alone is a type error, so one out of a request body is not passed by accident.
 
 ### `getBilling`
 
@@ -544,12 +544,9 @@ type ClaimResult = "claimed" | "none" | "taken"
 
 Polar has one customer for an address in an organization. Someone who bought in another of your apps is that customer, and `startCheckout` answers `taken` here. A customer without an external ID is claimed as a guest is. One with an external ID keeps it, so say with `adopt` that this app may use it:
 
-```ts
-await claimPurchases(event, {
-  verifiedEmail: user.email,
-  adopt: async (externalId) => !(await findUser(externalId)),
-})
-```
+Here `hasAccount` looks up an ID in this app's user database.
+
+@include samples/polar/server/claim-shared.ts
 
 `adopt` gets the external ID and answers `true` only when it is no account of this app; otherwise two of your users would share what they paid for. From then on the visitor has that customer: every function of this module and every event still takes and gives your own ID, and a row of `polar_links` holds the pair. It is `taken` whatever `adopt` says when another user has the customer already, or when this app sold to that ID.
 

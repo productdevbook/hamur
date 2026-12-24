@@ -118,7 +118,7 @@ export function createCheckout(shop: Shop) {
       })
       const copied = shop.ownOf(state?.subscriptions ?? [])
       if (copied.length) return has("subscribed", copied)
-      const open = await shop.subscriptionsOf(buyer.id)
+      const open = await shop.subscriptionsOf(buyer.id, buyer.linked)
       const own = shop.ownOf(open)
       const running = own.filter(isRunning)
       if (running.length) return has("subscribed", running)
@@ -141,7 +141,7 @@ export function createCheckout(shop: Shop) {
   async function introduce({ id, linked, email, name }: Customer): Promise<string | CheckoutFailure> {
     const known = await shop.customerAt(id)
     // The address is the other app's to change, and a customer who has gone from Polar just now has no link the next time.
-    if (linked !== undefined) return known?.id ?? { reason: "busy" }
+    if (linked) return known?.id === linked.polarId ? known.id : { reason: "busy" }
     if (known) {
       if (!text(email) || email.toLowerCase() === known.email?.toLowerCase()) return known.id
       const path = `${CUSTOMERS}${encodeURIComponent(known.id)}`
@@ -193,6 +193,8 @@ export function createCheckout(shop: Shop) {
       if (failure) return failure
       throw refused("POST", PATH, answer)
     }
+    if (buyer?.linked && (!isObject(answer.data) || answer.data.customer_id !== buyer.linked.polarId))
+      return { reason: "busy" }
     const { id, url, expires_at: expires }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
     if (!text(id) || !text(url) || !/^https?:\/\//.test(url))
       throw unavailable(`answered POST ${PATH} without a checkout`, {})
@@ -316,7 +318,7 @@ export function createCheckout(shop: Shop) {
         const opened = await openForGuest({ event, name, to, back, options })
         return typeof opened === "string" ? sendTo(event, opened) : fail(409, opened)
       }
-      const buyer = await shop.standing(await shop.buyer(event))
+      const buyer = await shop.standing(event, await shop.buyer(event))
       const { email, emailVerified } = buyer
       // An address of someone else would take it from them at Polar. A database may have 0 or null for false.
       if (text(email) && emailVerified !== undefined && !emailVerified)

@@ -9,10 +9,10 @@ import { readCheckoutState } from "./checkout-state.ts"
 import { dueOfDeleted, hasCheckout, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { deleteAgain, dueDeletions, markDeleted, moveDeletion, type DueDeletion } from "./copy.ts"
 import { customerId } from "./customer.ts"
-import { dueLinks, endLink, moveLink, removeLink, type DueLink } from "./links.ts"
+import { dueLinks, moveLink, removeLink, type DueLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
-import { isMissing, PolarRefusedError, refused, unavailable, type PolarCall } from "./request.ts"
-import { OPEN } from "./shop.ts"
+import { isMissing, PolarRefusedError, refused, type PolarCall } from "./request.ts"
+import { openSubscriptions } from "./shop.ts"
 import { isObject } from "./state.ts"
 import type { Usage } from "./usage.ts"
 
@@ -104,19 +104,6 @@ export function createDeletions({
     }
   }
 
-  /** The open subscriptions of the customer that `query` names, as Polar lists them. */
-  async function subscriptionsOf(
-    query: Record<string, string>,
-  ): Promise<Array<Record<string, unknown> & { id: string }>> {
-    const answer = await call("GET", SUBSCRIPTIONS, { query: { ...query, status: OPEN, limit: 100 } })
-    if (!answer.ok) throw refused("GET", SUBSCRIPTIONS, answer)
-    const items: unknown = isObject(answer.data) ? answer.data.items : undefined
-    if (!Array.isArray(items)) throw unavailable(`answered GET ${SUBSCRIPTIONS} without a list`, {})
-    return items.filter(
-      (item): item is Record<string, unknown> & { id: string } => isObject(item) && typeof item.id === "string",
-    )
-  }
-
   async function revoke(id: string): Promise<void> {
     const path = `${SUBSCRIPTIONS}${encodeURIComponent(id)}`
     const answer = await call("PATCH", path, { body: { revoke: true } })
@@ -135,7 +122,7 @@ export function createDeletions({
     try {
       // Before the list, which then has what the last of them began.
       const isOpen = await hasCheckout(database(), server, due.customer, at(-OVER))
-      const own = (await subscriptionsOf({ external_customer_id: due.customer })).filter(({ product }) => {
+      const own = (await openSubscriptions(call, { customer_id: due.polarId })).filter(({ product }) => {
         const name = isObject(product) ? product.external_id : undefined
         return typeof name === "string" && Object.hasOwn(names.products, name)
       })
@@ -157,7 +144,7 @@ export function createDeletions({
    */
   async function cancel({ id, customer }: DueCheckout, polarId: unknown): Promise<void> {
     if (typeof polarId !== "string") return
-    for (const item of await subscriptionsOf({ customer_id: polarId })) {
+    for (const item of await openSubscriptions(call, { customer_id: polarId })) {
       if (item.checkout_id !== id) continue
       const holder = isObject(item.customer) ? item.customer.external_id : undefined
       if (typeof holder === "string" && holder !== customer) continue
@@ -215,8 +202,6 @@ export function createDeletions({
       // Before anything is written, since Polar could never be asked to delete it.
       customerPath(id)
       await markDeleted(database(), server, id, at())
-      // After it, since a claim that links the account now looks for the deletion once it has.
-      await endLink(database(), server, id, at())
       const event = runningEvent()
       if (event) clearMemo(event)
       void later(() => removeNow(id))

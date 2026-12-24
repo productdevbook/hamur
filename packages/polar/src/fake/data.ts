@@ -113,6 +113,7 @@ export interface FakeUsage {
   /** The `external_id` of the event. */
   id: string | null
   externalCustomerId: string
+  customerId?: string
   name: string
   at: string
   amount: number

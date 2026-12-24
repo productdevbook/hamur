@@ -8,7 +8,7 @@ import { paidSince } from "./checkouts.ts"
 import { readCopy, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
 import type { Events } from "./events.ts"
-import { externalIdFor } from "./links.ts"
+import { linkFor } from "./links.ts"
 import type { DatedState } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
@@ -43,6 +43,7 @@ export interface Access {
 /** Who is asked about, and the event the copy is read for; no event in a task. */
 export interface Asked {
   id: string
+  polarId?: string
   event: HamurEvent | undefined
 }
 
@@ -105,8 +106,8 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   async function customer(event: HamurEvent): Promise<Customer | undefined> {
     const found = await visitor(event)
     if (!found) return undefined
-    const id = await externalIdFor(database(), server, found.id)
-    return id === found.id ? found : { ...found, id, linked: found.id }
+    const linked = await linkFor(database(), server, found.id)
+    return linked ? { ...found, id: linked.customer, linked } : found
   }
 
   /** `id` is the app's. */
@@ -132,11 +133,10 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   function heldBy({ id, event }: Asked): Promise<Held> {
     const reading = async () => {
       // At once, since hardly anyone is linked and nobody else is to wait for it.
-      const [external, copy] = await Promise.all([
-        externalIdFor(database(), server, id),
-        readCopy(database(), server, id),
-      ])
-      return external === id ? { id, copy } : { id: external, copy: await readCopy(database(), server, external) }
+      const [link, copy] = await Promise.all([linkFor(database(), server, id), readCopy(database(), server, id)])
+      if (!link) return { id, copy }
+      const linked = await readCopy(database(), server, link.customer, link.polarId)
+      return linked ? { id: link.customer, copy: linked } : { id, copy }
     }
     return event && !isSocketEvent(event) ? memoized(event, copies, id, reading) : reading()
   }
@@ -186,7 +186,11 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   return {
     async asked(call, who) {
       const asked = await askedOf(call, who)
-      return asked && { ...asked, id: await externalIdFor(database(), server, asked.id) }
+      if (!asked) return undefined
+      const link = await linkFor(database(), server, asked.id)
+      if (!link) return asked
+      if (!(await readCopy(database(), server, link.customer, link.polarId))) return undefined
+      return { ...asked, id: link.customer, polarId: link.polarId }
     },
     checkBenefit,
     customer,

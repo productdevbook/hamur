@@ -25,3 +25,8 @@ export async function checkPassword(email: string, password: string): Promise<Ac
 export async function deleteUser(id: string): Promise<void> {
   accounts.delete(id)
 }
+
+export async function hasAccount(id: string): Promise<boolean> {
+  await seed()
+  return accounts.has(id)
+}

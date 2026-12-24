@@ -3,6 +3,7 @@ import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
+import { endLink } from "./links.ts"
 import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
 import {
@@ -267,10 +268,23 @@ export async function recentCopies(
 }
 
 /** What `server` last said the customer has. A customer who is deleted, or is about to be, has nothing. */
-export async function readCopy(db: Database, server: PolarServer, id: string): Promise<CustomerCopy> {
+export function readCopy(db: Database, server: PolarServer, id: string): Promise<CustomerCopy>
+export function readCopy(
+  db: Database,
+  server: PolarServer,
+  id: string,
+  polarId: string,
+): Promise<CustomerCopy | undefined>
+export async function readCopy(
+  db: Database,
+  server: PolarServer,
+  id: string,
+  polarId?: string,
+): Promise<CustomerCopy | undefined> {
   const row = await db.first<
     StateRow & { gone: Date | string | null }
-  >`select state, as_of, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
+  >`select polar_id, state, as_of, coalesce(deleted_at, delete_at) as gone from polar_customers where server = ${server} and id = ${id}`
+  if (polarId !== undefined && row?.polar_id && row.polar_id !== polarId) return undefined
   if (!row) return { state: undefined, asOf: undefined }
   return { state: row.gone === null ? parsed(row) : undefined, asOf: dateOf(row.as_of) }
 }
@@ -279,8 +293,9 @@ export async function readCopy(db: Database, server: PolarServer, id: string): P
 export async function markDeleted(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
   await db.batch([
     newRow(db, server, id),
-    db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = ${at} where server = ${server} and id = ${id}`,
+    db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = case when exists (select 1 from polar_links where server = ${server} and id = ${id}) then null else coalesce(deleted_at, ${at}) end where server = ${server} and id = ${id}`,
     checkOpen(db, server, id, at),
+    endLink(db, server, id, at),
   ])
 }
 

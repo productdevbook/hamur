@@ -53,7 +53,8 @@ export interface SentWebhook {
 
 export interface UsageEvent {
   external_id: string
-  external_customer_id: string
+  external_customer_id?: string
+  customer_id?: string
   [field: string]: unknown
 }
 

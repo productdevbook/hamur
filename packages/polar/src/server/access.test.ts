@@ -154,7 +154,7 @@ test("20 questions of one event read the copy and the link once and never ask Po
   expect([reads, asked]).toEqual([2, []])
 
   await hasAccess(visit("u1"), "pro")
-  expect(reads).toBe(2)
+  expect(reads).toBe(4)
 })
 
 describe("a connection that stays open", () => {

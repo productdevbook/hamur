@@ -59,12 +59,21 @@ export function createClaim(shop: Shop) {
   }
 
   /** Links the user `id` to the customer `externalId`, unless one of them has purchases of this app or another link. */
-  async function link(id: string, externalId: string, adopt: ClaimOptions["adopt"]): Promise<ClaimResult> {
+  async function link(
+    id: string,
+    externalId: string,
+    polarId: string,
+    email: string,
+    adopt: ClaimOptions["adopt"],
+  ): Promise<ClaimResult> {
     if (!adopt || (await adopt(externalId)) !== true) return "taken"
     const db = database()
     if ((await deletedAt(db, server, externalId)) || (await hasCheckout(db, server, externalId))) return "taken"
-    if (await shop.customerAt(id)) return "taken"
-    if (!(await addLink(db, server, id, externalId))) return "taken"
+    customerPath(externalId)
+    const [own, shared] = await Promise.all([shop.customerAt(id), shop.customerAt(externalId)])
+    if (own || shared?.id !== polarId || !shared.email || folded(shared.email) !== folded(email)) return "taken"
+    if (await deletedAt(db, server, id)) return "taken"
+    if (!(await addLink(db, server, id, externalId, polarId))) return "taken"
     // The account may have been deleted meanwhile, when there was no link to end yet.
     if (!(await deletedAt(db, server, id))) return "claimed"
     await endLink(db, server, id, new Date(shop.now()))
@@ -86,7 +95,7 @@ export function createClaim(shop: Shop) {
         expected: "a function that says whether an external ID is no account of this app",
         shown: typeof adopt,
       })
-    const { id, linked } = await shop.standing(await shop.buyer(event))
+    const { id, linked } = await shop.standing(event, await shop.buyer(event))
     // Before Polar has it for good, since the customer could never be asked about.
     customerPath(id)
     const found = await customersWith(email)
@@ -96,7 +105,7 @@ export function createClaim(shop: Shop) {
       if (linked !== undefined) return "taken"
       const free = found.find(({ externalId }) => externalId === null)
       if (!free) owner = found[0]!.externalId!
-      const given = await (free ? give(free.id, id) : link(id, owner, adopt))
+      const given = await (free ? give(free.id, id) : link(id, owner, found[0]!.id, email, adopt))
       if (given !== "claimed") return given
     }
     try {
