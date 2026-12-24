@@ -72,18 +72,15 @@ test("a product that Polar has not, or only in an earlier version, is named with
   ).toEqual([absent])
 })
 
-test("an archived product is named, though Polar lists it as live", async () => {
-  let id = ""
+test("an archived product is named without a fix, though Polar lists it as live", async () => {
+  const notices: string[] = []
   const found = await check(
     "/v1/products/",
-    only("handbook", (row) => ({ ...row, id: (id = row.id), is_archived: true })),
+    only("handbook", (row) => ({ ...row, is_archived: true })),
+    { notice: (line) => notices.push(line) },
   )
-  expect(found).toEqual([
-    {
-      what: 'product "handbook" is archived in Polar\'s sandbox and not on sale',
-      fix: [`polar products update ${id} --data '{"is_archived":false}'`],
-    },
-  ])
+  expect(found).toEqual([])
+  expect(notices).toEqual([`product "handbook" is archived in Polar's sandbox and not on sale`])
 })
 
 test("another interval is named with the value for the config", async () => {

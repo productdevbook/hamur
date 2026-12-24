@@ -58,6 +58,7 @@ async function runCheck({ options, hamur, access, deps, out }: Run): Promise<num
   if (!dev && siteUrl === undefined) throw new DiagnosticError(HAMUR_E7207, {})
   const { server } = access
   const differences = await checkPolar({
+    notice: out,
     server,
     products: options.products,
     meters: options.meters,

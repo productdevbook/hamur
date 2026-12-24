@@ -107,6 +107,26 @@ onEachDatabase("hamur_polar_products", (db) => {
     expect(asked.map(({ query }) => query?.external_id)).toEqual([["handbook"]])
   })
 
+  test("an archived plan is omitted without another request and can return by webhook", async () => {
+    answer({ items: [product("p1", "pro", { ...PRO, is_archived: true }), product("p2", "handbook")] })
+    const names = async () => (await products.getProducts()).map(({ name }) => String(name))
+    expect(await names()).toEqual(["handbook"])
+    expect(await names()).toEqual(["handbook"])
+    expect(await products.externalIdOf("p1")).toBe("pro")
+    await products.store(product("p1", "pro", PRO), at(2))
+    expect(await names()).toEqual(["pro", "handbook"])
+    await products.store(product("p1", "pro", { ...PRO, is_archived: true }), at(3))
+    await products.store(product("p2", "handbook", { is_archived: true }), at(3))
+    expect(await names()).toEqual([])
+    expect(asked).toHaveLength(1)
+  })
+
+  test("a past version alone cannot hide a missing product", async () => {
+    await products.store(product("p1", "pro", { is_current: false, is_archived: true }), at(1))
+    answer({ items: [product("p2", "handbook")] })
+    await expect(products.getProducts()).rejects.toThrow('has no product "pro" on sale')
+  })
+
   test("a product that is not on sale under its name is an error with the command that corrects it", async () => {
     answer({ items: [product("p1", "pro")] })
     await expect(products.getProducts()).rejects.toThrow(
