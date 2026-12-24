@@ -1236,9 +1236,13 @@ const OG_IMAGE_PARTS = [
   ["alt", "og:image:alt"],
 ] as const
 
+const warnedSeoKeys = new Set<string>()
+
 function warnUnknownSeoKeys(input: SeoMetaInput): void {
   for (const key of Object.keys(input)) {
     if (key === "title" || key === "titleTemplate" || Object.hasOwn(SEO_META_KEYS, key)) continue
+    if (warnedSeoKeys.has(key)) continue
+    warnedSeoKeys.add(key)
     const part = OG_IMAGE_PARTS.find(([field]) => key === "ogImage" + field[0]!.toUpperCase() + field.slice(1))
     const hint = part
       ? part[0] === "url"
@@ -1247,7 +1251,7 @@ function warnUnknownSeoKeys(input: SeoMetaInput): void {
       : key === "twitterImageAlt"
         ? "write twitterImage: { url, alt }"
         : "write custom meta tags with useHead"
-    warnOnce(`[hamur] ${diagnostic(HAMUR_W3086, { key, hint })}`)
+    logClient("warn", `[hamur] ${diagnostic(HAMUR_W3086, { key, hint })}`)
   }
 }
 
@@ -1334,10 +1338,7 @@ const droppedLines = new Set<string>()
 
 function drop(where: string, reason: string): void {
   if (!(import.meta as { dev?: boolean }).dev) return
-  warnOnce(`[hamur] ${diagnostic(HAMUR_W3006, { where, reason })}`)
-}
-
-function warnOnce(line: string): void {
+  const line = `[hamur] ${diagnostic(HAMUR_W3006, { where, reason })}`
   if (droppedLines.has(line)) return
   if (droppedLines.size >= 256) droppedLines.clear()
   droppedLines.add(line)

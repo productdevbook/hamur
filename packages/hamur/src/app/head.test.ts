@@ -1823,6 +1823,44 @@ describe("sanitizeHead (useHeadSafe)", () => {
     })
   })
 
+  test("in dev unknown SEO keys warn once per key across spreads and useHeadSafe drops", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-head-safe-"))
+    const warn = console.warn
+    const lines: unknown[] = []
+    try {
+      const result = await Bun.build({
+        entrypoints: [join(import.meta.dir, "head.ts")],
+        outdir: dir,
+        target: "bun",
+        define: { "import.meta.dev": "true" },
+      })
+      expect(result.success).toBe(true)
+      const dev = (await import(join(dir, "head.js"))) as typeof import("./head.ts")
+      console.warn = (line: unknown) => void lines.push(line)
+      const extra = { ogImageWidth: 1200, unknown: "secret", constructor: "private" }
+      const seo = { title: "News", titleTemplate: "%s", articleTag: "news", ...extra }
+      dev.seoMetaToHead(seo)
+      dev.seoMetaToHead(seo)
+      seoMetaToHead(seo)
+      expect(lines.splice(0)).toEqual([
+        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know ogImageWidth; write ogImage: { url, width }"),
+        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know unknown; write custom meta tags with useHead"),
+        "[hamur] " +
+          diagnostic("HAMUR_W3086", "useSeoMeta does not know constructor; write custom meta tags with useHead"),
+      ])
+      const many = Object.fromEntries(Array.from({ length: 257 }, (_, i) => [`extra${i}`, "value"]))
+      dev.seoMetaToHead({ title: "News", ...many })
+      expect(lines.splice(0)).toHaveLength(257)
+      for (let i = 0; i < 300; i++) dev.sanitizeHead({ [`k${i}`]: 1 })
+      lines.length = 0
+      dev.seoMetaToHead({ ...seo, ...many })
+      expect(lines).toHaveLength(0)
+    } finally {
+      console.warn = warn
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("in dev each drop logs one line, once, without the value", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-head-safe-"))
     const warn = console.warn
@@ -1846,17 +1884,6 @@ describe("sanitizeHead (useHeadSafe)", () => {
         script: [{ type: "module", innerHTML: "secret()" }],
         style: [{ innerHTML: "secret{}" }],
       }
-      const extra = { ogImageWidth: 1200, unknown: "secret", constructor: "private" }
-      const seo = { title: "News", titleTemplate: "%s", articleTag: "news", ...extra }
-      dev.seoMetaToHead(seo)
-      dev.seoMetaToHead(seo)
-      seoMetaToHead(seo)
-      expect(lines.splice(0)).toEqual([
-        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know ogImageWidth; write ogImage: { url, width }"),
-        "[hamur] " + diagnostic("HAMUR_W3086", "useSeoMeta does not know unknown; write custom meta tags with useHead"),
-        "[hamur] " +
-          diagnostic("HAMUR_W3086", "useSeoMeta does not know constructor; write custom meta tags with useHead"),
-      ])
       dev.sanitizeHead(input)
       dev.sanitizeHead(input)
     } finally {
