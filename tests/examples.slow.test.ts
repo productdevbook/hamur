@@ -36,8 +36,7 @@ interface Example {
   fetch(path: string, init?: RequestInit): Promise<Response>
 }
 
-/** `inRoot` builds with the example as the working directory: `defineDocs({ dir })` of fumadocs-mdx reads its folder from there. */
-async function buildExample(name: string, overrides: Record<string, unknown> = {}, inRoot = false): Promise<Example> {
+async function copyExample(name: string): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), `hamur-example-${name.replace(/\//g, "-")}-`))
   roots.push(root)
   await cp(join(EXAMPLES, name), root, {
@@ -45,6 +44,12 @@ async function buildExample(name: string, overrides: Record<string, unknown> = {
     filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur|\.data)$/.test(source),
   })
   await linkPackages(root)
+  return root
+}
+
+/** `inRoot` builds with the example as the working directory: `defineDocs({ dir })` of fumadocs-mdx reads its folder from there. */
+async function buildExample(name: string, overrides: Record<string, unknown> = {}, inRoot = false): Promise<Example> {
+  const root = await copyExample(name)
   if (inRoot) {
     await linkDependencies(root, name)
     process.chdir(root)
@@ -362,6 +367,21 @@ describe("todo-db", () => {
     } finally {
       await served.stop()
     }
+  }, 60_000)
+})
+
+describe("polar", () => {
+  test("sells the plan and the handbook on the fake, as its own test says", async () => {
+    const root = await copyExample("polar")
+    const env: Record<string, string | undefined> = { ...process.env, NO_COLOR: "1" }
+    for (const name of ["VITEST", "HAMUR_TEST_ROOT", "HAMUR_TEST_TARGET"]) delete env[name]
+    const child = Bun.spawn([process.execPath, "test"], { cwd: root, env, stdout: "pipe", stderr: "pipe" })
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect({ code, output: stdout + stderr }).toEqual({ code: 0, output: expect.stringContaining("1 pass") })
   }, 60_000)
 })
 

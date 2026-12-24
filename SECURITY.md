@@ -37,7 +37,7 @@ platform: `hamur dev` and `hamur build` are supported there, and a Windows-only 
 In scope: `hamur`, `create-hamur`, the adapters (`@hamur/adapter-react`, `@hamur/adapter-vue`, `@hamur/adapter-preact`,
 `@hamur/adapter-svelte`, `@hamur/adapter-solid`, `@hamur/adapter-angular`, `@hamur/adapter-html`) and the modules `@hamur/alpine`,
 `@hamur/auth`, `@hamur/blob`, `@hamur/cms`, `@hamur/content`, `@hamur/css`, `@hamur/db`, `@hamur/devtools`, `@hamur/fonts`, `@hamur/fumadocs`,
-`@hamur/i18n`, `@hamur/icon`, `@hamur/image`, `@hamur/mail`, `@hamur/notifications`, `@hamur/og-image`, `@hamur/pwa`, `@hamur/scripts`,
+`@hamur/i18n`, `@hamur/icon`, `@hamur/image`, `@hamur/mail`, `@hamur/notifications`, `@hamur/og-image`, `@hamur/polar`, `@hamur/pwa`, `@hamur/scripts`,
 `@hamur/seo`, `@hamur/starters`, `@hamur/tailwind`, `@hamur/test-utils` and `@hamur/vite-compat`.
 
 Out of scope: `apps/playground/`, `examples/`, `tests/fixtures/` and `apps/web/`.

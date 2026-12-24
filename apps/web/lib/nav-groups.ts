@@ -215,6 +215,7 @@ export const SECTIONS: Section[] = [
         pages: {
           "/mail": "Mail",
           "/notifications": "Notifications",
+          "/polar": "Payments",
           "/pwa": "PWA and service workers",
           "/alpine": "Alpine.js",
           "/devtools": "Devtools",

@@ -11,12 +11,13 @@ import icon from "@hamur/icon"
 import image from "@hamur/image"
 import mail from "@hamur/mail"
 import notifications from "@hamur/notifications"
+import polar from "@hamur/polar"
 import pwa from "@hamur/pwa"
 import scripts from "@hamur/scripts"
 import seo from "@hamur/seo"
 import tailwind from "@hamur/tailwind"
 import { fromVite } from "@hamur/vite-compat"
-import { defineConfig } from "hamur"
+import { defineConfig, env } from "hamur"
 import { memory } from "hamur/storage"
 
 export default defineConfig(() => ({
@@ -36,6 +37,11 @@ export default defineConfig(() => ({
     image(),
     mail({ from: "App <hello@example.com>", transport: { type: "outbox", dir: ".data/outbox" } }),
     notifications(),
+    polar({
+      products: { handbook: { benefits: ["handbook"] } },
+      accessToken: env("POLAR_ACCESS_TOKEN"),
+      webhookSecret: env("POLAR_WEBHOOK_SECRET"),
+    }),
     pwa(),
     scripts({ globals: { probe: ["/probe.js", { trigger: "server" }] } }),
     seo(),

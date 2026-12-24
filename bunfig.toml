@@ -5,6 +5,8 @@ pathIgnorePatterns = [
   "apps/web/samples/testing/**",
   "apps/web/samples/authz/**",
   "apps/web/samples/mail/**",
+  "apps/web/samples/polar/**",
+  "examples/polar/**",
   "packages/ui/**",
   "packages/ui-angular/**",
   "packages/ui-core/**",

@@ -152,6 +152,7 @@
       "@hamur/mail": "0.7.0",
       "@hamur/notifications": "0.7.0",
       "@hamur/og-image": "0.7.0",
+      "@hamur/polar": "0.7.0",
       "@hamur/pwa": "0.7.0",
       "@hamur/scripts": "0.7.0",
       "@hamur/seo": "0.7.0",

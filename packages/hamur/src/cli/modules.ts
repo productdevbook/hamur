@@ -78,6 +78,9 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   }),
   entry("notifications", "/notifications", "Notifications by mail and webhook"),
   entry("og-image", "/og-image", "Open Graph images from a page", WITHOUT_ANGULAR_AND_QWIK),
+  entry("polar", "/polar", "Payments with Polar; needs db, and auth to know who buys", ALL, {
+    options: '{ products: { "pro-monthly": { interval: "month", benefits: ["pro"] } } }',
+  }),
   entry("pwa", "/pwa", "Web app manifest and service worker"),
   entry("scripts", "/scripts", "Third-party scripts with a loading policy"),
   entry("seo", "/seo", "Meta tags, sitemap and robots"),
