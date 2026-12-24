@@ -1,5 +1,6 @@
 import { DiagnosticError } from "hamur/kit"
 import type { ResolvedPolarOptions } from "../options.ts"
+import type { PolarProduct } from "../types.ts"
 import { POLAR_FIELDS, POLAR_VERSION } from "../polar-fields.ts"
 import { refused, unreadable, type PolarCall } from "../server/request.ts"
 import { fieldsOf, isObject, orNull, readable, text } from "../server/state.ts"
@@ -122,19 +123,21 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
     }
   }
 
-  function intervalOf(name: string, wanted: string | undefined, found: string | null, count: number): Difference[] {
-    if ((wanted ?? null) === found && count === 1) return []
-    const each = count === 1 ? found : `${count} ${found}s`
-    const sold = found === null ? "once" : `for each ${each}`
-    const says = wanted === undefined ? "has no interval" : `says interval: ${shown(wanted)}`
+  function intervalOf(name: string, product: PolarProduct, found: string | null, count: number): Difference[] {
+    const { interval, intervalCount = 1 } = product
+    if ((interval ?? null) === found && (found === null || intervalCount === count)) return []
+    const keys = (of: string, every: number) =>
+      `interval: ${shown(of)}${every === 1 && intervalCount === 1 ? "" : `, intervalCount: ${every}`}`
+    const sold = found === null ? "once" : `for each ${count === 1 ? found : `${count} ${found}s`}`
+    const says = interval === undefined ? "has no interval" : `says ${keys(interval, intervalCount)}`
+    const change =
+      found === null
+        ? `take interval${product.intervalCount === undefined ? "" : " and intervalCount"} out of`
+        : `set ${keys(found, count)} in`
     return [
       {
         what: `product ${shown(name)} is sold ${sold} in Polar, and polar.products ${says}`,
-        fix: [
-          count === 1
-            ? `${found === null ? "take interval out of" : `set interval: ${shown(found)} in`} polar.products[${shown(name)}]: Polar does not change the interval of a product`
-            : `give the external ID ${shown(name)} to a product that is sold ${wanted === undefined ? "once" : `for each ${wanted}`}: polar.products has no interval of ${each}, and Polar does not change the interval of a product`,
-        ],
+        fix: [`${change} polar.products[${shown(name)}]: Polar does not change the interval of a product`],
       },
     ]
   }
@@ -172,8 +175,8 @@ export async function checkPolar({ server, call, products, meters, webhookUrl }:
           what: `product ${shown(name)} is archived in Polar's ${server} and not on sale`,
           fix: [command(`products update ${id}`, { is_archived: false })],
         })
-      const { interval: wanted, benefits } = products[name]!
-      differences.push(...intervalOf(name, wanted, interval, interval === null ? 1 : count))
+      const { benefits } = products[name]!
+      differences.push(...intervalOf(name, products[name]!, interval, count))
       const missing = [...new Set(benefits)].filter((benefit) => !held.some(({ external }) => external === benefit))
       if (missing.length) lacking.push({ name, id, held, missing })
     }

@@ -9,12 +9,12 @@ const HOUR = 3_600_000
 export type Actions = ReturnType<typeof createActions>
 
 /** The end of the period that starts at `start`; the last day of a month stands for a day the month has not. */
-export function periodEnd(start: string, interval: PolarInterval): string {
+export function periodEnd(start: string, interval: PolarInterval, count = 1): string {
   const from = new Date(start)
   if (interval === "day" || interval === "week")
-    return new Date(from.getTime() + (interval === "day" ? 1 : 7) * 86_400_000).toISOString()
+    return new Date(from.getTime() + (interval === "day" ? 1 : 7) * count * 86_400_000).toISOString()
   const end = new Date(from)
-  end.setUTCMonth(from.getUTCMonth() + (interval === "month" ? 1 : 12))
+  end.setUTCMonth(from.getUTCMonth() + (interval === "month" ? 1 : 12) * count)
   if (end.getUTCDate() !== from.getUTCDate()) end.setUTCDate(0)
   return end.toISOString()
 }
@@ -55,7 +55,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       change,
       subscription.customer,
       subscription.id,
-      subscription.status === "active" ? catalog.held(subscription.product, subscription.interval).benefits : [],
+      subscription.status === "active" ? catalog.held(subscription.product, subscription).benefits : [],
     )
 
   function order(
@@ -106,7 +106,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     { checkout, tax = 0 }: { checkout?: FakeCheckout; tax?: number } = {},
   ): void {
     const { data, now } = change
-    const { name, interval, benefits } = product
+    const { name, interval, intervalCount, benefits } = product
     const shared = {
       customer: customer.id,
       product: name,
@@ -126,9 +126,10 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       createdAt: start,
       ...shared,
       interval,
+      intervalCount,
       status: "active",
       periodStart: start,
-      periodEnd: periodEnd(start, interval),
+      periodEnd: periodEnd(start, interval, intervalCount),
       cancelAtPeriodEnd: false,
       canceledAt: null,
       endsAt: null,
@@ -136,7 +137,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       pastDueAt: null,
     }
     data.subscriptions.push(subscription)
-    const period = { start, end: subscription.periodEnd }
+    const period = { start, end: subscription.periodEnd, interval, intervalCount }
     const paid = order(change, { ...shared, tax, subscription: subscription.id, reason: "subscription_create", period })
     sendOrder(change, "order.paid", paid)
     grantSubscription(change, subscription)
@@ -144,16 +145,16 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
   }
 
   function startPeriod(change: Change, subscription: FakeSubscription, paid: boolean): FakeOrder {
-    const { periodEnd: start, interval } = subscription
+    const { periodEnd: start, interval, intervalCount } = subscription
     subscription.periodStart = start
-    subscription.periodEnd = periodEnd(start, interval)
+    subscription.periodEnd = periodEnd(start, interval, intervalCount)
     return order(change, {
       customer: subscription.customer,
       product: subscription.product,
       subscription: subscription.id,
       reason: "subscription_cycle",
       paid,
-      period: { start, end: subscription.periodEnd },
+      period: { start, end: subscription.periodEnd, interval, intervalCount },
     })
   }
 
@@ -236,22 +237,24 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     /** The product with another interval starts a period now and is paid now, less what is left of the old one. */
     changeProduct(change: Change, subscription: FakeSubscription, product: CatalogProduct): void {
       const interval = product.interval!
-      const renewed = interval !== subscription.interval
+      const { intervalCount } = product
+      const renewed = interval !== subscription.interval || intervalCount !== (subscription.intervalCount ?? 1)
       subscription.product = product.name
       if (renewed) {
         const start = change.now()
         const whole = Date.parse(subscription.periodEnd) - Date.parse(subscription.periodStart)
         const left = Math.max(0, Date.parse(subscription.periodEnd) - Date.parse(start))
         subscription.interval = interval
+        subscription.intervalCount = intervalCount
         subscription.periodStart = start
-        subscription.periodEnd = periodEnd(start, interval)
+        subscription.periodEnd = periodEnd(start, interval, intervalCount)
         const paid = order(change, {
           customer: subscription.customer,
           product: product.name,
           subscription: subscription.id,
           reason: "subscription_update",
           amount: PRICE - Math.floor(PRICE * Math.min(1, left / whole)),
-          period: { start, end: subscription.periodEnd },
+          period: { start, end: subscription.periodEnd, interval, intervalCount },
         })
         sendOrder(change, "order.paid", paid)
       }

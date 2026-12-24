@@ -95,6 +95,7 @@ interface PolarConfig {
 interface PolarProduct {
   benefits: string[] // external IDs, may be empty
   interval?: PolarInterval // set for a subscription
+  intervalCount?: number // every how many intervals it is paid, 3 with "month" for a quarter; default 1
 }
 type PolarInterval = "day" | "week" | "month" | "year"
 type PolarServer = "production" | "sandbox" | "fake"
@@ -249,6 +250,7 @@ interface Billing {
     amount: number // in the smallest unit of the currency
     currency: string
     interval: PolarInterval
+    intervalCount: number | null // out of the config; null if the product is unlisted or its interval differs
     renewsAt: string | null // null once it is cancelled
     endsAt: string | null
     trialEndsAt: string | null
@@ -274,7 +276,7 @@ Reads the customer from Polar, stores that and answers it, for a page that canno
 function getProducts(): Promise<Product[]>
 ```
 
-The products of the options, in their order, with what Polar says of each, for a pricing page. They come out of the database: the first call asks Polar for those that have no row there, all in one request, and [the webhook](#the-webhook) changes a row when the product changes. The price a buyer pays is the one the checkout shows.
+The products of the options, in their order, with what Polar says of each, for a pricing page. They come out of the database: the first call asks Polar for products with no row and for subscriptions copied before the database held `intervalCount`, all in one request, and [the webhook](#the-webhook) changes a row when the product changes. The price a buyer pays is the one the checkout shows.
 
 ```ts
 export const listPrices = defineHandler({ method: "GET", handler: () => getProducts() })
@@ -290,6 +292,7 @@ interface Product {
   title: string
   description: string | null
   interval: PolarInterval | null // null for a one-time purchase
+  intervalCount: number | null // 3 with "month" for a quarter; null for a one-time purchase
   trialDays: number | null // null without a trial
   price: { amount: number; currency: string } | null // in the smallest unit of the currency
 }

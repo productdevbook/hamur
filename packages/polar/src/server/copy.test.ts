@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
+import { tablesOf } from "../../test/databases.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { fakeD1 } from "../../../db/src/connectors/d1-fake.ts"
@@ -9,7 +8,6 @@ import openD1 from "../../../db/src/connectors/d1.ts"
 import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
-import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { checkBy, customersOf, markDeleted, readCopy, storeState } from "./copy.ts"
 import { emptyState, type CustomerState } from "./state.ts"
 
@@ -43,7 +41,7 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
     let db: Database
     beforeAll(async () => {
       db = createDatabase("default", dialect, open)
-      await db.exec(await readFile(join(MIGRATIONS_DIR, dialect, "0001_polar.sql"), "utf8"))
+      await db.exec(await tablesOf(dialect))
     })
     afterAll(() => db.close())
     beforeEach(async () => {

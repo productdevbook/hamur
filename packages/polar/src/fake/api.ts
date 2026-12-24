@@ -205,7 +205,14 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     const lost = [...new Set(sold)].filter((name) => !catalog.names.includes(name))
     return [
       ...catalog.names.map((name) => catalog.sold(name)!),
-      ...lost.map((name) => catalog.held(name, subscriptions.find((row) => row.product === name)?.interval ?? null)),
+      ...lost.map((name) =>
+        catalog.held(
+          name,
+          subscriptions.find((row) => row.product === name) ??
+            orders.find((row) => row.product === name && row.period?.interval)?.period ??
+            undefined,
+        ),
+      ),
     ]
   }
 

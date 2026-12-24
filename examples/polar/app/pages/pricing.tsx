@@ -16,11 +16,12 @@ const WHY = {
   email: "Confirm your email address first, or use another one.",
 }
 
-function price({ price, interval }: Product): string {
+function price({ price, interval, intervalCount }: Product): string {
   if (!price) return ""
   const format = new Intl.NumberFormat("en", { style: "currency", currency: price.currency })
   const amount = format.format(price.amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2))
-  return interval ? `${amount} a ${interval}` : amount
+  if (!interval) return amount
+  return intervalCount === 1 ? `${amount} a ${interval}` : `${amount} every ${intervalCount} ${interval}s`
 }
 
 function Offer({ product }: { product: Product }) {

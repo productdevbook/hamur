@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 import { diagnostic } from "hamur/server/internal"
 import { customerState, subscriptionRow, type StateInput } from "../../../../tests/utils/polar.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import { tablesOf } from "../../test/databases.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database } from "../../../db/src/types.ts"
 import { cachedHandler, calledNoStore, defineCachedFunction } from "../../../hamur/src/server/cache.ts"
@@ -21,7 +20,6 @@ import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { upgradeSocket } from "../../../hamur/src/server/websocket.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
-import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createAccess, type AccessOptions, type Who } from "./access.ts"
 import { claimCheckout, markPaid, recordCheckout } from "./checkouts.ts"
 import { storeState } from "./copy.ts"
@@ -87,7 +85,7 @@ beforeAll(async () => {
   db = createDatabase("default", "sqlite", () =>
     openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
   )
-  await db.exec(await readFile(join(MIGRATIONS_DIR, "sqlite/0001_polar.sql"), "utf8"))
+  await db.exec(await tablesOf("sqlite"))
 })
 afterAll(() => db.close())
 beforeEach(async () => {
@@ -295,6 +293,7 @@ test("the billing of a customer holds what the config lists, and is empty withou
     amount: 1000,
     currency: "usd",
     interval: "month",
+    intervalCount: 1,
     renewsAt: "2027-01-31T10:00:00.000Z",
     endsAt: null,
     trialEndsAt: null,
@@ -304,7 +303,14 @@ test("the billing of a customer holds what the config lists, and is empty withou
     access: ["pro", "team"],
     subscriptions: [
       active,
-      { ...active, id: "sub-2", product: null, renewsAt: null, endsAt: "2027-01-31T10:00:00.000Z" },
+      {
+        ...active,
+        id: "sub-2",
+        product: null,
+        intervalCount: null,
+        renewsAt: null,
+        endsAt: "2027-01-31T10:00:00.000Z",
+      },
       {
         ...active,
         id: "sub-3",

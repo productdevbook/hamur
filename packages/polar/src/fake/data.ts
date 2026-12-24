@@ -53,6 +53,8 @@ export interface FakeSubscription {
   customer: string
   product: string
   interval: PolarInterval
+  /** Every how many intervals it is paid; 1 in a file from before the fake wrote it. */
+  intervalCount?: number
   checkout: string | null
   status: "active" | "past_due" | "canceled"
   periodStart: string
@@ -82,7 +84,7 @@ export interface FakeOrder {
   tax: number
   refunded: number
   /** The period it pays for. */
-  period: { start: string; end: string } | null
+  period: { start: string; end: string; interval?: PolarInterval; intervalCount?: number } | null
   metadata: Record<string, unknown>
 }
 

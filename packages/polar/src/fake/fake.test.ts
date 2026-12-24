@@ -283,6 +283,8 @@ describe("time and money", () => {
     expect(periodEnd("2027-12-10T10:00:00.000Z", "month")).toBe("2028-01-10T10:00:00.000Z")
     expect(periodEnd("2028-02-29T10:00:00.000Z", "year")).toBe("2029-02-28T10:00:00.000Z")
     expect(periodEnd("2027-01-01T10:00:00.000Z", "week")).toBe("2027-01-08T10:00:00.000Z")
+    expect(periodEnd("2026-11-30T10:00:00.000Z", "month", 3)).toBe("2027-02-28T10:00:00.000Z")
+    expect(periodEnd("2027-01-01T10:00:00.000Z", "week", 2)).toBe("2027-01-15T10:00:00.000Z")
   })
 })
 
@@ -475,6 +477,19 @@ describe("the API", () => {
     await change("pro-monthly")
     expect([await product(), await product(), await product()]).toEqual(["team-monthly", "team-monthly", "pro-monthly"])
     expect(await app.benefits()).toEqual(["pro"])
+  })
+
+  test("an order keeps the period of an archived product after a change of plan", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const [{ id }] = (await stateOf()).active_subscriptions
+    app.state.now += DAY
+    await ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: "pro-yearly" }, 200, "Subscription")
+    await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"pro-monthly"', '"old-plan"'))
+    const [plan] = await list("/v1/products/?external_id=old-plan&catalog_status=live", "Product")
+    const original = (await list("/v1/orders/", "Order")).find((row) => row.billing_reason === "subscription_create")
+    const period = { recurring_interval: "month", recurring_interval_count: 1 }
+    expect(original?.product).toMatchObject(period)
+    expect(plan).toMatchObject(period)
   })
 
   test("a subscription changes its product, is cancelled and is resumed", async () => {

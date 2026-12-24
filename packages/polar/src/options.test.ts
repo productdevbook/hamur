@@ -25,6 +25,11 @@ describe("resolveOptions", () => {
     })
   })
 
+  test("keeps the count of a product that is paid every few intervals", () => {
+    const quarterly = { interval: "month", intervalCount: 3, benefits: [] }
+    expect(resolveOptions({ products: { quarterly } }).products as unknown).toEqual({ quarterly })
+  })
+
   test("keeps every option that is set, and the default of the other redirect", () => {
     const given = {
       products,
@@ -57,7 +62,7 @@ describe("resolveOptions", () => {
       invalid('polar.products["pro"] must be an object with benefits (got "month")'),
     )
     expect(thrown({ products: { pro: { benefits: [], price: 10 } } })).toBe(
-      invalid('a key of polar.products["pro"] must be benefits or interval (got "price")'),
+      invalid('a key of polar.products["pro"] must be benefits, interval or intervalCount (got "price")'),
     )
     expect(thrown({ products: { pro: {} } })).toBe(
       invalid('polar.products["pro"].benefits must be an array of external IDs (got undefined)'),
@@ -67,6 +72,17 @@ describe("resolveOptions", () => {
     )
     expect(thrown({ products: { pro: { benefits: [], interval: "monthly" } } })).toBe(
       invalid('polar.products["pro"].interval must be "day", "week", "month" or "year" (got "monthly")'),
+    )
+    for (const intervalCount of [0, 1.5, "3"])
+      expect(thrown({ products: { pro: { benefits: [], interval: "month", intervalCount } } })).toBe(
+        invalid(
+          `polar.products["pro"].intervalCount must be a whole number from 1 (got ${JSON.stringify(intervalCount)})`,
+        ),
+      )
+    expect(thrown({ products: { pro: { benefits: [], intervalCount: 3 } } })).toBe(
+      invalid(
+        'polar.products["pro"].interval must be "day", "week", "month" or "year" beside intervalCount (got undefined)',
+      ),
     )
     expect(thrown({ products, meters: "api-calls" })).toBe(
       invalid('polar.meters must be an array of external IDs (got "api-calls")'),
