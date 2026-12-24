@@ -35,6 +35,8 @@ export interface Events {
 const CLAIM = 5 * 60_000
 /** How long an event of access waits while another one of its customer is told. */
 const TURN = 60_000
+/** Longer than `CLAIM`, whose wait for the listeners starts a few queries later. */
+const LEASE = CLAIM + TURN
 const LONGEST_LIST = 100
 
 export function createEvents({
@@ -93,7 +95,8 @@ export function createEvents({
       row.name === "polar.access.granted" || row.name === "polar.access.revoked"
         ? (payload as PolarAccessGranted)
         : undefined
-    if (access && !(await takeTelling(db, server, access.customer, at, until))) {
+    const free = new Date(at.getTime() + LEASE)
+    if (access && !(await takeTelling(db, server, access.customer, at, free))) {
       await db.run`update polar_events set due_at = ${new Date(at.getTime() + TURN)} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${until}`
       return true
     }
@@ -117,7 +120,7 @@ export function createEvents({
         }
       }
     } finally {
-      if (access && isOver) await endTelling(db, server, access.customer, until)
+      if (access && isOver) await endTelling(db, server, access.customer, free)
     }
     await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null where server = ${server} and id = ${id}`
     return true
