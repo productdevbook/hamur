@@ -8,6 +8,7 @@ import type { Names } from "./billing.ts"
 import { checkBy, deletedAt, readCopy } from "./copy.ts"
 import type { Customer } from "./customer.ts"
 import type { Events } from "./events.ts"
+import { removeLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
 import { isObject, polarIdOf, type CustomerState, type DatedState } from "./state.ts"
@@ -79,6 +80,20 @@ export type Shop = ReturnType<typeof createShop>
 export function createShop(options: ShopOptions) {
   const { server, names, baseURL, database, call, read, store, customer, origin, now } = options
 
+  /** The customer, asked of Polar; `undefined` for one it does not know. */
+  async function customerAt(id: string): Promise<PolarCustomer | undefined> {
+    const path = customerPath(id)
+    const answer = await call("GET", path)
+    if (!answer.ok) {
+      if (isMissing(answer)) return undefined
+      throw refused("GET", path, answer)
+    }
+    const polarId = polarIdOf(answer.data)
+    if (polarId === undefined) throw unavailable("answered GET /v1/customers/external/<id> without a customer", {})
+    const email = isObject(answer.data) ? answer.data.email : undefined
+    return { id: polarId, email: typeof email === "string" ? email : undefined }
+  }
+
   return {
     ...options,
 
@@ -120,18 +135,14 @@ export function createShop(options: ShopOptions) {
     /** For a state that may be the one before a change: has it read again in a minute, since the webhook that corrects it may be lost. */
     readAgain: (id: string): Promise<void> => checkBy(database(), server, id, new Date(now() + MINUTE)),
 
-    /** The customer, asked of Polar; `undefined` for one it does not know. */
-    async customerAt(id: string): Promise<PolarCustomer | undefined> {
-      const path = customerPath(id)
-      const answer = await call("GET", path)
-      if (!answer.ok) {
-        if (isMissing(answer)) return undefined
-        throw refused("GET", path, answer)
-      }
-      const polarId = polarIdOf(answer.data)
-      if (polarId === undefined) throw unavailable("answered GET /v1/customers/external/<id> without a customer", {})
-      const email = isObject(answer.data) ? answer.data.email : undefined
-      return { id: polarId, email: typeof email === "string" ? email : undefined }
+    customerAt,
+
+    /** The buyer, whose link ends here when the other app's customer is gone from Polar: whoever came back under that ID would be deleted by that app again. */
+    async standing(buyer: Customer): Promise<Customer> {
+      const { id, linked } = buyer
+      if (linked === undefined || (await customerAt(id))) return buyer
+      await removeLink(database(), server, { id: linked, customer: id })
+      return { ...buyer, id: linked, linked: undefined }
     },
 
     async subscriptionsOf(id: string): Promise<OpenSubscription[]> {

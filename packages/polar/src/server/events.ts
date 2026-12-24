@@ -5,6 +5,7 @@ import type { PolarServer } from "../types.ts"
 import { benefitsOf, type Names } from "./billing.ts"
 import { endTelling, readCopy, storeState, takeTelling } from "./copy.ts"
 import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
+import { linkTo } from "./links.ts"
 import type { DatedState } from "./state.ts"
 
 export interface EventsOptions {
@@ -103,11 +104,16 @@ export function createEvents({
     let isOver = true
     try {
       // One that was told late would be the last word on access that has changed since.
-      const still = access ? await isStill(row.name, access) : true
+      const { customer } = payload as { customer: string | null }
+      const link = customer === null ? undefined : await linkTo(db, server, customer)
+      // What the deletion of an account ends is told to nobody.
+      const still = !access ? true : link?.endedAt ? false : await isStill(row.name, access)
       if (still === undefined) return true
       if (still) {
         try {
-          isOver = await isHeard(emit(row.name, payload))
+          isOver = await isHeard(
+            emit(row.name, link ? { ...(payload as object), customer: link.endedAt ? null : link.id } : payload),
+          )
         } catch (error) {
           log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
           return true

@@ -1,5 +1,8 @@
 import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { HamurEvent } from "hamur/server"
+import { hasCheckout } from "./checkouts.ts"
+import { deletedAt } from "./copy.ts"
+import { addLink, endLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isAbout, isMissing, refused, unavailable } from "./request.ts"
 import { noteFailure, type Shop } from "./shop.ts"
@@ -9,6 +12,11 @@ import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 export interface ClaimOptions {
   /** The address the app has proved to be the visitor's, such as by a link it sent there: whoever claims an address gets what it bought. */
   verifiedEmail: string
+  /**
+   * Asked when the customer with the address has another external ID, such as that of another app of the organization: `true` when it is no
+   * account of this app, and the visitor then has that customer here.
+   */
+  adopt?: (externalId: string) => boolean | Promise<boolean>
 }
 
 /**
@@ -22,9 +30,9 @@ const PATH = "/v1/customers/"
 /** Polar holds two addresses for one that differ only in the case of these letters. */
 const folded = (email: string): string => email.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
 
-/** Gives a customer of Polar without an account the ID of the visitor. */
+/** Gives the visitor a customer of Polar: one without an account their ID, and that of another app a link. */
 export function createClaim(shop: Shop) {
-  const { call } = shop
+  const { call, database, server } = shop
 
   /** The customers of Polar with exactly this address, whom Polar looks for more loosely. */
   async function customersWith(email: string): Promise<Array<{ id: string; externalId: string | null }>> {
@@ -50,31 +58,53 @@ export function createClaim(shop: Shop) {
     throw refused("PATCH", path, answer)
   }
 
+  /** Links the user `id` to the customer `externalId`, unless one of them has purchases of this app or another link. */
+  async function link(id: string, externalId: string, adopt: ClaimOptions["adopt"]): Promise<ClaimResult> {
+    if (!adopt || (await adopt(externalId)) !== true) return "taken"
+    const db = database()
+    if ((await deletedAt(db, server, externalId)) || (await hasCheckout(db, server, externalId))) return "taken"
+    if (await shop.customerAt(id)) return "taken"
+    if (!(await addLink(db, server, id, externalId))) return "taken"
+    // The account may have been deleted meanwhile, when there was no link to end yet.
+    if (!(await deletedAt(db, server, id))) return "claimed"
+    await endLink(db, server, id, new Date(shop.now()))
+    return "taken"
+  }
+
   return async function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult> {
-    const email: unknown = (options as ClaimOptions | undefined)?.verifiedEmail
+    const { verifiedEmail, adopt } = (options as ClaimOptions | undefined) ?? {}
+    const email: unknown = verifiedEmail
     if (typeof email !== "string" || email === "")
       throw new DiagnosticError(HAMUR_E7201, {
         subject: "claimPurchases: verifiedEmail",
         expected: "the address the app has proved",
         shown: email === "" ? "an empty string" : email === null ? "null" : typeof email,
       })
-    const { id } = await shop.buyer(event)
+    if (adopt !== undefined && typeof adopt !== "function")
+      throw new DiagnosticError(HAMUR_E7201, {
+        subject: "claimPurchases: adopt",
+        expected: "a function that says whether an external ID is no account of this app",
+        shown: typeof adopt,
+      })
+    const { id, linked } = await shop.standing(await shop.buyer(event))
     // Before Polar has it for good, since the customer could never be asked about.
     customerPath(id)
     const found = await customersWith(email)
     if (!found.length) return "none"
+    let owner = id
     if (!found.some(({ externalId }) => externalId === id)) {
+      if (linked !== undefined) return "taken"
       const free = found.find(({ externalId }) => externalId === null)
-      if (!free) return "taken"
-      const given = await give(free.id, id)
+      if (!free) owner = found[0]!.externalId!
+      const given = await (free ? give(free.id, id) : link(id, owner, adopt))
       if (given !== "claimed") return given
     }
     try {
-      await shop.refresh(id)
+      await shop.refresh(owner)
     } catch (error) {
       noteFailure(event, error)
     }
-    await shop.readAgain(id)
+    await shop.readAgain(owner)
     clearMemo(event)
     return "claimed"
   }

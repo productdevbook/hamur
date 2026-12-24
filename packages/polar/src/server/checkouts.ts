@@ -236,6 +236,19 @@ export async function markRefunded(db: Database, server: PolarServer, checkoutId
   await db.run`update polar_checkouts set url = null, paid_at = null, order_id = null, check_at = null, expires_at = ${FREE} where server = ${server} and checkout_id = ${checkoutId}`
 }
 
+/** Whether the app made a checkout for the customer; with `openAfter` one that could still be paid then. */
+export async function hasCheckout(
+  db: Database,
+  server: PolarServer,
+  customer: string,
+  openAfter?: Date,
+): Promise<boolean> {
+  const row = openAfter
+    ? await db.first`select product from polar_checkouts where server = ${server} and customer_id = ${customer} and paid_at is null and expires_at > ${openAfter} limit 1`
+    : await db.first`select product from polar_checkouts where server = ${server} and customer_id = ${customer} limit 1`
+  return row !== undefined
+}
+
 /** The products whose checkout the customer paid after `since`. */
 export async function paidSince(db: Database, server: PolarServer, customer: string, since: Date): Promise<string[]> {
   const rows = await db.sql<{

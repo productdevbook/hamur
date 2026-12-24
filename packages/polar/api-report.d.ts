@@ -109,6 +109,7 @@ declare module "@hamur/polar/server" {
   }
   export interface ClaimOptions {
     verifiedEmail: string
+    adopt?: (externalId: string) => boolean | Promise<boolean>
   }
   export type ClaimResult = "claimed" | "none" | "taken"
   interface HamurPolar {}

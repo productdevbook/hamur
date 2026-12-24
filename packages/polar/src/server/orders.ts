@@ -8,6 +8,7 @@ import { checkoutById, markPaid, markRefunded, noteOrder } from "./checkouts.ts"
 import { checkBy, checkFrom, deleteAgain, deletedAt } from "./copy.ts"
 import type { NewEvent } from "./event-rows.ts"
 import type { Events } from "./events.ts"
+import { linkTo } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { amount, fieldsOf, orNull, polarIdOf, readable, text, time } from "./state.ts"
@@ -156,7 +157,10 @@ export function createOrders({ server, names, database, call, externalIdOf, even
 
   /** Warns of a payment for an account the app had deleted: its deletion ends the subscription and gives no money back. */
   async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date): Promise<void> {
-    const gone = customer.externalId === null ? undefined : await deletedAt(database(), server, customer.externalId)
+    if (customer.externalId === null) return
+    const gone =
+      (await deletedAt(database(), server, customer.externalId)) ??
+      (await linkTo(database(), server, customer.externalId))?.endedAt
     if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
   }
 

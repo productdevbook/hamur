@@ -8,6 +8,7 @@ import { paidSince } from "./checkouts.ts"
 import { readCopy, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
 import type { Events } from "./events.ts"
+import { externalIdFor } from "./links.ts"
 import type { DatedState } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
@@ -29,7 +30,7 @@ export interface Access {
   hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   getBilling(who: Who): Promise<Billing>
   refreshBilling(who: Who): Promise<Billing>
-  /** Who `who` is, for `call`; `undefined` for a request without a customer. */
+  /** Who `who` is in Polar, for `call`; `undefined` for a request without a customer. */
   asked(call: string, who: Who): Promise<Asked | undefined>
   /** Throws for a name the config does not list. */
   checkBenefit(call: string, benefit: unknown): void
@@ -43,6 +44,12 @@ export interface Access {
 export interface Asked {
   id: string
   event: HamurEvent | undefined
+}
+
+/** The copy of a customer, and the external ID it is kept under. */
+interface Held {
+  id: string
+  copy: CustomerCopy
 }
 
 const REFRESH_EVERY = 5_000
@@ -87,7 +94,7 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   }
 
   /** The request leaves every cache before it is known who asks, so no answer about one customer is stored for another. */
-  async function customer(event: HamurEvent): Promise<Customer | undefined> {
+  async function visitor(event: HamurEvent): Promise<Customer | undefined> {
     if (!leaveCache(event, ASKED)) {
       lateRead(event)
       return undefined
@@ -95,6 +102,14 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     return isForEveryone(event) ? undefined : requestCustomer(event, sources)
   }
 
+  async function customer(event: HamurEvent): Promise<Customer | undefined> {
+    const found = await visitor(event)
+    if (!found) return undefined
+    const id = await externalIdFor(database(), server, found.id)
+    return id === found.id ? found : { ...found, id, linked: found.id }
+  }
+
+  /** `id` is the app's. */
   async function askedOf(call: string, who: Who): Promise<Asked | undefined> {
     const given: unknown = who
     if (typeof given !== "object" || given === null)
@@ -109,20 +124,27 @@ export function createAccess({ server, names, database, read, store, now, ...sou
       if (event) leaveCache(event, ASKED)
       return { id, event }
     }
-    const found = await customer(who)
+    const found = await visitor(who)
     return found && { id: found.id, event: who }
   }
 
-  /** The copy, read once for a request. A socket keeps its event for hours, so each question on one reads the copy. */
-  function copyOf({ id, event }: Asked): Promise<CustomerCopy> {
-    const reading = async () => readCopy(database(), server, id)
+  /** The copy and its ID, read once for a request. A socket keeps its event for hours, so each question on one reads the copy. */
+  function heldBy({ id, event }: Asked): Promise<Held> {
+    const reading = async () => {
+      // At once, since hardly anyone is linked and nobody else is to wait for it.
+      const [external, copy] = await Promise.all([
+        externalIdFor(database(), server, id),
+        readCopy(database(), server, id),
+      ])
+      return external === id ? { id, copy } : { id: external, copy: await readCopy(database(), server, external) }
+    }
     return event && !isSocketEvent(event) ? memoized(event, copies, id, reading) : reading()
   }
 
   /** The copy as it is now, for what the event asks from here on too. */
-  function freshCopyOf(asked: Asked): Promise<CustomerCopy> {
+  function heldNow(asked: Asked): Promise<Held> {
     if (asked.event) clearMemo(asked.event)
-    return copyOf(asked)
+    return heldBy(asked)
   }
 
   /** Takes the one read of 5 seconds for `id`; no other call of this instance gets it, since nothing is awaited here. */
@@ -140,7 +162,7 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     return true
   }
 
-  const billing = async (id: string, { state }: CustomerCopy) =>
+  const billing = async ({ id, copy: { state } }: Held) =>
     billingOf(state, names, await paidSince(database(), server, id, new Date(now() - ACTIVATING)))
 
   function checkBenefit(call: string, benefit: unknown): void {
@@ -157,29 +179,33 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     checkBenefit(call, benefit)
     const asked = await askedOf(call, who)
     if (!asked) return undefined
-    const { state } = await copyOf(asked)
+    const { state } = (await heldBy(asked)).copy
     return state?.benefits.some((granted) => granted.benefit === benefit) ?? false
   }
 
   return {
-    asked: askedOf,
+    async asked(call, who) {
+      const asked = await askedOf(call, who)
+      return asked && { ...asked, id: await externalIdFor(database(), server, asked.id) }
+    },
     checkBenefit,
     customer,
     opens: (event, benefit) => opened("requireAccess", event, benefit),
     hasAccess: async (who, benefit) => (await opened("hasAccess", who, benefit)) ?? false,
     async getBilling(who) {
       const asked = await askedOf("getBilling", who)
-      return asked ? billing(asked.id, await copyOf(asked)) : billingOf(undefined, names)
+      return asked ? billing(await heldBy(asked)) : billingOf(undefined, names)
     },
     async refreshBilling(who) {
       const asked = await askedOf("refreshBilling", who)
       if (!asked) return billingOf(undefined, names)
-      if (!mayRefresh(asked.id)) return billing(asked.id, await freshCopyOf(asked))
-      const copy = await freshCopyOf(asked)
+      if (!mayRefresh(asked.id)) return billing(await heldNow(asked))
+      const held = await heldNow(asked)
+      const { asOf } = held.copy
       // Another instance may have asked: the row says when Polar last did.
-      if (copy.asOf && Math.abs(now() - copy.asOf.getTime()) < REFRESH_EVERY) return billing(asked.id, copy)
-      await store(asked.id, await read(asked.id))
-      return billing(asked.id, await freshCopyOf(asked))
+      if (asOf && Math.abs(now() - asOf.getTime()) < REFRESH_EVERY) return billing(held)
+      await store(held.id, await read(held.id))
+      return billing(await heldNow(asked))
     },
   }
 }

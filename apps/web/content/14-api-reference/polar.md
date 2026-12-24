@@ -379,14 +379,14 @@ type CheckoutFailure =
 
 The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 
-| `reason`     | When                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                                                                                                                  |
-| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                                                                                                            |
-| `elsewhere`  | the product is a subscription and the customer has one, paid or not, of a product that `polar.products` does not list, such as one of another app of your organization. If your organization allows several subscriptions, sell this one with `additional: "elsewhere"`. For a plan of your own that you sell no more, put it back in `polar.products` and move them with [`changePlan`](#changeplan) |
-| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                                                                                                                 |
-| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                                                                                                             |
-| `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it                                                                                           |
+| `reason`     | When                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscribed` | the product is a subscription and the customer has one, of `product`                                                                                                                                                                                                                                                                                                                                                                                            |
+| `unpaid`     | the product is a subscription and the customer has one of `product` whose payment failed or that is paused                                                                                                                                                                                                                                                                                                                                                      |
+| `elsewhere`  | the product is a subscription and the customer has one, paid or not, of a product that `polar.products` does not list, such as one of another app of your organization. If your organization allows several subscriptions, sell this one with `additional: "elsewhere"`. For a plan of your own that you sell no more, put it back in `polar.products` and move them with [`changePlan`](#changeplan)                                                           |
+| `owned`      | every benefit of the product is open already, or the customer paid for it within the hour and Polar has not granted it yet. A product without benefits is never owned                                                                                                                                                                                                                                                                                           |
+| `busy`       | another call is making the same checkout and was not done after 5 seconds                                                                                                                                                                                                                                                                                                                                                                                       |
+| `email`      | Polar cannot have the customer with this address. `missing`: the app gives no email. `unverified`: the app says `emailVerified: false`; have them confirm it first. `refused`: Polar does not take the address, such as one of a domain without mail. `taken`: another customer of your organization has it, such as a guest or a buyer of another of your apps; once you have proved the address, [`claimPurchases`](#claimpurchases) gives them that customer |
 
 A purchase that was refunded in full is no longer `owned` for its payment; its benefits count for as long as Polar leaves them open.
 
@@ -529,15 +529,31 @@ Without a customer it throws a 401. The access token needs the scopes `customers
 ```ts
 interface ClaimOptions {
   verifiedEmail: string
+  adopt?: (externalId: string) => boolean | Promise<boolean> // for the customer of another app of your organization
 }
 type ClaimResult = "claimed" | "none" | "taken"
 ```
 
-| Result    | When                                                                                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claimed` | the purchases are the customer's, also when they were before                                                                                                                              |
-| `none`    | nobody bought with the address                                                                                                                                                            |
-| `taken`   | they belong to another account of the app, or this account is a customer of Polar already, under another address. Nothing is changed: Polar never moves an account and does not merge two |
+| Result    | When                                                                                                                                                                                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claimed` | the purchases are the customer's, also when they were before                                                                                                                                                                                                   |
+| `none`    | nobody bought with the address                                                                                                                                                                                                                                 |
+| `taken`   | they belong to another account of the app, or to a customer of another of your apps whom `adopt` does not take, or this account is a customer of Polar already, under another address. Nothing is changed: Polar never moves an account and does not merge two |
+
+#### A customer of another app
+
+Polar has one customer for an address in an organization. Someone who bought in another of your apps is that customer, and `startCheckout` answers `taken` here. A customer without an external ID is claimed as a guest is. One with an external ID keeps it, so say with `adopt` that this app may use it:
+
+```ts
+await claimPurchases(event, {
+  verifiedEmail: user.email,
+  adopt: async (externalId) => !(await findUser(externalId)),
+})
+```
+
+`adopt` gets the external ID and answers `true` only when it is no account of this app; otherwise two of your users would share what they paid for. From then on the visitor has that customer: every function of this module and every event still takes and gives your own ID, and a row of `polar_links` holds the pair. It is `taken` whatever `adopt` says when another user has the customer already, or when this app sold to that ID.
+
+A checkout does not change the address or the name of such a customer. In the portal they see what they bought in each app. When the other app deletes the customer, their purchases of this app end too, and they buy again under your ID.
 
 ### `deleteCustomer`
 
@@ -545,7 +561,7 @@ type ClaimResult = "claimed" | "none" | "taken"
 function deleteCustomer(id: string | number): Promise<void>
 ```
 
-Call it when you delete an account, with the ID the customer has in the app. What they had is closed before it resolves. After the answer Polar deletes the customer and their personal data and cancels their subscriptions, so nobody pays for an account that is gone; `polar:sync` asks again until Polar has done it. Where several apps of your organization share the customer, this ends their subscriptions in all of them. Usage that is not sent yet is sent first, since Polar counts it for nobody afterwards; it holds the deletion for two hours at most.
+Call it when you delete an account, with the ID the customer has in the app. What they had is closed before it resolves. After the answer Polar deletes the customer and their personal data and cancels their subscriptions, so nobody pays for an account that is gone; `polar:sync` asks again until Polar has done it. A customer who was [taken over from another app](#a-customer-of-another-app) stays there: only their subscriptions to products of `polar.products` are cancelled. Where your apps give a person the same ID, they have one customer, and this ends their subscriptions in all of them. Usage that is not sent yet is sent first, since Polar counts it for nobody afterwards; it holds the deletion for two hours at most.
 
 ```ts
 export const deleteAccount = defineHandler({

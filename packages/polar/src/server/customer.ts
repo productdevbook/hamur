@@ -4,7 +4,10 @@ import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 
 /** Who pays, as the app knows them; all but `id` is what the source has there. */
 export interface Customer {
+  /** The external ID in Polar. */
   id: string
+  /** The app's ID, for a user who has the customer of another app of the organization. */
+  linked?: string
   email?: unknown
   /** `false` for an address that may be another's; left out, the app vouches for it. */
   emailVerified?: unknown

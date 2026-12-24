@@ -143,7 +143,7 @@ describe("who is asked about", () => {
   })
 })
 
-test("20 questions of one event read the copy once and never ask Polar", async () => {
+test("20 questions of one event read the copy and the link once and never ask Polar", async () => {
   const event = visit("u1")
   const { hasAccess, getBilling, opens } = access()
   const answers = await Promise.all(Array.from({ length: 10 }, () => hasAccess(event, "pro")))
@@ -151,7 +151,8 @@ test("20 questions of one event read the copy once and never ask Polar", async (
   answers.push((await opens(event, "pro"))!)
   expect(answers).toEqual(Array.from({ length: 20 }, () => true))
   expect((await getBilling(event)).access).toEqual(["pro"])
-  expect([reads, asked]).toEqual([1, []])
+  expect([reads, asked]).toEqual([2, []])
+
   await hasAccess(visit("u1"), "pro")
   expect(reads).toBe(2)
 })
