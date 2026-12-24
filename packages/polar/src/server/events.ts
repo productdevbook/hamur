@@ -3,7 +3,7 @@ import type { Logger } from "hamur/server"
 import type { PolarAccessGranted, PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
 import { benefitsOf, type Names } from "./billing.ts"
-import { readCopy, storeState } from "./copy.ts"
+import { endTelling, readCopy, storeState, takeTelling } from "./copy.ts"
 import { insertEvent, listValues, type NewEvent } from "./event-rows.ts"
 import type { DatedState } from "./state.ts"
 
@@ -33,6 +33,10 @@ export interface Events {
 
 /** How long a process has for the listeners of an event before another one may tell it. */
 const CLAIM = 5 * 60_000
+/** How long an event of access waits while another one of its customer is told. */
+const TURN = 60_000
+/** Longer than `CLAIM`, whose wait for the listeners starts a few queries later. */
+const LEASE = CLAIM + TURN
 const LONGEST_LIST = 100
 
 export function createEvents({
@@ -62,9 +66,7 @@ export function createEvents({
   }
 
   /** Whether the copy still says what an event of access does; `undefined` while a benefit is gone too short to know. */
-  async function isStill(name: string, payload: unknown): Promise<boolean | undefined> {
-    if (name !== "polar.access.granted" && name !== "polar.access.revoked") return true
-    const { customer, benefit: about } = payload as PolarAccessGranted
+  async function isStill(name: string, { customer, benefit: about }: PolarAccessGranted): Promise<boolean | undefined> {
     const { state } = await readCopy(database(), server, customer)
     if (state?.leaving?.some(({ benefit, back }) => benefit === about && !back)) return undefined
     const held = state?.benefits.some(({ benefit }) => benefit === about) ?? false
@@ -84,25 +86,41 @@ export function createEvents({
       due_at: Date | string
     }>`select name, payload, due_at from polar_events where server = ${server} and id = ${id} and emitted_at is null and due_at <= ${at}`
     if (!row) return true
+    const until = new Date(at.getTime() + CLAIM)
     const { changes } =
-      await db.run`update polar_events set due_at = ${new Date(at.getTime() + CLAIM)} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${row.due_at}`
+      await db.run`update polar_events set due_at = ${until} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${row.due_at}`
     if (changes === 0) return true
     const payload: unknown = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload
-    // One that was told late would be the last word on access that has changed since.
-    const still = await isStill(row.name, payload)
-    if (still === undefined) return true
-    if (still) {
-      try {
-        if (!(await isHeard(emit(row.name, payload)))) {
+    const access =
+      row.name === "polar.access.granted" || row.name === "polar.access.revoked"
+        ? (payload as PolarAccessGranted)
+        : undefined
+    const free = new Date(at.getTime() + LEASE)
+    if (access && !(await takeTelling(db, server, access.customer, at, free))) {
+      await db.run`update polar_events set due_at = ${new Date(at.getTime() + TURN)} where server = ${server} and id = ${id} and emitted_at is null and due_at = ${until}`
+      return true
+    }
+    let isOver = true
+    try {
+      // One that was told late would be the last word on access that has changed since.
+      const still = access ? await isStill(row.name, access) : true
+      if (still === undefined) return true
+      if (still) {
+        try {
+          isOver = await isHeard(emit(row.name, payload))
+        } catch (error) {
+          log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
+          return true
+        }
+        if (!isOver) {
           log().error(
             `polar: a listener of ${row.name} was not done after ${CLAIM / 60_000} minutes; polar:sync tells ${id} again`,
           )
           return false
         }
-      } catch (error) {
-        log().error(error, `polar: a listener of ${row.name} failed; polar:sync tells ${id} again`)
-        return true
       }
+    } finally {
+      if (access && isOver) await endTelling(db, server, access.customer, free)
     }
     await db.run`update polar_events set emitted_at = ${new Date(now())}, payload = null where server = ${server} and id = ${id}`
     return true

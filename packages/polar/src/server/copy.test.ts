@@ -10,7 +10,7 @@ import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { checkBy, customersOf, readCopy, storeState } from "./copy.ts"
+import { checkBy, customersOf, markDeleted, readCopy, storeState } from "./copy.ts"
 import { emptyState, type CustomerState } from "./state.ts"
 
 const holding = (...benefits: string[]): CustomerState => ({
@@ -261,6 +261,18 @@ function suite(label: string, dialect: Dialect, open: () => Connector | Promise<
       await db.run`update polar_customers set delete_at = ${at(30)}`
       expect(await told(holding("handbook", "pro"), at(31))).toEqual({ stored: false, events: [] })
       expect(await kinds()).toEqual(["polar.access.granted u1 handbook"])
+    })
+
+    test("a state that was read before the account was deleted is not written back", async () => {
+      for (const known of [true, false]) {
+        await db.run`delete from polar_customers`
+        if (known) await store(holding("pro"), at(1))
+        const late = interrupted(db, () => markDeleted(db, "sandbox", "u1", at(2)))
+        expect(await told(holding("pro", "handbook"), at(3), late)).toEqual({ stored: false, events: [] })
+        const row = await db.first<{ state: unknown }>`select state from polar_customers where id = 'u1'`
+        expect(row!.state).toBeNull()
+      }
+      expect(await kinds()).toEqual([])
     })
 
     test("a customer whose deletion is written down has nothing, whatever is stored after", async () => {
