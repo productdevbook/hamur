@@ -144,6 +144,16 @@ onEachDatabase("hamur_polar_sync", (db) => {
     ])
   })
 
+  test("with no settlement delay the buyer is due even when the fake dates the order ahead of the app", async () => {
+    app.state.now += 60 * 60_000 // The hourly orders scan is due.
+    const order = await orderOfUnheard(() => app.act("pay", "u1", "pro-monthly"))
+    app.state.now += 1
+    expect(Date.parse(order.createdAt)).toBeGreaterThan(app.state.now)
+    expect(await app.benefits()).toBeUndefined()
+    await app.sync(0)
+    expect(await app.benefits()).toEqual(["pro"])
+  })
+
   test("orders from before the first run are not told", async () => {
     await db().run`delete from polar_sync`
     await unheard(() => app.act("pay", "u1", "handbook"))
