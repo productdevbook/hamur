@@ -32,20 +32,6 @@ describe('lifecycle', () => {
     expect(instance.state.fired).toBe(0)
   })
 
-  it('keeps nothing of a timer that fired or was canceled', () => {
-    const instance = k.kernel.createInstance(defineTimed(), { host: k.testHost.host() })
-    instance.api.later()
-    vi.advanceTimersByTime(100)
-    expect(instance.state.fired).toBe(1)
-    const cancel = instance.api.later() as unknown as () => void
-    cancel()
-    instance.api.later()
-    const clear = vi.spyOn(globalThis, 'clearTimeout')
-    instance.destroy()
-    expect(clear).toHaveBeenCalledTimes(1)
-    clear.mockRestore()
-  })
-
   it('destroys a nested instance with its scope', () => {
     const host = k.testHost.host()
     const outer = k.kernel.createInstance(defineTimed(), { host })

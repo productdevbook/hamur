@@ -53,6 +53,7 @@ import type { DialogRuntime } from './dialog'
 import { LiveStatus } from './live-status'
 import { on } from './popups/popupSlots'
 import type { PopupPart } from './popups/popupRuntime'
+import { Timeout } from './popups/timeout'
 
 export type {
   LightboxChangeEventDetails,
@@ -600,7 +601,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   let lastTap: { time: number; x: number; y: number } | null = null
   let wheelLocked = false
   let cancelWheel: (() => void) | undefined
-  let cancelTimer: (() => void) | undefined
+  const autoplay = new Timeout()
   let suppressClick = false
 
   const rtl = () => {
@@ -922,12 +923,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   }
 
   function armTimer() {
-    cancelTimer?.()
-    cancelTimer = undefined
+    autoplay.clear()
     if (!state().playing || !isOpen() || hidden || items().length < 2) return
-    cancelTimer = context.timeout(
+    autoplay.start(
+      Math.max(0, options().autoplayInterval),
       () => {
-        cancelTimer = undefined
         const target = getLightboxControlState(
           'next',
           state().value,
@@ -942,7 +942,6 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
         // The app may refuse the change, which changes nothing the watch would see.
         armTimer()
       },
-      Math.max(0, options().autoplayInterval),
     )
   }
 
@@ -1801,7 +1800,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     stopWatch()
     stopActive()
     stopStore()
-    cancelTimer?.()
+    autoplay.clear()
     cancelWheel?.()
   }
   // Destroyed and kept again in the same task (StrictMode), it stays; the destroy cleared its timers.

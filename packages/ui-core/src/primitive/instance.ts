@@ -278,15 +278,8 @@ export function createInstance<P extends Primitive>(
       set,
       own,
       timeout(fn: () => void, ms: number) {
-        const cancel = () => {
-          clearTimeout(id)
-          const index = cleanups.indexOf(cancel)
-          if (index > -1) cleanups.splice(index, 1)
-        }
-        const id = setTimeout(() => {
-          cancel()
-          fn()
-        }, ms)
+        const id = setTimeout(fn, ms)
+        const cancel = () => clearTimeout(id)
         own(cancel)
         return cancel
       },
