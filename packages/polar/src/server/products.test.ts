@@ -94,9 +94,9 @@ onEachDatabase("hamur_polar_products", (db) => {
     await products.store(product("p1", "pro", { ...PRO, recurring_interval_count: 6 }), at(2))
     expect(await counts()).toEqual([6, null])
     await db().run`update polar_products set interval_count = null`
-    answer({ items: [product("p1", "pro", { ...PRO, recurring_interval_count: 6 })] }, 3)
+    answer({ items: [product("p1", "pro", { ...PRO, recurring_interval_count: 6, prices: [fixed(500)] })] }, 1)
     expect(await counts()).toEqual([6, null])
-    expect(await counts()).toEqual([6, null])
+    expect(await pricesOf()).toEqual([1000, 1000])
     expect(asked.map(({ query }) => query?.external_id)).toEqual([["pro"]])
   })
 

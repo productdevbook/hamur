@@ -479,6 +479,19 @@ describe("the API", () => {
     expect(await app.benefits()).toEqual(["pro"])
   })
 
+  test("an order keeps the period of an archived product after a change of plan", async () => {
+    await app.act("pay", "u1", "pro-monthly")
+    const [{ id }] = (await stateOf()).active_subscriptions
+    app.state.now += DAY
+    await ask("PATCH", `/v1/subscriptions/${id}`, { external_product_id: "pro-yearly" }, 200, "Subscription")
+    await writeFile(app.file, (await readFile(app.file, "utf8")).replaceAll('"pro-monthly"', '"old-plan"'))
+    const [plan] = await list("/v1/products/?external_id=old-plan&catalog_status=live", "Product")
+    const original = (await list("/v1/orders/", "Order")).find((row) => row.billing_reason === "subscription_create")
+    const period = { recurring_interval: "month", recurring_interval_count: 1 }
+    expect(original?.product).toMatchObject(period)
+    expect(plan).toMatchObject(period)
+  })
+
   test("a subscription changes its product, is cancelled and is resumed", async () => {
     await app.act("pay", "u1", "pro-monthly")
     const [{ id, current_period_end: end }] = (await stateOf()).active_subscriptions

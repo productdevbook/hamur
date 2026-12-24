@@ -179,7 +179,10 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
 
     order(data: FakeData, row: FakeOrder) {
       const subscription = data.subscriptions.find(({ id }) => id === row.subscription)
-      const product = catalog.held(row.product, subscription)
+      const product = catalog.held(
+        row.product,
+        row.period?.interval ? row.period : subscription?.product === row.product ? subscription : undefined,
+      )
       const held = customerOf(data, row.customer)
       const orderProduct = catalog.orderProduct(product, data.createdAt)
       const total = row.amount + row.tax

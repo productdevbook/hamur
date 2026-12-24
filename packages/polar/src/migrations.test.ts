@@ -200,7 +200,7 @@ suite(
 
 test("each dialect has the same files, and every key starts with server", async () => {
   for (const dialect of DIALECTS) {
-    expect(await readdir(join(MIGRATIONS_DIR, dialect))).toEqual(FILES)
+    expect((await readdir(join(MIGRATIONS_DIR, dialect))).sort()).toEqual(FILES)
     const sql = await readFile(join(MIGRATIONS_DIR, dialect, FILES[0]!), "utf8")
     expect([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1])).toEqual(Object.keys(TABLES))
     expect(sql.match(/^ {2}primary key \(server, /gm)).toHaveLength(7)

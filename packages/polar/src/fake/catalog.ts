@@ -106,8 +106,8 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     names: Object.keys(products),
     meters,
     sold,
-    /** The product a subscription or an order has, also once the config lists it no longer; `period` is the subscription's. */
-    held: (name: string, period?: { interval: PolarInterval; intervalCount?: number }): CatalogProduct =>
+    /** The product a subscription or an order has, also once the config lists it no longer. */
+    held: (name: string, period?: { interval?: PolarInterval; intervalCount?: number }): CatalogProduct =>
       sold(name) ?? {
         name,
         interval: period?.interval ?? null,
