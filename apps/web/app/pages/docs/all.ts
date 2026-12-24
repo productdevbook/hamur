@@ -1,6 +1,6 @@
 import { useHead } from "@hamur/adapter-html"
 import { count, escapeHtml } from "../../../lib/html.ts"
-import { link, menu, pageList, sectionId, trail } from "../../../lib/nav.ts"
+import { link, menu, pageList, sectionId, sideNav, trail } from "../../../lib/nav.ts"
 import { SECTIONS } from "../../../lib/nav-groups.ts"
 import { block, frame, wall } from "../../../lib/page.ts"
 import { found, seek } from "../../../lib/parts.ts"
@@ -30,17 +30,20 @@ export default function EveryPage(): string {
       .map(({ group, list }) => `<section><h3>${escapeHtml(group.title)}</h3>${pageList(list, PATH)}</section>`)
     return `<section class="sv-shelf" id="${sectionId(section)}"><h2>${escapeHtml(section.title)} <span class="sv-count">${own.length}</span></h2><div class="sv-cols">${groups.join("")}</div></section>`
   })
-  return frame(`${wall({
-    crumb: trail([["/docs", "Docs"]], "Every page"),
-    title: "Which page do I need?",
-    lead: `<span role="status" data-seek-say>${count(pages.length, "page")} on ${SECTIONS.length} shelves.</span>`,
-    object: seek({
-      label: "A word of the page",
-      placeholder: "Type a word",
-      tries: ["auth", "cache", "cron", "docker", "form", "stripe"],
-      unit: "page",
-    }),
-  })}${found}
+  return frame(
+    `${wall({
+      crumb: trail([["/docs", "Docs"]], "Every page"),
+      title: "Which page do I need?",
+      lead: `<span role="status" data-seek-say>${count(pages.length, "page")} on ${SECTIONS.length} shelves.</span>`,
+      object: seek({
+        label: "A word of the page",
+        placeholder: "Type a word",
+        tries: ["auth", "cache", "cron", "docker", "form", "stripe"],
+        unit: "page",
+      }),
+    })}${found}
 ${block(shelves.join(""), 'data-first data-tree aria-label="Every page"')}
-<template data-seek-none><p>Try a shorter word, or ask on <a href="${DISCORD_URL}">Discord</a>. ${link("/docs", "Back to the docs")}</p></template>`)
+<template data-seek-none><p>Try a shorter word, or ask on <a href="${DISCORD_URL}">Discord</a>. ${link("/docs", "Back to the docs")}</p></template>`,
+    sideNav(PATH),
+  )
 }

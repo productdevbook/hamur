@@ -35,8 +35,7 @@ export const SECTIONS: Section[] = [
         },
       },
       {
-        title: "Coming from another framework",
-        collapsed: true,
+        title: "Moving an app",
         pages: {
           "/migration": "Overview",
           "/migrating-from-nuxt": "Nuxt",
@@ -116,6 +115,16 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        title: "Caching and updates",
+        pages: {
+          "/route-rules": "Route rules and prerender",
+          "/caching-and-isr": "Caching and ISR",
+          "/version-skew": "Deploys and version skew",
+          "/maintenance-mode": "Maintenance mode",
+          "/recipes/multi-zones": "Multi-zones",
+        },
+      },
+      {
         title: "Quality and operations",
         pages: {
           "/testing": "Testing",
@@ -127,9 +136,13 @@ export const SECTIONS: Section[] = [
           "/hmr-in-app-code": "HMR in app code",
         },
       },
+    ],
+  },
+  {
+    title: "Recipes",
+    groups: [
       {
-        title: "Recipes",
-        collapsed: true,
+        title: "By task",
         pages: {
           "/recipes": "All recipes",
           "/recipes/auth-with-sessions": "Auth with sessions",
@@ -146,8 +159,7 @@ export const SECTIONS: Section[] = [
         },
       },
       {
-        title: "Recipes with a library",
-        collapsed: true,
+        title: "With a library",
         pages: {
           "/recipes/tanstack-query": "TanStack Query",
           "/recipes/swr": "SWR",
@@ -326,16 +338,6 @@ export const SECTIONS: Section[] = [
           "/recipes/deploy-fly": "Deploy to Fly.io",
           "/recipes/deploy-cloudflare": "Deploy to Cloudflare",
           "/recipes/deploy-vercel": "Deploy to Vercel",
-        },
-      },
-      {
-        title: "Caching and updates",
-        pages: {
-          "/route-rules": "Route rules and prerender",
-          "/caching-and-isr": "Caching and ISR",
-          "/version-skew": "Deploys and version skew",
-          "/maintenance-mode": "Maintenance mode",
-          "/recipes/multi-zones": "Multi-zones",
         },
       },
       {

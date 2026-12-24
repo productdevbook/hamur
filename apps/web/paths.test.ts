@@ -7,6 +7,7 @@ import registry from "./data/modules.json" with { type: "json" }
 import { withPresetTier } from "./build/preset-tiers.ts"
 import { changelogSource } from "./build/changelog-source.ts"
 import { readChangelog, releasePath } from "./lib/changelog.ts"
+import { SECTIONS } from "./lib/nav-groups.ts"
 
 const docsSite = import.meta.dir
 const repo = join(docsSite, "../..")
@@ -164,16 +165,24 @@ test("an HTML page links its Markdown copy", async () => {
   expect(links[0]).toMatch(/\bhref="https:\/\/server\.hamur\.dev\/getting-started\.md"/)
 }, 600_000)
 
+test("the menu beside each page of the docs names every group of the docs", async () => {
+  const groups = SECTIONS.filter(({ title }) => ["Start", "Guide", "Recipes"].includes(title)).flatMap((section) =>
+    section.groups.slice(section.title === "Start" ? 1 : 0),
+  )
+  for (const path of ["/docs", "/docs/all", "/getting-started", "/data", "/caching-and-isr", "/recipes/swr"]) {
+    const side = /<div class="ds-side">[\s\S]*?<\/nav>/.exec(await output(pageFile(path)))?.[0] ?? ""
+    expect([...side.matchAll(/<summary>(.*?) <span>/g)].map(([, title]) => title)).toEqual(
+      groups.map(({ title }) => title),
+    )
+    expect(count(side, /aria-current="page"/g)).toBe(1)
+  }
+}, 600_000)
+
 const payloadOf = (html: string) =>
   /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
 
 /** Strings of the layout, the menu and the search code, none of which an island page's static JS may hold. */
-const SERVER_ONLY = [
-  "Skip to the content",
-  "Coming from another framework",
-  "AI and editors",
-  "queryCollection: unknown collection",
-]
+const SERVER_ONLY = ["Skip to the content", "Moving an app", "AI and editors", "queryCollection: unknown collection"]
 
 test("every page is an island page, so no document loads the app entry", async () => {
   for (const path of paths) {
