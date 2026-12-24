@@ -1,0 +1,317 @@
+{
+  "CheckoutProductsExternalCreate": {
+    "external_products": "string[]",
+    "external_customer_id?": "string|null",
+    "customer_email?": "string|null",
+    "customer_name?": "string|null",
+    "customer_ip_address?": "string|null",
+    "success_url?": "string|null",
+    "return_url?": "string|null",
+    "allow_trial?": "boolean",
+    "discount_id?": "uuid|null",
+    "metadata?": "object"
+  },
+  "Checkout": {
+    "id": "uuid",
+    "status": "CheckoutStatus",
+    "url": "string",
+    "expires_at": "time",
+    "customer_id": "uuid|null"
+  },
+  "CustomerSessionCustomerExternalIDCreate": {
+    "external_customer_id": "string",
+    "return_url?": "string|null"
+  },
+  "CustomerSession": {
+    "customer_portal_url": "string"
+  },
+  "CustomerStateIndividual": {
+    "external_id?": "string|null",
+    "deleted_at": "time|null",
+    "active_subscriptions": "CustomerStateSubscription[]",
+    "granted_benefits": "CustomerStateBenefitGrant[]",
+    "active_meters": "CustomerStateMeter[]"
+  },
+  "CustomerStateTeam": {
+    "external_id?": "string|null",
+    "deleted_at": "time|null",
+    "active_subscriptions": "CustomerStateSubscription[]",
+    "granted_benefits": "CustomerStateBenefitGrant[]",
+    "active_meters": "CustomerStateMeter[]"
+  },
+  "CustomerStateSubscription": {
+    "id": "uuid",
+    "status": "\"active\"|\"trialing\"",
+    "amount": "integer",
+    "currency": "string",
+    "recurring_interval": "RecurringInterval",
+    "current_period_end": "time",
+    "trial_end": "time|null",
+    "cancel_at_period_end": "boolean",
+    "ends_at": "time|null",
+    "product_id": "uuid",
+    "external_product_id": "string|null"
+  },
+  "CustomerStateBenefitGrant": {
+    "id": "uuid",
+    "benefit_id": "uuid",
+    "external_benefit_id": "string|null"
+  },
+  "CustomerStateMeter": {
+    "external_meter_id": "string|null",
+    "consumed_units": "number",
+    "credited_units": "number",
+    "balance": "number"
+  },
+  "ListResource_Customer_": {
+    "items": "Customer[]",
+    "pagination": "Pagination"
+  },
+  "CustomerIndividual": {
+    "id": "uuid",
+    "external_id?": "string|null",
+    "email": "string"
+  },
+  "CustomerTeam": {
+    "id": "uuid",
+    "external_id?": "string|null",
+    "email?": "string|null"
+  },
+  "CustomerIndividualCreate": {
+    "external_id?": "string|null",
+    "email": "string",
+    "name?": "string|null"
+  },
+  "CustomerUpdate": {
+    "external_id?": "string",
+    "email?": "string"
+  },
+  "ListResource_Subscription_": {
+    "items": "Subscription[]",
+    "pagination": "Pagination"
+  },
+  "Subscription": {
+    "id": "uuid",
+    "status": "SubscriptionStatus",
+    "cancel_at_period_end": "boolean",
+    "checkout_id": "uuid|null",
+    "customer": "SubscriptionCustomer",
+    "product": "Product",
+    "pending_update": "PendingSubscriptionUpdate|null"
+  },
+  "SubscriptionCustomer": {
+    "external_id?": "string|null"
+  },
+  "PendingSubscriptionUpdate": {
+    "product_id": "uuid|null",
+    "seats": "integer|null",
+    "units": "integer|null",
+    "discount_id": "uuid|null",
+    "discount_unset": "boolean",
+    "catalog_migration_id": "uuid|null"
+  },
+  "SubscriptionUpdateBase": {
+    "external_product_id?": "string"
+  },
+  "SubscriptionUpdateClear": {
+    "pending_update": "null"
+  },
+  "SubscriptionRevoke": {
+    "revoke": "true"
+  },
+  "ListResource_Order_": {
+    "items": "Order[]",
+    "pagination": "Pagination"
+  },
+  "Order": {
+    "id": "uuid",
+    "created_at": "time",
+    "status": "OrderStatus",
+    "paid": "boolean",
+    "total_amount": "integer",
+    "tax_amount": "integer",
+    "refunded_amount": "integer",
+    "refunded_tax_amount": "integer",
+    "currency": "string",
+    "billing_reason": "OrderBillingReason",
+    "product_id": "uuid|null",
+    "subscription_id": "uuid|null",
+    "checkout_id": "uuid|null",
+    "customer": "OrderCustomer"
+  },
+  "OrderCustomer": {
+    "id": "uuid",
+    "external_id?": "string|null",
+    "deleted_at": "time|null"
+  },
+  "ListResource_Refund_": {
+    "items": "Refund[]",
+    "pagination": "Pagination"
+  },
+  "Refund": {
+    "created_at": "time",
+    "status": "RefundStatus",
+    "order_id": "uuid"
+  },
+  "ListResource_Product_": {
+    "items": "Product[]",
+    "pagination": "Pagination"
+  },
+  "Product": {
+    "id": "uuid",
+    "external_id": "string|null",
+    "name": "string",
+    "description": "string|null",
+    "recurring_interval": "RecurringInterval|null",
+    "recurring_interval_count": "integer|null",
+    "trial_interval": "TrialInterval|null",
+    "trial_interval_count": "integer|null",
+    "is_archived": "boolean",
+    "is_current": "boolean",
+    "prices": "ProductPrice[]",
+    "benefits": "Benefit[]"
+  },
+  "ProductPriceFixed": {
+    "amount_type": "\"fixed\"",
+    "price_amount": "integer",
+    "price_currency": "string",
+    "is_archived": "boolean"
+  },
+  "BenefitCustom": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitDiscord": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitGitHubRepository": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitDownloadables": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitLicenseKeys": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitMeterCredit": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitFeatureFlag": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "BenefitSlackSharedChannel": {
+    "id": "uuid",
+    "external_id": "string|null"
+  },
+  "ListResource_Benefit_": {
+    "items": "Benefit[]",
+    "pagination": "Pagination"
+  },
+  "ListResource_Meter_": {
+    "items": "Meter[]",
+    "pagination": "Pagination"
+  },
+  "Meter": {
+    "id": "uuid",
+    "external_id": "string|null",
+    "archived_at?": "time|null",
+    "filter": "Filter",
+    "aggregation": "CountAggregation|PropertyAggregation|UniqueAggregation"
+  },
+  "Filter": {
+    "conjunction": "FilterConjunction",
+    "clauses": "(FilterClause|Filter)[]"
+  },
+  "FilterClause": {
+    "property": "string",
+    "operator": "FilterOperator",
+    "value": "string|integer|boolean"
+  },
+  "CountAggregation": {
+    "func?": "\"count\""
+  },
+  "PropertyAggregation": {
+    "func": "\"sum\"|\"max\"|\"min\"|\"avg\"",
+    "property": "string"
+  },
+  "ListResource_WebhookEndpoint_": {
+    "items": "WebhookEndpoint[]",
+    "pagination": "Pagination"
+  },
+  "WebhookEndpoint": {
+    "id": "uuid",
+    "url": "string",
+    "api_version": "string",
+    "format": "WebhookFormat",
+    "events": "WebhookEventType[]",
+    "enabled": "boolean"
+  },
+  "Pagination": {
+    "total_count": "integer",
+    "max_page": "integer"
+  },
+  "EventsIngest": {
+    "events": "(EventCreateCustomer|EventCreateExternalCustomer)[]"
+  },
+  "EventCreateExternalCustomer": {
+    "name": "string",
+    "external_id?": "string|null",
+    "external_customer_id": "string",
+    "timestamp?": "time",
+    "metadata?": "EventMetadataInput"
+  },
+  "WebhookCustomerStateChangedPayload": {
+    "type": "\"customer.state_changed\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "CustomerState"
+  },
+  "WebhookCustomerDeletedPayload": {
+    "type": "\"customer.deleted\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Customer"
+  },
+  "WebhookOrderPaidPayload": {
+    "type": "\"order.paid\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Order"
+  },
+  "WebhookOrderRefundedPayload": {
+    "type": "\"order.refunded\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Order"
+  },
+  "WebhookProductCreatedPayload": {
+    "type": "\"product.created\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Product"
+  },
+  "WebhookProductUpdatedPayload": {
+    "type": "\"product.updated\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Product"
+  },
+  "ResourceNotFound": {
+    "error": "\"ResourceNotFound\"",
+    "detail": "string"
+  },
+  "HTTPValidationError": {
+    "detail?": "ValidationError[]"
+  },
+  "ValidationError": {
+    "loc": "(string|integer)[]",
+    "msg": "string",
+    "type": "string"
+  }
+}

@@ -385,8 +385,8 @@
         "@angular/core": "^22.3.0",
         "@angular/platform-browser": "^22.3.0",
         "@angular/platform-server": "^22.3.0",
-        "@hamur/adapter-angular": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-angular": "0.7.0",
+        "hamur": "0.7.0",
         "rxjs": "^7.8.2",
       },
       "devDependencies": {
@@ -397,9 +397,9 @@
     "examples/auth": {
       "name": "auth",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "@hamur/auth": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "@hamur/auth": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -413,10 +413,10 @@
     "examples/content-i18n": {
       "name": "content-i18n",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "@hamur/content": "0.6.0",
-        "@hamur/i18n": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "@hamur/content": "0.7.0",
+        "@hamur/i18n": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -426,8 +426,8 @@
     "examples/data-preact": {
       "name": "data-preact",
       "dependencies": {
-        "@hamur/adapter-preact": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-preact": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@tanstack/preact-query": "^5.108.4",
@@ -440,8 +440,8 @@
     "examples/data-react": {
       "name": "data-react",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@tanstack/react-query": "^5.108.4",
@@ -458,8 +458,8 @@
     "examples/data-solid": {
       "name": "data-solid",
       "dependencies": {
-        "@hamur/adapter-solid": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-solid": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@babel/core": "^8.1.4",
@@ -475,8 +475,8 @@
     "examples/data-svelte": {
       "name": "data-svelte",
       "dependencies": {
-        "@hamur/adapter-svelte": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-svelte": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@tanstack/svelte-query": "^6.4.7",
@@ -489,8 +489,8 @@
     "examples/data-vue": {
       "name": "data-vue",
       "dependencies": {
-        "@hamur/adapter-vue": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-vue": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@tanstack/vue-query": "^5.108.4",
@@ -504,8 +504,8 @@
     "examples/from-react-router": {
       "name": "from-react-router",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -519,13 +519,13 @@
     "examples/fumadocs": {
       "name": "fumadocs",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "@hamur/css": "0.6.0",
-        "@hamur/fumadocs": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "@hamur/css": "0.7.0",
+        "@hamur/fumadocs": "0.7.0",
         "fumadocs-core": "16.19.8",
         "fumadocs-mdx": "15.6.5",
         "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
-        "hamur": "0.6.0",
+        "hamur": "0.7.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -543,8 +543,8 @@
     "examples/graphql": {
       "name": "graphql",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -554,8 +554,8 @@
     "examples/html-basic": {
       "name": "html-basic",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -565,9 +565,9 @@
     "examples/i18n": {
       "name": "i18n",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "@hamur/i18n": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "@hamur/i18n": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -577,9 +577,9 @@
     "examples/monorepo": {
       "name": "monorepo",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "@hamur/seo": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "@hamur/seo": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -589,19 +589,37 @@
     "examples/observability": {
       "name": "observability",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
+    "examples/polar": {
+      "name": "polar",
+      "dependencies": {
+        "@hamur/adapter-react": "0.7.0",
+        "@hamur/auth": "0.7.0",
+        "@hamur/db": "0.7.0",
+        "@hamur/polar": "0.7.0",
+        "hamur": "0.7.0",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "typescript": "^7.0.2",
+      },
+    },
     "examples/preact-basic": {
       "name": "preact-basic",
       "dependencies": {
-        "@hamur/adapter-preact": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-preact": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -613,9 +631,9 @@
     "examples/qwik-basic": {
       "name": "qwik-basic",
       "dependencies": {
-        "@hamur/adapter-qwik": "0.6.0",
+        "@hamur/adapter-qwik": "0.7.0",
         "@qwik.dev/core": "2.0.0-rc.6",
-        "hamur": "0.6.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -625,8 +643,8 @@
     "examples/react-basic": {
       "name": "react-basic",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
@@ -641,8 +659,8 @@
     "examples/solid-basic": {
       "name": "solid-basic",
       "dependencies": {
-        "@hamur/adapter-solid": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-solid": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@babel/core": "^8.1.4",
@@ -657,8 +675,8 @@
     "examples/svelte-basic": {
       "name": "svelte-basic",
       "dependencies": {
-        "@hamur/adapter-svelte": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-svelte": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -670,8 +688,8 @@
     "examples/todo": {
       "name": "todo",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -685,9 +703,9 @@
     "examples/todo-db": {
       "name": "todo-db",
       "dependencies": {
-        "@hamur/adapter-react": "0.6.0",
-        "@hamur/db": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-react": "0.7.0",
+        "@hamur/db": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -701,8 +719,8 @@
     "examples/vue-basic": {
       "name": "vue-basic",
       "dependencies": {
-        "@hamur/adapter-vue": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-vue": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -714,8 +732,8 @@
     "examples/websocket-chat": {
       "name": "websocket-chat",
       "dependencies": {
-        "@hamur/adapter-html": "0.6.0",
-        "hamur": "0.6.0",
+        "@hamur/adapter-html": "0.7.0",
+        "hamur": "0.7.0",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -724,7 +742,7 @@
     },
     "packages/adapter-angular": {
       "name": "@hamur/adapter-angular",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@angular/forms": "22.3.2",
         "typescript": "6.0.3",
@@ -743,14 +761,14 @@
     },
     "packages/adapter-html": {
       "name": "@hamur/adapter-html",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/adapter-preact": {
       "name": "@hamur/adapter-preact",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -762,7 +780,7 @@
     },
     "packages/adapter-qwik": {
       "name": "@hamur/adapter-qwik",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -773,7 +791,7 @@
     },
     "packages/adapter-react": {
       "name": "@hamur/adapter-react",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
         "@types/react": "^19.3.0",
@@ -787,7 +805,7 @@
     },
     "packages/adapter-solid": {
       "name": "@hamur/adapter-solid",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -802,7 +820,7 @@
     },
     "packages/adapter-svelte": {
       "name": "@hamur/adapter-svelte",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
         "svelte": "^5.57.2",
@@ -810,7 +828,7 @@
     },
     "packages/adapter-vue": {
       "name": "@hamur/adapter-vue",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -821,7 +839,7 @@
     },
     "packages/alpine": {
       "name": "@hamur/alpine",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "@types/alpinejs": "^3",
         "alpinejs": "^3",
@@ -830,7 +848,7 @@
     },
     "packages/auth": {
       "name": "@hamur/auth",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -870,14 +888,14 @@
     },
     "packages/blob": {
       "name": "@hamur/blob",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/cms": {
       "name": "@hamur/cms",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@hamur/ui-web": "workspace:*",
         "@types/react": "^19.3.0",
@@ -916,7 +934,7 @@
     },
     "packages/content": {
       "name": "@hamur/content",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -960,14 +978,14 @@
     },
     "packages/create-hamur": {
       "name": "create-hamur",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "bin": {
         "create-hamur": "./bin/create-hamur.mjs",
       },
     },
     "packages/css": {
       "name": "@hamur/css",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
         "less": "^4.2.0",
@@ -986,28 +1004,28 @@
     },
     "packages/db": {
       "name": "@hamur/db",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/devtools": {
       "name": "@hamur/devtools",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/fonts": {
       "name": "@hamur/fonts",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/fumadocs": {
       "name": "@hamur/fumadocs",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
         "fumadocs-core": "16.19.8",
@@ -1020,7 +1038,7 @@
     },
     "packages/hamur": {
       "name": "hamur",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "bin": {
         "hamur": "./bin/hamur.ts",
       },
@@ -1033,7 +1051,7 @@
     },
     "packages/i18n": {
       "name": "@hamur/i18n",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1073,7 +1091,7 @@
     },
     "packages/icon": {
       "name": "@hamur/icon",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1113,7 +1131,7 @@
     },
     "packages/image": {
       "name": "@hamur/image",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1153,14 +1171,14 @@
     },
     "packages/mail": {
       "name": "@hamur/mail",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/notifications": {
       "name": "@hamur/notifications",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "@hamur/db": "workspace:*",
         "@hamur/mail": "workspace:*",
@@ -1173,7 +1191,7 @@
     },
     "packages/og-image": {
       "name": "@hamur/og-image",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "@hamur/adapter-html": "workspace:*",
         "@hamur/adapter-preact": "workspace:*",
@@ -1200,7 +1218,7 @@
     },
     "packages/polar": {
       "name": "@hamur/polar",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "@hamur/auth": "workspace:*",
         "@hamur/db": "workspace:*",
@@ -1212,7 +1230,7 @@
     },
     "packages/pwa": {
       "name": "@hamur/pwa",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1246,7 +1264,7 @@
     },
     "packages/scripts": {
       "name": "@hamur/scripts",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1282,7 +1300,7 @@
     },
     "packages/seo": {
       "name": "@hamur/seo",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1316,11 +1334,11 @@
     },
     "packages/starters": {
       "name": "@hamur/starters",
-      "version": "0.6.0",
+      "version": "0.7.0",
     },
     "packages/tailwind": {
       "name": "@hamur/tailwind",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "@tailwindcss/node": "^4.3.5",
         "@tailwindcss/oxide": "^4.3.5",
@@ -1330,7 +1348,7 @@
     },
     "packages/test-utils": {
       "name": "@hamur/test-utils",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
@@ -1693,7 +1711,7 @@
     },
     "packages/vite-compat": {
       "name": "@hamur/vite-compat",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
@@ -5172,6 +5190,8 @@
 
     "pngjs": ["pngjs@7.0.0", "", {}, "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow=="],
 
+    "polar": ["polar@workspace:examples/polar"],
+
     "possible-typed-array-names": ["possible-typed-array-names@1.1.0", "", {}, "sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg=="],
 
     "postcss": ["postcss@8.5.31", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.2" } }, "sha512-YUbWYCgErwnMAVkjUnYa+KlMBzGpHwiIt/DE7f0G33AuX2LH9UcTk6KgWxd3zRU+pN3u/C+Xl3EnMLM4Hea7Sg=="],
@@ -6778,6 +6798,8 @@
 
     "playground-svelte/typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.1.2", "@typescript/typescript-android-arm64": "7.1.2", "@typescript/typescript-darwin-arm64": "7.1.2", "@typescript/typescript-darwin-x64": "7.1.2", "@typescript/typescript-freebsd-arm64": "7.1.2", "@typescript/typescript-freebsd-x64": "7.1.2", "@typescript/typescript-linux-arm": "7.1.2", "@typescript/typescript-linux-arm64": "7.1.2", "@typescript/typescript-linux-loong64": "7.1.2", "@typescript/typescript-linux-mips64el": "7.1.2", "@typescript/typescript-linux-ppc64": "7.1.2", "@typescript/typescript-linux-riscv64": "7.1.2", "@typescript/typescript-linux-s390x": "7.1.2", "@typescript/typescript-linux-x64": "7.1.2", "@typescript/typescript-netbsd-arm64": "7.1.2", "@typescript/typescript-netbsd-x64": "7.1.2", "@typescript/typescript-openbsd-arm64": "7.1.2", "@typescript/typescript-openbsd-x64": "7.1.2", "@typescript/typescript-sunos-x64": "7.1.2", "@typescript/typescript-win32-arm64": "7.1.2", "@typescript/typescript-win32-x64": "7.1.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog=="],
 
+    "polar/typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.1.2", "@typescript/typescript-android-arm64": "7.1.2", "@typescript/typescript-darwin-arm64": "7.1.2", "@typescript/typescript-darwin-x64": "7.1.2", "@typescript/typescript-freebsd-arm64": "7.1.2", "@typescript/typescript-freebsd-x64": "7.1.2", "@typescript/typescript-linux-arm": "7.1.2", "@typescript/typescript-linux-arm64": "7.1.2", "@typescript/typescript-linux-loong64": "7.1.2", "@typescript/typescript-linux-mips64el": "7.1.2", "@typescript/typescript-linux-ppc64": "7.1.2", "@typescript/typescript-linux-riscv64": "7.1.2", "@typescript/typescript-linux-s390x": "7.1.2", "@typescript/typescript-linux-x64": "7.1.2", "@typescript/typescript-netbsd-arm64": "7.1.2", "@typescript/typescript-netbsd-x64": "7.1.2", "@typescript/typescript-openbsd-arm64": "7.1.2", "@typescript/typescript-openbsd-x64": "7.1.2", "@typescript/typescript-sunos-x64": "7.1.2", "@typescript/typescript-win32-arm64": "7.1.2", "@typescript/typescript-win32-x64": "7.1.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog=="],
+
     "postcss-styled-syntax/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "pretty-format/react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
@@ -7685,6 +7707,46 @@
     "playground-svelte/typescript/@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
 
     "playground-svelte/typescript/@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
+
+    "polar/typescript/@typescript/typescript-aix-ppc64": ["@typescript/typescript-aix-ppc64@7.1.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg=="],
+
+    "polar/typescript/@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.1.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA=="],
+
+    "polar/typescript/@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.1.2", "", { "os": "darwin", "cpu": "x64" }, "sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q=="],
+
+    "polar/typescript/@typescript/typescript-freebsd-arm64": ["@typescript/typescript-freebsd-arm64@7.1.2", "", { "os": "freebsd", "cpu": "arm64" }, "sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw=="],
+
+    "polar/typescript/@typescript/typescript-freebsd-x64": ["@typescript/typescript-freebsd-x64@7.1.2", "", { "os": "freebsd", "cpu": "x64" }, "sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A=="],
+
+    "polar/typescript/@typescript/typescript-linux-arm": ["@typescript/typescript-linux-arm@7.1.2", "", { "os": "linux", "cpu": "arm" }, "sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q=="],
+
+    "polar/typescript/@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.1.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w=="],
+
+    "polar/typescript/@typescript/typescript-linux-loong64": ["@typescript/typescript-linux-loong64@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w=="],
+
+    "polar/typescript/@typescript/typescript-linux-mips64el": ["@typescript/typescript-linux-mips64el@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ=="],
+
+    "polar/typescript/@typescript/typescript-linux-ppc64": ["@typescript/typescript-linux-ppc64@7.1.2", "", { "os": "linux", "cpu": "ppc64" }, "sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow=="],
+
+    "polar/typescript/@typescript/typescript-linux-riscv64": ["@typescript/typescript-linux-riscv64@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ=="],
+
+    "polar/typescript/@typescript/typescript-linux-s390x": ["@typescript/typescript-linux-s390x@7.1.2", "", { "os": "linux", "cpu": "s390x" }, "sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ=="],
+
+    "polar/typescript/@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.2", "", { "os": "linux", "cpu": "x64" }, "sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg=="],
+
+    "polar/typescript/@typescript/typescript-netbsd-arm64": ["@typescript/typescript-netbsd-arm64@7.1.2", "", { "os": "none", "cpu": "arm64" }, "sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw=="],
+
+    "polar/typescript/@typescript/typescript-netbsd-x64": ["@typescript/typescript-netbsd-x64@7.1.2", "", { "os": "none", "cpu": "x64" }, "sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg=="],
+
+    "polar/typescript/@typescript/typescript-openbsd-arm64": ["@typescript/typescript-openbsd-arm64@7.1.2", "", { "os": "openbsd", "cpu": "arm64" }, "sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw=="],
+
+    "polar/typescript/@typescript/typescript-openbsd-x64": ["@typescript/typescript-openbsd-x64@7.1.2", "", { "os": "openbsd", "cpu": "x64" }, "sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw=="],
+
+    "polar/typescript/@typescript/typescript-sunos-x64": ["@typescript/typescript-sunos-x64@7.1.2", "", { "os": "sunos", "cpu": "x64" }, "sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg=="],
+
+    "polar/typescript/@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
+
+    "polar/typescript/@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
     "probe-image-size/needle/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
 

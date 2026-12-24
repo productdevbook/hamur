@@ -135,6 +135,15 @@
     "firstParty": true
   },
   {
+    "name": "polar",
+    "npm": "@hamur/polar",
+    "description": "Payments with Polar; needs db, and auth to know who buys",
+    "category": "Data",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
     "name": "pwa",
     "npm": "@hamur/pwa",
     "description": "Web app manifest and service worker",

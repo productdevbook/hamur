@@ -624,6 +624,19 @@ body {
   color: var(--ink);
   font-weight: 600;
 }
+.ds-nav .u-tag {
+  align-self: center;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--wall);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.ds-nav [aria-current] .u-tag {
+  background: #fff;
+}
 .ds-nav summary {
   display: flex;
   justify-content: space-between;

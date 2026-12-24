@@ -4,6 +4,7 @@ import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
 import declared, { type PolarEvents } from "../events.ts"
 import type { NewEvent } from "./event-rows.ts"
 import { createEvents } from "./events.ts"
+import { emptyState } from "./state.ts"
 
 const MINUTE = 60_000
 const START = Date.parse("2027-01-10T10:00:00.250Z")
@@ -161,6 +162,44 @@ onEachDatabase("hamur_polar_events", (db) => {
     await Promise.all(processes.map(({ events }) => events.write(orders.map(paid))))
     await Promise.all(processes.flatMap(({ events, settle }) => [settle(), events.tellDue(never)]))
     expect(told.toSorted()).toEqual(orders)
+  })
+
+  test("access that ends while its grant is still told is told after it", async () => {
+    await db().run`delete from polar_customers`
+    const granting = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    const heard: string[] = []
+    const events = createEvents({
+      server: "sandbox",
+      names: { products: { handbook: { benefits: ["handbook"] } }, meters: [] },
+      database: db,
+      settle: 0,
+      async emit(name) {
+        if (name === "polar.access.granted") {
+          started.resolve()
+          await granting.promise
+        }
+        heard.push(name)
+      },
+      later: () => {},
+      log: () => ({ error: (...line: unknown[]) => void logged.push(line) }) as never,
+      now: () => now,
+    })
+    const held = { ...emptyState(), benefits: [{ grant: "g1", benefit: "handbook" }] }
+    await events.store("u1", { state: held, polarId: undefined, asOf: new Date(now) })
+    const first = events.tellDue(never)
+    await started.promise
+    now += 1000
+    await events.store("u1", { state: emptyState(), polarId: undefined, asOf: new Date(now) })
+    await events.tellDue(never)
+    expect(heard).toEqual([])
+    granting.resolve()
+    await first
+    now += MINUTE
+    await events.tellDue(never)
+    expect(heard).toEqual(["polar.access.granted", "polar.access.revoked"])
+    expect(logged).toEqual([])
+    expect((await rows()).map(([, , emitted]) => emitted)).toEqual([true, true])
   })
 
   test("more events than one list holds are all told, until the run has to end", async () => {

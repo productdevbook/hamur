@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
+import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
@@ -77,7 +78,11 @@ const accessEvents = (id: string, asOf: Date, { granted, revoked }: AccessChange
     (["granted", "revoked"] as const).flatMap((kind) =>
       (kind === "granted" ? granted : revoked).map(async (benefit): Promise<NewEvent> => {
         const fact = await sha256Hex(JSON.stringify([id, benefit, asOf.toISOString()]))
-        return { id: `access.${kind}:${fact}`, name: `polar.access.${kind}`, payload: { customer: id, benefit } }
+        return {
+          id: `access.${kind}:${fact}`,
+          name: `polar.access.${kind}`,
+          payload: { customer: id, benefit: benefit as BenefitName },
+        }
       }),
     ),
   )
@@ -129,8 +134,8 @@ export async function storeState(
     const version = crypto.randomUUID()
     const update =
       read === null
-        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null`
-        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read}`
+        ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null and deleted_at is null and delete_at is null`
+        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read} and deleted_at is null and delete_at is null`
     const added = row ? [] : [newRow(db, server, id)]
     const told = events.map(
       (event) => db.run`${insertEvent(server, event, new Date(tells!.now()), { customer: id, version })}`,
@@ -139,6 +144,28 @@ export async function storeState(
     if (written[added.length]!.changes > 0) return { stored: true, events: events.map((event) => event.id) }
   }
   throw createError({ status: 500, message: "The copy of a customer kept changing while it was written" })
+}
+
+/**
+ * Takes the telling of a customer's access until `until`, so that of two changes the later one is also the last its listeners finish;
+ * `false` while another call has it. A customer whose row is gone has no other change to wait for.
+ */
+export async function takeTelling(
+  db: Database,
+  server: PolarServer,
+  id: string,
+  at: Date,
+  until: Date,
+): Promise<boolean> {
+  const { changes } =
+    await db.run`update polar_customers set telling_until = ${until} where server = ${server} and id = ${id} and (telling_until is null or telling_until <= ${at})`
+  if (changes > 0) return true
+  return !(await db.first`select id from polar_customers where server = ${server} and id = ${id}`)
+}
+
+/** Gives back what `takeTelling` took. */
+export async function endTelling(db: Database, server: PolarServer, id: string, until: Date): Promise<void> {
+  await db.run`update polar_customers set telling_until = null where server = ${server} and id = ${id} and telling_until = ${until}`
 }
 
 /** A customer whose state is due to be read. */

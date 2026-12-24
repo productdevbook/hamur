@@ -1,7 +1,7 @@
 import { useAsyncData, useHead } from "@hamur/adapter-html"
 import { getHome } from "#server"
 import { codeBlock } from "../../../lib/code.ts"
-import { crumb, link, menu, pageList } from "../../../lib/nav.ts"
+import { crumb, link, menu, pageList, sideNav } from "../../../lib/nav.ts"
 import type { MenuPage } from "../../../lib/nav.ts"
 import { SECTIONS } from "../../../lib/nav-groups.ts"
 import type { Section } from "../../../lib/nav-groups.ts"
@@ -34,11 +34,12 @@ export default function DocsStart(): string {
   const { init, dev, firstHandler, firstPage } = data
   const terminal = (code: string) => codeBlock({ name: "Terminal", language: "sh", code })
   const pages = menu().pages
-  return frame(`${wall({
-    crumb: crumb("/docs", "Docs"),
-    title: "How do I start?",
-    lead: "Four steps, from an empty folder to a page that shows what your server says. You need Bun 1.5 or newer.",
-  })}
+  return frame(
+    `${wall({
+      crumb: crumb("/docs", "Docs"),
+      title: "How do I start?",
+      lead: "Four steps, from an empty folder to a page that shows what your server says. You need Bun 1.5 or newer.",
+    })}
 ${block(
   steps(
     [
@@ -68,5 +69,7 @@ ${block(
       ),
   ).join("")}</div>`,
   'data-tone="soft" aria-labelledby="shelves"',
-)}`)
+)}`,
+    sideNav("/docs"),
+  )
 }

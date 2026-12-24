@@ -1,5 +1,100 @@
 # Changelog
 
+## 0.7.0 (2026-12-24)
+
+A page is quicker to see and quicker to use in this release, and a tap made before its code runs is no longer lost.
+
+- **Faster first load.** The scripts of a page stand behind its content, so it paints before they load: a docs page on a phone profile at 1.6 Mbit/s went from 1.93 to 0.81 s. The code a site always starts with comes in a few files instead of a hundred.
+- **Taps before hydration.** What a visitor taps, chooses or sends before the app runs is kept, and answered once that part of the page is ready.
+- **Less work per request** on the server, for pages with many links, in the cache and on Node. Large apps build with less work and send smaller pages.
+- **`hamur dev`** updates the open page after every kind of save, in every UI library.
+- **Redis, S3 and queues.** A Redis or an S3 that does not answer no longer holds a request, tasks stop before a server shuts down, and a failed write leaves nothing half done.
+- **Migration guides** were followed word for word on real apps, and what those apps met is fixed. [migrate.hamur.dev](https://migrate.hamur.dev) has a prompt for each framework.
+
+The core is ready for payments with [Polar](https://polar.sh): `@hamur/polar` comes to npm as a package of its own, right after this release.
+
+**Upgrading:** run `hamur upgrade --major`, then `hamur build`. Most apps have nothing to change; the list below has every case.
+
+### What to change
+
+- **Route rules and redirects:** a key that nothing reads fails the build. Fix its spelling or remove it.
+- **`useAction` and `useForm`:** the state and the result no longer have the type of a returned `redirect()`. Remove a check for one.
+- **Vue:** what `useFetch` and `useAsyncData` return can be awaited. An async function that returns it directly gives its result after the read.
+- **`getCachedData`:** the app it receives has no `head`. Call `useHead()` in the component.
+- **`@hamur/content`:** the `format` of an image is one of the formats Hamur reads, no longer any string.
+- **An adapter of your own:** read `app.head` and `app.asyncData` of an island's app through `headOf(app)` and `asyncDataOf(app)` of `hamur/adapter`, or take `wholeApp(app)`.
+
+### 🚨 Breaking Changes
+
+- **hamur**:
+  - A key of a route rule or a redirect that nothing reads fails the build, so fix its spelling or remove it. With @hamur/content, the format of an image is one of the formats Hamur reads and no longer any string. - in [#998](https://github.com/productdevbook/hamur/pull/998) ([66f2fef](https://github.com/productdevbook/hamur/commit/66f2fef2f2afc5dd6de3eea760f7d48d6b19cc5c))
+- **@hamur/adapter-preact**: The app that getCachedData receives has no head; call useHead() in the component. An adapter outside this repository reads app.head and app.asyncData of an island's app through headOf(app) and asyncDataOf(app) of hamur/adapter, or takes wholeApp(app). - in [#1009](https://github.com/productdevbook/hamur/pull/1009) ([146cf34](https://github.com/productdevbook/hamur/commit/146cf3474cb2855f38b64ac9ab41a9a5d96e18bc))
+- **@hamur/adapter-qwik**: The state of useAction and the result of useForm no longer have the type of a returned redirect(), so remove a check for one. In Vue, what useFetch and useAsyncData return can be awaited: an async function that returns it directly gives its result after the read. - in [#986](https://github.com/productdevbook/hamur/pull/986) ([f11eb80](https://github.com/productdevbook/hamur/commit/f11eb80f7a944710f7b60574fb6b85f415757c25))
+
+### 🚀 Features
+
+- Link the project's account on X - in [#1004](https://github.com/productdevbook/hamur/pull/1004) ([eb7e032](https://github.com/productdevbook/hamur/commit/eb7e032eee060c8500e5421110b92d9b41e42312))
+- **polar:** Usage billing, guest checkout and deleted accounts - in [#989](https://github.com/productdevbook/hamur/pull/989) ([312da72](https://github.com/productdevbook/hamur/commit/312da72979a3de72a607da8a805466b5cd7b0185))
+- **polar:** Events for the app, and a task that repairs missed webhooks - in [#981](https://github.com/productdevbook/hamur/pull/981) ([abb8a71](https://github.com/productdevbook/hamur/commit/abb8a711a757ec5ff8ba8188ab315c91e3263aab))
+- **polar:** Play Polar in hamur dev and in tests - in [#971](https://github.com/productdevbook/hamur/pull/971) ([d7d5de6](https://github.com/productdevbook/hamur/commit/d7d5de6d1b0e1811e4ba276228241d9efbb67458))
+- **docs:** Show the site's new look when a page is shared - in [#952](https://github.com/productdevbook/hamur/pull/952) ([6e159ef](https://github.com/productdevbook/hamur/commit/6e159efce91368c1a1f4955e17b384ec498408b7))
+- **hamur**:
+  - Keep a tap made before hydration and answer it after - in [#1010](https://github.com/productdevbook/hamur/pull/1010) ([06ec5f0](https://github.com/productdevbook/hamur/commit/06ec5f0120566dd9ca5ac84e44c30fb929119ac4))
+  - Hamur polar check and sync, and a Polar tab in the devtools - in [#999](https://github.com/productdevbook/hamur/pull/999) ([1a3e442](https://github.com/productdevbook/hamur/commit/1a3e442372f9a0dd4732c78ae63744e34c4d28ce))
+  - Migrate.hamur.dev, share cards and the CI run on hamur.dev - in [#993](https://github.com/productdevbook/hamur/pull/993) ([eb8edb8](https://github.com/productdevbook/hamur/commit/eb8edb8c1903bdb7be4ce398efcb27861e173bab))
+  - Sell products, open the portal and change plans - in [#976](https://github.com/productdevbook/hamur/pull/976) ([94519ed](https://github.com/productdevbook/hamur/commit/94519edf331a636f34c25614c66a0f243f8c2131))
+  - Keep what a customer has and say who may open what - in [#968](https://github.com/productdevbook/hamur/pull/968) ([4183a63](https://github.com/productdevbook/hamur/commit/4183a638fb5ca00535e85c9076d543457a79b87c))
+  - Add the package, its tables and the client of Polar - in [#967](https://github.com/productdevbook/hamur/pull/967) ([ef20a62](https://github.com/productdevbook/hamur/commit/ef20a62f6e7774a215c683627fca9025eb3e6a2b))
+- **@hamur/devtools**: The dome of dough sits on a keyboard key, on every site - in [#1017](https://github.com/productdevbook/hamur/pull/1017) ([0e70fc6](https://github.com/productdevbook/hamur/commit/0e70fc663a1d4daee91f8d9a91874817e974e281))
+- **@hamur/og-image**: Give every page of the menu its own Open Graph image - in [#958](https://github.com/productdevbook/hamur/pull/958) ([ab73840](https://github.com/productdevbook/hamur/commit/ab73840087dd4c75b41fdde05a00f40fe3c34ae6))
+
+### 🐞 Bug Fixes
+
+- **polar:** Tell access in order, and write nothing back for a deleted account - in [#1024](https://github.com/productdevbook/hamur/pull/1024) ([e92e219](https://github.com/productdevbook/hamur/commit/e92e219c616ded6bb342439f20e9256f33c175a1))
+- **polar:** Read the buyer immediately when settlement takes no time - in [#1021](https://github.com/productdevbook/hamur/pull/1021) ([e58c71c](https://github.com/productdevbook/hamur/commit/e58c71c5433ce94f9d0eef852ed22aab31ed702c))
+- Types of the UI site and of three UI parts agree with what runs - in [#1002](https://github.com/productdevbook/hamur/pull/1002) ([e0299bd](https://github.com/productdevbook/hamur/commit/e0299bd6dab12d92c649a0ec66cd2c1552891098))
+- **polar:** Answer in the fake as Polar's sandbox does - in [#972](https://github.com/productdevbook/hamur/pull/972) ([6c80018](https://github.com/productdevbook/hamur/commit/6c80018820a2740a9c86e87f0c13ce4f6865d336))
+- **hamur**:
+  - Rewrite an import() after a string that ends in the word "import", and keep brackets in the file name of a code block - in [#1016](https://github.com/productdevbook/hamur/pull/1016) ([5921105](https://github.com/productdevbook/hamur/commit/59211059344e516e10fccdb763e087daadda047f))
+  - Take the modules that work in Angular and Qwik apps in hamur module add - in [#1006](https://github.com/productdevbook/hamur/pull/1006) ([eaaea05](https://github.com/productdevbook/hamur/commit/eaaea0549ef6a86be3b857506ead23fcf66deea4))
+  - What apps moved to Hamur met in the core, lighter large apps, and fixes to the cache, islands, dev and migration guides - in [#998](https://github.com/productdevbook/hamur/pull/998) ([66f2fef](https://github.com/productdevbook/hamur/commit/66f2fef2f2afc5dd6de3eea760f7d48d6b19cc5c))
+  - Notice a silent Redis and bound the publishes that wait for it - in [#984](https://github.com/productdevbook/hamur/pull/984) ([6923fdb](https://github.com/productdevbook/hamur/commit/6923fdb2a7d27c22041ae00d7dd81719a6aad374))
+  - Give up on a Redis that does not answer on Bun too - in [#980](https://github.com/productdevbook/hamur/pull/980) ([a0276a5](https://github.com/productdevbook/hamur/commit/a0276a5a1fc3553fe240df22f438e4b17421ab7c))
+  - Send a request again when Node lost its pooled connection - in [#978](https://github.com/productdevbook/hamur/pull/978) ([9d86afb](https://github.com/productdevbook/hamur/commit/9d86afba570b3dd0397f0ba8c7634bba1d290cef))
+  - Stop waiting for an S3 that does not answer - in [#977](https://github.com/productdevbook/hamur/pull/977) ([cebc73b](https://github.com/productdevbook/hamur/commit/cebc73b646d287a1c51c7ab12da77af8f18e27e3))
+  - Recover missed saves of external files and restart inputs - in [#973](https://github.com/productdevbook/hamur/pull/973) ([cc54891](https://github.com/productdevbook/hamur/commit/cc54891fb0ac33ae7b5ddff1cf724b2799e47e8a))
+  - Clearer errors for a second hamur and a full disk, and indexed CMS lists - in [#964](https://github.com/productdevbook/hamur/pull/964) ([3f85df4](https://github.com/productdevbook/hamur/commit/3f85df453a85b12e0de11407503733fad92bfe33))
+  - Stop tasks before the drain waits, and start an app whose queue is in the database - in [#961](https://github.com/productdevbook/hamur/pull/961) ([fea0cb8](https://github.com/productdevbook/hamur/commit/fea0cb80012905734fd5077a9e7d30f5eca8b617))
+  - Update the open page after every kind of save, in every UI library - in [#955](https://github.com/productdevbook/hamur/pull/955) ([b03fd6e](https://github.com/productdevbook/hamur/commit/b03fd6e03263b4760ccaaeca09b961f3b49fcb03))
+  - Show no error on a reads edit and no old page after a content edit - in [#951](https://github.com/productdevbook/hamur/pull/951) ([ad95793](https://github.com/productdevbook/hamur/commit/ad95793058f9e870864c7354b2574fe26f2ada06))
+- **@hamur/adapter-qwik**: What apps moved to Hamur met in the UI adapters - in [#986](https://github.com/productdevbook/hamur/pull/986) ([f11eb80](https://github.com/productdevbook/hamur/commit/f11eb80f7a944710f7b60574fb6b85f415757c25))
+- **@hamur/cms**: Make every guide work when it is followed word for word - in [#963](https://github.com/productdevbook/hamur/pull/963) ([b2714c6](https://github.com/productdevbook/hamur/commit/b2714c612616bb4f4c0271182832c2f2c1aa6f73))
+- **@hamur/db**:
+  - Keep a late renewal from locking a queue row whose run has ended - in [#1023](https://github.com/productdevbook/hamur/pull/1023) ([07f0a8b](https://github.com/productdevbook/hamur/commit/07f0a8b94330854bc6d94089aeb3bf70cb1b081b))
+  - Keep a failed write from leaving files or a half transaction behind - in [#969](https://github.com/productdevbook/hamur/pull/969) ([2274a85](https://github.com/productdevbook/hamur/commit/2274a8578dd87b823b3e7ce024fa37b2f5b6fd01))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Load a page's start in a few files instead of a hundred - in [#1015](https://github.com/productdevbook/hamur/pull/1015) ([efb15a3](https://github.com/productdevbook/hamur/commit/efb15a352ad3f8a5df872a37bd4a40979159280c))
+  - Write the attributes of a link into one object - in [#1020](https://github.com/productdevbook/hamur/pull/1020) ([8110eb9](https://github.com/productdevbook/hamur/commit/8110eb9671be4f5175215e9274e2608ccff627f1))
+  - Import an app plugin once in production, not once per request - in [#1018](https://github.com/productdevbook/hamur/pull/1018) ([46dcad7](https://github.com/productdevbook/hamur/commit/46dcad733a6bc1aa454c7e1fa6d86e36628150eb))
+  - Render pages with many links faster on the server - in [#1011](https://github.com/productdevbook/hamur/pull/1011) ([c633855](https://github.com/productdevbook/hamur/commit/c633855d24299c1cab537117f82462605b51fc2b))
+  - Less work per request in SSR, the cache and Node - in [#1007](https://github.com/productdevbook/hamur/pull/1007) ([2315130](https://github.com/productdevbook/hamur/commit/23151305e87429b36bf53f0a85127812aa47da32))
+  - Paint before the scripts load - in [#1003](https://github.com/productdevbook/hamur/pull/1003) ([8aa682b](https://github.com/productdevbook/hamur/commit/8aa682bc8f94234b54298717cbeca316c6734ac9))
+  - Smaller pages for large apps, less work in builds and prerendering - in [#1001](https://github.com/productdevbook/hamur/pull/1001) ([7580649](https://github.com/productdevbook/hamur/commit/75806493c05ba432d3f4308fbaf4fc869ed4589e))
+  - Reuse self-contained Vue and Svelte server compiles across rebuilds - in [#953](https://github.com/productdevbook/hamur/pull/953) ([1b64738](https://github.com/productdevbook/hamur/commit/1b64738c7222598142b598024fdc7a2b00b3372b))
+- **@hamur/adapter-preact**: Load less code for a page with islands - in [#1009](https://github.com/productdevbook/hamur/pull/1009) ([146cf34](https://github.com/productdevbook/hamur/commit/146cf3474cb2855f38b64ac9ab41a9a5d96e18bc))
+
+### 📖 Documentation
+
+- Show every group of the docs in the menu of each docs page - in [#1022](https://github.com/productdevbook/hamur/pull/1022) ([4620c75](https://github.com/productdevbook/hamur/commit/4620c75650edcdf814e520e1086bfa494b83a3e7))
+- **web:** Redesign server.hamur.dev - in [#1008](https://github.com/productdevbook/hamur/pull/1008) ([8a218b9](https://github.com/productdevbook/hamur/commit/8a218b9203434ea5d6742990ec46d94dc1d4befa))
+- Install version 0.2.0 of the VS Code extension - in [#954](https://github.com/productdevbook/hamur/pull/954) ([58ddd92](https://github.com/productdevbook/hamur/commit/58ddd926f5257f04fa39970ef7418a27e5e8e04a))
+- Add today's benchmark run ([aeeea41](https://github.com/productdevbook/hamur/commit/aeeea418430027063e055213782c066e1ef74aee))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.6.0...v0.7.0)
+
 ## 0.6.0 (2026-12-23)
 
 The reads release. A page, a layout and a slot page now name their data in the file itself, and load files are gone:

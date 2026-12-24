@@ -1,4 +1,4 @@
-import { realpath, stat } from "node:fs/promises"
+import { realpath, rm, stat } from "node:fs/promises"
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import pkg from "../../../package.json" with { type: "json" }
 import {
@@ -42,6 +42,8 @@ const LIBRARY_SECTIONS = new Set(["dependencies", "devDependencies", "optionalDe
 const ABBREVIATED = "application/vnd.npm.install-v1+json"
 
 const lowestOf = (versions: string[]): string => versions.reduce((a, b) => (Bun.semver.order(a, b) <= 0 ? a : b))
+
+const changelog = pkg.hamur.docsURL + "/changelog"
 
 const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`
 const posix = (path: string): string => path.split(sep).join("/")
@@ -163,6 +165,64 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
   return 0
 }
 
+/** What a run whose install failed had changed, so the next run does the steps it left. */
+const UNFINISHED = ".hamur/upgrade.json"
+
+async function unfinished(rootDir: string, target: string): Promise<string[] | undefined> {
+  const left = (await Bun.file(join(rootDir, UNFINISHED))
+    .json()
+    .catch(() => undefined)) as { target?: unknown; changes?: unknown } | null | undefined
+  if (left?.target !== target || !Array.isArray(left.changes)) return undefined
+  return left.changes.filter((line) => typeof line === "string")
+}
+
+/** The steps after `package.json` is written: the install, `.hamur/`, `AGENTS.md` and the lines that say what changed. */
+async function finish(
+  { values, out }: CommandContext<typeof upgradeOptions>,
+  rootDir: string,
+  changes: string[],
+  notes: string[],
+): Promise<number> {
+  if (values["no-install"] !== true) {
+    const detected = (await packageManager(rootDir)).split(" ")[0]!
+    const manager = detected === "unknown" ? "bun" : detected
+    const command = manager + " install"
+    const bin = Bun.which(manager)
+    if (!bin)
+      throw new CliError(
+        "HAMUR_E0128",
+        diagnostic("HAMUR_E0128", { manager, state: "package.json was changed, ", command }),
+      )
+    const child = Bun.spawn([bin, "install"], {
+      cwd: rootDir,
+      stdin: "inherit",
+      stdout: out.childStdout,
+      stderr: "inherit",
+    })
+    const code = await child.exited
+    if (code !== 0)
+      throw new CliError(
+        "HAMUR_E0129",
+        diagnostic("HAMUR_E0129", { command, code, then: "; package.json was changed, run it again" }),
+      )
+  }
+  const running = await liveDevLock(join(rootDir, ".hamur"))
+  if (running)
+    out.line("Kept .hamur/: hamur dev runs there (pid " + running.pid + "); run hamur dev stop and hamur cleanup")
+  else await removeTree(join(rootDir, ".hamur"))
+  await rm(join(rootDir, UNFINISHED), { force: true })
+  for (const line of changes) out.line(line)
+  out.line(
+    values["no-install"] === true
+      ? "AGENTS.md not updated; run hamur agents after the install"
+      : await agentsStep(rootDir),
+  )
+  for (const note of notes) out.line(note)
+  out.line("Changelog " + changelog)
+  out.line("Then run hamur upgrade --fix to rewrite uses of deprecated APIs")
+  return 0
+}
+
 export const upgrade = defineCommand({
   usage:
     "hamur upgrade [root] [--to <version|latest|next>] [--major] [--dry-run] [--no-install] [--fix] [--force] [--debug]",
@@ -209,7 +269,6 @@ export const upgrade = defineCommand({
     if (!isPackument(doc, "hamur"))
       throw new CliError("HAMUR_E0135", diagnostic("HAMUR_E0135", { registry: registry.shown, name: "hamur" }))
     const target = pickTarget(doc, typeof values.to === "string" ? values.to : undefined, registry.shown)
-    const changelog = pkg.hamur.docsURL + "/changelog"
     const major = values.major === true
     const guard = (name: string, version: string, current: string): void => {
       if (major) return
@@ -293,6 +352,8 @@ export const upgrade = defineCommand({
     notes.push(...kept, ...overrideNotes(manifest))
 
     if (!edits.length) {
+      const left = values["dry-run"] === true ? undefined : await unfinished(rootDir, target)
+      if (left) return finish(context, rootDir, left, notes)
       for (const note of notes) out.line(note)
       out.line("Already on hamur " + target)
       return 0
@@ -310,42 +371,7 @@ export const upgrade = defineCommand({
 
     if (!(await writeAtomically(file, source, next)))
       throw new CliError("HAMUR_E0132", diagnostic("HAMUR_E0132", { file }))
-    if (values["no-install"] !== true) {
-      const detected = (await packageManager(rootDir)).split(" ")[0]!
-      const manager = detected === "unknown" ? "bun" : detected
-      const command = manager + " install"
-      const bin = Bun.which(manager)
-      if (!bin)
-        throw new CliError(
-          "HAMUR_E0128",
-          diagnostic("HAMUR_E0128", { manager, state: "package.json was changed, ", command }),
-        )
-      const child = Bun.spawn([bin, "install"], {
-        cwd: rootDir,
-        stdin: "inherit",
-        stdout: out.childStdout,
-        stderr: "inherit",
-      })
-      const code = await child.exited
-      if (code !== 0)
-        throw new CliError(
-          "HAMUR_E0129",
-          diagnostic("HAMUR_E0129", { command, code, then: "; package.json was changed, run it again" }),
-        )
-    }
-    const running = await liveDevLock(join(rootDir, ".hamur"))
-    if (running)
-      out.line("Kept .hamur/: hamur dev runs there (pid " + running.pid + "); run hamur dev stop and hamur cleanup")
-    else await removeTree(join(rootDir, ".hamur"))
-    for (const line of changes) out.line(line)
-    out.line(
-      values["no-install"] === true
-        ? "AGENTS.md not updated; run hamur agents after the install"
-        : await agentsStep(rootDir),
-    )
-    for (const note of notes) out.line(note)
-    out.line("Changelog " + changelog)
-    out.line("Then run hamur upgrade --fix to rewrite uses of deprecated APIs")
-    return 0
+    await Bun.write(join(rootDir, UNFINISHED), JSON.stringify({ target, changes }))
+    return finish(context, rootDir, changes, notes)
   },
 })

@@ -2,7 +2,18 @@ import { join } from "node:path"
 import { createContext } from "../../build/context.ts"
 import { fetchOpenApi, isRemote, openApiCache, parseOpenApiFlag } from "../../build/typegen-openapi.ts"
 import { loadConfig } from "../../config/load.ts"
+import { buildLogger } from "../../log/index.ts"
+import { ScanError } from "../../scan/pages.ts"
 import { defineCommand } from "../types.ts"
+
+/** The scripts of `package.json` that a package manager runs in an install; the starters write `"postinstall": "hamur typegen"`. */
+const INSTALL_SCRIPTS = new Set(["install", "postinstall", "prepare"])
+
+/** An app moves its load files after the install of the version that has none, so that install must not fail on them. */
+const waitsForFix = (error: unknown): error is ScanError =>
+  error instanceof ScanError &&
+  error.code === "HAMUR_E1507" &&
+  INSTALL_SCRIPTS.has(process.env.npm_lifecycle_event ?? "")
 
 export const typegen = defineCommand({
   usage: "hamur typegen [root] [--openapi <name>=<source>@<baseURL>] [--mode <name>] [--debug]",
@@ -26,7 +37,11 @@ export const typegen = defineCommand({
       await Bun.write(file, JSON.stringify(await fetchOpenApi(name, source)))
       out.line(`Fetched ${source} to ${file}`)
     }
-    const hamur = await createContext({ rootDir: root, mode, debug, ...flagged })
+    const hamur = await createContext({ rootDir: root, mode, debug, ...flagged }).catch((error: unknown) => {
+      if (!waitsForFix(error)) throw error
+      buildLogger("hamur").warn(`No types written: ${error.message}`)
+    })
+    if (!hamur) return
     try {
       out.line(`Wrote ${join(hamur.options.buildDir, "tsconfig.json")} and ${join(hamur.options.buildDir, "types")}`)
     } finally {

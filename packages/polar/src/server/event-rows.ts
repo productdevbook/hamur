@@ -1,4 +1,5 @@
 import type { Database } from "@hamur/db"
+import type { SqlFragment } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import type { PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
@@ -18,14 +19,14 @@ const jsonText = (dialect: Dialect, placeholder: string): string =>
       ? `convert(${placeholder} using utf8mb4)`
       : placeholder
 
-export const jsonValue = (text: string) =>
+export const jsonValue = (text: string): SqlFragment =>
   createSqlFragment((dialect, index) => ({
     text: jsonText(dialect, dialect === "postgres" ? `$${index}` : "?"),
     values: [text],
   }))
 
 /** Sets when a customer is read again after a state of `asOf` is stored: at `next`, but for a buyer who is due later than `asOf`. */
-export const checkAfter = (asOf: Date, next: Date | null) =>
+export const checkAfter = (asOf: Date, next: Date | null): SqlFragment =>
   createSqlFragment((dialect, first) => {
     const bound = (at: number) => (dialect === "postgres" ? `cast($${first + at} as timestamptz)` : "?")
     // MySQL gives the second one the `waiting` that the first has set, which changes nothing.
@@ -36,14 +37,14 @@ export const checkAfter = (asOf: Date, next: Date | null) =>
   })
 
 /** The values of an `in (…)`, at least one. */
-export const listValues = (values: string[]) =>
+export const listValues = (values: string[]): SqlFragment =>
   createSqlFragment((dialect, index) => ({
     text: values.map((_, at) => (dialect === "postgres" ? `$${index + at}` : "?")).join(", "),
     values,
   }))
 
 /** The rows of a `values …`, at least one. */
-export const listedRows = (rows: string[][]) =>
+export const listedRows = (rows: string[][]): SqlFragment =>
   createSqlFragment((dialect, index) => {
     let at = index
     const text = rows.map((row) => `(${row.map(() => (dialect === "postgres" ? `$${at++}` : "?")).join(", ")})`)
@@ -56,7 +57,7 @@ export const insertEvent = (
   { id, name, payload }: NewEvent,
   due: Date,
   state?: { customer: string; version: string },
-) =>
+): SqlFragment =>
   createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bind = (value: string | Date): string => {

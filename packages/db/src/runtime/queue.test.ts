@@ -287,6 +287,67 @@ test("a row the same worker claims again after its lock expired is held twice: t
   expect((await rows(db)).map((row) => row.id)).not.toContain(id)
 })
 
+test("a renewal that arrives after a failed run was written does not lock the row again", async () => {
+  const db = sqlite(":memory:")
+  const { state, now } = clock()
+  const queue = createQueueTable(() => db, { table: "_hamur_queue", maxAttempts: 2 }, now)
+  await queue.insert("report", "1", 0)
+  const [first] = await queue.claim(1)
+  await queue.finish(first!, { error: new Error("boom") })
+  expect(await queue.renew(first!)).toBe(false)
+  state.now += backoff(1)
+  const [second] = await queue.claim(1)
+  expect(second!.attempts).toBe(2)
+  await queue.finish(second!, { error: new Error("boom") })
+  expect(await queue.renew(second!)).toBe(false)
+  expect((await queue.failed()).map((row) => row.lockedUntil)).toEqual([null])
+})
+
+test("a renewal that is overtaken by the end of its run is not reported as a lost lock", async () => {
+  const db = sqlite(":memory:")
+  const table = createQueueTable(() => db, { table: "_hamur_queue", maxAttempts: 3 })
+  await table.insert("report", "1", 0)
+  const renewing = Promise.withResolvers<void>()
+  const written = Promise.withResolvers<void>()
+  const answered = Promise.withResolvers<void>()
+  const renewals: boolean[] = []
+  const errors: unknown[] = []
+  const worker = startQueueWorker(
+    {
+      ...table,
+      async renew(row) {
+        renewing.resolve()
+        await written.promise
+        const kept = await table.renew(row)
+        renewals.push(kept)
+        return kept
+      },
+      async finish(row, failure) {
+        await table.finish(row, failure)
+        written.resolve()
+        await answered.promise
+      },
+    },
+    {
+      concurrency: 1,
+      pollMs: 5,
+      renewMs: 5,
+      run: async () => {
+        await renewing.promise
+        return undefined
+      },
+      error: (error) => void errors.push(error),
+    },
+  )
+  workers.push(worker)
+  await until(() => renewals.length > 0, "the late renewal")
+  await Bun.sleep(0)
+  answered.resolve()
+  await worker.stop()
+  expect(renewals).not.toContain(true)
+  expect(errors).toEqual([])
+})
+
 test("the worker runs at most concurrency rows at once, and stop waits for the runs it holds", async () => {
   const db = sqlite(":memory:")
   const queue = createQueueTable(() => db, { table: "_hamur_queue", maxAttempts: 3 })
