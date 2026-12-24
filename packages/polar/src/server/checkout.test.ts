@@ -171,13 +171,23 @@ describe("someone with a subscription", () => {
     app.calls.length = 0
   }
 
-  test("of another app is told so, whether it is paid or not, and is sold one with additional", async () => {
+  test("of another app is told so, whether it is paid or not, and is sold one when the call says so", async () => {
     await elsewhere("pro-monthly")
     expect(await start("pro-monthly")).toEqual({ status: 409, reason: "elsewhere" })
     await app.act("failPayment", "u1")
     expect(await start("pro-monthly")).toEqual({ status: 409, reason: "elsewhere" })
     expect(made()).toBe(0)
-    expect(await start("pro-monthly", { additional: true })).toStartWith(ORIGIN)
+    const url = await start("pro-monthly", { additional: "elsewhere" })
+    expect(url).toStartWith(ORIGIN)
+    expect(await start("pro-monthly", { additional: true })).toBe(url)
+    await pay(url)
+    expect(await start("pro-monthly", { additional: "elsewhere" })).toEqual(SUBSCRIBED)
+  })
+
+  test("of another app is not sold what they own", async () => {
+    await elsewhere("team-monthly")
+    await app.act("pay", "u1", "pro-forever")
+    expect(await start("pro-monthly", { additional: "elsewhere" })).toEqual({ status: 409, reason: "owned" })
   })
 
   test("of another app and one of this app is told of the one of this app", async () => {

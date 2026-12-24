@@ -102,7 +102,7 @@ declare module "@hamur/polar/server" {
     trial?: false
     discount?: string
     metadata?: Record<string, string | number | boolean>
-    additional?: boolean
+    additional?: boolean | "elsewhere"
     guest?: boolean
   }
   export interface ClaimOptions {
