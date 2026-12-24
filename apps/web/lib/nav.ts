@@ -72,7 +72,7 @@ interface Area {
   sections: string[]
 }
 
-const DOCS: Area = { title: "Docs", path: "/docs", sections: ["Start", "Guide"] }
+const DOCS: Area = { title: "Docs", path: "/docs", sections: ["Start", "Guide", "Recipes"] }
 const CHANGELOG: Area = { title: "Changelog", path: "/changelog", sections: [] }
 
 /** The areas of the header; the pages of a section are in the area that names it. */
@@ -84,17 +84,12 @@ const AREAS: Area[] = [
   CHANGELOG,
 ]
 
-/** The pages of the Deploy section that are not about a host are docs. */
-const isDeployGuide = (path: string): boolean =>
-  sectionOf(path).title === "Deploy" && path !== "/deploy" && !path.startsWith("/deploy/")
-
 /** The page of a module can be in the menu of another section, as `/auth` is. */
 const isModule = (path: string): boolean => Object.values(MODULE_FACTS).some(({ page }) => page === path)
 
 function areaOf(path: string): Area | undefined {
   if (path === CHANGELOG.path || path.startsWith(`${CHANGELOG.path}/`)) return CHANGELOG
   if (path === DOCS.path || path.startsWith(`${DOCS.path}/`)) return DOCS
-  if (isDeployGuide(path)) return DOCS
   if (isModule(path)) return AREAS.find((area) => area.title === "Modules")
   const listed = /^\/(?:errors|api-reference)\//.test(path) || menu().byPath.has(path)
   return listed ? AREAS.find((area) => area.sections.includes(sectionOf(path).title)) : undefined
@@ -118,16 +113,48 @@ export const pageList = (
 
 export const menuGroup = (title: string, list: string): string => `<div><h2>${escapeHtml(title)}</h2>${list}</div>`
 
-/** The menu beside a page: the groups of its section, those that start closed as a list to open. */
+const fold = (title: string, count: number, list: string, open = false): string =>
+  `<details${open ? " open" : ""}><summary>${escapeHtml(title)} <span>${count}</span></summary>${list}</details>`
+
+const tag = (text: string): string => ` <span class="u-tag">${text}</span>`
+
+const listed = (path: string, label: string, here: string, current: "page" | "true" = "page"): string =>
+  `<li>${link(path, label, path === here ? { "aria-current": current } : {})}</li>`
+
+/** The menu of every page of the docs: all their groups, so a page of one tells of the others. */
+function docsNav(here: string, current?: "true"): string {
+  const { pages, groups: byGroup } = menu()
+  const list = (own: MenuPage[]): string =>
+    own
+      .map(({ path, title }) =>
+        listed(path, `${escapeHtml(title)}${isModule(path) ? tag("module") : ""}`, here, current),
+      )
+      .join("")
+  const home = `${listed("/docs", "Docs home", here)}${listed("/docs/all", `Every page${tag(String(pages.length))}`, here)}`
+  return SECTIONS.filter((section) => DOCS.sections.includes(section.title))
+    .map(({ title, groups }, at) => {
+      const [first, rest] = at ? ["", groups] : [`<ul>${home}${list(byGroup.get(groups[0]!)!)}</ul>`, groups.slice(1)]
+      const rows = rest.map((group) => {
+        const own = byGroup.get(group)!
+        return own.length ? fold(group.title, own.length, `<ul>${list(own)}</ul>`, here in group.pages) : ""
+      })
+      return `<div><h2>${title}</h2>${first}${rows.join("")}</div>`
+    })
+    .join("")
+}
+
+/** The menu beside a page: all of the docs, or the groups of its section, those that start closed as a list to open. */
 export function sideNav(path: string, current?: "true"): string {
   const here = withoutSlash(path)
+  const section = sectionOf(here)
+  if (DOCS.sections.includes(section.title)) return docsNav(here, current)
   const { groups: byGroup } = menu()
-  const groups = sectionOf(here).groups.map((group) => {
+  const groups = section.groups.map((group) => {
     const own = byGroup.get(group)!
     if (!own.length) return ""
     const list = pageList(own, here, current)
     return group.collapsed && !(here in group.pages)
-      ? `<details><summary>${escapeHtml(group.title)} <span>${own.length}</span></summary>${list}</details>`
+      ? fold(group.title, own.length, list)
       : menuGroup(group.title, list)
   })
   return groups.join("")
@@ -139,7 +166,6 @@ export function crumb(path: string, title: string): string {
   const page = menu().byPath.get(here)
   const area = areaOf(here) ?? DOCS
   const way: [string, string][] = area.path === here ? [["/", "Server"]] : [[area.path, area.title]]
-  if (isDeployGuide(here)) way.push(["/deploy", "Deploy"])
   // "Overview" says nothing without the group above it.
   const own = area.path === here ? area.title : page?.title === "Overview" ? page.group.title : page?.title
   return trail(way, own ? escapeHtml(own) : title)

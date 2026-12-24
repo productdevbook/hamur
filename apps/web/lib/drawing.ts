@@ -4,14 +4,14 @@ import type { ObjectName } from "./objects.ts"
 
 const BY_GROUP: Record<string, ObjectName> = {
   "Your tools": "m-devtools",
-  "Coming from another framework": "p-move",
+  "Moving an app": "p-move",
   "Data and forms": "p-data",
   Server: "p-server",
   Storage: "p-data",
   "Accounts and security": "m-auth",
   "Quality and operations": "m-test-utils",
-  Recipes: "o-recipe",
-  "Recipes with a library": "o-recipe",
+  "By task": "o-recipe",
+  "With a library": "o-recipe",
   "Third-party scripts": "m-scripts",
   "Web analytics": "m-scripts",
   "Product analytics and tags": "m-scripts",

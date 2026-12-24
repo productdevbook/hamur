@@ -359,7 +359,7 @@
 }
 .sv-shelves {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 30px 28px;
   margin-top: 34px;
 }
@@ -466,9 +466,6 @@
   }
 }
 @media (max-width: 1180px) {
-  .sv-shelves {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .sv-cats {
     grid-template-columns: 1fr 1fr;
   }
