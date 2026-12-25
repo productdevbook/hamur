@@ -5,6 +5,11 @@ export const POLAR_VERSION = "2027-01"
 export const POLAR_FIELDS = {
   /** The operations, with the query parameters sent. */
   operations: {
+    "GET /v1/benefits/external/{external_id}": [],
+    "GET /v1/license-keys/{id}": [],
+    "POST /v1/license-keys/validate": [],
+    "POST /v1/license-keys/activate": [],
+    "POST /v1/license-keys/deactivate": [],
     "POST /v1/checkouts/": [],
     "GET /v1/checkouts/{id}": [],
     "PATCH /v1/checkouts/{id}": [],
@@ -55,6 +60,53 @@ export const POLAR_FIELDS = {
   },
   /** The fields of each schema. */
   schemas: {
+    LicenseKeyActivate: ["organization_id", "key", "label", "conditions", "meta"],
+    LicenseKeyDeactivate: ["organization_id", "key", "activation_id"],
+    LicenseKeyValidate: [
+      "organization_id",
+      "key",
+      "activation_id",
+      "external_benefit_id",
+      "increment_usage",
+      "conditions",
+    ],
+    LicenseKeyWithActivations: [
+      "id",
+      "member_id",
+      "status",
+      "activations",
+      "key",
+      "limit_activations",
+      "expires_at",
+      "usage",
+      "limit_usage",
+    ],
+    LicenseKeyActivationBase: ["id", "label", "created_at"],
+    LicenseKeyActivationCreated: ["id", "license_key"],
+    GrantedLicenseKey: [
+      "id",
+      "customer",
+      "customer_id",
+      "benefit_id",
+      "status",
+      "organization_id",
+      "usage",
+      "expires_at",
+      "limit_usage",
+    ],
+    ValidatedLicenseKey: [
+      "id",
+      "customer",
+      "customer_id",
+      "activation",
+      "limit_activations",
+      "status",
+      "organization_id",
+      "usage",
+      "expires_at",
+      "limit_usage",
+    ],
+    LicenseKeyCustomer: ["id", "external_id", "deleted_at"],
     CheckoutUpdate: ["seats", "units"],
     SubscriptionUpdateSeats: ["seats"],
     SubscriptionUpdateUnits: ["units"],
@@ -120,6 +172,7 @@ export const POLAR_FIELDS = {
       "product_id",
       "external_product_id",
     ],
+    BenefitGrantLicenseKeysProperties: ["license_key_id"],
     CustomerStateBenefitGrant: [
       "member_id",
       "external_member_id",
@@ -219,6 +272,7 @@ export const POLAR_FIELDS = {
     ],
     ListResource_Product_: ["items", "pagination"],
     Product: [
+      "organization_id",
       "id",
       "external_id",
       "name",
@@ -272,6 +326,7 @@ export const POLAR_FIELDS = {
   },
   /** The values of each enumeration. */
   values: {
+    LicenseKeyStatus: ["granted", "disabled", "revoked"],
     MemberRole: ["owner", "member", "billing_manager"],
     SeatStatus: ["claimed", "revoked", "pending"],
     CheckoutStatus: ["open", "expired", "confirmed", "succeeded", "failed"],

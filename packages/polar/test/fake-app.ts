@@ -13,6 +13,7 @@ import { readCopy } from "../src/server/copy.ts"
 import { createClaim } from "../src/server/claim.ts"
 import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
+import { createLicenses } from "../src/server/licenses.ts"
 import { createHistory } from "../src/server/history.ts"
 import { createGuestLimit, createInvoiceLimit } from "../src/server/guests.ts"
 import type { HeardWebhook } from "../src/server/heard.ts"
@@ -355,6 +356,7 @@ export async function fakeApp({
     checkout: createCheckout(shop),
     refundWith: (send: typeof call = call) =>
       createRefundOrder({ ...base, call: send, externalIdOf: products.externalIdOf, log: () => log }),
+    licenses: createLicenses(shop, access),
     history: createHistory(shop, access, createPortal(shop), createInvoiceLimit({ ...base, key: () => "key" })),
     historyWith: (send: typeof call) =>
       createHistory(

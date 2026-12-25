@@ -143,9 +143,9 @@ export function createBodies(
             data.members.find(
               (m) => m.customer_id === row.id && (grant.member ? m.id === grant.member : m.role === "owner"),
             )?.external_id ?? null,
-          benefit_type: "feature_flag",
+          benefit_type: grant.license ? "license_keys" : "feature_flag",
           benefit_metadata: {},
-          properties: {},
+          properties: grant.license ? { license_key_id: grant.license.id } : {},
         })),
       active_meters: catalog.meters.flatMap((meter) => {
         if (row.deletedAt !== null) return []

@@ -126,6 +126,20 @@ export interface FakeRefund {
 
 /** A benefit that a subscription or an order opened. */
 export interface FakeGrant {
+  license?: {
+    id: string
+    key: string
+    limit: number | null
+    allowed: number | null
+    usage: number
+    devices: Array<{
+      id: string
+      label: string
+      at: string
+      conditions: Record<string, unknown>
+      meta: Record<string, unknown>
+    }>
+  }
   member?: string
   id: string
   createdAt: string
@@ -159,6 +173,7 @@ export interface FakeWebhook {
 }
 
 export interface FakeData {
+  licenses?: Array<{ benefit: string; limit: number | null; allowed: number | null }>
   answers?: Record<string, unknown>
   createdAt: string
   /** The last time the fake gave, in milliseconds. */

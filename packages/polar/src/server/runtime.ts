@@ -10,6 +10,7 @@ import { createCheckout } from "./checkout.ts"
 import { createClaim } from "./claim.ts"
 import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
+import { createLicenses } from "./licenses.ts"
 import { createHistory } from "./history.ts"
 import { createGuestLimit, createInvoiceLimit } from "./guests.ts"
 import { createRefundOrder } from "./refund-order.ts"
@@ -113,6 +114,7 @@ export const checkout = createCheckout(shop)
 
 export const plans = createPlans(shop, access)
 export const portal = createPortal(shop)
+export const licenses = createLicenses(shop, access)
 export const history = createHistory(shop, access, portal, createInvoiceLimit(limits))
 
 export const claimPurchases = createClaim(shop)

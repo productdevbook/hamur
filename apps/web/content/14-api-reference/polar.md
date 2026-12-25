@@ -694,6 +694,45 @@ Use POST handlers with the same payer requirement as `getSubscriptions`. Your ap
 
 With the fake, `renew` applies a scheduled pause. Call it again at or after `until` to restart. After a restart use `renew` or `failPayment` to simulate the later charge.
 
+### `getLicenses`
+
+`getLicenses(who: Who): Promise<License[]>` reads the license grants in the local copy, then asks Polar for each key. Without a grant it makes no call. A seat holder gets their own key. The response is private and must not be stored in a cache. Requires `license_keys:read`.
+
+```ts
+type Conditions = Record<string, string | number | boolean>
+interface LicenseCheck {
+  id: string
+  customer: string | null
+  expiresAt: string | null
+  usage: number
+  usageLimit: number | null
+  activation: string | null
+}
+interface License extends Omit<LicenseCheck, "customer" | "activation"> {
+  benefit: BenefitName
+  key: string
+  status: "granted" | "revoked" | "disabled"
+  activations: Array<{ id: string; label: string; createdAt: string }>
+  activationLimit: number | null
+}
+```
+
+### `checkLicense`
+
+`checkLicense(benefit, key, options?)` checks the key against the named benefit. The key proves possession, so no user session is required. Rate limit the handler. Checks, activations and releases use `license_keys:write` and read the organization once from a product with `products:read`. The answer is a `LicenseCheck` with the buyer's app ID when known, or an action failure.
+
+- `activation` is the ID from activation. A key with limited places requires it even if places are still free. Without it the reason is `activation` (403).
+- Send the same `conditions` used for activation. A wrong benefit, key, device or condition gives `invalid` (403).
+- `use` counts that many units. A limit exceeded gives `usage` (409) and counts nothing. A successful check without `use` says nothing about units left. A timeout may already have counted.
+
+### `activateLicense`
+
+`activateLicense(benefit, key, { label, conditions?, meta? })` reserves a place and returns a `LicenseCheck` with its activation ID. The label names the device. Both optional records are `Conditions`. Requires `benefits:read` as well. A wrong benefit gives back the place and returns `invalid` (403). A valid key without a free place gives `limit` (409). A 503 may mean the place was taken.
+
+### `deactivateLicense`
+
+`deactivateLicense(key, activation): Promise<void>` frees the place. Releasing it again does nothing.
+
 ### `getOrders`
 
 ```ts
@@ -982,6 +1021,7 @@ export const listReports = defineHandler({
 ```ts
 const fakePolar: FakePolar
 interface FakePolar {
+  benefit(name: BenefitName, options: { license: { activations?: number; usage?: number } }): Promise<void>
   pay(customer: string, product: ProductName, options?: { tax?: number; grant?: false }): Promise<void>
   endTrial(customer: string, product: ProductName): Promise<void>
   renew(customer: string): Promise<void>
@@ -1037,6 +1077,8 @@ Each method resolves once the app has answered the webhooks of what it did, so t
 | `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                                                                    |
 | `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call  |
 | `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`. An ID the app passed to [`deleteCustomer`](#deletecustomer) stays deleted, so give the next test another one |
+
+Use `benefit` before buying to make a benefit issue license keys. Omit a limit for unlimited use. `reset` clears the setting.
 
 For a call the fake leaves to your app, use `await fakePolar.answer("GET", "/v1/discounts/", { items: [], pagination: { total_count: 0, max_page: 1 } })`. The method and template select the response type. The answer applies until `reset()` and does not replace built-in operations.
 

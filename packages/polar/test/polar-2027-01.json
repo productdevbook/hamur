@@ -177,7 +177,7 @@
     "external_member_id": "string|null",
     "benefit_type": "BenefitType",
     "benefit_metadata": "MetadataOutputType",
-    "properties": "BenefitGrantFeatureFlagProperties"
+    "properties": "BenefitGrantFeatureFlagProperties|BenefitGrantLicenseKeysProperties"
   },
   "CustomerStateMeter": {
     "id": "uuid",
@@ -621,6 +621,7 @@
   },
   "BenefitType": "\"custom\"|\"discord\"|\"github_repository\"|\"downloadables\"|\"license_keys\"|\"meter_credit\"|\"feature_flag\"|\"slack_shared_channel\"",
   "BenefitGrantFeatureFlagProperties": {},
+  "BenefitGrantLicenseKeysProperties": { "license_key_id?": "string" },
   "SubscriptionStatus": "\"incomplete\"|\"incomplete_expired\"|\"trialing\"|\"active\"|\"past_due\"|\"canceled\"|\"unpaid\"|\"paused\"|\"trial_ended\"",
   "CustomerCancellationReason": "\"customer_service\"|\"low_quality\"|\"missing_features\"|\"switched_service\"|\"too_complex\"|\"too_expensive\"|\"unused\"|\"other\"",
   "SubscriptionMeter": {

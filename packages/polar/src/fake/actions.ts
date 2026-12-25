@@ -43,6 +43,21 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
   function grant({ data, now }: Change, customer: string, source: string, benefits: readonly string[]): void {
     const subscription = data.subscriptions.find((s) => s.id === source)
     const product = subscription?.product ?? data.orders.find((o) => o.id === source)?.product
+    const licenseFor = (benefit: string) => {
+      const rule = data.licenses?.find((item) => item.benefit === benefit)
+      return rule
+        ? {
+            license: {
+              id: crypto.randomUUID(),
+              key: crypto.randomUUID(),
+              limit: rule.limit,
+              allowed: rule.allowed,
+              usage: 0,
+              devices: [],
+            },
+          }
+        : {}
+    }
     const seats = product !== undefined && catalog.sold(product)?.per === "seat"
     data.grants = data.grants.filter(
       (held) => held.source !== source || (benefits.includes(held.benefit) && !!held.member === seats),
@@ -62,6 +77,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
               customer,
               benefit,
               source,
+              ...licenseFor(benefit),
               member: seat.member_id,
             })
       }
@@ -69,7 +85,14 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     }
     for (const benefit of new Set(benefits))
       if (!data.grants.some((held) => held.source === source && held.benefit === benefit))
-        data.grants.push({ id: crypto.randomUUID(), createdAt: now(), customer, benefit, source })
+        data.grants.push({
+          ...licenseFor(benefit),
+          id: crypto.randomUUID(),
+          createdAt: now(),
+          customer,
+          benefit,
+          source,
+        })
   }
 
   const grantSubscription = (change: Change, subscription: FakeSubscription) =>
