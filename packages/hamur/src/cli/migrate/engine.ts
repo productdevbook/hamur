@@ -1043,7 +1043,7 @@ const unnumbered = (path: string): string => basename(path).replace(NUMBER_PREFI
 const dropsNumber = (row: MigrationRow): boolean =>
   row.rewrite?.kind === "move" && row.rewrite.to.includes("{unnumbered}")
 
-/** A file row's `to` or Hamur cell for `path`: `{path}` is what the glob's `**` matched (the folders only, when a file name follows it), `{ext}` the extension of a page, `.tsx` or `.jsx`. */
+/** A file row's `to` or Hamur cell for `path`: `{path}` is what the glob's `**` matched (the folders only, when a file name follows it), `{file}` the file name, `{ext}` the extension of a page, `.tsx` or `.jsx`. */
 function filled(path: string, glob: string, text: string, name = unnumbered(path)): string {
   const star = glob.indexOf("/**")
   const matched =
@@ -1052,9 +1052,10 @@ function filled(path: string, glob: string, text: string, name = unnumbered(path
       : glob.endsWith("/**")
         ? path.slice(star + 1)
         : path.slice(star + 1, Math.max(star + 1, path.lastIndexOf("/")))
-  if (!text.includes("{path}") && !text.includes("{ext}") && !text.includes("{unnumbered}")) return text
+  if (!/\{(?:path|file|ext|unnumbered)\}/.test(text)) return text
   return text
     .replace("{path}", matched)
+    .replace("{file}", basename(path))
     .replace("{unnumbered}", name)
     .replace("{ext}", extname(path).slice(1).replace(/s$/, "sx"))
     .replace(/\/{2,}/g, "/")

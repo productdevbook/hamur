@@ -1,4 +1,4 @@
-import { closing, findCalls, parseImports, type Edit } from "../../build/source-scan.ts"
+import { closing, findCalls, mask, members, parseImports, type Edit } from "../../build/source-scan.ts"
 import { literalOf } from "../../scan/page-meta.ts"
 import { middlewareCookies, providedNames, redirectStatus } from "./nuxt-names.ts"
 import { createErrorKeys, nuxtLinkProps } from "./renames.ts"
@@ -129,6 +129,9 @@ function modules(
 
 const ROOT_DIRS = ["pages", "layouts", "middleware", "plugins", "composables", "utils", "components", "stores"]
 const ROOT_FILES = ["app.vue", "error.vue"]
+/** A root middleware file moves into `app/` as the other files of its folder do. */
+const inApp = (glob: string): MigrationRow["rewrite"] =>
+  glob.startsWith("app/") ? undefined : { kind: "move", to: "app/middleware/{file}" }
 const PUBLIC_CONFIG =
   "move its keys under `runtimeConfig.public` in `hamur.config.ts`; read them with `useRuntimeConfig().public`"
 
@@ -629,11 +632,17 @@ function middlewareImports(path: string, written: string, value: unknown): { met
   const segments = path.split("/")
   const depth = segments.length - 1 - segments.indexOf("pages")
   const bindings = names.map((name) => name.replace(/[^A-Za-z0-9]+(.)?/g, (_, next: string = "") => next.toUpperCase()))
+  const masked = mask(written, { jsx: false })
+  const span = members(masked, 0, closing(masked, 0))
+    .map(({ start, end }) => {
+      const at = start + masked.slice(start, end).search(/\S/)
+      const key = /^(?:middleware|"middleware"|'middleware')\s*:\s*/.exec(written.slice(at, end))
+      return key && { start: at + key[0].length, end: start + written.slice(start, end).trimEnd().length }
+    })
+    .find((found) => found)
+  if (!span) return { meta: written, imports: "" }
   return {
-    meta: written.replace(
-      /(\bmiddleware\s*:\s*)(\[[^\]]*\]|"[^"]*"|'[^']*')/,
-      (_, key: string) => `${key}[${bindings.join(", ")}]`,
-    ),
+    meta: `${written.slice(0, span.start)}[${bindings.join(", ")}]${written.slice(span.end)}`,
     imports: names
       .map((name, at) => `import ${bindings[at]} from "${"../".repeat(depth)}middleware/${name}";\n`)
       .join(""),
@@ -787,23 +796,25 @@ export const nuxt: MigrationSource = {
       note: "a number prefix in a plugin file name fails the scan and is dropped; the order is `dependsOn` or `order` in `definePlugin` now",
       rewrite: { kind: "move", to: "app/plugins/{unnumbered}" },
     })),
-    ...ROOT_DIRS.map((dir): MigrationRow => ({
-      match: { kind: "file", glob: `${dir}/**` },
-      hamur: code(`app/${dir}/`),
-      status: "same",
-      rewrite: { kind: "move", to: `app/${dir}/{path}` },
-    })),
     ...["middleware/*.global.*", "app/middleware/*.global.*"].map((glob): MigrationRow => ({
       match: { kind: "file", glob },
       hamur: `${code("middleware")} of ${code("app/pages/_meta.ts")}`,
       status: "manual",
       note: "a file name no longer makes a middleware global; import it in `app/pages/_meta.ts`, in the order it runs",
+      rewrite: inApp(glob),
     })),
     ...["middleware/*.client.*", "app/middleware/*.client.*"].map((glob): MigrationRow => ({
       match: { kind: "file", glob },
       hamur: code("if (import.meta.server) return"),
       status: "manual",
       note: "a file suffix no longer limits a middleware to the browser; drop `.client` from the name and return early on the server",
+      rewrite: inApp(glob),
+    })),
+    ...ROOT_DIRS.map((dir): MigrationRow => ({
+      match: { kind: "file", glob: `${dir}/**` },
+      hamur: code(`app/${dir}/`),
+      status: "same",
+      rewrite: { kind: "move", to: `app/${dir}/{path}` },
     })),
     ...ROOT_FILES.map((file): MigrationRow => ({
       match: { kind: "file", glob: file },
