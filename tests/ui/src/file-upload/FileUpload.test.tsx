@@ -1205,6 +1205,27 @@ describe('<FileUpload />', () => {
       expect(root()).not.toHaveAttribute('data-processing')
     })
 
+    it('discards pending and queued files on form reset', async () => {
+      const pending = deferred()
+      const validate = (file: File) =>
+        file.name === 'a.pdf' ? pending.promise.then(() => null) : null
+      const { user } = await render(
+        <form>
+          <Upload rootProps={{ name: 'files', multiple: true, validate }} />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      await pick([makeFile('a.pdf')])
+      await dropOn(dropzone(), filesPayload(makeFile('b.pdf')))
+      await user.click(screen.getByText('reset'))
+      await settle()
+      await pick([makeFile('c.pdf')])
+      pending.resolve()
+      await settle()
+      expect(names()).toEqual(['c.pdf'])
+      expect(root()).not.toHaveAttribute('data-processing')
+    })
+
     it('queues attempts: a later attempt is added after an earlier one that is still pending', async () => {
       const onValueChange = vi.fn()
       const pending = deferred()
