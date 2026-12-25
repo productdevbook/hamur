@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build as buildOutput } from "./build.ts"
 import { buildClient } from "./client.ts"
-import { addQueryImporter, limitSubBuilds, queryDependents, queryInputs } from "./query.ts"
+import { addQueryImporter, limitSubBuilds, queryDependents, queryInputs, stableBundle } from "./query.ts"
 import { createContext } from "./context.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -49,6 +49,35 @@ const bundles = async (root: string) => [
   await texts(join(root, ".output/public"), /\.js$/),
   await texts(join(root, ".output/server"), /\.mjs$/),
 ]
+
+test("a save between reading a query entry and hashing the result rebuilds the text", async () => {
+  const app = await createApp({ "entry.ts": "first" })
+  apps.push(app)
+  const file = join(app.root, "entry.ts")
+  let runs = 0
+  const build = async () => {
+    const text = await Bun.file(file).text()
+    if (++runs === 1) await app.write("entry.ts", "newer")
+    return { text, inputs: [file] }
+  }
+  const first = stableBundle(file, build)
+  expect((await first).text).toBe("newer")
+  expect((await stableBundle(file, build, first)).text).toBe("newer")
+  expect(runs).toBe(2)
+})
+
+test("a query rechecks an import discovered during the build", async () => {
+  const app = await createApp({ "entry.ts": 'import "./dep.ts"', "dep.ts": "old" })
+  apps.push(app)
+  const file = join(app.root, "entry.ts")
+  const dep = join(app.root, "dep.ts")
+  const result = await stableBundle(file, async () => {
+    const text = await Bun.file(dep).text()
+    if (text === "old") await app.write("dep.ts", "new")
+    return { text, inputs: [file, dep] }
+  })
+  expect(result.text).toBe("new")
+})
 
 test("query sub-builds share the processor slots and a failed build releases its slot", async () => {
   const started: number[] = []
