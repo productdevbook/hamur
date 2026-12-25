@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { expect, mock, test } from "bun:test"
 import { diagnostic } from "hamur/server/internal"
 import type { HamurServer } from "hamur/server"
@@ -28,7 +29,7 @@ mock.module("#hamur/db/factories", () => ({ factories: {} }))
 mock.module("#hamur/db/queue", () => ({ queue: undefined }))
 
 const hooks = createHooks<ServerHooks>()
-setTasks([{ name: "db:migrate", load: () => import("./task.ts") }], { hooks })
+setTasks([{ name: "db:migrate", load: () => import("./task.ts") }], { hooks, context: new AsyncLocalStorage() })
 
 test('runTask("db:migrate") applies the pending files of every connection and resolves to them; a call while it runs joins it', async () => {
   const [first, joined] = await Promise.all([runTask("db:migrate"), runTask("db:migrate")])
