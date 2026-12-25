@@ -122,7 +122,7 @@ interface PolarOrderPaid {
   subscription: string | null // Polar's ID; null for a one-time purchase
   quantity: number | null // seats or units bought
   duplicateOf: string | null // earlier order covering this purchase
-  paidAt: string // an ISO 8601 time
+  paidAt: string // ISO 8601, the webhook time or when sync first saw the paid order
 }
 interface PolarOrderRefunded {
   customer: string | null
@@ -930,6 +930,8 @@ export const deleteAccount = defineHandler({
 ```
 
 It refunds nothing. A checkout that was open and is paid after the deletion opens nothing: the customer is deleted at Polar again and a subscription or a trial is cancelled. [`polar:sync`](#polarsync) looks at each such checkout until it is paid or has expired, so a trial ends before its first charge though its webhooks are lost. For a payment `polar.order.paid` comes with `customer: null`, and the log names the order to refund: `order 7c0a1f0e… was paid for a deleted account: it opens nothing, a subscription it began is cancelled, and the payment is not refunded`.
+
+When `polar:sync` recovers a paid order without its payment webhook, the order creation time cannot tell whether payment came before deletion. The log flags the unknown payment time. Check the payment in Polar before refunding.
 
 For a linked account, `polar:sync` checks for subscriptions until the last open checkout has expired or been paid. It then clears the checkout rows and keeps the ended link so a late payment or refund has `customer: null`. A new claim can replace that link. Orders created before the new claim still have `customer: null`.
 
