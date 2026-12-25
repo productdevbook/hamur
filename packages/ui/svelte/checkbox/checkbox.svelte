@@ -31,7 +31,8 @@
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      <path d="M20 6 9 17l-5-5" />
+      <path class="in-data-indeterminate:hidden" d="M20 6 9 17l-5-5" />
+      <path class="hidden in-data-indeterminate:block" d="M5 12h14" />
     </svg>
   </CheckboxPrimitive.Indicator>
 </CheckboxPrimitive.Root>

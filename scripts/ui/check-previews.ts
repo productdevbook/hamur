@@ -166,6 +166,25 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'mixed') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'checkbox')
+      const box = stage.locator('[data-slot=checkbox]')
+      await box.click()
+      const mark = () => box.locator('svg path').evaluateAll((paths) => paths.filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.getAttribute('d')))
+      const checked = await mark()
+      await box.evaluate((node) => {
+        node.removeAttribute('data-checked')
+        node.setAttribute('aria-checked', 'mixed')
+        node.setAttribute('data-indeterminate', '')
+      })
+      const mixed = await mark()
+      if (checked.length !== 1 || mixed.length !== 1 || checked[0] === mixed[0]) failures.push(fw)
+      if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

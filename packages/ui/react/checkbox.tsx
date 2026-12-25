@@ -16,7 +16,8 @@ function CheckIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M20 6 9 17l-5-5" />
+      <path className="in-data-indeterminate:hidden" d="M20 6 9 17l-5-5" />
+      <path className="hidden in-data-indeterminate:block" d="M5 12h14" />
     </svg>
   )
 }
