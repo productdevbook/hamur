@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import type { AdapterServerEntry } from "../adapter/types.ts"
+import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import type { HamurServer } from "../server/plugin.ts"
@@ -616,6 +617,48 @@ describe("the platform object of a server", () => {
       return answer?.status
     }
     expect([await take(true), await take(false)]).toEqual([undefined, 200])
+  })
+
+  test("a header nobody read before the answer was sent is there for after(), with server.compress on or off", async () => {
+    for (const compress of [undefined, { threshold: 1024, encodings: ["gzip" as const] }]) {
+      const read: (string | null)[] = []
+      const { answer } = createAppHandler({
+        routes: [],
+        adapter: { render: async () => ({ body: "" }) } as unknown as AdapterServerEntry,
+        rootId: "r",
+        platformSteps: platformSteps({ compress }),
+        serverRoutes: [
+          {
+            name: "late",
+            path: "/late",
+            method: "GET",
+            fn: { id: "0123456789abcdef", name: "late", file: "server/late.ts", export: "late", raw: false },
+            handler: async () => ({
+              default: defineHandler({
+                method: "GET",
+                route: "/late",
+                handler: (_input: unknown, { event }) => {
+                  after(event, () => void read.push(event.request.headers.get("x-late")))
+                  return { ok: true }
+                },
+              }),
+            }),
+          },
+        ],
+      })
+      const late = Bun.serve({ port: 0, ...bunServe({ fetch: answer }, { maxPayloadLength: 1024 }) })
+      try {
+        for (const value of ["a", "b"]) {
+          expect(await (await fetch(new URL("/late", late.url), { headers: { "x-late": value } })).json()).toEqual({
+            ok: true,
+          })
+          for (let i = 0; i < 100 && read.at(-1) !== value; i++) await Bun.sleep(5)
+        }
+        expect(read).toEqual(["a", "b"])
+      } finally {
+        await late.stop(true)
+      }
+    }
   })
 
   test("a client gone while the request hook awaits keeps its address, for the rate limit and for after()", async () => {

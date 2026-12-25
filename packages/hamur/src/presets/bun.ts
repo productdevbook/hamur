@@ -320,8 +320,9 @@ export function bunServe(
   const fetch = (request: Request, server?: Bun.Server<SocketBinding>): MaybePromise<Response | undefined> => {
     if (!server) return handler.fetch(request)
     try {
-      // Read before anything is awaited: Bun has no address for a client that left.
+      // Read before anything is awaited: Bun has no address for a client that left, and no headers once the answer is sent when nothing read them before.
       const address = server.requestIP(request)?.address
+      void request.headers
       const answer = handler.fetch(request, { ...platformOf(server), address })
       return answer instanceof Promise
         ? answer.then(
