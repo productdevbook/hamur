@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { utimes } from "node:fs/promises"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { publicSources } from "../../hamur/src/kit/assets.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
@@ -66,6 +67,25 @@ test("each size is emitted under buildAssetsDir with a content hash and listed i
     { src: names[2]!, sizes: "512x512", type: "image/png", purpose: "any" },
   ])
   expect(hamur.options.app.head.link).toEqual([{ rel: "apple-touch-icon", sizes: "180x180", href: names[0]! }])
+})
+
+test("replacing icon bytes with the same modification time changes the manifest URL", async () => {
+  const fake = await createApp({ "app/pages/index.ts": 'export default () => "home"' })
+  apps.push(fake)
+  const source = "app/icon.png"
+  const file = `${fake.root}/${source}`
+  const time = new Date("2025-01-01")
+  const icon = async (size: number) => {
+    await Bun.write(file, png(size, size))
+    await utimes(file, time, time)
+    const hamur = await createContext({
+      rootDir: fake.root,
+      overrides: { preset: "static", use: [module({ icons: { source, sizes: [64], apple: false } })] } as never,
+    })
+    return (hamur.options.app.manifest as { icons: Array<{ src: string }> }).icons[0]!.src
+  }
+  const first = await icon(64)
+  expect(await icon(128)).not.toBe(first)
 })
 
 test("a maskable source gives pwa-maskable-<n> files with purpose maskable", async () => {
