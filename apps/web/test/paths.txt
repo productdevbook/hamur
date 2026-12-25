@@ -1309,6 +1309,7 @@
 /errors/HAMUR_E3083
 /errors/HAMUR_E3084
 /errors/HAMUR_E3085
+/errors/HAMUR_E3087
 /errors/HAMUR_E4001
 /errors/HAMUR_E4002
 /errors/HAMUR_E4101

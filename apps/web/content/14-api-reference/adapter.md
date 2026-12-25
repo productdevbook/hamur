@@ -1239,7 +1239,7 @@ function asyncDataArguments(
 
 ### `fetchKey`
 
-The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it.
+The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it. A `URLSearchParams` or `FormData` body is written as its pairs; a `Blob`, a stream or a buffer throws [HAMUR_E3087](/errors/HAMUR_E3087).
 
 ```ts
 function fetchKey(url: string, options?: FetchOptions): string

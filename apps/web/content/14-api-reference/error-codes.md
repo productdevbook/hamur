@@ -1396,6 +1396,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3084](/errors/HAMUR_E3084) | A layout picked at run time reads a param the page does not have |  |
 | [HAMUR_E3085](/errors/HAMUR_E3085) | Code calls the handler that lists the paths of a page |  |
 | [HAMUR_W3086](/errors/HAMUR_W3086) | useSeoMeta ignores an unknown key |  |
+| [HAMUR_E3087](/errors/HAMUR_E3087) | A fetch key cannot be made from the request body |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

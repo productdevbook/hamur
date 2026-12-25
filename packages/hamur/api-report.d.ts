@@ -14215,6 +14215,12 @@ declare module "hamur/kit" {
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
     }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
+    }
   } & {
     readonly HAMUR_E0001: {
       readonly title: "More than one adapter is installed"
@@ -27259,6 +27265,12 @@ declare module "hamur/adapter" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
