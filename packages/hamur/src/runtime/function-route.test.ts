@@ -237,3 +237,19 @@ test("a body of another type is refused with 415 and the type the route takes", 
   })
   expect(event.response.headers.get("accept-post")).toBe("application/json")
 })
+
+test("JSON cycles name the edge back to the first or a deeper ancestor", () => {
+  const first: unknown[] = []
+  first.push(first)
+  const second: Record<string, unknown> = {}
+  second.list = [second]
+  const inner: Record<string, unknown> = {}
+  inner.children = [{ parent: inner }]
+  const validate = (value: unknown) => checkJsonValue(value, "output", "GET /x")
+  expect(() => validate(first)).toThrow("a cycle at output[0]")
+  expect(() => validate(second)).toThrow("a cycle at output.list[0]")
+  expect(() => validate({ data: [inner] })).toThrow("a cycle at output.data[0].children[0].parent")
+  expect(() => validate({ toJSON: () => second })).toThrow("a cycle at output.list[0]")
+  const shared = { items: [1, 2] }
+  validate([shared, shared, { toJSON: () => [shared] }])
+})
