@@ -32,6 +32,25 @@ const pointerAt = (clientX: number) => ({
 describe('<Slider.Root /> range variables', () => {
   const { render, renderToString } = createRenderer()
 
+  it('updates the native bounds of thumbs that cannot cross or push', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{
+          defaultValue: [20, 60],
+          minStepsBetweenValues: 5,
+          thumbCollisionBehavior: 'none',
+        }}
+      />,
+    )
+    expect(inputs()[0].max).toBe('55')
+    expect(inputs()[1].min).toBe('25')
+    await key(inputs()[1], 'ArrowRight')
+    expect(inputs()[0].max).toBe('56')
+    await key(inputs()[0], 'End')
+    expect(inputs()[0].value).toBe('56')
+    expect(inputs()[1].min).toBe('61')
+  })
+
   it('accepts a decimal step that leaves exactly the minimum distance', async () => {
     await render(
       <RangeSlider
