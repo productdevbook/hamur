@@ -368,7 +368,7 @@ class RouteCall implements FunctionRequest {
     // One reaction for the body: what follows it runs in the same turn while nothing else waits.
     return bytes instanceof Promise
       ? bytes.then(
-          (late) => this.#attempt(() => this.#answer(program, late)),
+          (late) => this.#attempt(() => this.#guarded(this.#answer(program, late))),
           (raw: unknown) => this.#refused(raw),
         )
       : this.#guarded(this.#answer(program, bytes))
@@ -379,9 +379,10 @@ class RouteCall implements FunctionRequest {
     return program.answer(this)
   }
 
+  /** Refuses what `work` throws; the promise it gives is already guarded, and refusing twice would lose what the handler threw. */
   #attempt(work: () => MaybePromise<Response>): MaybePromise<Response> {
     try {
-      return this.#guarded(work())
+      return work()
     } catch (raw) {
       return this.#refused(raw)
     }
