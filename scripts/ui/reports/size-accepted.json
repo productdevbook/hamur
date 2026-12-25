@@ -1175,9 +1175,9 @@
     "to": 30098
   },
   "vue/media-player": {
-    "decision": "183",
-    "from": 30588,
-    "to": 46852
+    "decision": "819",
+    "from": 46313,
+    "to": 46845
   },
   "vue/mention-input": {
     "decision": "183",
@@ -1620,9 +1620,9 @@
     "to": 30711
   },
   "svelte/media-player": {
-    "decision": "183",
-    "from": 32282,
-    "to": 46501
+    "decision": "819",
+    "from": 46311,
+    "to": 46781
   },
   "svelte/mention-input": {
     "decision": "183",
@@ -2405,9 +2405,9 @@
     "to": 28494
   },
   "solid/media-player": {
-    "decision": "183",
-    "from": 30971,
-    "to": 44719
+    "decision": "819",
+    "from": 44527,
+    "to": 44989
   },
   "solid/mention-input": {
     "decision": "183",
@@ -2770,9 +2770,9 @@
     "to": 78589
   },
   "web/slider": {
-    "decision": "210",
-    "from": 30581,
-    "to": 32154
+    "decision": "819",
+    "from": 32448,
+    "to": 32790
   },
   "angular/media-player": {
     "decision": "210",
@@ -2960,9 +2960,9 @@
     "to": 24399
   },
   "web/media-player": {
-    "decision": "257",
-    "from": 45773,
-    "to": 46383
+    "decision": "819",
+    "from": 46163,
+    "to": 46747
   },
   "web/meter-group": {
     "decision": "257",
@@ -3353,5 +3353,15 @@
     "decision": "819",
     "from": 31544,
     "to": 31917
+  },
+  "angular/time-picker": {
+    "decision": "819",
+    "from": 136047,
+    "to": 137638
+  },
+  "angular/time-range-picker": {
+    "decision": "819",
+    "from": 137187,
+    "to": 138815
   }
 }
