@@ -300,9 +300,9 @@ describe("the document", () => {
         },
       },
     })
-    expect(types).toContain(`"Both": { id: number } & { [key: string]: string | number };`)
-    expect(types).toContain(`"Open": { id?: number } & { [key: string]: string | number | undefined };`)
-    expect(types).toContain(`"Any": { id?: number } & { [key: string]: unknown };`)
+    expect(types).toContain(`"Both": ({ id: number } & { [key: string]: string | number });`)
+    expect(types).toContain(`"Open": ({ id?: number } & { [key: string]: string | number | undefined });`)
+    expect(types).toContain(`"Any": ({ id?: number } & { [key: string]: unknown });`)
   })
 
   test("a schema named Array or Record is not exported over the global type", () => {
