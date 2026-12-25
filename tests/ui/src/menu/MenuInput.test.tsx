@@ -6,8 +6,8 @@ import { createRenderer } from '#test-utils'
 const { render } = createRenderer()
 
 it.each(['radio', 'range'])('leaves ArrowDown to a %s in the popup', async (type) => {
-  const { user } = await render(
-    <Menu.Root>
+  await render(
+    <Menu.Root defaultOpen>
       <Menu.Trigger>Open</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner>
@@ -20,7 +20,6 @@ it.each(['radio', 'range'])('leaves ArrowDown to a %s in the popup', async (type
       </Menu.Portal>
     </Menu.Root>,
   )
-  await user.click(screen.getByText('Open'))
   const field = screen.getByTestId('field')
   await act(async () => field.focus())
   const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })

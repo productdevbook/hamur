@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { Tour } from '@base-ui/react/tour'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import {
   ControlledTour,
+  Page,
   TourDemo,
   byId,
   closeButton,
@@ -21,6 +23,34 @@ import {
   waitForClosed,
   waitForStep,
 } from './fixtures'
+
+function NavigationTour(props: {
+  steps: ReturnType<typeof steps>
+  rootProps: Record<string, any>
+  pageProps?: { form: boolean }
+}) {
+  return (
+    <div>
+      <Page {...props.pageProps} />
+      <Tour.Root steps={props.steps} {...props.rootProps}>
+        <Tour.Trigger data-testid="trigger">Start tour</Tour.Trigger>
+        <Tour.Portal>
+          <Tour.Backdrop />
+          <Tour.Spotlight />
+          <Tour.Positioner>
+            <Tour.Popup data-testid="popup">
+              <Tour.Title>Tour</Tour.Title>
+              <Tour.Progress data-testid="progress" />
+              <Tour.Previous />
+              <Tour.Next />
+              <Tour.Close />
+            </Tour.Popup>
+          </Tour.Positioner>
+        </Tour.Portal>
+      </Tour.Root>
+    </div>
+  )
+}
 
 /**
  * Moving between steps: Tour.Previous and Tour.Next, `actionsRef.next`, `previous` and `goTo`,
@@ -81,7 +111,7 @@ describe('Tour navigation', () => {
         onStepChange,
       }
       const { setProps } = await render(
-        <TourDemo
+        <NavigationTour
           steps={steps({ two: { target: '#missing' } })}
           rootProps={{ ...rootProps, step: 'three' }}
         />,
@@ -413,7 +443,7 @@ describe('Tour navigation', () => {
     ])('ignores the arrows in $name inside the target', async ({ testId }) => {
       const onStepChange = vi.fn()
       const { user } = await render(
-        <TourDemo
+        <NavigationTour
           steps={steps({ one: { target: '#form-target' } })}
           rootProps={{ onStepChange, modal: 'trap-focus' }}
           pageProps={{ form: true }}
