@@ -5,6 +5,8 @@ import { track } from "../../../../../tests/utils/processes.ts"
 import { build } from "../../build/build.ts"
 import { createContext } from "../../build/context.ts"
 import { cliEnv } from "../../../../../tests/utils/cli-env.ts"
+import type { Output } from "../output.ts"
+import { startPreview } from "./preview.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
 
@@ -39,6 +41,21 @@ async function built(preset: string): Promise<FakeApp> {
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
   return app
+}
+
+/** A preview of a server entry that answers every request with `answer`, started in this process. */
+async function started(answer: string, host: string) {
+  const app = await createApp(
+    {
+      ".output/server/index.mjs": `Bun.serve({ port: Number(process.env.PORT), hostname: process.env.HOST, idleTimeout: 0, fetch: () => ${answer} });`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
+  apps.push(app)
+  const out = { line() {}, childStdout: "ignore" } as unknown as Output
+  const server = await startPreview({ rootDir: app.root, host, port: 0, out })
+  if ("unsupported" in server) throw new Error(server.unsupported.join("\n"))
+  return server
 }
 
 function preview(root: string, port = "0") {
@@ -171,6 +188,19 @@ describe("hamur preview", () => {
     expect(run.output()).toContain('hamur preview does not run the "vercel" preset locally')
     expect(run.output()).toContain("vercel deploy --prebuilt")
   })
+
+  test("a server that never answers the probe is given up at the deadline", async () => {
+    const server = await started("new Promise(() => {})", "127.0.0.1")
+    expect(await server.started).toBe("the server did not answer within 10 s")
+    await server.close()
+  }, 20_000)
+
+  test("an IPv6 host is written in brackets and probed", async () => {
+    const server = await started("new Response()", "::1")
+    expect(server.url).toBe(`http://[::1]:${server.port}/`)
+    expect(await server.started).toBeUndefined()
+    await server.close()
+  }, 20_000)
 
   test("without a build it says to run hamur build", async () => {
     const app = await createApp(
