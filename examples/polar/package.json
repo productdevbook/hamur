@@ -14,11 +14,11 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-react": "0.7.0",
-    "@hamur/auth": "0.7.0",
-    "@hamur/db": "0.7.0",
-    "@hamur/polar": "0.7.0",
-    "hamur": "0.7.0"
+    "@hamur/adapter-react": "0.8.0",
+    "@hamur/auth": "0.8.0",
+    "@hamur/db": "0.8.0",
+    "@hamur/polar": "0.8.0",
+    "hamur": "0.8.0"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
