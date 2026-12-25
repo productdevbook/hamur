@@ -307,9 +307,9 @@ async function callTool(server: McpServer, host: McpHost, params: JsonObject, er
   checkParamHeaders(host.request.headers, tool, args, era)
   const value = await tool.call(args, host.request.signal)
   if ("error" in value) return { content: [{ type: "text", text: value.error }], isError: true }
-  if ("text" in value) return { content: [{ type: "text", text: value.text }] }
   if ("media" in value) return { content: [{ ...value.media }] }
-  const json = value.json === undefined ? null : value.json
+  const json = "text" in value ? value.text : (value.json ?? null)
+  const text = "text" in value ? value.text : JSON.stringify(json)
   const structured = listedOutput(tool, era) !== undefined && (era === "modern" || isObject(json))
-  return { content: [{ type: "text", text: JSON.stringify(json) }], ...(structured ? { structuredContent: json } : {}) }
+  return { content: [{ type: "text", text }], ...(structured ? { structuredContent: json } : {}) }
 }
