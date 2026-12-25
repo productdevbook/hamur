@@ -3,6 +3,7 @@ import { polar } from "#hamur/polar/access"
 import type { HamurRedirect } from "hamur/app"
 import type { ActionFailure, HamurEvent } from "hamur/server"
 import type { BenefitName, MeterName, ProductName } from "../index.ts"
+import type { Order } from "./history.ts"
 import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
 import type { Who } from "./access.ts"
 import type { Billing } from "./billing.ts"
@@ -16,6 +17,7 @@ import {
   checkout,
   claimPurchases as claim,
   deletions,
+  history,
   plans,
   portal,
   refundOrder as refund,
@@ -26,6 +28,7 @@ import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./requ
 import type { TrackOptions } from "./usage.ts"
 
 export type { Refund, RefundOptions, RefundReason, RefundFailure } from "./refund-order.ts"
+export type { Order } from "./history.ts"
 export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
@@ -66,6 +69,14 @@ export function startCheckout(
 /** Refund an order after checking the caller's authority. Reuse the same ID when retrying a partial refund. */
 export function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>> {
   return refund(order, options)
+}
+
+/** Read one page of this payer's orders from Polar, newest first. */
+export function getOrders(
+  who: Who,
+  options?: { page?: number; perPage?: number },
+): Promise<{ items: Order[]; page: number; perPage: number; total: number; pages: number }> {
+  return history.getOrders(who, options)
 }
 
 /** Read the customer's plans from Polar, including those on hold or awaiting payment. */

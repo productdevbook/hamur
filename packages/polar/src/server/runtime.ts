@@ -10,7 +10,8 @@ import { createCheckout } from "./checkout.ts"
 import { createClaim } from "./claim.ts"
 import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
-import { createGuestLimit } from "./guests.ts"
+import { createHistory } from "./history.ts"
+import { createGuestLimit, createInvoiceLimit } from "./guests.ts"
 import { createRefundOrder } from "./refund-order.ts"
 import { createOrders } from "./orders.ts"
 import { createPlans } from "./plans.ts"
@@ -91,6 +92,7 @@ export const sync = createSync({
   deletions,
 })
 
+const limits = { ...base, key: () => (polar.server === "fake" ? "fake" : tokenOf(polar.accessToken)) }
 const shop = createShop({
   link: events.link,
   ...shared,
@@ -99,11 +101,7 @@ const shop = createShop({
   call,
   externalIdOf: products.externalIdOf,
   customer: access.customer,
-  limitGuest: createGuestLimit({
-    ...base,
-    // The fake has no secret, and its app no visitor from outside.
-    key: () => (polar.server === "fake" ? "fake" : tokenOf(polar.accessToken)),
-  }),
+  limitGuest: createGuestLimit(limits),
   origin,
   sleep,
 })
@@ -112,5 +110,6 @@ export const checkout = createCheckout(shop)
 
 export const plans = createPlans(shop, access)
 export const portal = createPortal(shop)
+export const history = createHistory(shop, access, portal, createInvoiceLimit(limits))
 
 export const claimPurchases = createClaim(shop)

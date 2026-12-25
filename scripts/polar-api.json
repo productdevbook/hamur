@@ -203,7 +203,17 @@
     "items": "Order[]",
     "pagination": "Pagination"
   },
+  "OrderProduct": {
+    "name": "string"
+  },
+  "OrderInvoice": {
+    "url": "string"
+  },
   "Order": {
+    "is_invoice_generated": "boolean",
+    "invoice_number": "string|null",
+    "product": "OrderProduct|null",
+    "units": "integer|null",
     "refundable_amount": "integer",
     "seats?": "integer|null",
     "customer_id": "uuid",

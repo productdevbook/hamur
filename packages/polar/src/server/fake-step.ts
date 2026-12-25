@@ -1,7 +1,7 @@
 import { defineMiddleware, readBody, type HamurEvent } from "hamur/server"
 import { fake } from "../fake/runtime.ts"
 
-const PAGE = /\/_hamur\/polar\/fake\/(checkout|portal)\/([\w-]+)$/
+const PAGE = /\/_hamur\/polar\/fake\/(checkout|portal|invoice)\/([\w-]+)$/
 
 /** `fakePolar` of `@hamur/polar/test` asks here. A page of another site cannot send JSON without the preflight that nobody answers. */
 async function control(event: HamurEvent): Promise<Response> {
@@ -16,5 +16,5 @@ export const fakeStep = defineMiddleware(({ event, next }) => {
   if (method === "POST" && pathname.endsWith("/_hamur/polar/fake/control")) return control(event)
   const [, kind, key] = PAGE.exec(pathname) ?? []
   if (!kind || (method !== "GET" && method !== "POST")) return next()
-  return fake.page(event, kind as "checkout" | "portal", key!)
+  return fake.page(event, kind as "checkout" | "portal" | "invoice", key!)
 })
