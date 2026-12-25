@@ -46,7 +46,7 @@
   scrollToTime="09:00"
   {events}
   onEventChange={move}
-  class="w-full max-w-3xl"
+  class="w-4xl max-w-full [--scheduler-gutter:5rem]"
 >
   <div class="flex items-center gap-2">
     <SchedulerHeading class="me-auto" />
@@ -56,7 +56,7 @@
   </div>
   <SchedulerGrid class="max-h-96">
     {#snippet children(grid)}
-      <SchedulerGridHeader>
+      <SchedulerGridHeader class="min-w-4xl">
         <SchedulerGridRow>
           <SchedulerHeaderCell />
           {#each grid.days as day (day.date)}
@@ -79,7 +79,7 @@
           {/each}
         </SchedulerGridRow>
       </SchedulerGridHeader>
-      <SchedulerGridBody>
+      <SchedulerGridBody class="min-w-4xl">
         {#each grid.rows as row, rowIndex (row.time)}
           <SchedulerGridRow>
             <SchedulerRowHeader time={row.hourStart ? row.time : undefined} />

@@ -47,7 +47,7 @@ const eventOf = (id: string) => events.value.find((e) => e.id === id)!
     max-time="18:00"
     scroll-to-time="09:00"
     :events="events"
-    class="w-full max-w-3xl"
+    class="w-4xl max-w-full [--scheduler-gutter:5rem]"
     @event-change="move"
   >
     <div class="flex items-center gap-2">
@@ -57,7 +57,7 @@ const eventOf = (id: string) => events.value.find((e) => e.id === id)!
       <SchedulerNextButton />
     </div>
     <SchedulerGrid v-slot="grid" class="max-h-96">
-      <SchedulerGridHeader>
+      <SchedulerGridHeader class="min-w-4xl">
         <SchedulerGridRow>
           <SchedulerHeaderCell />
           <SchedulerHeaderCell v-for="day in grid.days" :key="day.date" :date="day.date" />
@@ -77,7 +77,7 @@ const eventOf = (id: string) => events.value.find((e) => e.id === id)!
           </SchedulerSlot>
         </SchedulerGridRow>
       </SchedulerGridHeader>
-      <SchedulerGridBody>
+      <SchedulerGridBody class="min-w-4xl">
         <SchedulerGridRow v-for="(row, rowIndex) in grid.rows" :key="row.time">
           <SchedulerRowHeader :time="row.hourStart ? row.time : undefined" />
           <SchedulerSlot

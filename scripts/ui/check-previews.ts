@@ -8,6 +8,11 @@ const site = process.env.BASE_URL
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 768, height: 900 } })
+  const visit = async (fw: string, id: string, width = 360) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(site.url + '/ui/components/' + id + '?framework=' + fw, { waitUntil: 'networkidle' })
+    return page.locator('.cp-stage-main')
+  }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   if (!process.argv[2] || process.argv[2] === 'chart') {
@@ -80,12 +85,7 @@ try {
   if (!process.argv[2] || process.argv[2] === 'switch') {
     const failures: string[] = []
     for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
-      const visit = async (id: string, width = 360) => {
-        await page.setViewportSize({ width, height: 900 })
-        await page.goto(site.url + '/ui/components/' + id + '?framework=' + fw, { waitUntil: 'networkidle' })
-        return page.locator('.cp-stage-main')
-      }
-      const stage = await visit('switch')
+      const stage = await visit(fw, 'switch')
       await page.evaluate(() => (document.documentElement.dir = 'rtl'))
       const track = stage.locator('[data-slot=switch]')
       if (await track.getAttribute('aria-checked') !== 'true') await track.click()
@@ -97,6 +97,28 @@ try {
       })
       if (!inside) failures.push(fw)
       if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
+  if (!process.argv[2] || process.argv[2] === 'scheduler') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'scheduler')
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        const events = stage.locator('[data-slot=scheduler-event]')
+        await events.first().waitFor()
+        const clipped = await events.evaluateAll((nodes) =>
+          nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+        )
+        if (clipped.length) failures.push(fw + ' ' + width + ' ' + clipped.join(', '))
+        if (process.env.PICTURES && width === 360) {
+          await stage.locator('[data-slot=scheduler-grid]').evaluate((node) => (node.scrollLeft = 140))
+          const box = (await stage.boundingBox())!
+          const clip = { x: 0, y: box.y, width, height: 330 }
+          console.log('PIC ' + (await page.screenshot({ type: 'jpeg', clip })).toString('base64'))
+        }
+      }
     }
     assert.deepEqual(failures, [])
   }

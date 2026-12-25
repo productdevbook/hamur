@@ -51,7 +51,7 @@ import {
       scrollToTime="09:00"
       [events]="events()"
       (eventChange)="move($event.value)"
-      class="w-full max-w-3xl"
+      class="w-4xl max-w-full [--scheduler-gutter:5rem]"
     >
       <div class="flex items-center gap-2">
         <h2 uiSchedulerHeading class="me-auto"></h2>
@@ -61,7 +61,7 @@ import {
       </div>
       <div uiSchedulerGrid class="max-h-96">
         <ng-template uiSchedulerGridContent let-grid>
-          <div uiSchedulerGridHeader>
+          <div uiSchedulerGridHeader class="min-w-4xl">
             <div uiSchedulerGridRow>
               <div uiSchedulerHeaderCell></div>
               @for (day of grid.days; track day.date) {
@@ -84,7 +84,7 @@ import {
               }
             </div>
           </div>
-          <div uiSchedulerGridBody>
+          <div uiSchedulerGridBody class="min-w-4xl">
             @for (row of grid.rows; track row.time; let rowIndex = $index) {
               <div uiSchedulerGridRow>
                 <div uiSchedulerRowHeader [time]="row.hourStart ? row.time : undefined"></div>
