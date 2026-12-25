@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import single from '../../../scripts/ui/reports/docs/time-picker.json'
+import range from '../../../scripts/ui/reports/docs/time-range-picker.json'
 import { emptyFieldParts, resolveFieldConfig } from '../src/dateField'
 import {
   applyTimeRangeInput,
@@ -22,6 +24,20 @@ import {
 const config12 = resolveFieldConfig({ kind: 'time', locale: 'en-US' })
 const config24 = resolveFieldConfig({ kind: 'time', locale: 'en-GB' })
 const keys = (options: { key: string }[]) => options.map((option) => option.key)
+
+describe('time picker reference', () => {
+  it.each([
+    { doc: single, label: 'Choose time' },
+    { doc: range, label: 'Choose times' },
+  ])('describes the popup and time presets for $label', ({ doc, label }) => {
+    const popup = doc.parts.find((part) => part.name === 'Popup')
+    const preset = doc.parts.find((part) => part.name === 'Preset')
+    expect(popup?.description).toContain(label)
+    expect(popup?.description).toContain('option')
+    expect(preset?.description).not.toContain('date')
+    expect(preset?.props.find((prop) => prop.name === 'value')?.description).toContain('now')
+  })
+})
 
 describe('labels', () => {
   const labels = getTimePickerLabels({ list: 'Slots' })
@@ -69,6 +85,21 @@ describe('values', () => {
 })
 
 describe('slots', () => {
+  it('falls back to the default step when a positive step rounds to zero', () => {
+    const push = Array.prototype.push
+    let slots
+    try {
+      Array.prototype.push = function (...items) {
+        if (this.length > 10 && items[0] === '09:00:00.000') throw new Error('step did not advance')
+        return push.apply(this, items)
+      }
+      slots = getTimeSlots({ min: '09:00', max: '09:01', step: 0.0001 })
+    } finally {
+      Array.prototype.push = push
+    }
+    expect(slots).toEqual(['09:00'])
+  })
+
   it('lists the day from midnight at the step', () => {
     const slots = getTimeSlots({ step: 3600 })
     expect(slots).toHaveLength(24)
@@ -199,6 +230,14 @@ describe('initial focus', () => {
     expect(getTimePickerInitialKey(config24, list(null), { now: '15:20' })).toBe('16:00')
     expect(getTimePickerInitialKey(config24, list(null), { now: '23:20' })).toBe('06:00')
     expect(getTimePickerInitialKey(config24, list(null), {})).toBe('06:00')
+  })
+
+  it('asks the app about a bounded number of times for an hour with no free time', () => {
+    const isTimeUnavailable = vi.fn(() => true)
+    const config = resolveFieldConfig({ kind: 'time', locale: 'en-GB', granularity: 'millisecond' })
+    const hours = getTimeColumnOptions(config, emptyFieldParts(), 'hour', { isTimeUnavailable })
+    expect(hours.every((option) => option.unavailable)).toBe(true)
+    expect(isTimeUnavailable.mock.calls.length).toBeLessThanOrEqual(24 * 61)
   })
 
   it('starts a Column at the part of now', () => {

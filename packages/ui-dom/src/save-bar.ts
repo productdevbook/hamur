@@ -11,6 +11,7 @@ import {
   comesBeforeInSameTree,
   createChangeEventDetails,
   createGenericEventDetails,
+  errorFollowers,
   getInvalidFieldsWithin,
   getSaveBarFormWarning,
   getSaveBarLabels,
@@ -577,14 +578,25 @@ function createSaveBarRuntime(context: {
     return false
   }
 
-  const applyErrors = (errors: FormErrors) => {
+  const captureFields = ({ form, owner }: Tracked) => {
+    if (!owner) return
+    const names = new Set(Array.from(owner.registry.fields.values(), ({ name }) => name))
+    const follow = errorFollowers.get(form)?.()
+    return (errors: FormErrors) => {
+      const own = Object.fromEntries(Object.entries(errors).filter(([name]) => names.has(name)))
+      return follow ? follow(own) : own
+    }
+  }
+
+  const applyErrors = (
+    errors: FormErrors,
+    fields: Map<Tracked, ReturnType<typeof captureFields>>,
+  ) => {
     const current = createRun(true)
     for (const entry of trackedForms()) {
       const { owner } = entry
-      if (!owner) continue
-      const names = new Set(Array.from(owner.registry.fields.values(), ({ name }) => name))
-      const own = Object.entries(errors).filter(([name]) => names.has(name))
-      if (own.length === 0) continue
+      const own = fields.get(entry)?.(errors)
+      if (!owner || !own || !Object.keys(own).length) continue
       current.releases.push(owner.holdFocus())
       current.submissions.set(entry, {
         commit: () => {},
@@ -592,7 +604,7 @@ function createSaveBarRuntime(context: {
         hasErrors: true,
         errorsShown: false,
       })
-      owner.applyErrors(Object.fromEntries(own))
+      owner.applyErrors(own)
     }
     return current
   }
@@ -603,10 +615,14 @@ function createSaveBarRuntime(context: {
     else console.error(error)
   }
 
-  const saveTogether = (reason: SaveBarReason, event: Event): Promise<boolean> => {
+  const saveTogether = (
+    forms: Tracked[],
+    reason: SaveBarReason,
+    event: Event,
+  ): Promise<boolean> => {
     const current = createRun(true)
     const abort = new AbortController()
-    const forms = trackedForms()
+    const fields = new Map(forms.map((entry) => [entry, captureFields(entry)] as const))
     const commits = forms.map(({ baseline }) => baseline.capture())
     const values = mergeSaveBarValues(forms.map(({ baseline }) => baseline.getValues()))
     const details: SaveBarSaveEventDetails = {
@@ -639,7 +655,7 @@ function createSaveBarRuntime(context: {
         settle(true)
         return
       }
-      const failure = applyErrors(errors)
+      const failure = applyErrors(errors, fields)
       if (failure.submissions.size === 0) {
         settle(false)
         return
@@ -695,12 +711,12 @@ function createSaveBarRuntime(context: {
     syncForms()
     check(reason, event)
     if (!state.dirty) return Promise.resolve(true)
-    const forms = dirtyForms()
+    const forms = options.saveAction ? trackedForms() : dirtyForms()
     if (!validate(forms)) {
       dispatch([{ type: 'invalid' }], reason, event)
       return Promise.resolve(false)
     }
-    return options.saveAction ? saveTogether(reason, event) : submitForms(forms, event)
+    return options.saveAction ? saveTogether(forms, reason, event) : submitForms(forms, event)
   }
 
   const discard = (

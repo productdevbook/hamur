@@ -382,6 +382,12 @@ export function getNumberFieldPasteResult(
   format: Intl.NumberFormatOptions | undefined,
 ): NumberFieldPasteResult | null {
   const text = inputValue.slice(0, selectionStart) + pastedData + inputValue.slice(selectionEnd)
+  if (format?.notation === 'compact') {
+    const keys = getAllowedNonNumericKeys(locale, format, -Infinity, true)
+    const action = getNumberFieldChangeAction(text, keys, locale, format)
+    if (action.type !== 'text' || action.value === null) return null
+    return { value: action.value, text, caret: selectionStart + pastedData.length }
+  }
   const value = parseNumber(text, locale, format)
   if (value === null) {
     return null

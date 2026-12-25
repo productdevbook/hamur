@@ -10,8 +10,7 @@ const selectColumns = (state: unknown, options: unknown) =>
   getTimePickerColumns(state, options).join(' ')
 
 /**
- * The group of Columns, one per segment of the field, named like the popup. Renders a Column for
- * each segment the field shows, in its order, when it has no children.
+ * By default, shows hours, minutes, seconds and the day period as needed in field order. Completing the columns fills empty milliseconds with zero or the earliest allowed fraction of that second.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Time Picker](https://base-ui.com/react/components/time-picker)
