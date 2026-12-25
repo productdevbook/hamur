@@ -45,6 +45,7 @@ import {
   type EntryParams,
   type ParamInfo,
 } from "./entries.ts"
+import { publicParams } from "./fixed-params.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles, withoutAddress } from "./functions.ts"
 import { searchNames } from "../shared/page-reads.ts"
@@ -458,6 +459,7 @@ interface PagePayload {
   config?: unknown
   serverRendered?: boolean
   buildId?: string
+  paramsId?: string
   deploymentId?: string
   status?: number
   documentComponents?: string[]
@@ -519,6 +521,7 @@ export function shellDocument(
     config: payload.config ?? { public: {} },
     serverRendered: false,
     ...(payload.buildId === undefined ? {} : { buildId: payload.buildId }),
+    ...(payload.paramsId === undefined ? {} : { paramsId: payload.paramsId }),
     ...(payload.deploymentId === undefined ? {} : { deploymentId: payload.deploymentId }),
   }
   return `${html.slice(0, start + open.length)}${loader?.location === "within" ? loader.html : ""}${close}${loader?.location === "body" ? loader.html : ""}${payloadTag}${stringify(shell, "payload")}${html.slice(payloadEnd)}`
@@ -858,8 +861,6 @@ async function prerenderRoutes(
     } else {
       storing = true
       bundle = `${await bundleHash(serverOutDir(hamur), hamur.manifest)}:${options.prerender.format}`
-      const index = force ? undefined : await readPrerenderIndex(cacheDir)
-      if (index?.bundle === bundle && index.crawl === crawl) reusable = index
     }
   }
   const records = flatten(hamur.routes).filter((route) => !route.pathless)
@@ -941,6 +942,12 @@ async function prerenderRoutes(
   const entryPaths = entered.seeds
   if (!checkOnly) hamur.fixedParams = entered.fixed
   const hasFixed = Object.keys(entered.fixed).length > 0
+  const paramsId = hasFixed ? (await publicParams(hamur, entered.fixed)).paramsId : undefined
+  if (storing) {
+    if (paramsId) bundle += `:${paramsId}`
+    const index = force ? undefined : await readPrerenderIndex(cacheDir)
+    if (index?.bundle === bundle && index.crawl === crawl) reusable = index
+  }
   const table = createRouteTable(lazyRoutes(hamur.routes))
   const getRoutes = createRouter<{ path: string; route?: ServerRouteRecord }>({ escapes: false })
   const inserted = new Set<string>()
@@ -1391,6 +1398,7 @@ async function prerenderRoutes(
   async function withoutServerIslands(asked: PrerenderAsk, page: string): Promise<PrerenderAnswer | undefined> {
     const response = await server.ask({
       ...asked,
+      ...(paramsId ? { paramsId } : {}),
       ...(everything && !checkOnly ? { islands: true } : {}),
       ...(debug ? { errors: true } : {}),
     })

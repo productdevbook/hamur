@@ -45,6 +45,7 @@ export interface PrerenderAsk {
   headers?: Record<string, string>
   /** Reads the body whatever the status; else only a 2xx body is read. */
   anyStatus?: boolean
+  paramsId?: string
   fullRender?: boolean
   fullPayload?: boolean
   notFound?: boolean
@@ -226,6 +227,7 @@ async function writeBody(dir: string, body: ReadableStream<Uint8Array>): Promise
 export async function answer(fetch: PrerenderFetch, base: string, ask: PrerenderAsk): Promise<PrerenderAnswer> {
   const request = markPrerender(
     new Request(`${ORIGIN}${base}${ask.path}`, { headers: { accept: ask.accept, ...ask.headers } }),
+    ask.paramsId,
   )
   if (ask.fullRender) markFullRender(request)
   if (ask.fullPayload) markFullPayload(request)

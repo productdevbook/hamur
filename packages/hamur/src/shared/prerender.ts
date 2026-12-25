@@ -87,19 +87,26 @@ export function hasNonce(response: Response): boolean {
 
 const PRERENDER_KEY = Symbol.for("hamur.prerender.request")
 
-type PrerenderRegistry = { [PRERENDER_KEY]?: WeakSet<Request> }
+type PrerenderRegistry = { [PRERENDER_KEY]?: WeakMap<Request, { prerendered: true; paramsId?: string }> }
 
 /** Marks a request of the prerender crawl, which the handler serves untraced, so no written document carries a trace id. */
-export function markPrerender(request: Request): Request {
-  ;((globalThis as PrerenderRegistry)[PRERENDER_KEY] ??= new WeakSet()).add(request)
+export function markPrerender(request: Request, paramsId?: string): Request {
+  ;((globalThis as PrerenderRegistry)[PRERENDER_KEY] ??= new WeakMap()).set(request, {
+    prerendered: true,
+    ...(paramsId ? { paramsId } : {}),
+  })
   return request
 }
 
-export function isPrerender(request: RequestInput): boolean {
+export function prerenderFields(request: RequestInput) {
   const marks = (globalThis as PrerenderRegistry)[PRERENDER_KEY]
-  if (!marks) return false
+  if (!marks) return undefined
   const current = currentOf(request)
-  return current !== undefined && marks.has(current)
+  return current && marks.get(current)
+}
+
+export function isPrerender(request: RequestInput): boolean {
+  return prerenderFields(request) !== undefined
 }
 
 const FULL_PAYLOAD_KEY = Symbol.for("hamur.prerender.full-payload")

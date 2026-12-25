@@ -61,7 +61,7 @@ test("linkPath takes a link on the public origin as same-origin, and only that o
 })
 
 test("shellDocument empties the root and keeps only the config in the payload", () => {
-  const payload = `<script type="application/json" id="__hamur_payload">${stringify({ route: "index", data: { index: { a: 1 } }, state: { s: 1 }, config: { public: { p: 1 } }, serverRendered: true, buildId: "b1" }, "payload")}</script>`
+  const payload = `<script type="application/json" id="__hamur_payload">${stringify({ route: "index", data: { index: { a: 1 } }, state: { s: 1 }, config: { public: { p: 1 } }, serverRendered: true, buildId: "b1", paramsId: "p1" }, "payload")}</script>`
   const html = `<!DOCTYPE html><html><head><title>T</title></head><body><div id="root"><h1>Home</h1></div>${payload}<script type="module" src="/e.js"></script></body></html>`
   const shell = shellDocument(html, "root")!
   expect(shell).toStartWith(
@@ -70,6 +70,7 @@ test("shellDocument empties the root and keeps only the config in the payload", 
   expect(shell).toEndWith('</script><script type="module" src="/e.js"></script></body></html>')
   expect(shell).toContain('"serverRendered":false')
   expect(shell).toContain('"buildId":"b1"')
+  expect(shell).toContain('"paramsId":"p1"')
   expect(shell).not.toContain("Home")
   expect(shellDocument("<html></html>", "root")).toBeUndefined()
 })
@@ -1996,7 +1997,12 @@ for (const preset of ["bun", "node", "cloudflare", "vercel", "netlify", "static"
     expect(await (await paramsFile(root)).json()).toEqual({ names: ["slug"], sets: [["a"], ["b"]] })
     if (preset === "static") return
     const bundle = await outFile(root, "server/index.mjs").text()
-    expect(bundle).toContain(JSON.stringify(JSON.stringify({ "blog-slug": { names: ["slug"], sets: [["a"], ["b"]] } })))
+    const [paramsId] = await readdir(join(root, ".output/public/_hamur/params"))
+    expect(bundle).toContain(
+      JSON.stringify(
+        JSON.stringify({ fixedParams: { "blog-slug": { names: ["slug"], sets: [["a"], ["b"]] } }, paramsId }),
+      ),
+    )
     expect(bundle).not.toContain("__HAMUR_FIXED_PARAMS__")
     if (preset === "vercel")
       expect(await Bun.file(join(root, ".vercel/output/functions/__hamur.func/index.mjs")).text()).toContain(
