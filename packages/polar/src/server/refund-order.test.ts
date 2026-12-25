@@ -56,6 +56,20 @@ beforeEach(async () => {
 })
 afterEach(async () => app.close())
 
+test("a refund keeps the amount and revocation choice that went with its ID", async () => {
+  const order = await paid(app)
+  const options = { ...part, amount: 200, id: "one", revoke: false }
+  const refund = app.refundWith()
+  const pending = refund(order, options)
+  options.id = "two"
+  options.amount = 500
+  options.revoke = true
+  const receipt = await pending
+  expect(receipt).toMatchObject({ amount: 200, revoked: false })
+  expect(await refund(order, part)).toEqual(receipt)
+  expect(posts(app)).toBe(1)
+})
+
 test("a timeout after a committed POST is recovered by the same ID", async () => {
   const order = await paid(app)
   const refund = app.refundWith(async (...args) => {
