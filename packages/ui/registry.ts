@@ -443,7 +443,7 @@ export const registry: RegistryEntry[] = [
     base: true,
     parts: ['item'],
   }),
-  styleItem({ name: 'switch', version: '0.1.3', title: 'Switch', base: true }),
+  styleItem({ name: 'switch', version: '0.1.4', title: 'Switch', base: true }),
   // 0.1.1: Angular's Slider defaults thumbAlignment to edge through provideDefaultInputs.
   styleItem({ name: 'slider', title: 'Slider', version: '0.1.6', base: true }),
   styleItem({ name: 'toggle', version: '0.1.2', title: 'Toggle', base: true, cva: true }),

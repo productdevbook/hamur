@@ -77,6 +77,29 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'switch') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const visit = async (id: string, width = 360) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(site.url + '/ui/components/' + id + '?framework=' + fw, { waitUntil: 'networkidle' })
+        return page.locator('.cp-stage-main')
+      }
+      const stage = await visit('switch')
+      await page.evaluate(() => (document.documentElement.dir = 'rtl'))
+      const track = stage.locator('[data-slot=switch]')
+      if (await track.getAttribute('aria-checked') !== 'true') await track.click()
+      await page.waitForTimeout(300)
+      const inside = await track.evaluate((node) => {
+        const thumb = node.querySelector('[data-slot=switch-thumb]')!.getBoundingClientRect()
+        const box = node.getBoundingClientRect()
+        return thumb.left >= box.left && thumb.right <= box.right && thumb.left < box.left + 5
+      })
+      if (!inside) failures.push(fw)
+      if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
