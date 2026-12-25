@@ -1510,7 +1510,10 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
     if (reason !== undefined) value.r = reason
     if (node.defaultValue !== undefined) {
       value.dv = defaultOf(node, label)
-      if (value.dv !== null && typeof value.dv === "object") value.dl = node.defaultValue
+      const named = namedTypeOf(typeRefFromNode(node.type))
+      if (value.dv !== null && (typeof value.dv === "object" || types.get(named)?.kind === "scalar")) {
+        value.dl = node.defaultValue
+      }
     }
     return value
   }

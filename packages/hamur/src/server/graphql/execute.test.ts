@@ -6,7 +6,7 @@ import { formatError } from "./errors.ts"
 import { parse } from "./parser.ts"
 import { literalToJSON } from "./literal.ts"
 import { defineScalar, loadResolvers } from "./resolvers.ts"
-import { buildSchema } from "./schema.ts"
+import { buildSchema, loadSchema, serializeSchema } from "./schema.ts"
 import { coerceVariableValues } from "./values.ts"
 
 const built = buildSchema([
@@ -80,6 +80,49 @@ async function setup(resolvers: Record<string, unknown>, schema = built.schema!)
 }
 
 describe("scalar literals", () => {
+  test("scalar defaults use the literal parser on each call after loading the compact schema", async () => {
+    const { compact } = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse(`
+      scalar Day
+      input Range { days: [Day!]! = ["2025-02-01"] }
+      type Query { years(day: Day = "2024-01-01", range: Range = {}): [Int!]! }
+    `),
+      },
+    ])
+    const schema = loadSchema(JSON.parse(serializeSchema(compact!, { descriptions: false })))
+    const { run } = await setup(
+      {
+        Day: defineScalar<Date, string>({
+          serialize: (date) => date.toISOString(),
+          parseValue: () => {
+            throw new Error("Expected a literal")
+          },
+          parseLiteral: (node) => new Date(String(literalToJSON(node))),
+        }),
+        Query: {
+          years: (_: unknown, { day, range }: { day: Date; range: { days: Date[] } }) =>
+            [day, ...range.days].map((date) => {
+              const year = date.getUTCFullYear()
+              date.setUTCFullYear(2000)
+              return year
+            }),
+        },
+      },
+      schema,
+    )
+    for (const source of [
+      "{ years }",
+      "query($r: Range) { years(range: $r) }",
+      '{ years(day: "2024-01-01", range: {}) }',
+    ]) {
+      for (let i = 0; i < 2; i++) expect((await run(source, { r: {} })).data).toEqual({ years: [2024, 2025] })
+    }
+    const query = schema.getType("Query")
+    expect(query?.kind === "object" && query.fields.get("years")?.args.get("day")?.defaultValue).toBe("2024-01-01")
+  })
+
   for (const custom of [false, true]) {
     test(`nested variables reach the ${custom ? "custom" : "default"} literal parser`, async () => {
       const schema = buildSchema([
