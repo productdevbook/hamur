@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -81,7 +81,7 @@ test("a linked package that brings its own zustand leaves one copy in the client
   expect(deduped.server).not.toContain("ZUSTAND_LINKED_COPY")
 }, 60_000)
 
-test("dedupe resolves changed package exports on the next build in one process", async () => {
+test("dedupe probes a package again in the same process only when its package.json changed", async () => {
   const app = await createApp(
     { "app/pages/index.ts": PAGE },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({framework:"fake",build:{dedupe:["zustand"]}}));`,
@@ -103,8 +103,16 @@ test("dedupe resolves changed package exports on the next build in one process",
     })
     return result.outputs[0]!.text()
   }
-  expect(await bundle("index")).toContain("ZUSTAND_APP_COPY")
-  expect(await bundle("next")).toContain("NEXT_COPY")
+  const spawn = spyOn(Bun, "spawn")
+  try {
+    expect(await bundle("index")).toContain("ZUSTAND_APP_COPY")
+    expect(await bundle("index")).toContain("ZUSTAND_APP_COPY")
+    expect(spawn).toHaveBeenCalledTimes(1)
+    expect(await bundle("next")).toContain("NEXT_COPY")
+    expect(spawn).toHaveBeenCalledTimes(2)
+  } finally {
+    spawn.mockRestore()
+  }
 }, 60_000)
 
 test("two files whose names differ only in case are each imported by their own name, in the client and the server", async () => {
