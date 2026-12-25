@@ -1053,7 +1053,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -1808,12 +1811,6 @@
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           }
         ],
-        "angular": [
-          {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ],
         "solid": [
           {
             "name": "class",
@@ -2104,12 +2101,6 @@
       "id": "svelte:Root:defaultInputValue:extra",
       "message": "svelte Root declares `defaultInputValue`, which React does not",
       "allowed": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
       "tracked": null
     },
     {

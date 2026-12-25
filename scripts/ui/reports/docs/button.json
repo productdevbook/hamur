@@ -155,7 +155,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -348,19 +351,6 @@
     }
   ],
   "otherExports": [],
-  "parity": [
-    {
-      "id": "angular:Button:onActionError:missing",
-      "message": "angular Button lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
-    {
-      "id": "angular:Button:onActionError:extra",
-      "message": "angular Button declares `onActionError`, which React does not",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    }
-  ],
+  "parity": [],
   "upstream": []
 }

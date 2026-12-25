@@ -1,3 +1,4 @@
+import { SERVER } from '@hamur/ui-dom/server-base'
 import { dataTablePrimitive, dataTableTags } from '@hamur/ui-dom/data-table-primitive'
 import type { DataTableApi, DataTableRowPart } from '@hamur/ui-dom/data-table-primitive'
 import { keeper, nativeTable, nativeTableSlots, numberOf } from '@hamur/ui-dom/native-table'
@@ -109,6 +110,15 @@ const parts: Elements<typeof dataTablePrimitive, typeof dataTableTags> = defineP
             bindings.stop()
             removeStatus()
           }
+        },
+      },
+      row: {
+        bind(element, instance) {
+          if (!SERVER) return
+          const row = rowOf(element)
+          if (row.section !== 'body') return
+          const { controller } = instance.api as unknown as DataTableApi
+          return controller.registerRow(element, () => ({ ...row, getRowHeader: () => null }))
         },
       },
       header: section,

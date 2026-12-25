@@ -1,7 +1,6 @@
 import { getSplitterFallbackShare, splitterPrimitive, splitterTags } from '@hamur/ui-dom/splitter'
 import type { SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
-import { keyOf } from '../internals/composite'
-import { isRtl } from '../internals/field'
+import { keyOf, watchRtl } from '../internals/composite'
 import { authorLabels } from '../internals/labels'
 import { attributeOption } from '../internals/own-parts'
 import { defineParts } from '../internals/primitive'
@@ -38,7 +37,7 @@ const parts = defineParts(splitterPrimitive, splitterTags, {
     root: {
       options: (host) => ({ fallbackShare: fallbackShare(host) }),
       bind(_, instance, { host }) {
-        ;(instance.api as SplitterApi).setRtl(isRtl(host))
+        return watchRtl(host, instance.api as SplitterApi)
       },
     },
     // A Panel's id is the author's, else a generated one, which its Separators' `aria-controls` name.

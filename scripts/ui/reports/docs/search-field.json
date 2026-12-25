@@ -1171,7 +1171,10 @@
               "name": "onSearch",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onSearch",
+              "via": "input"
+            },
             "solid": {
               "name": "onSearch",
               "via": "prop"
@@ -1340,12 +1343,6 @@
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           }
         ],
-        "angular": [
-          {
-            "name": "onSearch",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ],
         "solid": [
           {
             "name": "class",
@@ -1429,12 +1426,6 @@
       "id": "angular:Input:dirName:missing",
       "message": "angular Input lacks `dirName` (expected `dirName`)",
       "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onSearch:missing",
-      "message": "angular Root lacks `onSearch` (expected `search`)",
-      "allowed": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular).",
       "tracked": null
     }
   ],

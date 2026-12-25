@@ -210,7 +210,10 @@
               "name": "className",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -241,7 +244,10 @@
               "name": "render",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
           }
         },
         {
@@ -272,7 +278,10 @@
               "name": "style",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -303,7 +312,10 @@
               "name": "type",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "type",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -334,7 +346,10 @@
               "name": "inputMode",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "input-mode",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -365,7 +380,10 @@
               "name": "autoCapitalize",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "auto-capitalize",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -396,7 +414,10 @@
               "name": "autoCorrect",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "auto-correct",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -427,7 +448,10 @@
               "name": "spellCheck",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "spellCheck",
+              "via": "property"
+            }
           }
         }
       ],
@@ -479,7 +503,7 @@
           }
         ]
       },
-      "element": null,
+      "element": "hamur-masked-input-control",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1319,21 +1343,9 @@
       "tracked": null
     },
     {
-      "id": "web:Input",
-      "message": "web has no Input part",
-      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Control:extra",
-      "message": "web has a Control part, React does not",
-      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
       "tracked": null
     }
   ],

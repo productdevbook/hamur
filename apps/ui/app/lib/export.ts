@@ -66,7 +66,7 @@ export function pageMarkdown(o: {
       const part = data.parts.find((p) => p.name === name)
       if (!part) continue
       const own = part.props.filter((p) => !SHARED_PROPS.includes(p.name) && hasProp(p, fw))
-      lines.push(`### ${partTitle(data.component, part.name, fw)}`, '')
+      lines.push(`### ${partTitle(data.component, part.name, fw, part)}`, '')
       lines.push(`${describe(part)} Renders ${elementOf(part) ?? 'no element'}.`, '')
       if (own.length) {
         lines.push('| Prop | Type | Default | Description |', '| --- | --- | --- | --- |')

@@ -6,6 +6,20 @@
  */
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { contextOf, followContext, provide } from './form'
+import { ELEMENT_PREFIX } from './prefix'
+
+export function watchRtl(host: Element, api: { setRtl(rtl: boolean): void }, providerOnly = false) {
+  const provider = host.closest(`${ELEMENT_PREFIX}-direction-provider`)
+  const direction = providerOnly ? provider : (host.closest('[direction]') ?? provider)
+  const dir = providerOnly ? null : host.closest('[dir]')
+  const update = () =>
+    api.setRtl((direction?.getAttribute('direction') ?? dir?.getAttribute('dir')) === 'rtl')
+  update()
+  const observer = new MutationObserver(update)
+  if (direction) observer.observe(direction, { attributeFilter: ['direction', 'dir'] })
+  if (dir && dir !== direction) observer.observe(dir, { attributeFilter: ['dir'] })
+  return () => observer.disconnect()
+}
 
 const keys = new WeakMap<Element, string>()
 let sequence = 0

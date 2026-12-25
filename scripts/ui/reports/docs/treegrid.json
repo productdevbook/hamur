@@ -2784,7 +2784,10 @@
               "name": "onAction",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onAction",
+              "via": "input"
+            },
             "solid": {
               "name": "onAction",
               "via": "prop"
@@ -2833,12 +2836,6 @@
           {
             "name": "ref",
             "reason": "bindable element ref"
-          }
-        ],
-        "angular": [
-          {
-            "name": "onAction",
-            "reason": "inherited from @types/react, undocumented upstream"
           }
         ],
         "solid": [
@@ -4136,12 +4133,6 @@
       "id": "web:Header",
       "message": "web has no Header part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Row:onAction:missing",
-      "message": "angular Row lacks `onAction` (expected `action`)",
-      "allowed": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter and a press do, and an output cannot tell whether anything listens.",
       "tracked": null
     },
     {
