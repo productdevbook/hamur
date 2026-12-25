@@ -160,6 +160,17 @@ describe("the repaint before a click navigation", () => {
     expect(location.href).toBe("http://localhost/plain")
   })
 
+  test("a navigation that starts while a click waits for its frame drops the click", async () => {
+    const { calls, navigator } = repaintSetup()
+    click("/fast")
+    const other = navigator.navigate("/plain")
+    await settle()
+    await other
+    await settle()
+    expect(calls).toEqual([])
+    expect(location.href).toBe("http://localhost/plain")
+  })
+
   test("a navigator destroyed during the wait starts nothing", async () => {
     const { calls, navigator } = repaintSetup()
     click("/fast")
