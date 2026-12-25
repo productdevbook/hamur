@@ -96,6 +96,16 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
   return bytes
 }
 
+function decodedText(encoded: string): string | undefined {
+  const bytes = fromBase64(encoded)
+  if (!bytes || bytes.length > MAX_PAYLOAD) return undefined
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return undefined
+  }
+}
+
 const payloadSize = (data: WebSocketData) =>
   typeof data === "string" ? (data.length > MAX_PAYLOAD ? data.length : utf8.encode(data).length) : data.byteLength
 
@@ -172,7 +182,7 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       return dropped(channel)
     }
     if (!isObject(parsed) || typeof parsed.i !== "string") return dropped(channel)
-    const { i, call, args, t, b, j, m, s } = parsed
+    const { i, call, args, t, b, u, j, m, s } = parsed
     if (i === id) return
     if (channel === cacheChannel) {
       if (typeof call !== "string" || !Array.isArray(args)) return dropped(channel)
@@ -202,7 +212,14 @@ export function startPubsub(options: PubsubOptions): Pubsub {
     } catch {
       return dropped(channel)
     }
-    const data = typeof t === "string" ? t : typeof b === "string" ? fromBase64(b) : undefined
+    const data =
+      typeof t === "string"
+        ? t
+        : typeof b === "string"
+          ? fromBase64(b)
+          : typeof u === "string"
+            ? decodedText(u)
+            : undefined
     if (data === undefined || payloadSize(data) > MAX_PAYLOAD) return dropped(channel)
     const value = j === true && typeof data === "string"
     if (value && !isJson(data)) return dropped(channel)
@@ -333,14 +350,16 @@ export function startPubsub(options: PubsubOptions): Pubsub {
   const relay = {
     async send(topic: string, data: WebSocketData, value: boolean) {
       if (payloadSize(data) > MAX_PAYLOAD) return
-      const body = JSON.stringify(
+      let body = JSON.stringify(
         typeof data === "string"
           ? value
             ? { i: id, t: data, j: true }
             : { i: id, t: data }
           : { i: id, b: toBase64(data instanceof ArrayBuffer ? new Uint8Array(data) : data) },
       )
-      if (body.length <= MAX_MESSAGE) await send(topicPrefix + topic, body)
+      if (body.length > MAX_MESSAGE && typeof data === "string")
+        body = JSON.stringify({ i: id, u: toBase64(utf8.encode(data)), j: value || undefined })
+      await send(topicPrefix + topic, body)
     },
     use(topic: string, used: boolean) {
       if (used) topics.add(topic)

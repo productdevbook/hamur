@@ -301,6 +301,22 @@ test("an expire from another instance marks this instance's memory entry expired
   expect(hub.published).toHaveLength(sent)
 })
 
+test("text at the byte limit stays text across instances even when JSON escaping doubles its length", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const local = localPeers()
+  await hold("room")
+  const text = "\uFEFF" + '"'.repeat(MAX_PAYLOAD - 3)
+  await publish("room", text)
+  await local.next()
+  expect(hub.published).toHaveLength(1)
+  const [channel, message] = hub.published[0]!
+  expect(message.length).toBeLessThanOrEqual(MAX_MESSAGE)
+  hub.send(channel, message.replace(pubsub.id, "another-instance"))
+  expect((await local.next())[1]).toBe(text)
+})
+
 test("a 13 MiB binary publish reaches another instance, whose envelope is larger than the payload; one over 16 MiB stays local", async () => {
   const hub = new Hub()
   const pubsub = start(hub)
