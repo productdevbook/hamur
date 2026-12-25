@@ -639,7 +639,8 @@ export class MediaPlayerController {
     if (rate !== undefined) {
       this.write('playbackRate', rate)
     }
-    this.refresh()
+    if (media.readyState >= HAVE_METADATA) this.handleLoadedMetadata()
+    else this.refresh()
     this.readTracks()
     if (params.textTrack !== undefined) {
       this.writeTrack(params.textTrack)
@@ -921,6 +922,7 @@ export class MediaPlayerController {
     if (start > 0) {
       const duration = this.resolveDuration(media.duration)
       media.currentTime = clampMediaPlayerTime(start, Number.isFinite(duration) ? duration : start)
+      this.refresh()
     }
   }
 

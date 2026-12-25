@@ -76,6 +76,17 @@ describe('MediaPlayer through bindPart', () => {
     expect(root.hasAttribute('data-muted')).toBe(true)
   })
 
+  it('seeks once when metadata is already available at attachment', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(1)
+    vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(90)
+    const { video } = setup({ defaultCurrentTime: 30 })
+    const element = mediaOf(video)
+    expect(element.currentTime).toBe(30)
+    element.currentTime = 45
+    element.dispatchEvent(new Event('loadedmetadata'))
+    expect(element.currentTime).toBe(45)
+  })
+
   it('reads settings from a replacement Media and disables controls in its absence', () => {
     const { instance, root, video, mute } = setup()
     const first = mediaOf(video)
