@@ -912,7 +912,16 @@ test("getCallContext follows rewrites and the negotiated route in middleware and
       serverMiddleware: [
         {
           name: "observe",
-          handler: async () => ({ default: eventHandler((event) => void seen.push(getCallContext(event))) }),
+          handler: async () => ({
+            default: eventHandler((event) => {
+              const selected = getCallContext(event)
+              seen.push(selected)
+              if (selected) {
+                event.request = new Request("http://localhost/unrelated")
+                seen.push(getCallContext(event))
+              }
+            }),
+          }),
         },
       ] as never,
     },
@@ -920,10 +929,10 @@ test("getCallContext follows rewrites and the negotiated route in middleware and
   const get = (path: string, accept: string) =>
     handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } }))
   expect(await (await get("/sale", "application/json")).json()).toEqual(call)
-  expect(seen).toEqual([call])
+  expect(seen).toEqual([call, call])
   expect((await get("/catalog", "text/html")).headers.get("content-type")).toContain("text/html")
   expect(await (await get("/catalog", "application/json")).json()).toEqual(call)
-  expect(seen).toEqual([call, undefined, call])
+  expect(seen).toEqual([call, call, undefined, call, call])
 })
 
 test("getCallContext names the function from the URL, so a server middleware refuses only cart.* calls", async () => {

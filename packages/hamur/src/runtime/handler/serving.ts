@@ -2,7 +2,7 @@ import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { watchHooks } from "../../hooks/index.ts"
 import { ask, noAnswerSteps } from "../../server/answer-mask.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
-import { eventInternals, inputOf, requestEvent, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
+import { eventInternals, requestEvent, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
 import { healthResponse, isDraining } from "../../server/health.ts"
 import { callerOf } from "../../server/telemetry/request-id.ts"
 import { startServerTiming } from "../../server/telemetry/server-timing.ts"
@@ -199,7 +199,7 @@ function eventOf(
   if (platform.earlyHints) internals.earlyHints = platform.earlyHints
   if (setupContext.tenants) internals.tenantResolver = setupContext.tenants
   if (mode.from !== "prerender") internals.draftBuild = facts.draftBuild
-  internals.actionCall = () => actionCallOf(matchContext, inputOf(event))
+  internals.actionCall = () => actionCallOf(matchContext, request)
   internals.client = clientOf(request)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)
