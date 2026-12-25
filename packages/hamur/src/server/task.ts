@@ -20,7 +20,7 @@ import { eventInternals, runtimeInfo, useLogger } from "./event.ts"
 import { perOwner } from "./in-flight.ts"
 import type { ServerHooks } from "./plugin.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
-import { activeTrace, startSpan, type SpanAttributes } from "./telemetry/trace.ts"
+import { activeTrace, startSpan, type AsyncContext, type SpanAttributes } from "./telemetry/trace.ts"
 
 /** What Hamur gives a task's `run` beside the payload. */
 export interface TaskContext {
@@ -104,6 +104,7 @@ export interface TaskQueueOptions {
 }
 
 interface TaskTable {
+  context?: AsyncContext<RequestStore>
   tasks: Map<string, TaskEntry>
   baseURL: string
   runtime: string
@@ -132,6 +133,7 @@ const background = new Set<Promise<unknown>>()
 export function setTasks(
   tasks: readonly TaskEntry[],
   options: {
+    context?: AsyncContext<RequestStore>
     baseURL?: string
     runtime?: string
     queue?: TaskQueueOptions
@@ -142,6 +144,7 @@ export function setTasks(
   } = {},
 ): void {
   table = {
+    context: options.context,
     tasks: new Map(tasks.map((task) => [task.name, task])),
     baseURL: options.baseURL ?? "/",
     runtime: options.runtime ?? "unknown",
@@ -297,7 +300,7 @@ function outsideRequest<R>(
   const store = { task: name, taskKeys: chain, ...(waitUntil ? { taskWaitUntil: waitUntil } : {}) } as RequestStore
   const trace = activeTrace()
   if (trace) store.trace = trace
-  const context = currentRequestContext()
+  const context = currentRequestContext() ?? table.context
   return context ? context.run(store, () => fn(store)) : fn(store)
 }
 
@@ -368,9 +371,10 @@ function begin(name: string, payload: unknown, options: TaskRunOptions, pending?
       ),
     )
   const copy = snapshot(name, payload, options.cron)
-  const store = requestStore()
+  const context = currentRequestContext() ?? table.context
+  const store = context?.getStore()
   const chain = store?.taskKeys ?? []
-  const key = !enqueued && copy.key !== undefined && !chain.includes(copy.key) ? copy.key : undefined
+  const key = context && !enqueued && copy.key !== undefined && !chain.includes(copy.key) ? copy.key : undefined
   const joinable = key === undefined ? undefined : pendingOf()
   const joined = key === undefined ? undefined : joinable?.get(key)
   if (joined) return joined

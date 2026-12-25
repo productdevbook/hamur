@@ -267,7 +267,7 @@ export interface AppHandlerOptions {
   logSink?: { factory: LogSinkFactory; src: string }
   /** The default export of the file `addTenantSource` names: the tenants `site.tenants` does not list. */
   tenantSource?: TenantSource
-  /** The preset's async context factory, called once, when `server.asyncContext` or tracing is on. */
+  /** The preset's async context factory for requests, tracing and task runs. */
   asyncContext?: () => AsyncContext<RequestStore> | undefined
   /** The adapter's library id, the `hamur.adapter` attribute of a render span. */
   adapterName?: string

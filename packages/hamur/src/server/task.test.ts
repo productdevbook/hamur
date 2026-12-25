@@ -384,6 +384,33 @@ test("a run that calls its own task with its own payload, directly or through an
   expect(runs).toEqual(["self", "self", "a", "b", "a"])
 })
 
+test("a nested task never waits on itself with request context off or unavailable", async () => {
+  const script = `
+    import { AsyncLocalStorage } from "node:async_hooks"
+    import { createAppHandler } from ${JSON.stringify(import.meta.resolve("../runtime/handler.ts"))}
+    import { runTask } from ${JSON.stringify(import.meta.resolve("./task.ts"))}
+    for (const asyncContext of [() => new AsyncLocalStorage(), undefined]) {
+      let runs = 0
+      const run = async () => {
+        await Promise.resolve()
+        return ++runs === 1 ? runTask("nested", 1) : runs
+      }
+      createAppHandler({
+        routes: [], adapter: { render: async () => ({ body: "" }) }, rootId: "r",
+        server: { asyncContext: false }, asyncContext,
+        tasks: [{ name: "nested", load: async () => ({ default: { run } }) }],
+      })
+      const outer = runTask("nested", 1)
+      if (asyncContext && outer !== runTask("nested", 1)) throw new Error("Independent callers did not join")
+      if (await outer !== 2) throw new Error("Missing nested run")
+    }
+    process.stdout.write("done")
+  `
+  const child = Bun.spawn([process.execPath, "-e", script], { stdout: "pipe", stderr: "inherit" })
+  expect(await child.exited).toBe(0)
+  expect(await new Response(child.stdout).text()).toBe("done")
+})
+
 test("the payload is copied at the call, so changing the object afterwards changes neither the run nor its key", async () => {
   const seen: unknown[] = []
   app([
