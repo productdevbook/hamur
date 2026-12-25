@@ -288,7 +288,7 @@ export const registry: RegistryEntry[] = [
     name: 'button',
     title: 'Button',
     type: 'registry:ui',
-    version: '0.1.3',
+    version: '0.1.4',
     dependencies: {
       react: ['@hamur/ui-react', 'class-variance-authority'],
       vue: ['@hamur/ui-vue', 'class-variance-authority'],
@@ -347,7 +347,7 @@ export const registry: RegistryEntry[] = [
     title: 'Card',
     parts: ['action', 'content', 'description', 'footer', 'header', 'title'],
   }),
-  styleItem({ name: 'badge', version: '0.1.2', title: 'Badge', base: true, cva: true }),
+  styleItem({ name: 'badge', version: '0.1.3', title: 'Badge', base: true, cva: true }),
   styleItem({
     name: 'alert',
     title: 'Alert',
@@ -1008,7 +1008,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'grid-list',
     title: 'Grid List',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: [
       'empty',

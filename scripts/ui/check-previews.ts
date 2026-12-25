@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { chromium } from '@playwright/test'
 import { serveSite } from './serve-site.ts'
@@ -214,7 +215,67 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'contrast') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['badge', 'button', 'grid-list']) {
+        await visit(fw, id)
+        const node = page.locator(id === 'grid-list'
+          ? '.cp-stage [data-selected] [data-slot=grid-list-item-description]'
+          : '.cp-stage [class~="bg-destructive/10"]').first()
+        await node.waitFor()
+        if (process.env.PICTURES) console.log('PIC ' + (await node.screenshot({ type: 'jpeg' })).toString('base64'))
+        const ratios = await contrast(node)
+        const min = Math.min(...Object.values(ratios))
+        console.log(fw, id, ...['light', 'dark'].map((m) => Math.min(...Object.entries(ratios).filter(([k]) => k.endsWith(m)).map(([, v]) => v))))
+        if (min < 4.5) failures.push(fw + ' ' + id + ' ' + min)
+        if (process.env.PICTURES) console.log('PIC ' + (await node.screenshot({ type: 'jpeg' })).toString('base64'))
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
+}
+
+async function contrast(node: import('@playwright/test').Locator) {
+  const page = node.page()
+  const results: Record<string, number> = {}
+  await page.addStyleTag({ content: '* { transition: none !important }' })
+  for (const dir of ['packages/ui/tokens/themes', 'packages/ui/tokens/create']) {
+    for (const file of readdirSync(dir).filter((name) => name.endsWith('.css'))) {
+      const css = readFileSync(dir + '/' + file, 'utf8')
+      for (const mode of ['light', 'dark']) {
+        const rule = css.split(mode === 'light' ? ':root {' : '.dark {').at(-1)!.split('}')[0]
+        results[file + ' ' + mode] = await node.evaluate((target, { mode, rule }) => {
+          const root = document.documentElement
+          root.dataset.theme = mode
+          for (const assignment of rule.split(';')) {
+            const [name, value] = assignment.trim().split(':')
+            if (name.startsWith('--')) root.style.setProperty('--ui-' + name.slice(2), value.trim())
+          }
+          const canvas = document.createElement('canvas').getContext('2d')!
+          const paint = (color: string) => {
+            canvas.fillStyle = color
+            canvas.fillRect(0, 0, 1, 1)
+            const [r, g, b] = Array.from(canvas.getImageData(0, 0, 1, 1).data, (v) => {
+              const c = v / 255
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+            })
+            return 0.05 + r * 0.2126 + g * 0.7152 + b * 0.0722
+          }
+          paint(getComputedStyle(root).getPropertyValue('--ui-background'))
+          const box = target.closest('[data-slot=grid-list-item-content]') ?? target
+          const style = getComputedStyle(box)
+          canvas.globalAlpha = Number(style.opacity)
+          const bg = paint(style.backgroundColor)
+          const fg = paint(getComputedStyle(target).color)
+          return Math.max(bg, fg) / Math.min(bg, fg)
+        }, { mode, rule })
+      }
+    }
+  }
+  assert.equal(Object.keys(results).length, 20)
+  return results
 }

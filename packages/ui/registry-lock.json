@@ -77,12 +77,13 @@
       }
     },
     "badge": {
-      "version": "0.1.2",
-      "hash": "4a0f2897ec0c1deaca94ef06313b68b55d021189078030833ddeb90f18935487",
+      "version": "0.1.3",
+      "hash": "0652853d29a989863ed67d50a87789eea8d54282f5354252140021a2c1d4261a",
       "versions": {
         "0.1.0": "be145059da83916ad4d26a8dd1e32563e61d0818de8b1e387cc7373c43ff7e96",
         "0.1.1": "2f211d95a84fd3867a70739a4824a0cb9cc50cc151bf320a9e0c27dde5c6413f",
-        "0.1.2": "4a0f2897ec0c1deaca94ef06313b68b55d021189078030833ddeb90f18935487"
+        "0.1.2": "4a0f2897ec0c1deaca94ef06313b68b55d021189078030833ddeb90f18935487",
+        "0.1.3": "0652853d29a989863ed67d50a87789eea8d54282f5354252140021a2c1d4261a"
       }
     },
     "breadcrumb": {
@@ -97,13 +98,14 @@
       }
     },
     "button": {
-      "version": "0.1.3",
-      "hash": "0df2f918c8b8550d3cf1bc4c6313b25b7c02d3f7e14ec77104c0075dd8886fdf",
+      "version": "0.1.4",
+      "hash": "b38d8759f65ee73c33f047df31195e17865f3276177465d38ca0f32f041a39a3",
       "versions": {
         "0.1.0": "ba574acee78430b293bb4b3bffcc5278e9b75fd3dc2a46d11e7f86af31dce436",
         "0.1.1": "ba574acee78430b293bb4b3bffcc5278e9b75fd3dc2a46d11e7f86af31dce436",
         "0.1.2": "f9e59be24440f6440bbde0f64e0085795ac54a804c4489e76dfc90cce89f2c93",
-        "0.1.3": "0df2f918c8b8550d3cf1bc4c6313b25b7c02d3f7e14ec77104c0075dd8886fdf"
+        "0.1.3": "0df2f918c8b8550d3cf1bc4c6313b25b7c02d3f7e14ec77104c0075dd8886fdf",
+        "0.1.4": "b38d8759f65ee73c33f047df31195e17865f3276177465d38ca0f32f041a39a3"
       }
     },
     "button-group": {
@@ -454,13 +456,14 @@
       }
     },
     "grid-list": {
-      "version": "0.1.3",
-      "hash": "29f82afddefd583323bf72fafeaedc61c9eb41ec1bb5a9a2341578cfc2d0c907",
+      "version": "0.1.4",
+      "hash": "8486c0c065f9d6457a64e72d4d00bec6326817b5b8a282d0488d27daac762a60",
       "versions": {
         "0.1.0": "8b0cad62eee94c9044df3e52e23ea7bfd32f5509e94235ba9923bbec5ceafae8",
         "0.1.1": "8b0cad62eee94c9044df3e52e23ea7bfd32f5509e94235ba9923bbec5ceafae8",
         "0.1.2": "7563f84afeb97d0fff8003ce2a6a0b09689d11959ab85ba83cc774822f2d4d7a",
-        "0.1.3": "29f82afddefd583323bf72fafeaedc61c9eb41ec1bb5a9a2341578cfc2d0c907"
+        "0.1.3": "29f82afddefd583323bf72fafeaedc61c9eb41ec1bb5a9a2341578cfc2d0c907",
+        "0.1.4": "8486c0c065f9d6457a64e72d4d00bec6326817b5b8a282d0488d27daac762a60"
       }
     },
     "hover-card": {
@@ -1394,12 +1397,13 @@
       }
     },
     "badge": {
-      "version": "0.1.2",
-      "hash": "6e8fb68e14ef616fff8f1fa75deff5055aad7817300a98e7ea3d0c3bf992e76c",
+      "version": "0.1.3",
+      "hash": "4eb3f5d0fdcd33d6ffe9ba8dce6773f0dabf0c3d7b5addc1937169ebc565b3d5",
       "versions": {
         "0.1.0": "0a99e3c5a617651b3505758ef32775497f358ed19fc71d36e03128d3e2e50ece",
         "0.1.1": "770a0a1a1ab9b18dda35c54ca3f7795a4d55ca381b903898458086e0614ace82",
-        "0.1.2": "6e8fb68e14ef616fff8f1fa75deff5055aad7817300a98e7ea3d0c3bf992e76c"
+        "0.1.2": "6e8fb68e14ef616fff8f1fa75deff5055aad7817300a98e7ea3d0c3bf992e76c",
+        "0.1.3": "4eb3f5d0fdcd33d6ffe9ba8dce6773f0dabf0c3d7b5addc1937169ebc565b3d5"
       }
     },
     "breadcrumb": {
@@ -1414,13 +1418,14 @@
       }
     },
     "button": {
-      "version": "0.1.3",
-      "hash": "b9624a9ffd44f73539c23d5a3dd9f7f5b2dae6587308d7542e86780ea4d1def0",
+      "version": "0.1.4",
+      "hash": "42c66f38c1a286e34861f60b3c5cdac1506a4a572716a900d9b4093f0c1b5b9f",
       "versions": {
         "0.1.0": "6fed8c13905002c27e6ca5eb1117d6c9f5281b570a7b56217a8194dbcb1b1c84",
         "0.1.1": "6fed8c13905002c27e6ca5eb1117d6c9f5281b570a7b56217a8194dbcb1b1c84",
         "0.1.2": "88bfb2ec40d8b29f8d3942d0e0c075a8cb55a6cfd731c2cf12e6c988a8bc276e",
-        "0.1.3": "b9624a9ffd44f73539c23d5a3dd9f7f5b2dae6587308d7542e86780ea4d1def0"
+        "0.1.3": "b9624a9ffd44f73539c23d5a3dd9f7f5b2dae6587308d7542e86780ea4d1def0",
+        "0.1.4": "42c66f38c1a286e34861f60b3c5cdac1506a4a572716a900d9b4093f0c1b5b9f"
       }
     },
     "button-group": {
@@ -1771,13 +1776,14 @@
       }
     },
     "grid-list": {
-      "version": "0.1.3",
-      "hash": "2b7501bd1d5a1c38dbb19b7dd5b08936ac079bd73754e7c190687c05600406fd",
+      "version": "0.1.4",
+      "hash": "9a9866bf84d1ab4b27a339be3f5b95f0f59c4d2708213b5d5ad1decbde40c578",
       "versions": {
         "0.1.0": "5dd15917efeb138f752589f0232613bd89111efefdfa035ff537b792f9cf7576",
         "0.1.1": "5dd15917efeb138f752589f0232613bd89111efefdfa035ff537b792f9cf7576",
         "0.1.2": "1daa017a5bca9ac8dbbd7ca3f98927a3c2e03a29ced951a93d3ee2dde7976e1c",
-        "0.1.3": "2b7501bd1d5a1c38dbb19b7dd5b08936ac079bd73754e7c190687c05600406fd"
+        "0.1.3": "2b7501bd1d5a1c38dbb19b7dd5b08936ac079bd73754e7c190687c05600406fd",
+        "0.1.4": "9a9866bf84d1ab4b27a339be3f5b95f0f59c4d2708213b5d5ad1decbde40c578"
       }
     },
     "hover-card": {
@@ -2711,12 +2717,13 @@
       }
     },
     "badge": {
-      "version": "0.1.2",
-      "hash": "d38800c07b8f810a2dc87fa168ceee1c6c6e1309d5f3fabfd3befdc367eb0276",
+      "version": "0.1.3",
+      "hash": "fdd73a18badcf982804ec184dd260e274303c1c148912edf2909f84463e8c453",
       "versions": {
         "0.1.0": "5f563ffcc1b2efe3d809b4ea59f2a5af629dbe0db288a324084340f609d4b7a1",
         "0.1.1": "ae6708b8b15b8b6b313bb1fde0b7d5516a1b5b10aac7d7ad0fc636533fa1cf3c",
-        "0.1.2": "d38800c07b8f810a2dc87fa168ceee1c6c6e1309d5f3fabfd3befdc367eb0276"
+        "0.1.2": "d38800c07b8f810a2dc87fa168ceee1c6c6e1309d5f3fabfd3befdc367eb0276",
+        "0.1.3": "fdd73a18badcf982804ec184dd260e274303c1c148912edf2909f84463e8c453"
       }
     },
     "breadcrumb": {
@@ -2731,13 +2738,14 @@
       }
     },
     "button": {
-      "version": "0.1.3",
-      "hash": "80373f7de373032a4ff1d89d36b01cbb0a87c429e654979de118e3cefee85046",
+      "version": "0.1.4",
+      "hash": "29bb14d07b9a35283d22678830ad339d0efbd831018b2bb2373d705fbc4e7084",
       "versions": {
         "0.1.0": "6e21406fb5825cb7245d974bea5d54c3053db785eba69f4f1642b4ef396a23a5",
         "0.1.1": "40bf387ad01bb83cf7be5ca8c3afdfbd905a857106cb3aafeab061133b6a7a7f",
         "0.1.2": "e3f669d432b16368dcb89fac3b47fbd1ae259c088c6fc90f21d5d9b94be3ccca",
-        "0.1.3": "80373f7de373032a4ff1d89d36b01cbb0a87c429e654979de118e3cefee85046"
+        "0.1.3": "80373f7de373032a4ff1d89d36b01cbb0a87c429e654979de118e3cefee85046",
+        "0.1.4": "29bb14d07b9a35283d22678830ad339d0efbd831018b2bb2373d705fbc4e7084"
       }
     },
     "button-group": {
@@ -3088,13 +3096,14 @@
       }
     },
     "grid-list": {
-      "version": "0.1.3",
-      "hash": "8c89e03d7b19c5fd85cfccf207a22f59ac26449fbc15073d45856bcbcea15c6f",
+      "version": "0.1.4",
+      "hash": "a4d8fcf40185b2c701438a21cb36bb0ac87632a091976e788064256dd81f68ca",
       "versions": {
         "0.1.0": "0f9d6f61ae1399e0e53f17f4b522824c33287407d1941df54fdef7ed5a4da1ac",
         "0.1.1": "2c18eca73eee9c91b47bfd1fd7a2a0243b3f27a0fff6d9dc3f0b219707feeb92",
         "0.1.2": "bbb0e117622ade51d477886d7bdd470cb3c303a5d7394ed06ac07284f78db50b",
-        "0.1.3": "8c89e03d7b19c5fd85cfccf207a22f59ac26449fbc15073d45856bcbcea15c6f"
+        "0.1.3": "8c89e03d7b19c5fd85cfccf207a22f59ac26449fbc15073d45856bcbcea15c6f",
+        "0.1.4": "a4d8fcf40185b2c701438a21cb36bb0ac87632a091976e788064256dd81f68ca"
       }
     },
     "hover-card": {
@@ -4028,12 +4037,13 @@
       }
     },
     "badge": {
-      "version": "0.1.2",
-      "hash": "0ead54fc3e4c764ed12723296c54e4d121c5e1a950ca73f28e3afee17c6179f2",
+      "version": "0.1.3",
+      "hash": "322e75071cce2576b9c851ee2419fa840d3e88542c7add666591dfe54ae2482b",
       "versions": {
         "0.1.0": "a32056357289b606bdfb8128722c4c80f14875073229039115ba99ef24f68739",
         "0.1.1": "77041481ffe8dca2478c811156c0c170ce98530038fafbeae1336b0f2bacc402",
-        "0.1.2": "0ead54fc3e4c764ed12723296c54e4d121c5e1a950ca73f28e3afee17c6179f2"
+        "0.1.2": "0ead54fc3e4c764ed12723296c54e4d121c5e1a950ca73f28e3afee17c6179f2",
+        "0.1.3": "322e75071cce2576b9c851ee2419fa840d3e88542c7add666591dfe54ae2482b"
       }
     },
     "breadcrumb": {
@@ -4048,13 +4058,14 @@
       }
     },
     "button": {
-      "version": "0.1.3",
-      "hash": "b5571b17cb47702a0482fe71d4274ef3635f58ba8f1a70f1b922f3626433578d",
+      "version": "0.1.4",
+      "hash": "5a2f45cc1598af2870233c22d08bcc90addc132d6cd41e94c2fba6a5bab7e597",
       "versions": {
         "0.1.0": "162726744fec24e729337778b0c6733d37c894f619f23625275bb2bc4a03fdf1",
         "0.1.1": "162726744fec24e729337778b0c6733d37c894f619f23625275bb2bc4a03fdf1",
         "0.1.2": "91888ca733affe1d22e7bb11bdbe2424feb3204c515502c3a04b17b2b810bd04",
-        "0.1.3": "b5571b17cb47702a0482fe71d4274ef3635f58ba8f1a70f1b922f3626433578d"
+        "0.1.3": "b5571b17cb47702a0482fe71d4274ef3635f58ba8f1a70f1b922f3626433578d",
+        "0.1.4": "5a2f45cc1598af2870233c22d08bcc90addc132d6cd41e94c2fba6a5bab7e597"
       }
     },
     "button-group": {
@@ -4405,13 +4416,14 @@
       }
     },
     "grid-list": {
-      "version": "0.1.3",
-      "hash": "c75a10126b4c92e6c0906e677fd04bb9360bee49f09fcf4d8dfd90ff7fb729a3",
+      "version": "0.1.4",
+      "hash": "b52844ade0593b9b987b27f6e263ef4c9b2c23ababa84227fd9681502dd7827f",
       "versions": {
         "0.1.0": "d835dcd00989bc6c746eb84310704e4f16c18e8e842d3363c639afbbe48d0a42",
         "0.1.1": "c1cc1bc241ed3227c04f1f8b3cbaf74f46a3c6031830e0692ec40cfcff9f980e",
         "0.1.2": "f80c945dd6514f8bfcfdcfa49a0466f760b277baa3099924dc6887875c3f7fe5",
-        "0.1.3": "c75a10126b4c92e6c0906e677fd04bb9360bee49f09fcf4d8dfd90ff7fb729a3"
+        "0.1.3": "c75a10126b4c92e6c0906e677fd04bb9360bee49f09fcf4d8dfd90ff7fb729a3",
+        "0.1.4": "b52844ade0593b9b987b27f6e263ef4c9b2c23ababa84227fd9681502dd7827f"
       }
     },
     "hover-card": {
@@ -5345,12 +5357,13 @@
       }
     },
     "badge": {
-      "version": "0.1.2",
-      "hash": "71627d86142d99df4a776fc5c487511b8a6885722a04a39330d482432ae227f2",
+      "version": "0.1.3",
+      "hash": "8a85c61f0652dafdaf4a22c7f5d5b6bd5fdd1a076603a76ac86a20141bc7f414",
       "versions": {
         "0.1.0": "96691515cede3f258b9b6875e05daeb4d110065642c741053ef7da25c40c72c5",
         "0.1.1": "e01484679cca2e72b95b1c60bfc690dacaff945e632f1854319e509d5a8f877f",
-        "0.1.2": "71627d86142d99df4a776fc5c487511b8a6885722a04a39330d482432ae227f2"
+        "0.1.2": "71627d86142d99df4a776fc5c487511b8a6885722a04a39330d482432ae227f2",
+        "0.1.3": "8a85c61f0652dafdaf4a22c7f5d5b6bd5fdd1a076603a76ac86a20141bc7f414"
       }
     },
     "breadcrumb": {
@@ -5365,13 +5378,14 @@
       }
     },
     "button": {
-      "version": "0.1.3",
-      "hash": "8ff005c44e9493d1e57b341de6e41fc94233257d6865f3fbadbde58b52ec6cfb",
+      "version": "0.1.4",
+      "hash": "662d556c6e93e45a44e36acc51625c40729b6514023c6c31f83324b11e6ccfbb",
       "versions": {
         "0.1.0": "bdbd94bd66cb5eea651800c4472bb49750829c8bf39126ee9c5f6f4d26025bb5",
         "0.1.1": "bdbd94bd66cb5eea651800c4472bb49750829c8bf39126ee9c5f6f4d26025bb5",
         "0.1.2": "f9e6cd1d924f40ff5a2422fc92594fb36bfd507bd1ab8726a938db2e4f2a2c99",
-        "0.1.3": "8ff005c44e9493d1e57b341de6e41fc94233257d6865f3fbadbde58b52ec6cfb"
+        "0.1.3": "8ff005c44e9493d1e57b341de6e41fc94233257d6865f3fbadbde58b52ec6cfb",
+        "0.1.4": "662d556c6e93e45a44e36acc51625c40729b6514023c6c31f83324b11e6ccfbb"
       }
     },
     "button-group": {
@@ -5722,13 +5736,14 @@
       }
     },
     "grid-list": {
-      "version": "0.1.3",
-      "hash": "b9ef9393494b2c2afb14cbdcc8b723b0173b54e58c4c37a1560f7fdb7e2a62ef",
+      "version": "0.1.4",
+      "hash": "8fa02992c0944e457d13084d1554ae3506a790c95080b6e28320023499f3c0ee",
       "versions": {
         "0.1.0": "60bceef9fd80d0d4d5d1465538033f8d1829df0eef17e8eaa6ae5b99720d65de",
         "0.1.1": "60bceef9fd80d0d4d5d1465538033f8d1829df0eef17e8eaa6ae5b99720d65de",
         "0.1.2": "2c6fb67193fbdcede464b5876021da8cb597bdc65ff65c9ed7e510bb01c93411",
-        "0.1.3": "b9ef9393494b2c2afb14cbdcc8b723b0173b54e58c4c37a1560f7fdb7e2a62ef"
+        "0.1.3": "b9ef9393494b2c2afb14cbdcc8b723b0173b54e58c4c37a1560f7fdb7e2a62ef",
+        "0.1.4": "8fa02992c0944e457d13084d1554ae3506a790c95080b6e28320023499f3c0ee"
       }
     },
     "hover-card": {
