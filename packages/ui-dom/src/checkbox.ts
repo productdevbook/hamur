@@ -303,7 +303,9 @@ function bindGroupChild(instance: AnyInstance, element: Element, part: PartConte
     id = sync([own && !parent && element.id ? api : undefined, value, element.id], id, () =>
       api!.registerChild(value!, element.id),
     )
-    const flag = isDisabled(instance.state as never, instance.options as never)
+    const flag =
+      isDisabled(instance.state as never, instance.options as never) ||
+      Boolean((instance.options as CheckboxFlags).readOnly)
     disabled = sync([own ? api : undefined, value, flag], disabled, () =>
       api!.setChildDisabled(value!, flag),
     )
@@ -315,6 +317,7 @@ function bindGroupChild(instance: AnyInstance, element: Element, part: PartConte
     }
     current = { group: state.group, value: itemValue(state, options), parent: options.parent }
     isDisabled(state, options)
+    void options.readOnly
     register(false)
   })
   const stopProps = part.watchProps?.(() => register(false))
