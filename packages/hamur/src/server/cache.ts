@@ -962,9 +962,9 @@ async function revalidateTags(
   await Promise.all(
     list.map(async (tag) => {
       const key = await counterKey(tag, mode === "stale")
+      await index.setItem(await revalidatedAtKey(tag), Date.now())
       // a counter this call created starts at the current time, as a fill's does, so it never returns to a version an older entry holds
       if ((await index.increment(key)) === 1) await index.increment(key, Date.now() - 1)
-      await index.setItem(await revalidatedAtKey(tag), Date.now())
     }),
   )
   if (!call) return true
@@ -1511,15 +1511,13 @@ export function createCache<T>(
     fail: Fail,
     event: HamurEvent | undefined,
   ): Promise<Entry<T> | undefined> {
+    const watcher = watch(key, true)
     let entry: Entry<T> | undefined
     try {
       if ((await useStorage(tiers().at(-1)!).increment(`seeded:${key}`)) !== 1) return undefined
-      const existing = await read(key, fail)
-      if (existing) return existing.entry
       const found = await seed()
       if (!found || !valid(found.value) || !Number.isFinite(found.mtime)) return undefined
       const names = [...new Set([...known, ...(found.tags ?? []).filter((tag) => typeof tag === "string")])]
-      if (await revalidatedSince(names, found.mtime)) return undefined
       const fill: CacheFill = {
         tags: new Map<string, TagVersions | undefined>(names.map((tag) => [tag, undefined])),
         start: sequence,
@@ -1527,13 +1525,17 @@ export function createCache<T>(
       await settle(fill)
       await createCounters(fill)
       const tags = storedVersions(fill)
-      if (!tags || skipsCaches(event)) return undefined
+      if (!tags || (await revalidatedSince(names, found.mtime))) return undefined
+      const existing = await read(key, fail)
+      if (existing) return existing.entry
+      if (watcher.moved() || skipsCaches(event)) return undefined
       entry = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
     } catch (error) {
       fail(error)
       return undefined
+    } finally {
+      watcher.end()
     }
-    if (!entry) return undefined
     const ttl = lifeTtl(s, undefined)
     await Promise.all(
       tiers().map((base) =>
