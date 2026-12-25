@@ -352,7 +352,7 @@ export function getAlignedOffset(
   } else if (align === 'center') {
     target = metrics.offset + metrics.size / 2 - viewport / 2
   } else if (start >= current && end <= current) {
-    target = current
+    return current
   } else if (start < current || metrics.size + paddingStart + paddingEnd > viewport) {
     target = start
   } else {
