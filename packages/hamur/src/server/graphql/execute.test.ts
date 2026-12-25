@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import type { OperationDefinitionNode } from "./ast.ts"
+import type { ConstValueNode, OperationDefinitionNode } from "./ast.ts"
 import { createPlanStore, execute, inputTypesFor, type PlanStore } from "./execute.ts"
 import { formatError } from "./errors.ts"
 import { parse } from "./parser.ts"
-import { loadResolvers } from "./resolvers.ts"
-import { buildSchema } from "./schema.ts"
+import { literalToJSON } from "./literal.ts"
+import { defineScalar, loadResolvers } from "./resolvers.ts"
+import { buildSchema, loadSchema, serializeSchema } from "./schema.ts"
 import { coerceVariableValues } from "./values.ts"
 
 const built = buildSchema([
@@ -27,9 +28,7 @@ const built = buildSchema([
     `),
   },
 ])
-const schema = built.schema!
-
-async function setup(resolvers: Record<string, unknown>) {
+async function setup(resolvers: Record<string, unknown>, schema = built.schema!) {
   const loaded = await loadResolvers(
     {
       resolvers: [
@@ -80,6 +79,76 @@ async function setup(resolvers: Record<string, unknown>) {
   return { run, plans }
 }
 
+describe("scalar literals", () => {
+  test("scalar defaults use the literal parser on each call after loading the compact schema", async () => {
+    const { compact } = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse(`
+      scalar Day
+      input Range { days: [Day!]! = ["2025-02-01"] }
+      type Query { years(day: Day = "2024-01-01", range: Range = {}): [Int!]! }
+    `),
+      },
+    ])
+    const schema = loadSchema(JSON.parse(serializeSchema(compact!, { descriptions: false })))
+    const { run } = await setup(
+      {
+        Day: defineScalar<Date, string>({
+          serialize: (date) => date.toISOString(),
+          parseValue: () => {
+            throw new Error("Expected a literal")
+          },
+          parseLiteral: (node) => new Date(String(literalToJSON(node))),
+        }),
+        Query: {
+          years: (_: unknown, { day, range }: { day: Date; range: { days: Date[] } }) =>
+            [day, ...range.days].map((date) => {
+              const year = date.getUTCFullYear()
+              date.setUTCFullYear(2000)
+              return year
+            }),
+        },
+      },
+      schema,
+    )
+    for (const source of [
+      "{ years }",
+      "query($r: Range) { years(range: $r) }",
+      '{ years(day: "2024-01-01", range: {}) }',
+    ]) {
+      for (let i = 0; i < 2; i++) expect((await run(source, { r: {} })).data).toEqual({ years: [2024, 2025] })
+    }
+    const query = schema.getType("Query")
+    expect(query?.kind === "object" && query.fields.get("years")?.args.get("day")?.defaultValue).toBe("2024-01-01")
+  })
+
+  for (const custom of [false, true]) {
+    test(`nested variables reach the ${custom ? "custom" : "default"} literal parser`, async () => {
+      const schema = buildSchema([
+        { file: "q.graphql", document: parse("scalar Data type Query { echo(value: Data): Data }") },
+      ]).schema!
+      const { run } = await setup(
+        {
+          Data: defineScalar<unknown, unknown>({
+            serialize: (value: unknown) => value,
+            parseValue: (value) => ({ parsed: value }),
+            ...(custom ? { parseLiteral: (node: ConstValueNode) => ({ literal: literalToJSON(node) }) } : {}),
+          }),
+          Query: { echo: (_: unknown, args: { value: unknown }) => args.value },
+        },
+        schema,
+      )
+      const query = "query($n: Int, $text: String) { echo(value: { nested: [{ n: $n }, $text], text: $text }) }"
+      const key = custom ? "literal" : "parsed"
+      expect((await run(query, { n: 2, text: "ok" })).data).toEqual({
+        echo: { [key]: { nested: [{ n: 2 }, "ok"], text: "ok" } },
+      })
+      expect((await run(query, { n: 3 })).data).toEqual({ echo: { [key]: { nested: [{ n: 3 }, null] } } })
+    })
+  }
+})
+
 describe("plans", () => {
   test("a second run of the same document does not collect fields again", async () => {
     const { run, plans } = await setup({})
@@ -109,6 +178,56 @@ describe("plans", () => {
     const after = plans.collections
     await run(source, { hide: false })
     expect(plans.collections - after).toBe(1)
+  })
+
+  test("list literals and nested defaults are fresh for each call", async () => {
+    const schema = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse(`
+      input Options { ids: [Int!]! = [4, 5] }
+      type Query { reverse(ids: [Int!]!, options: Options = {}): [Int!]! }
+    `),
+      },
+    ]).schema!
+    const { run } = await setup(
+      {
+        Query: {
+          reverse: (_: unknown, { ids, options }: { ids: number[]; options: { ids: number[] } }) => [
+            ...ids.reverse(),
+            ...options.ids.reverse(),
+          ],
+        },
+      },
+      schema,
+    )
+    for (const source of [
+      "{ reverse(ids: [1, 2]) }",
+      "{ reverse(ids: [1, 2], options: {}) }",
+      "query($o: Options) { reverse(ids: [1, 2], options: $o) }",
+    ]) {
+      for (let i = 0; i < 2; i++) {
+        expect((await run(source, { o: {} })).data).toEqual({ reverse: [2, 1, 5, 4] })
+      }
+    }
+  })
+
+  test("primitive literal arguments share a frozen record", async () => {
+    const seen: unknown[] = []
+    const { run } = await setup({
+      Query: {
+        user: () => null,
+        pet: () => null,
+        search: () => null,
+        echo: (_: unknown, args: unknown) => seen.push(args),
+        loop: () => 1,
+      },
+    })
+    await run("{ echo(n: 2) }")
+    await run("{ echo(n: 2) }")
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(seen[1])
+    expect(Object.isFrozen(seen[0])).toBe(true)
   })
 
   test("arguments that read a variable are coerced per request", async () => {
