@@ -605,6 +605,16 @@ function pages(library: string) {
         },
       )
 
+      if (library === "html" && run.options.serve === "node")
+        kTest("a cached 204 route keeps its status and has no body", async () => {
+          for (let i = 0; i < 2; i++) {
+            const response = await app.fetch("/api/no-content")
+            expect(response.status).toBe(204)
+            expect(response.headers.get("x-calls")).toBe("1")
+            expect(await response.text()).toBe("")
+          }
+        })
+
       kTest("K31 · /whoami's useFetch carries the request's cookie to /api/whoami during SSR", async () => {
         const response = await app.fetch("/whoami", { headers: { accept: "text/html", cookie: "sid=k31" } })
         const html = await response.text()
