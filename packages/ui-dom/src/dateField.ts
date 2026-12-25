@@ -439,7 +439,13 @@ export class DateFieldController {
         model.config.kind === 'month' && this.hidden.type === 'text' && model.outOfRange
           ? (this.getParams().labels?.outOfRange ?? DEFAULT_FIELD_LABELS.outOfRange)
           : ''
-      this.hidden.setCustomValidity(model.hidden.message || fallback)
+      const labels = this.getParams().labels as
+        | (Partial<DateFieldLabels> & { unavailableTime?: string })
+        | undefined
+      const unavailable = model.unavailable
+        ? (labels?.outOfRange ?? DEFAULT_FIELD_LABELS.outOfRange)
+        : labels?.unavailableTime
+      this.hidden.setCustomValidity(model.hidden.message || fallback || unavailable || '')
     }
   }
 

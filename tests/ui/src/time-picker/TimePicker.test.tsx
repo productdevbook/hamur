@@ -149,6 +149,21 @@ describe('<TimePicker />', () => {
       ).toEqual(['22:00', '22:30', '23:00', '23:30', '00:00', '00:30', '01:00'])
     })
 
+    it('blocks submission of an unavailable time', async () => {
+      await render(
+        <form data-testid="form">
+          <Picker
+            rootProps={{
+              name: 'time',
+              defaultValue: '12:00',
+              isTimeUnavailable: (time: string) => time === '12:00',
+            }}
+          />
+        </form>,
+      )
+      expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(false)
+    })
+
     it('marks the times isTimeUnavailable rules out unavailable', async () => {
       const { user } = await render(
         <Picker rootProps={{ isTimeUnavailable: (time: string) => time === '12:00' }} />,

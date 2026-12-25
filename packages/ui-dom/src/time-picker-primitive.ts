@@ -194,11 +194,12 @@ function timeFieldProps(
   const model = pickerModel(state, options)
   const name = type ? (state.field.name ?? options.name) : options.name
   const value = (type ? model.inputs![type] : model.value) as string | null
+  const unavailable = isTimeRuledOut(options, value)
   const invalid =
     options.invalid ||
     (type !== undefined && state.field.valid === false) ||
     (type === 'end' && model.error !== null) ||
-    isTimeRuledOut(options, value)
+    unavailable
   return remember(
     box,
     `field ${type ?? ''}`,
@@ -208,6 +209,7 @@ function timeFieldProps(
       model.disabled,
       model.labels,
       invalid,
+      unavailable,
       name,
       options.min,
       options.max,
@@ -248,7 +250,9 @@ function timeFieldProps(
         placeholderValue: options.placeholderValue,
         autoAdvance: options.autoAdvance,
         segmentRole: options.segmentRole,
-        labels: options.labels,
+        labels: unavailable
+          ? { ...options.labels, unavailableTime: (model.labels as TimePickerLabels).unavailable }
+          : options.labels,
         disabled: model.disabled,
         readOnly: options.readOnly,
         required: options.required,

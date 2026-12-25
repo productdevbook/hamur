@@ -936,6 +936,22 @@ describe('<DateField />', () => {
       expect(hidden().validity.rangeOverflow).toBe(true)
     })
 
+    it('blocks submission of an unavailable date until corrected', async () => {
+      const { user } = await render(
+        <form data-testid="form">
+          <Dates
+            rootProps={{ name: 'day', isDateUnavailable: isNovember8, defaultValue: '2026-11-07' }}
+          />
+        </form>,
+      )
+      const form = screen.getByTestId<HTMLFormElement>('form')
+      await focus('day')
+      await user.keyboard('{ArrowUp}')
+      expect(form.checkValidity()).toBe(false)
+      await user.keyboard('{ArrowUp}')
+      expect(form.checkValidity()).toBe(true)
+    })
+
     it('marks a date isDateUnavailable rejects invalid', async () => {
       const { user } = await render(
         <Dates rootProps={{ isDateUnavailable: isNovember8, defaultValue: '2026-11-07' }} />,
