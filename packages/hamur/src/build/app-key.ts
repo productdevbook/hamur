@@ -24,16 +24,18 @@ export interface WriteAppKeyResult {
  */
 export function writeAppKey(rootDir: string): WriteAppKeyResult {
   const file = join(rootDir, ".env")
-  const lines = (existsSync(file) ? readFileSync(file, "utf8") : "").split("\n")
+  const source = existsSync(file) ? readFileSync(file, "utf8") : ""
+  const lines = source.split(/(\r?\n)/)
   const found = lines.map((line) => KEY_LINE.exec(line))
   if (found.some((match) => match !== null && unquoted(match[2]!) !== "")) return { status: "present", file }
   const key = createAppKey()
   const empty = found.findIndex((match) => match !== null)
   if (empty >= 0) lines[empty] = `${found[empty]![1]}${key}`
   else {
-    if (lines.at(-1) === "") lines.pop()
-    lines.push(`HAMUR_KEY=${key}`, "")
+    const newline = lines[1] ?? "\n"
+    if (source && !source.endsWith("\n")) lines.push(newline)
+    lines.push(`HAMUR_KEY=${key}`, newline)
   }
-  writeFileSync(file, lines.join("\n"))
+  writeFileSync(file, lines.join(""))
   return { status: "written", file, key }
 }
