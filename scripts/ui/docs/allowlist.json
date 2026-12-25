@@ -33,8 +33,6 @@
     "types.md:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it."
   },
   "save-bar": {
-    "angular:Root:onActionError:missing": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
-    "angular:Root:onActionError:extra": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
     "web:Root:actionsRef:missing": "A property the element reads as it connects; the manifest declares the primitive's options only."
   },
   "bottom-navigation": {
@@ -73,7 +71,6 @@
   },
   "cascader": {
     "vue:Popup:render:missing": "The Vue Popup passes `render` through to the Popover Popup as an attribute, as Tree Select's does.",
-    "angular:Root:onItemHighlighted:missing": "`onItemHighlighted` is a function input in Angular, not an `itemHighlighted` output: whether it is given decides whether the controller reports a move to a row that is not mounted, and the development warning for `virtualized` without it, which an output cannot tell (log/cascader.md, As built: Angular).",
     "angular:Trigger:payload:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
     "angular:Trigger:handle:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
     "angular:Trigger:openOnHover:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
@@ -135,7 +132,6 @@
     "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "web:Value:placeholder:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
     "react:Input:data-pending:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
     "react:Trigger:data-pending:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
     "react:Root:valueChangeAction:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
@@ -144,9 +140,6 @@
     "types.md:Trigger:data-pending:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
     "types.md:Root:valueChangeAction:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
     "types.md:Root:onActionError:extra": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them."
-  },
-  "composite": {
-    "angular:Root:onLoop:missing": "Root's `onLoop` is a function input in Angular, not a `loop` output: it returns the index a wrap lands on, and an output cannot return a value."
   },
   "context-menu": {
     "react:Trigger:data-pressing:extra": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
@@ -187,7 +180,6 @@
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "data-table": {
-    "angular:Row:onAction:missing": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter does in grid mode and whether table mode warns, and an output cannot tell whether anything listens.",
     "web:Body": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Caption": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Cell": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
@@ -340,8 +332,7 @@
   "editable": {
     "vue:Root:defaultInputValue:extra": "The Vue Root declares a `default` prop for each controlled option of the primitive; `inputValue` is one. React and the Vue Root before the primitive leave `defaultInputValue` out; it is the primitive's option, not part of the component's API.",
     "svelte:Root:defaultInputValue:extra": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "emoji-picker": {
     "web:Group:group:missing": "The web Group takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
@@ -353,7 +344,6 @@
     "angular:Root:inputRef:extra": "The Angular Root is generated from the primitive's form control, which declares `inputRef` for the hidden input; the React Root takes no `inputRef` and the picker's value is read from its own state."
   },
   "grid-list": {
-    "angular:Item:onAction:missing": "Item's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter does, and an output cannot tell whether anything listens.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "image-cropper": {
@@ -362,7 +352,6 @@
     "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "infinite-scroll": {
-    "angular:Root:onLoadMore:missing": "Root's `onLoadMore` is a function input in Angular, not a `loadMore` output: the Root reads the promise it returns for the loading and error state when the app passes no flags, and an output cannot return a value (log/infinite-scroll.md, As built: Angular).",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "json-tree-view": {
@@ -457,10 +446,8 @@
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "vue:Seek:valueCommittedAction:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
     "vue:Seek:onActionError:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
-    "angular:Seek:onActionError:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
     "vue:Volume:valueCommittedAction:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
-    "vue:Volume:onActionError:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
-    "angular:Volume:onActionError:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own."
+    "vue:Volume:onActionError:missing": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own."
   },
   "menu": {
     "vue:Root:filter:extra": "Vue's Root declares the primitive's `filter` option, which `Menu.FilterProvider` fills; React's Root takes it from the provider's context the same way and does not type it.",
@@ -688,7 +675,6 @@
   },
   "overflow-list": {
     "angular:HiddenItems": "Angular has no HiddenItems part: the app lists the hidden Items with `@for` over `hiddenItems()` on the Root's exported instance (log/overflow-list.md, Per framework).",
-    "angular:Root:onHiddenItemsChange:missing": "Root's `onHiddenItemsChange` is a function input in Angular, as Infinite Scroll's `onLoadMore` is, not a `hiddenItemsChange` output (log/overflow-list.md, As built: Angular).",
     "web:HiddenItems": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
   },
   "password-input": {
@@ -702,7 +688,6 @@
     "web:Number:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "popconfirm": {
-    "angular:Root:onConfirm:missing": "`onConfirm` is a function input in Angular, not a `confirm` output: its return value (a promise keeps the popup pending) is read by the runtime, which an output cannot return (docs/design/log/popconfirm.md, As built: Angular).",
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -776,8 +761,7 @@
     "angular:Input:autoCapitalize:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Input:autoCorrect:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Input:spellCheck:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
-    "angular:Input:dirName:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
-    "angular:Root:onSearch:missing": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular)."
+    "angular:Input:dirName:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular)."
   },
   "search-highlight": {
     "vue:Search:disabled:missing": "Vue's Search passes its attributes, this one among them, to SearchField.Root, which declares it.",
@@ -807,13 +791,9 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Thumb:tabIndex:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "web:Thumb:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "web:Thumb:key:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Thumb:key:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "tag-group": {
-    "angular:Root:onRemove:missing": "`onRemove` is a function input in Angular, not a `remove` output: whether it is given decides whether Delete, Backspace and TagRemove remove a tag, and an output cannot tell whether anything listens.",
-    "angular:Tag:onAction:missing": "A Tag's `onAction` is a function input in Angular, not an `action` output: whether a tag has an action decides what Enter does, and an output cannot tell whether anything listens.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "textarea-autosize": {
@@ -912,7 +892,6 @@
     "web:Label:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Icon:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Backdrop:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "angular:Root:onSubmit:missing": "`onSubmit` is a function input in Angular, not a `submit` output: whether the app gave one decides what Enter does in a multiline field, which an always-subscribed output cannot say.",
     "web:TokenStatus:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "toolbar": {
@@ -951,7 +930,6 @@
     "web:TreeStatus:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "treegrid": {
-    "angular:Row:onAction:missing": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter and a press do, and an output cannot tell whether anything listens.",
     "web:Body": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Caption": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Cell": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
@@ -1289,9 +1267,7 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "checkbox": {
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "citation": {
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -1333,10 +1309,6 @@
     "web:BeforeGuard:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:AfterGuard:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
-  "form": {
-    "angular:Form:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Form:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
   "lightbox": {
     "web:Trigger:id:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "svelte:Viewport:item:extra": "A Svelte component takes a function child as a snippet: `{#snippet item(item, index)}` is the Viewport's function child, rendered once per item it keeps."
@@ -1368,9 +1340,7 @@
   },
   "number-field": {
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "otp-field": {
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -1400,23 +1370,19 @@
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "rating": {
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "scroll-area": {
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "segment-group": {
-    "web:Item:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Item:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "select": {
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "web:Value:placeholder:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Value:placeholder:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "signature-pad": {
     "web:StateText:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
@@ -1424,8 +1390,7 @@
   },
   "sortable-list": {
     "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "spotlight": {
     "web:Collection": "`Collection` is the part whose function child renders a collection; web parts take no children function and render none, the entries are your markup (README, Collection inputs).",
@@ -1440,14 +1405,11 @@
     "web:TitleState:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "switch": {
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210, as-built/416.md).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210, as-built/416.md)."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "tags-input": {
     "web:Count:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "timer": {
     "web:ValueSpoken:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
@@ -1483,30 +1445,6 @@
   "transfer-list": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
-  "button": {
-    "angular:Button:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Button:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
-  "checkbox-group": {
-    "angular:CheckboxGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:CheckboxGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
-  "toggle": {
-    "angular:Toggle:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Toggle:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
-  "toggle-group": {
-    "angular:ToggleGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:ToggleGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
-  "radio-group": {
-    "angular:RadioGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:RadioGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
-  "tabs": {
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
-  },
   "availability-grid": {
     "angular:Caption:id:extra": "The Caption is a target of the Grid's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
@@ -1516,9 +1454,6 @@
   },
   "prompt-input": {
     "angular:Input:actionsRef:missing": "The Angular Input is exported as `hamurPromptInputInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
-    "angular:Root:onSubmit:missing": "`onSubmit` is a function input in Angular, not a `submit` output: a form's own `submit` event has that name, and the callback's `eventDetails.cancel()` must run before the field is cleared.",
-    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-    "angular:Root:onStop:missing": "`onStop` is a function input in Angular, not a `stop` output: whether the app gave one decides whether the Submit can stop a reply the app streams (`status`), which an always-subscribed output cannot say.",
     "web:KeyHint:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
@@ -1553,10 +1488,6 @@
     "web:Input:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "inline-completion": {
-    "angular:Root:onAccept:missing": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-    "angular:Root:onDismiss:missing": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-    "angular:Root:onAccept:extra": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-    "angular:Root:onDismiss:extra": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
     "svelte:Input:autofocus:extra": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",
     "angular:Input:actionsRef:missing": "The Angular Input is exported as `hamurInlineCompletionInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
     "angular:Input:autoFocus:extra": "The HTML attribute of the field, which the adapter declares and the React docs leave to the native element's props.",

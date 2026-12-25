@@ -126,17 +126,14 @@ function expectedChannel(framework: Framework, prop: string, native: boolean): C
   return { name: prop, via: framework === 'angular' ? 'input' : 'prop', declared: true }
 }
 
-/**
- * A declared adapter name that serves the React prop: the expected channel, or for Vue an `onX`
- * callback prop in place of the `x` emit (Vue binds `@x` to a declared `onX` prop).
- */
 function findName(framework: Framework, names: AdapterName[], prop: string, channel: Channel) {
   const kind = channel.via === 'emit' || channel.via === 'output' ? 'event' : 'prop'
   const found = names.find((n) => n.name === channel.name && n.kind === kind)
-  if (found || framework !== 'vue' || !/^on[A-Z]/.test(prop))
+  if (found || (framework !== 'vue' && framework !== 'angular') || !/^on[A-Z]/.test(prop))
     return found ? { found, channel } : null
   const callback = names.find((n) => n.name === prop && n.kind === 'prop')
-  return callback ? { found: callback, channel: { name: prop, via: 'prop', declared: true } } : null
+  const via = framework === 'angular' ? 'input' : 'prop'
+  return callback ? { found: callback, channel: { name: prop, via, declared: true } } : null
 }
 
 /**
