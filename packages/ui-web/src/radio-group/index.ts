@@ -8,6 +8,7 @@ export const RadioGroup = defineControl(radioGroupPrimitive, radioGroupTags, {
   formAssociated: true,
   parts: {
     root: {
+      disabledByItems: true,
       ...groupRoot(RadioGroupFieldLink, {
         legend: true,
         scoped: false,
