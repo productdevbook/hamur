@@ -199,7 +199,7 @@ export async function scanLayeredRootNotFound(
 ): Promise<string | undefined> {
   for (const { srcDir } of sourceDirs(options)) {
     for (const pagesDir of pagesDirs(options, srcDir)) {
-      const file = await scanRootNotFound({ pagesDir, extensions })
+      const file = await scanRootNotFound({ pagesDir, extensions, ignore: ignoreOf(options) })
       if (file) return file
     }
   }

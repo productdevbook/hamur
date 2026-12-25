@@ -124,3 +124,18 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
     `layers/base/app/plugins/2.track.client.js: ${diagnostic("HAMUR_E1247", text("track.client.js"))}`,
   )
 })
+
+test("a _not-found that .hamurignore leaves out does not answer, and the next layer's does", async () => {
+  const made = await app(
+    {
+      ".hamurignore": "app/pages/_not-found.ts\n",
+      "app/pages/_not-found.ts": `export default () => "app";`,
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+      "layers/base/app/pages/_not-found.ts": `export default () => "layer";`,
+    },
+    `import base from "./layers/base/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
+  )
+  const hamur = await createContext({ rootDir: made.root })
+  expect(hamur.notFound).toEndWith(join("layers", "base", "app", "pages", "_not-found.ts"))
+})
