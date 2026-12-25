@@ -307,6 +307,28 @@ describe("the endpoint, in process", () => {
     expect(await sizeOf(second, "webp")).toEqual([320, 320])
   })
 
+  test("failed cache reads still serve transformed images and share one warning with failed writes", async () => {
+    const warnings: string[] = []
+    const get = endpointOf(
+      {},
+      {
+        cache: () => ({
+          getItemRaw: async () => Promise.reject(new Error("offline")),
+          setItemRaw: async () => Promise.reject(new Error("write failed")),
+        }),
+        warn: (message) => void warnings.push(message),
+      },
+    )
+    for (const width of [320, 640]) {
+      const response = await get(`/_hamur/image/w_${width}/a.png.webp`)
+      expect(response.status).toBe(200)
+      expect((await sizeOf(response, "webp"))[0]).toBe(width)
+    }
+    expect(warnings).toEqual([
+      "[image] a transformed image could not be cached; each request transforms again: offline",
+    ])
+  })
+
   test("a cache that cannot be written still answers the image, with one warning", async () => {
     const warnings: string[] = []
     const get = endpointOf(
