@@ -62,6 +62,14 @@ function partOf(declaration: Manifest['modules'][number]['declarations'][number]
   return { tag: declaration.tagName, names }
 }
 
+const publicParts: Record<string, Record<string, string>> = {
+  'phone-input': { Control: 'Input', Input: 'Search' },
+  'masked-input': { Control: 'Input' },
+  'currency-input': { Control: 'Input' },
+  'number-field': { Control: 'Input' },
+  'otp-field': { Slot: 'Input' },
+}
+
 export function readWeb(root: string, id: string): WebComponent | null {
   const base = resolve(root, 'packages/ui-web/src', id)
   const index = resolve(base, 'index.ts')
@@ -80,7 +88,7 @@ export function readWeb(root: string, id: string): WebComponent | null {
     for (const declaration of manifest.modules.flatMap((m) => m.declarations)) {
       const name =
         sub === null
-          ? declaration.name
+          ? (publicParts[id]?.[declaration.name] ?? declaration.name)
           : declaration.name === 'Root'
             ? sub
             : parts.has(declaration.name)

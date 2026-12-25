@@ -176,6 +176,7 @@
     "web:Empty:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
   "currency-input": {
+    "web:Input:type:missing": "The control always writes type=text so it can position the caret. Only text is supported.",
     "angular:Input:value:extra": "The Angular Input declares `value` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
     "angular:Input:defaultValue:extra": "The Angular Input declares `defaultValue` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
     "angular:Input:name:extra": "The Angular Input declares `name` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
@@ -187,9 +188,7 @@
     "angular:Input:pattern:extra": "The Angular Input declares `pattern` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
     "angular:Input:minLength:extra": "The Angular Input declares `minLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
     "angular:Input:maxLength:extra": "The Angular Input declares `maxLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
-    "web:Input": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "data-table": {
     "angular:Row:onAction:missing": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter does in grid mode and whether table mode warns, and an output cannot tell whether anything listens.",
@@ -406,9 +405,7 @@
     "angular:Input:pattern:extra": "The Angular Input declares `pattern` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/masked-input.md, As built: Angular).",
     "angular:Input:minLength:extra": "The Angular Input declares `minLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/masked-input.md, As built: Angular).",
     "angular:Input:maxLength:extra": "The Angular Input declares `maxLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/masked-input.md, As built: Angular).",
-    "web:Input": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "media-player": {
     "angular:Root:duration:missing": "Root's `duration` is the `fallbackDuration` input in Angular: beside the `durationChange` output, an input named `duration` would accept `[(duration)]`, which would set it to that event object.",
@@ -1374,18 +1371,14 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "number-field": {
-    "web:Input": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-    "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
     "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "otp-field": {
-    "web:Input": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-    "web:Separator": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-    "web:Slot:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Separator": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
   },
   "pagination": {
     "web:Collection": "`Collection` is the part whose function child renders a collection; web parts take no children function and render none, the entries are your markup (README, Collection inputs)."
@@ -1545,10 +1538,6 @@
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-    "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "web:Search": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
-    "web:Input:autoComplete:missing": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
-    "web:Input:disabled:extra": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
     "vue:Trigger:render:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
     "vue:Trigger:nativeButton:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
     "vue:Trigger:disabled:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
