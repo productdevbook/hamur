@@ -780,7 +780,7 @@ An order has `id`, invoice `number` or null, `product`, `title`, `status`, billi
 
 ### `refundOrder`
 
-**A refund alone leaves benefits and future charges in place.** Use `revoke: true` to end access too. The refund uses the options you passed when the call began, even if you reuse the object while waiting. This function has no customer argument. Authorize the admin in your POST handler before calling it, as in the [payments guide](/polar#refund-a-payment). Give the token `orders:read`, `products:read`, `refunds:read` and `refunds:write`, plus `subscriptions:write` to end a plan.
+**A refund alone leaves benefits and future charges in place.** Use `revoke: true` to end access too. This function has no customer argument. Authorize the admin in your POST handler before calling it, as in the [payments guide](/polar#refund-a-payment). Give the token `orders:read`, `products:read`, `refunds:read` and `refunds:write`, plus `subscriptions:write` to end a plan.
 
 ```ts
 function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>>
@@ -816,7 +816,7 @@ For a one-time order, request revocation with the refund. Asking for revocation 
 function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
 ```
 
-Counts usage of the customer on one of `polar.meters`, which Polar bills. The call reads `at` once, so changing the date afterwards cannot move the usage to another billing period. It resolves when a row in the database has it and never waits for Polar, so a Polar that is down loses nothing and slows nothing.
+Counts usage of the customer on one of `polar.meters`, which Polar bills. It resolves when a row in the database has it and never waits for Polar, so a Polar that is down loses nothing and slows nothing.
 
 ```ts
 export const transcribe = defineHandler({
