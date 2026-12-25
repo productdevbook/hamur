@@ -618,6 +618,14 @@ function executeObject(
   return executeFields(run, sub.groups, value, path)
 }
 
+function observeRemaining(items: unknown[], start: number): void {
+  for (let i = start; i < items.length; i++) {
+    // An unread getter may start work or throw another error.
+    const item: unknown = Object.getOwnPropertyDescriptor(items, i)?.value
+    if (item && typeof item === "object") void Promise.resolve(item).catch(() => {})
+  }
+}
+
 function completeList(
   run: Run,
   itemType: TypeRef,
@@ -650,6 +658,7 @@ function completeList(
     }
   } catch (error) {
     if (pending) void Promise.allSettled(pending)
+    if (Array.isArray(value)) observeRemaining(value, index)
     throw error
   }
   return pending ? whenSettled(pending, out) : out
