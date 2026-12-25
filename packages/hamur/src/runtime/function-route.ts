@@ -6,7 +6,7 @@ import { inputOf, eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
 import { toRecord } from "../shared/entries.ts"
-import { whenReady, type MaybePromise } from "../shared/ready.ts"
+import type { MaybePromise } from "../shared/ready.ts"
 import type { TaintCheck } from "../shared/stringify.ts"
 
 const JSON_TYPE = "application/json"
@@ -93,11 +93,11 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     ? RouteAnswer<Raw, O, F>
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
-/** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
-function queryOf(url: string): Record<string, unknown> {
+/** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
+function queryOf(url: string): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
-  if (start === -1 || (hash !== -1 && hash < start)) return {}
+  if (start === -1 || (hash !== -1 && hash < start)) return undefined
   return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
 }
 
@@ -113,7 +113,7 @@ function refused(event: HamurEvent): never {
 const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 
 /** The bytes of a body, which must be `application/json`; `undefined` when nothing was sent. */
-function sentBytes(event: HamurEvent): MaybePromise<Uint8Array | undefined> {
+export function sentBytes(event: HamurEvent): MaybePromise<Uint8Array | undefined> {
   const { request } = event
   const media = request.headers.get("content-type") ?? ""
   const type = media === JSON_TYPE ? media : media.split(";")[0]!.trim().toLowerCase()
@@ -142,38 +142,83 @@ function parsed(bytes: Uint8Array): unknown {
 /** The `in` of an issue, from the first key of its path. */
 export type InputSource = (key: string | number | undefined) => ValidationIssue["in"]
 
-/** Path, then query, one object. A name in two sources must hold one value, so a value on the path cannot pass a check and write another row from the body. */
-function sentFields(
-  event: HamurEvent,
-  params: Record<string, string | string[]>,
-  route: string,
-  rest: "query" | "body",
-) {
-  const input: Record<string, unknown> = {}
-  const query = queryOf(inputOf(event).url)
-  const fromURL = (name: string) =>
-    Object.hasOwn(params, name) ? "path" : Object.hasOwn(query, name) ? "query" : undefined
-  const source: InputSource = (key) => {
-    const name = String(key)
-    const sent = fromURL(name)
-    return sent === "path" || routeParams(route).includes(name) ? "params" : (sent ?? rest)
+/** Where each key of a route's input came from. */
+export interface SourcedInput {
+  readonly source: InputSource
+}
+
+const isEmpty = (record: Record<string, unknown>): boolean => Object.keys(record).length === 0
+
+/** Path, then query, then body, one object. A name in two sources must hold one value, so a value on the path cannot pass a check and write another row from the body. */
+export class RouteInput implements SourcedInput {
+  input: unknown
+  readonly #params: Record<string, string | string[]>
+  readonly #query: Record<string, unknown> | undefined
+  readonly #route: string
+  readonly #body: boolean
+  /** Neither the path nor the query gave a field. */
+  readonly #bare: boolean
+
+  constructor(event: HamurEvent, params: Record<string, string | string[]>, route: string, body: boolean) {
+    const fields: Record<string, unknown> = {}
+    this.input = fields
+    this.#params = params
+    this.#query = queryOf(inputOf(event).url)
+    this.#route = route
+    this.#body = body
+    const placed = !isEmpty(params)
+    if (placed) this.#merge(fields, "path", params)
+    if (this.#query) this.#merge(fields, "query", this.#query)
+    this.#bare = !placed && this.#query === undefined
   }
-  const merge = (origin: "path" | "query" | "body", values: Record<string, unknown>) => {
+
+  get source(): InputSource {
+    return (key) => {
+      const name = String(key)
+      const sent = this.#fromURL(name)
+      if (sent === "path" || routeParams(this.#route).includes(name)) return "params"
+      return sent ?? (this.#body ? "body" : "query")
+    }
+  }
+
+  /** Adds the JSON of a body; `undefined` or no bytes when nothing was sent. */
+  add(bytes: Uint8Array | undefined): void {
+    if (!bytes?.length) return
+    const body = parsed(bytes)
+    const fields = this.input as Record<string, unknown>
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+      // Middleware may have written to the params while the body was read.
+      if (this.#bare && isEmpty(this.#params)) this.input = body
+      else this.#merge(fields, "body", body as Record<string, unknown>)
+    } else if (isEmpty(fields)) this.input = body
+    else
+      throw createError({
+        status: 400,
+        message: "The body must be a JSON object: this route also takes input from its path or query",
+      })
+  }
+
+  #fromURL(name: string): "path" | "query" | undefined {
+    if (Object.hasOwn(this.#params, name)) return "path"
+    return this.#query && Object.hasOwn(this.#query, name) ? "query" : undefined
+  }
+
+  #merge(fields: Record<string, unknown>, origin: "path" | "query" | "body", values: Record<string, unknown>): void {
     for (const key of Object.keys(values)) {
       const value = values[key]
-      const earlier = fromURL(key)
-      if (earlier === undefined || earlier === origin) put(input, key, value)
-      else if (String(input[key]) !== String(value))
+      const earlier = this.#fromURL(key)
+      if (earlier === undefined || earlier === origin) put(fields, key, value)
+      else if (String(fields[key]) !== String(value))
         throw createError({
           status: 400,
           message: `Input ${JSON.stringify(key)} differs between ${earlier} and ${origin}`,
         })
     }
   }
-  merge("path", params)
-  merge("query", query)
-  return { input, source, merge }
 }
+
+/** Whether a route reads the body of `event`: `raw` leaves it unread on `event.request`. */
+export const takesBody = (event: HamurEvent, raw: boolean): boolean => !raw && !NO_BODY.has(inputOf(event).method)
 
 /** The input of one request to a route, and where each key of it came from. */
 export type RouteReader = (
@@ -186,28 +231,17 @@ export type RouteReader = (
  * `event.request`. A parameter missing from an optional segment is still the path's.
  */
 export function routeReader(route: string, raw: boolean): RouteReader {
-  const withoutBody: RouteReader = (event, params) => {
-    const { input, source } = sentFields(event, params, route, "query")
-    return { input, source }
+  return (event, params) => {
+    const body = takesBody(event, raw)
+    const sent = new RouteInput(event, params, route, body)
+    if (!body) return sent
+    const added = (bytes: Uint8Array | undefined): RouteInput => {
+      sent.add(bytes)
+      return sent
+    }
+    const bytes = sentBytes(event)
+    return bytes instanceof Promise ? bytes.then(added) : added(bytes)
   }
-  if (raw) return withoutBody
-  const withBody: RouteReader = (event, params) => {
-    const { input, source, merge } = sentFields(event, params, route, "body")
-    return whenReady(sentBytes(event), (bytes) => {
-      if (!bytes?.length) return { input, source }
-      const body = parsed(bytes)
-      if (typeof body === "object" && body !== null && !Array.isArray(body)) {
-        merge("body", body as Record<string, unknown>)
-        return { input, source }
-      }
-      if (Object.keys(input).length === 0) return { input: body, source }
-      throw createError({
-        status: 400,
-        message: "The body must be a JSON object: this route also takes input from its path or query",
-      })
-    })
-  }
-  return (event, params) => (NO_BODY.has(inputOf(event).method) ? withoutBody : withBody)(event, params)
 }
 
 function refusal(label: string, what: string, path: string): TypeError {

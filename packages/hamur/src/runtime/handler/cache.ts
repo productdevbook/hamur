@@ -105,16 +105,23 @@ function seedOf(
  * answer's `path:`, `route:` and `layout:` tags.
  */
 export function withSeedTags(
-  { cdnTagHeader, runtime }: CacheContext,
+  context: CacheContext,
   event: HamurEvent,
   run: () => MaybePromise<Response>,
   implicit: () => string[],
 ): MaybePromise<Response> {
   const collected = cacheTagsOf(inputOf(event))
-  // Vercel reads no headers of an ISR function's answer
-  const tagged = cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone && runtime.name !== "vercel"
+  const tagged = tagsAnswer(context, event)
   return collected || tagged ? withFillTags(event, run, collected, tagged ? implicit : undefined) : run()
 }
+
+/** Vercel reads no headers of an ISR function's answer. */
+const tagsAnswer = ({ cdnTagHeader, runtime }: CacheContext, event: HamurEvent): boolean =>
+  cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone === true && runtime.name !== "vercel"
+
+/** Whether `withSeedTags` has tags to gather for the request. */
+export const collectsTags = (context: CacheContext, event: HamurEvent): boolean =>
+  tagsAnswer(context, event) || cacheTagsOf(inputOf(event)) !== undefined
 
 async function withFillTags(
   event: HamurEvent,

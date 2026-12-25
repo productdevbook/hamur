@@ -40,6 +40,7 @@ import {
   eventHandler,
   holdBody,
   markBufferedBody,
+  markJsonText,
   markReadyBody,
   markSerializedJson,
   toResponse,
@@ -54,12 +55,12 @@ import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
-import { catching, whenReady } from "../../shared/ready.ts"
+import { isThenable } from "../../shared/ready.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
 import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
-import { routeJson, routeReader, type InputSource } from "../function-route.ts"
+import { routeJson, RouteInput, sentBytes, takesBody, type SourcedInput } from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
 import { exposedDecisions } from "../../server/authz/expose.ts"
 import {
@@ -105,9 +106,9 @@ export interface ServerFunctionContext {
   readonly serverTiming: boolean
   readonly tracing: boolean
   shownErrors: WeakSet<object>
-  /** The errors `routeHandler` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
+  /** The errors a route's call already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
   reportedErrors: WeakMap<object, unknown>
-  functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, MaybePromise<FunctionTerminal>>
+  functionTerminals: WeakMap<ServerFunctionEntry, MaybePromise<FunctionTerminal>>
   routeHandlers: WeakMap<LazyServerRoute, EventHandler<Response>>
   functionCaches: WeakMap<object, ReturnType<typeof createCache<FilledAnswer | LiveAnswer>>>
   liveOwners: WeakMap<LiveAnswer, HamurEvent>
@@ -180,21 +181,25 @@ export function callFunction(
   on: HamurEvent,
   clientContext: Record<string, unknown>,
   values?: Record<string, unknown>,
-  source?: InputSource,
+  sent?: SourcedInput,
 ): MaybePromise<unknown> {
-  return catching(
-    () =>
-      batch
-        ? runBatchFunction(fn, [input], on, clientContext, values).then(([outcome]) => {
-            if ("error" in outcome!) throw outcome.error
-            return outcome!.value
-          })
-        : serverFunctionValue(fn, input, on, clientContext, values, source),
-    (error) => {
-      if (!isRedirect(error) && !isActionFailure(error)) throw error
-      return error
-    },
-  )
+  let value: MaybePromise<unknown>
+  try {
+    value = batch
+      ? runBatchFunction(fn, [input], on, clientContext, values).then(([outcome]) => {
+          if ("error" in outcome!) throw outcome.error
+          return outcome!.value
+        })
+      : serverFunctionValue(fn, input, on, clientContext, values, sent)
+  } catch (error) {
+    return answeringThrow(error)
+  }
+  return value instanceof Promise ? value.catch(answeringThrow) : value
+}
+
+function answeringThrow(error: unknown): unknown {
+  if (!isRedirect(error) && !isActionFailure(error)) throw error
+  return error
 }
 
 /** A `Response`, stream or file answers for itself, at the endpoint and on a form post; `init` holds the headers the handler wrote on its event. */
@@ -239,16 +244,16 @@ interface FunctionRequest {
   failed: ReturnType<typeof functionFailure>
 }
 
-/** The last step of a function's requests, composed from its definition and its build record. */
+/** The last step of an endpoint's requests, composed from its definition and its build record. */
 interface FunctionTerminal {
   timeout: number | undefined
   answer(call: FunctionRequest): MaybePromise<Response>
 }
 
-/** The terminal of a `route`'s record or of an endpoint's entry: composed at the first request, which concurrent ones share, and again after a module that did not load. */
+/** The terminal of an endpoint's entry: composed at the first request, which concurrent ones share, and again after a module that did not load. */
 function terminalOf(
   { functionTerminals }: ServerFunctionContext,
-  record: LazyServerRoute | ServerFunctionEntry,
+  record: ServerFunctionEntry,
   compose: () => Promise<FunctionTerminal>,
 ): MaybePromise<FunctionTerminal> {
   let terminal = functionTerminals.get(record)
@@ -273,40 +278,128 @@ function answerInTime({ timeout, answer }: FunctionTerminal, call: FunctionReque
   return withinDeadline(call.event, answer(call))
 }
 
-/** Shared by plans and cache fills. Only the loaded terminal survives the call, never its event. */
+/** Shared by plans and cache fills. Only the loaded program survives the call, never its event. */
 export function routeHandler(context: ServerFunctionContext, route: LazyServerRoute): EventHandler<Response> {
-  const { routeHandlers, reportedErrors, at } = context
+  const { routeHandlers } = context
   const known = routeHandlers.get(route)
   if (known) return known
-  const { id, name } = route.fn
-  let loaded: FunctionTerminal | undefined
-  const load = () => composeRoute(context, route)
-  const handler = eventHandler<Response>((event) => {
-    const call = { event, request: inputOf(event), failed: functionFailure(context, event, id, name) }
-    const refused = async (raw: unknown) => {
-      if (isDeadlineError(event, raw)) throw raw
-      const error = await call.failed(raw, true)
-      reportedErrors.set(error, raw)
-      throw error
-    }
-    try {
-      at(event, "function")
-      const result = loaded
-        ? answerInTime(loaded, call)
-        : whenReady(terminalOf(context, route, load), (terminal) => {
-            loaded = terminal
-            return answerInTime(terminal, call)
-          })
-      return result instanceof Promise ? result.catch(refused) : result
-    } catch (error) {
-      return refused(error)
-    }
-  })
+  const record = new RouteRecord(context, route)
+  const handler = eventHandler<Response>((event) => new RouteCall(record, event).start())
   routeHandlers.set(route, handler)
   return handler
 }
 
-async function composeRoute(context: ServerFunctionContext, route: LazyServerRoute): Promise<FunctionTerminal> {
+/** What a route's definition settles for all of its requests. */
+interface RouteProgram {
+  timeout: number | undefined
+  /** The answer once the input is whole. */
+  answer(call: RouteCall): MaybePromise<Response>
+}
+
+/** A `route` and its program: composed at the first request, which concurrent ones share, and again after a module that did not load. */
+class RouteRecord {
+  readonly context: ServerFunctionContext
+  readonly route: LazyServerRoute
+  program: RouteProgram | undefined = undefined
+  #loading: Promise<RouteProgram> | undefined = undefined
+
+  constructor(context: ServerFunctionContext, route: LazyServerRoute) {
+    this.context = context
+    this.route = route
+  }
+
+  load(): Promise<RouteProgram> {
+    return (this.#loading ??= composeRoute(this.context, this.route).then(
+      (program) => (this.program = program),
+      (error) => {
+        this.#loading = undefined
+        throw error
+      },
+    ))
+  }
+}
+
+/** One request to a route, from its input to its answer; a step that waits goes on with the same object. */
+class RouteCall implements FunctionRequest {
+  readonly event: HamurEvent
+  readonly request: RequestInput
+  sent: RouteInput | undefined = undefined
+  readonly #record: RouteRecord
+
+  constructor(record: RouteRecord, event: HamurEvent) {
+    this.event = event
+    this.request = inputOf(event)
+    this.#record = record
+  }
+
+  get failed(): ReturnType<typeof functionFailure> {
+    const { context, route } = this.#record
+    return functionFailure(context, this.event, route.fn.id, route.fn.name)
+  }
+
+  start(): MaybePromise<Response> {
+    const { context, program } = this.#record
+    try {
+      context.at(this.event, "function")
+      if (program) return this.#run(program)
+    } catch (raw) {
+      return this.#refused(raw)
+    }
+    return this.#record.load().then(
+      (loaded) => this.#attempt(() => this.#run(loaded)),
+      (raw: unknown) => this.#refused(raw),
+    )
+  }
+
+  #run(program: RouteProgram): MaybePromise<Response> {
+    const { event } = this
+    const { route } = this.#record
+    if (program.timeout !== undefined) armDeadline(event, program.timeout)
+    const body = takesBody(event, route.fn.raw)
+    this.sent = new RouteInput(event, event.params ?? {}, route.path, body)
+    const bytes = body ? sentBytes(event) : undefined
+    if (eventInternals(event).deadline)
+      return this.#guarded(
+        withinDeadline(
+          event,
+          bytes instanceof Promise ? bytes.then((late) => this.#answer(program, late)) : this.#answer(program, bytes),
+        ),
+      )
+    // One reaction for the body: what follows it runs in the same turn while nothing else waits.
+    return bytes instanceof Promise
+      ? bytes.then(
+          (late) => this.#attempt(() => this.#answer(program, late)),
+          (raw: unknown) => this.#refused(raw),
+        )
+      : this.#guarded(this.#answer(program, bytes))
+  }
+
+  #answer(program: RouteProgram, bytes: Uint8Array | undefined): MaybePromise<Response> {
+    this.sent!.add(bytes)
+    return program.answer(this)
+  }
+
+  #attempt(work: () => MaybePromise<Response>): MaybePromise<Response> {
+    try {
+      return this.#guarded(work())
+    } catch (raw) {
+      return this.#refused(raw)
+    }
+  }
+
+  #guarded(answer: MaybePromise<Response>): MaybePromise<Response> {
+    return answer instanceof Promise ? answer.catch((raw: unknown) => this.#refused(raw)) : answer
+  }
+
+  async #refused(raw: unknown): Promise<never> {
+    if (isDeadlineError(this.event, raw)) throw raw
+    const error = await this.failed(raw, true)
+    this.#record.context.reportedErrors.set(error, raw)
+    throw error
+  }
+}
+
+async function composeRoute(context: ServerFunctionContext, route: LazyServerRoute): Promise<RouteProgram> {
   const { dev, answerable, redirectResponse } = context
   const { id, name, raw, status: success = 200 } = route.fn
   const fn = (await route.handler()).default
@@ -315,13 +408,10 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   if (dev) checkHandlerRoute(route, options.input)
   const label = meta?.label ?? name
   const cache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
-  const read = routeReader(route.path, raw)
-  const invoke = (on: HamurEvent, input: unknown, source?: InputSource) =>
-    callFunction(fn, false, input, on, {}, undefined, source)
+  const invoke = (on: HamurEvent, sent: RouteInput) => callFunction(fn, false, sent.input, on, {}, undefined, sent)
   const execute =
     context.serverTiming || context.tracing
-      ? (on: HamurEvent, input: unknown, source?: InputSource) =>
-          measuredRun(context, on, label, () => invoke(on, input, source))
+      ? (on: HamurEvent, sent: RouteInput) => measuredRun(context, on, label, () => invoke(on, sent))
       : invoke
   const statusOf = (current: number) => (current === 200 ? success : current)
   const encode = (value: unknown, on: HamurEvent) => routeJson(value, label, taintCheck(on, dev))
@@ -351,13 +441,14 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
       answer.headers.delete("x-hamur-fn")
       return answer
     }
-    const written = () => answerHeaders(init, JSON_TYPE)
-    if (inputOf(event).method === "HEAD") return markSerializedJson(new Response(null, { status, headers: written() }))
-    const prepared = init ? undefined : notesOf(event).prepared
-    const headers = prepared ?? written()
+    if (inputOf(event).method === "HEAD")
+      return markSerializedJson(new Response(null, { status, headers: answerHeaders(init, JSON_TYPE) }))
+    const notes = notesOf(event)
+    const prepared = init ? undefined : notes.prepared
     const text = encode(value, event)
-    const answer = holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
-    if (prepared) notesOf(event).made = answer
+    const headers = prepared ?? answerHeaders(init, JSON_TYPE)
+    const answer = markJsonText(new Response(text, { status, headers }), text)
+    if (prepared) notes.made = answer
     return answer
   }
   const ran = (call: FunctionRequest, value: unknown): Response => {
@@ -394,12 +485,10 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   return {
     timeout: options.timeout,
     answer(call) {
-      const { event } = call
-      return whenReady(read(event, event.params ?? {}), ({ input, source }) => {
-        return cache
-          ? kept(call, input, cache, (on) => execute(on, input, source))
-          : whenReady(execute(event, input, source), (value) => ran(call, value))
-      })
+      const sent = call.sent!
+      if (cache) return kept(call, sent.input, cache, (on) => execute(on, sent))
+      const value = execute(call.event, sent)
+      return isThenable(value) ? Promise.resolve(value).then((late) => ran(call, late)) : ran(call, value)
     },
   }
 }
