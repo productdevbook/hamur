@@ -817,6 +817,16 @@ export class ImageCropperController {
   /** Applies the application's props after a render, without reporting them back. */
   update() {
     const params = this.getParams()
+    const gesture = this.gesture
+    if (
+      gesture &&
+      (params.disabled ||
+        (params.readOnly && (params.fixedArea || gesture.kind === 'move' || gesture.kind === 'resize')))
+    ) {
+      this.pointers.clear()
+      this.endGesture(false)
+      this.restore(gesture.startState, REASONS.none)
+    }
     this.warnDuplicateHandles()
     if (this.connected) {
       this.formReset.sync(this.input)

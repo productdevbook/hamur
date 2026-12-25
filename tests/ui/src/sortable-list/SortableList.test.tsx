@@ -3149,6 +3149,17 @@ describe.skipIf(!ported)('<SortableList /> in a layout', () => {
       },
     )
 
+    it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(<Basic rootProps={{ onValueChange }} />)
+      const gesture = await press(handle(BANANAS))
+      await gesture.move(0, Math.round(PITCH * 2.2))
+      expect(root()).toHaveAttribute('data-sorting')
+      await setProps({ rootProps: { onValueChange, [flag]: true } })
+      await gesture.release()
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
     it.skipIf(isJSDOM)('does not start a drag when the Root is disabled or read-only', async () => {
       const onValueChange = vi.fn()
       for (const Fixture of [Disabled, ReadOnly]) {
