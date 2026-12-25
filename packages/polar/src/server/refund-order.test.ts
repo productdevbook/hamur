@@ -58,10 +58,20 @@ afterEach(async () => app.close())
 
 test("a refund keeps the amount and revocation choice that went with its ID", async () => {
   const order = await paid(app)
-  const options = { ...part, amount: 200, id: "one", revoke: false }
-  const refund = app.refundWith()
+  const options: RefundOptions = { ...part, comment: "first", revoke: false }
+  const refund = app.refundWith(async (...args) => {
+    if (args[0] === "POST")
+      expect(args[2]?.body).toMatchObject({
+        reason: part.reason,
+        comment: "first",
+        metadata: { hamur_refund: part.id },
+      })
+    return app.call(...args)
+  })
   const pending = refund(order, options)
   options.id = "two"
+  options.reason = "duplicate"
+  options.comment = "second"
   options.amount = 500
   options.revoke = true
   const receipt = await pending
