@@ -616,6 +616,35 @@ test("the crawl follows a dotted page param but skips files matched only by a ca
   expect(await outFile(root, "public/people/jane.doe").text()).toContain("<h1>profile</h1>")
 })
 
+test("the same page linked with either slash or URL encoding shares its document", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/about">a</a><a href="/about/">b</a><a href="/%61bout">c</a>';`,
+      "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/about/index.html").text()).toContain("<h1>about</h1>")
+})
+
+test("a dotted link to a module asset does not render a matching page over the file", async () => {
+  const { root } = await app(
+    {
+      "extra/shop guide.pdf": "brochure",
+      "app/pages/index.ts": `export default () => '<a href="/shop%20guide.pdf">guide</a>';`,
+      "app/pages/[slug].ts": `export default () => "page";`,
+    },
+    `import { addPublicAssets, defineModule } from "hamur/kit";
+import { defineConfig } from ${DEFINE_CONFIG}
+export default defineConfig(() => ({ framework: "fake", preset: "static", use: [
+  defineModule({meta:{name:"brochures"}, setup() {addPublicAssets({ dir: "extra" })}})(),
+] }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/shop guide.pdf").text()).toBe("brochure")
+})
+
 test("prerenderRoutes queues the paths a seeded handler names, as a crawled link, with crawl off", async () => {
   const { root } = await app(
     {

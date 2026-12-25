@@ -1059,10 +1059,8 @@ async function prerenderRoutes(
   }
 
   /** A crawled link to a file of `public/`, or to a file-like path that no route answers, is not a page. */
-  async function isFileLink(path: string): Promise<boolean> {
-    const name = fileName(path).replace(/^\/+/, "")
-    const own = name && inside(options.publicDir, name)
-    if (own && (await isFile(own))) return true
+  function isFileLink(path: string): boolean {
+    if (hasPublicFile(hamur, path)) return true
     if (path.slice(path.lastIndexOf("/") + 1).indexOf(".") <= 0) return false
     try {
       if (getRoutes.match(path)) return false
@@ -1134,7 +1132,7 @@ async function prerenderRoutes(
     if (!target) throw new Error(`cannot write ${name} outside the output`)
     if (documentPath !== undefined) {
       const first = pageFiles.get(name)
-      if (first !== undefined && first !== documentPath) {
+      if (first !== undefined && fileName(trimSlash(first)) !== fileName(trimSlash(documentPath))) {
         problems.push(new DiagnosticError(HAMUR_E1284, { path: name, first, second: documentPath }).message)
         return false
       }
@@ -1218,7 +1216,7 @@ async function prerenderRoutes(
     seen.add(next)
     if (handed && (await isBuildFile(next))) return
     linkedFrom.set(next, from)
-    if (excluded(next) || unlisted(next) || (await isFileLink(next))) return
+    if (excluded(next) || unlisted(next) || isFileLink(next)) return
     queue.push(next)
   }
 
