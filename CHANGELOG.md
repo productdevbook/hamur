@@ -1,5 +1,99 @@
 # Changelog
 
+## 0.8.0 (2026-12-25)
+
+A shop using [Polar](https://polar.sh) can now let customers manage their purchases, seats and subscriptions in the app.
+
+- **Plans and teams.** Sell seats or units, change quantities and bill every few weeks or months. For quarterly billing, use `interval: "month"` with `intervalCount: 3`. Several apps can share one Polar organization.
+- **After the sale.** Customers can cancel, pause or resume a plan, view orders and invoices, manage license keys and download files. Your shop can issue full or partial refunds and hear when a payment is disputed.
+- **Fewer repeat payments.** Checkout checks for paid orders even while benefits are pending. After a card-free trial ends, checkout returns `unpaid` so you can offer the billing portal. An older checkout can still be paid, so a payment event can identify an earlier order for you to review. Your shop decides whether to refund it.
+- **Prices and integrations.** Archived products leave the price list. You can show tiers and choose a price by currency. `polarRequest` checks known API calls and types their replies.
+- **Elsewhere in Hamur.** Qwik gains `@hamur/image/qwik`, `@hamur/icon/qwik` and `@hamur/og-image/qwik`. Qwik builds also work with the WebAssembly optimizer alone. On the server, `useTranslation(event, code)` selects a language without changing the request’s locale. `useSeoMeta` supports article metadata and warns about unknown keys in development. Upgrades can continue after a failed install and handle apps with older load files.
+
+**Upgrading:** run `hamur upgrade --major`, then `hamur build`. The steps below are for shops using `@hamur/polar`.
+
+**Before deploying a shop**, apply Polar migrations `0002` through `0008` to the production database with `hamur db migrate --prod`. Add `dispute.created` and `dispute.updated` to your existing webhook subscriptions. Keep your current token permissions and check the ones you use.
+
+- **Plans and account deletion** need `subscriptions:read` and `subscriptions:write`, including for ended trials.
+- **Checkout, orders and invoices** need `orders:read`. To identify duplicate payments, also grant `events:read` if you do not already have `events:write`.
+- **Refunds** need `orders:read`, `products:read`, `refunds:read` and `refunds:write`. Ending the plan also needs `subscriptions:write`. A refund alone leaves access and future charges in place. **Dispute updates** need `disputes:read` to recover missed webhooks.
+- **Seats** need `benefits:read`, `members:read`, `members:write`, `customer_seats:read` and `customer_seats:write`.
+- **Licenses** need `license_keys:read` to list keys and `license_keys:write` with `products:read` to check, activate or release them. **Downloads** need `customer_sessions:write`.
+
+### What to change
+
+- **Customers.** Never use the same string for a team and a user. Give the team an ID like `team:42`. Set `per: "seat"` on each seat product and return `member` and `pays` from your team’s customer function.
+- **Checkout and plan changes.** Handle `elsewhere` for a subscription outside this shop, `discount` for a refused discount and `quantity` for an invalid count. `subscribed` and `unpaid` now name a product. `changePlan` can return `quantity` when the products count differently, or `several` even with just one active plan. Pass `{ from: currentProduct }` to narrow the choice.
+- **Products and billing.** If you construct these objects, add `intervalCount` to products and billing subscriptions, and `quantity` to subscriptions. Include `prices`, `per`, `least`, `most`, `tiering`, `tiers` and `tierCurrency` on products. A fixed price beside tiers can be only part of the total. Include `dispute` on orders.
+- **Events.** Access grants and revocations carry `member`, the user ID for a seat or `null` for the whole customer. Paid orders carry `quantity` and `duplicateOf`. Use `null` when the count or earlier order is unknown.
+- **API calls and tests.** For a known `polarRequest` template such as `/v1/orders/{id}`, pass `{ params: { id } }`. A plain string outside the contract still works. Add `endTrial`, `dispute`, `answer` and `benefit` to `FakePolar` mocks. Support both license and file fixtures in `benefit`, and `quantity` and `grant: false` in `pay`.
+- **Download links.** Share the app link from `getDownloads`. Anyone with Polar’s signed address can download the file for one hour, even after access ends.
+
+### 🚨 Breaking Changes
+
+- **@hamur/polar**:
+  - FakePolar.benefit mocks must accept file fixtures as well as license options. Existing calls keep their form. - in [#1083](https://github.com/productdevbook/hamur/pull/1083) ([651e1e8](https://github.com/productdevbook/hamur/commit/651e1e8b51e0c9f876473dd70063db0c7703f819))
+  - Add benefit to FakePolar mocks. License handlers need license_keys:write and products:read. Listing keys needs license_keys:read. - in [#1082](https://github.com/productdevbook/hamur/pull/1082) ([9549017](https://github.com/productdevbook/hamur/commit/9549017b9a91ead07667ab24f669321548508b8e))
+  - Known templates now check the method, parameters, query and body and return the documented response. Supply params for placeholders and add answer to FakePolar mocks. Plain string paths still return unknown. - in [#1081](https://github.com/productdevbook/hamur/pull/1081) ([b7bb1fd](https://github.com/productdevbook/hamur/commit/b7bb1fde3c50419d69fa96460009919a05429b08))
+  - Include dispute in constructed Order objects and implement dispute in FakePolar mocks. Apply 0008_disputes before deployment, subscribe to dispute.created and dispute.updated, and grant disputes:read for repair. - in [#1080](https://github.com/productdevbook/hamur/pull/1080) ([5aec51a](https://github.com/productdevbook/hamur/commit/5aec51a4fdae9ead52cb9163f2ebbc91f11eee84))
+  - Handle quantity in exhaustive checkout and plan failure messages and unit in product pricing. Include quantity in constructed billing subscriptions and paid events, and the pricing fields in Product fixtures. Apply 0006_quantity before deploying. - in [#1077](https://github.com/productdevbook/hamur/pull/1077) ([0379ce6](https://github.com/productdevbook/hamur/commit/0379ce661d0cbc0024c51fb83060114de3852677))
+  - PolarAccessGranted and PolarAccessRevoked require member. Set it to null for customer grants or to the app user ID for seats. Apply the members migration before deploying. - in [#1073](https://github.com/productdevbook/hamur/pull/1073) ([3102d7d](https://github.com/productdevbook/hamur/commit/3102d7da9116b786b8ee5d9f7ffc54667d74260d))
+  - PolarOrderPaid requires duplicateOf. Set it to null when constructing a payment without a known earlier order. Apply the checkout migration before deploying. - in [#1072](https://github.com/productdevbook/hamur/pull/1072) ([05fef12](https://github.com/productdevbook/hamur/commit/05fef12a28290dfdb707a1a1ad062b024754e7bf))
+  - Handle the new discount reason in exhaustive checks of CheckoutFailure. A rejected discount now returns 409 and the buyer can choose to retry without it. - in [#1069](https://github.com/productdevbook/hamur/pull/1069) ([f6bec5d](https://github.com/productdevbook/hamur/commit/f6bec5dd070d78ffa66f6d69dc5383951705aa9b))
+  - `startCheckout` needs `orders:read` to check one-time products with benefits. Tests can pass grant: false to fakePolar.pay to leave those benefits pending. - in [#1068](https://github.com/productdevbook/hamur/pull/1068) ([e4109d8](https://github.com/productdevbook/hamur/commit/e4109d89274a77f4e874f588703da941b2bc15fe))
+  - Give deleteCustomer subscriptions:read and subscriptions:write even without open checkouts so it can revoke ended trials. FakePolar implementations must provide endTrial(customer, product). - in [#1067](https://github.com/productdevbook/hamur/pull/1067) ([07b99e9](https://github.com/productdevbook/hamur/commit/07b99e92c369f630deb2aa154df91dd9e48a8857))
+  - `changePlan` returns `several` when an unpaid or paused plan is open beside an active one. Pass { from: currentProduct } to select a single subscription. - in [#1065](https://github.com/productdevbook/hamur/pull/1065) ([35d8997](https://github.com/productdevbook/hamur/commit/35d8997e255e610eec1bc14a7562353bc23172cd))
+  - Product and the subscriptions of Billing have the new field intervalCount, which a value of these types that an app writes itself needs. - in [#1044](https://github.com/productdevbook/hamur/pull/1044) ([f4cb920](https://github.com/productdevbook/hamur/commit/f4cb9204425694a110e8cd2a544f87f32e18c25e))
+  - `startCheckout` answers `{ reason: "elsewhere" }` for a customer whose only subscription is to a product that polar.products does not list, where it answered "subscribed" or "unpaid" with product: null. changePlan answers "none" there, so keep a plan in polar.products for as long as customers have it. - in [#1041](https://github.com/productdevbook/hamur/pull/1041) ([0e59a12](https://github.com/productdevbook/hamur/commit/0e59a12d0a6a8c5419c6592348b552911d6e6110))
+  - Declarations of `@hamur/polar`: changed `PolarAccessGranted`, `PolarAccessRevoked`, `PolarOrderPaid`
+  - Declarations of `@hamur/polar/server`: changed `Billing`, `CheckoutFailure`, `CheckoutOptions`, `PlanFailure`, `PolarRequestOptions`, `Product`, `polarRequest`
+  - Declarations of `@hamur/polar/test`: changed `FakePolar`
+
+### 🚀 Features
+
+- **hamur**: Support article metadata and warn about unknown useSeoMeta keys in dev ([#1038](https://github.com/productdevbook/hamur/issues/1038)) - in [#1040](https://github.com/productdevbook/hamur/pull/1040) ([e242f2c](https://github.com/productdevbook/hamur/commit/e242f2c11001a1942825ee025f5f369c29038bb8))
+- **@hamur/i18n**: Select a translator by locale on the server ([#1039](https://github.com/productdevbook/hamur/issues/1039)) - in [#1042](https://github.com/productdevbook/hamur/pull/1042) ([497fbbc](https://github.com/productdevbook/hamur/commit/497fbbcef5fb1d948dc66b4c807e6034b54c9a69))
+- **@hamur/image**: Add the Qwik entry of @hamur/image, @hamur/icon and @hamur/og-image - in [#1031](https://github.com/productdevbook/hamur/pull/1031) ([f100166](https://github.com/productdevbook/hamur/commit/f1001660524b73d24a27e8c927e5d0ac97cbaf5d))
+- **@hamur/polar**:
+  - List purchased files and check access on download ([#1063](https://github.com/productdevbook/hamur/issues/1063)) - in [#1083](https://github.com/productdevbook/hamur/pull/1083) ([651e1e8](https://github.com/productdevbook/hamur/commit/651e1e8b51e0c9f876473dd70063db0c7703f819))
+  - List, check and activate license keys ([#1062](https://github.com/productdevbook/hamur/issues/1062)) - in [#1082](https://github.com/productdevbook/hamur/pull/1082) ([9549017](https://github.com/productdevbook/hamur/commit/9549017b9a91ead07667ab24f669321548508b8e))
+  - Type polarRequest from the pinned API ([#1061](https://github.com/productdevbook/hamur/issues/1061)) - in [#1081](https://github.com/productdevbook/hamur/pull/1081) ([b7bb1fd](https://github.com/productdevbook/hamur/commit/b7bb1fde3c50419d69fa96460009919a05429b08))
+  - Notify apps of payment disputes and recover missed updates ([#1060](https://github.com/productdevbook/hamur/issues/1060)) - in [#1080](https://github.com/productdevbook/hamur/pull/1080) ([5aec51a](https://github.com/productdevbook/hamur/commit/5aec51a4fdae9ead52cb9163f2ebbc91f11eee84))
+  - Manage seats and claim invitations by verified address ([#1059](https://github.com/productdevbook/hamur/issues/1059)) - in [#1078](https://github.com/productdevbook/hamur/pull/1078) ([064d3c1](https://github.com/productdevbook/hamur/commit/064d3c1a1a711e4cc3d624b02a63e9a2d0295adc))
+  - Sell and change quantities of seats and units ([#1058](https://github.com/productdevbook/hamur/issues/1058)) - in [#1077](https://github.com/productdevbook/hamur/pull/1077) ([0379ce6](https://github.com/productdevbook/hamur/commit/0379ce661d0cbc0024c51fb83060114de3852677))
+  - Show payers their orders and invoices ([#1057](https://github.com/productdevbook/hamur/issues/1057)) - in [#1076](https://github.com/productdevbook/hamur/pull/1076) ([bab6de1](https://github.com/productdevbook/hamur/commit/bab6de10add9f53267c49e907001f6d6e5aa19d5))
+  - Refund an order once from an admin action ([#1056](https://github.com/productdevbook/hamur/issues/1056)) - in [#1075](https://github.com/productdevbook/hamur/pull/1075) ([c92576d](https://github.com/productdevbook/hamur/commit/c92576d904f3e8afd68f71571ede5658b10187db))
+  - Cancel, pause and resume subscriptions from the app ([#1055](https://github.com/productdevbook/hamur/issues/1055)) - in [#1074](https://github.com/productdevbook/hamur/pull/1074) ([b75c0ad](https://github.com/productdevbook/hamur/commit/b75c0adbe87efff5fdd159bfc0bdc2bf790d40ef))
+  - Scope access to seat holders and assign the first seat to the buyer ([#1051](https://github.com/productdevbook/hamur/issues/1051), [#1054](https://github.com/productdevbook/hamur/issues/1054)) - in [#1073](https://github.com/productdevbook/hamur/pull/1073) ([3102d7d](https://github.com/productdevbook/hamur/commit/3102d7da9116b786b8ee5d9f7ffc54667d74260d))
+  - Claim the customer of another app of the organization ([#1036](https://github.com/productdevbook/hamur/issues/1036)) - in [#1053](https://github.com/productdevbook/hamur/pull/1053) ([09e3d7c](https://github.com/productdevbook/hamur/commit/09e3d7c059e0759027df08783b96c4f027a7a17b))
+  - Plans that are paid every few intervals ([#1037](https://github.com/productdevbook/hamur/issues/1037)) - in [#1044](https://github.com/productdevbook/hamur/pull/1044) ([f4cb920](https://github.com/productdevbook/hamur/commit/f4cb9204425694a110e8cd2a544f87f32e18c25e))
+  - Release @hamur/polar, with its guide and an example shop - in [#1026](https://github.com/productdevbook/hamur/pull/1026) ([a995cfb](https://github.com/productdevbook/hamur/commit/a995cfbfeee76c553eb9e971ba7bdeac774ccbb3))
+
+### 🐞 Bug Fixes
+
+- **hamur**: Carry hamur upgrade through an app with load files - in [#1028](https://github.com/productdevbook/hamur/pull/1028) ([1c8c1d7](https://github.com/productdevbook/hamur/commit/1c8c1d70b3758f71fc611fa020ce1094a65f4f35))
+- **@hamur/adapter-qwik**: Compile a Qwik app where the optimizer has only its WebAssembly build - in [#1033](https://github.com/productdevbook/hamur/pull/1033) ([32da410](https://github.com/productdevbook/hamur/commit/32da410625faa7660dca42fd52ecd923dc3aa726))
+- **@hamur/polar**:
+  - Identify duplicate payments from overlapping checkouts ([#1048](https://github.com/productdevbook/hamur/issues/1048)) - in [#1072](https://github.com/productdevbook/hamur/pull/1072) ([05fef12](https://github.com/productdevbook/hamur/commit/05fef12a28290dfdb707a1a1ad062b024754e7bf))
+  - Show only unambiguous prices and clarify billing outcomes ([#1052](https://github.com/productdevbook/hamur/issues/1052)) - in [#1071](https://github.com/productdevbook/hamur/pull/1071) ([cb45338](https://github.com/productdevbook/hamur/commit/cb4533865a3e3bb44ea11d087f61d8a8732ca074))
+  - Leave archived products off the pricing page ([#1049](https://github.com/productdevbook/hamur/issues/1049)) - in [#1070](https://github.com/productdevbook/hamur/pull/1070) ([aa6f6cf](https://github.com/productdevbook/hamur/commit/aa6f6cffb1b042f77fb903419a46cfd36fa58b9e))
+  - Return a checkout failure for a refused discount ([#1050](https://github.com/productdevbook/hamur/issues/1050)) - in [#1069](https://github.com/productdevbook/hamur/pull/1069) ([f6bec5d](https://github.com/productdevbook/hamur/commit/f6bec5dd070d78ffa66f6d69dc5383951705aa9b))
+  - Prevent repeat payments while benefits await activation ([#1047](https://github.com/productdevbook/hamur/issues/1047)) - in [#1068](https://github.com/productdevbook/hamur/pull/1068) ([e4109d8](https://github.com/productdevbook/hamur/commit/e4109d89274a77f4e874f588703da941b2bc15fe))
+  - Send customers with ended trials to the portal ([#1046](https://github.com/productdevbook/hamur/issues/1046)) - in [#1067](https://github.com/productdevbook/hamur/pull/1067) ([07b99e9](https://github.com/productdevbook/hamur/commit/07b99e92c369f630deb2aa154df91dd9e48a8857))
+  - Recover older fake order intervals from their dates ([#1037](https://github.com/productdevbook/hamur/issues/1037), [#1064](https://github.com/productdevbook/hamur/issues/1064)) - in [#1066](https://github.com/productdevbook/hamur/pull/1066) ([4d8d1b0](https://github.com/productdevbook/hamur/commit/4d8d1b0b6e36cd74aa3f1bdd444da4865f312359))
+  - Require a unique subscription before changing a plan ([#1045](https://github.com/productdevbook/hamur/issues/1045)) - in [#1065](https://github.com/productdevbook/hamur/pull/1065) ([35d8997](https://github.com/productdevbook/hamur/commit/35d8997e255e610eec1bc14a7562353bc23172cd))
+  - Keep billing periods on upgrade with mysql2 and older fake orders ([#1037](https://github.com/productdevbook/hamur/issues/1037)) - in [#1064](https://github.com/productdevbook/hamur/pull/1064) ([e84ddb7](https://github.com/productdevbook/hamur/commit/e84ddb7dcde828dddbfdbec124868ffa75d2dbb8))
+  - Leave the subscriptions of another app of the organization alone ([#1035](https://github.com/productdevbook/hamur/issues/1035)) - in [#1041](https://github.com/productdevbook/hamur/pull/1041) ([0e59a12](https://github.com/productdevbook/hamur/commit/0e59a12d0a6a8c5419c6592348b552911d6e6110))
+
+### 📖 Documentation
+
+- Add today's benchmark run ([b4da52e](https://github.com/productdevbook/hamur/commit/b4da52e02caca0769b1d19a2ae7c2fdf38fa90f3))
+- Add a page on the playground and link the examples to it - in [#1034](https://github.com/productdevbook/hamur/pull/1034) ([fd24162](https://github.com/productdevbook/hamur/commit/fd24162bcfaa9fac19f71541b109962d851021d5))
+- Show the pagination sample in Qwik - in [#1030](https://github.com/productdevbook/hamur/pull/1030) ([76c38c9](https://github.com/productdevbook/hamur/commit/76c38c96127d3cf8c039c386f33be98c68187dee))
+- Add today's benchmark run ([d81fcde](https://github.com/productdevbook/hamur/commit/d81fcdeb5b9ec985fff80173371bec56d7e01809))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.7.0...v0.8.0)
+
 ## 0.7.0 (2026-12-24)
 
 A page is quicker to see and quicker to use in this release, and a tap made before its code runs is no longer lost.
