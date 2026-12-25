@@ -254,6 +254,8 @@ type StoredTag = [tag: string, expire: number, stale: number]
 export interface CacheFill {
   tags: Map<string, TagVersions | undefined>
   start: number
+  /** First expiry of each tag during this fill, or Infinity when only marked stale. */
+  revalidated?: Map<string, number>
   /** Set when a read it made came from a fill that was not stored, so this one is not stored either. */
   unstorable?: boolean
   /** The shortest lifetime `cacheLife` set during the fill. */
@@ -567,13 +569,14 @@ async function tagVersions(tags: string[]): Promise<TagVersions[]> {
 let sequence = 0
 /** The fills running in this process; on Workers one whose request ended goes with that request. */
 const liveFills = new LiveSet<CacheFill>()
-const revalidated = new Map<string, number>()
 
-/** Drops the revalidations no running fill began before, which can no longer leave a fill unstored. */
-function pruneRevalidated(): void {
-  let oldest = Infinity
-  for (const fill of liveFills) oldest = Math.min(oldest, fill.start)
-  for (const [tag, at] of revalidated) if (at <= oldest) revalidated.delete(tag)
+function revalidatedDuring(fill: CacheFill, read = Infinity): boolean {
+  if (!fill.revalidated || fill.start >= read) return false
+  for (const tag of fill.tags.keys()) {
+    const expired = fill.revalidated.get(tag)
+    if (expired !== undefined && expired <= read) return true
+  }
+  return false
 }
 
 /** Reads the versions of the fill's tags that have none yet, merged with any a nested read gave meanwhile. */
@@ -585,9 +588,6 @@ async function settle(fill: CacheFill): Promise<void> {
     fill.tags.set(tag, current ? merge(current, versions[i]!) : versions[i])
   })
 }
-
-const revalidatedDuring = (fill: CacheFill) =>
-  [...fill.tags.keys()].some((tag) => (revalidated.get(tag) ?? 0) > fill.start)
 
 const creating = inFlight<number>()
 
@@ -966,7 +966,16 @@ async function revalidateTags(
   call?: [CacheInvalidation, unknown[]],
 ): Promise<boolean> {
   sequence++
-  if (liveFills.size) for (const tag of list) revalidated.set(tag, sequence)
+  const histories = new Set<Map<string, number>>()
+  const recent = new Map<string, number>()
+  for (const fill of liveFills) histories.add((fill.revalidated ??= recent))
+  for (const changes of histories) {
+    for (const tag of list) {
+      const first = changes.get(tag)
+      if (first === undefined || (first === Infinity && mode === "expire"))
+        changes.set(tag, mode === "expire" ? sequence : Infinity)
+    }
+  }
   const index = tagIndex()
   await Promise.all(
     list.map(async (tag) => {
@@ -1609,11 +1618,6 @@ export function createCache<T>(
     waited = false,
     alone = false,
   ): Promise<Answered<T> | typeof SKIPPED> {
-    const running = alone ? undefined : runs?.get(flight)
-    if (running) {
-      if (waited) running.start?.()
-      return running.call
-    }
     const fill: CacheFill = {
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
@@ -1787,7 +1791,6 @@ export function createCache<T>(
       .finally(() => {
         pending?.drop(key)
         liveFills.delete(fill)
-        pruneRevalidated()
         inProgress.delete(run)
         if (runs?.get(flight) === run) runs.delete(flight)
       })
@@ -1813,6 +1816,7 @@ export function createCache<T>(
     event: HamurEvent | undefined,
     lifetime: ReturnType<typeof fetchLifetime> | undefined,
   ): Promise<Answered<T> | typeof SKIPPED> {
+    const requested = sequence
     const s = settings(lifetime)
     const key = await storageKey(parts)
     let pending
@@ -1820,6 +1824,13 @@ export function createCache<T>(
     const runs = runsOf()
     const flight = lifetime ? key + ":" + lifetime.id : key
     const running = runs?.get(flight)
+    const joinable = () => {
+      const run = runs?.get(flight)
+      if (!run || !revalidatedDuring(run.fill, requested)) return run
+      run.detached = true
+      runs?.delete(flight)
+      return undefined
+    }
     let found: Found | undefined
     const watcher = watch(key, (fixed?.length ?? 0) > 1 || s.staleIfError !== undefined)
     try {
@@ -1867,7 +1878,8 @@ export function createCache<T>(
         served()
         // a refresh that ran when this entry was read and has ended since already stored or dropped the entry, unless it was detached
         if (runs?.has(flight) || ((!running || running.detached) && !backingOff(flight))) {
-          const call = refresh(s, key, flight, produce, store, true, fail, discard, known, runs, event)
+          const call =
+            joinable()?.call ?? refresh(s, key, flight, produce, store, true, fail, discard, known, runs, event)
           waitUntil(
             call.then((filled) => void (filled !== SKIPPED && discard(filled.value))).catch(reportOnce(call, fail)),
           )
@@ -1896,14 +1908,19 @@ export function createCache<T>(
     span?.setAttributes({ "hamur.cache.hit": false, "hamur.cache.stale": false, "hamur.cache.status": "MISS" })
     const fillOwn = (alone: boolean) =>
       refresh(s, key, flight, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
-    let joined = runs?.get(flight)
-    let call = fillOwn(false)
+    let joined = joinable()
+    let call = joined?.call ?? fillOwn(false)
     // What a checked or skipped fill gave, its error too, is the answer of the caller that ran it
     while (joined) {
+      joined.start?.()
       await joined.call.catch(() => {})
       if (skipsCaches(event)) {
         watcher.end()
         return SKIPPED
+      }
+      if (revalidatedDuring(joined.fill, requested)) {
+        watcher.end()
+        return lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event, lifetime)
       }
       const { checked, skipped, left } = joined.fill
       if (left) {
@@ -1911,8 +1928,8 @@ export function createCache<T>(
         return SKIPPED
       }
       if (!checked && !skipped) break
-      joined = checked ? undefined : runs?.get(flight)
-      call = fillOwn(checked === true)
+      joined = checked ? undefined : joinable()
+      call = joined?.call ?? fillOwn(checked === true)
     }
     try {
       const filled = await call
