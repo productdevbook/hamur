@@ -7,6 +7,7 @@ import {
   openApiTypes,
   parseOpenApiFlag,
   readOpenApiDocuments,
+  writeOpenApiCache,
 } from "../packages/hamur/src/build/typegen-openapi.ts"
 import { linkPackages } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
@@ -282,6 +283,39 @@ describe("the document", () => {
     expect(types).toContain("b?: string | null")
   })
 
+  test("the index type of an object with additionalProperties also holds its named fields", () => {
+    const types = generate({
+      openapi: "3.1.0",
+      paths: {},
+      components: {
+        schemas: {
+          Both: {
+            type: "object",
+            required: ["id"],
+            properties: { id: { type: "integer" } },
+            additionalProperties: { type: "string" },
+          },
+          Open: { type: "object", properties: { id: { type: "integer" } }, additionalProperties: { type: "string" } },
+          Any: { type: "object", properties: { id: { type: "integer" } }, additionalProperties: true },
+        },
+      },
+    })
+    expect(types).toContain(`"Both": { id: number } & { [key: string]: string | number };`)
+    expect(types).toContain(`"Open": { id?: number } & { [key: string]: string | number | undefined };`)
+    expect(types).toContain(`"Any": { id?: number } & { [key: string]: unknown };`)
+  })
+
+  test("a schema named Array or Record is not exported over the global type", () => {
+    const types = generate({
+      openapi: "3.1.0",
+      paths: {},
+      components: { schemas: { Array: { type: "string" }, Record: { type: "string" }, Pet: { type: "string" } } },
+    })
+    expect(types).toContain(`export type Pet = Schemas["Pet"];`)
+    expect(types).not.toContain("export type Array =")
+    expect(types).not.toContain("export type Record =")
+  })
+
   test("x-hamur-authorize stays a string literal type on its operation", () => {
     const types = generate({
       openapi: "3.2.0",
@@ -296,6 +330,25 @@ describe("the document", () => {
     })
     expect(types).toContain(`"x-hamur-authorize": { action: "update"; resource: ["Document", "Folder"] }`)
   })
+})
+
+test("a fetched document is read only for the source it was fetched from", async () => {
+  const buildDir = await mkdtemp(join(tmpdir(), "hamur-openapi-cache-"))
+  const read = (source: string) =>
+    readOpenApiDocuments({
+      rootDir: buildDir,
+      buildDir,
+      typescript: { openapi: { petstore: { source, baseURL: "http://localhost" } } },
+    })
+  try {
+    await writeOpenApiCache(buildDir, "petstore", "https://petstore.test/one.json", { openapi: "3.1.0" })
+    expect((await read("https://petstore.test/one.json")).map(([, document]) => document)).toEqual([
+      { openapi: "3.1.0" },
+    ])
+    expect(await read("https://petstore.test/two.json")).toEqual([])
+  } finally {
+    await rm(buildDir, { recursive: true, force: true })
+  }
 })
 
 describe("the errors of a document", () => {
