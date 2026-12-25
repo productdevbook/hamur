@@ -8,8 +8,7 @@ import {
 } from '@hamur/ui-dom/pagination'
 import type { PaginationApi } from '@hamur/ui-dom/pagination'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { keyOf } from '../internals/composite'
-import { isRtl } from '../internals/field'
+import { keyOf, watchRtl } from '../internals/composite'
 import { defineParts } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { defaultText, fallbackText, tagRole } from '../internals/text'
@@ -27,7 +26,7 @@ const parts = defineParts(paginationPrimitive, paginationTags, {
     root: {
       ...tagRole('navigation'),
       bind(_, instance, { host }) {
-        ;(instance.api as PaginationApi).setRtl(isRtl(host))
+        return watchRtl(host, instance.api as PaginationApi)
       },
     },
     item: control,

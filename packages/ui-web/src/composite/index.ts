@@ -1,6 +1,6 @@
 import { compositePrimitive, compositeTags, guessCompositeIndex } from '@hamur/ui-dom/composite'
 import type { CompositeApi } from '@hamur/ui-dom/composite'
-import { keyOf } from '../internals/composite'
+import { keyOf, watchRtl } from '../internals/composite'
 import { changeEvents } from '../internals/own-parts'
 import { defineParts, instanceOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
@@ -37,9 +37,7 @@ const parts = defineParts(compositePrimitive, compositeTags, {
     root: {
       options: changeEvents('onHighlightedIndexChange', 'onMapChange'),
       bind: (_, instance, { host }) =>
-        (instance.api as CompositeApi).setRtl(
-          host.closest(`${ELEMENT_PREFIX}-direction-provider`)?.getAttribute('direction') === 'rtl',
-        ),
+        watchRtl(host, instance.api as CompositeApi, true),
     },
     item,
   },
