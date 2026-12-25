@@ -126,14 +126,16 @@ export function addToList(source: string, key: ListKey, entry: string, jsx: bool
   return addItem(source, jsx, key, entry, (text) => text === entry)
 }
 
-const IMPORT_STATEMENT = /^import\b[\s\S]*?(["'])\s*\1;?/gm
+const IMPORT_STATEMENT = /^import\b[\s\S]*?(["'])\s*\1(?:\s*(?:with|assert)\s*\{[^}]*\})?;?/gm
 
 /** The name `source` binds as the default import of `specifier`, if it has one. */
-function importedAs(source: string, specifier: string): string | undefined {
+function importedAs(source: string, masked: string, specifier: string): string | undefined {
   const quoted = specifier.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")
-  return new RegExp(`^import\\s+([A-Za-z_$][\\w$]*)\\s*(?:,\\s*\\{[^}]*\\}\\s*)?from\\s*(["'])${quoted}\\2`, "m").exec(
-    source,
-  )?.[1]
+  const imports = new RegExp(
+    `^import\\s+([A-Za-z_$][\\w$]*)\\s*(?:,\\s*\\{[^}]*\\}\\s*)?from\\s*(["'])${quoted}\\2`,
+    "gm",
+  )
+  return [...source.matchAll(imports)].find((match) => masked.startsWith("import", match.index))?.[1]
 }
 
 export function declares(masked: string, name: string): boolean {
@@ -149,8 +151,8 @@ export function declares(masked: string, name: string): boolean {
  * and one already called in `use` leaves the source as it is.
  */
 export function addModule(source: string, specifier: string, jsx: boolean, wanted?: string, options = ""): string {
-  const imported = importedAs(source, specifier)
   const masked = mask(source, { jsx })
+  const imported = importedAs(source, masked, specifier)
   let name = imported ?? wanted ?? importName(specifier)
   if (!imported) for (let n = 2, base = name; declares(masked, name); n++) name = `${base}${n}`
   const escaped = name.replace(/\$/g, "\\$")
@@ -199,6 +201,8 @@ function addItem(
 
   let found: { start: number; end: number; keyEnd: number } | undefined
   for (const property of properties) {
+    if (masked.slice(property.start, property.end).trim() === key)
+      throw cannot(key, shown, `${key} is not an array literal in hamur.config.ts`)
     const match = /^\s*(?:([\w$]+)|(["'])( *)\2)\s*:/.exec(masked.slice(property.start, property.end))
     if (!match) continue
     const quoteAt = property.start + match[0].search(/\S/)
