@@ -2277,3 +2277,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7232](/errors/HAMUR_W7232) | The seat price and the product options differ |  |
 | [HAMUR_W7233](/errors/HAMUR_W7233) | A team still needs its owner |  |
 | [HAMUR_W7234](/errors/HAMUR_W7234) | The first seat needs a manual assignment |  |
+| [HAMUR_W7235](/errors/HAMUR_W7235) | A refunded subscription may still renew |  |

@@ -3,6 +3,7 @@ import { polar } from "#hamur/polar/access"
 import type { HamurRedirect } from "hamur/app"
 import type { ActionFailure, HamurEvent } from "hamur/server"
 import type { BenefitName, MeterName, ProductName } from "../index.ts"
+import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
 import type { Who } from "./access.ts"
 import type { Billing } from "./billing.ts"
 import type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
@@ -10,10 +11,21 @@ import type { Product } from "./products.ts"
 import type { Subscription, CancelReason, CancelFailure, PauseFailure, ResumeFailure } from "./plans.ts"
 import type { PlanFailure, PortalFailure } from "./portal.ts"
 import type { ClaimOptions, ClaimResult } from "./claim.ts"
-import { access, checkout, claimPurchases as claim, deletions, plans, portal, products, usage } from "./runtime.ts"
+import {
+  access,
+  checkout,
+  claimPurchases as claim,
+  deletions,
+  plans,
+  portal,
+  refundOrder as refund,
+  products,
+  usage,
+} from "./runtime.ts"
 import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./request.ts"
 import type { TrackOptions } from "./usage.ts"
 
+export type { Refund, RefundOptions, RefundReason, RefundFailure } from "./refund-order.ts"
 export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
@@ -49,6 +61,11 @@ export function startCheckout(
   options?: CheckoutOptions,
 ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>> {
   return checkout.startCheckout(event, product, options)
+}
+
+/** Refund an order after checking the caller's authority. Reuse the same ID when retrying a partial refund. */
+export function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>> {
+  return refund(order, options)
 }
 
 /** Read the customer's plans from Polar, including those on hold or awaiting payment. */

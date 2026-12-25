@@ -167,6 +167,38 @@ declare module "@hamur/polar/server" {
   }
   type ProductName = NameOf<"product">
   type QueryValue = string | number | boolean
+  export interface Refund {
+    id: string | null
+    status: "pending" | "succeeded"
+    amount: number
+    tax: number
+    currency: string
+    revoked: boolean
+  }
+  export type RefundFailure =
+    | {
+        reason: "none" | "unpaid" | "refunded" | "disputed" | "busy" | "failed"
+      }
+    | {
+        reason: "amount"
+        refundable: number
+      }
+  export type RefundOptions = {
+    reason: RefundReason
+    comment?: string
+    revoke?: boolean
+  } & (
+    | {
+        amount?: undefined
+        id?: string
+      }
+    | {
+        amount: number
+        id: string
+      }
+  )
+  export type RefundReason =
+    "duplicate" | "fraudulent" | "customer_request" | "service_disruption" | "satisfaction_guarantee" | "other"
   export type ResumeFailure = {
     reason: CancelFailure["reason"] | "unpaid" | "paused"
   }
@@ -231,6 +263,7 @@ declare module "@hamur/polar/server" {
   ): Promise<HamurRedirect | ActionFailure<PauseFailure>>
   export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
+  export function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>>
   export function resumePlan(
     event: HamurEvent,
     product: ProductName,

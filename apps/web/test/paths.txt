@@ -2251,6 +2251,7 @@
 /errors/HAMUR_W7232
 /errors/HAMUR_W7233
 /errors/HAMUR_W7234
+/errors/HAMUR_W7235
 /events
 /experimental
 /factories-and-seeding

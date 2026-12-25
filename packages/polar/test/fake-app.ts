@@ -15,6 +15,7 @@ import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
 import { createGuestLimit } from "../src/server/guests.ts"
 import type { HeardWebhook } from "../src/server/heard.ts"
+import { createRefundOrder } from "../src/server/refund-order.ts"
 import { createOrders } from "../src/server/orders.ts"
 import { createPlans } from "../src/server/plans.ts"
 import { createPortal } from "../src/server/portal.ts"
@@ -170,9 +171,10 @@ export async function fakeApp({
     }
     const failing = method === "PATCH" ? state.failPatch : undefined
     if (failing) await fake.control({ method: "fail", args: [failing] })
-    const answer = await callPolar(polar, method, path, options)
+    const answer = await callPolar(polar, method, path, options).finally(async () => {
+      if (failing) await fake.control({ method: "fail", args: [null] })
+    })
     if (method === "GET") await state.afterLookup?.(path)
-    if (failing) await fake.control({ method: "fail", args: [null] })
     const after = state.afterCheckout
     if (method === "POST" && path === "/v1/checkouts/" && after) {
       state.afterCheckout = undefined
@@ -341,6 +343,8 @@ export async function fakeApp({
     products,
     access,
     checkout: createCheckout(shop),
+    refundWith: (send: typeof call = call) =>
+      createRefundOrder({ ...base, call: send, externalIdOf: products.externalIdOf, log: () => log }),
     plans: createPlans(shop, access),
     portal: createPortal(shop),
     claimPurchases: createClaim(shop),

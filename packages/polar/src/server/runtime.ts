@@ -11,6 +11,7 @@ import { createClaim } from "./claim.ts"
 import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
 import { createGuestLimit } from "./guests.ts"
+import { createRefundOrder } from "./refund-order.ts"
 import { createOrders } from "./orders.ts"
 import { createPlans } from "./plans.ts"
 import { createPortal } from "./portal.ts"
@@ -74,6 +75,7 @@ export const products = createProducts({ ...shared, call })
 
 const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle, log: telling.log }
 
+export const refundOrder = createRefundOrder(ordering)
 export const orders = createOrders({ ...ordering, events, later })
 
 /** A run of `polar:sync` tells at its end, where no listener keeps it from the next customer. */

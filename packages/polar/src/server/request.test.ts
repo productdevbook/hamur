@@ -193,6 +193,11 @@ describe("repeats", () => {
     expect(limited.sent).toHaveLength(3)
   })
 
+  test("a refund is never posted twice even on a short rate limit", async () => {
+    const limited = polar(failed(429), answer(201, {}))
+    await unavailable(limited.request("POST", "/v1/refunds/", { body: {} }), "answered 429 to POST /v1/refunds/")
+    expect(limited.sent).toHaveLength(1)
+  })
   test("a write is sent again after a 429 only", async () => {
     const limited = polar(failed(429, { "retry-after": "2" }), answer(201, { id: "c1" }))
     expect(await limited.request("POST", "/v1/checkouts/", { body: {} })).toEqual({ id: "c1" })
