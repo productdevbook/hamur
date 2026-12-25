@@ -32,3 +32,19 @@ test("an empty line is filled in place; a commented one does not count", async (
   const key = writeAppKey(root).key
   expect(await env()).toBe(`# HAMUR_KEY=old\nHAMUR_KEY=${key}\nB=2\n`)
 })
+
+test("a value in a CRLF file leaves the whole file unchanged", async () => {
+  const source = 'A=1\r\nexport HAMUR_KEY="existing"\r\nB=2\r\n'
+  await writeFile(join(root, ".env"), source)
+  expect(writeAppKey(root).status).toBe("present")
+  expect(await env()).toBe(source)
+})
+
+test("filling or appending a key keeps CRLF line endings", async () => {
+  for (const source of ["A=1\r\nHAMUR_KEY=\r\n", "A=1\r\n", "A=1\r\nB=2"]) {
+    await writeFile(join(root, ".env"), source)
+    const { key } = writeAppKey(root)
+    const before = source.endsWith("B=2") ? "A=1\r\nB=2\r\n" : "A=1\r\n"
+    expect(await env()).toBe(`${before}HAMUR_KEY=${key}\r\n`)
+  }
+})
