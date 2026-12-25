@@ -1,6 +1,6 @@
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
-import { HAMUR_E7236 } from "../diagnostics/HAMUR_E7236.ts"
+import { HAMUR_E7237 } from "../diagnostics/HAMUR_E7237.ts"
 import type { ProductName } from "../index.ts"
 import { refused, unreadable } from "./request.ts"
 import type { Shop } from "./shop.ts"
@@ -16,7 +16,7 @@ export function counted(shop: Shop, caller: string, product: ProductName, quanti
       shown: String(quantity),
     })
   const per = shop.productOf(caller, product).per
-  if (!per) throw new DiagnosticError(HAMUR_E7236, { product })
+  if (!per) throw new DiagnosticError(HAMUR_E7237, { product })
   return per === "seat" ? "seats" : "units"
 }
 

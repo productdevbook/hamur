@@ -2278,4 +2278,5 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7233](/errors/HAMUR_W7233) | A team still needs its owner |  |
 | [HAMUR_W7234](/errors/HAMUR_W7234) | The first seat needs a manual assignment |  |
 | [HAMUR_W7235](/errors/HAMUR_W7235) | A refunded subscription may still renew |  |
-| [HAMUR_E7236](/errors/HAMUR_E7236) | A quantity needs a counted product |  |
+| [HAMUR_W7236](/errors/HAMUR_W7236) | A one-time refund left benefits open |  |
+| [HAMUR_E7237](/errors/HAMUR_E7237) | A quantity needs a counted product |  |

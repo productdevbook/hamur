@@ -1,4 +1,6 @@
 import { test, expect, beforeEach, afterEach } from "bun:test"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E7215 } from "../diagnostics/HAMUR_E7215.ts"
 import { isActionFailure } from "hamur/server"
 import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
 import type { FakeData } from "../fake/data.ts"
@@ -74,6 +76,8 @@ test("an expired lease cannot send, and a second caller sees busy until it expir
     if (args[1] === "/v1/refunds/" && args[0] === "GET") {
       expect(await again(order, part)).toMatchObject(problem("busy"))
       app.state.now += 61000
+      expect(await again(order, part)).toMatchObject(problem("busy"))
+      app.state.now += 240000
       expect(await again(order, part)).toMatchObject({ amount: 200 })
     }
     return answer
@@ -122,6 +126,8 @@ test("an expired refund lease does not wake sync and is collected daily", async 
   await app.db.run`insert into polar_sync (server,name,due_at,since) values ('fake',${name},${date},${date})`
   expect(await app.isDue()).toBe(due)
   await app.sync()
+  expect(await app.db.first`select name from polar_sync where name=${name}`).toBeDefined()
+  await app.sync(24 * 60 + 1)
   expect(await app.db.first`select name from polar_sync where name=${name}`).toBeUndefined()
 })
 
@@ -190,4 +196,84 @@ test("a pending or failed refund stays the answer even after the lease", async (
     expect(await refund(order, part)).toMatchObject(status === "pending" ? { status } : problem("failed"))
   }
   expect(posts(app)).toBe(1)
+})
+
+test("a part cannot reserve the default ID of a full refund", async () => {
+  const order = await paid(app)
+  await expect(app.refundWith()(order, { ...part, id: order })).rejects.toThrow("HAMUR_E7201")
+  expect(posts(app)).toBe(0)
+})
+
+test("one receipt never answers a request for a different amount", async () => {
+  const order = await paid(app)
+  const refund = app.refundWith()
+  await refund(order, part)
+  expect(await refund(order, { ...part, amount: 300 })).toMatchObject({ data: { reason: "amount", refundable: 800 } })
+  expect(await refund(order, { ...all, id: part.id })).toMatchObject(problem("amount"))
+  expect(posts(app)).toBe(1)
+})
+
+test("a rejected amount can be corrected immediately", async () => {
+  const order = await paid(app)
+  const refund = app.refundWith()
+  expect(await refund(order, { ...part, amount: 0 })).toMatchObject(problem("amount"))
+  expect(await refund(order, part)).toMatchObject({ amount: 200 })
+  expect(await app.db.first`select name from polar_sync where name like 'refund-call:%'`).toBeUndefined()
+})
+
+test("an unknown outcome stays reserved across a minute of clock skew", async () => {
+  const order = await paid(app)
+  const again = app.refundWith()
+  const send = app.refundWith(async (...args) => {
+    if (args[0] === "POST") {
+      app.state.now += 65000
+      expect(await again(order, part)).toMatchObject(problem("busy"))
+      throw unavailable("no answer", {})
+    }
+    return app.call(...args)
+  })
+  await expect(send(order, part)).rejects.toMatchObject({ status: 503 })
+  expect(await again(order, part)).toMatchObject(problem("busy"))
+  app.state.now += 236000
+  expect(await again(order, part)).toMatchObject({ amount: 200 })
+})
+
+test.each(["failed", "canceled"] as const)("a %s default full refund can be sent again", async (status) => {
+  const order = await paid(app)
+  const refund = app.refundWith()
+  await refund(order, all)
+  await app.settle()
+  const state = await data(app)
+  state.refunds[0]!.status = status
+  state.orders[0]!.refunded = 0
+  await Bun.write(app.file, JSON.stringify(state))
+  expect(await refund(order, all)).toMatchObject({ status: "succeeded" })
+  expect(await refund(order, all)).toMatchObject({ status: "succeeded" })
+  expect(posts(app)).toBe(2)
+})
+
+test("a late request to revoke a one-time benefit warns the admin", async () => {
+  const order = await paid(app)
+  const refund = app.refundWith()
+  await refund(order, all)
+  expect(await refund(order, { ...all, revoke: true })).toMatchObject({ revoked: false })
+  expect(JSON.stringify(app.logs)).toContain("HAMUR_W7236")
+  expect(posts(app)).toBe(1)
+})
+
+test("revoking an old order affects the live subscription, with a scope warning if refused", async () => {
+  const order = await paid(app, "pro-monthly")
+  await app.act("renew", "u1")
+  await app.settle()
+  const refund = app.refundWith(async (...args) => {
+    if (args[0] === "PATCH") throw new DiagnosticError(HAMUR_E7215, { request: "PATCH", scope: "subscriptions:write" })
+    return app.call(...args)
+  })
+  const options = { ...all, revoke: true }
+  expect(await refund(order, options)).toMatchObject({ revoked: false })
+  expect(JSON.stringify(app.logs)).toContain("subscriptions:write")
+  expect(await app.refundWith()(order, options)).toMatchObject({ revoked: true })
+  const state = await data(app)
+  expect(state.orders.at(-1)!.refunded).toBe(0)
+  expect(state.subscriptions[0]!.status).toBe("canceled")
 })

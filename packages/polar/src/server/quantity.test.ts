@@ -70,7 +70,7 @@ test("a pending quantity can be kept or undone, another scheduled change stays",
   expect(patches()).toHaveLength(1)
 })
 test("invalid quantities fail before checkout and a one-time unit product can be bought again", async () => {
-  await expect(open("flat", 2)).rejects.toThrow("HAMUR_E7236")
+  await expect(open("flat", 2)).rejects.toThrow("HAMUR_E7237")
   await expect(open("pass", 0.5)).rejects.toThrow("HAMUR_E7201")
   expect(await app.checkout.startCheckout(event(), "pass", { quantity: 301 })).toMatchObject({
     data: { reason: "quantity", least: 1, most: 300 },
