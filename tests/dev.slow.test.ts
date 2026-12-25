@@ -15,6 +15,7 @@ const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/sr
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
+const ONE_PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 let root: string
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe">
 let base: string
@@ -1251,7 +1252,7 @@ test("a page saved together with its opengraph image gets its route", async () =
   const dir = join(root, "app/pages/card")
   await mkdir(dir)
   await Promise.all([
-    writeFile(join(dir, "opengraph-image.png"), PNG),
+    writeFile(join(dir, "opengraph-image.png"), Buffer.from(ONE_PIXEL, "base64")),
     writeFile(join(dir, "index.ts"), `export default (): string => "<main>card</main>";\n`),
   ])
   try {
