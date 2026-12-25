@@ -88,7 +88,6 @@ export type ToolbarInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-focusable]': "part.attr('data-focusable')",
-    '[attr.disabled]': "part.attr('disabled')",
     '[attr.aria-disabled]': "part.attr('aria-disabled')",
   },
 })
@@ -136,7 +135,7 @@ export type ToolbarGroupState = SlotStateOf<typeof PRIMITIVE, 'group'>
   },
 })
 export class ToolbarGroup {
-  /** When `true` all toolbar items in the group are disabled. */
+  /** Disables the buttons and inputs in the group. Links remain usable. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly className = input<ClassNameInput<ToolbarGroupState>>(undefined)
   readonly styleFn = input<StyleInput<ToolbarGroupState>>(undefined)

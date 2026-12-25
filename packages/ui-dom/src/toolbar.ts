@@ -184,7 +184,7 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
       props: {
         disabled: /* @__PURE__ */ opt.boolean({
           default: false,
-          doc: 'When `true` all toolbar items in the group are disabled.',
+          doc: 'Disables the buttons and inputs in the group. Links remain usable.',
         }),
       },
       attrs: {
@@ -214,10 +214,12 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
       props: itemProps,
       attrs: {
         ...itemAttrs,
-        disabled: (state, options, props) =>
-          on(isToolbarItemDisabled(state, options, props) && !isFocusable(props)),
         'aria-disabled': (state, options, props) =>
           isToolbarItemDisabled(state, options, props) ? 'true' : undefined,
+      },
+      live: {
+        disabled: (state, options, props) =>
+          on(isToolbarItemDisabled(state, options, props) && !isFocusable(props)),
       },
       bind(el, part) {
         if (el.tagName !== 'INPUT') return
