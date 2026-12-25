@@ -42,7 +42,8 @@ export interface PolarOrder {
 export interface OrderNews {
   /** When Polar did it, as far as is known. */
   at: Date
-  paidAt?: Date
+  /** Null when the order is known to be paid but the payment time is unknown. */
+  paidAt?: Date | null
   refunded?: boolean
 }
 
@@ -213,9 +214,10 @@ export function createOrders({
   async function newsOf(
     order: PolarOrder,
     { at, paidAt, refunded }: OrderNews,
+    observed: Date,
     checkedFrom?: Date,
   ): Promise<NewEvent[]> {
-    const paid = order.paid ? paidAt : undefined
+    const paid = order.paid && paidAt !== undefined ? observed : undefined
     const givenBack = refunded === true && order.refunded > 0
     if (!paid && !givenBack) return []
     const product = await productOf(order)
@@ -266,21 +268,21 @@ export function createOrders({
   }
 
   /** Warns of a payment for an account the app had deleted: its deletion ends the subscription and gives no money back. */
-  async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date): Promise<void> {
+  async function warnOfDeleted({ id, customer }: PolarOrder, paidAt: Date | null): Promise<void> {
     if (customer.externalId === null) return
     const link = await linkTo(database(), server, customer.externalId)
     const gone = link?.polarId === customer.id ? link.endedAt : await deletedAt(database(), server, customer.externalId)
-    if (gone && paidAt > gone) log().warn(diagnostic(HAMUR_W7222, { order: id }))
+    if (!gone || (paidAt && paidAt <= gone)) return
+    const warning = diagnostic(HAMUR_W7222, { order: id })
+    log().warn(
+      paidAt ? warning : `${warning}. Payment time unknown. Check whether it followed deletion before refunding.`,
+    )
   }
 
-  async function markCheckout({
-    id,
-    checkout,
-    full,
-    paid,
-    createdAt,
-    customer,
-  }: PolarOrder): Promise<{ result: string; checkedFrom?: Date }> {
+  async function markCheckout(
+    { id, checkout, full, paid, customer }: PolarOrder,
+    paidAt: Date,
+  ): Promise<{ result: string; checkedFrom?: Date }> {
     if (checkout === null) return { result: "nothing to do" }
     if (full) {
       await markRefunded(database(), server, checkout)
@@ -290,12 +292,12 @@ export function createOrders({
     if (!row || !paid) return { result: "nothing to do" }
     // Polar may sell to a customer of the app who has the email address of the guest.
     if (row.guest) {
-      await markPaid(database(), server, checkout, new Date(createdAt))
+      await markPaid(database(), server, checkout, paidAt)
       return { result: "stored" }
     }
     if (customer.externalId !== row.customer)
       return { result: "not stored, the order is another customer's than the checkout" }
-    await markPaid(database(), server, checkout, new Date(createdAt))
+    await markPaid(database(), server, checkout, paidAt)
     await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
     if (names.products[row.product]?.per === "seat")
       await later(() =>
@@ -365,10 +367,11 @@ export function createOrders({
 
     /** Marks the checkout of the order, has its buyer read and writes the events of `news`; says what was done. */
     async apply(order: PolarOrder, news: OrderNews): Promise<string> {
-      const { result, checkedFrom } = await markCheckout(order)
-      const told = await newsOf(order, news, checkedFrom)
+      const observed = news.paidAt ?? new Date(now())
+      const { result, checkedFrom } = await markCheckout(order, observed)
+      const told = await newsOf(order, news, observed, checkedFrom)
       const written = await events.write(told)
-      if (news.paidAt && written.includes(paidEventId(order.id))) await warnOfDeleted(order, news.paidAt)
+      if (news.paidAt !== undefined && written.includes(paidEventId(order.id))) await warnOfDeleted(order, news.paidAt)
       return told.length && result === "nothing to do" ? "stored" : result
     },
   }
