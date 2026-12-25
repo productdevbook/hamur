@@ -1251,7 +1251,7 @@ test("a field selected with and without a condition keeps a child required only 
   const { compact } = buildSchema([
     {
       file: "schema.graphql",
-      document: parse("type Query { user: User! } type User { id: ID! name: String! age: Int! }"),
+      document: parse("type Query { user: User! } type User { id: ID! name: String! age: Int! friend: User! }"),
     },
   ])
   const data = (selection: string) =>
@@ -1274,4 +1274,7 @@ test("a field selected with and without a condition keeps a child required only 
     "{ user?: { id: string; name?: string; age?: number } }",
   )
   expect(data("user { id @include(if: $on) } user @include(if: $on) { id }")).toBe("{ user: { id?: string } }")
+  expect(data("user @include(if: $on) { friend { id } friend @skip(if: $on) { name } }")).toBe(
+    "{ user?: { friend: { id: string; name?: string } } }",
+  )
 })

@@ -914,7 +914,9 @@ export function graphqlOperationTypes(compact: CompactSchema, operations: Readon
         const concrete = parent.kind === "object" ? [parent] : schema.possibleTypes(parent)
         const shapes = concrete.map((type) => {
           const fields = new Map<string, Selected>()
-          for (const branch of branches) collect(branch.set, branch, type, false, fields, new Set())
+          // the only node of a field is there whenever the field is, whatever its own condition
+          const parts = branches.length === 1 ? [{ set: branches[0]!.set, conditional: false }] : branches
+          for (const branch of parts) collect(branch.set, branch, type, false, fields, new Set())
           const entries = [...fields].map(([responseKey, { nodes, always }]) => {
             // present wherever its parent is: a node without a condition selects it, or every node does
             const required = always.size === branches.length || [...always].some((branch) => !branch.conditional)
