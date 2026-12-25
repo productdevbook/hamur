@@ -1612,6 +1612,22 @@ test("a redirect to a named route answers its URL from middleware and a read, un
   }
 })
 
+test("a prerendered rewrite keeps the params hash in its document", async () => {
+  const handler = createAppHandler({
+    routes: [route("list", "/list")],
+    routeRules: { "/shown": { rewrite: "/list" } },
+    adapter: stringAdapter,
+    rootId: "r",
+    manifest: { entry: "/_hamur/e.js", css: [], routes: {} },
+  })
+  const request = markPrerender(new Request("http://localhost/shown", { headers: { accept: "text/html" } }), "p1")
+  const html = await (await handler.fetch(request)).text()
+  expect(parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).toMatchObject({
+    prerendered: true,
+    paramsId: "p1",
+  })
+})
+
 test("a redirect to a { query } location stays on the URL asked for, under baseURL and after a rewrite", async () => {
   const guarded: LazyRoute = {
     ...route("guarded", "/guarded"),
