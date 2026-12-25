@@ -7,7 +7,7 @@ import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { addLayout, addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
+import { declaredPluginName, isSolutionTsconfig, providedKeys, transportKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
@@ -480,6 +480,20 @@ test("fetch-routes.d.ts splits the dynamic routes into chunks of 500, so a looku
   const chunks = server.split("\n").filter((line) => line === "    [").length
   expect(chunks).toBe(2)
   expect([...server.matchAll(/^ {6}\{ path:/gm)].length).toBe(501)
+})
+
+test("comments do not supply plugin names, provided keys or transport entries", () => {
+  const plugin = `// export default { name: "unused" }
+    export default definePlugin({ /* name: "before", */ name: "shop", setup() {
+      // provide: { state: oldState }
+      return { provide: { /* hooks, */ "cart": cart } }
+    } })`
+  expect(providedKeys(plugin)).toEqual(["cart"])
+  expect(declaredPluginName(plugin)).toBe("shop")
+  expect(
+    transportKeys(`// export const transport = { first }
+    export const transport = { /* old, */ "time": codec }`),
+  ).toEqual(["time"])
 })
 
 test("providedKeys reads the top-level keys of a provide literal: shorthand, quoted and method entries, not nested ones", () => {

@@ -476,7 +476,7 @@ function parseClause(text: string): ImportBinding[] | undefined {
         local: match[2] ?? match[1]!,
         text: item,
         kind: "named",
-        typeOnly: item.startsWith("type "),
+        typeOnly: /^type\s/.test(item),
       })
     }
     rest = (rest.slice(0, named.index) + rest.slice(named.index + named[0].length)).trim()
@@ -536,7 +536,7 @@ export function parseImports(source: string, masked: string): ImportStatement[] 
     }
     const clauseStart = start + 6
     const clauseEnd = clauseStart + from.index
-    let text = source.slice(clauseStart, clauseEnd)
+    const text = before.slice(0, from.index)
     const typeOnly = /^\s*type(?=[\s{*])/.test(text) && !/^\s*type\s+from\b/.test(text)
     if (typeOnly) {
       found.push({
@@ -549,7 +549,6 @@ export function parseImports(source: string, masked: string): ImportStatement[] 
       })
       continue
     }
-    text = text.trim()
     const bindings = parseClause(text)
     if (!bindings) continue
     found.push({ start, end, clause: { start: clauseStart, end: clauseEnd }, specifier, bindings, typeOnly: false })
