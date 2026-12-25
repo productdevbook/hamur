@@ -132,3 +132,22 @@ test("30 per minute, per buyer", async () => {
   app.state.now += 60000
   expect((await app.downloads.download(visit(), id)).status).toBe(404)
 })
+
+test("the download limit counts each member of each team separately", async () => {
+  await app.close()
+  let team = "team:1"
+  app = await fakeApp({
+    customerFile: async (event) => ({
+      id: team,
+      member: { id: event.request.headers.get("x-user") },
+      pays: false,
+    }),
+  })
+  const id = crypto.randomUUID()
+  const open = (member: string) => app.downloads.download(app.visit(member), id)
+  for (let n = 0; n < 30; n++) expect((await open("alice")).status).toBe(404)
+  await expect(open("alice")).rejects.toMatchObject({ status: 429 })
+  expect((await open("bob")).status).toBe(404)
+  team = "team:2"
+  expect((await open("alice")).status).toBe(404)
+})

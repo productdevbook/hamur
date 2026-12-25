@@ -31,7 +31,7 @@ export interface Access {
   grants(
     call: "getDownloads" | "getLicenses",
     who: Who,
-  ): Promise<{ account: string; payer: string; grants: Grant[] } | undefined>
+  ): Promise<{ account: string; member?: string; payer: string; grants: Grant[] } | undefined>
   hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   getBilling(who: Who): Promise<Billing>
   refreshBilling(who: Who): Promise<Billing>
@@ -221,7 +221,7 @@ export function createAccess({ server, names, database, read, store, now, ...sou
       )
       for (const id of old) await store(id, await read(id))
       if (old.size) held = await heldNow(asked)
-      return { account: asked.id, payer: held.id, grants: old.size ? visible(held) : grants }
+      return { account: asked.id, member: asked.member, payer: held.id, grants: old.size ? visible(held) : grants }
     },
     async asked(call, who) {
       const asked = await askedOf(call, who)

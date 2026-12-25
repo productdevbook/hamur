@@ -110,7 +110,7 @@ export function createDownloads(
     }
     const buyer = await access.grants("getDownloads", event)
     if (!buyer) return go(shop.addressOf(event, shop.redirect.account))
-    await limit(event, buyer.account)
+    await limit(event, JSON.stringify([buyer.account, buyer.member]))
     if (uuid.test(id))
       for await (const { file, download } of files(buyer)) {
         if (file.id !== id) continue

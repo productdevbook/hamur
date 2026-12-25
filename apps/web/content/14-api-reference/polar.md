@@ -712,7 +712,7 @@ interface Download {
 
 Lists the files of the buyer's grants, including a seat holder's own files. The response is private. Without a file grant the list is empty and needs no Polar call. When a copy from 0.7.0 lacks grant details the first listing refreshes it. Polar requires a member session (`customer_sessions:write`). The server discards the session token after reading the list. `type` is the MIME type, `size` is in bytes and `checksum` is SHA-256 in hexadecimal when available.
 
-`url` points to `_hamur/polar/download/<id>` under the app's base URL. A GET without a session redirects to `redirect.account`. The app checks the signed-in customer's grants and reads the current list from Polar. A missing file or lost access gives 404. After 30 requests in a minute for one customer the answer is 429. If Polar is unavailable the answer is 503.
+`url` points to `_hamur/polar/download/<id>` under the app's base URL. A GET without a session redirects to `redirect.account`. The app checks the signed-in customer's grants and reads the current list from Polar. A missing file or lost access gives 404. Each person can make 30 download requests per minute, then gets 429. Team members have separate limits in each team. If Polar is unavailable the answer is 503.
 
 A successful 302 has `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`. Its Location header holds a bearer URL valid for one hour, even if the benefit is removed in the meantime. Only share the app's link. Use `requireAccess` on your own route for files you host yourself.
 
