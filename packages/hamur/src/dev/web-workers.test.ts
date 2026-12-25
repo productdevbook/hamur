@@ -31,9 +31,9 @@ for (const kind of ["worker", "service worker"] as const) {
     const app = await createApp(
       {
         "app/pages/index.ts": `export default () => "home";`,
-        "app/helper.ts": `export const word = "first-text";\n`,
-        "app/work.ts": `import { word } from "./helper.ts";\npostMessage(word);\n`,
-        "app/sw.ts": `import { word } from "./helper.ts";\nconsole.log(word);\n`,
+        "shared/helper.ts": `export const word = "first-text";\n`,
+        "app/work.ts": `import { word } from "../shared/helper.ts";\npostMessage(word);\n`,
+        "app/sw.ts": `import { word } from "../shared/helper.ts";\nconsole.log(word);\n`,
       },
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", serviceWorker: { dev: true } }));`,
     )
@@ -44,8 +44,8 @@ for (const kind of ["worker", "service worker"] as const) {
       const url = kind === "worker" ? workerUrl(hamur, join(app.root, "app/work.ts")) : "/sw.js"
       const answer = workers.serve(new Request(`http://localhost${url}`))
       await read
-      await app.write("app/helper.ts", `export const word = "second-text";\n`)
-      workers.changed([join(app.root, "app/helper.ts")])
+      await app.write("shared/helper.ts", `export const word = "second-text";\n`)
+      workers.changed([join(app.root, "shared/helper.ts")])
       release()
       const code = await (await answer)!.text()
       expect(code).toContain("second-text")
