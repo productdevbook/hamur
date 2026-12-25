@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { gunzipSync } from "node:zlib"
+import { fail } from "../app/action.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { createError, isHamurError, HamurError } from "../app/error.ts"
@@ -707,6 +708,11 @@ test("a route's module is imported once by its first requests together, again af
   gate.resolve()
   expect([await Promise.all(first), loads]).toEqual([[500, 500], 1])
   expect([await get(), await get(), loads]).toEqual([200, 200, 2])
+  handler.hooks.hookOnce("beforeResponse", (_event, response) => {
+    response.headers.set("x-late", "yes")
+  })
+  const marked = async () => (await handler.fetch(new Request("http://localhost/late"))).headers.get("x-late")
+  expect([await marked(), await marked(), loads]).toEqual(["yes", null, 2])
 })
 
 test("a server part that returns without next answers with its value; a throw is the function's error; validation runs after the middleware", async () => {
@@ -2944,4 +2950,68 @@ test("naming a handler from a second runtime identifies the export and the dupli
   expect(() => nameServerFunction(foreign, { id: ID, label: "hello.ts#hello", url: "/api/hello" })).toThrow(
     "hello.ts#hello was defined by another copy of hamur",
   )
+})
+
+test("one loaded route handles synchronous errors, thenables, redirects and failures on successive requests", async () => {
+  const path = "/outcome"
+  const cancelled = Promise.withResolvers<void>()
+  const outcomes: Array<() => unknown> = [
+    () => {
+      throw createError({ status: 409 })
+    },
+    () => ({
+      then(resolve: (value: string) => void) {
+        resolve("ready")
+      },
+    }),
+    () => redirect("/next"),
+    () => {
+      throw redirect("/next")
+    },
+    () => fail(422, "missing"),
+    () => {
+      throw fail(422, "missing")
+    },
+    () => rewrite("https://other.invalid"),
+    () =>
+      new ReadableStream({
+        pull(controller) {
+          controller.enqueue("ready")
+        },
+        cancel() {
+          cancelled.resolve()
+        },
+      }),
+  ]
+  const fn = defineHandler({ method: "GET", route: path, handler: () => outcomes.shift()!() })
+  const { handler } = app(
+    {},
+    {
+      serverRoutes: [
+        {
+          name: "outcome",
+          path,
+          method: "GET",
+          fn: { id: ID, name: "outcome", file: "outcome.ts", export: "default", raw: false },
+          handler: async () => ({ default: fn }),
+        },
+      ],
+    },
+  )
+  const get = () => handler.fetch(new Request("http://localhost/outcome"))
+  expect((await get()).status).toBe(409)
+  expect(await (await get()).json()).toBe("ready")
+  for (let i = 0; i < 2; i++) {
+    const response = await get()
+    expect([response.status, response.headers.get("location")]).toEqual([302, "/next"])
+  }
+  for (let i = 0; i < 2; i++) {
+    const response = await get()
+    expect([response.status, await response.json()]).toEqual([422, "missing"])
+  }
+  expect((await get()).status).toBe(500)
+  const reader = (await get()).body!.getReader()
+  expect((await reader.read()).done).toBe(false)
+  await reader.cancel()
+  await cancelled.promise
 })
