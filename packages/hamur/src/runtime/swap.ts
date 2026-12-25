@@ -185,6 +185,19 @@ export function followingSheet<T>(keys: readonly string[], at: number, present: 
   return key === undefined ? undefined : present.get(key)
 }
 
+/** Puts `sheets`, listed in the order of the next page, in that order, moving only one that stands behind a later one: a moved `link` loads again. */
+export function orderSheets<T extends { compareDocumentPosition(other: T): number; before(sheet: T): void }>(
+  sheets: readonly T[],
+): void {
+  let following = sheets.at(-1)
+  for (let at = sheets.length - 2; at >= 0; at--) {
+    const sheet = sheets[at]!
+    // 2 is `DOCUMENT_POSITION_PRECEDING`: `following` comes before `sheet`.
+    if (sheet.compareDocumentPosition(following!) & 2) following!.before(sheet)
+    following = sheet
+  }
+}
+
 /** On the stylesheet of a document's component, which stays for the life of the document. */
 const COMPONENT_SHEET = "data-hamur-component"
 
@@ -499,6 +512,12 @@ export default function startSwaps(host: SwapHost): void {
       if (keys.has(key)) have.add(key)
       else element.remove()
     }
+    const served = new Map<string, Element>()
+    for (const element of [...document.head.children]) {
+      if (!marked.has(element) || !isStylesheet(element) || element.hasAttribute(COMPONENT_SHEET)) continue
+      served.set(stylesheets.get(element) ?? stylesheetKey(element, document.baseURI), element)
+    }
+    orderSheets<Element>([...wanted].flatMap((key) => served.get(key) ?? []))
     for (const element of incoming) if (!have.has(headKey(element))) document.head.append(imported(element))
   }
 
