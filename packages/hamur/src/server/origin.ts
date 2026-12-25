@@ -7,6 +7,7 @@ export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 const FORM_TYPES = new Set(["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"])
 
 function formStyle(contentType: string | null): boolean {
+  if (contentType === "application/json") return false
   if (contentType === null) return true
   return FORM_TYPES.has(contentType.split(";")[0]!.trim().toLowerCase())
 }

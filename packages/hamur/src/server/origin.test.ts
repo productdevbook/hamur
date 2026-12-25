@@ -229,3 +229,20 @@ test("originCheckPasses: a cross-site form post from the provider passes when th
   expect(passes(["https://idp.example"], {})).toBe(true)
   expect(passes([], { originCheck: { allow: ["https://idp.example"] } })).toBe(true)
 })
+
+test("the cross-site POST guard classifies the entire media type before the first semicolon", () => {
+  const post = (type: string | null) => outcome({ headers: { "content-type": type, "sec-fetch-site": "cross-site" } })
+  expect(post(null)).toBe("403")
+  expect(post("")).toBe("pass")
+  for (const type of [FORM, "multipart/form-data", "text/plain", "application/json"]) {
+    const expected = type === "application/json" ? "pass" : "403"
+    for (const value of [type, type.toUpperCase(), "  " + type + "  ", type + " ; charset=utf-8"]) {
+      expect(post(value)).toBe(expected)
+    }
+  }
+  for (const form of [FORM, "multipart/form-data", "text/plain"]) {
+    expect(post("application/json, " + form)).toBe("pass")
+    expect(post(form + ", application/json")).toBe("pass")
+    expect(post(form + "; charset=utf-8, application/json")).toBe("403")
+  }
+})
