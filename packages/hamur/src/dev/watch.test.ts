@@ -172,13 +172,16 @@ describe("watchFiles", () => {
     expect(reported).toEqual([page])
   }, 30_000)
 
-  test("stale probe files in the watched directories are removed before the watches open", async () => {
+  test("arming removes only the probes this watcher created in each directory", async () => {
     dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
     await mkdir(join(dir, "app/pages"), { recursive: true })
     const stale = [join(dir, ".hamur-probe"), join(dir, "app/.hamur-probe")]
-    for (const file of stale) await writeFile(file, "")
+    for (const file of stale) await writeFile(file, "keep")
     watcher = watchFiles([dir], () => {})
-    expect(stale.filter((file) => existsSync(file))).toEqual([])
+    expect(await watcher.armed(5_000)).toBe(true)
+    for (const file of stale) expect(readFileSync(file, "utf8")).toBe("keep")
+    for (const folder of [dir, join(dir, "app")])
+      expect(readdirSync(folder).filter((name) => name.startsWith(".hamur-probe-"))).toEqual([])
   })
 
   test("node_modules, .git and .output get no watch; a top-level directory created later does", async () => {

@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
+import { lstatSync, readFileSync, readdirSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
 import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { basename, dirname, join, relative, sep } from "node:path"
 import type { NamedDirs } from "./named-dirs.ts"
@@ -9,7 +9,7 @@ const TEMP_NAME = /^(\..*|sed[A-Za-z0-9]{6})$/
 const TEMP_SUFFIX = /(~|\.swp|\.swx|\.tmp)$/
 const DOTENV = /^\.env(\..+)?$|^\.hamurignore$/
 /** Written by `Watcher.armed` into each watched directory; never copied into a build. */
-export const PROBE_FILE = ".hamur-probe"
+export const isProbeFile = (name: string) => name === ".hamur-probe" || /^\.hamur-probe-[\da-f-]{36}$/.test(name)
 const PROBE_EVERY_MS = 100
 const RESTART_MS = 5_000
 /** All watches share one FSEvents stream there, which `fs.watch` stops and starts anew when one opens or closes: a save in between has no event. */
@@ -297,6 +297,7 @@ export function watchFiles(
   const roots = watchRoots(dirs)
   const watchers = new Map<string, { watcher: FSWatcher; recursive: boolean }>()
   const probed = new Set<string>()
+  const probes = new Set<string>()
   let probeSeen: (() => void) | undefined
   const seen = new Map<string, string>()
   let closed = false
@@ -322,12 +323,9 @@ export function watchFiles(
   }
 
   function open(dir: string, recursive: boolean, listener: (filename: string) => void): void {
-    try {
-      rmSync(join(dir, PROBE_FILE), { force: true })
-    } catch {}
     const watcher = watch(dir, { recursive }, (_event, filename) => {
       if (!filename) return
-      if (String(filename) === PROBE_FILE && !probed.has(dir)) {
+      if (probes.has(String(filename)) && !probed.has(dir)) {
         probed.add(dir)
         probeSeen?.()
       }
@@ -556,7 +554,8 @@ export function watchFiles(
 
   async function arm(ms: number, only?: string): Promise<boolean> {
     const end = Date.now() + ms
-    const written = new Set<string>()
+    const written: string[] = []
+    const names: string[] = []
     const unwritable = new Set<string>()
     try {
       while (true) {
@@ -566,13 +565,19 @@ export function watchFiles(
         if (!pending.length) return true
         const left = end - Date.now()
         if (left <= 0) return false
+        const name = `.hamur-probe-${crypto.randomUUID()}`
+        names.push(name)
+        probes.add(name)
         await Promise.all(
-          pending.map((dir) =>
-            writeFile(join(dir, PROBE_FILE), "").then(
-              () => written.add(dir),
-              () => unwritable.add(dir),
-            ),
-          ),
+          pending.map(async (dir) => {
+            const file = join(dir, name)
+            try {
+              await writeFile(file, "", { flag: "wx" })
+              written.push(file)
+            } catch {
+              unwritable.add(dir)
+            }
+          }),
         )
         // A watch can report its probe before the write promise settles.
         const waiting = () => pending.some((dir) => !probed.has(dir) && !unwritable.has(dir))
@@ -588,7 +593,8 @@ export function watchFiles(
         probeSeen = undefined
       }
     } finally {
-      await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true }).catch(() => {})))
+      for (const name of names) probes.delete(name)
+      await Promise.all(written.map((file) => rm(file, { force: true }).catch(() => {})))
     }
   }
 
