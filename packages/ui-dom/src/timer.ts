@@ -733,7 +733,6 @@ function getTimingKey(params: TimerControllerParams) {
     params.mode,
     params.duration,
     parseTimerTarget(params.target),
-    params.interval,
     params.overtime,
   ].join('|')
 }
@@ -741,6 +740,7 @@ function getTimingKey(params: TimerControllerParams) {
 function getFormatKey(params: TimerControllerParams) {
   const { locale } = params
   return JSON.stringify([
+    params.interval,
     params.largestUnit,
     Array.isArray(locale) ? locale.map(String) : String(locale ?? ''),
     params.labels,
