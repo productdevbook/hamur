@@ -1157,6 +1157,19 @@ describe("storage metadata details", () => {
 })
 
 describe("fs driver files", () => {
+  test("a sweep preserves a replacement published after it read an expired header", async () => {
+    const base = await tempDir()
+    const writer = fsDriver({ base })
+    await writer.setItem("shared", new Uint8Array([1]), Date.now() - 1)
+    const sweeping = fsDriver({ base }, "session", {
+      sweepEveryMs: 60_000,
+      beforeSweepRename: () => writer.setItem("shared", new Uint8Array([2])),
+    })
+    await sweeping.dispose?.()
+    expect(await writer.getItem("shared")).toEqual(new Uint8Array([2]))
+    expect(await readdir(base)).toEqual(["shared.data"])
+  })
+
   test("a failed replacement leaves no temporary file", async () => {
     const base = await tempDir()
     const kv = createStorage(fsDriver({ base }))
