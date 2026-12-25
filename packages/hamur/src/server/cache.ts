@@ -1221,6 +1221,7 @@ export function createCache<T>(
   }
   /** The fills a lookup joins, the process's on Bun and Node and its own request's on Workers. */
   const runsOf = perOwner(() => new Map<string, Run>())
+  const seeding = perOwner(() => new Set<string>())
   /** Every fill in progress whatever its owner, which `detach` reaches; on Workers a fill whose request ended goes with that request. */
   const inProgress = new LiveSet<Run>()
   /** Per key, when a refresh may run again after one failed. */
@@ -1511,12 +1512,18 @@ export function createCache<T>(
     fail: Fail,
     event: HamurEvent | undefined,
   ): Promise<Entry<T> | undefined> {
+    const pending = seeding()
+    if (pending?.has(key)) return undefined
+    pending?.add(key)
     const watcher = watch(key, true)
     let entry: Entry<T> | undefined
     try {
-      if ((await useStorage(tiers().at(-1)!).increment(`seeded:${key}`)) !== 1) return undefined
+      const storage = useStorage(tiers().at(-1)!)
+      const marker = `seeded:${key}`
+      if (await storage.hasItem(marker)) return undefined
       const found = await seed()
       if (!found || !valid(found.value) || !Number.isFinite(found.mtime)) return undefined
+      if ((await storage.increment(marker)) !== 1) return undefined
       const names = [...new Set([...known, ...(found.tags ?? []).filter((tag) => typeof tag === "string")])]
       const fill: CacheFill = {
         tags: new Map<string, TagVersions | undefined>(names.map((tag) => [tag, undefined])),
@@ -1534,6 +1541,7 @@ export function createCache<T>(
       fail(error)
       return undefined
     } finally {
+      pending?.delete(key)
       watcher.end()
     }
     const ttl = lifeTtl(s, undefined)

@@ -3755,6 +3755,27 @@ describe("multi-tier bases and integrity", () => {
     expect(await (await first).text()).toBe("live")
   })
 
+  test("query variants and missing seed files leave no permanent markers", async () => {
+    const base = freshBase()
+    const page = cachedHandler(
+      () => "live",
+      { maxAge: 60, base },
+      () => [],
+      async (fork) => (fork.url.search || fork.url.pathname !== "/page" ? undefined : builtPage()),
+    )
+    const get = async (path: string) => (await runHandler(page, event(path))).text()
+    const markers = () => useStorage(base).getKeys("seeded")
+    expect(await get("/page?a=1")).toBe("live")
+    expect(await get("/page?a=2")).toBe("live")
+    expect(await get("/missing")).toBe("live")
+    expect(await markers()).toEqual([])
+    expect(await get("/page")).toBe("seed")
+    expect(await markers()).toHaveLength(1)
+    await page.invalidate("http://localhost/page")
+    expect(await get("/page")).toBe("live")
+    expect(await markers()).toHaveLength(1)
+  })
+
   test("the isr seed marker lives in the last tier: after invalidate, an instance with an empty first tier does not seed again", async () => {
     const { redis } = tiers()
     const first = `cache-mem-${++mounts}`
