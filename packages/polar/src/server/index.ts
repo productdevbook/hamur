@@ -5,6 +5,7 @@ import type { ActionFailure, HamurEvent } from "hamur/server"
 import type { BenefitName, MeterName, ProductName } from "../index.ts"
 import type { PolarApi } from "../polar-api.ts"
 import type { Seat, SeatFailure, SeatGroup } from "./seats.ts"
+import type { License, LicenseCheck, CheckOptions, CheckFailure, ActivateOptions, ActivateFailure } from "./licenses.ts"
 import type { Order } from "./history.ts"
 import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
 import type { Who } from "./access.ts"
@@ -21,6 +22,7 @@ import {
   deletions,
   teamSeats,
   history,
+  licenses,
   plans,
   portal,
   refundOrder as refund,
@@ -31,6 +33,35 @@ import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./requ
 import type { TrackOptions } from "./usage.ts"
 
 export type { Refund, RefundOptions, RefundReason, RefundFailure } from "./refund-order.ts"
+export type {
+  License,
+  LicenseCheck,
+  Conditions,
+  CheckOptions,
+  CheckFailure,
+  ActivateOptions,
+  ActivateFailure,
+} from "./licenses.ts"
+export function getLicenses(who: Who): Promise<License[]> {
+  return licenses.getLicenses(who)
+}
+export function checkLicense(
+  benefit: BenefitName,
+  key: string,
+  options?: CheckOptions,
+): Promise<LicenseCheck | CheckFailure> {
+  return licenses.checkLicense(benefit, key, options)
+}
+export function activateLicense(
+  benefit: BenefitName,
+  key: string,
+  options: ActivateOptions,
+): Promise<LicenseCheck | ActivateFailure> {
+  return licenses.activateLicense(benefit, key, options)
+}
+export function deactivateLicense(key: string, activation: string): Promise<void> {
+  return licenses.deactivateLicense(key, activation)
+}
 export type { Order } from "./history.ts"
 export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"

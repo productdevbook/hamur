@@ -121,7 +121,7 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
       const [row, ...others] = rows()
       expect(others).toEqual([])
       expect(row).toMatchObject({ server: "sandbox", id: "u1" })
-      expect(JSON.parse(row!.state!).benefits).toEqual([{ grant: "grant-1", benefit: "pro" }])
+      expect(JSON.parse(row!.state!).benefits).toEqual([{ grant: "grant-1", benefit: "pro", licenseKey: null }])
     })
 
     test("a request no secret signed is refused, and one that is too large", async () => {

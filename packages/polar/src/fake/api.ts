@@ -308,6 +308,100 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     return [...shared("EventCreateCustomer"), missing("EventCreateCustomer", "customer_id"), ...external]
   }
 
+  function license(
+    action: "read" | "activate" | "validate" | "deactivate",
+    { change: { data, now }, key, body }: Call,
+  ): Answer {
+    if (action !== "read" && body.organization_id !== ORGANIZATION) throw notFound()
+    const grant = data.grants.find(
+      (g) => g.license && (action === "read" ? g.license.id === key : g.license.key === body.key),
+    )
+    const row = grant?.license
+    const customer = data.customers.find((c) => c.id === grant?.customer)
+    if (
+      !row ||
+      !grant ||
+      !customer ||
+      customer.deletedAt ||
+      (body.external_benefit_id !== undefined && body.external_benefit_id !== grant.benefit)
+    )
+      throw notFound()
+    const member = data.members.find(
+      (m) => m.customer_id === customer.id && (grant.member ? m.id === grant.member : m.role === "owner"),
+    )
+    const device = (d: (typeof row.devices)[number]) => ({
+      id: d.id,
+      license_key_id: row.id,
+      label: d.label,
+      created_at: d.at,
+      modified_at: null,
+      meta: d.meta,
+    })
+    const details = () => ({
+      id: row.id,
+      created_at: grant.createdAt,
+      modified_at: null,
+      organization_id: ORGANIZATION,
+      customer_id: customer.id,
+      customer: bodies.customer(customer),
+      member_id: member?.id ?? null,
+      member: member ? { id: member.id, email: member.email, external_id: member.external_id } : null,
+      benefit_id: idOf("benefit:" + grant.benefit),
+      key: row.key,
+      display_key: row.key.slice(-4),
+      status: "granted",
+      limit_activations: row.limit,
+      usage: row.usage,
+      limit_usage: row.allowed,
+      validations: 0,
+      last_validated_at: null,
+      expires_at: null,
+    })
+    if (action === "read") return { status: 200, body: { ...details(), activations: row.devices.map(device) } }
+    const conditions = isObject(body.conditions) ? body.conditions : {}
+    const purchase = { subscription: null, order: null, subscription_id: null, order_id: null }
+    if (
+      body.activation_id !== undefined &&
+      (typeof body.activation_id !== "string" ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.activation_id))
+    )
+      throw wrong("activation_id", "Input should be a valid UUID", body.activation_id, "uuid_parsing")
+    if (action === "activate") {
+      if (row.limit === null) throw new Refusal(403, "NotPermitted", "This key does not support activation")
+      if (row.devices.length >= row.limit) throw new Refusal(403, "NotPermitted", "Activation limit reached")
+      const item = {
+        id: crypto.randomUUID(),
+        label: String(body.label),
+        at: now(),
+        conditions,
+        meta: isObject(body.meta) ? body.meta : {},
+      }
+      row.devices.push(item)
+      return { status: 200, body: { ...device(item), license_key: { ...details(), ...purchase } } }
+    }
+    const active = row.devices.find((d) => d.id === String(body.activation_id).toLowerCase())
+    if (action === "deactivate") {
+      if (!active) throw notFound()
+      row.devices.splice(row.devices.indexOf(active), 1)
+      return { status: 204 }
+    }
+    if (
+      (body.activation_id != null && !active) ||
+      (active && Object.entries(active.conditions).some(([k, v]) => conditions[k] !== v))
+    )
+      throw notFound()
+    const use = body.increment_usage ?? 0
+    if (
+      typeof use !== "number" ||
+      !Number.isSafeInteger(use) ||
+      use < 0 ||
+      (row.allowed !== null && use > row.allowed - row.usage)
+    )
+      throw new Refusal(400, "BadRequest", "Usage limit exceeded")
+    row.usage += use
+    return { status: 200, body: { ...details(), ...purchase, activation: active ? device(active) : null } }
+  }
+
   const operations: Record<keyof typeof POLAR_FIELDS.operations, (call: Call) => Answer> = {
     "POST /v1/checkouts/"({ change, body }) {
       known(body, [...POLAR_FIELDS.schemas.CheckoutProductsExternalCreate, "products"])
@@ -847,6 +941,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: catalog.product(found, data.createdAt) }
     },
 
+    "GET /v1/license-keys/{id}": (call) => license("read", call),
+    "POST /v1/license-keys/activate": (call) => license("activate", call),
+    "POST /v1/license-keys/deactivate": (call) => license("deactivate", call),
+    "POST /v1/license-keys/validate": (call) => license("validate", call),
     "GET /v1/benefits/"({ change: { data }, query }) {
       const names = new Set(productsIn(data).flatMap(({ benefits }) => benefits))
       const rows = [...names].map((name) => catalog.benefit(name, data.createdAt))

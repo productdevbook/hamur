@@ -77,6 +77,22 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
   }
 
   const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
+    benefit: ([name, options]) =>
+      store.change(({ data }) => {
+        const benefit = oneOf(
+          "benefit",
+          "the benefits of polar.products",
+          catalog.names.flatMap((p) => catalog.sold(p)!.benefits),
+          name,
+        )
+        if (!isObject(options) || !isObject(options.license)) throw new Wrong("benefit", "license options", options)
+        const { activations, usage } = options.license
+        if (activations !== undefined && (!isCount(activations) || !activations))
+          throw new Wrong("benefit: activations", "a positive integer", activations)
+        if (usage !== undefined && !isCount(usage)) throw new Wrong("benefit: usage", "a nonnegative integer", usage)
+        data.licenses = (data.licenses ?? []).filter((rule) => rule.benefit !== benefit)
+        data.licenses.push({ benefit, limit: activations ?? null, allowed: usage ?? null })
+      }),
     pay: ([customer, product, options]) =>
       act((change) => {
         const { tax = 0, grant, quantity }: Record<string, unknown> = isObject(options) ? options : {}
@@ -218,6 +234,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         const { data } = change
         data.webhooks = []
         delete data.answers
+        delete data.licenses
         data.sent = []
         data.held = false
         data.failure = null

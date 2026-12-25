@@ -4,13 +4,14 @@ import { useTestLoader } from "hamur/test/internal"
 import type { PolarApi } from "./polar-api.ts"
 import type { DisputeStatus } from "./events.ts"
 import type { ControlAnswer } from "./fake/control.ts"
-import type { MeterName, ProductName } from "./index.ts"
+import type { BenefitName, MeterName, ProductName } from "./index.ts"
 import { HAMUR_E7201 } from "./diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7218 } from "./diagnostics/HAMUR_E7218.ts"
 import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 
 /** The hand of a test on the fake Polar of the app under test. A customer is named by the ID the app knows them by. */
 export interface FakePolar {
+  benefit(name: BenefitName, options: { license: { activations?: number; usage?: number } }): Promise<void>
   /** Supply a response for an operation the fake does not implement, until reset. */
   answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
     method: M,
@@ -90,6 +91,9 @@ async function call(method: keyof FakePolar, ...args: unknown[]): Promise<unknow
 
 /** Plays the buyer, the bank and the time of the fake Polar. Each method resolves once the app has answered the webhooks of what it did. */
 export const fakePolar: FakePolar = {
+  async benefit(name, options) {
+    await call("benefit", name, options)
+  },
   async answer(method, path, body) {
     await call("answer", method, path, body)
   },

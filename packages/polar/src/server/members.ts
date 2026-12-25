@@ -92,7 +92,7 @@ export async function memberCopy(
     }
     for (const grant of held.benefits) {
       if (grant.to === "member" ? grant.member && members.get(grant.member) === row.id : row.id === id)
-        benefits.push(grant)
+        benefits.push(row.id === id ? grant : { ...grant, payer: row.id })
     }
   }
   return {

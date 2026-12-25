@@ -1,4 +1,72 @@
 {
+  "LicenseKeyActivate": {
+    "organization_id": "uuid",
+    "key": "string",
+    "label": "string",
+    "conditions?": "object",
+    "meta?": "object"
+  },
+  "LicenseKeyDeactivate": {
+    "organization_id": "uuid",
+    "key": "string",
+    "activation_id": "uuid"
+  },
+  "LicenseKeyValidate": {
+    "organization_id": "uuid",
+    "key": "string",
+    "activation_id?": "uuid",
+    "external_benefit_id?": "string",
+    "increment_usage?": "integer",
+    "conditions?": "object"
+  },
+  "LicenseKeyWithActivations": {
+    "id": "uuid",
+    "member_id": "uuid|null",
+    "status": "LicenseKeyStatus",
+    "activations": "LicenseKeyActivationBase[]",
+    "key": "string",
+    "limit_activations": "integer|null",
+    "expires_at": "time|null",
+    "usage": "integer",
+    "limit_usage": "integer|null"
+  },
+  "LicenseKeyActivationBase": {
+    "id": "uuid",
+    "label": "string",
+    "created_at": "time"
+  },
+  "LicenseKeyActivationCreated": {
+    "id": "uuid",
+    "license_key": "GrantedLicenseKey"
+  },
+  "GrantedLicenseKey": {
+    "id": "uuid",
+    "customer": "LicenseKeyCustomer",
+    "customer_id": "uuid",
+    "benefit_id": "uuid",
+    "status": "\"granted\"",
+    "organization_id": "uuid",
+    "usage": "integer",
+    "expires_at": "time|null",
+    "limit_usage": "integer|null"
+  },
+  "ValidatedLicenseKey": {
+    "id": "uuid",
+    "customer": "LicenseKeyCustomer",
+    "customer_id": "uuid",
+    "activation?": "LicenseKeyActivationBase|null",
+    "limit_activations": "integer|null",
+    "status": "\"granted\"",
+    "organization_id": "uuid",
+    "usage": "integer",
+    "expires_at": "time|null",
+    "limit_usage": "integer|null"
+  },
+  "LicenseKeyCustomer": {
+    "id": "uuid",
+    "external_id?": "string|null",
+    "deleted_at": "time|null"
+  },
   "CheckoutUpdate": {
     "seats?": "integer",
     "units?": "integer"
@@ -131,6 +199,9 @@
     "ends_at": "time|null",
     "product_id": "uuid",
     "external_product_id": "string|null"
+  },
+  "BenefitGrantLicenseKeysProperties": {
+    "license_key_id?": "string"
   },
   "CustomerStateBenefitGrant": {
     "member_id": "uuid|null",
@@ -317,6 +388,7 @@
     "pagination": "Pagination"
   },
   "Product": {
+    "organization_id": "uuid",
     "id": "uuid",
     "external_id": "string|null",
     "name": "string",

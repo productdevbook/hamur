@@ -79,6 +79,14 @@ declare module "@hamur/polar" {
 
 // @hamur/polar/server
 declare module "@hamur/polar/server" {
+  export type ActivateFailure = ActionFailure<{
+    reason: "invalid" | "limit"
+  }>
+  export type ActivateOptions = {
+    label: string
+    conditions?: Conditions
+    meta?: Conditions
+  }
   type BenefitName = NameOf<"benefit">
   export interface Billing {
     access: BenefitName[]
@@ -119,6 +127,14 @@ declare module "@hamur/polar/server" {
     | "too_expensive"
     | "unused"
     | "other"
+  export type CheckFailure = ActionFailure<{
+    reason: "invalid" | "usage" | "activation"
+  }>
+  export type CheckOptions = {
+    activation?: string
+    use?: number
+    conditions?: Conditions
+  }
   export type CheckoutFailure =
     | QuantityProblem
     | {
@@ -148,8 +164,28 @@ declare module "@hamur/polar/server" {
     adopt?: (externalId: string) => boolean | Promise<boolean>
   }
   export type ClaimResult = "claimed" | "none" | "taken"
+  export type Conditions = Record<string, string | number | boolean>
   type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   interface HamurPolar {}
+  export interface License extends Omit<LicenseCheck, "customer" | "activation"> {
+    benefit: BenefitName
+    key: string
+    status: "granted" | "revoked" | "disabled"
+    activations: Array<{
+      id: string
+      label: string
+      createdAt: string
+    }>
+    activationLimit: number | null
+  }
+  export interface LicenseCheck {
+    id: string
+    customer: string | null
+    expiresAt: string | null
+    usage: number
+    usageLimit: number | null
+    activation: string | null
+  }
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
   export interface Order {
@@ -321,6 +357,11 @@ declare module "@hamur/polar/server" {
         customer: string
         member?: string
       }
+  export function activateLicense(
+    benefit: BenefitName,
+    key: string,
+    options: ActivateOptions,
+  ): Promise<LicenseCheck | ActivateFailure>
   export function assignSeat(
     event: HamurEvent,
     product: ProductName,
@@ -352,9 +393,16 @@ declare module "@hamur/polar/server" {
     product: ProductName,
     quantity: number,
   ): Promise<HamurRedirect | ActionFailure<QuantityFailure>>
+  export function checkLicense(
+    benefit: BenefitName,
+    key: string,
+    options?: CheckOptions,
+  ): Promise<LicenseCheck | CheckFailure>
   export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
+  export function deactivateLicense(key: string, activation: string): Promise<void>
   export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
+  export function getLicenses(who: Who): Promise<License[]>
   export function getOrders(
     who: Who,
     options?: {
@@ -429,8 +477,18 @@ declare module "@hamur/polar/middleware" {
 
 // @hamur/polar/test
 declare module "@hamur/polar/test" {
+  type BenefitName = NameOf<"benefit">
   type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   export interface FakePolar {
+    benefit(
+      name: BenefitName,
+      options: {
+        license: {
+          activations?: number
+          usage?: number
+        }
+      },
+    ): Promise<void>
     answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
       method: M,
       path: P,

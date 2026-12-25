@@ -30,8 +30,8 @@ describe("a customer state of Polar", () => {
     }
     expect(state as unknown).toEqual({
       benefits: [
-        { grant: "grant-1", benefit: "pro" },
-        { grant: "grant-2", benefit: "of-another-app" },
+        { licenseKey: null, grant: "grant-1", benefit: "pro" },
+        { licenseKey: null, grant: "grant-2", benefit: "of-another-app" },
       ],
       subscriptions: [subscription, { ...subscription, id: "sub-2", product: null }],
       meters: [{ meter: "api-calls", used: 12.5, included: 100, balance: 87.5 }],

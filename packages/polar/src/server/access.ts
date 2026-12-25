@@ -10,7 +10,7 @@ import { readCopy, type CustomerCopy } from "./copy.ts"
 import { customerId, requestCustomer, type Customer, type CustomerSources } from "./customer.ts"
 import type { Events } from "./events.ts"
 import { linkFor } from "./links.ts"
-import type { DatedState } from "./state.ts"
+import type { DatedState, Grant } from "./state.ts"
 import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
@@ -28,6 +28,7 @@ export interface AccessOptions extends CustomerSources {
 }
 
 export interface Access {
+  grants(call: string, who: Who): Promise<Grant[]>
   hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   getBilling(who: Who): Promise<Billing>
   refreshBilling(who: Who): Promise<Billing>
@@ -195,6 +196,24 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   }
 
   return {
+    async grants(call, who) {
+      const asked = await askedOf(call, who)
+      if (!asked) return []
+      const visible = (held: Held) =>
+        (held.copy.state?.benefits ?? []).filter(
+          (grant) =>
+            benefits.includes(grant.benefit) &&
+            (asked.member === undefined || asked.pays === true || grant.to === "member"),
+        )
+      const held = await heldBy(asked)
+      const grants = visible(held)
+      const old = new Set(
+        grants.filter((grant) => grant.licenseKey === undefined).map((grant) => grant.payer ?? held.id),
+      )
+      if (!old.size) return grants
+      for (const id of old) await store(id, await read(id))
+      return visible(await heldNow(asked))
+    },
     async asked(call, who) {
       const asked = await askedOf(call, who)
       if (!asked) return undefined
