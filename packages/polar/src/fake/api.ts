@@ -694,6 +694,23 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       )
     },
 
+    "POST /v1/orders/{id}/invoice"({ change, key }) {
+      const order = change.data.orders.find((o) => o.id === key)
+      if (!order) throw notFound()
+      order.invoice ??= { token: crypto.randomUUID(), expires: change.now() }
+      return { status: 202 }
+    },
+    "GET /v1/orders/{id}/invoice"({ change, key }) {
+      const order = change.data.orders.find((o) => o.id === key)
+      if (!order) throw notFound()
+      if (!order.invoice) throw new Refusal(404, "InvoiceDoesNotExist", "Invoice not generated")
+      if (order.invoice.expires <= change.now())
+        order.invoice = {
+          token: crypto.randomUUID(),
+          expires: new Date(Date.parse(change.now()) + 60000).toISOString(),
+        }
+      return { status: 200, body: { url: bodies.invoice(order.invoice.token) } }
+    },
     "GET /v1/orders/{id}"({ change: { data }, key }) {
       const row = data.orders.find(({ id }) => id === key)
       if (!row) throw notFound()

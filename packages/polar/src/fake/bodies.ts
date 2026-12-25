@@ -28,7 +28,10 @@ export function usedUnits(data: FakeData, externalId: string | null, meter: stri
 }
 
 /** What the file holds, written as Polar's API version 2027-01 writes it. `pageOf` gives the address of a page of the fake. */
-export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "portal", key: string) => string) {
+export function createBodies(
+  catalog: Catalog,
+  pageOf: (kind: "checkout" | "portal" | "invoice", key: string) => string,
+) {
   const dates = (createdAt: string) => ({ created_at: createdAt, modified_at: null })
 
   const customer = (row: FakeCustomer) => ({
@@ -89,6 +92,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
     row.paid ? (row.confirming > 0 ? "confirmed" : "succeeded") : row.expiresAt <= now ? "expired" : "open"
 
   return {
+    invoice: (key: string) => pageOf("invoice", key),
     customer,
     checkoutStatus,
 
@@ -229,7 +233,7 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
         billing_address: null,
         tax_id: null,
         invoice_number: `FAKE-${String(row.number).padStart(4, "0")}`,
-        is_invoice_generated: false,
+        is_invoice_generated: !!row.invoice,
         receipt_number: null,
         seats: catalog.sold(row.product)?.per === "seat" ? 1 : null,
         units: null,

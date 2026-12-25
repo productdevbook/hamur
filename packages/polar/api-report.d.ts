@@ -132,6 +132,23 @@ declare module "@hamur/polar/server" {
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
+  export interface Order {
+    id: string
+    number: string | null
+    product: ProductName
+    title: string
+    status: (typeof statuses)[number]
+    reason: string
+    amount: number
+    tax: number
+    currency: string
+    refunded: number
+    refundable: number
+    quantity: number | null
+    subscription: string | null
+    createdAt: string
+    invoice: string | null
+  }
   export type PauseFailure = {
     reason: CancelFailure["reason"] | "cancelled" | "trial" | "paused" | "until"
   }
@@ -250,6 +267,19 @@ declare module "@hamur/polar/server" {
   export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
   export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
+  export function getOrders(
+    who: Who,
+    options?: {
+      page?: number
+      perPage?: number
+    },
+  ): Promise<{
+    items: Order[]
+    page: number
+    perPage: number
+    total: number
+    pages: number
+  }>
   export function getProducts(): Promise<Product[]>
   export function getSubscriptions(who: Who): Promise<Subscription[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
@@ -276,6 +306,7 @@ declare module "@hamur/polar/server" {
     product: ProductName,
     options?: CheckoutOptions,
   ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>>
+  const statuses: readonly ["paid", "pending", "partially_refunded", "refunded", "void"]
   export function trackUsage(who: Who, meter: MeterName, options?: TrackOptions): Promise<void>
 }
 

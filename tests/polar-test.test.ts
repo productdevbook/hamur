@@ -39,6 +39,7 @@ const CUSTOMER = `export default async (event) => {
 `
 
 const BILLING = `import {
+  getOrders,
   changePlan,
   claimPurchases,
   deleteCustomer,
@@ -59,6 +60,8 @@ export const pro = defineHandler({
   middleware: [requireAccess("pro")],
   handler: () => ({ secret: 42 }),
 })
+
+export const history = defineHandler({ route: "/history", method: "GET", raw: true, handler: (_, { event }) => getOrders(event) })
 
 export const billing = defineHandler({
   route: "/billing",
@@ -130,7 +133,7 @@ export const buy = defineHandler({
 
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
-export { billing, buy, buyAsGuest, buyPro, buyYearly, claim, count, goYearly, leave, manage, prices, pro } from "./billing.ts"
+export { history, billing, buy, buyAsGuest, buyPro, buyYearly, claim, count, goYearly, leave, manage, prices, pro } from "./billing.ts"
 export { runSync, toldEvents } from "./told.ts"
 
 export default defineServer({
@@ -211,6 +214,19 @@ test("a customer who paid gets in, until the payment fails or the subscription e
   expect(await status()).toBe(200)
   await fakePolar.renew("u1")
   expect(await status()).toBe(403)
+})
+
+test("the invoice under the app base opens only for the payer", async () => {
+  await fakePolar.pay("u71", "handbook")
+  const history = await (await askAs("u71", "/history")).json()
+  const path = history.items[0].invoice
+  expect(path).toStartWith("/shop/_hamur/polar/invoice/")
+  const belowBase = path.slice("/shop".length)
+  expect((await askAs("u72", belowBase)).status).toBe(404)
+  const response = await askAs("u71", belowBase)
+  expect(response.status).toBe(302)
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer")
+  expect(await (await fetch(below(response.headers.get("location")!))).text()).toContain("FAKE-")
 })
 
 test("listeners hear of the payment and of the access", async () => {

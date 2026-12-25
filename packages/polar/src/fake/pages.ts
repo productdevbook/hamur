@@ -211,5 +211,17 @@ ${back(returnUrl)}`,
     return answer
   }
 
-  return { checkout, portal }
+  function invoice(event: HamurEvent, key: string) {
+    return store.change((change) => {
+      const row = change.data.orders.find((o) => o.invoice?.token === key)
+      if (event.request.method !== "GET" || !row?.invoice || row.invoice.expires <= change.now())
+        return missing("Open the invoice from the app again.")
+      const order = bodies.order(change.data, row)
+      return page(
+        "Invoice",
+        html`<h1>Invoice ${order.invoice_number}</h1><p>${titleOf(row.product)}, ${money(order.total_amount)}</p>`,
+      )
+    })
+  }
+  return { checkout, portal, invoice }
 }

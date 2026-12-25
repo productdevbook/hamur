@@ -28,7 +28,7 @@ export type Fake = ReturnType<typeof createFake>
 /** Polar's side of the module, played in process: its API, its checkout and portal, its webhooks, and the hand of `fakePolar`. */
 export function createFake({ file, baseURL, origin, post, after, log, now, products, meters }: FakeOptions) {
   const base = `${baseURL.replace(/\/+$/, "")}/_hamur/polar`
-  const pathOf = (kind: "checkout" | "portal", key: string) => `${base}/fake/${kind}/${key}`
+  const pathOf = (kind: "checkout" | "portal" | "invoice", key: string) => `${base}/fake/${kind}/${key}`
   const shared = sharedOf(file)
   const store = createStore(file, now)
   const catalog = createCatalog({ products, meters })
@@ -50,6 +50,7 @@ export function createFake({ file, baseURL, origin, post, after, log, now, produ
       return response
     },
 
-    page: (event: HamurEvent, kind: "checkout" | "portal", key: string): Promise<Response> => pages[kind](event, key),
+    page: (event: HamurEvent, kind: "checkout" | "portal" | "invoice", key: string): Promise<Response> =>
+      pages[kind](event, key),
   }
 }

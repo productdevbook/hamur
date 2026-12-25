@@ -588,6 +588,27 @@ Use POST handlers with the same payer requirement as `getSubscriptions`. Your ap
 
 With the fake, `renew` applies a scheduled pause. Call it again at or after `until` to restart. After a restart use `renew` or `failPayment` to simulate the later charge.
 
+### `getOrders`
+
+```ts
+function getOrders(
+  who: Who,
+  options?: { page?: number; perPage?: number },
+): Promise<{
+  items: Order[]
+  page: number
+  perPage: number
+  total: number
+  pages: number
+}>
+```
+
+Reads the orders of this shop’s products from Polar with `orders:read`, newest first, excluding drafts. Pages start at 1 with 20 orders by default and at most 100. Pass the event on a billing page. Only the payer may see the orders. Reserve `{ customer: id }` for trusted server code.
+
+An order has `id`, invoice `number` or null, `product`, `title`, `status`, billing `reason`, `createdAt`, `subscription` and `quantity` (both nullable), `currency` and amounts in the smallest currency unit. Both `amount` and `refunded` include tax. `tax` is the original tax. `refundable` excludes tax.
+
+`invoice` is null for pending or void orders. Otherwise it points to `_hamur/polar/invoice/<order>` under the app base. Open that path with an ordinary link. Guests go to the account page. A team member who cannot pay gets 403, an unknown order or another customer’s order gets 404. After 30 requests in a minute the customer gets 429. If billing details are missing the customer goes to the portal. A document still being generated after four seconds gives 503 with `Retry-After: 5`. The app redirects to a private, temporary link once it is ready.
+
 ### `refundOrder`
 
 **A refund alone leaves benefits and future charges in place.** Use `revoke: true` to end access too. This function has no customer argument. Authorize the admin in your POST handler before calling it, as in the [payments guide](/polar#refund-a-payment). Give the token `orders:read`, `products:read`, `refunds:read` and `refunds:write`, plus `subscriptions:write` to end a plan.

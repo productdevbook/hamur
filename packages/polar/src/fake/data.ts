@@ -92,6 +92,7 @@ export interface FakeOrder {
   /** The price, without the tax on top of it, as is what was refunded of it. */
   amount: number
   tax: number
+  invoice?: { token: string; expires: string }
   disputed?: boolean
   refunded: number
   /** The period it pays for. */
