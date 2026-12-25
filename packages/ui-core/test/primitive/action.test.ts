@@ -52,7 +52,7 @@ describe('switchPrimitive: checkedChangeAction', () => {
 
   it('consumes a lazy thenable once per change', async () => {
     const write = vi.fn((resolve: () => void) => resolve())
-    const lazy = Object.defineProperty({}, 'then', { value: write })
+    const lazy = new Proxy({}, { get: (_, key) => (key === 'then' ? write : undefined) })
     const instance = create({ checkedChangeAction: () => lazy })
     instance.api.toggle()
     await flush()
