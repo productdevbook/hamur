@@ -821,7 +821,8 @@ export class ImageCropperController {
     if (
       gesture &&
       (params.disabled ||
-        (params.readOnly && (params.fixedArea || gesture.kind === 'move' || gesture.kind === 'resize')))
+        (params.readOnly &&
+          (params.fixedArea || gesture.kind === 'move' || gesture.kind === 'resize')))
     ) {
       this.pointers.clear()
       this.endGesture(false)

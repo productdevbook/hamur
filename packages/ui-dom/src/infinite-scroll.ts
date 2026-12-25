@@ -943,7 +943,8 @@ export class InfiniteScrollController {
     const candidates =
       index < 0 ? ordered : side === 'start' ? ordered.slice(0, index) : ordered.slice(index + 1)
     const growth = Math.max(0, count - runtime.countAtLoad)
-    const added = count === ordered.length && index >= 0 ? Math.min(growth, candidates.length) : growth
+    const added =
+      count === ordered.length && index >= 0 ? Math.min(growth, candidates.length) : growth
     const pressed = runtime.pressed
     runtime.pressed = null
     if (!runtime.pending) {

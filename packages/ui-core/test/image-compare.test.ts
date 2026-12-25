@@ -159,7 +159,9 @@ describe('getImageCompareValueAtPointer', () => {
 
   it('snaps from the top once when the step does not divide 100', () => {
     const finger = { x: 200, y: 70 }
-    expect(getImageCompareValueAtPointer({ ...VERTICAL, rect, finger, offset: 0, step: 30 })).toBe(30)
+    expect(getImageCompareValueAtPointer({ ...VERTICAL, rect, finger, offset: 0, step: 30 })).toBe(
+      30,
+    )
   })
 
   it('keeps the offset of a press on the Handle', () => {

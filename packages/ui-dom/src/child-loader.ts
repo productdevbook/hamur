@@ -111,7 +111,11 @@ export class ChildLoader {
         if (selection !== this.selection) return
         const model = getModel()
         if (pending.some((node) => model.find(node.value)?.children === null)) return
-        const next = projectTreeCascadeValue(model, normalizeTreeCascadeValue(model, value), 'leaves')
+        const next = projectTreeCascadeValue(
+          model,
+          normalizeTreeCascadeValue(model, value),
+          'leaves',
+        )
         this.select(next, true, getModel, commit, needsLoad)
       }, 0)
     })

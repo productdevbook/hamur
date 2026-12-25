@@ -729,12 +729,7 @@ function getValueKey(value: TimerValue) {
 }
 
 function getTimingKey(params: TimerControllerParams) {
-  return [
-    params.mode,
-    params.duration,
-    parseTimerTarget(params.target),
-    params.overtime,
-  ].join('|')
+  return [params.mode, params.duration, parseTimerTarget(params.target), params.overtime].join('|')
 }
 
 function getFormatKey(params: TimerControllerParams) {

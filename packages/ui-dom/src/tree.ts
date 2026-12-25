@@ -216,7 +216,12 @@ export interface TreeControllerParams {
   getValue(): unknown
   getExpanded(): readonly unknown[]
   /** Reports a new value; the adapter builds the details and commits unless canceled. */
-  commit(value: unknown, reason: TreeCommitReason, event: Event, extra: TreeValueChangeExtra): boolean | void
+  commit(
+    value: unknown,
+    reason: TreeCommitReason,
+    event: Event,
+    extra: TreeValueChangeExtra,
+  ): boolean | void
   /** Reports a new expansion; returns whether it was applied (not canceled). */
   commitExpanded(
     expanded: unknown[],

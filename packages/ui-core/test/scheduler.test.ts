@@ -64,8 +64,12 @@ describe('scheduler', () => {
   it('checks timed month drops against occupied days up to the exclusive end', () => {
     const month = model({ view: 'month', isSlotUnavailable: (day) => day === '2026-11-11' })
     const start = '2026-11-10T10:00' as DateTimeString
-    expect(isSchedulerRangeAvailable(month, { start, end: '2026-11-11T11:00' as DateTimeString })).toBe(false)
-    expect(isSchedulerRangeAvailable(month, { start, end: '2026-11-11T00:00' as DateTimeString })).toBe(true)
+    expect(
+      isSchedulerRangeAvailable(month, { start, end: '2026-11-11T11:00' as DateTimeString }),
+    ).toBe(false)
+    expect(
+      isSchedulerRangeAvailable(month, { start, end: '2026-11-11T00:00' as DateTimeString }),
+    ).toBe(true)
   })
 
   describe('wall-clock values', () => {
