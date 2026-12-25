@@ -656,3 +656,37 @@ test("an existing invitation for the buyer finishes assignment without claiming 
   expect(await app.access.hasAccess(app.visit("alice"), "pro")).toBe(false)
   expect(isActionFailure(await app.checkout.startCheckout(app.visit("alice"), "pass" as ProductName))).toBe(false)
 })
+
+test.each([400, 422])("the first seat is settled on a permanent %i", async (status) => {
+  await shop()
+  await app.act("holdWebhooks")
+  await buy("seats")
+  app.state.seatRefusal = status
+  await app.sync(20)
+  await app.sync(20)
+  expect(await app.db.first`select seat_user from polar_checkouts`).toEqual({ seat_user: null })
+  expect(app.logs.filter((record) => JSON.stringify(record).includes("HAMUR_W7234"))).toHaveLength(1)
+})
+test("bind only unowned members", async () => {
+  app = await fakeApp({ products })
+  await app.act("pay", "alice", "flat")
+  await app.settle()
+  expect(await app.claimPurchases(app.visit("bob"), { verifiedEmail: "alice@buyer.test" })).toBe("taken")
+})
+test.each(["seats", "pass"])("removing a first seat settles a retry for %s", async (product) => {
+  await shop()
+  await buy(product)
+  await app.settle()
+  const event = app.visit("alice")
+  const group = (await app.teamSeats.getSeats(event))[0]!
+  const seat = group.seats[0]!
+  await app.db.run`update polar_checkouts set seat_user='alice',seat_email='alice@buyer.test',seat_due=${new Date(0)}`
+  await app.teamSeats.revokeSeat(event, seat.id)
+  const query = product === "pass" ? { order_id: group.id } : { subscription_id: group.id }
+  expect(await app.call("GET", "/v1/customer-seats", { query })).toMatchObject({
+    data: { seats: [{ status: "revoked", member_id: null }] },
+  })
+  expect(await app.db.first`select seat_user from polar_checkouts`).toEqual({ seat_user: null })
+  await app.sync(10)
+  expect((await app.teamSeats.getSeats(event))[0]?.free).toBe(1)
+})

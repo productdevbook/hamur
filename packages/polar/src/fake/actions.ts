@@ -47,6 +47,9 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     data.grants = data.grants.filter(
       (held) => held.source !== source || (benefits.includes(held.benefit) && !!held.member === seats),
     )
+    if (subscription?.status === "canceled") {
+      for (const seat of data.seats) if (seat.subscription_id === source) seat.status = "revoked"
+    }
     if (seats) {
       for (const seat of data.seats.filter(
         (s) => (s.subscription_id ?? s.order_id) === source && s.status === "claimed",

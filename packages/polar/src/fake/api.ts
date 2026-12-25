@@ -642,9 +642,22 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       const seats = data.seats.filter(
         (s) => (s.subscription_id ?? s.order_id) === (query.get("subscription_id") ?? query.get("order_id")),
       )
+      const purchase = query.has("subscription_id")
+        ? data.subscriptions.find((s) => s.id === query.get("subscription_id"))
+        : data.orders.find((o) => o.id === query.get("order_id"))
+      if (!purchase) throw notFound()
+      const total = purchase.quantity ?? 1
       return {
         status: 200,
-        body: { seats: seats.map((s) => ({ ...s, member: data.members.find((m) => m.id === s.member_id) ?? null })) },
+        body: {
+          total_seats: total,
+          available_seats: total - seats.filter((s) => s.status !== "revoked").length,
+          seats: seats.map((s) => {
+            if (s.status === "revoked") return { ...s, member_id: null, member: null, email: null }
+            const member = data.members.find((m) => m.id === s.member_id) ?? null
+            return { ...s, member, email: member?.email ?? null }
+          }),
+        },
       }
     },
     "POST /v1/customer-seats"({ change, body }) {
@@ -668,11 +681,15 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         )
           throw new Refusal(400, "MemberEmailMismatch", "Member ID and address do not match")
       }
-      if (!member && typeof body.email === "string" && typeof body.external_member_id === "string") {
+      if (!member && typeof body.email === "string")
+        member = data.members.find(
+          (m) => m.customer_id === customer.id && m.email.toLowerCase() === String(body.email).toLowerCase(),
+        )
+      if (!member && typeof body.email === "string") {
         member = {
           id: crypto.randomUUID(),
           customer_id: customer.id,
-          external_id: body.external_member_id,
+          external_id: typeof body.external_member_id === "string" ? body.external_member_id : null,
           email: body.email,
           role: "member",
         }
@@ -684,19 +701,29 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         (purchase.quantity ?? 1)
       )
         throw new Refusal(400, "SeatNotAvailable", "No seats")
+      const places = data.seats.filter((s) => (s.subscription_id ?? s.order_id) === purchase.id)
+      if (places.some((s) => s.status !== "revoked" && s.member_id === member.id))
+        throw new Refusal(400, "SeatAlreadyAssigned", "Already assigned")
+      const old = places.find((s) => s.status === "revoked")
       const seat = {
-        id: crypto.randomUUID(),
+        id: old?.id ?? crypto.randomUUID(),
         customer_id: customer.id,
         member_id: member.id,
         order_id: order?.id ?? null,
         subscription_id: subscription?.id ?? null,
         status: body.immediate_claim ? "claimed" : "pending",
       }
-      data.seats.push(seat)
+      if (old) Object.assign(old, seat)
+      else data.seats.push(seat)
       if (subscription) actions.grantSubscription(change, subscription)
       else actions.grant(change, customer.id, purchase.id, catalog.held(purchase.product).benefits)
       actions.sendState(change, customer)
       return { status: 200, body: { ...seat, member } }
+    },
+    "POST /v1/customer-seats/{seat_id}/resend"({ change, key }) {
+      const seat = change.data.seats.find((s) => s.id === key && s.status === "pending")
+      if (!seat) throw notFound()
+      return { status: 200, body: { ...seat, member: change.data.members.find((m) => m.id === seat.member_id) } }
     },
     "DELETE /v1/customer-seats/{seat_id}"({ change, key }) {
       const { data } = change

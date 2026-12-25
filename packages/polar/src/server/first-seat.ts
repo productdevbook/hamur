@@ -84,7 +84,7 @@ async function assign(
     if (prior && (prior.ended_at || (prior.user_id && prior.user_id !== user))) return "blocked"
   }
   const held = list.data.seats.filter(isObject).find((s) => s.member_id === target && s.customer_id === polarId)
-  if (held?.status === "revoked" || held?.status === "pending") return true
+  if (held?.status === "pending") return true
   let seat: unknown = held
   if (!seat) {
     const body = {
@@ -92,28 +92,14 @@ async function assign(
       immediate_claim: true,
       ...(target ? { member_id: target } : { email, external_member_id: user }),
     }
-    const waiting =
-      await db.first`select name from polar_sync where server=${server} and name='seats' and due_at>${new Date(now())}`
-    if (waiting) return false
-    const answer = await call("POST", path, { body }).catch(async (error) => {
-      const seconds = retrySeconds(error)
-      if (seconds !== undefined) {
-        const due = new Date(now() + seconds * 1000)
-        if (db.dialect === "mysql")
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on duplicate key update due_at=greatest(due_at,values(due_at))`
-        else
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
-      }
-      throw error
-    })
+    if (await seatWait(db, server, now)) return false
+    if (
+      !(await db.first`select seat_user from polar_checkouts where server=${server} and checkout_id=${row.checkout_id} and seat_user=${user}`)
+    )
+      return true
+    const answer = await postSeat(db, server, call, now, path, body)
     if (!answer.ok) {
-      if (
-        answer.status === 400 &&
-        (answer.type === "SeatNotAvailable" ||
-          answer.type === "MemberEmailMismatch" ||
-          answer.type === "SeatAlreadyAssigned")
-      )
-        return "blocked"
+      if (answer.status === 400 || answer.status === 422) return "blocked"
       throw refused("POST", path, answer)
     }
     seat = answer.data
@@ -185,4 +171,33 @@ export function waitingSeats(db: Database, server: PolarServer, now: number) {
   return db.sql<{
     checkout_id: string
   }>`select checkout_id from polar_checkouts where server=${server} and seat_due<=${new Date(now)} and (paid_at is not null or check_at is null or check_at<=${new Date(now)}) order by seat_due limit 50`
+}
+
+export async function seatWait(db: Database, server: PolarServer, now: () => number) {
+  const at = now()
+  const row = await db.first<{
+    due_at: Date | string
+  }>`select due_at from polar_sync where server=${server} and name='seats' and due_at>${new Date(at)}`
+  return row ? Math.ceil((new Date(row.due_at).getTime() - at) / 1000) : 0
+}
+
+export async function postSeat(
+  db: Database,
+  server: PolarServer,
+  call: PolarCall,
+  now: () => number,
+  path: string,
+  body?: object,
+) {
+  return await call("POST", path, { body }).catch(async (error) => {
+    const seconds = retrySeconds(error)
+    if (seconds !== undefined) {
+      const due = new Date(now() + seconds * 1000)
+      if (db.dialect === "mysql")
+        await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on duplicate key update due_at=greatest(due_at,values(due_at))`
+      else
+        await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
+    }
+    throw error
+  })
 }

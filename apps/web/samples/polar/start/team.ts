@@ -1,5 +1,5 @@
 import type { PolarProduct } from "@hamur/polar"
-import { changeQuantity, hasAccess, startCheckout } from "@hamur/polar/server"
+import { assignSeat, changeQuantity, getSeats, hasAccess, revokeSeat, startCheckout } from "@hamur/polar/server"
 import type { HamurEvent } from "hamur/server"
 
 export const teamPlan: PolarProduct = { interval: "month", per: "seat", benefits: ["pro"] }
@@ -26,4 +26,18 @@ export function buyForOthers(event: HamurEvent) {
 
 export function resize(event: HamurEvent, quantity: number) {
   return changeQuantity(event, "pro-monthly", quantity)
+}
+
+export function roster(event: HamurEvent) {
+  return getSeats(event)
+}
+
+// In a POST handler, look up the verified address in your own team directory.
+export function addPerson(event: HamurEvent, email: string, userId?: string) {
+  return assignSeat(event, "pro-monthly", { id: userId, email }, userId ? {} : { invite: true })
+}
+
+// Submit the seat's id from the roster.
+export function removePerson(event: HamurEvent, seatId: string) {
+  return revokeSeat(event, seatId)
 }

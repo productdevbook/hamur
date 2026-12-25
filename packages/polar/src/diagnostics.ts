@@ -245,4 +245,11 @@ export const DIAGNOSTICS = {
     cause: "A quantity was given for a flat product.",
     fix: 'Omit the quantity or configure the product with `per: "seat"` or `per: "unit"` to match its price.',
   },
+  HAMUR_W7238: {
+    title: "A seat could not be reassigned",
+    message:
+      "seat for purchase {purchase} could not be reassigned. Check the places in Polar and give the seat manually",
+    cause: "Polar refused the assignment or the place was taken during a retry.",
+    fix: "Check the seat list and assign a free place in Polar.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

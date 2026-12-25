@@ -17,6 +17,7 @@ import { PolarRefusedError, refused, unreadable, type PolarCall } from "./reques
 import { dueRefunds, endRefund, moveRefund, noteRefunds, refundOf } from "./refunds.ts"
 import { isObject, type CustomerState, type DatedState } from "./state.ts"
 import type { Usage } from "./usage.ts"
+import { acceptInvite, dueInvites, forgetUnused } from "./seat-claims.ts"
 import { firstSeat, waitingSeats } from "./first-seat.ts"
 import { sellsSeats } from "./billing.ts"
 import { HAMUR_W7221 } from "../diagnostics/HAMUR_W7221.ts"
@@ -382,6 +383,7 @@ export function createSync({
     await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before} and delete_at is null`
     await deleteGuestCheckouts(db, server, before)
     await db.run`delete from polar_sync where server=${server} and name like 'refund-call:%' and due_at<=${at(-24 * HOUR)}`
+    if (sellsSeats(names)) await forgetUnused(db, server, at())
     await deleteGuestCounts(db, server, at(-HOUR))
     if (!goesOn()) return
     await products.refreshAll()
@@ -415,7 +417,20 @@ export function createSync({
             if (sellsSeats(names))
               for (const row of await waitingSeats(database(), server, now())) {
                 if (!run.goesOn()) break
-                await firstSeat(database(), server, call, now, row.checkout_id, log)
+                try {
+                  await firstSeat(database(), server, call, now, row.checkout_id, log)
+                } catch (error) {
+                  log.error(error, "polar: first seat will be tried again")
+                }
+              }
+            if (sellsSeats(names))
+              for (const row of await dueInvites(database(), server, at())) {
+                if (!run.goesOn()) break
+                try {
+                  await acceptInvite(database(), server, call, now, row, log)
+                } catch (error) {
+                  log.error(error, "polar: seat invitation will be tried again")
+                }
               }
           },
         },
@@ -460,6 +475,7 @@ export function createSync({
       const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
       if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true
       if (sellsSeats(names) && (await waitingSeats(database(), server, now())).length) return true
+      if (sellsSeats(names) && (await dueInvites(database(), server, at())).length) return true
       return deletions.isDue()
     },
 

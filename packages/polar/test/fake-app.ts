@@ -30,6 +30,7 @@ import {
   type PolarMethod,
   type PolarRequestOptions,
 } from "../src/server/request.ts"
+import { createSeats } from "../src/server/seats.ts"
 import { createShop } from "../src/server/shop.ts"
 import { createSync } from "../src/server/sync.ts"
 import { createUsage } from "../src/server/usage.ts"
@@ -72,6 +73,8 @@ interface FakeAppState {
   emailVerified: unknown
   /** Runs once, before Polar is asked to make a customer. */
   beforeCustomer: (() => Promise<unknown>) | undefined
+  seatRefusal?: number
+  afterRemoval?: () => void
   beforeCall?: (method: string, path: string) => void
   afterLookup?: (path: string) => Promise<void>
   /** Runs once, after Polar made a checkout and before the app has its answer. */
@@ -175,6 +178,7 @@ export async function fakeApp({
     const answer = await callPolar(polar, method, path, options).finally(async () => {
       if (failing) await fake.control({ method: "fail", args: [null] })
     })
+    if (method === "DELETE" && path.startsWith("/v1/customer-seats/")) state.afterRemoval?.()
     if (method === "GET") await state.afterLookup?.(path)
     const after = state.afterCheckout
     if (method === "POST" && path === "/v1/checkouts/" && after) {
@@ -228,6 +232,9 @@ export async function fakeApp({
     async call(...[method, path, options]: Parameters<typeof call>) {
       state.beforeCall?.(method, path)
       synced.push(`${method} ${path}`)
+      if (method === "POST" && path === "/v1/customer-seats" && state.seatRefusal)
+        return { at: undefined, ok: false as const, status: state.seatRefusal, type: "InvalidInput", detail: null }
+
       if (state.silent?.(path)) throw unavailable("did not answer", {})
       return callPolar(polar, method, path, options)
     },
@@ -344,6 +351,7 @@ export async function fakeApp({
     db,
     products,
     access,
+    teamSeats: createSeats(shop, (work) => afterwards.push(work)),
     checkout: createCheckout(shop),
     refundWith: (send: typeof call = call) =>
       createRefundOrder({ ...base, call: send, externalIdOf: products.externalIdOf, log: () => log }),

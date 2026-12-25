@@ -7,6 +7,7 @@ import { refused, unreadable, type PolarCall } from "./request.ts"
 import { isObject, type CustomerState, type Grant } from "./state.ts"
 
 interface Member {
+  unused_since?: Date | string | null
   email: string | null
   member_id: string
   user_id: string | null
@@ -29,10 +30,10 @@ export function memberWrites(
   const write =
     db.dialect === "mysql"
       ? db.run`insert into polar_members(server,member_id,customer_id,polar_id,owner,user_id,email) values (${server},${member},${id},${polarId},${+owner},${user},${address})
- on duplicate key update owner=if(customer_id=values(customer_id) and polar_id=values(polar_id),values(owner),owner),
+ on duplicate key update unused_since=null,owner=if(customer_id=values(customer_id) and polar_id=values(polar_id),values(owner),owner),
  user_id=if(customer_id=values(customer_id) and polar_id=values(polar_id) and ended_at is null,coalesce(user_id,values(user_id)),user_id),email=if(user_id is null,coalesce(email,values(email)),null)`
       : db.run`insert into polar_members(server,member_id,customer_id,polar_id,owner,user_id,email) values (${server},${member},${id},${polarId},${+owner},${user},${address})
- on conflict (server,member_id) do update set owner=excluded.owner,user_id=coalesce(polar_members.user_id,excluded.user_id),email=case when coalesce(polar_members.user_id,excluded.user_id) is null then coalesce(polar_members.email,excluded.email) else null end
+ on conflict (server,member_id) do update set unused_since=null,owner=excluded.owner,user_id=coalesce(polar_members.user_id,excluded.user_id),email=case when coalesce(polar_members.user_id,excluded.user_id) is null then coalesce(polar_members.email,excluded.email) else null end
  where polar_members.customer_id=excluded.customer_id and polar_members.polar_id=excluded.polar_id and polar_members.ended_at is null`
   if (!user) return [write]
   // A grant can arrive after deleteCustomer, even while the first seat is being given.
@@ -102,7 +103,7 @@ export async function memberCopy(
 }
 
 type Row = Record<string, unknown>
-export async function pages(call: PolarCall, path: string, query: Record<string, string | boolean>) {
+export async function pages(call: PolarCall, path: string, query: Record<string, string | boolean | string[]>) {
   const rows: Row[] = []
   for (let page = 1; ; page++) {
     const result = await call("GET", path, { query: { ...query, page, limit: 100 } })
@@ -213,7 +214,7 @@ export async function prepareGrants(
   const state = { ...input, benefits }
   if (!polarId || !benefits.length) return state
   const readMembers = () =>
-    db.sql<Member>`select member_id,user_id,owner,ended_at,email from polar_members where server=${server} and customer_id=${id} and polar_id=${polarId}`
+    db.sql<Member>`select member_id,user_id,owner,ended_at,email,unused_since from polar_members where server=${server} and customer_id=${id} and polar_id=${polarId}`
   const members = new Map((await readMembers()).map((m) => [m.member_id, m]))
   const writes: ReturnType<typeof memberWrites>[] = []
   const details = new Map<string, Row>()
@@ -227,9 +228,10 @@ export async function prepareGrants(
       const external = detail ? detail.external_id : g.user
       const owner = detail ? detail.role === "owner" : external === id
       const user = typeof external === "string" && external !== id ? external : null
-      const email = typeof detail?.email === "string" ? detail.email : null
+      const email = external !== id && typeof detail?.email === "string" ? detail.email : null
       if (
         !prior ||
+        prior.unused_since ||
         (!prior.user_id && (user || (!prior.email && email))) ||
         (detail && Number(prior.owner) !== +owner)
       ) {

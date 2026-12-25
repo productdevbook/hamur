@@ -1,5 +1,7 @@
 import { clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { HamurEvent } from "hamur/server"
+import { claimAddress } from "./seat-claims.ts"
+import { sellsSeats } from "./billing.ts"
 import { hasCheckout } from "./checkouts.ts"
 import { deletedAt } from "./copy.ts"
 import { customerPath } from "./read-state.ts"
@@ -89,18 +91,33 @@ export function createClaim(shop: Shop) {
         expected: "a function that says whether an external ID is no account of this app",
         shown: typeof adopt,
       })
-    const { id, linked } = await shop.standing(event, await shop.buyer(event))
+    const seats = sellsSeats(shop.names)
+    const visitor = await shop.buyer(event, seats)
+    const user = visitor.member?.id ?? visitor.linked?.id ?? visitor.id
+    const teams = seats
+      ? await claimAddress(database(), server, call, shop.now, email.toLowerCase(), user, event.log)
+      : new Set<string>()
+    for (const team of teams) {
+      try {
+        await shop.refresh(team)
+      } catch (error) {
+        noteFailure(event, error)
+      }
+    }
+    if (teams.size) clearMemo(event)
+    if (visitor.pays === false) return teams.size ? "claimed" : "none"
+    const { id, linked } = await shop.standing(event, visitor)
     // Before Polar has it for good, since the customer could never be asked about.
     customerPath(id)
     const found = await customersWith(email)
-    if (!found.length) return "none"
+    if (!found.length) return teams.size ? "claimed" : "none"
     let owner = id
     if (!found.some(({ externalId }) => externalId === id)) {
-      if (linked !== undefined) return "taken"
+      if (linked !== undefined) return teams.size ? "claimed" : "taken"
       const free = found.find(({ externalId }) => externalId === null)
       if (!free) owner = found[0]!.externalId!
       const given = await (free ? give(free.id, id) : link(id, owner, found[0]!.id, email, adopt))
-      if (given !== "claimed") return given
+      if (given !== "claimed") return teams.size ? "claimed" : given
     }
     try {
       await shop.refresh(owner)

@@ -317,7 +317,10 @@ export async function callPolar(
     const { status } = response
     const wait = retryAfter(response)
     // A refund has no idempotency key. Only the caller can retry after checking the refund list.
-    if ((status === 429 && !(method === "POST" && path === "/v1/refunds/")) || (status >= 500 && method === "GET")) {
+    if (
+      (status === 429 && !(method === "POST" && (path === "/v1/refunds/" || path.startsWith("/v1/customer-seats")))) ||
+      (status >= 500 && method === "GET")
+    ) {
       if (sent < REPEATS && (wait ?? pause) <= LONGEST_WAIT) {
         await deps.sleep(wait ?? pause)
         continue

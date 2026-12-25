@@ -246,6 +246,27 @@ declare module "@hamur/polar/server" {
   export type ResumeFailure = {
     reason: CancelFailure["reason"] | "unpaid" | "paused"
   }
+  export interface Seat {
+    id: string
+    user: string | null
+    email: string
+    status: "pending" | "claimed"
+  }
+  export type SeatFailure =
+    | {
+        reason: "none" | "unpaid" | "full" | "email"
+      }
+    | {
+        reason: "wait"
+        seconds: number
+      }
+  export interface SeatGroup {
+    id: string
+    product: ProductName
+    total: number
+    free: number
+    seats: Seat[]
+  }
   export interface Subscription {
     id: string
     product: ProductName
@@ -276,6 +297,17 @@ declare module "@hamur/polar/server" {
         customer: string
         member?: string
       }
+  export function assignSeat(
+    event: HamurEvent,
+    product: ProductName,
+    person: {
+      id?: string
+      email: string
+    },
+    options?: {
+      invite?: true
+    },
+  ): Promise<Seat | ActionFailure<SeatFailure>>
   export function cancelPlan(
     event: HamurEvent,
     product: ProductName,
@@ -313,6 +345,7 @@ declare module "@hamur/polar/server" {
     pages: number
   }>
   export function getProducts(): Promise<Product[]>
+  export function getSeats(event: HamurEvent): Promise<SeatGroup[]>
   export function getSubscriptions(who: Who): Promise<Subscription[]>
   export function hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   export function openPortal(event: HamurEvent): Promise<HamurRedirect | ActionFailure<PortalFailure>>
@@ -333,6 +366,7 @@ declare module "@hamur/polar/server" {
       charge?: true
     },
   ): Promise<HamurRedirect | ActionFailure<ResumeFailure>>
+  export function revokeSeat(event: HamurEvent, seat: string): Promise<void>
   export function startCheckout(
     event: HamurEvent,
     product: ProductName,
