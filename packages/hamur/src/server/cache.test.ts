@@ -31,7 +31,7 @@ import {
 } from "./cache.ts"
 import { sharedRequestContext, useEvent, withEvent, type RequestStore } from "./context.ts"
 import { getCookie, getSignedCookie, setCookie } from "./cookie.ts"
-import { useSession } from "./session.ts"
+import { flushSessions, useSession } from "./session.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventSettings, requestEvent, type HamurEvent } from "./event.ts"
 import { eventHandler, runHandler, type EventHandler } from "./handler.ts"
@@ -415,20 +415,32 @@ describe("cachedHandler", () => {
     }
   })
 
-  test("a stored session without a cookie still prevents sharing", async () => {
+  test("a read-only storage session can share an answer for the same cookie", async () => {
     const options = { storage: freshBase(), password: "p".repeat(32), maxAge: 60 }
+    const issue = async (visit: number) => {
+      const owner = event()
+      await (await useSession(owner, options)).update({ visit })
+      const [line] = await flushSessions(owner)
+      return line![1].split(";")[0]!
+    }
+    const first = await issue(1)
+    const second = await issue(2)
     let calls = 0
     const handler = cachedHandler(
       async (fork) => {
-        await useSession(fork, options)
-        return String(++calls)
+        const session = await useSession(fork, options)
+        return `${session.data.visit}/${++calls}`
       },
-      { maxAge: 60, base: freshBase() },
+      { maxAge: 60, base: freshBase(), varies: ["cookie"] },
     )
-    for (const visit of ["1", "2"]) {
-      const response = await runHandler(handler, event())
+    for (const [cookie, value] of [
+      [first, "1/1"],
+      [first, "1/1"],
+      [second, "2/2"],
+    ] as const) {
+      const response = await runHandler(handler, event("/", { headers: { cookie } }))
       expect(response.headers.has("set-cookie")).toBe(false)
-      expect(await response.text()).toBe(visit)
+      expect(await response.text()).toBe(value)
     }
   })
 

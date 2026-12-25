@@ -2441,6 +2441,29 @@ test("a cached GET finishes signed cookies and storage sessions for each caller"
   }
 })
 
+test("writing a storage session header prevents a cached GET from sharing the answer", async () => {
+  const storage = "cached-header-visits"
+  mountStorage(storage, memoryDriver())
+  const header = "x-hamur-session"
+  const { call } = app({
+    headerVisits: defineHandler({
+      method: "GET",
+      cache: { maxAge: 60 },
+      handler: async (_: unknown, { event }) => {
+        const session = await useSession(event, { password: "p".repeat(32), storage, header, maxAge: 60 })
+        await session.update({ visit: 1 })
+        return "ok"
+      },
+    }),
+  })
+  const first = await call("headerVisits")
+  const second = await call("headerVisits")
+  expect(first.headers.get(header)).toStartWith("1.")
+  expect(second.headers.get(header)).toStartWith("1.")
+  expect(first.headers.get(header)).not.toBe(second.headers.get(header))
+  expect(await useStorage(storage).getKeys()).toHaveLength(2)
+})
+
 test("a cached function whose handler sends a session header is not stored, replayed or shared: each caller gets its own seal and the answer is private", async () => {
   const password = "a-password-that-is-32-chars-long"
   const { call } = app({

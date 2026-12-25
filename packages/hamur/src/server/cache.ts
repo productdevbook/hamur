@@ -2548,7 +2548,6 @@ export function cachedHandler<T>(
     if (fill?.noStore) markNoStore(event)
     if (
       fill?.noStore ||
-      writes ||
       !cacheable(response, storable, fork) ||
       !(await shouldCache(response, event)) ||
       skipsCaches(event)

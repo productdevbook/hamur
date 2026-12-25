@@ -757,13 +757,7 @@ async function cachedFunction(
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
       !(route && (value === null || value === undefined))
-    if (
-      plain &&
-      !sent &&
-      !fill?.noStore &&
-      !skipsCaches(event) &&
-      cacheable({ status: answered, headers }, keyed, fork)
-    ) {
+    if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
       const body = route
         ? route.encode(value, fork)
         : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))
