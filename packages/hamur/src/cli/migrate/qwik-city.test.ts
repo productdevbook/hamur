@@ -472,6 +472,19 @@ test("mdx and mdxPlugins of qwikRouter() become markdown in a new hamur.config.t
   )
 })
 
+test("a trailingSlash qwikRouter() does not write out leaves hamur.config.ts to the reader", async () => {
+  for (const options of ["{ trailingSlash }", "{ ...shared }", '{ ["trailingSlash"]: false }']) {
+    const dir = await tree({
+      "vite.config.ts": `import { qwikRouter } from "@qwik.dev/router/vite";\n\nexport default { plugins: [qwikRouter(${options})] };\n`,
+    })
+    const { changes, migration } = await planApp(dir, qwikCity)
+    expect(changes.find((change) => change.path === "hamur.config.ts")).toBeUndefined()
+    expect(migration.uses.find((use) => use.source === "qwikRouter")?.note).toBe(
+      "the options of `qwikRouter` have a spread, a shorthand or a computed key; write `hamur.config.ts` by hand",
+    )
+  }
+})
+
 test("an entry file is deleted, with its text in the plan and the folders it leaves empty removed on --write", async () => {
   const dir = await tree({ "src/entry.ssr.tsx": "export default 1;\n", "src/entry.dev.tsx": "" })
   const { changes, migration } = await planApp(dir, qwikCity)
@@ -566,6 +579,39 @@ test("a folder's layout.tsx becomes its parent page, a group's its (group).tsx, 
     rewrite: false,
     note: "app/pages/docs.tsx already exists; move it by hand",
   })
+})
+
+const PAGE_WITH_LOADER = (rest: string): string =>
+  `import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\nimport { useShop } from "../../lib/shop";\n\nexport const useA = routeLoader$(async () => {\n  return { title: "A" };\n});\n\nexport default component$(() => {\n  const a = useA();\n  return <p>{a.value.title}</p>;\n});\n\n${rest}\n`
+
+test("a head that stays keeps the loader it reads, and resolveValue of an imported loader is left", async () => {
+  const dir = await tree({
+    "src/routes/a/index.tsx": PAGE_WITH_LOADER(
+      "export const head = ({ resolveValue, params }) => ({ title: resolveValue(useA).title + params.id });",
+    ),
+    "src/routes/b/index.tsx": PAGE_WITH_LOADER(
+      "export const head = ({ resolveValue }) => ({ title: resolveValue(useShop).title });",
+    ),
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(after["app/pages/a/index.tsx"]).toContain("routeLoader$(")
+  expect(after["app/pages/a/index.tsx"]).toContain("export const head =")
+  expect(after["app/pages/b/index.tsx"]).toContain("export const head =")
+  expect(migration.uses.find((use) => use.path === "src/routes/b/index.tsx" && use.source === "head")?.note).toBe(
+    "`resolveValue` reads `useShop`, not the loader of this file; write `useHead(() => …)` by hand",
+  )
+})
+
+test("a head with a block body gets its keys renamed, and a statement on its line stays", async () => {
+  const dir = await tree({
+    "src/routes/a/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => {\n  return <p>a</p>;\n});\n\nexport const head = () => {\n  return { title: "A", links: [], styles: [] };\n}; export const kept = 1;\n',
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = changes.find((change) => change.to === "app/pages/a/index.tsx")!.after
+  expect(after).toContain('return { title: "A", link: [], style: [] };')
+  expect(after).toContain("export const kept = 1;")
 })
 
 test("404.tsx becomes the not-found component of its folder, its head a useHead in the component", async () => {
