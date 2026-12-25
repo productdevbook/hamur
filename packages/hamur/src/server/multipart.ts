@@ -385,9 +385,9 @@ export class MultipartForm {
   }
 
   async finish(onFile?: FormDataOptions["onFile"]): Promise<FormData> {
-    await this.leadingFields()
     const parser = this.parser
     try {
+      await this.leadingFields()
       for (let part = this.pending; part; part = await parser.nextPart()) {
         this.pending = undefined
         if (part.filename === undefined) {
@@ -524,11 +524,10 @@ export async function readMultipart(event: HamurEvent, options: FormDataOptions 
     maxFiles: options.maxFiles ?? 10,
   }
   state.done = (async () => {
-    if (declaresMore(event, maxBodySize)) {
+    if (declaresMore(event, maxBodySize) || form.parser.bytes > maxBodySize) {
       await form.parser.cancel()
       throw tooLarge()
     }
-    if (form.parser.bytes > maxBodySize) throw tooLarge()
     return form.finish(options.onFile)
   })()
   return state.done

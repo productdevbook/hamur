@@ -1183,7 +1183,7 @@ function readValidatedForm<T>(
 
 ### `readMultipart`
 
-Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as it is reached; a malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
+Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as the limit is exceeded and cancels the remaining upload. A malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
 
 ```ts
 function readMultipart(event: HamurEvent, options?: FormDataOptions): Promise<FormData>
