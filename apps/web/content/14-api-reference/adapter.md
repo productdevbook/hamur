@@ -1399,7 +1399,7 @@ interface LevelSource {
 
 ### `matchesOf`, `MatchedRoute`
 
-What `useMatches()` of every adapter is built on. `matchesOf(route, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload.
+What `useMatches()` of every adapter is built on. `matchesOf(route, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload. An omitted optional parameter stays absent even if its name matches a property of `Object.prototype`.
 
 ```ts
 function matchesOf(route: Pick<ResolvedRoute, "matched" | "params">, reads?: Record<string, unknown>): MatchedRoute[]

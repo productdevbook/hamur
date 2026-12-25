@@ -31,7 +31,7 @@ export function matchesOf(
     ...match,
     params: Object.fromEntries(
       paramsIn(match.path)
-        .filter((name) => name in route.params)
+        .filter((name) => Object.hasOwn(route.params, name))
         .map((name) => [name, route.params[name]!]),
     ),
     data: Object.hasOwn(reads, match.name) ? reads[match.name] : undefined,
