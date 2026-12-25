@@ -617,6 +617,8 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
     const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length)
     const props = part.props.toSorted((a, b) => rank(a.name) - rank(b.name))
     const { perProp, frameworkOnly } = frameworkNames({ ...part, props })
+    const angularSelector = adapters.angular.selectors?.get(part.name)
+    const conventional = `hamur${next.namespace}${part.name === next.namespace ? '' : part.name}`
     return {
       name: part.name,
       export: part.export,
@@ -629,6 +631,7 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
       })),
       frameworkOnly,
       element: webPartOf(part.name)?.tag ?? null,
+      ...(angularSelector && angularSelector !== conventional && { angularSelector }),
       dataAttributes:
         onPrimitive && props.some((prop) => prop.name === 'render')
           ? [...part.dataAttributes, { name: DATA_SLOT, description: SLOT_TEXT }]

@@ -32,10 +32,6 @@
     "react:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
     "types.md:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it."
   },
-  "header": {
-    "angular:Root": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
-    "angular:Header:extra": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header."
-  },
   "save-bar": {
     "angular:Root:onActionError:missing": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",
     "angular:Root:onActionError:extra": "An input, not an output: without a callback the error is reported to the page, and an output cannot say whether a template listens to it.",

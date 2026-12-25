@@ -106,3 +106,17 @@ describe('readAdapters: Svelte and Solid defaults', () => {
     assert.equal(defaultOf('solid', 'media-player', 'MediaPlayer', 'Time', 'type'), "'current'")
   })
 })
+
+test('reads the Angular selectors for shared parts and root aliases', () => {
+  const namespaces = ['Header', 'OTPField', 'Separator', 'ContextMenu', 'Menu', 'DateRangePicker', 'DatePicker']
+  for (const [id, namespace, part, expected] of [
+    ['header', 'Header', 'Root', 'hamurHeader'],
+    ['otp-field', 'OTPField', 'Input', 'hamurOtpFieldInput'],
+    ['otp-field', 'OTPField', 'Separator', 'hamurSeparator'],
+    ['context-menu', 'ContextMenu', 'Item', 'hamurMenuItem'],
+    ['date-range-picker', 'DateRangePicker', 'Trigger', 'hamurDatePickerTrigger'],
+  ]) {
+    const { angular } = readAdapters(ROOT, id, namespace, namespaces)
+    assert.equal(angular.selectors?.get(part), expected)
+  }
+})

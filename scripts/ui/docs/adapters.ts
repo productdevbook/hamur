@@ -986,13 +986,19 @@ function angularPartNames(
   className: string,
   namespace: string,
   prefixes: string[],
+  selectors: Map<string, string>,
 ): string[] {
   const decorator = found.kind === 'node' ? found.node.decorators?.[0]?.expression : null
   const selector = decorator?.arguments?.[0]?.properties?.find(
     (p: Node) => p.key?.name === 'selector',
   )?.value?.value as string | undefined
   const names = [...(selector ?? '').matchAll(/\[hamur(\w+)\]/g)].map((m) => m[1])
-  if (names.includes(namespace)) return [namespace]
+  const record = (part: string, name: string) => {
+    selectors.set(part, `hamur${name}`)
+    return part
+  }
+  if (names.includes(namespace))
+    return [record(namespace === 'Header' ? 'Root' : namespace, namespace)]
   // The selectors of this component: not those of a longer namespace (`[hamurMeterGroupItemLabel]`
   // on Meter's Label belongs to MeterGroup).
   const owner = (name: string) =>
@@ -1000,16 +1006,18 @@ function angularPartNames(
       .filter((p) => partName(name, [p]))
       .reduce<string | undefined>((a, p) => (a && a.length >= p.length ? a : p), undefined)
   const own = names.filter((name) => owner(name) === namespace)
-  if (own.length) return own.map((name) => partName(name, [namespace])!)
+  if (own.length) return own.map((name) => record(partName(name, [namespace])!, name))
   for (const name of names) {
     const part = partName(name, prefixes)
-    if (part) return [part]
+    if (part) return [record(part, name)]
   }
-  return [partName(className, prefixes) ?? className]
+  const part = partName(className, prefixes) ?? className
+  return [names.length ? record(part, names[0]) : part]
 }
 
 function readAngular(
   index: ParsedFile,
+  selectors: Map<string, string>,
   namespace: string,
   prefixes: string[],
 ): AdapterParts | null {
@@ -1021,7 +1029,7 @@ function readAngular(
   const add = (name: string, declaration: Resolved | null) => {
     const names = readAngularClass(declaration)
     if (names)
-      for (const part of angularPartNames(declaration!, name, namespace, prefixes))
+      for (const part of angularPartNames(declaration!, name, namespace, prefixes, selectors))
         parts.set(part, names)
   }
   if (single) {
@@ -1038,6 +1046,7 @@ function readAngular(
 }
 
 export interface AdapterComponent {
+  selectors?: Map<string, string>
   /**
    * The file the component was found in: the adapter's `src/<id>/index.ts`, or its package entry
    * `src/index.ts` when the subpath does not export it. `null` when neither does.
@@ -1064,11 +1073,12 @@ export function readAdapters(
   const prefixes = [namespace, ...others]
   const out = {} as Record<Framework, AdapterComponent>
   for (const framework of FRAMEWORKS) {
+    const selectors = new Map<string, string>()
     const read = (file: ParsedFile) =>
       framework === 'vue'
         ? readVue(file, namespace, prefixes)
         : framework === 'angular'
-          ? readAngular(file, namespace, prefixes)
+          ? readAngular(file, selectors, namespace, prefixes)
           : framework === 'svelte'
             ? readModuleParts(file, namespace, (found) =>
                 found.kind === 'svelte' ? readSvelte(found.path) : null,
@@ -1084,7 +1094,7 @@ export function readAdapters(
       const path = resolve(root, `packages/${packageDir(framework)}`, index)
       const parts = existsSync(path) ? read(parseFile(path)) : null
       if (parts) {
-        out[framework] = { index: path, parts }
+        out[framework] = { index: path, parts, ...(selectors.size && { selectors }) }
         break
       }
     }
