@@ -133,7 +133,7 @@ The client build drops each `server` part, and the imports only it used. A middl
 
 ### `getCallContext`
 
-Which handler the request calls, read from the URL and the id table, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
+Which handler the current request calls, accounting for rewrites and the `Accept` header, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
 
 ```ts
 function getCallContext(event: HamurEvent): { name: string; calledFrom: "fetch" | "form" | "route" } | undefined

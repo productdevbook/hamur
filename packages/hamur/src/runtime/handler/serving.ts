@@ -199,7 +199,7 @@ function eventOf(
   if (platform.earlyHints) internals.earlyHints = platform.earlyHints
   if (setupContext.tenants) internals.tenantResolver = setupContext.tenants
   if (mode.from !== "prerender") internals.draftBuild = facts.draftBuild
-  internals.actionCall = () => actionCallOf(matchContext, requestOf(request))
+  internals.actionCall = () => actionCallOf(matchContext, request)
   internals.client = clientOf(request)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)

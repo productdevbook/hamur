@@ -886,6 +886,57 @@ test("on the server the in-process call runs the server parts, not the client pa
   expect(ran).toEqual(["server"])
 })
 
+test("getCallContext follows rewrites and the negotiated route in middleware and cached handlers", async () => {
+  const seen: unknown[] = []
+  const call = { name: "catalog", calledFrom: "route" }
+  const route = defineHandler({
+    method: "GET",
+    route: "/catalog",
+    cache: { maxAge: 60 },
+    handler: (_, { event }) => getCallContext(event),
+  })
+  const { handler } = app(
+    {},
+    {
+      routes: [{ name: "catalog", path: "/catalog", children: [], component: async () => ({ default: "catalog" }) }],
+      routeRules: { "/sale": { rewrite: "/catalog" } },
+      serverRoutes: [
+        {
+          name: "catalog",
+          path: "/catalog",
+          method: "GET",
+          fn: { id: ID, name: "catalog", file: "catalog.ts", export: "catalog", raw: false },
+          handler: async () => ({ default: route }),
+        },
+      ],
+      serverMiddleware: [
+        {
+          name: "observe",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              const selected = getCallContext(event)
+              seen.push(selected)
+              if (selected) {
+                event.request = new Request("http://localhost/unrelated")
+                seen.push(getCallContext(event))
+              }
+            }),
+          }),
+        },
+      ] as never,
+    },
+  )
+  const get = (path: string, accept: string) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } }))
+  expect(await (await get("/sale", "application/json")).json()).toEqual(call)
+  expect(seen).toEqual([call, call])
+  expect((await get("/catalog", "text/html")).headers.get("content-type")).toContain("text/html")
+  expect(await (await get("/catalog", "application/json")).json()).toEqual(call)
+  expect(seen).toEqual([call, call, undefined, call, call])
+  expect((await get("/sale", "text/html")).headers.get("content-type")).toContain("text/html")
+  expect(seen).toEqual([call, call, undefined, call, call, undefined])
+})
+
 test("getCallContext names the function from the URL, so a server middleware refuses only cart.* calls", async () => {
   const seen: unknown[] = []
   const refuse = {
