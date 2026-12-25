@@ -12,6 +12,7 @@ import { removeLink } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unavailable, type PolarCall } from "./request.ts"
 import { isObject, polarIdOf, type CustomerState, type DatedState } from "./state.ts"
+import { HAMUR_E7201 } from "../diagnostics/HAMUR_E7201.ts"
 import { HAMUR_E7212 } from "../diagnostics/HAMUR_E7212.ts"
 
 export interface ShopOptions {
@@ -42,7 +43,8 @@ export interface OpenSubscription {
   id: string
   /** The product's external ID. */
   product: string | null
-  status: string
+  status: (typeof OPEN)[number]
+  data: Record<string, unknown>
   /** It ends with its period. */
   cancelled: boolean
   /** What changes when the next period begins: Polar's ID of the product, and whether nothing but the customer's own change of it waits. */
@@ -59,13 +61,13 @@ export interface PolarCustomer {
 const MINUTE = 60_000
 
 /** All but those that are over: a payment that failed can still go through, and a paused one can go on. */
-const OPEN = ["active", "trialing", "past_due", "unpaid", "paused", "trial_ended"]
+const OPEN = ["active", "trialing", "past_due", "unpaid", "paused", "trial_ended"] as const
 
 /** Read every page before revoking anything, since a revocation changes the pages. */
 export async function openSubscriptions(
   call: PolarCall,
   customer: { customer_id: string } | { external_customer_id: string },
-  status = OPEN,
+  status: readonly string[] = OPEN,
 ) {
   const path = "/v1/subscriptions/"
   const result: Array<Record<string, unknown> & { id: string }> = []
@@ -133,6 +135,26 @@ export function createShop(options: ShopOptions) {
       return found
     },
 
+    checkPlan(caller: string, name: unknown): void {
+      if (!this.productOf(caller, name).interval)
+        throw new DiagnosticError(HAMUR_E7201, {
+          subject: caller + ": product",
+          expected: "a product with an interval",
+          shown: JSON.stringify(name),
+        })
+    },
+
+    async afterPlan(event: HamurEvent, id: string, changed: boolean): Promise<HamurRedirect> {
+      try {
+        await this.refresh(id)
+      } catch (error) {
+        noteFailure(event, error)
+      }
+      if (changed) await this.readAgain(id)
+      clearMemo(event)
+      return redirect(options.redirect.account, 303)
+    },
+
     productOf(caller: string, name: unknown): PolarProduct {
       if (typeof name === "string" && Object.hasOwn(names.products, name)) return names.products[name]!
       throw new DiagnosticError(HAMUR_E7212, {
@@ -174,16 +196,17 @@ export function createShop(options: ShopOptions) {
       return { ...buyer, id: linked.id, linked: undefined }
     },
 
-    async subscriptionsOf(id: string, linked?: Customer["linked"]): Promise<OpenSubscription[]> {
+    async subscriptionsOf(id: string, linked?: { polarId: string }): Promise<OpenSubscription[]> {
       const customer = linked ? { customer_id: linked.polarId } : { external_customer_id: id }
       const items = await openSubscriptions(call, customer)
       return items.map((item) => {
-        if (typeof item.status !== "string")
-          throw unavailable(`answered GET /v1/subscriptions/ with what is no subscription`, {})
+        const status = OPEN.find((status) => status === item.status)
+        if (!status) throw unavailable(`answered GET /v1/subscriptions/ with what is no subscription`, {})
         const product = isObject(item.product) ? item.product.external_id : undefined
         return {
           id: item.id,
-          status: item.status,
+          data: item,
+          status,
           cancelled: item.cancel_at_period_end === true,
           product: typeof product === "string" ? product : null,
           pending: pendingOf(item.pending_update),

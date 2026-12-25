@@ -100,7 +100,10 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
     renew: ([customer]) =>
       act((change) => {
         for (const row of subscriptionsOf(change, "renew", customer))
-          if (row.status !== "active") actions.payOpen(change, row)
+          if (row.status === "paused") {
+            if (row.resumesAt && Date.parse(row.resumesAt) <= Date.parse(change.now()))
+              actions.resumePaused(change, row, row.resumesAt)
+          } else if (row.status !== "active" && row.status !== "trialing") actions.payOpen(change, row)
           else actions.renew(change, row)
       }),
 
@@ -108,7 +111,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
       act((change) => {
         for (const row of subscriptionsOf(change, "failPayment", customer)) {
           if (row.status !== "active") continue
-          if (row.cancelAtPeriodEnd) actions.renew(change, row)
+          if ((row.cancelAtPeriodEnd || row.pauseAtPeriodEnd) && !row.awaitingCharge) actions.renew(change, row)
           else actions.failRenewal(change, row)
         }
       }),
@@ -117,7 +120,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
       act((change) => {
         const now = isObject(options) && options.now === true
         for (const row of subscriptionsOf(change, "cancel", customer))
-          if (now || row.status === "trial_ended") actions.cancelNow(change, row)
+          if (now || row.status === "trial_ended" || row.status === "paused") actions.cancelNow(change, row)
           else if (!row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
       }),
 

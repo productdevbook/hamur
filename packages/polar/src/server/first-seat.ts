@@ -84,7 +84,7 @@ async function assign(
     if (prior && (prior.ended_at || (prior.user_id && prior.user_id !== user))) return "blocked"
   }
   const held = list.data.seats.filter(isObject).find((s) => s.member_id === target && s.customer_id === polarId)
-  if (held?.status === "revoked") return true
+  if (held?.status === "revoked" || held?.status === "pending") return true
   let seat: unknown = held
   if (!seat) {
     const body = {

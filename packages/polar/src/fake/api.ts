@@ -441,8 +441,23 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "PATCH /v1/subscriptions/{id}"({ change, key, body }) {
       const row = change.data.subscriptions.find(({ id }) => id === key)
       if (!row) throw notFound()
-      known(body, ["external_product_id", "product_id", "cancel_at_period_end", "revoke", "pending_update"])
-      if (Object.keys(body).length !== 1) throw new Unanswered()
+      const cancellation = body.revoke === true || body.cancel_at_period_end === true
+      const extra = cancellation
+        ? ["customer_cancellation_reason", "customer_cancellation_comment"]
+        : body.pause_at_period_end === true
+          ? ["resumes_at"]
+          : []
+      known(body, [
+        "external_product_id",
+        "product_id",
+        "cancel_at_period_end",
+        "revoke",
+        "pending_update",
+        "pause_at_period_end",
+        "resume",
+        ...extra,
+      ])
+      if (Object.keys(body).filter((k) => !extra.includes(k)).length !== 1) throw new Unanswered()
       const customer = change.data.customers.find(({ id }) => id === row.customer)!
       const before = bodies.state(change.data, customer)
       const cancelled = () =>
@@ -455,7 +470,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         if (!isBillable(row)) throw cancelled()
         actions.cancelNow(change, row)
       } else if (body.cancel_at_period_end === true) {
-        if (!isBillable(row) || row.endsAt !== null) throw cancelled()
+        if (!isBillable(row) || row.endsAt !== null || row.status === "paused" || row.status === "trial_ended")
+          throw cancelled()
         actions.cancelAtEnd(change, row)
       } else if (body.cancel_at_period_end === false) {
         if (row.endedAt !== null) throw new Refusal(410, "ResourceUnavailable", "Unavailable")
@@ -466,6 +482,21 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
             "This subscription is not scheduled to be canceled, so it cannot be uncanceled.",
           )
         actions.resume(change, row)
+      } else if (body.pause_at_period_end === true) {
+        if (row.status !== "active" || row.cancelAtPeriodEnd || row.pauseAtPeriodEnd)
+          throw new Refusal(409, "CannotPauseSubscription", "Cannot pause this subscription.")
+        const until = text(body, "resumes_at")
+        if (until !== null && !(Date.parse(until) > Math.max(Date.parse(change.now()), Date.parse(row.periodEnd))))
+          throw refused("resumes_at", "Must follow the period end.", until)
+        row.pauseAtPeriodEnd = true
+        if (until !== null) row.resumesAt = until
+      } else if (body.pause_at_period_end === false) {
+        if (!row.pauseAtPeriodEnd) throw new Refusal(409, "NoScheduledPause", "No pause is scheduled.")
+        delete row.pauseAtPeriodEnd
+        delete row.resumesAt
+      } else if (body.resume === true) {
+        if (row.status !== "paused") throw new Refusal(409, "NotPausedSubscription", "This subscription is not paused.")
+        actions.resumePaused(change, row)
       } else if (body.pending_update === null) {
         delete row.pending
       } else {
@@ -478,6 +509,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         const next = product(productWith(change.data, field === "product_id" ? "id" : "name", name), [field], name)
         if (next.interval === null) throw refused(field, "Product is not recurring.", name)
         actions.changeProduct(change, row, next)
+      }
+      if (cancellation) {
+        row.reason = text(body, "customer_cancellation_reason") ?? undefined
+        row.comment = text(body, "customer_cancellation_comment") ?? undefined
       }
       const reads = change.data.lag.state
       change.data.stale = change.data.stale.filter((old) => old.customer !== customer.id)

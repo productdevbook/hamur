@@ -7,9 +7,10 @@ import type { Who } from "./access.ts"
 import type { Billing } from "./billing.ts"
 import type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 import type { Product } from "./products.ts"
+import type { Subscription, CancelReason, CancelFailure, PauseFailure, ResumeFailure } from "./plans.ts"
 import type { PlanFailure, PortalFailure } from "./portal.ts"
 import type { ClaimOptions, ClaimResult } from "./claim.ts"
-import { access, checkout, claimPurchases as claim, deletions, portal, products, usage } from "./runtime.ts"
+import { access, checkout, claimPurchases as claim, deletions, plans, portal, products, usage } from "./runtime.ts"
 import { requestPolar, type PolarMethod, type PolarRequestOptions } from "./request.ts"
 import type { TrackOptions } from "./usage.ts"
 
@@ -17,6 +18,7 @@ export type { Who } from "./access.ts"
 export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 export type { ClaimOptions, ClaimResult } from "./claim.ts"
+export type { Subscription, CancelReason, CancelFailure, PauseFailure, ResumeFailure } from "./plans.ts"
 export type { PlanFailure, PortalFailure } from "./portal.ts"
 export type { Product } from "./products.ts"
 export { PolarRefusedError } from "./request.ts"
@@ -47,6 +49,38 @@ export function startCheckout(
   options?: CheckoutOptions,
 ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>> {
   return checkout.startCheckout(event, product, options)
+}
+
+/** Read the customer's plans from Polar, including those on hold or awaiting payment. */
+export function getSubscriptions(who: Who): Promise<Subscription[]> {
+  return plans.getSubscriptions(who)
+}
+
+/** Stop renewal, or end a paused or unpaid plan immediately. */
+export function cancelPlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { reason?: CancelReason; comment?: string },
+): Promise<HamurRedirect | ActionFailure<CancelFailure>> {
+  return plans.cancelPlan(event, product, options)
+}
+
+/** Pause at the end of the current period, optionally until a given time. */
+export function pausePlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { until?: Date | string },
+): Promise<HamurRedirect | ActionFailure<PauseFailure>> {
+  return plans.pausePlan(event, product, options)
+}
+
+/** Undo a scheduled stop. A paused plan starts a new paid period only with explicit consent. */
+export function resumePlan(
+  event: HamurEvent,
+  product: ProductName,
+  options?: { charge?: true },
+): Promise<HamurRedirect | ActionFailure<ResumeFailure>> {
+  return plans.resumePlan(event, product, options)
 }
 
 /** Sends the customer of the request to a new session of Polar's portal, where they cancel, change the card and read their invoices. */

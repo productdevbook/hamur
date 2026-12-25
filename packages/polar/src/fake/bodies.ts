@@ -72,17 +72,17 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
     ends_at: row.endsAt,
     ended_at: row.endedAt,
     past_due_at: row.pastDueAt,
-    pause_at_period_end: false,
-    paused_at: null,
-    resumes_at: null,
+    pause_at_period_end: row.pauseAtPeriodEnd ?? false,
+    paused_at: row.pausedAt ?? null,
+    resumes_at: row.resumesAt ?? null,
     customer_id: row.customer,
     product_id: idOf(`product:${row.product}`),
     discount_id: null,
     checkout_id: row.checkout,
     seats: catalog.sold(row.product)?.per === "seat" ? 1 : null,
     units: null,
-    customer_cancellation_reason: null,
-    customer_cancellation_comment: null,
+    customer_cancellation_reason: row.reason ?? null,
+    customer_cancellation_comment: row.comment ?? null,
   })
 
   const checkoutStatus = (row: FakeCheckout, now: string) =>
@@ -96,7 +96,11 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
     state: (data: FakeData, row: FakeCustomer) => ({
       ...customer(row),
       active_subscriptions: data.subscriptions
-        .filter((subscription) => subscription.customer === row.id && subscription.status === "active")
+        .filter(
+          (subscription) =>
+            subscription.customer === row.id &&
+            (subscription.status === "active" || subscription.status === "trialing"),
+        )
         .map((subscription) => ({
           id: subscription.id,
           ...dates(subscription.createdAt),
@@ -199,13 +203,15 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       return {
         id: row.id,
         ...dates(row.createdAt),
-        status: !row.paid
-          ? "pending"
-          : row.refunded === 0
-            ? "paid"
-            : row.refunded < row.amount
-              ? "partially_refunded"
-              : "refunded",
+        status: row.voided
+          ? "void"
+          : !row.paid
+            ? "pending"
+            : row.refunded === 0
+              ? "paid"
+              : row.refunded < row.amount
+                ? "partially_refunded"
+                : "refunded",
         paid: row.paid,
         subtotal_amount: row.amount,
         discount_amount: 0,

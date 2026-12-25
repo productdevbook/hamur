@@ -73,7 +73,9 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       change,
       subscription.customer,
       subscription.id,
-      subscription.status === "active" ? catalog.held(subscription.product, subscription).benefits : [],
+      subscription.status === "active" || subscription.status === "trialing"
+        ? catalog.held(subscription.product, subscription).benefits
+        : [],
     )
 
   function order(
@@ -181,9 +183,13 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
   }
 
   function startPeriod(change: Change, subscription: FakeSubscription, paid: boolean): FakeOrder {
-    const { periodEnd: start, interval, intervalCount } = subscription
-    subscription.periodStart = start
-    subscription.periodEnd = periodEnd(start, interval, intervalCount)
+    const { interval, intervalCount } = subscription
+    if (!subscription.awaitingCharge) {
+      subscription.periodStart = subscription.periodEnd
+      subscription.periodEnd = periodEnd(subscription.periodStart, interval, intervalCount)
+    }
+    delete subscription.awaitingCharge
+    const start = subscription.periodStart
     return order(change, {
       customer: subscription.customer,
       product: subscription.product,
@@ -243,11 +249,27 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       settle(change, subscription)
     },
 
+    resumePaused(change: Change, subscription: FakeSubscription, start = change.now()): void {
+      subscription.status = "active"
+      delete subscription.pausedAt
+      delete subscription.resumesAt
+      subscription.periodStart = start
+      subscription.periodEnd = periodEnd(subscription.periodStart, subscription.interval, subscription.intervalCount)
+      // Access starts before Polar attempts payment. The next renew or failPayment settles this period.
+      subscription.awaitingCharge = true
+      settle(change, subscription)
+    },
+
     /** The period is over: the next one is paid, or a subscription that was cancelled ends. */
     renew(change: Change, subscription: FakeSubscription): void {
-      if (subscription.cancelAtPeriodEnd) {
+      if (subscription.status === "trialing") subscription.status = "active"
+      if (subscription.cancelAtPeriodEnd && !subscription.awaitingCharge) {
         subscription.status = "canceled"
         subscription.endedAt = change.now()
+      } else if (subscription.pauseAtPeriodEnd && !subscription.awaitingCharge) {
+        subscription.status = "paused"
+        subscription.pausedAt = subscription.periodEnd
+        delete subscription.pauseAtPeriodEnd
       } else sendOrder(change, "order.paid", startPeriod(change, subscription, true))
       settle(change, subscription)
     },
@@ -262,12 +284,16 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
 
     cancelAtEnd(change: Change, subscription: FakeSubscription): void {
       subscription.canceledAt = change.now()
+      delete subscription.pauseAtPeriodEnd
+      delete subscription.resumesAt
       subscription.cancelAtPeriodEnd = true
       subscription.endsAt = subscription.periodEnd
       settle(change, subscription)
     },
 
     resume(change: Change, subscription: FakeSubscription): void {
+      delete subscription.reason
+      delete subscription.comment
       subscription.cancelAtPeriodEnd = false
       subscription.canceledAt = null
       subscription.endsAt = null
@@ -278,6 +304,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       const now = change.now()
       subscription.status = "canceled"
       subscription.canceledAt = subscription.endsAt = subscription.endedAt = now
+      for (const row of change.data.orders) if (row.subscription === subscription.id && !row.paid) row.voided = true
       settle(change, subscription)
     },
 

@@ -57,7 +57,13 @@ export interface FakeSubscription {
   /** Every how many intervals it is paid; 1 in a file from before the fake wrote it. */
   intervalCount?: number
   checkout: string | null
-  status: "active" | "past_due" | "trial_ended" | "canceled"
+  pauseAtPeriodEnd?: boolean
+  pausedAt?: string
+  resumesAt?: string
+  reason?: string
+  comment?: string
+  awaitingCharge?: boolean
+  status: "active" | "paused" | "trialing" | "unpaid" | "past_due" | "trial_ended" | "canceled"
   trialEnd?: string
   periodStart: string
   periodEnd: string
@@ -81,6 +87,7 @@ export interface FakeOrder {
   checkout: string | null
   reason: "purchase" | "subscription_create" | "subscription_cycle" | "subscription_update"
   paid: boolean
+  voided?: boolean
   paidAt?: string
   /** The price, without the tax on top of it, as is what was refunded of it. */
   amount: number

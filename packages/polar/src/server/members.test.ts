@@ -635,3 +635,24 @@ test("an interrupted sync leaves the next membership unclaimed", async () => {
   expect(attempts).toBe(1)
   expect(await app.db.sql`select member_id from polar_members where due_at=${time}`).toHaveLength(1)
 })
+
+test("an existing invitation for the buyer finishes assignment without claiming the seat", async () => {
+  await shop()
+  await app.act("holdWebhooks")
+  const url = await buy("pass")
+  const data = (await Bun.file(app.file).json()) as { orders: { id: string }[] }
+  const invite = await app.call("POST", "/v1/customer-seats", {
+    body: { order_id: data.orders[0]!.id, external_member_id: "alice", email: "alice@buyer.test" },
+  })
+  expect(invite).toMatchObject({ ok: true, data: { status: "pending" } })
+  await app.checkout.comeBack(app.visit("alice", url))
+  expect(await app.db.first`select seat_user,seat_due,seat_email from polar_checkouts`).toEqual({
+    seat_user: null,
+    seat_due: null,
+    seat_email: null,
+  })
+  await app.sync(20)
+  expect(app.synced).not.toContain("GET /v1/customer-seats")
+  expect(await app.access.hasAccess(app.visit("alice"), "pro")).toBe(false)
+  expect(isActionFailure(await app.checkout.startCheckout(app.visit("alice"), "pass" as ProductName))).toBe(false)
+})
