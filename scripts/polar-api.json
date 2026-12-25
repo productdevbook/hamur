@@ -204,6 +204,7 @@
     "pagination": "Pagination"
   },
   "Order": {
+    "refundable_amount": "integer",
     "seats?": "integer|null",
     "customer_id": "uuid",
     "id": "uuid",
@@ -252,7 +253,21 @@
     "items": "Refund[]",
     "pagination": "Pagination"
   },
+  "RefundCreate": {
+    "order_id": "uuid",
+    "reason": "\"duplicate\"|\"fraudulent\"|\"customer_request\"|\"service_disruption\"|\"satisfaction_guarantee\"|\"other\"",
+    "amount": "integer",
+    "comment?": "string|null",
+    "revoke_benefits?": "boolean",
+    "metadata?": "object"
+  },
   "Refund": {
+    "id": "uuid",
+    "metadata": "MetadataOutputType",
+    "amount": "integer",
+    "tax_amount": "integer",
+    "currency": "string",
+    "revoke_benefits": "boolean",
     "created_at": "time",
     "status": "RefundStatus",
     "order_id": "uuid"

@@ -421,24 +421,25 @@ On `polar.order.paid`, `duplicateOf` names an earlier paid order for another pro
 
 Give the token `events:read` or `events:write` for this check, as well as `orders:read`. Without evidence, including for a guest, an older checkout without a recorded start, or a missing payment in the last 100 payment events since checkout, the field is `null`. That does not prove there was only one payment.
 
-Your app decides whether to refund. This listener refunds a one-time purchase only if its full price before tax is still refundable. It needs `refunds:write`. Polar handles tax. For a subscription, review future payments separately because refunding an order does not cancel the plan.
+Your app decides whether to refund. A busy refund throws here so the listener runs again. Other refusals go to the log for review. This listener refunds a one-time purchase only if its full price before tax is still refundable. It needs `refunds:write`. Polar handles tax. For a subscription, review future payments separately because refunding an order does not cancel the plan.
 
 ```ts
 // server/listeners/refund-duplicate.ts
-import { polarRequest } from "@hamur/polar/server"
-import { defineListener } from "hamur/server"
+import { polarRequest, refundOrder } from "@hamur/polar/server"
+import { defineListener, isActionFailure } from "hamur/server"
 
 export default defineListener({
   on: "polar.order.paid",
-  async run({ order, duplicateOf, reason, amount, tax }) {
+  async run({ order, duplicateOf, reason, amount, tax }, { log }) {
     if (!duplicateOf || reason !== "purchase") return
     const current = await polarRequest("GET", `/v1/orders/${encodeURIComponent(order)}`)
     if (!current || typeof current !== "object" || !("refundable_amount" in current)) return
     const refundable = current.refundable_amount
     if (typeof refundable !== "number" || refundable <= 0 || refundable !== amount - tax) return
-    await polarRequest("POST", "/v1/refunds/", {
-      body: { order_id: order, reason: "duplicate", amount: refundable },
-    })
+    const result = await refundOrder(order, { reason: "duplicate", amount: refundable, id: `duplicate:${order}` })
+    if (!isActionFailure(result)) return
+    if (result.data.reason === "busy") throw new Error("Refund in progress")
+    log.warn("Review this duplicate payment", { order, reason: result.data.reason })
   },
 })
 ```
@@ -590,6 +591,38 @@ Use POST handlers with the same payer requirement as `getSubscriptions`. Your ap
 
 With the fake, `renew` applies a scheduled pause. Call it again at or after `until` to restart. After a restart use `renew` or `failPayment` to simulate the later charge.
 
+### `refundOrder`
+
+**A refund alone leaves benefits and future charges in place.** Use `revoke: true` to end access too. This function has no customer argument. Authorize the admin in your POST handler before calling it, as in the [payments guide](/polar#refund-a-payment). Give the token `orders:read`, `products:read`, `refunds:read` and `refunds:write`, plus `subscriptions:write` to end a plan.
+
+```ts
+function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>>
+
+type RefundOptions = { reason: RefundReason; comment?: string; revoke?: boolean } & (
+  { amount?: undefined; id?: string } | { amount: number; id: string }
+)
+type RefundReason =
+  "duplicate" | "fraudulent" | "customer_request" | "service_disruption" | "satisfaction_guarantee" | "other"
+interface Refund {
+  id: string | null
+  status: "pending" | "succeeded"
+  amount: number
+  tax: number
+  currency: string
+  revoked: boolean
+}
+type RefundFailure =
+  { reason: "none" | "unpaid" | "refunded" | "disputed" | "busy" | "failed" } | { reason: "amount"; refundable: number }
+```
+
+Omit `amount` to refund all that remains. A partial refund needs a positive integer in the smallest currency unit, without tax. Polar adds the proportional tax. Supply a unique `id` for each intended partial refund (HAMUR_E7201 if missing). Use up to 500 characters without personal data. The ID goes to Polar as `metadata.hamur_refund`. A full refund defaults to the order ID. Never use the order ID for a partial refund. Changing the amount on a used ID gives `amount` instead of a receipt.
+
+A second call with the same ID looks up the refund at Polar, including a pending one. If the first call is still in progress, `busy` means to retry with the same ID after five minutes. A definite answer releases the reservation immediately. A timeout gives a 503 and the payment may already have gone back. The module never repeats the POST itself. Keep the ID and amount unchanged on a retry. The check relies on Polar listing an accepted refund and on the servers’ clocks and any in-flight POST staying within the five-minute reservation. Polar does not provide an idempotency key. The webhook and sync deliver `polar.order.refunded` as for dashboard refunds.
+
+For a one-time order, request revocation with the refund. Asking for revocation later gives HAMUR_W7236. End access in Polar. For a subscription the module asks Polar separately to end it immediately. With `revoke: true`, a receipt with `revoked: false` and HAMUR_W7235 means the subscription may still renew. Check the logged cause, correct any missing scope and retry the same call to end it. **Revoking an older subscription order ends the current plan. It does not refund any newer orders.** If only cancellation was needed because the order was already fully refunded elsewhere, the receipt has `id: null` and zero amounts.
+
+`none` (404) means no order or a product outside the config. `amount` (422) includes the remaining refundable amount before tax. The other failures are 409. `unpaid` means the order was never paid, `refunded` means nothing remains, `disputed` means an open or lost dispute prevents a refund, and `failed` means Polar reports a failed or canceled refund. For an explicit ID, use a new ID after this refusal. With no ID, a full refund can be tried again.
+
 ### `trackUsage`
 
 ```ts
@@ -734,7 +767,7 @@ The parsed answer of [Polar's API](https://polar.sh/docs/api-reference), `undefi
 const orders = await polarRequest("GET", "/v1/orders/", { query: { external_customer_id: "u1", limit: 10 } })
 ```
 
-Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
+Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429, except that a POST to `/v1/refunds/` is never repeated. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
 
 | What happened                                                   | What is thrown                                                                                                                                                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

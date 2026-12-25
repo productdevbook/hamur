@@ -7,6 +7,7 @@ import {
   type FakeCheckout,
   type FakeCustomer,
   type FakeOrder,
+  type FakeRefund,
   type FakeSession,
   type FakeSubscription,
 } from "./data.ts"
@@ -336,10 +337,19 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     },
 
     /** `revoke` closes what the order opened; without it a refund takes no benefit away. */
-    refund(change: Change, row: FakeOrder, amount: number, revoke: boolean): void {
+    refund(
+      change: Change,
+      row: FakeOrder,
+      amount: number,
+      revoke: boolean,
+      reason = "customer_request",
+      metadata: Record<string, unknown> = {},
+    ): FakeRefund {
       const taxBefore = refundedTax(row)
       row.refunded += amount
-      change.data.refunds.push({
+      const refund: FakeRefund = {
+        reason,
+        metadata,
         id: crypto.randomUUID(),
         createdAt: change.now(),
         status: "succeeded",
@@ -347,11 +357,13 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
         amount,
         tax: refundedTax(row) - taxBefore,
         revoke,
-      })
+      }
+      change.data.refunds.push(refund)
       sendOrder(change, "order.refunded", row)
-      if (!revoke) return
+      if (!revoke) return refund
       grant(change, row.customer, row.id, [])
       sendState(change, customerOf(change, row.customer))
+      return refund
     },
 
     /** The customer keeps the external ID. The first state still has what they had, and a second one says that it is gone. */

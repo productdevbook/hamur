@@ -700,6 +700,34 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body: bodies.order(data, row) }
     },
 
+    "POST /v1/refunds/"({ change, body }) {
+      known(body, POLAR_FIELDS.schemas.RefundCreate)
+      const row = change.data.orders.find((o) => o.id === body.order_id)
+      if (!row) throw notFound()
+      if (row.disputed) throw new Refusal(403, "RefundDisputedPayment", "The payment is disputed.")
+      if (row.subscription && body.revoke_benefits)
+        throw new Refusal(400, "RevokeSubscriptionBenefitsProhibited", "End the subscription separately.")
+      const { amount, reason } = body
+      if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 1)
+        throw wrong("amount", "Expected a positive amount.", amount)
+      if (
+        typeof reason !== "string" ||
+        ![
+          "duplicate",
+          "fraudulent",
+          "customer_request",
+          "service_disruption",
+          "satisfaction_guarantee",
+          "other",
+        ].includes(reason)
+      )
+        throw wrong("reason", "Unknown reason.", reason)
+      if (!row.paid || amount > row.amount - row.refunded)
+        throw refused("amount", "Refund amount exceeds refundable amount.", amount)
+      const refund = actions.refund(change, row, amount, body.revoke_benefits === true, reason, metadata(body))
+      return { status: 201, body: bodies.refund(change.data, refund) }
+    },
+
     "GET /v1/refunds/"({ change: { data }, query }) {
       const rows = data.refunds.map((row) => bodies.refund(data, row))
       return page(query, rows, { order_id: (row, values) => values.includes(row.order_id) }, "-created_at")

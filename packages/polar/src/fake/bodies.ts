@@ -271,9 +271,9 @@ export function createBodies(catalog: Catalog, pageOf: (kind: "checkout" | "port
       return {
         ...dates(row.createdAt),
         id: row.id,
-        metadata: {},
+        metadata: row.metadata ?? {},
         status: row.status,
-        reason: "customer_request",
+        reason: row.reason ?? "customer_request",
         amount: row.amount,
         tax_amount: row.tax,
         currency: CURRENCY,

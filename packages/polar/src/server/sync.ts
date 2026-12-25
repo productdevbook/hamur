@@ -381,6 +381,7 @@ export function createSync({
     await db.run`delete from polar_events where server = ${server} and emitted_at < ${before}`
     await db.run`delete from polar_customers where server = ${server} and deleted_at < ${before} and delete_at is null`
     await deleteGuestCheckouts(db, server, before)
+    await db.run`delete from polar_sync where server=${server} and name like 'refund-call:%' and due_at<=${at(-24 * HOUR)}`
     await deleteGuestCounts(db, server, at(-HOUR))
     if (!goesOn()) return
     await products.refreshAll()
@@ -454,7 +455,7 @@ export function createSync({
       const db = database()
       if ((await fill.left()) === "due") return true
       const job =
-        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' and name <> 'seats' limit 1`
+        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' and name not like 'refund-call:%' and name <> 'seats' limit 1`
       if (job || (await waits(true)) || (await waits(false))) return true
       const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
       if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true

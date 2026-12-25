@@ -92,6 +92,7 @@ export interface FakeOrder {
   /** The price, without the tax on top of it, as is what was refunded of it. */
   amount: number
   tax: number
+  disputed?: boolean
   refunded: number
   /** The period it pays for. */
   period: { start: string; end: string; interval?: PolarInterval; intervalCount?: number } | null
@@ -103,7 +104,9 @@ export interface FakeRefund {
   id: string
   createdAt: string
   /** The fake gives back at once, so only a test writes one that is not done. */
-  status: "pending" | "succeeded"
+  status: "pending" | "succeeded" | "failed" | "canceled"
+  reason?: string
+  metadata?: Record<string, unknown>
   order: string
   amount: number
   tax: number
