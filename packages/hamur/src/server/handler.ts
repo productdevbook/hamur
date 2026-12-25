@@ -322,7 +322,7 @@ function mediaMatch(accept: string, type: string): { quality: number; specificit
   return best
 }
 
-const mediaQuality = (accept: string, type: string): number => mediaMatch(accept, type).quality
+export const mediaQuality = (accept: string, type: string): number => mediaMatch(accept, type).quality
 
 /** True when `Accept` ranks `text/html` above `application/json`; a missing header or `*\/*` means JSON. */
 export function prefersHtml(request: Request): boolean {
