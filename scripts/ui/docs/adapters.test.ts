@@ -108,15 +108,34 @@ describe('readAdapters: Svelte and Solid defaults', () => {
 })
 
 test('reads the Angular selectors for shared parts and root aliases', () => {
-  const namespaces = ['Header', 'OTPField', 'Separator', 'ContextMenu', 'Menu', 'DateRangePicker', 'DatePicker']
+  const namespaces = [
+    'Header',
+    'OTPField',
+    'Separator',
+    'ContextMenu',
+    'Menu',
+    'DateRangePicker',
+    'DatePicker',
+    'DateField',
+  ]
   for (const [id, namespace, part, expected] of [
     ['header', 'Header', 'Root', 'hamurHeader'],
     ['otp-field', 'OTPField', 'Input', 'hamurOtpFieldInput'],
     ['otp-field', 'OTPField', 'Separator', 'hamurSeparator'],
     ['context-menu', 'ContextMenu', 'Item', 'hamurMenuItem'],
     ['date-range-picker', 'DateRangePicker', 'Trigger', 'hamurDatePickerTrigger'],
+    ['date-range-picker', 'DateRangePicker', 'Input', 'hamurDateRangePickerInput'],
   ]) {
     const { angular } = readAdapters(ROOT, id, namespace, namespaces)
     assert.equal(angular.selectors?.get(part), expected)
+    if (expected === 'hamurDateRangePickerInput')
+      assert.ok(angular.parts?.get(part)?.some((entry) => entry.name === 'type'))
   }
+})
+
+test('reads AvailabilityGrid parts declared with a local Vue tags object', () => {
+  const { vue } = readAdapters(ROOT, 'availability-grid', 'AvailabilityGrid', ['AvailabilityGrid'])
+  assert.ok(vue.parts?.has('Root'))
+  assert.ok(vue.parts.has('Cell'))
+  assert.ok(vue.parts.has('LegendItem'))
 })

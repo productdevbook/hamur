@@ -820,13 +820,15 @@ const popupOption = (call: Node, key: string): Node =>
 /** What `createParts` declares for a part: the root's options and capability, the slot's props. */
 function readCreatePart(file: ParsedFile, call: Node, part: string): AdapterName[] | null {
   const primitive = loadImported(file, call.arguments[0]?.name) as any
-  const tagsArg = call.arguments[1]
+  const argument = uncast(call.arguments[1])
+  const local = argument?.type === 'Identifier' ? findDeclaration(file, argument.name) : null
+  const tagsArg = local?.kind === 'node' && local.file === file ? uncast(local.node.init) : argument
   const tags =
     call.callee.name === 'createProvider'
       ? {}
       : tagsArg?.type === 'ObjectExpression'
         ? Object.fromEntries(tagsArg.properties.map((p: Node) => [nameOf(p.key), '']))
-        : (loadImported(file, tagsArg?.name) as Record<string, string> | undefined)
+        : (loadImported(file, argument?.name) as Record<string, string> | undefined)
   if (!primitive?.slots || !tags) return null
   const isRoot = part === 'Root'
   const slot = isRoot ? 'root' : Object.keys(tags).find((key) => capitalize(key) === part)
@@ -994,7 +996,7 @@ function angularPartNames(
   )?.value?.value as string | undefined
   const names = [...(selector ?? '').matchAll(/\[hamur(\w+)\]/g)].map((m) => m[1])
   const record = (part: string, name: string) => {
-    selectors.set(part, `hamur${name}`)
+    if (selectors.get(part) !== `hamur${namespace}${part}`) selectors.set(part, `hamur${name}`)
     return part
   }
   if (names.includes(namespace))
@@ -1028,9 +1030,14 @@ function readAngular(
   const single = found && readAngularClass(found)
   const add = (name: string, declaration: Resolved | null) => {
     const names = readAngularClass(declaration)
-    if (names)
-      for (const part of angularPartNames(declaration!, name, namespace, prefixes, selectors))
-        parts.set(part, names)
+    if (!names) return
+    for (const part of angularPartNames(declaration!, name, namespace, prefixes, selectors)) {
+      // The range wrapper declares the endpoint, the nested field declares the segment content.
+      const endpoint = name === 'DateFieldInput' && namespace.endsWith('RangePicker')
+        ? parts.get(part)?.find((entry) => entry.name === 'type')
+        : undefined
+      parts.set(part, endpoint ? [endpoint, ...names] : names)
+    }
   }
   if (single) {
     parts.set(namespace, single)

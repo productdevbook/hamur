@@ -10,7 +10,7 @@ import { ELEMENT_PREFIX } from './prefix'
 
 export function watchRtl(host: Element, api: { setRtl(rtl: boolean): void }, providerOnly = false) {
   const provider = host.closest(`${ELEMENT_PREFIX}-direction-provider`)
-  const direction = providerOnly ? provider : host.closest('[direction]') ?? provider
+  const direction = providerOnly ? provider : (host.closest('[direction]') ?? provider)
   const dir = providerOnly ? null : host.closest('[dir]')
   const update = () =>
     api.setRtl((direction?.getAttribute('direction') ?? dir?.getAttribute('dir')) === 'rtl')

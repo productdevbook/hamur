@@ -36,8 +36,7 @@ const parts = defineParts(compositePrimitive, compositeTags, {
     // The roving focus follows the direction of the closest DirectionProvider, not `dir`.
     root: {
       options: changeEvents('onHighlightedIndexChange', 'onMapChange'),
-      bind: (_, instance, { host }) =>
-        watchRtl(host, instance.api as CompositeApi, true),
+      bind: (_, instance, { host }) => watchRtl(host, instance.api as CompositeApi, true),
     },
     item,
   },

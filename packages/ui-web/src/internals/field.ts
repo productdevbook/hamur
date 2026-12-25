@@ -203,7 +203,10 @@ export function validationRoot<T extends HTMLElement>(Root: { new (): T; prototy
   return Root as { new (): RootWithActions; prototype: RootWithActions }
 }
 
-function bindValidation(host: HTMLElement & { actionsRef?: ValidationRef }, api: FieldApi | FormApi) {
+function bindValidation(
+  host: HTMLElement & { actionsRef?: ValidationRef },
+  api: FieldApi | FormApi,
+) {
   const ref = host.actionsRef
   if (Object.hasOwn(host, 'actionsRef')) delete host.actionsRef
   const current = { validate: api.validate }

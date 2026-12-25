@@ -1,6 +1,13 @@
 import { fieldPrimitive, fieldTags } from '@hamur/ui-dom/field'
 import { defineParts } from '../internals/primitive'
-import { fieldDescription, fieldError, fieldItem, fieldLabel, fieldRoot, validationRoot } from '../internals/field'
+import {
+  fieldDescription,
+  fieldError,
+  fieldItem,
+  fieldLabel,
+  fieldRoot,
+  validationRoot,
+} from '../internals/field'
 import { Input } from '../input'
 
 const parts = defineParts(fieldPrimitive, fieldTags, {

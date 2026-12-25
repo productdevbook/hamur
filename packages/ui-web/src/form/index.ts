@@ -6,4 +6,6 @@ import { enableActions } from '@hamur/ui-core/action'
 enableActions()
 
 /** A form that validates its fields on submit: `<hamur-form>` around your `<form>`. */
-export const Form = validationRoot(defineParts(formPrimitive, formTags, { parts: { root: formRoot } }).Root)
+export const Form = validationRoot(
+  defineParts(formPrimitive, formTags, { parts: { root: formRoot } }).Root,
+)

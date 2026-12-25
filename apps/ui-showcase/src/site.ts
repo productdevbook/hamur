@@ -49,6 +49,15 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'fieldset',
+    label: 'Fieldset',
+    group: 'Forms',
+    blurb: 'Groups related controls under one legend.',
+    more: 'Disabling the fieldset disables all its controls together.',
+    parts: ['Root', 'Legend'],
+    keys: [],
+  },
+  {
     id: 'field',
     label: 'Field',
     group: 'Forms',
@@ -7683,4 +7692,4 @@ const unsorted: ComponentInfo[] = [
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
 /** Example file name: the label without spaces (`Alert Dialog` -> `AlertDialog`). */
 export const fileOf = (component: { label: string }) => component.label.replace(/ /g, '')
-export const lockedComponents = ['Fieldset']
+export const lockedComponents: string[] = []
