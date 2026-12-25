@@ -155,7 +155,7 @@ A title or a tag from the page's data is a `useHead` or `useSeoMeta` in the comp
 | `twitter-image.*`         | `twitter:image`                                                  | 5 MB       |
 | `twitter-image.alt.txt`   | `twitter:image:alt`                                              |            |
 
-- A file applies to the pages in its folder and below, and to the page beside the folder: `blog.tsx` for `blog/opengraph-image.png`. The nearest file wins, `app/` comes last. Group folders count.
+- A file applies to the pages in its folder and below, and to the page beside the folder: `blog.tsx` for `blog/opengraph-image.png`. With several `dir.pages` folders, each page looks only in its own tree. The nearest file wins and `app/` is the fallback for all trees. Group folders count.
 - The file is written as `<name>-<hash>.<ext>` under `app.buildAssetsDir`. Its URL is absolute through `site.url`; without it the build warns ([HAMUR_W1221](/errors/HAMUR_W1221)) and writes the path.
 - A page that sets `og:image` itself replaces the whole group.
 - A file that is not what its extension says fails the build with its path.
