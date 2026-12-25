@@ -36052,10 +36052,10 @@ declare module "hamur/adapter" {
   export function hydrateOnAttribute(on: HydrateOn): string
   export function hydrateWrapper(on: HydrateOn, html: string): string
   export function isHandlerReference(value: unknown): boolean
-  export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
   export function isHeld(value: unknown): boolean
   export function isIslandReference(component: unknown): component is IslandComponent
   export function isOnline(): boolean
+  export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
   export function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
   export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boolean
   export function isQueryLocation(to: unknown): to is QueryLocation
