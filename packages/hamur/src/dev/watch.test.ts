@@ -172,11 +172,30 @@ describe("watchFiles", () => {
     expect(reported).toEqual([page])
   }, 30_000)
 
+  test("stale probe files in the watched directories are removed before the watches open", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    const stale = [join(dir, ".hamur-probe"), join(dir, "app", `.hamur-probe-${crypto.randomUUID()}`)]
+    const old = new Date(Date.now() - 120_000)
+    for (const file of stale) {
+      await writeFile(file, "")
+      await utimes(file, old, old)
+    }
+    const fresh = join(dir, `.hamur-probe-${crypto.randomUUID()}`)
+    await writeFile(fresh, "")
+    watcher = watchFiles([dir], () => {})
+    expect(stale.filter((file) => existsSync(file))).toEqual([])
+    expect(existsSync(fresh)).toBe(true)
+  })
+
   test("arming removes only the probes this watcher created in each directory", async () => {
     dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
     await mkdir(join(dir, "app/pages"), { recursive: true })
     const stale = [join(dir, ".hamur-probe"), join(dir, "app/.hamur-probe")]
-    for (const file of stale) await writeFile(file, "keep")
+    for (const file of stale) {
+      await writeFile(file, "keep")
+      await utimes(file, new Date(0), new Date(0))
+    }
     watcher = watchFiles([dir], () => {})
     expect(await watcher.armed(5_000)).toBe(true)
     for (const file of stale) expect(readFileSync(file, "utf8")).toBe("keep")

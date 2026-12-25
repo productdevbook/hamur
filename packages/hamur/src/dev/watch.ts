@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
+import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
 import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { basename, dirname, join, relative, sep } from "node:path"
 import type { NamedDirs } from "./named-dirs.ts"
@@ -229,6 +229,15 @@ export function watchFileList(onChange: (file: string) => void, poll?: number) {
     for (const dir of dirs) {
       if (watchers.has(dir)) continue
       try {
+        try {
+          const before = Date.now() - 60_000
+          for (const name of readdirSync(dir)) {
+            if (!isProbeFile(name)) continue
+            const file = join(dir, name)
+            const info = entryAt(file)
+            if (info?.isFile() && info.size === 0 && info.mtimeMs < before) rmSync(file, { force: true })
+          }
+        } catch {}
         const watcher = watch(dir, (_event, name) => {
           if (name) {
             const file = join(dir, String(name))
