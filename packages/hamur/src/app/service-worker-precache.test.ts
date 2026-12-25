@@ -51,7 +51,7 @@ describe("install and activate", () => {
   test("under a base URL the home page is <baseURL>", async () => {
     const worker = start({ baseURL: "/app/", prerendered: [{ url: "/app/" }] })
     await worker.dispatch("install")
-    expect(worker.stores.get(CACHE)!.has("http://localhost/app/")).toBe(true)
+    expect(worker.stores.get("hamur:/app/:r1r1r1r1r1r1r1r1")!.has("http://localhost/app/")).toBe(true)
   })
 
   test("activate deletes the other caches of its base URL, keeps foreign caches, and claims clients", async () => {
