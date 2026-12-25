@@ -522,6 +522,20 @@ describe("planApp", () => {
     )
   })
 
+  test("a global middleware at the root moves into app/ and is told to be registered; a quoted middleware key is rewritten", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "middleware/auth.global.ts": "export default defineNuxtRouteMiddleware(() => {});\n",
+      "pages/index.vue": '<script setup lang="ts">\ndefinePageMeta({ "middleware": "locale" });\n</script>\n',
+    })
+    const plan = await planApp(dir, nuxt)
+    expect(plan.changes.map(({ to }) => to)).toContain("app/middleware/auth.global.ts")
+    expect(
+      rows(plan.migration).some((row) => row.startsWith("middleware/auth.global.ts:1 middleware/*.global.* manual")),
+    ).toBe(true)
+    expect(plan.changes.find(({ path }) => path === "pages/index.vue")?.after).toContain('"middleware": [locale]')
+  })
+
   test('a .vue file whose <script setup lang="tsx"> renders an element is rewritten and passes the parse check', async () => {
     const dir = await tree({
       "nuxt.config.ts": "export default {};\n",
