@@ -69,10 +69,12 @@ test(
       "public/robots.txt": "User-agent: *\n",
       "public/.hamur-probe": "",
       "public/docs/.hamur-probe": "",
+      [`public/docs/.hamur-probe-${crypto.randomUUID()}`]: "",
     })
     const files = (await readdir(join(app.root, ".output/public"), { recursive: true })).map(String)
     expect(files).toContain("robots.txt")
     expect(files.filter((file) => file.endsWith(".hamur-probe"))).toEqual([])
+    expect(files.filter((file) => file.includes(".hamur-probe-"))).toEqual([])
   },
   LOAD_TIMEOUT,
 )

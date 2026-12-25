@@ -97,3 +97,13 @@ test("reset drops every edit with one rebuild, rolls back on failure, and needs 
   expect(patches.snapshot().entries).toEqual([])
   expect(state.served.at(-1)).toEqual([])
 })
+
+test("a rejected parent edit preserves the order of earlier parent and child edits", async () => {
+  const { state, patches } = fakeServer()
+  await patches.edit(["theme"], { color: "red" })
+  await patches.edit(["theme", "color"], "blue")
+  const before = patches.snapshot().entries
+  state.fail = true
+  await expect(patches.edit(["theme"], {})).rejects.toThrow(EDIT_FAILED)
+  expect(patches.snapshot().entries).toEqual(before)
+})
