@@ -30,7 +30,7 @@ export function usedUnits(data: FakeData, externalId: string | null, meter: stri
 /** What the file holds, written as Polar's API version 2027-01 writes it. `pageOf` gives the address of a page of the fake. */
 export function createBodies(
   catalog: Catalog,
-  pageOf: (kind: "checkout" | "portal" | "invoice", key: string) => string,
+  pageOf: (kind: "checkout" | "portal" | "invoice" | "download", key: string) => string,
 ) {
   const dates = (createdAt: string) => ({ created_at: createdAt, modified_at: null })
 
@@ -92,6 +92,7 @@ export function createBodies(
     row.paid ? (row.confirming > 0 ? "confirmed" : "succeeded") : row.expiresAt <= now ? "expired" : "open"
 
   return {
+    download: (key: string) => pageOf("download", key),
     invoice: (key: string) => pageOf("invoice", key),
     customer,
     checkoutStatus,
@@ -143,7 +144,11 @@ export function createBodies(
             data.members.find(
               (m) => m.customer_id === row.id && (grant.member ? m.id === grant.member : m.role === "owner"),
             )?.external_id ?? null,
-          benefit_type: grant.license ? "license_keys" : "feature_flag",
+          benefit_type: grant.license
+            ? "license_keys"
+            : data.files?.some((file) => file.benefit === grant.benefit)
+              ? "downloadables"
+              : "feature_flag",
           benefit_metadata: {},
           properties: grant.license ? { license_key_id: grant.license.id } : {},
         })),

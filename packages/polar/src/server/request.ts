@@ -276,6 +276,7 @@ export async function callPolar(
   path: string,
   { body, query, params }: PolarRequestOptions = {},
   deps: PolarDeps = DEPS,
+  session?: string,
 ): Promise<PolarAnswer> {
   if (!isAppPath(path))
     throw new DiagnosticError(HAMUR_E7201, {
@@ -296,7 +297,13 @@ export async function callPolar(
   const request = `${method} ${shownPath(path)}`
   const json = body === undefined ? {} : { body: JSON.stringify(body) }
   if (access.server === "fake") {
-    const response = await access.answer(new Request(urlOf("http://localhost", path, query), { method, ...json }))
+    const response = await access.answer(
+      new Request(urlOf("http://localhost", path, query), {
+        method,
+        ...json,
+        headers: session ? { authorization: "Bearer " + session } : undefined,
+      }),
+    )
     if (!response)
       throw unavailable(
         `is the fake in this run, which has no answer to ${request}. Use fakePolar.answer for this call`,
@@ -312,7 +319,7 @@ export async function callPolar(
     redirect: "manual",
     headers: {
       accept: path === "/v1/orders/export" ? "text/csv" : "application/json",
-      authorization: `Bearer ${tokenOf(accessToken, env)}`,
+      authorization: `Bearer ${session ?? tokenOf(accessToken, env)}`,
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },

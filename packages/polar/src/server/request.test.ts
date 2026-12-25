@@ -99,6 +99,17 @@ afterEach(() => {
 })
 
 describe("a request", () => {
+  test("the portal list uses the member token only on that call", async () => {
+    const { deps, call, sent } = polar(answer(200, {}), answer(200, {}))
+    await callPolar(SANDBOX, "GET", "/v1/customer-portal/downloadables/", {}, deps, "member-token")
+    await call("GET", "/v1/products/")
+    expect(sent.map((s) => new Headers(s.init.headers).get("authorization"))).toEqual([
+      "Bearer member-token",
+      "Bearer " + TOKEN,
+    ])
+    expect(sent[0]!.url).not.toContain("member-token")
+    expect(sent[0]!.init.redirect).toBe("manual")
+  })
   test("path parameters stay one segment, metadata uses deepObject and CSV stays text", async () => {
     const csv = "id,total\na,42"
     const { request, sent } = polar(

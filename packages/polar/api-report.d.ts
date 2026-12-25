@@ -166,6 +166,16 @@ declare module "@hamur/polar/server" {
   export type ClaimResult = "claimed" | "none" | "taken"
   export type Conditions = Record<string, string | number | boolean>
   type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
+  export interface Download {
+    id: string
+    benefit: BenefitName
+    name: string
+    type: string
+    size: number
+    version: string | null
+    checksum: string | null
+    url: string
+  }
   interface HamurPolar {}
   export interface License extends Omit<LicenseCheck, "customer" | "activation"> {
     benefit: BenefitName
@@ -402,6 +412,7 @@ declare module "@hamur/polar/server" {
   export function deactivateLicense(key: string, activation: string): Promise<void>
   export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
+  export function getDownloads(who: Who): Promise<Download[]>
   export function getLicenses(who: Who): Promise<License[]>
   export function getOrders(
     who: Who,
@@ -482,12 +493,19 @@ declare module "@hamur/polar/test" {
   export interface FakePolar {
     benefit(
       name: BenefitName,
-      options: {
-        license: {
-          activations?: number
-          usage?: number
-        }
-      },
+      options:
+        | {
+            license: {
+              activations?: number
+              usage?: number
+            }
+          }
+        | {
+            files: readonly {
+              name: string
+              text: string
+            }[]
+          },
     ): Promise<void>
     answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
       method: M,

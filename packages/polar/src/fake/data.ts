@@ -173,6 +173,13 @@ export interface FakeWebhook {
 }
 
 export interface FakeData {
+  files?: Array<{
+    id: string
+    name: string
+    text: string
+    benefit: string
+    signed?: { token: string; expires: string }
+  }>
   licenses?: Array<{ benefit: string; limit: number | null; allowed: number | null }>
   answers?: Record<string, unknown>
   createdAt: string

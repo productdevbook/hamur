@@ -14,8 +14,9 @@ import { createClaim } from "../src/server/claim.ts"
 import { createDeletions } from "../src/server/deletions.ts"
 import { createEvents } from "../src/server/events.ts"
 import { createLicenses } from "../src/server/licenses.ts"
+import { createDownloads } from "../src/server/downloads.ts"
 import { createHistory } from "../src/server/history.ts"
-import { createGuestLimit, createInvoiceLimit } from "../src/server/guests.ts"
+import { createGuestLimit, createFileLimit } from "../src/server/guests.ts"
 import type { HeardWebhook } from "../src/server/heard.ts"
 import { createRefundOrder } from "../src/server/refund-order.ts"
 import { createOrders } from "../src/server/orders.ts"
@@ -357,13 +358,14 @@ export async function fakeApp({
     refundWith: (send: typeof call = call) =>
       createRefundOrder({ ...base, call: send, externalIdOf: products.externalIdOf, log: () => log }),
     licenses: createLicenses(shop, access),
-    history: createHistory(shop, access, createPortal(shop), createInvoiceLimit({ ...base, key: () => "key" })),
+    downloads: createDownloads(shop, access, polar, createFileLimit({ ...base, key: () => "key" }, "download")),
+    history: createHistory(shop, access, createPortal(shop), createFileLimit({ ...base, key: () => "key" })),
     historyWith: (send: typeof call) =>
       createHistory(
         { ...shop, call: send },
         access,
         createPortal(shop),
-        createInvoiceLimit({ ...base, key: () => "key" }),
+        createFileLimit({ ...base, key: () => "key" }),
       ),
     plans: createPlans(shop, access),
     portal: createPortal(shop),
@@ -400,7 +402,7 @@ export async function fakeApp({
       if ("problem" in answer) throw new Error(JSON.stringify(answer.problem))
       return answer.result
     },
-    page(kind: "checkout" | "portal" | "invoice", key: string, form?: Record<string, string>) {
+    page(kind: "checkout" | "portal" | "invoice" | "download", key: string, form?: Record<string, string>) {
       const init = form && { method: "POST", body: new URLSearchParams(form) }
       return fake.page(createEvent(new Request(`${ORIGIN}/_hamur/polar/fake/${kind}/${key}`, init)), kind, key)
     },

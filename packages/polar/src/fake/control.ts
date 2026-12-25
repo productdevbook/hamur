@@ -85,6 +85,22 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
           catalog.names.flatMap((p) => catalog.sold(p)!.benefits),
           name,
         )
+        data.files = data.files?.filter((f) => f.benefit !== benefit)
+        if (isObject(options) && Array.isArray(options.files)) {
+          data.licenses = data.licenses?.filter((rule) => rule.benefit !== benefit)
+          data.files ??= []
+          for (const file of options.files) {
+            if (!isObject(file) || typeof file.text !== "string")
+              throw new Wrong("benefit", "files with a name and text", options)
+            data.files.push({
+              id: crypto.randomUUID(),
+              benefit,
+              name: text("benefit: file name", file.name),
+              text: file.text,
+            })
+          }
+          return
+        }
         if (!isObject(options) || !isObject(options.license)) throw new Wrong("benefit", "license options", options)
         const { activations, usage } = options.license
         if (activations !== undefined && (!isCount(activations) || !activations))
@@ -235,6 +251,7 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         data.webhooks = []
         delete data.answers
         delete data.licenses
+        delete data.files
         data.sent = []
         data.held = false
         data.failure = null

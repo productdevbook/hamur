@@ -169,7 +169,29 @@
   },
   "CustomerSession": {
     "customer_portal_url": "string",
-    "customer_id": "uuid"
+    "customer_id": "uuid",
+    "token": "string"
+  },
+  "ListResource_DownloadableRead_": {
+    "items": "DownloadableRead[]",
+    "pagination": "Pagination"
+  },
+  "DownloadableRead": {
+    "file": "FileDownload",
+    "benefit_id": "uuid"
+  },
+  "FileDownload": {
+    "id": "uuid",
+    "name": "string",
+    "mime_type": "string",
+    "size": "integer",
+    "version": "string|null",
+    "checksum_sha256_hex": "string|null",
+    "download": "S3DownloadURL"
+  },
+  "S3DownloadURL": {
+    "url": "string",
+    "headers?": "object"
   },
   "CustomerStateIndividual": {
     "external_id?": "string|null",
@@ -587,6 +609,11 @@
     "loc": "(string|integer)[]",
     "msg": "string",
     "type": "string"
+  },
+  "GET /v1/customer-portal/downloadables/": {
+    "benefit_id?": "uuid|uuid[]|null",
+    "limit?": "integer",
+    "page?": "integer"
   },
   "GET /v1/customers/": {
     "email?": "string|null",

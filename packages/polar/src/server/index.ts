@@ -6,6 +6,7 @@ import type { BenefitName, MeterName, ProductName } from "../index.ts"
 import type { PolarApi } from "../polar-api.ts"
 import type { Seat, SeatFailure, SeatGroup } from "./seats.ts"
 import type { License, LicenseCheck, CheckOptions, CheckFailure, ActivateOptions, ActivateFailure } from "./licenses.ts"
+import type { Download } from "./downloads.ts"
 import type { Order } from "./history.ts"
 import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
 import type { Who } from "./access.ts"
@@ -23,6 +24,7 @@ import {
   teamSeats,
   history,
   licenses,
+  downloads,
   plans,
   portal,
   refundOrder as refund,
@@ -61,6 +63,10 @@ export function activateLicense(
 }
 export function deactivateLicense(key: string, activation: string): Promise<void> {
   return licenses.deactivateLicense(key, activation)
+}
+export type { Download } from "./downloads.ts"
+export function getDownloads(who: Who): Promise<Download[]> {
+  return downloads.getDownloads(who)
 }
 export type { Order } from "./history.ts"
 export type { Who } from "./access.ts"

@@ -6,6 +6,7 @@ import { idOf, ORGANIZATION, type Catalog, type CatalogProduct } from "./catalog
 import type { Change, FakeCustomer, FakeData, FakeStore } from "./data.ts"
 
 interface Call {
+  session?: string
   change: Change
   /** The segment of the path in the place of `{id}` or `{external_id}`. */
   key: string
@@ -453,6 +454,38 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 200, body }
     },
 
+    "GET /v1/customer-portal/downloadables/"({ change, query, session }) {
+      const { data } = change
+      const now = change.now()
+      const current = data.sessions.find((row) => row.token === session && row.expiresAt > now)
+      if (!current) throw new Refusal(401, "Unauthorized", "Session required")
+      const owner = data.members.find((m) => m.customer_id === current.customer && m.role === "owner")?.id
+      const benefits = new Set(
+        data.grants
+          .filter((g) => current.member && g.customer === current.customer && (g.member ?? owner) === current.member)
+          .map((g) => g.benefit),
+      )
+      const rows = (data.files ?? [])
+        .filter((file) => benefits.has(file.benefit))
+        .map((file) => {
+          if (!file.signed || file.signed.expires <= now)
+            file.signed = { token: crypto.randomUUID(), expires: new Date(Date.parse(now) + 3600000).toISOString() }
+          return {
+            id: file.id,
+            benefit_id: idOf("benefit:" + file.benefit),
+            file: {
+              id: file.id,
+              name: file.name,
+              mime_type: "text/plain",
+              size: new TextEncoder().encode(file.text).length,
+              checksum_sha256_hex: null,
+              version: null,
+              download: { url: bodies.download(file.signed.token), headers: {}, expires_at: file.signed.expires },
+            },
+          }
+        })
+      return page(query, rows, { benefit_id: (row, values) => values.includes(row.benefit_id) }, "id")
+    },
     "POST /v1/customer-sessions/"({ change, body }) {
       known(body, POLAR_FIELDS.schemas.CustomerSessionCustomerExternalIDCreate)
       const id = text(body, "external_customer_id")
@@ -1065,7 +1098,14 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     }
     if (body !== undefined && !isObject(body))
       throw invalid({ type: "dict_type", loc: ["body"], msg: "Input should be a valid dictionary", input: body })
-    return route.run({ change, key, memberId: segments.at(-1)!, query: searchParams, body: body ?? {} })
+    return route.run({
+      change,
+      key,
+      session: request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1],
+      memberId: segments.at(-1)!,
+      query: searchParams,
+      body: body ?? {},
+    })
   }
 
   /** The answer to a request of the module, or `undefined` for one the fake has none for. */

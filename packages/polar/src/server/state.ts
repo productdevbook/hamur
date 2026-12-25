@@ -24,7 +24,7 @@ export interface Grant {
   user?: string
   to?: "member" | "customer"
   ask?: boolean
-  benefitId?: string
+  benefitId?: string | null
   /** Absent in older copies. Null means the grant was read and has no key. */
   licenseKey?: string | null
   /** In a combined seat view only, the customer whose grant this is. */
@@ -135,10 +135,18 @@ export function stateOf(data: unknown, seats = false): CustomerState | undefined
   return readable(() => ({
     benefits: rows(data.granted_benefits).flatMap((row) => {
       if (row.external_benefit_id === null) return []
-      const grant: Grant = { grant: text(row.id), benefit: text(row.external_benefit_id), licenseKey: null }
-      if (seats && typeof row.member_id === "string") grant.member = row.member_id
+      const grant: Grant = {
+        grant: text(row.id),
+        benefit: text(row.external_benefit_id),
+        benefitId: null,
+        licenseKey: null,
+      }
+      if ((seats || row.benefit_type === "downloadables") && typeof row.member_id === "string")
+        grant.member = row.member_id
       if (seats && typeof row.external_member_id === "string") grant.user = row.external_member_id
-      if (row.benefit_type === "downloadables" && typeof row.benefit_id === "string") grant.benefitId = row.benefit_id
+      // A grant with no member cannot open a file. Keep null so it is not mistaken for an old copy.
+      if (grant.member && row.benefit_type === "downloadables" && typeof row.benefit_id === "string")
+        grant.benefitId = row.benefit_id
       if (
         row.benefit_type === "license_keys" &&
         isObject(row.properties) &&
