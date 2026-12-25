@@ -1695,6 +1695,31 @@ test("an island page loads only the plugins its payload lists, and each plugin a
     expect(loaded).not.toContain("seo")
   }))
 
+test("an island page runs a dependency of a dependency when both have names other than their files", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, plugins: ["a.ts"] })
+    const ran: string[] = []
+    const record = (file: string, plugin: unknown) => ({
+      name: file,
+      file: `${file}.ts`,
+      load: async () => ({ default: plugin }),
+    })
+    startIslands(
+      {
+        libraries: ["react"],
+        plugins: [
+          record("c", { name: "base", setup: () => void ran.push("base") }),
+          record("b", { name: "middle", dependsOn: ["base"], setup: () => void ran.push("middle") }),
+          record("a", { dependsOn: ["middle"], setup: () => void ran.push("top") }),
+        ],
+      },
+      withEntry(quietEntry),
+    )
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    expect(ran).toEqual(["base", "middle", "top"])
+  }))
+
 test("a page that lists no plugin loads none and makes no islands' app for an island that does not read it", () =>
   onIslandPage(async ({ make, settle }) => {
     islandDocument({ islands: true })
