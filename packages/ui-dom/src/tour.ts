@@ -298,8 +298,6 @@ const NON_TEXT_INPUT_TYPES = [
   'file',
   'hidden',
   'image',
-  'radio',
-  'range',
   'reset',
   'submit',
 ]

@@ -546,7 +546,7 @@ const lightboxSlots = (slot: any) => {
 // ---------------------------------------------------------------------------------------------
 
 const IGNORED_KEY_TARGETS =
-  'input:not([type="button"],[type="checkbox"],[type="radio"],[type="submit"],[type="reset"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],[role="textbox"],video,audio,[data-base-ui-swipe-ignore]'
+  'input:not([type="button"],[type="checkbox"],[type="submit"],[type="reset"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],[role="textbox"],video,audio,[data-base-ui-swipe-ignore]'
 const IGNORED_GESTURE_TARGETS = `${DEFAULT_SWIPE_IGNORE_SELECTOR},${BASE_UI_SWIPE_IGNORE_SELECTOR},video,audio,[contenteditable]:not([contenteditable="false"])`
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 30

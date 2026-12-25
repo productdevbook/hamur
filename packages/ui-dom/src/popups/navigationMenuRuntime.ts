@@ -32,7 +32,7 @@ import { createEventEmitter } from './createEventEmitter'
 import { getCssDimensions } from './cssDimensions'
 import { Dismiss, DISMISS_CAPTURE_KEYS, nextOpenLayer } from './dismiss'
 import { dispatchOpenChange } from './dispatchOpenChange'
-import { isVirtualClick, stopEvent } from './event'
+import { isNativeInputArrow, isVirtualClick, stopEvent } from './event'
 import { connectHoverOpenChange, connectHoverPopup } from './hoverInteractions'
 import { getHoverIntent } from './hoverIntent'
 import type { HoverIntent, HoverIntentTriggerOptions } from './hoverIntent'
@@ -1294,8 +1294,9 @@ export function createNavigationMenuRuntime(kernel: PopupKernel) {
       }
     }
     const group = groups.get(element)
-    if (type === 'keydown') group?.onKeyDown(event as never)
-    else if (type === 'focusin') group?.onFocus(event as never)
+    if (type === 'keydown') {
+      if (!isNativeInputArrow(event as KeyboardEvent)) group?.onKeyDown(event as never)
+    } else if (type === 'focusin') group?.onFocus(event as never)
     else if (type === 'focusout') group?.onBlur(event as never)
     else if (type === 'pointerdown') group?.onPointerDown(event as never)
   }

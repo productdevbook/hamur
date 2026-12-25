@@ -384,6 +384,8 @@ describe('Tour navigation', () => {
 
     it.each([
       { name: 'an input', testId: 'text-input' },
+      { name: 'a radio', testId: 'radio' },
+      { name: 'a range', testId: 'range' },
       { name: 'a textarea', testId: 'textarea' },
       { name: 'a contenteditable', testId: 'editable' },
       { name: 'a listbox', testId: 'listbox' },

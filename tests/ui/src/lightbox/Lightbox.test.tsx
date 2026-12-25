@@ -69,6 +69,15 @@ describe('Lightbox', () => {
   })
 
   describe('changing the item', () => {
+    it.each(['radio', 'range'])('leaves the arrows to a %s inside a slide', async (type) => {
+      await render(<Gallery rootProps={{ defaultOpen: true }} />)
+      const input = document.createElement('input')
+      input.type = type
+      byId('slide-0').append(input)
+      await key(input, 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('1 of 4')
+    })
+
     it('moves with the arrows, Home and End, and stops at the ends without loop', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Gallery rootProps={{ onValueChange }} />)
