@@ -76,6 +76,27 @@ describe('MediaPlayer through bindPart', () => {
     expect(root.hasAttribute('data-muted')).toBe(true)
   })
 
+  it('reads settings from a replacement Media and disables controls in its absence', () => {
+    const { instance, root, video, mute } = setup()
+    const first = mediaOf(video)
+    first.muted = true
+    first.volume = 0.25
+    first.dispatchEvent(new Event('volumechange'))
+    video!.unmount()
+    expect.soft(mute.getAttribute('aria-disabled')).toBe('true')
+    render(instance, 'media', { tag: 'video', container: () => root })
+    expect.soft(mute.getAttribute('aria-label')).toBe('Mute')
+    expect(instance.state.snapshot?.volume).toBe(1)
+  })
+
+  it('writes controlled settings to a replacement Media', () => {
+    const { instance, root, video } = setup({ volume: 0.3, muted: true })
+    video!.unmount()
+    const next = mediaOf(render(instance, 'media', { tag: 'video', container: () => root }))
+    expect(next.volume).toBe(0.3)
+    expect(next.muted).toBe(true)
+  })
+
   it('toggles mute with the M key on the Root', () => {
     const { root, video } = setup()
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }))

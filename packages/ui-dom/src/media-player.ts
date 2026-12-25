@@ -441,6 +441,8 @@ export class MediaPlayerController {
       if (this.media === element) {
         this.detach()
         this.media = null
+        this.settingsRead = false
+        this.set({ mediaPresent: false })
       }
     }
   }
