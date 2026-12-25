@@ -1841,8 +1841,7 @@ export const DIAGNOSTICS = {
   HAMUR_E1284: {
     title: "A public file comes from two sources",
     message: "public file {path} comes from {first} and from {second}",
-    cause:
-      "Two prerendered URLs write the same file, or two sources among `public/`, an `addPublicAssets` directory and an emitted file share a path.",
+    cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file.",
     fix: "Remove one source or rename its file.",
   },
   HAMUR_E1285: {
