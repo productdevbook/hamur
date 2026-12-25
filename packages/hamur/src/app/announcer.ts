@@ -295,7 +295,10 @@ export function createAnnouncer(app: AppContext): AnnouncerStore {
       ensureOwn()
       clearTimeout(timers[politeness])
       change({ message, politeness, regions: { ...state.regions, [politeness]: "" } })
-      timers[politeness] = setTimeout(() => change({ regions: { ...state.regions, [politeness]: message } }), GAP)
+      timers[politeness] = setTimeout(() => {
+        delete timers[politeness]
+        change({ regions: { ...state.regions, [politeness]: message } })
+      }, GAP)
     },
     polite: (message) => store.set(message, "polite"),
     assertive: (message) => store.set(message, "assertive"),
@@ -309,7 +312,8 @@ export function createAnnouncer(app: AppContext): AnnouncerStore {
       return () => {
         if (removed) return
         removed = true
-        mounted--
+        // a message still on its way needs a region to be written into
+        if (--mounted === 0 && (timers.polite ?? timers.assertive) !== undefined) ensureOwn()
       }
     },
     dispose() {
