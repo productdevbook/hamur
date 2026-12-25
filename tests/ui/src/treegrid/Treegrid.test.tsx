@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Treegrid } from '@base-ui/react/treegrid'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
-import { act, fireEvent, screen } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import {
   CHILDREN,
   FILES,
@@ -468,6 +468,80 @@ describe('<Treegrid />', () => {
       expect(row('src')).toHaveFocus()
       await user.keyboard('{ArrowDown}')
       expect(row('docs')).toHaveFocus()
+    })
+
+    async function lazySelection(initial: Record<string, unknown> = {}) {
+      const gate = deferred<string[]>()
+      const load = vi.fn(() => gate.promise)
+      const onValueChange = vi.fn()
+      const rootProps = {
+        ...MULTIPLE,
+        cascade: true,
+        cascadeValue: 'leaves',
+        onValueChange,
+        ...initial,
+      }
+      function LazyRows(props: { rootProps: Record<string, unknown> }) {
+        const [children, setChildren] = React.useState<string[] | null>(null)
+        return (
+          <Files
+            options={{ checkbox: true }}
+            rootProps={{
+              ...props.rootProps,
+              getItemChildren: (id: string) => (id === 'docs' ? children : CHILDREN[id]),
+              loadChildren: async () => {
+                const result = await load()
+                setChildren(result)
+                return result
+              },
+            }}
+          />
+        )
+      }
+      const { user, setProps } = await render(<LazyRows rootProps={rootProps} />)
+      return {
+        load,
+        onValueChange,
+        parent: () => user.click(check('docs')),
+        leaf: () => user.click(check('readme')),
+        update: () => setProps({ rootProps: { ...rootProps, value: ['readme'] } }),
+        finish: async () => {
+          await act(async () => {
+            gate.resolve(['guide'])
+          })
+          await settle()
+        },
+      }
+    }
+
+    it('keeps a pending parent check when another leaf is checked', async () => {
+      const pending = await lazySelection()
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.leaf()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['readme'])
+      await pending.finish()
+      await waitFor(() => expect(pending.onValueChange).toHaveBeenCalledTimes(2))
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['guide', 'readme'])
+    })
+
+    it('adds loaded leaves to the latest controlled selection', async () => {
+      const pending = await lazySelection({ value: [] })
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.update()
+      await pending.finish()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['guide', 'readme'])
+    })
+
+    it.each([
+      { action: 'checks', before: ['docs'], after: ['docs', 'readme'] },
+      { action: 'unchecks', before: ['docs', 'readme'], after: ['docs'] },
+    ])('$action a leaf without loading a previously selected parent', async ({ before, after }) => {
+      const pending = await lazySelection({ defaultValue: before })
+      await pending.leaf()
+      expect(pending.load).not.toHaveBeenCalled()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(after)
     })
 
     it('does not select an unloaded parent when loading leaves fails', async () => {
