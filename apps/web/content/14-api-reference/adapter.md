@@ -1237,12 +1237,19 @@ function asyncDataArguments(
 ): [first: unknown, second: unknown, options: unknown]
 ```
 
-### `fetchKey`, `isOpaqueBody`
+### `fetchKey`
 
-The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it. A `URLSearchParams` or `FormData` body is written as its pairs; a `Blob`, a stream or a buffer throws [HAMUR_E3087](/errors/HAMUR_E3087). `isOpaqueBody(body)` is `true` for those, for an adapter that watches the request of a call with its own key.
+The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it. A `URLSearchParams` or `FormData` body is written as its pairs; a `Blob`, a stream or a buffer throws [HAMUR_E3087](/errors/HAMUR_E3087).
 
 ```ts
 function fetchKey(url: string, options?: FetchOptions): string
+```
+
+### `isOpaqueBody`
+
+`true` for a body `fetchKey` cannot read: a `Blob`, a stream or a buffer. An adapter that watches the request of a call with its own key compares such a body by identity.
+
+```ts
 function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
 ```
 
