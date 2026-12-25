@@ -24,6 +24,7 @@ import {
   withValidators,
   appPath,
   cacheFork,
+  pendingCacheWrites,
   createCache,
   setAnswerTags,
   SKIPPED,
@@ -53,7 +54,7 @@ import type { MaybePromise } from "./compose.ts"
 import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
-import { adoptSessionHeaderUse } from "../../server/session.ts"
+import { adoptSessionHeaderUse, withSessionHeaders, type SessionHeader } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { isThenable } from "../../shared/ready.ts"
 import { stringify } from "../../shared/serialize.ts"
@@ -678,7 +679,7 @@ export function untilFirstValue(
 }
 
 type FilledAnswer = { status: number; headers: [string, string][]; body: string }
-type LiveAnswer = { live: unknown; status: number; headers: Headers }
+type LiveAnswer = { live: unknown; status: number; headers: Headers; sent: SessionHeader[] | undefined }
 const isLiveAnswer = (value: FilledAnswer | LiveAnswer): value is LiveAnswer => "live" in value
 const isFilledAnswer = (value: unknown): value is FilledAnswer => {
   if (typeof value !== "object" || value === null) return false
@@ -738,6 +739,13 @@ async function cachedFunction(
     eventInternals(fork).actionCall = eventInternals(event).actionCall
     setFunctionFailure(fork, failInProcess(context, fork))
     const value = await withEvent(fork, () => run(fork))
+    const writes = pendingCacheWrites(fork)
+    const sent =
+      writes &&
+      (await writes.catch((error: unknown) => {
+        releaseBody(value)
+        throw error
+      }))
     adoptSessionHeaderUse(event, fork)
     if (fill?.noStore) markNoStore(event)
     const { status, headers } = fork.response
@@ -759,13 +767,14 @@ async function cachedFunction(
         body,
       }
     }
-    const live: LiveAnswer = { live: value, status: answered, headers }
+    const live: LiveAnswer = { live: value, status: answered, headers, sent }
     liveOwners.set(live, event)
     return live
   }
   const release = (value: FilledAnswer | LiveAnswer) => {
-    if (!isLiveAnswer(value)) return
-    const { live } = value
+    if (isLiveAnswer(value)) releaseBody(value.live)
+  }
+  function releaseBody(live: unknown) {
     if (live instanceof Response) void live.body?.cancel().catch(() => {})
     else if (live instanceof ReadableStream) void live.cancel().catch(() => {})
     else if (isStreamResult(live)) void Promise.resolve(live[Symbol.asyncIterator]().return?.()).catch(() => {})
@@ -816,7 +825,10 @@ async function cachedFunction(
   const headers = new Headers(event.response.headers)
   for (const [name, value] of filled.headers)
     name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
-  if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
+  if (isLiveAnswer(filled)) {
+    const response = answerOf(filled.live, filled.status, headers)
+    return withCacheStatus(filled.sent ? withSessionHeaders(response, filled.sent) : response, statusName, status)
+  }
   setAnswerTags(event, answer.tags ?? [])
   ask(event, "cdn cache control")
   headers.set("content-type", JSON_TYPE)
