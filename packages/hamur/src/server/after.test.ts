@@ -284,3 +284,20 @@ test("the handler's close, which the drain awaits, waits for pending after tasks
   await handler.close()
   expect(log).toEqual(["flushed"])
 })
+
+test("after work added by a disposer follows earlier registrations", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  const log: string[] = []
+  after(event, async () => {
+    await Promise.resolve()
+    log.push("first")
+  })
+  onDispose(event, () => {
+    log.push("dispose")
+    after(event, () => log.push("second"))
+  })
+  holdAfterWork(event, false)
+  endRequest(event)
+  await closeAfterTasks()
+  expect(log).toEqual(["dispose", "first", "second"])
+})
