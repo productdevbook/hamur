@@ -22,7 +22,7 @@ import { HAMUR_E2488 } from "../shared/diagnostics/server/HAMUR_E2488.ts"
 import { HAMUR_E2491 } from "../shared/diagnostics/server/HAMUR_E2491.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
-import { refusingRewrite, withoutRewrite } from "../app/handler-rewrite.ts"
+import { withoutRewrite } from "../app/handler-rewrite.ts"
 import { isRedirect, isRewrite } from "../app/redirect.ts"
 import {
   CONTEXT_HEADER,
@@ -52,7 +52,7 @@ import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../s
 import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
 import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
-import { whenReady, type MaybePromise } from "../shared/ready.ts"
+import { isThenable, type MaybePromise } from "../shared/ready.ts"
 import { parse } from "../shared/parse.ts"
 import { stringify } from "../shared/stringify.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
@@ -75,7 +75,7 @@ import {
 } from "../server/json-rpc.ts"
 import type { RawReceived, RawSent } from "../app/websocket.ts"
 import type { McpEndpoint, McpPromptHandler } from "../server/mcp/protocol.ts"
-import type { InputSource, RouteChecked } from "./function-route.ts"
+import type { InputSource, RouteChecked, SourcedInput } from "./function-route.ts"
 
 const BRAND = Symbol.for("hamur.function")
 
@@ -919,7 +919,7 @@ async function validatedRoute(
 /**
  * The server parts of `handlerMiddleware`, then of the function's `middleware`, around the
  * validation and the handler. `clientContext` is the decoded `x-hamur-context` of a call through the endpoint; `values`
- * are the posted fields of a form; `source` says where a route's input key came from.
+ * are the posted fields of a form; `sent` says where a route's input key came from.
  */
 export async function runServerFunction(...call: Parameters<typeof serverFunctionValue>): Promise<unknown> {
   return serverFunctionValue(...call)
@@ -932,23 +932,67 @@ export function serverFunctionValue(
   event: HamurEvent,
   clientContext: Record<string, unknown> = {},
   values?: Record<string, unknown>,
-  source?: InputSource,
+  sent?: SourcedInput,
 ): MaybePromise<unknown> {
   const state = internals.get(fn)!
-  const handler = state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
-  return whenReady(composedFunction(state), ({ run, output }) => {
-    const signal = new CallSignal(state.meta?.label)
-    const handle = (value: unknown, context: Record<string, unknown>) => {
-      signal.start(event)
-      return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
-        output(identityStream(returned)),
-      )
-    }
-    return whenReady(run({ input, event, deadline: deadlineAhead(event), values, source, handle }, {}), (result) => {
-      if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
-      return result
-    })
-  })
+  const composed = composedFunction(state)
+  return composed instanceof Promise
+    ? composed.then((ready) => new HandlerCall(state, ready, input, event, clientContext, values, sent).start())
+    : new HandlerCall(state, composed, input, event, clientContext, values, sent).start()
+}
+
+/** One call of a handler, through its composed function. */
+class HandlerCall implements FunctionCall {
+  readonly input: unknown
+  readonly event: HamurEvent
+  readonly deadline: Deadline | undefined
+  readonly values: Record<string, unknown> | undefined
+  readonly sent: SourcedInput | undefined
+  readonly #state: Internals
+  readonly #composed: ComposedFunction
+  readonly #clientContext: Record<string, unknown>
+  readonly #signal: CallSignal
+
+  constructor(
+    state: Internals,
+    composed: ComposedFunction,
+    input: unknown,
+    event: HamurEvent,
+    clientContext: Record<string, unknown>,
+    values: Record<string, unknown> | undefined,
+    sent: SourcedInput | undefined,
+  ) {
+    this.input = input
+    this.event = event
+    this.deadline = deadlineAhead(event)
+    this.values = values
+    this.sent = sent
+    this.#state = state
+    this.#composed = composed
+    this.#clientContext = clientContext
+    this.#signal = new CallSignal(state.meta?.label)
+  }
+
+  start(): MaybePromise<unknown> {
+    const result = this.#composed.run(this, {})
+    return isThenable(result) ? Promise.resolve(result).then((value) => this.#ended(value)) : this.#ended(result)
+  }
+
+  handle(value: unknown, context: Record<string, unknown>): MaybePromise<unknown> {
+    const handler = this.#state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
+    this.#signal.start(this.event)
+    const returned = handler(value, handlerContext(this.event, this.#signal, context, this.#clientContext))
+    return isThenable(returned) ? Promise.resolve(returned).then((late) => this.#output(late)) : this.#output(returned)
+  }
+
+  #output(returned: unknown): unknown {
+    return this.#composed.output(identityStream(returned))
+  }
+
+  #ended(result: unknown): unknown {
+    if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), this.#signal])
+    return result
+  }
 }
 
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
@@ -1046,14 +1090,14 @@ async function refusable(check: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** What one call brings to the composed function: `values` are the posted fields of a form, `source` says where a route's input key came from, `handle` gets the checked input. */
+/** What one call brings to the composed function: `values` are the posted fields of a form, `sent` says where a route's input key came from, `handle` gets the checked input. */
 interface FunctionCall {
   input: unknown
   event: HamurEvent
   deadline: Deadline | undefined
-  values?: Record<string, unknown>
-  source?: InputSource
-  handle: (input: unknown, context: Record<string, unknown>) => MaybePromise<unknown>
+  values?: Record<string, unknown> | undefined
+  sent?: SourcedInput | undefined
+  handle(input: unknown, context: Record<string, unknown>): MaybePromise<unknown>
 }
 
 type FunctionStep = (call: FunctionCall, context: Record<string, unknown>) => MaybePromise<unknown>
@@ -1100,7 +1144,21 @@ async function composeFunction({ options, meta }: Internals): Promise<ComposedFu
 
 /** Each step refuses a rewrite before the middleware around it sees it, which could answer with it inside its own value. */
 function refusingStep(step: FunctionStep, label: string): FunctionStep {
-  return (call, context) => refusingRewrite(() => step(call, context), label)
+  const refused = (raw: unknown): never => {
+    throw withoutRewrite(raw, label)
+  }
+  const passed = (value: unknown): unknown => (isRewrite(value) ? refused(value) : value)
+  return (call, context) => {
+    let value: unknown
+    let waits: boolean
+    try {
+      value = step(call, context)
+      waits = isThenable(value)
+    } catch (raw) {
+      return refused(raw)
+    }
+    return waits ? Promise.resolve(value).then(passed, refused) : passed(value)
+  }
 }
 
 function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
@@ -1161,9 +1219,9 @@ function handled(call: FunctionCall, value: unknown, context: Record<string, unk
   return call.handle(value, context)
 }
 
-function checkedInput({ input, event, values, source }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {
+function checkedInput({ input, event, values, sent }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {
   if (values) return validatedForm(input, schema, event, values)
-  return source ? validatedRoute(input, schema, event, source) : validated(input, schema, event)
+  return sent ? validatedRoute(input, schema, event, sent.source) : validated(input, schema, event)
 }
 
 /** The `ctx` of a handler. */

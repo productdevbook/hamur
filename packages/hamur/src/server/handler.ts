@@ -104,6 +104,12 @@ export function markBufferedBody<R extends Response>(response: R): R {
   return response
 }
 
+/** The marks of an answer just built from the JSON `text` of a returned value, written at once. */
+export function markJsonText<R extends Response>(response: R, text: string): R {
+  marks.set(response, { buffered: true, json: true, held: text })
+  return response
+}
+
 /** True for an answer whose whole body was in memory when it was built but which `toResponse` did not build, such as a page sent whole. */
 export function isReadyBody(response: Response): boolean {
   return marks.get(response)?.ready === true

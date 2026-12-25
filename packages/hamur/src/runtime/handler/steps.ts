@@ -21,6 +21,7 @@ import {
   pageCache,
   keptInFunction,
   noteBypass,
+  collectsTags,
   withSeedTags,
   askedPath,
   routeName,
@@ -141,6 +142,7 @@ export async function releaseFile({ lookedUp }: PlanContext): Promise<void> {
 }
 
 type RouteAnswer = (event: HamurEvent, handler: EventHandler) => MaybePromise<Response>
+type HandlerStepAnswer = Response | typeof NEXT_STAGE
 
 /** One chain per plan. A request still chooses whether a cache applies and whether its trace is sampled. */
 export function composeHandler(
@@ -153,19 +155,17 @@ export function composeHandler(
   const cacheable = (plan.method === "GET" || plan.method === "HEAD") && (!constant || cachesAnswers(constant.rule))
   const mark = setupContext.metrics || route.fn.websocket
   // Our own handler always returns a Response and has no handler hooks. A cache may supply a different handler.
-  const direct = (event: HamurEvent) => {
-    const response = handler.handler(event)
-    return response instanceof Promise
-      ? response.then((value) => withWrittenHeaders(value, writtenHeaders(event)))
-      : withWrittenHeaders(response, writtenHeaders(event))
-  }
+  const direct: RouteAnswer = (event, chosen) =>
+    chosen === handler ? handler.handler(event) : handlerAnswer(chosen, event)
   const answer: RouteAnswer = (event, chosen) =>
-    withSeedTags(
-      cacheContext,
-      event,
-      () => (chosen === handler ? direct(event) : handlerAnswer(chosen, event)),
-      () => implicitTags(askedPath(cacheContext, event), { layouts: true }),
-    )
+    collectsTags(cacheContext, event)
+      ? withSeedTags(
+          cacheContext,
+          event,
+          () => direct(event, chosen),
+          () => implicitTags(askedPath(cacheContext, event), { layouts: true }),
+        )
+      : direct(event, chosen)
   const measured: RouteAnswer = setupContext.serverTiming
     ? (event, chosen) => timed(event, "handler", () => answer(event, chosen))
     : answer
@@ -177,13 +177,15 @@ export function composeHandler(
           : measured(event, chosen)
       }
     : measured
-  function answered(event: HamurEvent, chosen: EventHandler): MaybePromise<Response | typeof NEXT_STAGE> {
+  const ended = (event: HamurEvent, chosen: EventHandler, response: Response): HandlerStepAnswer => {
+    if (eventInternals(event).passedOn) return NEXT_STAGE
+    return chosen === handler ? withWrittenHeaders(response, writtenHeaders(event)) : response
+  }
+  function answered(event: HamurEvent, chosen: EventHandler): MaybePromise<HandlerStepAnswer> {
     const response = run(event, chosen)
     return response instanceof Promise
-      ? response.then((value) => (eventInternals(event).passedOn ? NEXT_STAGE : value))
-      : eventInternals(event).passedOn
-        ? NEXT_STAGE
-        : response
+      ? response.then((late) => ended(event, chosen, late))
+      : ended(event, chosen, response)
   }
   return (ctx: PlanContext): MaybePromise<Response | typeof NEXT_STAGE> => {
     const { event, input, rule } = ctx

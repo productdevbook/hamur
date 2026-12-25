@@ -11,7 +11,7 @@ import {
   runServerFunction,
   type HandlerOptions,
 } from "../runtime/function.ts"
-import { routeJson, routeReader, type InputSource } from "../runtime/function-route.ts"
+import { routeJson, routeReader, type SourcedInput } from "../runtime/function-route.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../server/event.ts"
 import {
   errorJson,
@@ -166,12 +166,15 @@ async function callFunction(
 ): Promise<Response> {
   const { route, raw = false } = options
   let input: unknown
-  let source: InputSource | undefined
-  if (route !== undefined) ({ input, source } = await routeReader(route, raw)(event, event.params))
-  else input = await readFunctionInput(event, eventInternals(event).maxBodySize, options.form)
+  let sent: SourcedInput | undefined
+  if (route !== undefined) {
+    const read = await routeReader(route, raw)(event, event.params)
+    input = read.input
+    sent = read
+  } else input = await readFunctionInput(event, eventInternals(event).maxBodySize, options.form)
   let value: unknown
   try {
-    value = await runServerFunction(fn, input, event, {}, undefined, source)
+    value = await runServerFunction(fn, input, event, {}, undefined, sent)
   } catch (error) {
     if (!isRedirect(error) && !isActionFailure(error)) throw error
     value = error

@@ -230,6 +230,23 @@ test("the body joins the path and the query, and a name in two of them holds one
   await expect(asked("", "{")).rejects.toMatchObject({ status: 400, message: "Invalid JSON body" })
 })
 
+test("a body without path or query fields is the input itself, unless the params were written while it was read", async () => {
+  const read = routeReader("/v1/x", false)
+  const sent = async (body: string, params: Record<string, string> = {}) =>
+    (await read(sentTo("/v1/x", body), params)).input
+  const own = await sent('{ "n": 1, "__proto__": { "x": 1 } }')
+  expect(Object.keys(own as object)).toEqual(["n", "__proto__"])
+  expect(Object.getPrototypeOf(own)).toBe(Object.prototype)
+  expect([await sent("[1]"), await sent("7"), await sent("null"), await sent("")]).toEqual([[1], 7, null, {}])
+  const params: Record<string, string> = {}
+  const pending = read(sentTo("/v1/x", '{ "id": 1 }'), params)
+  params.id = "2"
+  await expect(pending).rejects.toMatchObject({
+    status: 400,
+    message: 'Input "id" differs between path and body',
+  })
+})
+
 test("a body of another type is refused with 415 and the type the route takes", async () => {
   const event = sentTo("/v1/x/7", "a", "text/plain")
   await expect((async () => routeReader("/v1/x/:id", false)(event, { id: "7" }))()).rejects.toMatchObject({

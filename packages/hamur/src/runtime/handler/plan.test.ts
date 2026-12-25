@@ -1254,6 +1254,52 @@ function jsonPost() {
   })
 }
 
+test("in dev the 500 of a route's first requests shows the stack of what the handler threw", async () => {
+  const thrown = new Error("no table")
+  const shown: unknown[] = []
+  for (const method of ["GET", "POST"] as const) {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      dev: true,
+      writeLine: () => {},
+      errorStack: async (error: unknown) => {
+        shown.push(error)
+        return ["at late (server/late.ts:1:1)"]
+      },
+      serverRoutes: [
+        {
+          name: "late",
+          path: "/late",
+          method,
+          fn: { id: "0123456789abcdef", name: "late", file: "server/late.ts", export: "late", raw: false },
+          handler: async () => ({
+            default: defineHandler({
+              method,
+              route: "/late",
+              handler: async () => {
+                await Promise.resolve()
+                throw thrown
+              },
+            }),
+          }),
+        },
+      ],
+    })
+    const send = () =>
+      handler.fetch(
+        get("/late", {
+          method,
+          headers: { accept: "application/json", "content-type": "application/json" },
+          ...(method === "POST" ? { body: "{}" } : {}),
+        }),
+      )
+    const answers = [...(await Promise.all([send(), send()])), await send()]
+    expect(answers.map((answer) => answer.status)).toEqual([500, 500, 500])
+  }
+  expect(shown).toHaveLength(6)
+  for (const error of shown) expect(error).toBe(thrown)
+})
+
 test("JSON route checks the declared length and the bytes it actually receives", async () => {
   const handler = jsonPost()
   const send = async (length: string[], body = '{"x":1}', chunked = false) => {
