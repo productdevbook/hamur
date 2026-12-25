@@ -1,6 +1,6 @@
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
-import { isText, finish, platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls, wireBody } from "./lambda-shared.ts"
 import { HOST_HEADER } from "./node.ts"
 
 /** The fields of Stormkit's request event (`@stormkit/serverless` 2.7.4, `global.d.ts`, `RequestEvent`) that the converter reads. */
@@ -50,10 +50,10 @@ async function resultOf(response: Response): Promise<StormkitResult> {
   const cookies = response.headers.getSetCookie()
   if (cookies.length) headers["set-cookie"] = cookies
   const bytes = new Uint8Array(await response.arrayBuffer())
-  if (!bytes.length) return { statusCode: response.status, headers, body: "" }
-  return isText(response.headers)
-    ? { statusCode: response.status, headers, body: new TextDecoder().decode(bytes) }
-    : { statusCode: response.status, headers, buffer: Buffer.from(bytes).toString("base64") }
+  const { body, bodyEncoding } = wireBody(response.headers, bytes)
+  return bodyEncoding === "text"
+    ? { statusCode: response.status, headers, body }
+    : { statusCode: response.status, headers, buffer: body }
 }
 
 const tooLarge = (): StormkitResult => ({

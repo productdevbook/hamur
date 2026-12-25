@@ -29,8 +29,23 @@ export function platformCalls(handler: AppHandler, request: Request, address: st
 const TEXT_TYPE = /^(?:text\/|application\/(?:json|xml|javascript|ecmascript|x-javascript)\b)|\+(?:json|xml)\b/i
 
 /** Whether the body of an answer goes out as text rather than base64: a text type that is not content-encoded. */
-export const isText = (headers: Headers): boolean => {
+const isText = (headers: Headers): boolean => {
   const type = headers.get("content-type")
   const encoding = headers.get("content-encoding")
   return type !== null && TEXT_TYPE.test(type) && (!encoding || encoding.toLowerCase() === "identity")
+}
+
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+
+export function wireBody(headers: Headers, bytes: Uint8Array): { body: string; bodyEncoding: "text" | "base64" } {
+  if (!bytes.length) return { body: "", bodyEncoding: "text" }
+  if (isText(headers)) {
+    try {
+      return { body: decoder.decode(bytes), bodyEncoding: "text" }
+    } catch {}
+  }
+  return {
+    body: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64"),
+    bodyEncoding: "base64",
+  }
 }

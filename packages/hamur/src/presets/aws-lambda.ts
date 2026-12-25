@@ -6,7 +6,7 @@ import { HAMUR_E2153 } from "../shared/diagnostics/server/HAMUR_E2153.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
-import { isText, finish, platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls, wireBody } from "./lambda-shared.ts"
 
 type Values = Record<string, string | undefined | null>
 type MultiValues = Record<string, string[] | undefined | null>
@@ -137,12 +137,12 @@ function plainHeaders(headers: Headers): Record<string, string> {
 export async function fromResponse(response: Response, version: EventVersion): Promise<LambdaResult> {
   const cookies = response.headers.getSetCookie()
   const bytes = new Uint8Array(await response.arrayBuffer())
-  const text = isText(response.headers)
+  const { body, bodyEncoding } = wireBody(response.headers, bytes)
   const result: LambdaResult = {
     statusCode: response.status,
     headers: plainHeaders(response.headers),
-    body: !bytes.length ? "" : text ? new TextDecoder().decode(bytes) : Buffer.from(bytes).toString("base64"),
-    isBase64Encoded: bytes.length > 0 && !text,
+    body,
+    isBase64Encoded: bodyEncoding === "base64",
   }
   if (cookies.length) {
     if (version === "2.0") result.cookies = cookies
