@@ -29,8 +29,6 @@
     "web:Root:auto-complete:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Root:isItemEqualToValue:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Label:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "svelte:Root:valueChangeAction:extra": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
-    "svelte:Root:onActionError:extra": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
     "react:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
     "types.md:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it."
   },
