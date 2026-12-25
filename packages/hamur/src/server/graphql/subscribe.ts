@@ -119,7 +119,7 @@ export function mapSourceToResponseEvent(
         step = await Promise.race([pending, closing])
       } catch (thrown) {
         if (closed) return DONE
-        closed = true
+        cancel()
         throw thrown
       }
       if (closed) return DONE
@@ -225,10 +225,13 @@ export async function serveSubscription(options: ServeSubscriptionOptions): Prom
   const args = { ...options.args, signal: controller.signal }
   let responses: AsyncIterableIterator<ExecutionResult, undefined> | undefined
   let gone = false
-  const leave = () => {
-    gone = true
+  const stop = () => {
     controller.abort()
     void responses?.return?.()
+  }
+  const leave = () => {
+    gone = true
+    stop()
   }
   const stream = openEventStream(event, leave, { heartbeat: options.heartbeat })
   const response = toResponse(stream.send(), event)
@@ -275,6 +278,7 @@ export async function serveSubscription(options: ServeSubscriptionOptions): Prom
       }
       complete()
     } catch (thrown) {
+      stop()
       await fail(thrown)
     }
   })()
