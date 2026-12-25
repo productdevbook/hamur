@@ -1,1 +1,1 @@
-export { VisXYContainer } from '@unovis/vue'
+export { VisAxis, VisGroupedBar, VisXYContainer } from '@unovis/vue'

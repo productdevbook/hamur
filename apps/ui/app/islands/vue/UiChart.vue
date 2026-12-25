@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { h } from 'vue'
-import { VisAxis, VisGroupedBar } from '@unovis/vue'
+import { h, onMounted, shallowRef } from 'vue'
 import {
   ChartContainer,
   ChartLegend,
@@ -9,6 +8,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@hamur/ui/vue/chart'
+
+const marks = shallowRef<typeof import('@hamur/ui/vue/chart/chart-unovis.client')>()
+onMounted(async () => {
+  marks.value = await import('@hamur/ui/vue/chart/chart-unovis.client')
+})
 
 type Datum = { month: string; desktop: number; mobile: number }
 
@@ -32,10 +36,10 @@ const month = (i: number | Date) => data[Number(i)].month.slice(0, 3)
 </script>
 
 <template>
-  <ChartContainer :config="config" :data="data" index="month" class="min-h-48 w-full max-w-md">
-    <VisGroupedBar :x="x" :y="y" :color="['var(--color-desktop)', 'var(--color-mobile)']" />
-    <VisAxis type="x" :tick-values="data.map((_, i) => i)" :tick-format="month" />
-    <VisAxis type="y" />
+  <ChartContainer v-if="marks" :config="config" :data="data" index="month" class="min-h-48 w-full max-w-md">
+    <marks.VisGroupedBar :x="x" :y="y" :color="['var(--color-desktop)', 'var(--color-mobile)']" />
+    <marks.VisAxis type="x" :tick-values="data.map((_, i) => i)" :tick-format="month" />
+    <marks.VisAxis type="y" />
     <ChartTooltip :content="h(ChartTooltipContent, { indicator: 'dashed' })" />
     <ChartLegend :content="h(ChartLegendContent)" />
   </ChartContainer>

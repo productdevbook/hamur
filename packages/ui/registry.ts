@@ -861,7 +861,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'chart',
-    version: '0.1.5',
+    version: '0.1.6',
     title: 'Chart',
     parts: ['legend', 'legend-content', 'style', 'tooltip', 'tooltip-content'],
     browserOnly: ['@unovis/ts', '@unovis/react', '@unovis/vue', '@unovis/angular'],
