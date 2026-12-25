@@ -279,6 +279,54 @@ describe("resolvers that return what the schema cannot hold", () => {
     })
   }
 
+  for (const [name, query, path, data] of [
+    ["root fields", "{ slow fast }", ["fast"], null],
+    ["nested fields", "{ child { slow fast } }", ["child", "fast"], { child: null }],
+    ["list items", "{ items }", ["items", 1], { items: null }],
+    ["a throwing iterator", "{ broken }", ["broken"], { broken: null }],
+  ] as const) {
+    test(`a synchronous error in ${name} observes earlier pending work`, async () => {
+      const unhandled: unknown[] = []
+      const listener = (reason: unknown) => void unhandled.push(reason)
+      const slow = Promise.withResolvers<number>()
+      const first = new Error("first")
+      const fail = () => {
+        throw first
+      }
+      process.on("unhandledRejection", listener)
+      try {
+        const result = await serve(
+          "type Query { slow: Int! fast: Int! child: Child items: [Int!] broken: [Int!] } type Child { slow: Int! fast: Int! }",
+          query,
+          {
+            slow: () => slow.promise,
+            fast: fail,
+            child: () => ({
+              slow: slow.promise,
+              get fast() {
+                return fail()
+              },
+            }),
+            items: () => [slow.promise, null],
+            broken: function* () {
+              yield slow.promise
+              throw first
+            },
+          },
+        )
+        slow.reject(new Error("later"))
+        await Bun.sleep(10)
+        expect(unhandled).toEqual([])
+        expect(result.data).toEqual(data)
+        expect(result.errors).toHaveLength(1)
+        expect(result.errors![0]!.path).toEqual([...path])
+        if (name !== "list items") expect(result.errors![0]!.cause).toBe(first)
+      } finally {
+        process.off("unhandledRejection", listener)
+      }
+    })
+  }
+
   test("a list field that returns a string is HAMUR_E2384", async () => {
     const result = await serve("type Query { names: [String] }", "{ names }", { names: () => "abc" })
     expect(result.errors![0]!.cause).toEqual(
