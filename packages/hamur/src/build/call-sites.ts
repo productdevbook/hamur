@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { memberKey } from "../scan/default-call.ts"
 import { middlewareFileCheck } from "./functions.ts"
 import { realPath } from "./paths.ts"
 import { removeServerHead } from "./server-head.ts"
@@ -46,20 +47,29 @@ function sideValue(source: string, masked: string, call: CallSite, side: "server
   const open = call.open + 1 + brace
   const close = closing(masked, open)
   if (close === -1 || masked.slice(close + 1, call.close).trim() !== "") return undefined
-  for (const part of members(masked, open, close)) {
-    const text = source.slice(part.start, part.end)
-    const code = masked.slice(part.start, part.end)
-    const head = new RegExp(`^(\\s*)(async\\s+)?(\\*\\s*)?${side}(?![\\w$])\\s*`).exec(code)
-    if (!head) continue
-    const rest = code.slice(head[0].length)
-    if (head[3]) return undefined
-    if (rest.startsWith(":")) return text.slice(head[0].length + 1).trim()
-    if (rest.trim() === "") return head[2] ? undefined : side
-    if (rest.startsWith("(")) return `${head[2] ?? ""}function ${text.slice(head[0].length)}`.trim()
-    return undefined
-  }
+  const parts = members(masked, open, close)
+  const at = parts.map((part) => memberKey(source, masked, part)?.name).lastIndexOf(side)
+  if (at === -1) return undefined
+  const later = parts.slice(at + 1).map((part) => masked.slice(part.start, part.end))
+  if (later.some((code) => MAY_SET_AGAIN.test(code))) return undefined
+  // `members` also splits at the comma of `new Map<K, V>()`, and what follows such a cut is no member.
+  const next = later.find((code) => !SHORTHAND.test(code))
+  if (next !== undefined && !MEMBER.test(next)) return undefined
+  const part = parts[at]!
+  const text = source.slice(part.start, part.end)
+  const code = masked.slice(part.start, part.end)
+  const head = new RegExp(`^(\\s*)(async\\s+)?${side}(?![\\w$])\\s*`).exec(code)
+  if (!head) return undefined
+  const rest = code.slice(head[0].length)
+  if (rest.startsWith(":")) return text.slice(head[0].length + 1).trim()
+  if (rest.trim() === "") return head[2] ? undefined : side
+  if (rest.startsWith("(")) return `${head[2] ?? ""}function ${text.slice(head[0].length)}`.trim()
   return undefined
 }
+
+const MAY_SET_AGAIN = /^\s*(?:\.\.\.|\[|\*|(?:get|set|async)\s*[*[]|(?:get|set)\s+[\w$"'])/
+const SHORTHAND = /^\s*[\w$]+\s*$/
+const MEMBER = /^\s*(?:async\s+)?(?:[\w$]+|(["'])\s*\1)\s*(?:<[^()<>]*>\s*)?(?:[:(]|$)/
 
 const SIDE_MEMBER = /^\s*(?:async\s+)?(?:\*\s*)?(?:(server|client)|(["'])(server|client)\2)\s*(?=[:(])/
 
@@ -73,26 +83,23 @@ export function lineOf(source: string, offset: number): number {
  * object literal whose members are `server` and `client`, written out; returns what to drop, with the trailing comma if
  * any, or the reason it cannot be split.
  */
-function serverMember(
-  masked: string,
-  call: CallSite,
-): { start: number; end: number; step?: true } | undefined | string {
+function serverMembers(masked: string, call: CallSite): Array<{ start: number; end: number; step?: true }> | string {
   const inside = masked.slice(call.open + 1, call.close)
   const brace = inside.search(/\S/)
   if (/^\s*(?:async\s+)?(?:function\b|\(|[\w$]+\s*=>)/.test(inside))
-    return { start: call.open + 1 + brace, end: call.open + 1 + inside.trimEnd().length, step: true }
+    return [{ start: call.open + 1 + brace, end: call.open + 1 + inside.trimEnd().length, step: true }]
   const refused =
     "its argument must be one inline object literal with server and client written as members, without a spread"
   if (brace === -1 || inside[brace] !== "{") return refused
   const open = call.open + 1 + brace
   const close = closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close))) return refused
-  let found: { start: number; end: number } | undefined
+  const found: Array<{ start: number; end: number }> = []
   for (const part of members(masked, open, close)) {
     const side = SIDE_MEMBER.exec(masked.slice(part.start, part.end))
     if (!side) return refused
     if ((side[1] ?? side[3]) === "server")
-      found = { start: part.start, end: masked[part.end] === "," ? part.end + 1 : part.end }
+      found.push({ start: part.start, end: masked[part.end] === "," ? part.end + 1 : part.end })
   }
   return found
 }
@@ -268,14 +275,20 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
     const helper = found.names.get(callee) ?? (callee.split(".").pop() as Helper)
     let text: string | undefined
     if (helper === "defineMiddleware") {
-      const part = target === "client" ? serverMember(masked, call) : undefined
-      if (typeof part === "string")
-        throw new DiagnosticError("HAMUR_E1419", diagnostic("HAMUR_E1419", { part }), {
+      const parts = target === "client" ? serverMembers(masked, call) : []
+      if (typeof parts === "string")
+        throw new DiagnosticError("HAMUR_E1419", diagnostic("HAMUR_E1419", { part: parts }), {
           at: `${file()}:${lineOf(source, call.start)}`,
         })
-      if (!part) continue
-      text = source.slice(call.start, part.start) + (part.step ? "{}" : "") + source.slice(part.end, call.close + 1)
-      for (const name of identifiers(source.slice(part.start, part.end))) dropped.add(name)
+      if (!parts.length) continue
+      let kept = ""
+      let from = call.start
+      for (const part of parts) {
+        kept += source.slice(from, part.start) + (part.step ? "{}" : "")
+        from = part.end
+        for (const name of identifiers(source.slice(part.start, part.end))) dropped.add(name)
+      }
+      text = kept + source.slice(from, call.close + 1)
     } else if (helper === wrongSide) text = throwing(helper)
     else if (helper === "isomorphic") {
       const value = sideValue(source, masked, call, target)

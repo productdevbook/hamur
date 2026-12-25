@@ -139,6 +139,35 @@ test("isomorphic keeps the value of the build's side, for every member shape", (
   expect(rewriteCallSites(`${head}export const f = isomorphic(impl);`, "client", false)).toBeUndefined()
 })
 
+test("isomorphic takes the last of equal keys and is left as written when the side is not certain", () => {
+  const head = `import { isomorphic } from "hamur/app";\nimport { a } from "./a.ts";\nimport { b } from "./b.ts";\n`
+  const rewrite = (written: string, target: "client" | "server") =>
+    rewriteCallSites(`${head}export const f = isomorphic({ ${written} });`, target, false)
+  for (const written of [
+    "server: a, client: b, ...rest",
+    "server: a, client: b, [key]: a",
+    "server: a, client: b, other: 1, get client() { return a }",
+  ])
+    expect(rewrite(written, "client")).toBeUndefined()
+  for (const written of [
+    "client: b, server: () => new Map<string, number>()",
+    "client: b, server: () => new Map<string, Array<number>>()",
+  ])
+    expect(rewrite(written, "server")).toBeUndefined()
+  expect(rewrite("server: () => new Map<string, number>(), client: b", "client")).toContain("export const f = (b);")
+  expect(rewrite("client: b, server: () => new Map<string, number>()", "client")).toContain("export const f = (b);")
+  const twice = rewrite("client: b, server: b, client: a", "client")!
+  expect(twice).toContain("export const f = (a);")
+  expect(twice).not.toContain("import { b }")
+})
+
+test("every server member of defineMiddleware leaves the client build", () => {
+  const source = `import { defineMiddleware } from "hamur/app";\nimport { secret } from "./secret.ts";\nexport const a = defineMiddleware({ server: () => secret(), server: () => secret(), client: () => 1 });`
+  const out = rewriteCallSites(source, "client", false)!
+  expect(out).toContain("defineMiddleware({ client: () => 1 })")
+  expect(out).not.toContain("secret")
+})
+
 test("a call inside another call is rewritten, whichever part of it stays", () => {
   const head = `import { clientOnly, defineMiddleware, isomorphic, serverOnly } from "hamur/app";\nimport { secret } from "./secret.ts";\n`
   const inner = `isomorphic({ server: () => secret(), client: () => "kept" })`
