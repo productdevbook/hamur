@@ -77,7 +77,7 @@ export function createHistory(
       currency,
       refunded,
       refundable: data.refundable_amount,
-      quantity: typeof data.seats === "number" ? data.seats : typeof data.units === "number" ? data.units : null,
+      quantity: row.quantity ?? null,
       subscription,
       createdAt,
       invoice: status === "pending" || status === "void" ? null : prefix + id,

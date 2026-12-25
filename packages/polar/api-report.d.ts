@@ -33,6 +33,7 @@ declare module "@hamur/polar" {
     customer: string | null
     order: string
     duplicateOf: string | null
+    quantity: number | null
     product: ProductName
     amount: number
     tax: number
@@ -51,7 +52,7 @@ declare module "@hamur/polar" {
   }
   export interface PolarProduct {
     benefits: string[]
-    per?: "seat"
+    per?: "seat" | "unit"
     interval?: PolarInterval
     intervalCount?: number
   }
@@ -70,6 +71,7 @@ declare module "@hamur/polar/server" {
       id: string
       product: ProductName | null
       status: "active" | "trialing"
+      quantity: number | null
       amount: number
       currency: string
       interval: PolarInterval
@@ -103,6 +105,7 @@ declare module "@hamur/polar/server" {
     | "unused"
     | "other"
   export type CheckoutFailure =
+    | QuantityProblem
     | {
         reason: "subscribed" | "unpaid"
         product: ProductName
@@ -123,6 +126,7 @@ declare module "@hamur/polar/server" {
     additional?: boolean | "elsewhere"
     guest?: boolean
     seat?: false
+    quantity?: number
   }
   export interface ClaimOptions {
     verifiedEmail: string
@@ -153,7 +157,7 @@ declare module "@hamur/polar/server" {
     reason: CancelFailure["reason"] | "cancelled" | "trial" | "paused" | "until"
   }
   export interface PlanFailure {
-    reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+    reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment" | "quantity"
   }
   type PolarInterval = "day" | "week" | "month" | "year"
   type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
@@ -177,12 +181,35 @@ declare module "@hamur/polar/server" {
     interval: PolarInterval | null
     intervalCount: number | null
     trialDays: number | null
+    prices: {
+      amount: number
+      currency: string
+    }[]
+    per: "seat" | "unit" | null
+    least: number | null
+    most: number | null
+    tiering: "volume" | "graduated" | null
+    tiers: {
+      upTo: number | null
+      amount: number
+    }[]
+    tierCurrency: string | null
     price: {
       amount: number
       currency: string
     } | null
   }
   type ProductName = NameOf<"product">
+  export type QuantityFailure =
+    | {
+        reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+      }
+    | QuantityProblem
+  type QuantityProblem = {
+    reason: "quantity"
+    least: number
+    most: number | null
+  }
   type QueryValue = string | number | boolean
   export interface Refund {
     id: string | null
@@ -264,6 +291,11 @@ declare module "@hamur/polar/server" {
       from: ProductName
     },
   ): Promise<HamurRedirect | ActionFailure<PlanFailure>>
+  export function changeQuantity(
+    event: HamurEvent,
+    product: ProductName,
+    quantity: number,
+  ): Promise<HamurRedirect | ActionFailure<QuantityFailure>>
   export function claimPurchases(event: HamurEvent, options: ClaimOptions): Promise<ClaimResult>
   export function deleteCustomer(id: string | number): Promise<void>
   export function getBilling(who: Who): Promise<Billing>
@@ -325,6 +357,7 @@ declare module "@hamur/polar/test" {
       customer: string,
       product: ProductName,
       options?: {
+        quantity?: number
         tax?: number
         grant?: false
       },

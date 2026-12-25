@@ -288,6 +288,7 @@ test("the billing of a customer holds what the config lists, and is empty withou
     -30,
   )
   const active = {
+    quantity: null,
     id: "sub-1",
     product: "pro-monthly",
     status: "active",

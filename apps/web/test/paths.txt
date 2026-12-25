@@ -1988,6 +1988,7 @@
 /errors/HAMUR_E7229
 /errors/HAMUR_E7230
 /errors/HAMUR_E7231
+/errors/HAMUR_E7236
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

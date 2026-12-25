@@ -248,6 +248,7 @@ test("listeners hear of the payment and of the access", async () => {
       reason: "purchase",
       subscription: null,
       duplicateOf: null,
+      quantity:null,
     paidAt: expect.any(String),
     },
     { event: "polar.access.granted", customer: "u9", benefit: "handbook",member:null },

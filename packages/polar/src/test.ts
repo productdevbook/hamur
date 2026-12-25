@@ -10,7 +10,11 @@ import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 /** The hand of a test on the fake Polar of the app under test. A customer is named by the ID the app knows them by. */
 export interface FakePolar {
   /** Buys `product`, as a paid checkout does, with `tax` cents on top of the price. With `grant: false`, a one-time order is paid but its benefits are still waiting. */
-  pay(customer: string, product: ProductName, options?: { tax?: number; grant?: false }): Promise<void>
+  pay(
+    customer: string,
+    product: ProductName,
+    options?: { quantity?: number; tax?: number; grant?: false },
+  ): Promise<void>
   /** Gives the customer an ended card-free trial of a subscription product, ready to pay with `renew`. */
   endTrial(customer: string, product: ProductName): Promise<void>
   /** Ends the period of the customer's subscriptions: the next one is paid, and one that was cancelled is over. A payment that had failed is paid instead. */

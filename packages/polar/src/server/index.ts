@@ -10,7 +10,7 @@ import type { Billing } from "./billing.ts"
 import type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 import type { Product } from "./products.ts"
 import type { Subscription, CancelReason, CancelFailure, PauseFailure, ResumeFailure } from "./plans.ts"
-import type { PlanFailure, PortalFailure } from "./portal.ts"
+import type { PlanFailure, PortalFailure, QuantityFailure } from "./portal.ts"
 import type { ClaimOptions, ClaimResult } from "./claim.ts"
 import {
   access,
@@ -34,7 +34,7 @@ export type { Billing } from "./billing.ts"
 export type { CheckoutFailure, CheckoutOptions } from "./checkout.ts"
 export type { ClaimOptions, ClaimResult } from "./claim.ts"
 export type { Subscription, CancelReason, CancelFailure, PauseFailure, ResumeFailure } from "./plans.ts"
-export type { PlanFailure, PortalFailure } from "./portal.ts"
+export type { PlanFailure, PortalFailure, QuantityFailure } from "./portal.ts"
 export type { Product } from "./products.ts"
 export { PolarRefusedError } from "./request.ts"
 export type { TrackOptions } from "./usage.ts"
@@ -157,4 +157,13 @@ export function getProducts(): Promise<Product[]> {
 /** The parsed answer of Polar's API to `method path`, for all that this module leaves out. */
 export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown> {
   return requestPolar(polar, method, path, options)
+}
+
+/** Change the number of seats or units on a running subscription. */
+export function changeQuantity(
+  event: HamurEvent,
+  product: ProductName,
+  quantity: number,
+): Promise<HamurRedirect | ActionFailure<QuantityFailure>> {
+  return portal.changeQuantity(event, product, quantity)
 }

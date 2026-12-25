@@ -9,7 +9,7 @@ export interface PolarProduct {
   /** The external IDs of the benefits a purchase opens; may be empty. */
   benefits: string[]
   /** Each seat opens the benefits only to its holder. */
-  per?: "seat"
+  per?: "seat" | "unit"
   /** Set for a subscription. */
   interval?: PolarInterval
   /** Every how many intervals it is paid, such as 3 with `"month"` for a quarter; default 1. */

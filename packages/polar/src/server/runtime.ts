@@ -94,6 +94,7 @@ export const sync = createSync({
 
 const limits = { ...base, key: () => (polar.server === "fake" ? "fake" : tokenOf(polar.accessToken)) }
 const shop = createShop({
+  getProducts: products.getProducts,
   link: events.link,
   ...shared,
   redirect,

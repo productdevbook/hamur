@@ -9,6 +9,7 @@ export interface PolarOrderPaid {
   order: string
   /** Earlier paid order covering all of this purchase, or null without proof. */
   duplicateOf: string | null
+  quantity: number | null
   product: ProductName
   /** With the tax. */
   amount: number
@@ -56,19 +57,21 @@ export interface PolarEvents {
   "polar.access.revoked": PolarAccessRevoked
 }
 
-type Field = "string" | "number" | "boolean" | "text"
+type Field = "string" | "number" | "boolean" | "text" | "quantity"
 
 const FIELD_TYPES: Record<Field, string> = {
   string: "a string",
   number: "a number",
   boolean: "a boolean",
   text: "a string or null",
+  quantity: "a positive integer or null",
 }
 
 const FITS: Record<Field, (value: unknown) => boolean> = {
   string: (value) => typeof value === "string",
   number: (value) => typeof value === "number" && Number.isFinite(value),
   boolean: (value) => typeof value === "boolean",
+  quantity: (value) => value === null || (typeof value === "number" && Number.isSafeInteger(value) && value > 0),
   text: (value) => typeof value === "string" || value === null,
 }
 
@@ -101,6 +104,7 @@ export default defineAppEvents({
     subscription: "text",
     paidAt: "string",
     duplicateOf: "text",
+    quantity: "quantity",
   }),
   "polar.order.refunded": object<PolarOrderRefunded>({
     customer: "text",

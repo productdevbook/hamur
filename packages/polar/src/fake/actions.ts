@@ -90,7 +90,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       subscription: null,
       checkout: null,
       paid: true,
-      amount: PRICE,
+      amount: PRICE * (fields.quantity ?? 1),
       tax: 0,
       refunded: 0,
       period: null,
@@ -133,14 +133,16 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     product: CatalogProduct,
     {
       checkout,
+      quantity = checkout?.quantity,
       tax = 0,
       endedTrial,
       grant: give = true,
-    }: { checkout?: FakeCheckout; tax?: number; endedTrial?: boolean; grant?: boolean } = {},
+    }: { quantity?: number; checkout?: FakeCheckout; tax?: number; endedTrial?: boolean; grant?: boolean } = {},
   ): void {
     const { data, now } = change
     const { name, interval, intervalCount, benefits } = product
     const shared = {
+      quantity: product.per ? (quantity ?? 1) : undefined,
       customer: customer.id,
       product: name,
       checkout: checkout?.id ?? null,
@@ -195,6 +197,7 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       customer: subscription.customer,
       product: subscription.product,
       subscription: subscription.id,
+      quantity: subscription.quantity,
       reason: "subscription_cycle",
       paid,
       period: { start, end: subscription.periodEnd, interval, intervalCount },
@@ -310,6 +313,14 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
     },
 
     /** The product with another interval starts a period now and is paid now, less what is left of the old one. */
+    changeQuantity(change: Change, row: FakeSubscription, quantity: number) {
+      row.quantity = quantity
+      delete row.pending
+      sendState(
+        change,
+        change.data.customers.find((c) => c.id === row.customer)!,
+      )
+    },
     changeProduct(change: Change, subscription: FakeSubscription, product: CatalogProduct): void {
       const interval = product.interval!
       const { intervalCount } = product

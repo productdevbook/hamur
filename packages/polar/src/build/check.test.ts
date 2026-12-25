@@ -276,7 +276,7 @@ test("polar check names a seat price that the config treats as flat", async () =
       only("handbook", (row) => ({ ...row, prices: [{ amount_type: "seat_based" }] })),
     ),
   ).toContainEqual({
-    what: 'the seat price of "handbook" disagrees with polar.products',
+    what: 'the price type of "handbook" disagrees with polar.products',
     fix: ['set per: "seat" in polar.products["handbook"]'],
   })
 })

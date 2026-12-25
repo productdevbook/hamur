@@ -7,6 +7,7 @@ export interface CheckoutState {
   status: string
   /** Polar's own ID of the customer. */
   customer: unknown
+  quantity?: number
 }
 
 /** The checkout, asked of Polar; one it does not have has failed. */
@@ -17,7 +18,16 @@ export async function readCheckoutState(call: PolarCall, id: string): Promise<Ch
     if (isMissing(answer)) return { status: "failed", customer: undefined }
     throw refused("GET", path, answer)
   }
-  const { status, customer_id: customer }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
+  const {
+    status,
+    seats,
+    units,
+    customer_id: customer,
+  }: Record<string, unknown> = isObject(answer.data) ? answer.data : {}
   if (typeof status !== "string") throw unavailable(`answered GET ${CHECKOUTS}<id> without a status`, {})
-  return { status, customer }
+  return {
+    status,
+    customer,
+    quantity: typeof seats === "number" ? seats : typeof units === "number" ? units : undefined,
+  }
 }

@@ -184,6 +184,24 @@ export interface ApiOptions {
 }
 
 /** Polar's API over the data of the store: the calls that `POLAR_FIELDS` lists, each answered as version 2027-01 does. */
+function quantityOf(product: CatalogProduct | undefined, body: Record<string, unknown>, plan = false) {
+  if (!product?.per) {
+    if (body.seats !== undefined || body.units !== undefined) throw new Unanswered()
+    return
+  }
+  const field = product.per === "seat" ? "seats" : "units"
+  const value = body[field] ?? 1
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 300) {
+    if (plan)
+      throw new Refusal(
+        422,
+        (Number(value) > 300 ? "AboveMaximum" : "BelowMinimum") + (field === "seats" ? "Seats" : "Units"),
+        "Outside price range",
+      )
+    throw refused(field, "Outside price range", value)
+  }
+  return value
+}
 export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: ApiOptions) {
   const byExternalId = ({ data }: Change, id: string) =>
     data.customers.find((customer) => customer.externalId === id && customer.deletedAt === null)
@@ -309,6 +327,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         paid: false,
         confirming: 0,
         declined: false,
+        quantity: quantityOf(products[0], body),
         products: products.map(({ name }) => name),
         customer: customer?.id ?? null,
         externalCustomerId,
@@ -324,6 +343,14 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 201, body: bodies.checkout(change.data, row, createdAt) }
     },
 
+    "PATCH /v1/checkouts/{id}"({ change, key, body }) {
+      known(body, ["seats", "units"])
+      const row = change.data.checkouts.find((c) => c.id === key)
+      if (!row) throw notFound()
+      if (row.paid || row.expiresAt <= change.now()) throw new Refusal(409, "CheckoutNotOpen", "Not open")
+      row.quantity = quantityOf(catalog.sold(row.products[0]!), body)
+      return { status: 200, body: bodies.checkout(change.data, row, change.now()) }
+    },
     "GET /v1/checkouts/{id}"({ change, key }) {
       const row = change.data.checkouts.find(({ id }) => id === key)
       if (!row) throw notFound()
@@ -453,6 +480,8 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         "cancel_at_period_end",
         "revoke",
         "pending_update",
+        "seats",
+        "units",
         "pause_at_period_end",
         "resume",
         ...extra,
@@ -497,6 +526,12 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       } else if (body.resume === true) {
         if (row.status !== "paused") throw new Refusal(409, "NotPausedSubscription", "This subscription is not paused.")
         actions.resumePaused(change, row)
+      } else if (body.seats !== undefined || body.units !== undefined) {
+        const quantity = quantityOf(catalog.sold(row.product), body, true)
+        if (!quantity) throw refused("quantity", "Not counted", body)
+        if (change.data.seats.filter((s) => s.subscription_id === row.id && s.status !== "revoked").length > quantity)
+          throw new Refusal(422, "SeatsAlreadyAssigned", "Take seats first")
+        actions.changeQuantity(change, row, quantity)
       } else if (body.pending_update === null) {
         delete row.pending
       } else {
@@ -644,7 +679,10 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
         data.members.push(member)
       }
       if (!member) throw notFound()
-      if (data.seats.some((s) => (s.subscription_id ?? s.order_id) === purchase.id && s.status !== "revoked"))
+      if (
+        data.seats.filter((s) => (s.subscription_id ?? s.order_id) === purchase.id && s.status !== "revoked").length >=
+        (purchase.quantity ?? 1)
+      )
         throw new Refusal(400, "SeatNotAvailable", "No seats")
       const seat = {
         id: crypto.randomUUID(),

@@ -19,6 +19,7 @@ import { HAMUR_W7222 } from "../diagnostics/HAMUR_W7222.ts"
 export interface PolarOrder {
   id: string
   createdAt: string
+  quantity?: number | null
   paid: boolean
   /** With the tax, as is `refunded`. */
   amount: number
@@ -76,6 +77,7 @@ export const orderOf = (data: unknown): PolarOrder | undefined =>
     return {
       id: text(order.id),
       createdAt: time(order.created_at),
+      quantity: typeof order.seats === "number" ? order.seats : typeof order.units === "number" ? order.units : null,
       paid: order.paid === true,
       amount: total,
       tax: amount(order.tax_amount),
@@ -134,7 +136,7 @@ export function createOrders({
 
   /** A paid event can arrive before an earlier one. The order's creation time is not its payment time. */
   async function duplicateOf(order: PolarOrder, product: ProductName, from: Date): Promise<string | null> {
-    if (names.products[product]!.per === "seat") return null
+    if (names.products[product]!.per) return null
     const benefits = names.products[product]!.benefits
     const covers = (name: string) =>
       name !== product &&
@@ -243,6 +245,7 @@ export function createOrders({
             (order.reason === "purchase" || order.reason === "subscription_create")
               ? await duplicateOf(order, product, checkedFrom).catch(() => null)
               : null,
+          quantity: order.quantity ?? null,
           amount: order.amount,
           tax: order.tax,
           reason: order.reason,

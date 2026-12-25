@@ -24,6 +24,7 @@ import type { Customer } from "./customer.ts"
 import { isAbout, refused, unavailable, type PolarRefusal } from "./request.ts"
 import { holds, isRunning, noteFailure, sendTo, type Shop } from "./shop.ts"
 import { isObject, polarIdOf } from "./state.ts"
+import { bounds, counted, type QuantityProblem } from "./quantity.ts"
 import { HAMUR_E7213 } from "../diagnostics/HAMUR_E7213.ts"
 
 export interface CheckoutOptions {
@@ -45,10 +46,12 @@ export interface CheckoutOptions {
   guest?: boolean
   /** Leave the first seat free for someone else. */
   seat?: false
+  quantity?: number
 }
 
 /** Why there is no checkout. `product` is what they are subscribed to. */
 export type CheckoutFailure =
+  | QuantityProblem
   | { reason: "subscribed" | "unpaid"; product: ProductName }
   /** `elsewhere`: they are subscribed to a product the config does not list, such as one of another app of the organization. */
   | { reason: "elsewhere" | "owned" | "busy" | "discount" }
@@ -134,7 +137,7 @@ export function createCheckout(shop: Shop) {
       // Whether Polar sells a second one is a setting of the organization, which the app knows and this call does not.
       if (open.length && options.additional !== "elsewhere") return { reason: "elsewhere" }
     }
-    if (product.per === "seat" || !product.benefits.length) return undefined
+    if (product.per || !product.benefits.length) return undefined
     if (holds(state, product, seats)) return { reason: "owned" }
     // Paid, and Polar has not granted yet: a second checkout now would be a second payment.
     if (paidAt && !product.interval && now() - paidAt.getTime() < HOUR) return { reason: "owned" }
@@ -184,6 +187,9 @@ export function createCheckout(shop: Shop) {
     const own = buyer?.linked === undefined ? buyer : undefined
     const body = {
       external_products: [name],
+      ...(options.quantity === undefined
+        ? {}
+        : { [counted(shop, "startCheckout", name, options.quantity)]: options.quantity }),
       ...(buyer ? { external_customer_id: buyer.id } : {}),
       ...(own && text(own.email) ? { customer_email: own.email } : {}),
       ...(own && text(own.name) ? { customer_name: own.name.slice(0, LONGEST_NAME) } : {}),
@@ -197,6 +203,7 @@ export function createCheckout(shop: Shop) {
     }
     const answer = await call("POST", PATH, { body })
     if (!answer.ok) {
+      if (isAbout(answer, "seats") || isAbout(answer, "units")) return bounds(shop, name)
       if (options.discount !== undefined && isAbout(answer, "discount_id")) return { reason: "discount" }
       const failure = emailFailure(answer, "customer_email")
       if (failure) return failure
@@ -242,8 +249,7 @@ export function createCheckout(shop: Shop) {
 
   /** A benefit may wait indefinitely for the buyer to connect an account. Even an older payment counts. */
   async function paidPurchase({ buyer, product, name, options }: Sale): Promise<boolean> {
-    if (product.per === "seat" || product.interval || !product.benefits.length || options.additional === true)
-      return false
+    if (product.per || product.interval || !product.benefits.length || options.additional === true) return false
     const customer = buyer.linked ? { customer_id: buyer.linked.polarId } : { external_customer_id: buyer.id }
     const path = "/v1/orders/"
     const answer = await call("GET", path, {
@@ -281,9 +287,11 @@ export function createCheckout(shop: Shop) {
         waited += STEP
         continue
       }
+      let liveQuantity = row?.quantity
       let reuse = waited > 0 && !row?.paidAt ? row?.url : undefined
       if (row?.url !== undefined && !row.paidAt && reuse === undefined) {
         const found = await read(row.checkoutId!)
+        liveQuantity = found.quantity ?? liveQuantity
         if (found.status !== "succeeded") {
           if (found.status !== "expired" && found.status !== "failed") {
             const own = await introduce(sale.buyer)
@@ -306,6 +314,19 @@ export function createCheckout(shop: Shop) {
       if (row?.paidAt && row.seatUser) return { reason: "busy" }
       if (reuse !== undefined) {
         if (row?.seatUser !== (seat?.user ?? null)) return { reason: "busy" }
+        const quantity = sale.options.quantity
+        if (quantity !== undefined && liveQuantity !== quantity) {
+          const field = counted(shop, "startCheckout", sale.name, quantity)
+          const path = PATH + encodeURIComponent(row.checkoutId!)
+          const answer = await call("PATCH", path, { body: { [field]: quantity } })
+          if (!answer.ok) {
+            if (isAbout(answer, field)) return bounds(shop, sale.name)
+            if (answer.status === 409) return { reason: "busy" }
+            throw refused("PATCH", path, answer)
+          }
+          await database()
+            .run`update polar_checkouts set quantity=${quantity} where server=${server} and checkout_id=${row.checkoutId!}`
+        }
         // A later click can explicitly ask to buy again using the same address.
         if (sale.options.additional === true)
           await database()
@@ -340,7 +361,8 @@ export function createCheckout(shop: Shop) {
           await releaseCheckout(database(), key, until)
           return made
         }
-        if (await recordCheckout(database(), key, until, { ...made, seat })) return made.url
+        if (await recordCheckout(database(), key, until, { ...made, seat, quantity: sale.options.quantity }))
+          return made.url
       } catch (error) {
         // Where this fails too, the claim lapses.
         await releaseCheckout(database(), key, until).catch(() => {})
@@ -380,6 +402,7 @@ export function createCheckout(shop: Shop) {
       options: CheckoutOptions = {},
     ): Promise<HamurRedirect | ActionFailure<CheckoutFailure>> {
       const product = shop.productOf("startCheckout", name)
+      if (options.quantity !== undefined) counted(shop, "startCheckout", name, options.quantity)
       const to = pathOf("to", options.to, targets.account)
       const back = pathOf("back", options.back, targets.pricing)
       if (options.guest && !(await shop.customer(event))) {

@@ -12,6 +12,7 @@ export interface Billing {
     product: ProductName | null
     status: "active" | "trialing"
     /** In the smallest unit of the currency. */
+    quantity: number | null
     amount: number
     currency: string
     interval: PolarInterval
@@ -41,7 +42,20 @@ export const benefitsOf = ({ products }: Names): string[] => [
 ]
 
 const subscriptionOf = (
-  { id, product, status, amount, currency, interval, periodEnd, cancelled, endsAt, trialEnd }: StateSubscription,
+  {
+    id,
+    product,
+    status,
+    seats,
+    units,
+    amount,
+    currency,
+    interval,
+    periodEnd,
+    cancelled,
+    endsAt,
+    trialEnd,
+  }: StateSubscription,
   names: Names,
 ): Billing["subscriptions"][number] => {
   const listed = product !== null && Object.hasOwn(names.products, product) ? names.products[product]! : undefined
@@ -49,6 +63,7 @@ const subscriptionOf = (
     id,
     product: listed ? (product as ProductName) : null,
     status,
+    quantity: seats ?? units ?? null,
     amount,
     currency,
     interval,
