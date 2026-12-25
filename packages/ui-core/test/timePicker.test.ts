@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import single from '../../../scripts/ui/reports/docs/time-picker.json'
+import range from '../../../scripts/ui/reports/docs/time-range-picker.json'
 import { emptyFieldParts, resolveFieldConfig } from '../src/dateField'
 import {
   applyTimeRangeInput,
@@ -22,6 +24,20 @@ import {
 const config12 = resolveFieldConfig({ kind: 'time', locale: 'en-US' })
 const config24 = resolveFieldConfig({ kind: 'time', locale: 'en-GB' })
 const keys = (options: { key: string }[]) => options.map((option) => option.key)
+
+describe('time picker reference', () => {
+  it.each([
+    { doc: single, label: 'Choose time' },
+    { doc: range, label: 'Choose times' },
+  ])('describes the popup and time presets for $label', ({ doc, label }) => {
+    const popup = doc.parts.find((part) => part.name === 'Popup')
+    const preset = doc.parts.find((part) => part.name === 'Preset')
+    expect(popup?.description).toContain(label)
+    expect(popup?.description).toContain('option')
+    expect(preset?.description).not.toContain('date')
+    expect(preset?.props.find((prop) => prop.name === 'value')?.description).toContain('now')
+  })
+})
 
 describe('labels', () => {
   const labels = getTimePickerLabels({ list: 'Slots' })

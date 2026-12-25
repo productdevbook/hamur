@@ -588,7 +588,10 @@ function createSaveBarRuntime(context: {
     }
   }
 
-  const applyErrors = (errors: FormErrors, fields: Map<Tracked, ReturnType<typeof captureFields>>) => {
+  const applyErrors = (
+    errors: FormErrors,
+    fields: Map<Tracked, ReturnType<typeof captureFields>>,
+  ) => {
     const current = createRun(true)
     for (const entry of trackedForms()) {
       const { owner } = entry
@@ -612,7 +615,11 @@ function createSaveBarRuntime(context: {
     else console.error(error)
   }
 
-  const saveTogether = (forms: Tracked[], reason: SaveBarReason, event: Event): Promise<boolean> => {
+  const saveTogether = (
+    forms: Tracked[],
+    reason: SaveBarReason,
+    event: Event,
+  ): Promise<boolean> => {
     const current = createRun(true)
     const abort = new AbortController()
     const fields = new Map(forms.map((entry) => [entry, captureFields(entry)] as const))

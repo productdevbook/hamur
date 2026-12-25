@@ -26,7 +26,7 @@ import {
   status,
   type,
 } from './fixtures'
-import { RepeaterFixture } from '../repeater/fixtures'
+import { LINES, Repeater, RepeaterFixture } from '../repeater/fixtures'
 import type { ControlCase } from './fixtures'
 
 const reasons = (spy: { mock: { calls: any[][] } }) =>
@@ -213,12 +213,37 @@ describe('<SaveBar />', () => {
       await render(
         <div>
           <Form id="profile">
-            <RepeaterFixture />
+            {customElements.get('hamur-repeater') ? (
+              <Repeater.Root name="lines" defaultValue={LINES}>
+                <Repeater.List>
+                  <template
+                    dangerouslySetInnerHTML={{
+                      __html: `<hamur-repeater-item>
+                        <hamur-field data-field="price">
+                          <hamur-input><input required /></hamur-input>
+                          <hamur-field-error></hamur-field-error>
+                        </hamur-field>
+                        <hamur-repeater-move-button to="previous">
+                          <button type="button">Up</button>
+                        </hamur-repeater-move-button>
+                      </hamur-repeater-item>`,
+                    }}
+                  />
+                </Repeater.List>
+              </Repeater.Root>
+            ) : (
+              <RepeaterFixture />
+            )}
           </Form>
           <Bar forms={['profile']} saveAction={saveAction} />
         </div>,
       )
       await settle()
+      for (const row of document.querySelectorAll('hamur-repeater-item')) {
+        const { id } = (row as HTMLElement & { value: { id: string } }).value
+        row.querySelector('input')!.dataset.testid = `price-${id}`
+        row.querySelector('button')!.dataset.testid = `previous-${id}`
+      }
       await type('price-a', '1')
       await type('price-b', '2')
       await type('price-c', '3')

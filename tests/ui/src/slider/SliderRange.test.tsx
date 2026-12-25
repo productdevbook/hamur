@@ -54,7 +54,13 @@ describe('<Slider.Root /> range variables', () => {
   it('accepts a decimal step that leaves exactly the minimum distance', async () => {
     await render(
       <RangeSlider
-        rootProps={{ defaultValue: [0.1, 0.3], min: 0, max: 1, step: 0.1, minStepsBetweenValues: 1 }}
+        rootProps={{
+          defaultValue: [0.1, 0.3],
+          min: 0,
+          max: 1,
+          step: 0.1,
+          minStepsBetweenValues: 1,
+        }}
       />,
     )
     await key(inputs()[0], 'ArrowRight')
