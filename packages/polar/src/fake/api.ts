@@ -948,7 +948,17 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     const { pathname, searchParams } = new URL(request.url)
     const segments = pathname.split("/")
     const route = routes.find(({ method, names }) => method === request.method && matches(names, segments))
-    if (!route) throw new Unanswered()
+    // A literal operation such as /orders/export is more specific than /orders/{id}.
+    const exact = data.answers?.[request.method + " " + pathname]
+    if (route && route.at !== -1 && exact !== undefined) return { status: 200, body: exact ?? undefined }
+    if (!route) {
+      for (const [operation, body] of Object.entries(data.answers ?? {})) {
+        const [method, path] = operation.split(" ")
+        if (method === request.method && path && matches(path.split("/"), segments))
+          return { status: 200, body: body ?? undefined }
+      }
+      throw new Unanswered()
+    }
     let key = route.at === -1 ? "" : decodeURIComponent(segments[route.at]!)
     if (route.names[route.at] === "{id}") {
       if (!UUID.test(key))

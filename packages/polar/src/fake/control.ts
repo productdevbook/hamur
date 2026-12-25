@@ -206,11 +206,18 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
         data.lag = { payment, state }
       }),
 
+    answer: ([method, path, body]) =>
+      store.change(({ data }) => {
+        const key = text("answer: method", method) + " " + text("answer: path", path)
+        data.answers ??= {}
+        data.answers[key] = body ?? null
+      }),
     /** The customers are deleted as Polar deletes one, so that the app's copy is empty too, and nothing of them is kept. */
     async reset() {
       await store.change((change) => {
         const { data } = change
         data.webhooks = []
+        delete data.answers
         data.sent = []
         data.held = false
         data.failure = null

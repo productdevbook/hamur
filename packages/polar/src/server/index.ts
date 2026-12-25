@@ -3,6 +3,7 @@ import { polar } from "#hamur/polar/access"
 import type { HamurRedirect } from "hamur/app"
 import type { ActionFailure, HamurEvent } from "hamur/server"
 import type { BenefitName, MeterName, ProductName } from "../index.ts"
+import type { PolarApi } from "../polar-api.ts"
 import type { Seat, SeatFailure, SeatGroup } from "./seats.ts"
 import type { Order } from "./history.ts"
 import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
@@ -156,7 +157,18 @@ export function getProducts(): Promise<Product[]> {
   return products.getProducts()
 }
 
-/** The parsed answer of Polar's API to `method path`, for all that this module leaves out. */
+type Paths = { [M in keyof PolarApi]: keyof PolarApi[M] }[keyof PolarApi]
+/** Use a Polar path template for typed parameters and results. */
+export function polarRequest<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
+  method: M,
+  path: P,
+  ...options: PolarApi[M][P] extends { args: infer Args extends [options?: PolarRequestOptions] } ? Args : never
+): Promise<PolarApi[M][P] extends { result: infer Data } ? Data : never>
+export function polarRequest<const P extends string>(
+  method: PolarMethod,
+  path: P extends Paths ? never : P,
+  options?: PolarRequestOptions,
+): Promise<unknown>
 export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown> {
   return requestPolar(polar, method, path, options)
 }

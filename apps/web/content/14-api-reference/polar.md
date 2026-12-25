@@ -38,7 +38,7 @@ With `"fake"` the module plays Polar in the app's own process. It sells the prod
 The `url` of a checkout and the `customer_portal_url` of a customer session are pages of the fake, plain forms that work without JavaScript and say that no money moves. A checkout has **Pay**, **Decline** and **Back**; the portal has **Cancel**, **Resume**, and **Pay** for a subscription whose payment failed. They lead only to the `success_url` and the `return_url` that the app sent. As Polar does, the fake adds a `customer_session_token` to the `success_url` of a buyer who paid: it opens the portal, so keep the query of that address out of logs.
 
 - A webhook that the app does not answer with a 2xx is kept, and sent again with the next one.
-- A call, a field or a filter that the module does not use itself has no answer: the call is a 503 whose `cause` says `Polar is the fake in this run, which has no answer to GET /v1/discounts/`.
+- Use `fakePolar.answer` for operations the fake does not implement. An unanswered call gives a 503 naming the method, path and test helper.
 - An email address whose domain takes no mail is a 422, as it is at Polar: `example.com`, `example.net`, `example.org`, a name without a period such as `localhost`, and all below `.example`, `.invalid` and `.localhost`. An address below `.test` works in the fake alone.
 - A checkout with an `external_customer_id` that no customer has is sold to the customer who has the email address, if there is one, and the ID is lost. `POST /v1/customers/` before the checkout makes sure of the ID, and is a 422 for an address that is taken.
 - The checkout offers no discounts or trials. Use `fakePolar.endTrial` to test a trial that ended without a card. An order has a tax only where [`fakePolar.pay`](#fakepolar-fakepolar) gives it one, and time does not pass: a subscription is renewed by [`fakePolar`](#fakepolar-fakepolar) or in the [tab of the devtools](#the-devtools-tab).
@@ -877,21 +877,32 @@ Deleting a member ends their access at once. The deletion task removes the membe
 ### `polarRequest`
 
 ```ts
+// A plain string gives the untyped form. Templates select the options and result below.
+type Value = string | number | boolean
 function polarRequest(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options?: {
     body?: unknown // sent as JSON
-    query?: Record<string, string | number | boolean | readonly (string | number | boolean)[] | undefined>
+    params?: Record<string, string>
+    query?: Record<string, Value | readonly Value[] | Record<string, Value | readonly Value[]> | null | undefined>
   },
 ): Promise<unknown>
 ```
 
-The parsed answer of [Polar's API](https://polar.sh/docs/api-reference), `undefined` for an answer without a body. `path` starts with `/`, such as `/v1/orders/`; an ID from outside goes through `encodeURIComponent` first. The call goes to the server that `polar.server` names, with the token of `polar.accessToken` and the header `Polar-Version: 2027-01`, and follows no redirect.
+The parsed answer of [Polar's API](https://polar.sh/docs/api-reference), `undefined` for an answer without a body. `path` starts with `/`, such as `/v1/orders/`; pass an ID from outside in `params` so it is encoded once. The call goes to the server that `polar.server` names, with the token of `polar.accessToken` and the header `Polar-Version: 2027-01`, and follows no redirect.
 
 ```ts
 const orders = await polarRequest("GET", "/v1/orders/", { query: { external_customer_id: "u1", limit: 10 } })
+await polarRequest("PATCH", "/v1/discounts/{id}", {
+  params: { id: discountId },
+  body: { ends_at: new Date().toISOString() },
+})
 ```
+
+For an organization operation in Polar's 2027-01 contract, a literal template selects the method, path parameters, query, body and return type. Supply `params` for every placeholder. Values are encoded as single segments. Empty strings, `.` and `..` give HAMUR_E7201. Pass metadata filters as an object, for example `query: { metadata: { shop: "books" } }`. Order export returns CSV text.
+
+TypeScript checks the contract at compile time. The answer is not validated at runtime. A plain string or an unlisted path still returns `Promise<unknown>`. When upgrading, check any casts that assumed a different answer. Only call this function after authorizing the person for that operation.
 
 Each request has 10 seconds. A `GET` is sent up to three times after a 429, a 5xx or a lost connection, any other method only after a 429, except that a POST to `/v1/refunds/` is never repeated. `Retry-After` is waited for up to 5 seconds; a longer one ends the call.
 
@@ -977,6 +988,7 @@ interface FakePolar {
   failPayment(customer: string): Promise<void>
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
   dispute(customer: string, product: ProductName, status: DisputeStatus): Promise<void>
+  answer(method: string, path: string, body: unknown): Promise<void> // method, template and response must match the contract
   refund(customer: string, product: ProductName, options?: { amount?: number; revoke?: boolean }): Promise<void>
   deliver(): Promise<void>
   holdWebhooks(): Promise<void>
@@ -1025,6 +1037,8 @@ Each method resolves once the app has answered the webhooks of what it did, so t
 | `fail`            | makes every call of the app to Polar fail with this status, 400 to 599, until `fail(null)` or `reset`; the methods of `fakePolar` still work                                                                                                    |
 | `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call  |
 | `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`. An ID the app passed to [`deleteCustomer`](#deletecustomer) stays deleted, so give the next test another one |
+
+For a call the fake leaves to your app, use `await fakePolar.answer("GET", "/v1/discounts/", { items: [], pagination: { total_count: 0, max_page: 1 } })`. The method and template select the response type. The answer applies until `reset()` and does not replace built-in operations.
 
 A wrong argument is an error of the test: `fakePolar.pay: product must be one of polar.products ("pro-monthly") (got "pro")`. Without `setup` and without the preload every method throws `@hamur/polar/test: no app to drive; call setup() from hamur/test in this file or run the tests with the hamur/test/preload`.
 

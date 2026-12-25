@@ -1,6 +1,7 @@
 import { DiagnosticError } from "hamur/server/internal"
 import { useTestContext } from "hamur/test"
 import { useTestLoader } from "hamur/test/internal"
+import type { PolarApi } from "./polar-api.ts"
 import type { DisputeStatus } from "./events.ts"
 import type { ControlAnswer } from "./fake/control.ts"
 import type { MeterName, ProductName } from "./index.ts"
@@ -10,6 +11,12 @@ import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 
 /** The hand of a test on the fake Polar of the app under test. A customer is named by the ID the app knows them by. */
 export interface FakePolar {
+  /** Supply a response for an operation the fake does not implement, until reset. */
+  answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
+    method: M,
+    path: P,
+    body: PolarApi[M][P] extends { result: infer Data } ? Data : never,
+  ): Promise<void>
   /** Buys `product`, as a paid checkout does, with `tax` cents on top of the price. With `grant: false`, a one-time order is paid but its benefits are still waiting. */
   pay(
     customer: string,
@@ -24,8 +31,9 @@ export interface FakePolar {
   failPayment(customer: string): Promise<void>
   /** Cancels at the end of the period, or with `now` at once. */
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
-  /** Gives back the last payment for `product`, all of it or `amount` cents; with `revoke` a one-time product is taken away too. */
+  /** Moves the last payment through a dispute. */
   dispute(customer: string, product: ProductName, status: DisputeStatus): Promise<void>
+  /** Gives back the last payment for `product`, all of it or `amount` cents; with `revoke` a one-time product is taken away too. */
   refund(customer: string, product: ProductName, options?: { amount?: number; revoke?: boolean }): Promise<void>
   /** Sends the webhooks that wait, such as those the app answered with an error. */
   deliver(): Promise<void>
@@ -82,6 +90,9 @@ async function call(method: keyof FakePolar, ...args: unknown[]): Promise<unknow
 
 /** Plays the buyer, the bank and the time of the fake Polar. Each method resolves once the app has answered the webhooks of what it did. */
 export const fakePolar: FakePolar = {
+  async answer(method, path, body) {
+    await call("answer", method, path, body)
+  },
   async pay(customer, product, options) {
     await call("pay", customer, product, options)
   },

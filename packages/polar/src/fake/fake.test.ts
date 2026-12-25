@@ -69,6 +69,18 @@ const PAYLOADS: Record<string, SchemaName> = {
   "order.refunded": "WebhookOrderRefundedPayload",
 }
 
+test("an answer matches one method and template until reset", async () => {
+  await app.act("answer", "GET", "/v1/orders/export", "id,price")
+  expect(await (await app.answer("GET", "/v1/orders/export"))!.json()).toBe("id,price")
+  await app.act("answer", "DELETE", "/v1/discounts/{id}", null)
+  expect(await (await app.answer("DELETE", "/v1/discounts/abc"))!.text()).toBe("")
+  const path = "/v1/discounts/{id}"
+  await app.act("answer", "PATCH", path, { id: "abc", name: "January" })
+  expect(await app.answer("GET", "/v1/discounts/abc")).toBeUndefined()
+  expect(await ask("PATCH", "/v1/discounts/abc", {}, 200)).toEqual({ id: "abc", name: "January" })
+  await app.act("reset")
+  expect(await app.answer("PATCH", "/v1/discounts/abc", {})).toBeUndefined()
+})
 describe("webhooks", () => {
   test("dispute changes follow the webhook and lookup schemas", async () => {
     await app.act("pay", "u1", "handbook")
