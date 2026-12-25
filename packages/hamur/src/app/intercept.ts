@@ -49,7 +49,7 @@ export interface InterceptContext {
   paths?: ClientPaths
   /** The page for a path below `baseURL`; without it the checks that need a page are skipped. */
   matchPage?: PageProbe
-  /** `app.history: "hash"`: only an `href` of `#/<path>` is a page of the app; `current` is the app URL. */
+  /** `app.history: "hash"`: only an `href` or a form's `action` of `#/<path>` is a page of the app; `current` is the app URL. */
   hash?: boolean
 }
 
@@ -197,6 +197,11 @@ export function decideSubmit(
 
   const from = new URL(ctx.current)
   const raw = submitter?.formAction || form.action
+  if (ctx.hash) {
+    if (raw && !raw.startsWith("#/")) return pass("hash-history")
+    const action = raw ? new URL(withBase(raw.slice(1), ctx.baseURL), from).href : from.href
+    return { intercept: true, action, replace: form.replace }
+  }
   let url: URL
   try {
     url = new URL(raw || from.href, from)
