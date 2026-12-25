@@ -650,6 +650,7 @@ declare module "hamur" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
@@ -10431,6 +10432,7 @@ declare module "hamur/kit" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
@@ -23394,6 +23396,7 @@ declare module "hamur/adapter" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
@@ -39411,6 +39414,7 @@ declare module "hamur/test" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1

@@ -214,7 +214,15 @@ describe("plans", () => {
 
   test("primitive literal arguments share a frozen record", async () => {
     const seen: unknown[] = []
-    const { run } = await setup({ Query: { echo: (_: unknown, args: unknown) => seen.push(args) } })
+    const { run } = await setup({
+      Query: {
+        user: () => null,
+        pet: () => null,
+        search: () => null,
+        echo: (_: unknown, args: unknown) => seen.push(args),
+        loop: () => 1,
+      },
+    })
     await run("{ echo(n: 2) }")
     await run("{ echo(n: 2) }")
     expect(seen).toHaveLength(2)

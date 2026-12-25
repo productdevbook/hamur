@@ -86,7 +86,7 @@ describe("buildSchema: the compact schema", () => {
     const input = compact.types.find((type) => type.n === "RenamePostInput")
     expect(input?.k === "N" && input.f.slice(2)).toEqual([
       { n: "sort", t: "Sort", dv: "NEW" },
-      { n: "tags", t: "[String!]", dv: ["a"] },
+      { n: "tags", t: "[String!]", dv: ["a"], dl: expect.objectContaining({ kind: "ListValue" }) },
     ])
     const query = compact.types.find((type) => type.n === "Query")
     expect(query?.k === "O" && query.f).toEqual([
