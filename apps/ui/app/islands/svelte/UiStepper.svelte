@@ -30,7 +30,7 @@
           <StepperTitle>{step.title}</StepperTitle>
         </StepperTrigger>
         {#if index < steps.length - 1}
-          <StepperSeparator />
+          <StepperSeparator class="max-sm:hidden" />
         {/if}
       </StepperItem>
     {/each}

@@ -134,6 +134,22 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'stepper') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'stepper')
+      const overlaps = await stage.evaluate((root) => {
+        const triggers = Array.from(root.querySelectorAll('[data-slot=stepper-trigger]'))
+        return Array.from(root.querySelectorAll('[data-slot=stepper-separator]')).some((line, i) => {
+          const box = line.getBoundingClientRect()
+          return box.width && box.right > triggers[i + 1].getBoundingClientRect().left + 1
+        })
+      })
+      if (overlaps) failures.push(fw)
+      if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

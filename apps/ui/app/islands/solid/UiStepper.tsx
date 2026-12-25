@@ -32,7 +32,7 @@ export default function StepperDemo() {
                 <StepperTitle>{step.title}</StepperTitle>
               </StepperTrigger>
               <Show when={index() < steps.length - 1}>
-                <StepperSeparator />
+                <StepperSeparator class="max-sm:hidden" />
               </Show>
             </StepperItem>
           )}

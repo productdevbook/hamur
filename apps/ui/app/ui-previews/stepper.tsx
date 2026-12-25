@@ -29,7 +29,7 @@ export default function StepperDemo() {
               <StepperIndicator />
               <StepperTitle>{step.title}</StepperTitle>
             </StepperTrigger>
-            {index < steps.length - 1 ? <StepperSeparator /> : null}
+            {index < steps.length - 1 ? <StepperSeparator className="max-sm:hidden" /> : null}
           </StepperItem>
         ))}
       </StepperList>
