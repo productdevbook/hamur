@@ -229,15 +229,6 @@ export function watchFileList(onChange: (file: string) => void, poll?: number) {
     for (const dir of dirs) {
       if (watchers.has(dir)) continue
       try {
-        try {
-          const before = Date.now() - 60_000
-          for (const name of readdirSync(dir)) {
-            if (!isProbeFile(name)) continue
-            const file = join(dir, name)
-            const info = entryAt(file)
-            if (info?.isFile() && info.size === 0 && info.mtimeMs < before) rmSync(file, { force: true })
-          }
-        } catch {}
         const watcher = watch(dir, (_event, name) => {
           if (name) {
             const file = join(dir, String(name))
@@ -332,6 +323,15 @@ export function watchFiles(
   }
 
   function open(dir: string, recursive: boolean, listener: (filename: string) => void): void {
+    try {
+      const before = Date.now() - 60_000
+      for (const name of readdirSync(dir)) {
+        if (!isProbeFile(name)) continue
+        const file = join(dir, name)
+        const info = entryAt(file)
+        if (info?.isFile() && info.size === 0 && info.mtimeMs < before) rmSync(file, { force: true })
+      }
+    } catch {}
     const watcher = watch(dir, { recursive }, (_event, filename) => {
       if (!filename) return
       if (probes.has(String(filename)) && !probed.has(dir)) {
