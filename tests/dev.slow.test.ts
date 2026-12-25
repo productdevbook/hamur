@@ -1295,6 +1295,32 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
   await rm(join(root, "app/pages/queries.ts"))
 }, 60_000)
 
+test("saving a composed module alone updates the importing class in SSR and the client", async () => {
+  const page = join(root, "app/pages/composed.ts")
+  const other = join(root, "app/other.module.css")
+  await writeFile(other, ".button { composes: first from global }")
+  await writeFile(join(root, "app/actions.module.css"), '.primary { composes: button from "./other.module.css" }')
+  await writeFile(
+    page,
+    'import styles from "../actions.module.css"; export default () => "<main>" + styles.primary + "</main>";',
+  )
+  try {
+    for (const name of ["first", "second"]) {
+      if (name === "second") await writeFile(other, ".button { composes: second from global }")
+      const html = await until(
+        () => fetch(`${base}/composed`, { headers: { accept: "text/html" } }).then((response) => response.text()),
+        (text) => text.includes(` ${name}</main>`),
+        `the ${name} composition on the server`,
+      )
+      const classes = html.match(/<main>([^<]+)<\/main>/)![1]!
+      expect(classes).toMatch(/^actions_primary_\w+ other_button_\w+ (first|second)$/)
+      expect((await clientBundle(base, classes)).source).toContain(classes)
+    }
+  } finally {
+    await rm(page)
+  }
+}, 90_000)
+
 test("an unknown import query is a build error in the terminal with the one list, and removing it builds again", async () => {
   await writeFile(
     join(root, "app/pages/sized.ts"),
