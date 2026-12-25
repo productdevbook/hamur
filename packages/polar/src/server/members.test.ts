@@ -690,3 +690,20 @@ test.each(["seats", "pass"])("removing a first seat settles a retry for %s", asy
   await app.sync(10)
   expect((await app.teamSeats.getSeats(event))[0]?.free).toBe(1)
 })
+
+test("removing another occupant preserves a buyer waiting for the first seat", async () => {
+  await shop()
+  await app.act("holdWebhooks")
+  await buy("seats")
+  const event = app.visit("alice")
+  const group = (await app.teamSeats.getSeats(event))[0]!
+  const answer = await app.call("POST", "/v1/customer-seats", {
+    body: { subscription_id: group.id, email: "bob@buyer.test", external_member_id: "bob", immediate_claim: true },
+  })
+  expect(answer.ok).toBe(true)
+  const seat = (await app.teamSeats.getSeats(event))[0]!.seats[0]!
+  await app.teamSeats.revokeSeat(event, seat.id)
+  expect(await app.db.first`select seat_user from polar_checkouts`).toEqual({ seat_user: "alice" })
+  await app.sync(20)
+  expect((await app.teamSeats.getSeats(event))[0]?.seats[0]?.user).toBe("alice")
+})
