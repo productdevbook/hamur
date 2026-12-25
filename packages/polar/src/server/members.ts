@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import type { PolarServer } from "../types.ts"
+import { customerPath } from "./read-state.ts"
 import { lockCustomer } from "./links.ts"
 import type { CustomerCopy } from "./copy.ts"
 import { refused, unreadable, type PolarCall } from "./request.ts"
@@ -114,6 +115,24 @@ export async function pages(call: PolarCall, path: string, query: Record<string,
   return rows
 }
 
+/** A personal buyer who leaves the seat free can still take it in the portal. A former guest may have no external member ID. */
+export async function bindPersonalOwner(
+  db: Database,
+  server: PolarServer,
+  call: PolarCall,
+  id: string,
+  polarId: string,
+  user: string,
+) {
+  const owners = (await pages(call, `${customerPath(id)}/members`, {})).filter(
+    (m) => m.customer_id === polarId && m.role === "owner",
+  )
+  const owner =
+    owners.find((m) => m.external_id === id) ??
+    (owners.length === 1 && owners[0]?.external_id === null ? owners[0] : undefined)
+  if (typeof owner?.id === "string") await db.batch(memberWrites(db, server, id, polarId, owner.id, true, user, null))
+}
+
 /** A member is present on flat plans too. Only the purchase distinguishes them from seats. */
 async function resolve(
   call: PolarCall,
@@ -149,6 +168,7 @@ async function resolve(
         : `/v1/orders/${encodeURIComponent(order!)}`
       if (!purchases.has(path)) {
         const answer = await call("GET", path)
+        if (!answer.ok && answer.status === 403) throw refused("GET", path, answer)
         const data = answer.ok && isObject(answer.data) ? answer.data : undefined
         purchases.set(
           path,
@@ -174,6 +194,7 @@ export async function prepareGrants(
   held: CustomerState | undefined,
   input: CustomerState,
   call?: PolarCall,
+  onFailure?: (error: unknown) => void,
 ) {
   const previous = new Map(held?.benefits.map((g) => [g.grant, g]))
   const amounts = new Map(held?.subscriptions.map((s) => [s.id, s.seats]))
@@ -196,7 +217,8 @@ export async function prepareGrants(
   const members = new Map((await readMembers()).map((m) => [m.member_id, m]))
   const writes: ReturnType<typeof memberWrites>[] = []
   const details = new Map<string, Row>()
-  if (call && pending.size) await resolve(call, id, polarId, state, pending, details).catch(() => {})
+  if (call && pending.size)
+    await resolve(call, id, polarId, state, pending, details).catch((error) => onFailure?.(error))
   for (const g of benefits) {
     const member = g.member
     const prior = member ? members.get(member) : undefined

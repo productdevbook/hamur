@@ -126,7 +126,9 @@ for (const preset of ["bun", "node", "cloudflare"] as const) {
 
     test("a request no secret signed is refused, and one that is too large", async () => {
       expect(await post({ method: "POST", body: "{}" })).toBe(403)
-      expect(await post({ method: "POST", body: "x".repeat(8 * 1024 * 1024 + 1) })).toBe(413)
+      const large = "x".repeat(8 * 1024 * 1024 + 1)
+      expect(await post({ method: "POST", body: large })).toBe(403)
+      expect(await post(await signedWebhook(large))).toBe(413)
       expect((await fetch(`${output.origin}${WEBHOOK}`)).status).toBe(401)
       for (let i = 0; i < 100 && !output.output().includes("HAMUR_W7219"); i++) await Bun.sleep(20)
       expect(output.output()).toContain("HAMUR_W7219")

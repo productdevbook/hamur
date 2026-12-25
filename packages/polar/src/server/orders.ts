@@ -294,7 +294,7 @@ export function createOrders({
     await noteOrder(database(), server, checkout, id, new Date(now() + GRANTED_BY))
     if (names.products[row.product]?.per === "seat")
       await later(() =>
-        firstSeat(database(), server, call, now, checkout).catch((error) =>
+        firstSeat(database(), server, call, now, checkout, log()).catch((error) =>
           log().error(error, "polar: first seat will be tried again"),
         ),
       )

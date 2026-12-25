@@ -1,6 +1,11 @@
 import { fakePolar } from "@hamur/polar/test"
 import { fetch, setup } from "hamur/test"
-import { beforeEach, expect, test } from "bun:test"
+import type { customer } from "../start/team.ts"
+import { beforeEach, expect, expectTypeOf, test } from "bun:test"
+
+test("team IDs cannot collide with numeric user IDs", () => {
+  expectTypeOf<ReturnType<typeof customer>["id"]>().toEqualTypeOf<`team:${string}`>()
+})
 
 setup({ rootDir: import.meta.dir + "/.." })
 beforeEach(() => fakePolar.reset())

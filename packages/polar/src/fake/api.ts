@@ -622,6 +622,17 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       let member = data.members.find(
         (m) => m.customer_id === customer.id && (m.id === body.member_id || m.external_id === body.external_member_id),
       )
+      if (typeof body.email === "string" && typeof body.external_member_id === "string") {
+        const email = body.email.toLowerCase()
+        if (
+          data.members.some(
+            (m) =>
+              m.customer_id === customer.id &&
+              (m.external_id === body.external_member_id) !== (m.email?.toLowerCase() === email),
+          )
+        )
+          throw new Refusal(400, "MemberEmailMismatch", "Member ID and address do not match")
+      }
       if (!member && typeof body.email === "string" && typeof body.external_member_id === "string") {
         member = {
           id: crypto.randomUUID(),

@@ -1,4 +1,6 @@
 import { test, expect, afterEach } from "bun:test"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E7215 } from "../diagnostics/HAMUR_E7215.ts"
 import { isActionFailure } from "hamur/server"
 import { onEachDatabase } from "../../test/databases.ts"
 import { fakeApp, type FakeApp } from "../../test/fake-app.ts"
@@ -485,4 +487,151 @@ test("a seat assigned during a payment failure gives access only after payment",
   })
   expect(assigned.ok).toBe(true)
   expect((await app.readAt("team")).state.benefits).toHaveLength(0)
+})
+
+test("the last owner at Polar can have a stale member role in the copy", async () => {
+  app = await fakeApp({ products, customerFile: async () => ({ ...team("alice"), email: "alice@buyer.test" }) })
+  await buy("seats")
+  await app.settle()
+  await app.settle()
+  await app.db.run`update polar_members set owner=0 where user_id='alice'`
+  await app.deleteCustomer("alice")
+  await app.settle()
+  expect((await app.readAt("team")).state.benefits).toEqual([])
+  expect(JSON.stringify(app.logs)).toContain("HAMUR_W7233")
+})
+
+const missing = (scope: string) => new DiagnosticError(HAMUR_E7215, { request: "Polar", scope })
+test.each(["now", "sync"])("a missing member scope leaves an account deletion independent (%s)", async (when) => {
+  await shop()
+  await buy("pass")
+  await app.settle()
+  await app.settle()
+  await app.act("pay", "other", "seats")
+  await app.settle()
+  await markDeleted(app.db, "fake", "alice", new Date(app.state.now), true)
+  app.state.beforeCall = (method, path) => {
+    if (method === "DELETE" && path.includes("/members/")) throw missing("members:write")
+  }
+  await app.deleteCustomer("other")
+  if (when === "sync") {
+    app.stop()
+    await expect(app.sync()).rejects.toThrow("members:write")
+  } else await app.settle()
+  expect(JSON.stringify(app.logs)).toContain("members:write")
+  expect((await app.call("GET", "/v1/customers/external/other")).ok).toBe(false)
+})
+
+test.each(["full", "ended", "other", "email"])(
+  "a first seat that cannot be assigned stops trying (%s)",
+  async (why) => {
+    app = await fakeApp({ products, customerFile: async () => ({ ...team("alice"), email: "alice@buyer.test" }) })
+    await app.act("holdWebhooks")
+    await buy("seats")
+    const data = (await Bun.file(app.file).json()) as {
+      members: { id: string; customer_id: string; external_id: string }[]
+      subscriptions: { id: string }[]
+    }
+    const owner = data.members[0]!
+    if (why === "email") {
+      owner.external_id = "former"
+      await Bun.write(app.file, JSON.stringify(data))
+    } else if (why === "full") {
+      const result = await app.call("POST", "/v1/customer-seats", {
+        body: {
+          subscription_id: data.subscriptions[0]!.id,
+          external_member_id: "bob",
+          email: "bob@buyer.test",
+          immediate_claim: true,
+        },
+      })
+      expect(result.ok).toBe(true)
+    } else {
+      await app.db
+        .run`insert into polar_members(server,member_id,customer_id,polar_id,user_id,owner,ended_at) values('fake',${owner.id},'team',${owner.customer_id},'bob',1,${why === "ended" ? new Date(app.state.now) : null})`
+    }
+    await app.sync(20)
+    expect(await app.db.first`select seat_user,seat_due,seat_email from polar_checkouts`).toEqual({
+      seat_user: null,
+      seat_due: null,
+      seat_email: null,
+    })
+    await app.sync(20)
+    expect(app.logs.filter((record) => JSON.stringify(record).includes("HAMUR_W7234"))).toHaveLength(1)
+    expect(app.synced.filter((call) => call === "POST /v1/customer-seats").length).toBeLessThanOrEqual(1)
+  },
+)
+
+test("a member's grant neither blocks the team's flat checkout nor completes its activation", async () => {
+  await shop()
+  await buy("seats")
+  await app.settle()
+  await app.settle()
+  expect(await app.access.hasAccess(app.visit("alice"), "pro")).toBe(true)
+  await app.act("holdWebhooks")
+  const url = await buy("flat")
+  const data = (await Bun.file(app.file).json()) as { grants: { member?: string }[] }
+  data.grants = data.grants.filter((g) => g.member)
+  await Bun.write(app.file, JSON.stringify(data))
+  app.state.slept.length = 0
+  await app.checkout.comeBack(app.visit("alice", url))
+  expect(app.state.slept.length).toBeGreaterThan(0)
+  expect((await app.access.getBilling(app.visit("alice"))).activating).toContain("flat")
+})
+
+test("a missing grant scope is reported once across customers and later resolution still works", async () => {
+  await shop()
+  app.state.beforeCall = (_, path) => {
+    if (path === "/v1/benefit-grants/") throw missing("benefits:read")
+  }
+  for (const id of ["team", "other"]) {
+    await app.act("pay", id, "flat")
+    await app.settle()
+  }
+  expect(app.logs.filter((record) => JSON.stringify(record).includes("benefits:read"))).toHaveLength(1)
+  expect(await app.access.hasAccess(app.visit("bob"), "pro")).toBe(false)
+  app.state.beforeCall = undefined
+  await app.sync(20)
+  expect(await app.access.hasAccess(app.visit("bob"), "pro")).toBe(true)
+})
+
+test.each(["personal", "team"])("a later seat held by the owner names only a known person (%s)", async (kind) => {
+  if (kind === "team") await shop()
+  else app = await fakeApp({ products })
+  await buy("seats", false)
+  await app.settle()
+  const data = (await Bun.file(app.file).json()) as { members: { id: string }[]; subscriptions: { id: string }[] }
+  const answer = await app.call("POST", "/v1/customer-seats", {
+    body: { subscription_id: data.subscriptions[0]!.id, member_id: data.members[0]!.id, immediate_claim: true },
+  })
+  if (!answer.ok) throw new Error("seat")
+  await app.settle()
+  await app.settle()
+  const payload = { customer: "alice", member: "alice", benefit: "pro" }
+  const expected = kind === "team" ? [] : [payload]
+  expect(app.told.filter((e) => e.name === "polar.access.granted").map((e) => e.payload)).toEqual(expected)
+  await app.call("DELETE", "/v1/customer-seats/" + (answer.data as { id: string }).id)
+  await app.settle()
+  await app.settle()
+  expect(app.told.filter((e) => e.name === "polar.access.revoked").map((e) => e.payload)).toEqual(expected)
+})
+
+test("an interrupted sync leaves the next membership unclaimed", async () => {
+  await shop()
+  const stop = new AbortController()
+  const time = new Date(app.state.now)
+  for (let n = 0; n < 2; n++) {
+    await app.db
+      .run`insert into polar_members(server,member_id,customer_id,polar_id,user_id,owner,ended_at,due_at) values('fake',${crypto.randomUUID()},'team',${crypto.randomUUID()},${String(n)},0,${time},${time})`
+  }
+  let attempts = 0
+  app.state.beforeCall = (method, path) => {
+    if (method === "DELETE" && path.includes("/members/")) {
+      attempts++
+      stop.abort()
+    }
+  }
+  await app.sync(5, stop.signal)
+  expect(attempts).toBe(1)
+  expect(await app.db.sql`select member_id from polar_members where due_at=${time}`).toHaveLength(1)
 })

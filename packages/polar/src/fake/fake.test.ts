@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { readFile, writeFile } from "node:fs/promises"
-import { signingKeys, webhookProblem } from "../server/signature.ts"
+import { signingKeys, verifyWebhook } from "../server/signature.ts"
 import { fakeApp, ORIGIN, PRODUCTS, type FakeApp } from "../../test/fake-app.ts"
 import { problemsOf, type SchemaName } from "../../test/schema.ts"
 import { periodEnd, type FakeData } from "./data.ts"
@@ -88,9 +88,15 @@ describe("webhooks", () => {
     const keys = signingKeys(app.fake.secret())
     for (const { headers, body, status } of app.webhooks) {
       expect(status).toBe(202)
+      const bytes = new TextEncoder().encode(body)
       expect(
-        await webhookProblem(new Headers(headers), new TextEncoder().encode(body), keys, app.state.now),
-      ).toBeUndefined()
+        await verifyWebhook(
+          new Headers(headers),
+          async () => bytes,
+          keys,
+          () => app.state.now,
+        ),
+      ).toBe(bytes)
       const payload = JSON.parse(body)
       expect(problemsOf(PAYLOADS[payload.type]!, payload)).toEqual([])
     }

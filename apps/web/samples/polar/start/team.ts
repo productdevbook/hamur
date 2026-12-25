@@ -12,11 +12,11 @@ interface Membership {
 
 // In the polar.customer file, call this with the membership read from your database.
 export function customer({ team, user, role }: Membership) {
-  return { id: team.id, email: team.billingEmail, member: user, pays: role === "admin" }
+  return { id: `team:${team.id}` as const, email: team.billingEmail, member: user, pays: role === "admin" }
 }
 
 export function canExport({ team, user }: Membership) {
-  return hasAccess({ customer: team.id, member: user.id }, "pro")
+  return hasAccess({ customer: `team:${team.id}`, member: user.id }, "pro")
 }
 
 // For an admin who is buying for somebody else.

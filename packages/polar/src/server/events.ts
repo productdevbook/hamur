@@ -1,4 +1,6 @@
 import type { Database } from "@hamur/db"
+import { DiagnosticError } from "hamur/server/internal"
+import { PolarRefusedError } from "./request.ts"
 import type { Logger } from "hamur/server"
 import type { PolarAccessGranted, PolarEvents } from "../events.ts"
 import type { PolarServer } from "../types.ts"
@@ -56,7 +58,14 @@ export function createEvents({
   patience = CLAIM,
 }: EventsOptions): Events {
   const seats = sellsSeats(names)
-  const tells = { benefits: benefitsOf(names), settle, now, seats, call }
+  let reported = false
+  function onGrantFailure(error: unknown) {
+    if (reported || !(error instanceof DiagnosticError || (error instanceof PolarRefusedError && error.status === 403)))
+      return
+    reported = true
+    log().error(`polar: grant checks are incomplete and will be retried: ${error.message}`)
+  }
+  const tells = { benefits: benefitsOf(names), settle, now, seats, call, onGrantFailure }
 
   /** Whether the listeners are done in time; what one does after that is its own. */
   async function isHeard(work: Promise<void>): Promise<boolean> {

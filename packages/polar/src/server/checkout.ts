@@ -16,6 +16,7 @@ import {
   type CheckoutKey,
 } from "./checkouts.ts"
 import { sellsSeats } from "./billing.ts"
+import { bindPersonalOwner } from "./members.ts"
 import { firstSeat } from "./first-seat.ts"
 import { HAMUR_E7231 } from "../diagnostics/HAMUR_E7231.ts"
 import { linkFor } from "./links.ts"
@@ -324,6 +325,16 @@ export function createCheckout(shop: Shop) {
           await releaseCheckout(database(), key, until)
           return { reason: "busy" }
         }
+        // A later grant alone cannot distinguish a personal owner from a team owner.
+        if (sale.product.per === "seat" && !seat && (!sale.buyer.member || sale.buyer.member.id === key.customer))
+          await bindPersonalOwner(
+            database(),
+            server,
+            call,
+            key.customer,
+            polarId,
+            sale.buyer.linked?.id ?? key.customer,
+          )
         const made = await create(sale, sale.buyer)
         if ("reason" in made) {
           await releaseCheckout(database(), key, until)
@@ -421,7 +432,8 @@ export function createCheckout(shop: Shop) {
       const product = Object.hasOwn(products, row.product) ? products[row.product] : undefined
       let granted = false
       try {
-        if (product?.per === "seat") await firstSeat(database(), server, call, now, id)
+        if (product?.per === "seat")
+          await firstSeat(database(), server, call, now, id, event.log.child({ name: "polar" }))
         granted = await awaitBenefits(visitor.id, product, visitor.member?.id ?? visitor.linked?.id ?? visitor.id)
       } catch (error) {
         noteFailure(event, error)
