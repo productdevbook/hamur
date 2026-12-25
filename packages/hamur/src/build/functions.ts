@@ -572,7 +572,12 @@ function readDefinition(
     if (plain.startsWith("...", from)) return fail("the options of defineHandler are written out, not spread")
     const [prefix, isAsync, starred] = METHOD_PREFIX.exec(plain.slice(from, part.end))!
     const keyed = MEMBER_KEY.exec(plain.slice(from + prefix.length, part.end))
-    if (!keyed) return fail("the build reads the names of its options, so each is a plain name")
+    if (!keyed) {
+      if (UNREAD_KEY.test(plain.slice(from + prefix.length, part.end)))
+        return fail("the build reads the names of its options, so each is a plain name")
+      // the rest of type arguments, `number>> => …` of `Promise<Record<string, number>> => …`
+      continue
+    }
     const at = from + prefix.length + keyed[0].length
     const value = plain.slice(at, part.end)
     const flag = (key: string): boolean => {
@@ -806,6 +811,7 @@ const METADATA_LITERAL = "mcp.resourceMetadata must be an object literal of stri
 const STRING_LITERAL = /^\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)')\s*$/
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/
 const METHOD_PREFIX = /^(?:(async)(?![\w$])(?=\s*[*\w$"'])\s*)?(\*\s*)?/
+const UNREAD_KEY = /^(?:\[[^\]]*\]|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[gs]et\s+[^\s:(,][^:(,]*(?=\())\s*[:(]/
 const MEMBER_KEY = /^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*(?=[:(,]|$)/
 
 /** The object literal that is the whole value between `start` (after the key) and `end`: its braces in masked code. */

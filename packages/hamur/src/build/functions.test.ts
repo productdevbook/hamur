@@ -269,6 +269,27 @@ test("a refusal does not depend on a comment", () => {
     expect(() => parseFunctionExports(file(options), "x"), options).toThrow(message)
 })
 
+test("a comma in type arguments is not the end of an option", () => {
+  for (const handler of [
+    "async (): Promise<Record<string, number>> => ({})",
+    "async (): Promise<Map<string, [number]>> => new Map<string, [number]>()",
+    'async (): Promise<Pick<Post, "id">> => post as Pick<Post, "id">',
+  ])
+    expect(
+      parseFunctionExports(
+        `export const y = defineHandler({ method: "GET", handler: ${handler}, route: "/a" });`,
+        "x.ts",
+      ),
+      handler,
+    ).toEqual([{ export: "y", method: "GET", route: "/a" }])
+  expect(
+    parseFunctionExports(
+      `export const y = defineHandler({ route: "/a", handler<T>(input: T) { return input; } });`,
+      "x.ts",
+    ),
+  ).toEqual([{ export: "y", method: "POST", route: "/a" }])
+})
+
 test("an option whose name the build cannot read is refused", () => {
   for (const options of [`["route"]: "/a"`, `"r\\u006fute": "/a"`, `get route() { return "/a"; }`])
     expect(() => parseFunctionExports(file(options), "x"), options).toThrow(
