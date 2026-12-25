@@ -94,7 +94,7 @@ interface PolarConfig {
 }
 interface PolarProduct {
   benefits: string[] // external IDs, may be empty
-  per?: "seat" // a price by the seat
+  per?: "seat" | "unit"
   interval?: PolarInterval // set for a subscription
   intervalCount?: number // every how many intervals it is paid, 3 with "month" for a quarter; default 1
 }
@@ -120,6 +120,7 @@ interface PolarOrderPaid {
   currency: string
   reason: string // "purchase", "subscription_create", "subscription_cycle" for a renewal, or another of Polar's
   subscription: string | null // Polar's ID; null for a one-time purchase
+  quantity: number | null // seats or units bought
   duplicateOf: string | null // earlier order covering this purchase
   paidAt: string // an ISO 8601 time
 }
@@ -263,6 +264,7 @@ interface Billing {
     amount: number // in the smallest unit of the currency
     currency: string
     interval: PolarInterval
+    quantity: number | null // seats or units
     intervalCount: number | null // out of the config; null if the product is unlisted or its interval differs
     renewsAt: string | null // expected renewal, null once cancelled
     endsAt: string | null
@@ -309,11 +311,20 @@ interface Product {
   interval: PolarInterval | null // null for a one-time purchase
   intervalCount: number | null // 3 with "month" for a quarter; null for a one-time purchase
   trialDays: number | null // null without a trial
+  prices: Array<{ amount: number; currency: string }>
+  per: "seat" | "unit" | null
+  least: number | null
+  most: number | null
+  tierCurrency: string | null
+  tiering: "volume" | "graduated" | null
+  tiers: Array<{ upTo: number | null; amount: number }>
   price: { amount: number; currency: string } | null // in the smallest unit of the currency
 }
 ```
 
-`price` gives an amount only for a single fixed positive price. Archived prices do not count. It is `null` for multiple currencies, a fixed fee plus usage, or any other combination of prices. It is also `null` for a free product or a price the buyer chooses or that goes by seats, units or usage. In those cases describe the pricing yourself or point the buyer to the checkout.
+For one positive fixed price, `price` gives its amount and currency. With several currencies choose from `prices` instead. Archived prices are ignored. For a counted product `price` can be a fixed part in addition to the tiers. A custom price or a fixed fee with metered usage has no fixed total here.
+
+`least` and `most` bound the count. A null maximum has no limit. Each tier’s `amount` is per seat or unit in the smallest unit of `tierCurrency`, possibly fractional. `upTo` is inclusive, or null for the rest. Volume pricing applies one rate to the whole count. Graduated pricing applies each rate to its range. When there are several tier schedules, no single schedule is shown. Polar calculates the charge.
 
 A month of trial counts as 30 days and a year as 365. To limit each customer to one trial across all your products, turn on **Settings → Subscriptions → Prevent trial abuse** in Polar.
 
@@ -352,12 +363,13 @@ await setUserSession(event, { user: { id: user.id, email: user.email, emailVerif
 
 A file of `polar.customer` returns `{ id, email, emailVerified, name }`, of which only `id` is needed.
 
-A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call, until the checkout is paid, fails, expires after 24 hours or is that of a customer deleted in Polar. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
+A customer has one open checkout for a product. A second click, a second tab and another instance get the same address, with the options of the first call except that a new quantity updates the open checkout, until the checkout is paid, fails, expires after 24 hours or is that of a customer deleted in Polar. When Polar cannot be asked it throws as [`polarRequest`](#polarrequest) does.
 
 ### `CheckoutOptions`
 
 ```ts
 interface CheckoutOptions {
+  quantity?: number
   to?: string // the page after the payment, default polar.redirect.account
   back?: string // the page of a buyer who does not pay, default polar.redirect.pricing
   trial?: false // sells without the product's trial
@@ -392,10 +404,13 @@ Each call makes a checkout of its own, so one address opens at most 10 in each m
 
 ```ts
 type CheckoutFailure =
+  | { reason: "quantity"; least: number; most: number | null }
   | { reason: "subscribed" | "unpaid"; product: ProductName }
   | { reason: "elsewhere" | "owned" | "busy" | "discount" }
   | { reason: "email"; problem: "missing" | "unverified" | "refused" | "taken" }
 ```
+
+When the quantity is outside the price range, `quantity` gives the limits. A one-time counted product can be bought again. A flat product with a quantity throws HAMUR_E7237.
 
 The data of the `fail(409)` that `startCheckout` returns when it sells nothing:
 
@@ -507,7 +522,7 @@ Without a customer it throws a 401. A plan may show in `getBilling` some seconds
 
 ```ts
 interface PlanFailure {
-  reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+  reason: "quantity" | "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
 }
 ```
 
@@ -522,7 +537,24 @@ The data of the failure when the plan stays as it is:
 | `busy`      | 409    | Polar is changing the subscription at this moment, or a change of yours, such as of the seats, the discount or the catalog, waits for the next period |
 | `payment`   | 402    | Polar could not collect payment. The card may be missing or declined. Send the customer to [`openPortal`](#openportal) to update it                   |
 
-Other refusals throw as for [`polarRequest`](#polarrequest). A missing, archived or non-recurring target product gives a diagnostic. Expect a [`PolarRefusedError`](#polarrefusederror) for a product version no longer sold, a visibility restriction, a missing price in the subscription currency, a custom price or a change from a seat plan to one without seats.
+Other refusals throw as for [`polarRequest`](#polarrequest). A missing, archived or non-recurring target product gives a diagnostic. Expect a [`PolarRefusedError`](#polarrefusederror) for a product version no longer sold, a visibility restriction, a missing price in the subscription currency, or a custom price. A change between products with different `per` values returns `quantity` (409).
+
+### `changeQuantity`
+
+```ts
+function changeQuantity(
+  event: HamurEvent,
+  product: ProductName,
+  quantity: number,
+): Promise<HamurRedirect | ActionFailure<QuantityFailure>>
+type QuantityFailure =
+  | { reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment" }
+  | { reason: "quantity"; least: number; most: number | null }
+```
+
+Use a POST handler for the payer. Set the total number of seats or units for one running plan. Polar applies the organization’s proration settings. Repeating the number sends no update. A new number replaces a scheduled quantity change. The current number cancels it. Another scheduled change gives `busy`.
+
+The same failures apply as for `changePlan`. An out-of-range count gives `quantity` (422). For seats, `least` includes the seats already assigned. A missing upper bound is null. A fraction, zero, a negative number or a one-time product gives HAMUR_E7201. A plan for one gives HAMUR_E7237. In tests, the fake accepts 1 through 300. You can also use `fakePolar.pay(customer, product, { quantity: 5 })`.
 
 ### `getSubscriptions`
 

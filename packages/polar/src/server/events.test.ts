@@ -22,6 +22,7 @@ const paid = (order: string): NewEvent => ({
     reason: "purchase",
     subscription: null,
     duplicateOf: null,
+    quantity: null,
     paidAt: "2027-01-10T10:00:00.000Z",
   },
 })
@@ -84,6 +85,7 @@ onEachDatabase("hamur_polar_events", (db) => {
     const { events, settle } = processOf()
     const old = paid("old")
     Reflect.deleteProperty(old.payload, "duplicateOf")
+    Reflect.deleteProperty(old.payload, "quantity")
     await events.write([old])
     await settle()
     expect(told).toEqual(["old"])

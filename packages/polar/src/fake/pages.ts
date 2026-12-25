@@ -66,7 +66,7 @@ export function createPages({ store, catalog, bodies, actions, pathOf, deliver }
     const name = row.products[0]!
     const { interval, intervalCount } = catalog.held(name)
     const title = titleOf(name)
-    const price = html`<h1>${title}</h1><p>${money(PRICE)}${interval && ` ${each(interval, intervalCount)}`}</p>`
+    const price = html`<h1>${title}</h1><p>${money(PRICE * (row.quantity ?? 1))}${interval && ` ${each(interval, intervalCount)}`}</p>`
     if (row.paid) return page(title, html`${price}<p role="status">Paid.</p>${back(row.successUrl ?? row.returnUrl)}`)
     if (status === "expired")
       return page(title, html`${price}<p role="status">This checkout is over 24 hours old.</p>${back(row.returnUrl)}`)
@@ -156,7 +156,7 @@ ${back(row.returnUrl)}`,
               ? "The last payment failed."
               : row.cancelAtPeriodEnd
                 ? `Cancelled. It ends on ${day(row.periodEnd)}.`
-                : `${money(PRICE)} ${each(row.interval, row.intervalCount)}. It renews on ${day(row.periodEnd)}.`
+                : `${money(PRICE * (row.quantity ?? 1))} ${each(row.interval, row.intervalCount)}. It renews on ${day(row.periodEnd)}.`
     const button = (action: string, label: string) =>
       html`<button name="action" value="${action}" aria-describedby="${row.id}">${label}</button>`
     return html`<h2 id="${row.id}">${title}</h2>

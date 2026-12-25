@@ -208,10 +208,10 @@ export const DIAGNOSTICS = {
     fix: "Ask the buyer to sign in before starting the checkout.",
   },
   HAMUR_W7232: {
-    title: "The seat price and the product options differ",
-    message: "the price of {product} and polar.products disagree on whether it is sold by the seat",
-    cause: "Only one of Polar and the app lists the product as sold by the seat.",
-    fix: 'Compare the current prices in Polar with `per: "seat"` in the product options.',
+    title: "The price type and the product options differ",
+    message: "the price of {product} and polar.products disagree on how it is counted",
+    cause: "The price and the product disagree about selling by the seat, by the unit or for one.",
+    fix: "Compare the current prices in Polar with `per` in the product options.",
   },
   HAMUR_W7233: {
     title: "A team still needs its owner",
@@ -238,5 +238,11 @@ export const DIAGNOSTICS = {
     message: "order {order} was already refunded without revoking its benefits. End access in Polar",
     cause: "Polar can revoke one-time benefits only when issuing the refund.",
     fix: "Revoke the benefits in Polar. Do not send another refund.",
+  },
+  HAMUR_E7237: {
+    title: "A quantity needs a counted product",
+    message: "{product} is not sold by seat or unit",
+    cause: "A quantity was given for a flat product.",
+    fix: 'Omit the quantity or configure the product with `per: "seat"` or `per: "unit"` to match its price.',
   },
 } as const satisfies Record<string, DiagnosticRow>

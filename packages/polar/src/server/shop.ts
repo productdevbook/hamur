@@ -31,6 +31,7 @@ export interface ShopOptions {
   /** The customer of the request, whose answer no cache keeps. */
   customer(event: HamurEvent): Promise<Customer | undefined>
   /** Counts a checkout of a guest by the address it is asked from, and throws a 429 above the limit. */
+  getProducts: import("./products.ts").Products["getProducts"]
   limitGuest(event: HamurEvent): Promise<void>
   /** The origin that Polar sends the buyer back to. */
   origin(event: HamurEvent): string

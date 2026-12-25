@@ -1,3 +1,4 @@
+import { perOf } from "../pricing.ts"
 import type { Database } from "@hamur/db"
 import { HAMUR_W7232 } from "../diagnostics/HAMUR_W7232.ts"
 import { useLogger } from "hamur/server"
@@ -20,6 +21,13 @@ export interface Product {
   intervalCount: number | null
   /** `null` without a trial. */
   trialDays: number | null
+  prices: { amount: number; currency: string }[]
+  per: "seat" | "unit" | null
+  least: number | null
+  most: number | null
+  tiering: "volume" | "graduated" | null
+  tiers: { upTo: number | null; amount: number }[]
+  tierCurrency: string | null
   /** The only active price, in the smallest unit of its currency. `null` unless it is fixed and positive. */
   price: { amount: number; currency: string } | null
 }
@@ -45,6 +53,7 @@ export interface Products {
 }
 
 interface Row {
+  pricing: string | null
   polar_id: string
   external_id: string | null
   title: string
@@ -78,12 +87,63 @@ function fixedPrice(prices: unknown): { amount: number; currency: string } | und
   return total
 }
 
+type Pricing = Pick<Product, "prices" | "per" | "least" | "most" | "tiering" | "tiers" | "tierCurrency">
+
+function pricingOf(input: unknown): Pricing {
+  const prices = Array.isArray(input) ? input.filter(isObject).filter((p) => !p.is_archived) : []
+  const per = perOf(prices) ?? null
+  const fixed = prices.flatMap((p) =>
+    p.amount_type === "fixed" &&
+    typeof p.price_currency === "string" &&
+    typeof p.price_amount === "number" &&
+    p.price_amount > 0
+      ? [{ currency: p.price_currency, amount: p.price_amount }]
+      : [],
+  )
+  const result: Pricing = { prices: [], per, least: null, most: null, tiering: null, tiers: [], tierCurrency: null }
+  const rates = prices.filter((p) => p.amount_type === per + "_based")
+  if (fixed.length + rates.length === prices.length && new Set(fixed.map((p) => p.currency)).size === fixed.length)
+    result.prices = fixed
+  const rate = rates[0]
+  if (!rate || !per) return result
+  result.least = typeof rate.minimum_units === "number" ? rate.minimum_units : 1
+  result.most = typeof rate.maximum_units === "number" ? rate.maximum_units : null
+  const schedule = rate.tiers
+  if (
+    rates.length !== 1 ||
+    !isObject(schedule) ||
+    !Array.isArray(schedule.tiers) ||
+    !["volume", "graduated"].includes(String(schedule.type)) ||
+    typeof rate.price_currency !== "string"
+  )
+    return result
+  const tiers: Pricing["tiers"] = []
+  for (const tier of schedule.tiers) {
+    if (
+      !isObject(tier) ||
+      typeof tier.unit_amount !== "string" ||
+      !tier.unit_amount.trim() ||
+      !Number.isFinite(Number(tier.unit_amount)) ||
+      (tier.bound != null && typeof tier.bound !== "number")
+    )
+      return result
+    tiers.push({ upTo: tier.bound ?? null, amount: Number(tier.unit_amount) })
+  }
+  return {
+    ...result,
+    tiers,
+    tiering: schedule.type === "volume" ? "volume" : "graduated",
+    tierCurrency: rate.price_currency,
+  }
+}
+
 function rowOf(data: unknown): Row | undefined {
   if (!isObject(data) || typeof data.id !== "string" || typeof data.name !== "string") return undefined
   const { external_id: externalId, description, recurring_interval: interval, recurring_interval_count: every } = data
   const { trial_interval: trial, trial_interval_count: count } = data
   const price = fixedPrice(data.prices)
   return {
+    pricing: JSON.stringify(pricingOf(data.prices)),
     polar_id: data.id,
     external_id: typeof externalId === "string" ? externalId : null,
     title: data.name,
@@ -102,6 +162,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
   async function write(row: Row, asOf: Date): Promise<void> {
     const db = database()
     const {
+      pricing,
       polar_id,
       external_id,
       title,
@@ -116,8 +177,10 @@ export function createProducts({ server, names, database, call, now }: ProductsO
     const written =
       db.dialect === "mysql"
         ? // MySQL sets the columns from left to right, so `as_of` is compared in each and set last.
-          await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on duplicate key update external_id = if(values(as_of) >= as_of, values(external_id), external_id), title = if(values(as_of) >= as_of, values(title), title), description = if(values(as_of) >= as_of, values(description), description), billing_interval = if(values(as_of) >= as_of, values(billing_interval), billing_interval), interval_count = if(values(as_of) >= as_of or (interval_count is null and billing_interval = values(billing_interval)), values(interval_count), interval_count), trial_days = if(values(as_of) >= as_of, values(trial_days), trial_days), amount = if(values(as_of) >= as_of, values(amount), amount), currency = if(values(as_of) >= as_of, values(currency), currency), on_sale = if(values(as_of) >= as_of, values(on_sale), on_sale), as_of = greatest(values(as_of), as_of)`
-        : await db.run`insert into polar_products (server, polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on conflict (server, polar_id) do update set external_id = excluded.external_id, title = excluded.title, description = excluded.description, billing_interval = excluded.billing_interval, interval_count = excluded.interval_count, trial_days = excluded.trial_days, amount = excluded.amount, currency = excluded.currency, on_sale = excluded.on_sale, as_of = excluded.as_of where polar_products.as_of <= excluded.as_of`
+          await db.run`insert into polar_products (server, pricing,polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server},${pricing}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on duplicate key update pricing=if(values(as_of)>=as_of or pricing is null,values(pricing),pricing),external_id = if(values(as_of) >= as_of, values(external_id), external_id), title = if(values(as_of) >= as_of, values(title), title), description = if(values(as_of) >= as_of, values(description), description), billing_interval = if(values(as_of) >= as_of, values(billing_interval), billing_interval), interval_count = if(values(as_of) >= as_of or (interval_count is null and billing_interval = values(billing_interval)), values(interval_count), interval_count), trial_days = if(values(as_of) >= as_of, values(trial_days), trial_days), amount = if(values(as_of) >= as_of, values(amount), amount), currency = if(values(as_of) >= as_of, values(currency), currency), on_sale = if(values(as_of) >= as_of, values(on_sale), on_sale), as_of = greatest(values(as_of), as_of)`
+        : await db.run`insert into polar_products (server, pricing,polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale, as_of) values (${server},${pricing}, ${polar_id}, ${external_id}, ${title}, ${description}, ${billing_interval}, ${interval_count}, ${trial_days}, ${amount}, ${currency}, ${on_sale}, ${asOf}) on conflict (server, polar_id) do update set pricing=excluded.pricing,external_id = excluded.external_id, title = excluded.title, description = excluded.description, billing_interval = excluded.billing_interval, interval_count = excluded.interval_count, trial_days = excluded.trial_days, amount = excluded.amount, currency = excluded.currency, on_sale = excluded.on_sale, as_of = excluded.as_of where polar_products.as_of <= excluded.as_of`
+    if (db.dialect !== "mysql" && !written.changes)
+      await db.run`update polar_products set pricing=${pricing} where server=${server} and polar_id=${polar_id} and pricing is null`
     // A newer webhook may predate the migration. The interval is fixed for this Polar product ID.
     // MySQL does this in the upsert because clients can count an unchanged row as affected.
     if (db.dialect !== "mysql" && !written.changes && interval_count !== null)
@@ -127,7 +190,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
   /** Prefer an on-sale version over an archived one with the same name, then the newest answer. */
   async function currentProducts(): Promise<Map<string, Row>> {
     const rows = await database()
-      .sql<Row>`select polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale <> 0 and external_id is not null order by on_sale, as_of, polar_id`
+      .sql<Row>`select pricing,polar_id, external_id, title, description, billing_interval, interval_count, trial_days, amount, currency, on_sale from polar_products where server = ${server} and on_sale <> 0 and external_id is not null order by on_sale, as_of, polar_id`
     return new Map(rows.map((row) => [row.external_id!, row]))
   }
 
@@ -173,8 +236,8 @@ export function createProducts({ server, names, database, call, now }: ProductsO
   function checked(data: unknown) {
     const row = rowOf(data)
     if (row?.external_id && listed.includes(row.external_id) && isObject(data) && Array.isArray(data.prices)) {
-      const seat = data.prices.some((p) => isObject(p) && p.amount_type === "seat_based" && !p.is_archived)
-      if (seat !== (names.products[row.external_id]!.per === "seat") && !warned.has(row.external_id)) {
+      const per = perOf(data.prices)
+      if (per !== names.products[row.external_id]!.per && !warned.has(row.external_id)) {
         warned.add(row.external_id)
         useLogger()
           .child({ name: "polar" })
@@ -190,7 +253,7 @@ export function createProducts({ server, names, database, call, now }: ProductsO
       // Recurring products copied before the migration have no count. Only Polar knows their price period.
       const current = (name: string) => {
         const row = rows.get(name)
-        return row?.billing_interval && row.interval_count === null ? undefined : row
+        return row?.pricing === null || (row?.billing_interval && row.interval_count === null) ? undefined : row
       }
       const missing = listed.filter((name) => !current(name))
       if (missing.length) {
@@ -204,7 +267,17 @@ export function createProducts({ server, names, database, call, now }: ProductsO
         const { title, description, billing_interval: interval, trial_days: trialDays, amount, currency } = row
         const intervalCount = row.interval_count
         const price = amount === null || currency === null ? null : { amount: Number(amount), currency }
-        return { name: name as ProductName, title, description, interval, intervalCount, trialDays, price }
+        const pricing: Pricing = JSON.parse(row.pricing!)
+        return {
+          name: name as ProductName,
+          title,
+          description,
+          interval,
+          intervalCount,
+          trialDays,
+          ...pricing,
+          price: pricing.tiering && pricing.prices.length === 1 ? pricing.prices[0]! : price,
+        }
       })
     },
 

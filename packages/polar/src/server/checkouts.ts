@@ -10,6 +10,7 @@ export interface CheckoutKey {
 }
 
 export interface StoredCheckout {
+  quantity: number | null
   seatUser: string | null
   /** Without a `url` it is that of a checkout whose payment was given back. */
   checkoutId: string | undefined
@@ -62,9 +63,11 @@ export async function readCheckout(
     expires_at: Date | string
     paid_at: Date | string | null
     seat_user: string | null
-  }>`select checkout_id, url, expires_at, paid_at,seat_user from polar_checkouts where server = ${server} and customer_id = ${customer} and product = ${product}`
+    quantity: number | null
+  }>`select quantity,checkout_id, url, expires_at, paid_at,seat_user from polar_checkouts where server = ${server} and customer_id = ${customer} and product = ${product}`
   if (!row) return undefined
   return {
+    quantity: row.quantity,
     seatUser: row.seat_user,
     checkoutId: row.checkout_id ?? undefined,
     url: row.url ?? undefined,
@@ -103,11 +106,19 @@ export async function recordCheckout(
     url,
     expiresAt,
     checkedFrom,
+    quantity,
     seat,
-  }: { seat?: { user: string; email: string }; id: string; url: string; expiresAt: Date; checkedFrom?: Date },
+  }: {
+    quantity?: number
+    seat?: { user: string; email: string }
+    id: string
+    url: string
+    expiresAt: Date
+    checkedFrom?: Date
+  },
 ): Promise<boolean> {
   const { changes } =
-    await db.run`update polar_checkouts set seat_user=${seat?.user ?? null},seat_email=${seat?.email ?? null},seat_due=${seat ? new Date(0) : null},checkout_id = ${id}, checked_from = ${checkedFrom ?? null}, url = ${url}, expires_at = ${expiresAt}, check_at = ${new Date(until.getTime() + PAID_BY)} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
+    await db.run`update polar_checkouts set quantity=${quantity ?? null},seat_user=${seat?.user ?? null},seat_email=${seat?.email ?? null},seat_due=${seat ? new Date(0) : null},checkout_id = ${id}, checked_from = ${checkedFrom ?? null}, url = ${url}, expires_at = ${expiresAt}, check_at = ${new Date(until.getTime() + PAID_BY)} where server = ${server} and customer_id = ${customer} and product = ${product} and url is null and expires_at = ${until}`
   return changes > 0
 }
 

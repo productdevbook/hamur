@@ -18,6 +18,7 @@ const FILES = [
   "0003_links.sql",
   "0004_checkout_intent.sql",
   "0005_members.sql",
+  "0006_quantity.sql",
 ]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
@@ -52,6 +53,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "on_sale",
       "as_of",
       "interval_count",
+      "pricing",
     ],
     primaryKey: ["server", "polar_id"],
   },
@@ -73,6 +75,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "seat_user",
       "seat_email",
       "seat_due",
+      "quantity",
     ],
     primaryKey: ["server", "customer_id", "product"],
   },

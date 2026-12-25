@@ -288,6 +288,7 @@ export async function fakeApp({
   })
   const limitGuest = createGuestLimit({ ...base, key: () => "key" })
   const shop = createShop({
+    getProducts: products.getProducts,
     link: events.link,
     ...shared,
     baseURL,

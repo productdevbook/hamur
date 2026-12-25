@@ -9,6 +9,7 @@ export interface StateSubscription {
   currency: string
   interval: PolarInterval
   seats?: number | null
+  units?: number
   periodEnd: string
   cancelled: boolean
   endsAt: string | null
@@ -114,6 +115,7 @@ function subscriptionOf(row: Record<string, unknown>, seats: boolean): StateSubs
       amount: amount(row.amount),
       currency: text(row.currency),
       interval: interval as PolarInterval,
+      ...(typeof row.units === "number" ? { units: row.units } : {}),
       ...(seats && (row.seats === null || typeof row.seats === "number") ? { seats: row.seats } : {}),
       periodEnd: time(row.current_period_end),
       cancelled: row.cancel_at_period_end === true || endsAt !== null,

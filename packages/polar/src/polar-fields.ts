@@ -7,6 +7,7 @@ export const POLAR_FIELDS = {
   operations: {
     "POST /v1/checkouts/": [],
     "GET /v1/checkouts/{id}": [],
+    "PATCH /v1/checkouts/{id}": [],
     "POST /v1/customer-sessions/": [],
     "POST /v1/customers/": [],
     "GET /v1/customers/": ["email", "active", "page", "limit", "sorting"],
@@ -51,7 +52,12 @@ export const POLAR_FIELDS = {
   },
   /** The fields of each schema. */
   schemas: {
+    CheckoutUpdate: ["seats", "units"],
+    SubscriptionUpdateSeats: ["seats"],
+    SubscriptionUpdateUnits: ["units"],
     CheckoutProductsExternalCreate: [
+      "seats",
+      "units",
       "external_products",
       "external_customer_id",
       "customer_email",
@@ -79,12 +85,13 @@ export const POLAR_FIELDS = {
     ],
     ListResource_BenefitGrant_: ["items", "pagination"],
     ListResource_Member_: ["items", "pagination"],
-    Checkout: ["subscription_id", "id", "created_at", "status", "url", "expires_at", "customer_id"],
+    Checkout: ["seats", "units", "subscription_id", "id", "created_at", "status", "url", "expires_at", "customer_id"],
     CustomerSessionCustomerExternalIDCreate: ["member_id", "external_customer_id", "return_url"],
     CustomerSession: ["customer_portal_url", "customer_id"],
     CustomerStateIndividual: ["external_id", "deleted_at", "active_subscriptions", "granted_benefits", "active_meters"],
     CustomerStateTeam: ["external_id", "deleted_at", "active_subscriptions", "granted_benefits", "active_meters"],
     CustomerStateSubscription: [
+      "units",
       "seats",
       "id",
       "status",
@@ -210,6 +217,10 @@ export const POLAR_FIELDS = {
       "prices",
       "benefits",
     ],
+    ProductPriceSeatBased: ["minimum_units", "maximum_units", "tiers", "price_currency", "is_archived", "amount_type"],
+    ProductPriceUnitBased: ["minimum_units", "maximum_units", "tiers", "price_currency", "is_archived", "amount_type"],
+    Tiers: ["type", "tiers"],
+    Tier: ["bound", "unit_amount"],
     ProductPriceFixed: ["amount_type", "price_amount", "price_currency", "is_archived"],
     BenefitCustom: ["id", "external_id"],
     BenefitDiscord: ["id", "external_id"],

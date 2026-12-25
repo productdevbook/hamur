@@ -30,7 +30,7 @@ export interface CatalogOptions {
 
 /** A product of the config, or one that was sold before the config lost it. */
 export interface CatalogProduct {
-  per?: "seat"
+  per?: "seat" | "unit"
   name: string
   interval: PolarInterval | null
   intervalCount: number
@@ -95,12 +95,18 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     ...dates(createdAt),
     id: idOf(`price:${name}`),
     source: "catalog",
-    amount_type: sold(name)?.per === "seat" ? "seat_based" : "fixed",
+    ...(sold(name)?.per
+      ? {
+          amount_type: sold(name)?.per === "seat" ? "seat_based" : "unit_based",
+          minimum_units: 1,
+          maximum_units: 300,
+          tiers: { type: "volume", tiers: [{ bound: null, unit_amount: String(PRICE) }] },
+        }
+      : { amount_type: "fixed", price_amount: PRICE }),
     price_currency: CURRENCY,
     tax_behavior: null,
     is_archived: false,
     product_id: idOf(`product:${name}`),
-    price_amount: PRICE,
   })
 
   return {

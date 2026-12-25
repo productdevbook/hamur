@@ -1,5 +1,5 @@
 import type { PolarProduct } from "@hamur/polar"
-import { hasAccess, startCheckout } from "@hamur/polar/server"
+import { changeQuantity, hasAccess, startCheckout } from "@hamur/polar/server"
 import type { HamurEvent } from "hamur/server"
 
 export const teamPlan: PolarProduct = { interval: "month", per: "seat", benefits: ["pro"] }
@@ -21,5 +21,9 @@ export function canExport({ team, user }: Membership) {
 
 // For an admin who is buying for somebody else.
 export function buyForOthers(event: HamurEvent) {
-  return startCheckout(event, "pro-monthly", { seat: false })
+  return startCheckout(event, "pro-monthly", { seat: false, quantity: 5 })
+}
+
+export function resize(event: HamurEvent, quantity: number) {
+  return changeQuantity(event, "pro-monthly", quantity)
 }

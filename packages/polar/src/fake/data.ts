@@ -15,6 +15,7 @@ export interface FakeCustomer {
 }
 
 export interface FakeCheckout {
+  quantity?: number
   id: string
   secret: string
   createdAt: string
@@ -49,6 +50,7 @@ export interface FakeSession {
 }
 
 export interface FakeSubscription {
+  quantity?: number
   id: string
   createdAt: string
   customer: string
@@ -78,6 +80,7 @@ export interface FakeSubscription {
 }
 
 export interface FakeOrder {
+  quantity?: number
   id: string
   createdAt: string
   number: number

@@ -1,5 +1,17 @@
 {
+  "CheckoutUpdate": {
+    "seats?": "integer",
+    "units?": "integer"
+  },
+  "SubscriptionUpdateSeats": {
+    "seats": "integer"
+  },
+  "SubscriptionUpdateUnits": {
+    "units": "integer"
+  },
   "CheckoutProductsExternalCreate": {
+    "seats?": "integer|null",
+    "units?": "integer|null",
     "external_products": "string[]",
     "external_customer_id?": "string|null",
     "customer_email?": "string|null",
@@ -57,6 +69,8 @@
     "pagination": "Pagination"
   },
   "Checkout": {
+    "seats?": "integer|null",
+    "units": "integer|null",
     "subscription_id": "uuid|null",
     "id": "uuid",
     "created_at": "time",
@@ -89,6 +103,7 @@
     "active_meters": "CustomerStateMeter[]"
   },
   "CustomerStateSubscription": {
+    "units": "integer|null",
     "seats": "integer|null",
     "id": "uuid",
     "status": "\"active\"|\"trialing\"",
@@ -299,6 +314,30 @@
     "is_current": "boolean",
     "prices": "ProductPrice[]",
     "benefits": "Benefit[]"
+  },
+  "ProductPriceSeatBased": {
+    "minimum_units": "integer|null",
+    "maximum_units": "integer|null",
+    "tiers": "Tiers",
+    "price_currency": "string",
+    "is_archived": "boolean",
+    "amount_type": "\"seat_based\""
+  },
+  "ProductPriceUnitBased": {
+    "minimum_units": "integer|null",
+    "maximum_units": "integer|null",
+    "tiers": "Tiers",
+    "price_currency": "string",
+    "is_archived": "boolean",
+    "amount_type": "\"unit_based\""
+  },
+  "Tiers": {
+    "type": "TierType",
+    "tiers": "Tier[]"
+  },
+  "Tier": {
+    "bound?": "integer|null",
+    "unit_amount": "string"
   },
   "ProductPriceFixed": {
     "amount_type": "\"fixed\"",

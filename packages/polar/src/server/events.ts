@@ -128,8 +128,10 @@ export function createEvents({
     if (changes === 0) return true
     const payload: unknown = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload
     // A listener can still be waiting on an event stored before duplicate detection.
-    if (row.name === "polar.order.paid" && payload && typeof payload === "object" && !("duplicateOf" in payload))
-      Object.assign(payload, { duplicateOf: null })
+    if (row.name === "polar.order.paid" && payload && typeof payload === "object") {
+      if (!("duplicateOf" in payload)) Object.assign(payload, { duplicateOf: null })
+      if (!("quantity" in payload)) Object.assign(payload, { quantity: null })
+    }
     const access =
       row.name === "polar.access.granted" || row.name === "polar.access.revoked"
         ? (payload as PolarAccessGranted)

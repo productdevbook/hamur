@@ -68,6 +68,13 @@ onEachDatabase("hamur_polar_products", (db) => {
         intervalCount: 1,
         trialDays: 14,
         price: { amount: 1000, currency: "usd" },
+        prices: [{ amount: 1000, currency: "usd" }],
+        least: null,
+        most: null,
+        per: null,
+        tierCurrency: null,
+        tiering: null,
+        tiers: [],
       },
       {
         name: "handbook",
@@ -77,6 +84,13 @@ onEachDatabase("hamur_polar_products", (db) => {
         intervalCount: null,
         trialDays: null,
         price: { amount: 1000, currency: "usd" },
+        prices: [{ amount: 1000, currency: "usd" }],
+        least: null,
+        most: null,
+        per: null,
+        tierCurrency: null,
+        tiering: null,
+        tiers: [],
       },
     ]
     expect(await products.getProducts()).toEqual(expected as never)
@@ -150,8 +164,37 @@ onEachDatabase("hamur_polar_products", (db) => {
     expect(await priceOf(7)).toBeNull()
     expect(await priceOf(8, fixed(700, { is_archived: true }), fixed(900))).toBe(900)
     expect(await priceOf(9, fixed(900), fixed(800, { price_currency: "eur" }))).toBeNull()
+    expect((await products.getProducts())[0]?.prices).toEqual([
+      { amount: 900, currency: "usd" },
+      { amount: 800, currency: "eur" },
+    ])
     expect(await priceOf(10, fixed(900), fixed(800))).toBeNull()
-    let second = 11
+    await priceOf(11, fixed(900), {
+      ...other,
+      amount_type: "unit_based",
+      minimum_units: 2,
+      maximum_units: 15,
+      tiers: {
+        type: "graduated",
+        tiers: [
+          { bound: 4, unit_amount: "12.5" },
+          { bound: null, unit_amount: "8" },
+        ],
+      },
+    })
+    expect((await products.getProducts())[0]).toMatchObject({
+      per: "unit",
+      least: 2,
+      most: 15,
+      price: { amount: 900, currency: "usd" },
+      tierCurrency: "usd",
+      tiering: "graduated",
+      tiers: [
+        { upTo: 4, amount: 12.5 },
+        { upTo: null, amount: 8 },
+      ],
+    })
+    let second = 12
     for (const amount_type of ["seat_based", "unit_based", "metered_unit", "metered_tiers", "custom"]) {
       const component = { ...other, amount_type }
       expect(await priceOf(second++, fixed(900), component)).toBeNull()

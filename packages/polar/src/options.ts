@@ -60,7 +60,7 @@ function resolveProduct(name: string, input: unknown): PolarProduct {
   checkKeys(label, input, PRODUCT_KEYS)
   const benefits = names(`${label}.benefits`, input.benefits)
   const base: PolarProduct = { benefits }
-  if (input.per !== undefined) base.per = choice(`${label}.per`, input.per, ["seat"] as const)
+  if (input.per !== undefined) base.per = choice(`${label}.per`, input.per, ["seat", "unit"] as const)
   const { intervalCount } = input
   if (input.interval === undefined) {
     if (intervalCount !== undefined)

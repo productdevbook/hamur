@@ -1,6 +1,7 @@
 import type { HamurRedirect } from "hamur/app"
 import { fail, type ActionFailure, type HamurEvent } from "hamur/server"
 import type { ProductName } from "../index.ts"
+import { bounds, counted, type QuantityProblem } from "./quantity.ts"
 import { isAbout, refused, unavailable } from "./request.ts"
 import { isRunning, sendTo, type OpenSubscription, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
@@ -12,8 +13,10 @@ export interface PortalFailure {
 }
 
 /** Why the plan stays as it is. */
+export type QuantityFailure =
+  { reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment" } | QuantityProblem
 export interface PlanFailure {
-  reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment"
+  reason: "none" | "unpaid" | "several" | "cancelled" | "busy" | "payment" | "quantity"
 }
 
 const SESSIONS = "/v1/customer-sessions/"
@@ -86,6 +89,55 @@ export function createPortal(shop: Shop) {
       return sendTo(event, url)
     },
 
+    async changeQuantity(
+      event: HamurEvent,
+      name: ProductName,
+      value: number,
+    ): Promise<HamurRedirect | ActionFailure<QuantityFailure>> {
+      shop.checkPlan("changeQuantity", name)
+      const field = counted(shop, "changeQuantity", name, value)
+      const { id, linked } = await shop.buyer(event)
+      const matches = shop.ownOf(await shop.subscriptionsOf(id, linked)).filter((s) => s.product === name)
+      if (matches.length > 1) return fail(409, { reason: "several" })
+      const plan = matches[0]
+      if (!plan) return fail(409, { reason: "none" })
+      if (!isRunning(plan)) return fail(409, { reason: "unpaid" })
+      if (plan.cancelled) return fail(409, { reason: "cancelled" })
+      const pending = plan.data.pending_update
+      if (
+        isObject(pending) &&
+        (typeof pending[field] !== "number" ||
+          pending.product_id != null ||
+          pending.discount_id != null ||
+          pending.discount_unset === true ||
+          pending.catalog_migration_id != null ||
+          pending[field === "seats" ? "units" : "seats"] != null)
+      )
+        return fail(409, { reason: "busy" })
+      const current = plan.data[field]
+      if ((isObject(pending) ? pending[field] : current) === value) return shop.afterPlan(event, id, false)
+      const body = current === value ? { pending_update: null } : { [field]: value }
+      const path = "/v1/subscriptions/" + encodeURIComponent(plan.id)
+      const answer = await call("PATCH", path, { body })
+      if (!answer.ok) {
+        if (answer.status === 402) return fail(402, { reason: "payment" })
+        if (answer.type === "SubscriptionLocked") return fail(409, { reason: "busy" })
+        if (answer.type === "AlreadyCanceledSubscription") return fail(409, { reason: "cancelled" })
+        if (
+          answer.status === 422 &&
+          [
+            "SeatsAlreadyAssigned",
+            "BelowMinimumSeats",
+            "AboveMaximumSeats",
+            "BelowMinimumUnits",
+            "AboveMaximumUnits",
+          ].includes(answer.type ?? "")
+        )
+          return fail(422, await bounds(shop, name, answer.type === "SeatsAlreadyAssigned" ? plan.id : undefined))
+        throw refused("PATCH", path, answer)
+      }
+      return shop.afterPlan(event, id, true)
+    },
     async changePlan(
       event: HamurEvent,
       name: ProductName,
@@ -104,6 +156,8 @@ export function createPortal(shop: Shop) {
       if (!isRunning(subscription)) return fail(409, { reason: "unpaid" })
       // Polar takes the present plan without a word, and the subscription still ends.
       if (subscription.cancelled) return fail(409, { reason: "cancelled" })
+      if (shop.names.products[subscription.product]?.per !== shop.names.products[name]?.per)
+        return fail(409, { reason: "quantity" })
       const body = await changeTo(name, subscription)
       if (body === "busy") return fail(409, { reason: "busy" })
       if (body) {
