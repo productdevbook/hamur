@@ -3215,7 +3215,10 @@
               "name": "onSubmit",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onSubmit",
+              "via": "input"
+            },
             "solid": {
               "name": "onSubmit",
               "via": "prop"
@@ -3805,14 +3808,7 @@
           }
         }
       ],
-      "frameworkOnly": {
-        "angular": [
-          {
-            "name": "onSubmit",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ]
-      },
+      "frameworkOnly": {},
       "element": "hamur-token-field",
       "dataAttributes": [],
       "cssVariables": []
@@ -4193,12 +4189,6 @@
       "id": "web:Positioner:parentId:extra",
       "message": "web Positioner declares `parentId`, which React does not",
       "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onSubmit:missing",
-      "message": "angular Root lacks `onSubmit` (expected `submit`)",
-      "allowed": "`onSubmit` is a function input in Angular, not a `submit` output: whether the app gave one decides what Enter does in a multiline field, which an always-subscribed output cannot say.",
       "tracked": null
     },
     {

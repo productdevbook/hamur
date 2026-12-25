@@ -1257,7 +1257,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -1738,10 +1741,6 @@
         ],
         "angular": [
           {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
-          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           }
@@ -1825,12 +1824,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
     {
       "id": "web:Instructions:extra",
       "message": "web has a Instructions part, React does not",

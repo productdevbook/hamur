@@ -946,7 +946,10 @@
               "name": "onLoadMore",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onLoadMore",
+              "via": "input"
+            },
             "solid": {
               "name": "onLoadMore",
               "via": "prop"
@@ -1585,12 +1588,6 @@
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           }
         ],
-        "angular": [
-          {
-            "name": "onLoadMore",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ],
         "solid": [
           {
             "name": "class",
@@ -2084,12 +2081,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onLoadMore:missing",
-      "message": "angular Root lacks `onLoadMore` (expected `loadMore`)",
-      "allowed": "Root's `onLoadMore` is a function input in Angular, not a `loadMore` output: the Root reads the promise it returns for the loading and error state when the app passes no flags, and an output cannot return a value (log/infinite-scroll.md, As built: Angular).",
-      "tracked": null
-    },
     {
       "id": "web:Status:extra",
       "message": "web has a Status part, React does not",

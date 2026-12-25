@@ -1533,7 +1533,10 @@
               "name": "actionsRef",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
           }
         },
         {
@@ -1760,12 +1763,6 @@
       "id": "web:Control",
       "message": "web has no Control part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:actionsRef:missing",
-      "message": "web Root lacks `actionsRef`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
       "tracked": null
     },
     {

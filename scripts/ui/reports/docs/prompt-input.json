@@ -635,7 +635,10 @@
               "name": "onSubmit",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onSubmit",
+              "via": "input"
+            },
             "solid": {
               "name": "onSubmit",
               "via": "prop"
@@ -700,7 +703,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -765,7 +771,10 @@
               "name": "onStop",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onStop",
+              "via": "input"
+            },
             "solid": {
               "name": "onStop",
               "via": "prop"
@@ -996,20 +1005,6 @@
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           }
         ],
-        "angular": [
-          {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
-          {
-            "name": "onSubmit",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
-          {
-            "name": "onStop",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ],
         "solid": [
           {
             "name": "class",
@@ -1222,24 +1217,6 @@
       "id": "angular:Input:actionsRef:missing",
       "message": "angular Input lacks `actionsRef` (expected `actionsRef`)",
       "allowed": "The Angular Input is exported as `hamurPromptInputInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onSubmit:missing",
-      "message": "angular Root lacks `onSubmit` (expected `submit`)",
-      "allowed": "`onSubmit` is a function input in Angular, not a `submit` output: a form's own `submit` event has that name, and the callback's `eventDetails.cancel()` must run before the field is cleared.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onStop:missing",
-      "message": "angular Root lacks `onStop` (expected `stop`)",
-      "allowed": "`onStop` is a function input in Angular, not a `stop` output: whether the app gave one decides whether the Submit can stop a reply the app streams (`status`), which an always-subscribed output cannot say.",
       "tracked": null
     },
     {

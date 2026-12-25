@@ -354,6 +354,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurDatePickerClose",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -625,6 +626,7 @@
         ]
       },
       "element": "hamur-time-range-picker-column",
+      "angularSelector": "hamurTimePickerColumn",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -802,6 +804,7 @@
         ]
       },
       "element": "hamur-time-range-picker-column-label",
+      "angularSelector": "hamurTimePickerColumnLabel",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -945,6 +948,7 @@
         ]
       },
       "element": "hamur-time-range-picker-columns",
+      "angularSelector": "hamurTimePickerColumns",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1166,7 +1170,10 @@
               "name": "type",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "type",
+              "via": "input"
+            },
             "solid": {
               "name": "type",
               "via": "prop"
@@ -1536,6 +1543,7 @@
         ]
       },
       "element": "hamur-time-range-picker-list",
+      "angularSelector": "hamurTimePickerList",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1710,6 +1718,7 @@
         ]
       },
       "element": "hamur-time-range-picker-option",
+      "angularSelector": "hamurTimePickerOption",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1907,6 +1916,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurDatePickerPopup",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -2113,6 +2123,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurDatePickerPortal",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -2623,6 +2634,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurDatePickerPositioner",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -2860,6 +2872,7 @@
         ]
       },
       "element": "hamur-time-range-picker-preset",
+      "angularSelector": "hamurDatePickerPreset",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -4500,6 +4513,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurDatePickerTrigger",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -4515,12 +4529,6 @@
       "id": "web:Close",
       "message": "web has no Close part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Input:type:missing",
-      "message": "angular Input lacks `type` (expected `type`)",
-      "allowed": "React's range Input renders two elements, the named group and the DateField input inside it. An Angular directive owns only its host element, so the pair is two directives in the template: `<div hamurDateRangePickerInput type=\"start\">` (the group, which declares `type`) holding `<div hamurDateFieldInput>`. Both selectors name an `Input` part and the docs read the inner one, which has no `type`.",
       "tracked": null
     },
     {
