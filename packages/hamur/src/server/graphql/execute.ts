@@ -3,6 +3,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2379, HAMUR_E2380, HAMUR_E2381, HAMUR_E2384 } from "../../shared/diagnostics/texts/server.ts"
 import type {
   ArgumentNode,
+  ConstValueNode,
   DirectiveNode,
   DocumentNode,
   FieldNode,
@@ -14,6 +15,8 @@ import { clearMemo } from "../memo.ts"
 import { GraphQLError } from "./errors.ts"
 import type { FieldDef, GraphQLSchema, NamedType, ObjectType } from "./schema.ts"
 import { inputTypesOf } from "./schema.ts"
+import { constantLiteral } from "./literal.ts"
+import { defaultLiteralParsers } from "./resolvers.ts"
 import type { FieldResolver, GraphQLResolveInfo, LoadedResolvers, ResolverContext } from "./resolvers.ts"
 import {
   coerceLiteral,
@@ -128,7 +131,10 @@ export function inputTypesFor(schema: GraphQLSchema, resolvers: LoadedResolvers)
       ...base,
       scalarFromLiteral: (name, node, variables) => {
         if (!resolvers.scalars.has(name)) return literalToJSON(node, variables)
-        return wrap(name, (scalar) => scalar.parseLiteral(node as never))
+        return wrap(name, (scalar) => {
+          if (defaultLiteralParsers.has(scalar.parseLiteral)) return scalar.parseValue(literalToJSON(node, variables))
+          return scalar.parseLiteral(variables ? constantLiteral(node, variables) : (node as ConstValueNode))
+        })
       },
       scalarFromValue: (name, value) =>
         resolvers.scalars.has(name) ? wrap(name, (scalar) => scalar.parseValue(value)) : value,

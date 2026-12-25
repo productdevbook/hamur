@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import type { OperationDefinitionNode } from "./ast.ts"
+import type { ConstValueNode, OperationDefinitionNode } from "./ast.ts"
 import { createPlanStore, execute, inputTypesFor, type PlanStore } from "./execute.ts"
 import { formatError } from "./errors.ts"
 import { parse } from "./parser.ts"
-import { loadResolvers } from "./resolvers.ts"
+import { literalToJSON } from "./literal.ts"
+import { defineScalar, loadResolvers } from "./resolvers.ts"
 import { buildSchema } from "./schema.ts"
 import { coerceVariableValues } from "./values.ts"
 
@@ -27,9 +28,7 @@ const built = buildSchema([
     `),
   },
 ])
-const schema = built.schema!
-
-async function setup(resolvers: Record<string, unknown>) {
+async function setup(resolvers: Record<string, unknown>, schema = built.schema!) {
   const loaded = await loadResolvers(
     {
       resolvers: [
@@ -79,6 +78,33 @@ async function setup(resolvers: Record<string, unknown>) {
   }
   return { run, plans }
 }
+
+describe("scalar literals", () => {
+  for (const custom of [false, true]) {
+    test(`nested variables reach the ${custom ? "custom" : "default"} literal parser`, async () => {
+      const schema = buildSchema([
+        { file: "q.graphql", document: parse("scalar Data type Query { echo(value: Data): Data }") },
+      ]).schema!
+      const { run } = await setup(
+        {
+          Data: defineScalar<unknown, unknown>({
+            serialize: (value: unknown) => value,
+            parseValue: (value) => ({ parsed: value }),
+            ...(custom ? { parseLiteral: (node: ConstValueNode) => ({ literal: literalToJSON(node) }) } : {}),
+          }),
+          Query: { echo: (_: unknown, args: { value: unknown }) => args.value },
+        },
+        schema,
+      )
+      const query = "query($n: Int, $text: String) { echo(value: { nested: [{ n: $n }, $text], text: $text }) }"
+      const key = custom ? "literal" : "parsed"
+      expect((await run(query, { n: 2, text: "ok" })).data).toEqual({
+        echo: { [key]: { nested: [{ n: 2 }, "ok"], text: "ok" } },
+      })
+      expect((await run(query, { n: 3 })).data).toEqual({ echo: { [key]: { nested: [{ n: 3 }, null] } } })
+    })
+  }
+})
 
 describe("plans", () => {
   test("a second run of the same document does not collect fields again", async () => {
