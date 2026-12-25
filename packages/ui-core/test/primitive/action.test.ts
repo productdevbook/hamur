@@ -50,6 +50,18 @@ describe('switchPrimitive: checkedChangeAction', () => {
     expect(instance.state.checked).toBe(true)
   })
 
+  it('consumes a lazy thenable once per change', async () => {
+    const write = vi.fn((resolve: () => void) => resolve())
+    // oxlint-disable-next-line unicorn/no-thenable -- the thenable is what the test hands the component
+    const lazy = { then: write }
+    const instance = create({ checkedChangeAction: () => lazy })
+    instance.api.toggle()
+    await flush()
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(instance.state.checked).toBe(true)
+    expect(instance.state.pending).toBe(false)
+  })
+
   it('passes the details onCheckedChange received, with a signal', () => {
     const onCheckedChange = vi.fn()
     const checkedChangeAction = vi.fn()
