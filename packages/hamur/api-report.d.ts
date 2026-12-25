@@ -13693,6 +13693,12 @@ declare module "hamur/kit" {
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -26736,6 +26742,12 @@ declare module "hamur/adapter" {
       readonly message: "{file} answers {path} before the page {page}: delete the file, or the page"
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
+    }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
     }
   } & {
     readonly HAMUR_W3001: {

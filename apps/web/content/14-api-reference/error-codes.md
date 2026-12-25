@@ -809,6 +809,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1507](/errors/HAMUR_E1507) | A page or a layout has a load file |  |
 | [HAMUR_W1508](/errors/HAMUR_W1508) | A stylesheet holds a Tailwind directive nothing compiled |  |
 | [HAMUR_W1509](/errors/HAMUR_W1509) | A file of public/ hides a page |  |
+| [HAMUR_E1510](/errors/HAMUR_E1510) | Two package sources share an output |  |
 
 ## Server (2001 – 2999)
 

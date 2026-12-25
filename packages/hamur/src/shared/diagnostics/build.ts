@@ -3356,4 +3356,11 @@ export const DIAGNOSTICS = {
       "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page.",
     fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`.",
   },
+  HAMUR_E1510: {
+    title: "Two package sources share an output",
+    message: "{first} and {second} both produce {output}",
+    cause:
+      "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key.",
+    fix: "Rename one of the files so the output paths and export keys are distinct.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
