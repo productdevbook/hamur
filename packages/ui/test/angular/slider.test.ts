@@ -25,6 +25,7 @@ describe('Slider', () => {
   })
 
   it.each([
+    { name: 'a number', attributes: `[defaultValue]="40"`, count: 1 },
     { name: 'one value', attributes: `[defaultValue]="[40]"`, count: 1 },
     { name: 'a range', attributes: `[defaultValue]="[20, 80]"`, count: 2 },
     { name: 'no value (min and max)', attributes: '', count: 2 },
