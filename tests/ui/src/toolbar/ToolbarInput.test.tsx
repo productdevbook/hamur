@@ -26,6 +26,24 @@ it('keeps a disabled focusable input read-only until enabled', async () => {
   expect(screen.getByTestId('fixed')).toHaveAttribute('readonly')
 })
 
+function Bar({ disabled }: { disabled: boolean }) {
+  return (
+    <Toolbar.Root disabled={disabled}>
+      <Toolbar.Input data-testid="field" />
+    </Toolbar.Root>
+  )
+}
+
+it('follows the root when it is disabled and enabled again', async () => {
+  const { setProps } = await render(<Bar disabled={false} />)
+  const field = screen.getByTestId('field')
+  expect(field).not.toHaveAttribute('readonly')
+  await setProps({ disabled: true })
+  expect(field).toHaveAttribute('readonly')
+  await setProps({ disabled: false })
+  expect(field).not.toHaveAttribute('readonly')
+})
+
 it('natively disables a non-focusable disabled input', async () => {
   await render(
     <Toolbar.Root>
