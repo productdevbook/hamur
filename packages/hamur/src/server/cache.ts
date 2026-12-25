@@ -43,6 +43,7 @@ import {
   holdBody,
   isBufferedBody,
   markReadyBody,
+  NULL_BODY_STATUS,
   toEventHandler,
   toResponse,
   type EventHandler,
@@ -2730,7 +2731,7 @@ export function cachedHandler<T>(
       }
     }
     const init = { status: value.status, statusText: value.statusText, headers }
-    if (event.method === "HEAD") return answer(new Response(null, init), status)
+    if (event.method === "HEAD" || NULL_BODY_STATUS.has(value.status)) return answer(new Response(null, init), status)
     return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
   }
 

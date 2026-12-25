@@ -236,6 +236,25 @@ describe("cachedHandler", () => {
     expect(await useStorage(base).getKeys()).toEqual([])
   })
 
+  for (const status of [204, 205]) {
+    test(`a cached ${status} has a null body on both miss and hit`, async () => {
+      let calls = 0
+      const handler = cachedHandler(
+        () => {
+          calls++
+          return new Response(null, { status })
+        },
+        { maxAge: 60, base: freshBase() },
+      )
+      for (let i = 0; i < 2; i++) {
+        const response = await runHandler(handler, event())
+        expect(response.status).toBe(status)
+        expect(response.body).toBeNull()
+      }
+      expect(calls).toBe(1)
+    })
+  }
+
   test("caches status, headers and body of GET; other methods run every time", async () => {
     at(0)
     let calls = 0
