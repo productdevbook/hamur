@@ -72,6 +72,27 @@ describe('Tour navigation', () => {
       expect(title()).toHaveTextContent('Welcome')
     })
 
+    it('skips backwards when the controlled step moves to a missing target', async () => {
+      const onStepChange = vi.fn()
+      const rootProps = {
+        defaultOpen: true,
+        missingTarget: 'skip' as const,
+        targetTimeout: 0,
+        onStepChange,
+      }
+      const { setProps } = await render(
+        <TourDemo
+          steps={steps({ two: { target: '#missing' } })}
+          rootProps={{ ...rootProps, step: 'three' }}
+        />,
+      )
+      await waitForStep('3 of 3')
+      await setProps({ rootProps: { ...rootProps, step: 'two' } })
+      await settle()
+      expect(onStepChange.mock.calls[0][0]).toBe('one')
+      expect(onStepChange.mock.calls[0][1].reason).toBe('target-missing')
+    })
+
     it('does not move a controlled step until step changes', async () => {
       const onStepChange = vi.fn()
       const { user, setProps } = await render(
