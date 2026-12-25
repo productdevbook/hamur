@@ -10,7 +10,7 @@ import {
 } from "../../app/redirect.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts"
-import { SEGMENTS, type AnswerMasks } from "../../server/answer-mask.ts"
+import type { AnswerMasks } from "../../server/answer-mask.ts"
 import { alreadyRead } from "../../server/body.ts"
 import { notePlatformKept } from "../../server/cache.ts"
 import { answerCors } from "../../server/cors.ts"
@@ -185,6 +185,14 @@ export interface AnswerState extends RequestNotes {
   foreign: AnswerMasks
 }
 
+/** Preserve steps requested by earlier passes and by the event itself. */
+function mergeMasks(into: AnswerMasks, from: AnswerMasks): void {
+  into.settle |= from.settle
+  into.dress |= from.dress
+  into.hook |= from.hook
+  into.finish |= from.finish
+}
+
 /** One pass of a request through the plan; a rewrite's target pass has its own, sharing the event and the answer state. */
 export class PlanContext {
   context: PlanFacts
@@ -227,10 +235,8 @@ export class PlanContext {
     this.context = context
     this.mode = mode
     this.plan = planOf(context, found, request.method, mode)
-    for (const segment of SEGMENTS) {
-      state.masks[segment] |= this.plan.asked[segment]
-      state.foreign[segment] |= this.plan.foreign[segment]
-    }
+    mergeMasks(state.masks, this.plan.asked)
+    mergeMasks(state.foreign, this.plan.foreign)
     if (!this.plan.prepares) state.prepared = undefined
     this.input = request
     this.url = url
