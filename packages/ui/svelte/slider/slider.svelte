@@ -23,10 +23,7 @@
     ...restProps
   }: SliderRootProps & { class?: ClassValue } = $props()
 
-  // One thumb per value: a range takes two, a single number one.
-  const values = $derived(
-    Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max],
-  )
+  const values = $derived([value ?? defaultValue ?? [min, max]].flat())
 </script>
 
 <SliderPrimitive.Root

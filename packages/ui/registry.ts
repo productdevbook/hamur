@@ -445,7 +445,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({ name: 'switch', version: '0.1.3', title: 'Switch', base: true }),
   // 0.1.1: Angular's Slider defaults thumbAlignment to edge through provideDefaultInputs.
-  styleItem({ name: 'slider', title: 'Slider', version: '0.1.4', base: true }),
+  styleItem({ name: 'slider', title: 'Slider', version: '0.1.5', base: true }),
   styleItem({ name: 'toggle', version: '0.1.2', title: 'Toggle', base: true, cva: true }),
   styleItem({
     name: 'toggle-group',

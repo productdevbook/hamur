@@ -39,6 +39,17 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'slider') {
+    const counts: number[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await page.goto(site.url + '/ui/components/slider?framework=' + fw, { waitUntil: 'networkidle' })
+      const stage = page.locator('.cp-stage-main')
+      await stage.locator('input[type=range]').first().waitFor({ state: 'attached' })
+      counts.push(await stage.locator('input[type=range]').count())
+      if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(counts, [1, 1, 1, 1, 1])
+  }
 } finally {
   await browser.close()
   site.stop()

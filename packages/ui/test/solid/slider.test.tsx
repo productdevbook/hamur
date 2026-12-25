@@ -25,6 +25,8 @@ describe('Slider', () => {
 
   it.each([
     { name: 'one value', props: { defaultValue: [40] }, count: 1 },
+    { name: 'a scalar default', props: { defaultValue: 40 }, count: 1 },
+    { name: 'a controlled scalar', props: { value: 40 }, count: 1 },
     { name: 'a range', props: { defaultValue: [20, 80] }, count: 2 },
     { name: 'no value (min and max)', props: {}, count: 2 },
   ])('renders one thumb per value for $name', async ({ props, count }) => {

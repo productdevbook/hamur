@@ -12,13 +12,7 @@ import { cn } from '../styles/utils.ts'
 
 function Slider(props: SliderRootProps) {
   const rest = omit(props, 'class', 'min', 'max')
-  // One thumb per value: a range takes two, a single number one.
-  const count = () =>
-    Array.isArray(props.value)
-      ? props.value.length
-      : Array.isArray(props.defaultValue)
-        ? props.defaultValue.length
-        : 2
+  const count = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().length
 
   return (
     <SliderPrimitive.Root

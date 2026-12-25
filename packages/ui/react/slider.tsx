@@ -16,12 +16,7 @@ function Slider({
   max = 100,
   ...props
 }: SliderPrimitive.Root.Props) {
-  // One thumb per value: a range takes two, a single number one.
-  const values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max]
+  const values = [value ?? defaultValue ?? [min, max]].flat()
 
   return (
     <SliderPrimitive.Root

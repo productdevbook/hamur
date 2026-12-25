@@ -18,14 +18,7 @@ const props = defineProps<{
   defaultValue?: number | readonly number[]
 }>()
 
-// One thumb per value: a range takes two, a single number one; no array value gives two (min and
-// max), as in shadcn.
-const thumbs = () =>
-  Array.isArray(props.value)
-    ? props.value.length
-    : Array.isArray(props.defaultValue)
-      ? props.defaultValue.length
-      : 2
+const thumbs = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().length
 </script>
 
 <template>

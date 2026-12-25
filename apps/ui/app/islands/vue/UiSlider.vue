@@ -4,6 +4,6 @@ import { Slider } from '@hamur/ui/vue/slider'
 
 <template>
   <div class="w-60 max-w-full">
-    <Slider :default-value="[75]" :max="100" :step="1" aria-label="Volume" />
+    <Slider :default-value="75" :max="100" :step="1" aria-label="Volume" />
   </div>
 </template>

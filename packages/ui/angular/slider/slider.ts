@@ -76,16 +76,9 @@ class Slider {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   private readonly root = inject(SliderRootPrimitive)
-  /** One entry per thumb. */
-  protected readonly thumbs = computed(() => {
-    const value = this.root.value()
-    const defaultValue = this.root.defaultValue()
-    return Array.isArray(value)
-      ? value
-      : Array.isArray(defaultValue)
-        ? defaultValue
-        : [this.root.min(), this.root.max()]
-  })
+  protected readonly thumbs = computed(() =>
+    [this.root.value() ?? this.root.defaultValue() ?? [this.root.min(), this.root.max()]].flat(),
+  )
   protected readonly controlClassName = sliderControlClassName
   protected readonly trackClassName = sliderTrackClassName
   protected readonly rangeClassName = sliderRangeClassName
