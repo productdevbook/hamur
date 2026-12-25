@@ -847,7 +847,7 @@ class PartElement extends Base {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)
         ? parse(descriptor, this.getAttribute(kebab(key)))
-        : this.#values[key]
+        : (this.#instance.options as Props)[defaultKey(key)]
       ;(this.#pending ??= {})[key] = value ?? descriptor.default
     }
     if (keys.length) this.#flush()
