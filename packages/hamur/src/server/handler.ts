@@ -66,7 +66,7 @@ export function toEventHandler(value: unknown, file: string): EventHandler {
 const JSON_TYPE = "application/json; charset=utf-8"
 const HTML_TYPE = "text/html; charset=utf-8"
 const BYTES_TYPE = "application/octet-stream"
-const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
+export const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
 
 /** What Hamur knows of the body of an answer it built. */
 interface BodyMarks {
