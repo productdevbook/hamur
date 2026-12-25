@@ -144,7 +144,7 @@ export function createLicenses(
     })
     if (!result.ok) {
       if (result.status === 404 || result.status === 422) return null
-      if (result.status === 400 && use) return "usage"
+      if (result.status === 400 && use) return "usage" as const
       throw refused("POST", path, result)
     }
     const row = result.data
