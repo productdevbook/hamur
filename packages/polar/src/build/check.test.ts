@@ -226,7 +226,15 @@ test("a webhook endpoint that is missing, off, or sends something else is named 
   expect(await wrong({ api_version: "2026-10" })).toEqual([
     [`the webhook endpoint ${WEBHOOK} sends API version "2026-10" and not "2027-01"`, { api_version: "2027-01" }],
   ])
-  const events = ["customer.state_changed", "order.paid", "product.created", "product.updated", "benefit.created"]
+  const events = [
+    "dispute.created",
+    "dispute.updated",
+    "customer.state_changed",
+    "order.paid",
+    "product.created",
+    "product.updated",
+    "benefit.created",
+  ]
   expect(await wrong({ events })).toEqual([
     [
       `the webhook endpoint ${WEBHOOK} does not send customer.deleted, order.refunded`,

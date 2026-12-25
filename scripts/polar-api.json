@@ -23,6 +23,18 @@
     "discount_id?": "uuid|null",
     "metadata?": "object"
   },
+  "Dispute": {
+    "created_at": "time",
+    "modified_at": "time|null",
+    "id": "uuid",
+    "order_id": "uuid",
+    "amount": "integer",
+    "tax_amount": "integer",
+    "status": "DisputeStatus",
+    "reason": "string|null",
+    "currency": "string",
+    "evidence_due_by": "time|null"
+  },
   "Member": {
     "id": "uuid",
     "customer_id": "uuid",
@@ -462,6 +474,18 @@
     "api_version": "string",
     "data": "Order"
   },
+  "WebhookDisputeCreatedPayload": {
+    "type": "\"dispute.created\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Dispute"
+  },
+  "WebhookDisputeUpdatedPayload": {
+    "type": "\"dispute.updated\"",
+    "timestamp": "time",
+    "api_version": "string",
+    "data": "Dispute"
+  },
   "WebhookOrderRefundedPayload": {
     "type": "\"order.refunded\"",
     "timestamp": "time",
@@ -541,6 +565,11 @@
     "name?": "string|string[]|null",
     "start_timestamp?": "time|null",
     "limit?": "integer"
+  },
+  "GET /v1/disputes/": {
+    "page?": "integer",
+    "limit?": "integer",
+    "sorting?": "DisputeSortProperty[]|null"
   },
   "GET /v1/refunds/": {
     "order_id?": "uuid|uuid[]|null",

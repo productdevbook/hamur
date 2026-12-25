@@ -32,7 +32,7 @@ export interface Events {
   /** Stores a state with the events of what it changes; `false` when the copy is as late or later. */
   store(id: string, state: DatedState, defer?: boolean): Promise<boolean>
   /** Writes the events that have no row yet, and tells them later; the IDs of those that are new. */
-  write(events: NewEvent[]): Promise<string[]>
+  write(events: NewEvent[], before?: ReturnType<Database["run"]>): Promise<string[]>
   /** Tells the events that are due, the oldest first. */
   tellDue(signal: AbortSignal): Promise<void>
 }
@@ -211,11 +211,12 @@ export function createEvents({
       return stored
     },
 
-    async write(events) {
+    async write(events, before) {
       if (!events.length) return []
       const db = database()
       const due = new Date(now())
-      const written = await db.batch(events.map((event) => db.run`${insertEvent(server, event, due)}`))
+      const writes = events.map((event) => db.run`${insertEvent(server, event, due)}`)
+      const written = before ? (await db.batch([before, ...writes])).slice(1) : await db.batch(writes)
       await tellLater(events.map(({ id }) => id))
       return events.flatMap(({ id }, index) => (written[index]!.changes > 0 ? id : []))
     },

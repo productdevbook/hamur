@@ -1,6 +1,7 @@
 import { DiagnosticError } from "hamur/server/internal"
 import { useTestContext } from "hamur/test"
 import { useTestLoader } from "hamur/test/internal"
+import type { DisputeStatus } from "./events.ts"
 import type { ControlAnswer } from "./fake/control.ts"
 import type { MeterName, ProductName } from "./index.ts"
 import { HAMUR_E7201 } from "./diagnostics/HAMUR_E7201.ts"
@@ -24,6 +25,7 @@ export interface FakePolar {
   /** Cancels at the end of the period, or with `now` at once. */
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
   /** Gives back the last payment for `product`, all of it or `amount` cents; with `revoke` a one-time product is taken away too. */
+  dispute(customer: string, product: ProductName, status: DisputeStatus): Promise<void>
   refund(customer: string, product: ProductName, options?: { amount?: number; revoke?: boolean }): Promise<void>
   /** Sends the webhooks that wait, such as those the app answered with an error. */
   deliver(): Promise<void>
@@ -94,6 +96,9 @@ export const fakePolar: FakePolar = {
   },
   async cancel(customer, options) {
     await call("cancel", customer, options)
+  },
+  async dispute(customer, product, status) {
+    await call("dispute", customer, product, status)
   },
   async refund(customer, product, options) {
     await call("refund", customer, product, options)

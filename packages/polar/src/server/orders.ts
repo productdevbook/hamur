@@ -13,6 +13,8 @@ import { linkTo } from "./links.ts"
 import { customerPath } from "./read-state.ts"
 import { isMissing, refused, unreadable, type PolarCall } from "./request.ts"
 import { amount, fieldsOf, isObject, orNull, polarIdOf, readable, text, time } from "./state.ts"
+import { HAMUR_W7239 } from "../diagnostics/HAMUR_W7239.ts"
+import { readDispute, saveDispute, type Dispute } from "./disputes.ts"
 import { HAMUR_W7222 } from "../diagnostics/HAMUR_W7222.ts"
 
 /** What is read of an order of Polar. */
@@ -306,6 +308,47 @@ export function createOrders({
 
   return {
     productOf,
+    readDispute: (id: string) => readDispute(call, id),
+    async disputed(change: Dispute): Promise<string> {
+      const { createdAt, asOf, ...facts } = change
+      const db = database()
+      const prior = await db.first<{
+        as_of: string
+        status: string
+      }>`select as_of,status from polar_disputes where server=${server} and dispute_id=${facts.dispute}`
+      if (prior && prior.as_of >= asOf) return "nothing to do"
+      const write = saveDispute(db, server, change)
+      if (prior?.status === facts.status) {
+        await write
+        return "stored"
+      }
+      const order = await this.read(facts.order)
+      if (!order) return "nothing to do"
+      const product = await productOf(order)
+      if (!product) return "nothing to do"
+      const external = order.customer.externalId
+      const customer = external && (await deletedAt(db, server, external)) ? null : await buyerOf(order.customer)
+      const id = `order.disputed:${facts.dispute}:${facts.status}`
+      const written = await events.write(
+        [
+          {
+            name: "polar.order.disputed",
+            id,
+            orderedAt: new Date(order.createdAt),
+            payload: { customer, product, ...facts },
+          },
+        ],
+        write,
+      )
+      if (written.length && facts.status === "needs_response")
+        log().warn(
+          diagnostic(HAMUR_W7239, {
+            dispute: facts.dispute,
+            deadline: facts.answerBy ?? "the deadline shown in the dashboard",
+          }),
+        )
+      return "stored"
+    },
 
     /** The order with Polar's ID, asked of Polar; `undefined` for one it does not have. */
     async read(id: string): Promise<PolarOrder | undefined> {
