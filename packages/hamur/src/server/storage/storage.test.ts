@@ -3994,3 +3994,14 @@ describe("prefixStorage clear goes through the driver", () => {
     expect(await parent.getItem("u:1")).toBeUndefined()
   })
 })
+
+test("memory keeps its own copy of a Buffer, on the way in and out", async () => {
+  const driver = memoryDriver()
+  const given = Buffer.from("abc")
+  await driver.setItem("k", given)
+  given.fill("x")
+  const read = (await driver.getItem("k"))!
+  expect(new TextDecoder().decode(read)).toBe("abc")
+  read.fill(0)
+  expect(new TextDecoder().decode((await driver.getItem("k"))!)).toBe("abc")
+})
