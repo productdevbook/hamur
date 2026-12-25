@@ -45,6 +45,13 @@ test("the programmatic API refuses a bad port before it starts anything", async 
   )
 })
 
+test("createDevServer names each override its own process would lose", async () => {
+  const overrides = { hooks: { "build:before": () => {} }, importProtection: { client: { deny: [/secret/] } } }
+  await expect(kit.createDevServer({ overrides })).rejects.toThrow(
+    "hamur/kit: createDevServer() overrides.hooks.build:before, overrides.importProtection.client.deny[0] cannot be handed to the dev server",
+  )
+})
+
 test("buildHamur refuses an unknown analyze mode and still calls the close hook once", async () => {
   const called: string[] = []
   const hamur = { hooks: { callHook: async (name: string) => void called.push(name) } } as unknown as HamurContext
