@@ -29,7 +29,7 @@ import { cspNonce } from "../shared/csp.ts"
 import { parse } from "../shared/parse.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
-import { serverMarked, type SwapHost } from "./islands.ts"
+import { serverMarked, type SwapHost, type SwapKind } from "./islands.ts"
 import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
 import { withoutHash } from "../app/reload.ts"
 
@@ -252,8 +252,6 @@ const PLAIN_CLICK: ClickLike = {
   altKey: false,
 }
 
-type SwapKind = "push" | "replace" | "pop"
-
 type SwapOptions = Pick<NavigateOptions, "scroll" | "keepFocus" | "viewTransition">
 
 interface SwapRequest extends SwapOptions {
@@ -384,7 +382,7 @@ export default function startSwaps(host: SwapHost): void {
       commit(request)
       pageScripts.adopt()
       try {
-        entering = apply(next!, wanted, keys, sent)
+        entering = apply(next!, wanted, keys, sent, request.kind)
       } catch (error) {
         logClient("error", error)
         fullLoad({ ...request, kind: request.kind === "pop" ? "pop" : "replace" })
@@ -434,6 +432,7 @@ export default function startSwaps(host: SwapHost): void {
     wanted: ReadonlySet<string>,
     keys: ReadonlyMap<Element, string>,
     sent: number,
+    action: SwapKind,
   ): Element[] {
     const oldRegions = regionsOf(document.querySelectorAll(PARTIAL_ELEMENT), trusted)
     const newRegions = regionsOf(next.querySelectorAll(PARTIAL_ELEMENT), () => true)
@@ -459,7 +458,7 @@ export default function startSwaps(host: SwapHost): void {
     const region = document.getElementById(ROUTE_ANNOUNCER_ID)
     const own = region?.parentNode === document.body ? region : undefined
     for (const element of serverMarked(next)) marked.add(element)
-    host.adopt(next.getElementById(payloadId())?.textContent, sent)
+    host.adopt(next.getElementById(payloadId())?.textContent, sent, action)
     oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
     for (const [old, marker] of moves) {
       move(old, marker)
