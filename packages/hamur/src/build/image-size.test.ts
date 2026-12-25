@@ -72,6 +72,11 @@ test("svg: width and height, else the viewBox, else none", () => {
   expect(svgSize('<svg xmlns="x" width="24px" height="48"></svg>')).toEqual({ width: 24, height: 48 })
   expect(svgSize("<svg viewBox='0 0 100 50'></svg>")).toEqual({ width: 100, height: 50 })
   expect(svgSize('<svg width="100%" height="100%"></svg>')).toBeUndefined()
+  expect(svgSize('<svg aria-label="a > b" width="24" height="48"></svg>')).toEqual({ width: 24, height: 48 })
+  expect(svgSize('<!-- <svg width="1" height="1"> -->\n<svg width="24" height="48"></svg>')).toEqual({
+    width: 24,
+    height: 48,
+  })
 })
 
 test("gif: the logical screen", () => {

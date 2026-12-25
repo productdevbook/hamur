@@ -101,7 +101,8 @@ function u32le(b: Uint8Array, i: number): number {
   return u16le(b, i) + u16le(b, i + 2) * 0x10000
 }
 
-const SVG_ROOT = /<svg\b([^>]*)>/i
+// a comment is matched first, so a tag it holds is not the root
+const SVG_ROOT = /<!--[^]*?(?:-->|$)|<svg\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi
 
 function svgLength(attributes: string, name: string): number | undefined {
   const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(attributes)
@@ -111,7 +112,7 @@ function svgLength(attributes: string, name: string): number | undefined {
 
 /** `width` and `height` of the root element in pixels, else the last two numbers of its `viewBox`; `undefined` for a percentage, another unit or no `<svg>`. */
 export function svgSize(text: string): ImageSize | undefined {
-  const attributes = SVG_ROOT.exec(text)?.[1]
+  const attributes = [...text.matchAll(SVG_ROOT)].find((found) => found[1] !== undefined)?.[1]
   if (attributes === undefined) return undefined
   const width = svgLength(attributes, "width")
   const height = svgLength(attributes, "height")
