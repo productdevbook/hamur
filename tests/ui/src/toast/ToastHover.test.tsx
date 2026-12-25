@@ -43,6 +43,26 @@ const add = (manager: ReturnType<typeof Toast.createToastManager>, title: string
     manager.add({ title })
   })
 
+describe('Toast removal', () => {
+  const { render } = createRenderer()
+
+  it('keeps a toast added by onRemove', async () => {
+    const manager = Toast.createToastManager()
+    await render(<Scene manager={manager} />)
+    await act(async () => {
+      manager.add({
+        id: 'first',
+        title: 'first',
+        onRemove: () => manager.add({ title: 'second', timeout: 0 }),
+      })
+    })
+    expect(byTestId('first')).toBeInTheDocument()
+    await act(async () => manager.close('first'))
+    await waitFor(() => expect(byTestId('second')).toBeInTheDocument())
+    expect(screen.queryByTestId('first')).toBe(null)
+  })
+})
+
 describe.skipIf(isJSDOM)('Toast hover', () => {
   const { render } = createRenderer()
 

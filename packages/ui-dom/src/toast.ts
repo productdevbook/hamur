@@ -136,13 +136,10 @@ export class ToastController<T extends ToastLike> {
     }
 
     const toast = state.toasts[index]
-    if (!skipOnRemove) {
-      toast?.onRemove?.()
-    }
-
     const newToasts = [...state.toasts]
     newToasts.splice(index, 1)
     this.setToasts(newToasts)
+    if (!skipOnRemove) toast?.onRemove?.()
   }
 
   addToast = (toast: Partial<Omit<T, 'updateKey'>>): string => {
