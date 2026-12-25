@@ -184,11 +184,12 @@ export function decideSubmit(
   ctx: InterceptContext,
 ): SubmitDecision {
   if (event.defaultPrevented) return pass("default-prevented")
+  const method = methodOf(submitter?.formMethod ?? form.method)
+  // Before the rest: a dialog submit unloads nothing, whatever else the form says.
+  if (method === "dialog") return pass("method")
   if (form.reload || submitter?.reload) return pass("reload")
   const target = submitter?.formTarget ?? form.target
   if (target && target.toLowerCase() !== "_self") return pass("target")
-  const method = methodOf(submitter?.formMethod ?? form.method)
-  if (method === "dialog") return pass("method")
   if (method === "post") return pass("post")
   const encType = (submitter?.formEnctype ?? form.enctype)?.trim().toLowerCase()
   if (encType === "multipart/form-data") return pass("get-multipart")
