@@ -150,6 +150,22 @@ describe('Lightbox', () => {
       expect(user).toBeDefined()
     })
 
+    it('reveals the next slide on the left during a rightward RTL swipe', async () => {
+      await render(<Gallery rootProps={{ defaultOpen: true, defaultValue: 1 }} />)
+      byId('popup').style.direction = 'rtl'
+      let transform = ''
+      byId('viewport').addEventListener(
+        'pointerup',
+        () => {
+          transform = byId('slide-2').style.transform
+        },
+        { capture: true, once: true },
+      )
+      await drag(120, 0)
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      expect(transform).toContain('-100%')
+    })
+
     it('changes the item with a swipe and closes with a swipe down', async () => {
       const onOpenChange = vi.fn()
       const { user } = await render(<Gallery rootProps={{ onOpenChange }} />)

@@ -153,6 +153,7 @@ type Options = ResolvedOptions<typeof lightboxOptions>
 export const lightboxState = (options: Options) => ({
   ...dialogState(options as never),
   hydrated: false,
+  rtl: false,
   fullscreenEnabled: false,
   fullscreen: false,
   gesture: 'none' as LightboxGesture,
@@ -165,6 +166,7 @@ export const lightboxState = (options: Options) => ({
 })
 
 interface View {
+  readonly rtl: boolean
   readonly open: boolean
   readonly mounted: boolean
   readonly transitionStatus: string | undefined
@@ -290,7 +292,8 @@ const slideStyle = (state: View, options: Options, index: number) => {
   if (isCurrent && state.gesture === 'dismiss') {
     return `transform: translate3d(0px, ${swipe}, 0px);`
   }
-  const along = `calc(${offset * 100}% + ${state.gesture === 'swipe' ? swipe : '0px'})`
+  const position = !vertical && state.rtl ? -offset : offset
+  const along = `calc(${position * 100}% + ${state.gesture === 'swipe' ? swipe : '0px'})`
   return vertical
     ? `transform: translate3d(0px, ${along}, 0px);`
     : `transform: translate3d(${along}, 0px, 0px);`
@@ -893,13 +896,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
         lastValue = next
         slideCompletion?.abort()
         onValue(previous, next)
-        if (
-          open &&
-          lastOpen &&
-          !transition &&
-          !lastTransition &&
-          options().onValueChangeComplete
-        ) {
+        if (open && lastOpen && !transition && !lastTransition && options().onValueChangeComplete) {
           const slide = currentSlide()
           const complete = () => {
             if (isOpen() && index() === next) options().onValueChangeComplete?.(next)
@@ -1065,6 +1062,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   }
 
   function setGesture(kind: LightboxGesture) {
+    if (kind === 'swipe') set('rtl', rtl())
     if (state().gesture !== kind) set('gesture', kind)
   }
 
@@ -1619,6 +1617,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   function bindLightboxPopup(element: HTMLElement, part: PopupPart): Cleanup {
     popup = element
+    set('rtl', rtl())
     const doc = ownerDocument(element)
     const status = doc.createElement('div')
     const props = liveStatus.getStatusProps()
