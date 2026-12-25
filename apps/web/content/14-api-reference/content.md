@@ -651,7 +651,7 @@ export const posts = defineHandler({
 
 A result with `cacheHint.maxAge` is kept in the `cache` storage mount under `content:live:<collection>:<hash>` (the hash covers the call and its filter, the filter's keys in any order) for `maxAge` seconds, and the next call with the same filter returns it without running the loader. Without `maxAge`, and for an error, nothing is kept. A cache that cannot be read or written is a miss: the result is loaded and returned, and the server logger warns once.
 
-A filter is plain JSON: a `Map`, `Set`, `Date`, BigInt, `NaN`, `Infinity`, function, `undefined` in an array or a cycle gives `error` (`getLiveCollection("posts"): the filter must be plain JSON (got Map at filter.tags)`) and the loader does not run. A key whose value is `undefined` is the same as an absent key.
+The cache key and loader use the same snapshot of the filter taken at the call. A filter is plain JSON: a `Map`, `Set`, `Date`, BigInt, `NaN`, `Infinity`, function, a hole or `undefined` in an array, or a cycle gives `error` (`getLiveCollection("posts"): the filter must be plain JSON (got Map at filter.tags)`) and the loader does not run. A key whose value is `undefined` is the same as an absent key.
 
 A string `body` is Markdown, parsed with `parseMarkdown` (its defaults, not the `markdown` key) where `Bun.markdown` exists, so on the bun preset and in `hamur dev`. Elsewhere it is the entry's error: `getLiveEntry("posts"): entry "x" has a Markdown body, which only the bun preset parses at run time; return a Markdown AST`. A Markdown AST is passed through.
 

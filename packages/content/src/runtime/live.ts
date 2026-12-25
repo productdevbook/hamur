@@ -67,12 +67,19 @@ function stable(value: unknown, path: string, seen: Set<object>): string {
     seen.add(value)
     let text: string
     if (Array.isArray(value)) {
-      text = `[${value.map((item, index) => (item === undefined ? refuse(item, `${path}[${index}]`) : stable(item, `${path}[${index}]`, seen))).join(",")}]`
+      const items: string[] = []
+      for (let index = 0; index < value.length; index++) {
+        const item = Object.hasOwn(value, index) ? value[index] : undefined
+        items.push(stable(item, `${path}[${index}]`, seen))
+      }
+      text = `[${items.join(",")}]`
     } else {
-      const keys = Object.keys(value)
-        .filter((key) => value[key] !== undefined)
-        .sort()
-      text = `{${keys.map((key) => `${JSON.stringify(key)}:${stable(value[key], `${path}.${key}`, seen)}`).join(",")}}`
+      const fields: string[] = []
+      for (const key of Object.keys(value).sort()) {
+        const item = value[key]
+        if (item !== undefined) fields.push(`${JSON.stringify(key)}:${stable(item, `${path}.${key}`, seen)}`)
+      }
+      text = `{${fields.join(",")}}`
     }
     seen.delete(value)
     return text
@@ -91,9 +98,15 @@ async function hashOf(text: string): Promise<string> {
 
 export const liveKeyPrefix = (collection: string): string => `content:live:${collection}`
 
+async function snapshot(collection: string, kind: "collection" | "entry", filter: unknown) {
+  const text = filter === undefined ? "" : stable(filter, "filter", new Set())
+  const key = `${liveKeyPrefix(collection)}:${await hashOf(`${kind}\0${text}`)}`
+  return { key, text }
+}
+
 /** `content:live:<collection>:<hash of the call and its filter>`; an `undefined` filter is no filter. */
 export async function liveKey(collection: string, kind: "collection" | "entry", filter: unknown): Promise<string> {
-  return `${liveKeyPrefix(collection)}:${await hashOf(`${kind}\0${filter === undefined ? "" : stable(filter, "filter", new Set())}`)}`
+  return (await snapshot(collection, kind, filter)).key
 }
 
 function hintOf(value: unknown): CacheHint {
@@ -214,7 +227,7 @@ export function createLiveContent({
     name: string
     kind: "collection" | "entry"
     filter: unknown
-    load(): Promise<T>
+    load(filter: unknown): Promise<T>
     entries(value: T): LiveEntry[]
     fail(error: Error): T
   }
@@ -229,12 +242,13 @@ export function createLiveContent({
     entries,
     fail,
   }: Read<T>): Promise<T> {
-    let key: string
+    let input
     try {
-      key = await liveKey(name, kind, filter)
+      input = await snapshot(name, kind, filter)
     } catch (error) {
       return fail(new Error(`${call}: ${messageOf(error)}`, { cause: error }))
     }
+    const { key, text } = input
     await refreshing.get(name)?.catch(() => {})
     try {
       const hit = await storage().getItem(key)
@@ -243,7 +257,7 @@ export function createLiveContent({
       cacheFailed("reading", error)
     }
     const generation = generationOf(name)
-    const result = await load()
+    const result = await load(text ? JSON.parse(text) : undefined)
     const { maxAge } = result.cacheHint
     if (result.error !== undefined || maxAge === undefined || !(maxAge > 0) || generation !== generationOf(name))
       return result
@@ -267,7 +281,7 @@ export function createLiveContent({
         name,
         kind: "collection",
         filter,
-        async load() {
+        async load(filter) {
           try {
             const loaded: unknown = await definition.loader.loadCollection(filter)
             if (!isObject(loaded) || !Array.isArray(loaded.entries))
@@ -296,7 +310,7 @@ export function createLiveContent({
         name,
         kind: "entry",
         filter,
-        async load() {
+        async load(filter) {
           try {
             const loaded: unknown = await definition.loader.loadEntry(filter)
             if (loaded === undefined || loaded === null) return { entry: undefined, error: undefined, cacheHint: {} }
