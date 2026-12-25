@@ -95,6 +95,17 @@ describe('Lightbox', () => {
       expect(reasons(onValueChange).slice(1)).toEqual(['keyboard', 'keyboard', 'keyboard'])
     })
 
+    it('reports completion after moving to the next slide while open', async () => {
+      const onValueChangeComplete = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onValueChangeComplete }} />)
+      await user.click(byId('trigger-0'))
+      await waitFor(() => expect(onValueChangeComplete).toHaveBeenCalledWith(0))
+      onValueChangeComplete.mockClear()
+      await user.click(byId('next'))
+      await waitFor(() => expect(onValueChangeComplete).toHaveBeenCalledWith(1))
+      expect(onValueChangeComplete).toHaveBeenCalledTimes(1)
+    })
+
     it('goes round with loop, from Previous and Next', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Gallery rootProps={{ loop: true, onValueChange }} />)

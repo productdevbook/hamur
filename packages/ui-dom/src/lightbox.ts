@@ -51,6 +51,7 @@ import { prefersCarouselReducedMotion } from './carousel'
 import { DialogHandle, dialogPrimitive, dialogSlots, dialogState } from './dialog'
 import type { DialogRuntime } from './dialog'
 import { LiveStatus } from './live-status'
+import { afterAnimations } from './popups/animations'
 import { on } from './popups/popupSlots'
 import type { PopupPart } from './popups/popupRuntime'
 import { Timeout } from './popups/timeout'
@@ -819,6 +820,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   let lastValue = index()
   let lastOpen = isOpen()
+  let slideCompletion: AbortController | undefined
   let lastZoom = zoom()
   let lastTransition = state().transitionStatus
 
@@ -889,7 +891,26 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       if (next !== lastValue) {
         const previous = lastValue
         lastValue = next
+        slideCompletion?.abort()
         onValue(previous, next)
+        if (
+          open &&
+          lastOpen &&
+          !transition &&
+          !lastTransition &&
+          options().onValueChangeComplete
+        ) {
+          const slide = currentSlide()
+          const complete = () => {
+            if (isOpen() && index() === next) options().onValueChangeComplete?.(next)
+          }
+          if (slide) {
+            slideCompletion = new AbortController()
+            afterAnimations(slide, false, complete, slideCompletion.signal)
+          } else {
+            complete()
+          }
+        }
       }
       if (nextZoom !== lastZoom) {
         lastZoom = nextZoom
@@ -897,6 +918,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
         applyTransform()
       }
       if (open !== lastOpen) {
+        if (!open) slideCompletion?.abort()
         lastOpen = open
         onOpen(open)
       }
@@ -1795,6 +1817,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   )
 
   const stop = () => {
+    slideCompletion?.abort()
     stopWatch()
     stopActive()
     stopStore()
