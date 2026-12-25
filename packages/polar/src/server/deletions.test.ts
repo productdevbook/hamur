@@ -321,6 +321,7 @@ onEachDatabase("hamur_polar_deletions", (db) => {
     const statuses = async () => (await data()).subscriptions.map(({ status }) => status)
 
     test("a recovered order created before deletion still needs a payment check", async () => {
+      await app.sync(0)
       const key = await start()
       const createdAt = new Date(app.state.now).toISOString()
       app.state.now += 1_000
