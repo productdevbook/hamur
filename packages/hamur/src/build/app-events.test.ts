@@ -99,9 +99,10 @@ test("typegen writes HamurAppEvents from events.ts and the payload type of each 
   await run()
   expect(await Bun.file(join(app.root, ".hamur/types/app-events.d.ts")).text()).toBe(
     [
-      `import type { AppEventPayloads } from "hamur/server";`,
+      `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
       `declare module "hamur/server" {`,
       `  interface HamurAppEvents extends AppEventPayloads<typeof import("../../server/events").default> {}`,
+      `  interface HamurAppEventInputs extends AppEventInputs<typeof import("../../server/events").default> {}`,
       "}",
       "",
     ].join("\n"),
@@ -220,9 +221,10 @@ test("a module's addAppEvents file joins the app's after it: #hamur/tasks regist
   )
   expect(await Bun.file(join(app.root, ".hamur/types/app-events.d.ts")).text()).toBe(
     [
-      `import type { AppEventPayloads } from "hamur/server";`,
+      `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
       `declare module "hamur/server" {`,
       `  interface HamurAppEvents extends AppEventPayloads<typeof import("../../server/events").default>, AppEventPayloads<typeof import("../../modules/shop/events").default> {}`,
+      `  interface HamurAppEventInputs extends AppEventInputs<typeof import("../../server/events").default>, AppEventInputs<typeof import("../../modules/shop/events").default> {}`,
       "}",
       "",
     ].join("\n"),
