@@ -137,6 +137,7 @@ export function lift(
     if (
       statement.specifier === "@sveltejs/kit" &&
       names.length === 1 &&
+      names[0] === "json" &&
       statement.bindings.some((binding) => binding.local === "json" && binding.imported === "json")
     ) {
       const uses = [...text.matchAll(/(?<![\w$.])json(?![\w$])/g)]
@@ -286,7 +287,7 @@ const ADAPTER =
   "set the `preset` key of `hamur.config.ts`, which is `bun` when there is none: `@sveltejs/adapter-node` is `node`, which needs Node 26 or newer"
 const LOAD_CELL = `${code("reads")} in the page, naming a ${code("GET")} handler`
 
-const PAGE_SVELTE = /^src\/routes\/(.+)\/\+page\.svelte$/
+const PAGE_SVELTE = /^src\/routes\/(?:(.+)\/)?\+page\.svelte$/
 const ROUTE_SVELTE = /\/\+(?:page|layout)(?:@[^/]*)?\.svelte$/
 
 const ENV_FILE = /^src\/env\.[jt]s$/
@@ -296,11 +297,18 @@ const ENV_VARIABLES = /(?<![\w$.])export\s+const\s+variables\s*=\s*(?=defineEnvV
 const place: NonNullable<MigrationSource["place"]> = (path, to, paths, texts) => {
   if (to !== undefined && ENV_FILE.test(path) && !ENV_VARIABLES.test(sourceFile(path, texts.get(path) ?? "").masked))
     return { to, left: "exports no `variables` of `defineEnvVars`; write `app/env.ts` by hand" }
-  const folder = PAGE_SVELTE.exec(path)?.[1]
-  if (to === undefined || folder === undefined || to.endsWith("/index.svelte")) return undefined
-  const inside = `src/routes/${folder}/`
-  const shared = [...paths].some((other) => other !== path && other.startsWith(inside) && ROUTE_SVELTE.test(other))
-  return shared ? { to: to.replace(/\.svelte$/, "/index.svelte") } : undefined
+  const found = PAGE_SVELTE.exec(path)
+  if (to === undefined || !found) return undefined
+  const folder = found[1]
+  const inside = folder === undefined ? "src/routes/" : `src/routes/${folder}/`
+  const below = (start: string): boolean =>
+    [...paths].some((other) => other !== path && other.startsWith(start) && ROUTE_SVELTE.test(other))
+  // Hamur drops a file named `index` from the path, so a folder of that name needs one inside it.
+  const moves = folder?.split("/").at(-1) === "index" || (!to.endsWith("/index.svelte") && below(inside))
+  const placed = moves ? to.replace(/\.svelte$/, "/index.svelte") : to
+  if (placed.endsWith("/index.svelte") && below(`${inside}index/`))
+    return { to: placed, left: "`index.svelte` would wrap the folder `index` beside it; move the page by hand" }
+  return moves ? { to: placed } : undefined
 }
 
 /** `export const variables = defineEnvVars({ … })` of `src/env.ts` becomes the default export that Hamur reads. */
