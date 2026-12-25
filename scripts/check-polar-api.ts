@@ -20,13 +20,17 @@ export interface Schema {
   oneOf?: Schema[]
   allOf?: Schema[]
   items?: Schema
+  prefixItems?: Schema[]
+  additionalProperties?: Schema | boolean
   properties?: Record<string, Schema>
   required?: string[]
 }
 
 interface Operation {
   parameters?: Array<{ name: string; in: string; required?: boolean; schema?: Schema }>
-  requestBody?: { content?: Record<string, { schema?: Schema }> }
+  security?: Record<string, string[]>[]
+  responses?: Record<string, { content?: Record<string, { schema?: Schema }> }>
+  requestBody?: { required?: boolean; content?: Record<string, { schema?: Schema }> }
 }
 
 export interface OpenApi {

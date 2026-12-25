@@ -1,5 +1,7 @@
 // Written by scripts/api-report.ts from the declarations tsc emits for each entry point; run bun run api-report after a change.
 
+type PolarApi = import("./src/polar-api.ts").PolarApi // eb91e62a3606abfe09287ac072c0452f9dc5fd450f06c529e4722ec8f3f26de5
+
 // @hamur/polar
 declare module "@hamur/polar" {
   export type BenefitName = NameOf<"benefit">
@@ -168,6 +170,9 @@ declare module "@hamur/polar/server" {
     createdAt: string
     invoice: string | null
   }
+  type Paths = {
+    [M in keyof PolarApi]: keyof PolarApi[M]
+  }[keyof PolarApi]
   export type PauseFailure = {
     reason: CancelFailure["reason"] | "cancelled" | "trial" | "paused" | "until"
   }
@@ -183,8 +188,12 @@ declare module "@hamur/polar/server" {
     constructor(request: string, status: number, type: string | undefined, detail: unknown)
   }
   interface PolarRequestOptions {
+    params?: Record<string, string>
     body?: unknown
-    query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
+    query?: Record<
+      string,
+      QueryValue | readonly QueryValue[] | Record<string, QueryValue | readonly QueryValue[]> | null | undefined
+    >
   }
   export interface PortalFailure {
     reason: "none"
@@ -371,7 +380,26 @@ declare module "@hamur/polar/server" {
       until?: Date | string
     },
   ): Promise<HamurRedirect | ActionFailure<PauseFailure>>
-  export function polarRequest(method: PolarMethod, path: string, options?: PolarRequestOptions): Promise<unknown>
+  export function polarRequest<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
+    method: M,
+    path: P,
+    ...options: PolarApi[M][P] extends {
+      args: infer Args extends [options?: PolarRequestOptions]
+    }
+      ? Args
+      : never
+  ): Promise<
+    PolarApi[M][P] extends {
+      result: infer Data
+    }
+      ? Data
+      : never
+  >
+  export function polarRequest<const P extends string>(
+    method: PolarMethod,
+    path: P extends Paths ? never : P,
+    options?: PolarRequestOptions,
+  ): Promise<unknown>
   export function refreshBilling(who: Who): Promise<Billing>
   export function refundOrder(order: string, options: RefundOptions): Promise<Refund | ActionFailure<RefundFailure>>
   export function resumePlan(
@@ -403,6 +431,15 @@ declare module "@hamur/polar/middleware" {
 declare module "@hamur/polar/test" {
   type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   export interface FakePolar {
+    answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
+      method: M,
+      path: P,
+      body: PolarApi[M][P] extends {
+        result: infer Data
+      }
+        ? Data
+        : never,
+    ): Promise<void>
     pay(
       customer: string,
       product: ProductName,

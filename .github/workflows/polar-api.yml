@@ -22,6 +22,8 @@ jobs:
           bun-version: 1.5.0
           no-cache: true
       - run: bun scripts/check-polar-api.ts
+      - run: bun scripts/polar-types.ts
+        if: always()
       - run: bun scripts/try-polar-sandbox.ts
         if: always()
         env:

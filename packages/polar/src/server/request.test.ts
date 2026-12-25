@@ -99,6 +99,25 @@ afterEach(() => {
 })
 
 describe("a request", () => {
+  test("path parameters stay one segment, metadata uses deepObject and CSV stays text", async () => {
+    const csv = "id,total\na,42"
+    const { request, sent } = polar(
+      answer(200, {}),
+      new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8" } }),
+    )
+    for (const id of ["", ".", "..", undefined])
+      await expect(request("GET", "/v1/orders/{id}", { params: id === undefined ? {} : { id } })).rejects.toMatchObject(
+        { code: "HAMUR_E7201" },
+      )
+    await request("GET", "/v1/customers/external/{external_id}", {
+      params: { external_id: "../a?x#%" },
+      query: { metadata: { x: ["a", "b"] }, limit: null },
+    })
+    expect(sent[0]!.url).toBe(
+      "https://sandbox-api.polar.sh/v1/customers/external/..%2Fa%3Fx%23%25?metadata%5Bx%5D=a&metadata%5Bx%5D=b",
+    )
+    expect(await request("GET", "/v1/orders/export")).toBe(csv)
+  })
   test("goes to the host of polar.server with the token and the version, follows no redirect and has 10 seconds", async () => {
     const { call, sent, limits } = polar(answer(200, { items: [] }), answer(200, { items: [] }))
     expect(await call("GET", "/v1/orders/")).toEqual({ ok: true, data: { items: [] }, at: undefined })
@@ -168,7 +187,7 @@ describe("a request", () => {
     )
     await unavailable(
       request("GET", "/v1/discounts/", {}, fake(undefined)),
-      "is the fake in this run, which has no answer to GET /v1/discounts/",
+      "is the fake in this run, which has no answer to GET /v1/discounts/. Use fakePolar.answer for this call",
     )
     expect(asked.map(({ method, url }) => `${method} ${url.replace(/^http:\/\/localhost/, "")}`)).toEqual([
       "GET /v1/products/?external_id=a&external_id=b",

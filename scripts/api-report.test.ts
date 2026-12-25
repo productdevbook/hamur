@@ -298,3 +298,20 @@ test("a report is written from what tsc emits, and a changed parameter makes it 
     "packages/m/api-report.d.ts is out of date: run bun run api-report and commit it",
   ])
 }, 120_000)
+
+test("two entries name one generated contract and keep the signatures and their own options", () => {
+  const file =
+    'import type { Contract } from "./contract.ts"; interface Options { limit: number }; export declare function read(opts: Options): Contract;'
+  const render = (field: string) =>
+    reporter({
+      "packages/m/src/server": file,
+      "packages/m/src/test": file,
+      "packages/m/src/contract": `/** @generatedContract Example */\nexport interface Contract { ${field}: string }`,
+    }).report({ name: "m", dir: "packages/m", exports: { "./server": "./src/server.ts", "./test": "./src/test.ts" } })
+  const report = render("hiddenField")
+  expect(report.split('type Contract = import("./src/contract.ts").Contract')).toHaveLength(2)
+  expect(report).not.toContain("hiddenField")
+  expect(report.match(/interface Options/g)).toHaveLength(2)
+  expect(report.match(/function read/g)).toHaveLength(2)
+  expect(render("anotherField")).not.toBe(report)
+})

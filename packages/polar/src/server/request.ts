@@ -19,10 +19,14 @@ export type PolarMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 type QueryValue = string | number | boolean
 
 export interface PolarRequestOptions {
+  params?: Record<string, string>
   /** Sent as JSON. */
   body?: unknown
   /** An array is sent as one parameter for each value; `undefined` is left out. */
-  query?: Record<string, QueryValue | readonly QueryValue[] | undefined>
+  query?: Record<
+    string,
+    QueryValue | readonly QueryValue[] | Record<string, QueryValue | readonly QueryValue[]> | null | undefined
+  >
 }
 
 /** Which Polar to call: the variable that holds its token, or the function that answers in its place. */
@@ -126,9 +130,15 @@ export function shownPath(path: string): string {
 
 function urlOf(host: string, path: string, query: PolarRequestOptions["query"] = {}): string {
   const url = new URL(host + path)
-  for (const [name, value] of Object.entries(query))
+  function append(name: string, value: unknown) {
     for (const item of Array.isArray(value) ? value : [value])
-      if (item !== undefined) url.searchParams.append(name, String(item))
+      if (item != null) url.searchParams.append(name, String(item))
+  }
+  for (const [name, value] of Object.entries(query)) {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [key, item] of Object.entries(value)) append(name + "[" + key + "]", item)
+    } else append(name, value)
+  }
   return url.href
 }
 
@@ -264,7 +274,7 @@ export async function callPolar(
   access: PolarAccess,
   method: PolarMethod,
   path: string,
-  { body, query }: PolarRequestOptions = {},
+  { body, query, params }: PolarRequestOptions = {},
   deps: PolarDeps = DEPS,
 ): Promise<PolarAnswer> {
   if (!isAppPath(path))
@@ -273,11 +283,25 @@ export async function callPolar(
       expected: 'a path of Polar\'s API, such as "/v1/orders/"',
       shown: typeof path === "string" ? "another address" : typeof path,
     })
+  path = path.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, name: string) => {
+    const value = params && Object.hasOwn(params, name) ? params[name] : undefined
+    if (typeof value !== "string" || !value || value === "." || value === "..")
+      throw new DiagnosticError(HAMUR_E7201, {
+        subject: "polarRequest: params." + name,
+        expected: "a non-empty path segment other than . or ..",
+        shown: typeof value,
+      })
+    return encodeURIComponent(value)
+  })
   const request = `${method} ${shownPath(path)}`
   const json = body === undefined ? {} : { body: JSON.stringify(body) }
   if (access.server === "fake") {
     const response = await access.answer(new Request(urlOf("http://localhost", path, query), { method, ...json }))
-    if (!response) throw unavailable(`is the fake in this run, which has no answer to ${request}`, {})
+    if (!response)
+      throw unavailable(
+        `is the fake in this run, which has no answer to ${request}. Use fakePolar.answer for this call`,
+        {},
+      )
     const wait = retryAfter(response)
     return answerOf(response, await response.text(), { server: access.server, request, body, wait, took: 0 })
   }
@@ -287,7 +311,7 @@ export async function callPolar(
     method,
     redirect: "manual",
     headers: {
-      accept: "application/json",
+      accept: path === "/v1/orders/export" ? "text/csv" : "application/json",
       authorization: `Bearer ${tokenOf(accessToken, env)}`,
       "polar-version": POLAR_VERSION,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -344,6 +368,8 @@ function answerOf(response: Response, text: string, { server, request, body, wai
   const read = parsed(text)
   const at = startOf(response, took)
   if (response.ok) {
+    if (response.headers.get("content-type")?.split(";")[0]?.toLowerCase() === "text/csv")
+      return { ok: true, data: text, at }
     if (text !== "" && read === undefined) throw unavailable(`answered ${status} to ${request}`, { status })
     return { ok: true, data: read, at }
   }

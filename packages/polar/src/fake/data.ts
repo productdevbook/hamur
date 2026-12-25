@@ -159,6 +159,7 @@ export interface FakeWebhook {
 }
 
 export interface FakeData {
+  answers?: Record<string, unknown>
   createdAt: string
   /** The last time the fake gave, in milliseconds. */
   clock: number
