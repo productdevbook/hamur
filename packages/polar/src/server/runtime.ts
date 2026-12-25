@@ -11,8 +11,9 @@ import { createClaim } from "./claim.ts"
 import { createDeletions } from "./deletions.ts"
 import { createEvents } from "./events.ts"
 import { createLicenses } from "./licenses.ts"
+import { createDownloads } from "./downloads.ts"
 import { createHistory } from "./history.ts"
-import { createGuestLimit, createInvoiceLimit } from "./guests.ts"
+import { createGuestLimit, createFileLimit } from "./guests.ts"
 import { createRefundOrder } from "./refund-order.ts"
 import { createOrders } from "./orders.ts"
 import { createPlans } from "./plans.ts"
@@ -115,6 +116,7 @@ export const checkout = createCheckout(shop)
 export const plans = createPlans(shop, access)
 export const portal = createPortal(shop)
 export const licenses = createLicenses(shop, access)
-export const history = createHistory(shop, access, portal, createInvoiceLimit(limits))
+export const downloads = createDownloads(shop, access, polar, createFileLimit(limits, "download"))
+export const history = createHistory(shop, access, portal, createFileLimit(limits))
 
 export const claimPurchases = createClaim(shop)

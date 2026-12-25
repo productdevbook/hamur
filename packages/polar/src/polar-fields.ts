@@ -5,6 +5,7 @@ export const POLAR_VERSION = "2027-01"
 export const POLAR_FIELDS = {
   /** The operations, with the query parameters sent. */
   operations: {
+    "GET /v1/customer-portal/downloadables/": ["benefit_id", "limit", "page"],
     "GET /v1/license-keys/{id}": [],
     "POST /v1/license-keys/validate": [],
     "POST /v1/license-keys/activate": [],
@@ -153,7 +154,11 @@ export const POLAR_FIELDS = {
     ListResource_Member_: ["items", "pagination"],
     Checkout: ["seats", "units", "subscription_id", "id", "created_at", "status", "url", "expires_at", "customer_id"],
     CustomerSessionCustomerExternalIDCreate: ["member_id", "external_customer_id", "return_url"],
-    CustomerSession: ["customer_portal_url", "customer_id"],
+    CustomerSession: ["customer_portal_url", "customer_id", "token"],
+    ListResource_DownloadableRead_: ["items", "pagination"],
+    DownloadableRead: ["file", "benefit_id"],
+    FileDownload: ["id", "name", "mime_type", "size", "version", "checksum_sha256_hex", "download"],
+    S3DownloadURL: ["url", "headers"],
     CustomerStateIndividual: ["external_id", "deleted_at", "active_subscriptions", "granted_benefits", "active_meters"],
     CustomerStateTeam: ["external_id", "deleted_at", "active_subscriptions", "granted_benefits", "active_meters"],
     CustomerStateSubscription: [

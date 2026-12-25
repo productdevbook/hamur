@@ -40,8 +40,8 @@ export function createGuestLimit(options: GuestsOptions) {
   }
 }
 
-export function createInvoiceLimit(options: GuestsOptions) {
-  return (event: HamurEvent, customer: string) => count(options, event, "invoice:" + customer, 30)
+export function createFileLimit(options: GuestsOptions, kind: "invoice" | "download" = "invoice") {
+  return (event: HamurEvent, customer: string) => count(options, event, kind + ":" + customer, 30)
 }
 
 async function count({ server, database, key, now }: GuestsOptions, event: HamurEvent, value: string, limit: number) {

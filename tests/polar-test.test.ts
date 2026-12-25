@@ -40,6 +40,7 @@ const CUSTOMER = `export default async (event) => {
 
 const BILLING = `import {
   getOrders,
+  getDownloads,
   changePlan,
   claimPurchases,
   deleteCustomer,
@@ -61,6 +62,7 @@ export const pro = defineHandler({
   handler: () => ({ secret: 42 }),
 })
 
+export const downloads = defineHandler({ route: "/downloads", method: "GET", raw: true, handler: (_, { event }) => getDownloads(event) })
 export const history = defineHandler({ route: "/history", method: "GET", raw: true, handler: (_, { event }) => getOrders(event) })
 
 export const billing = defineHandler({
@@ -133,7 +135,7 @@ export const buy = defineHandler({
 
 const SERVER = `import { createError, defineMiddleware, defineServer } from "hamur/server"
 
-export { history, billing, buy, buyAsGuest, buyPro, buyYearly, claim, count, goYearly, leave, manage, prices, pro } from "./billing.ts"
+export { downloads, history, billing, buy, buyAsGuest, buyPro, buyYearly, claim, count, goYearly, leave, manage, prices, pro } from "./billing.ts"
 export { runSync, toldEvents } from "./told.ts"
 
 export default defineServer({
@@ -214,6 +216,22 @@ test("a customer who paid gets in, until the payment fails or the subscription e
   expect(await status()).toBe(200)
   await fakePolar.renew("u1")
   expect(await status()).toBe(403)
+})
+
+test("the file path under the app base checks access on each visit",async()=>{
+  await fakePolar.benefit("handbook",{files:[{name:"A #?.txt",text:"A book"}]})
+  await fakePolar.pay("u73","handbook")
+  const [book]=await (await askAs("u73","/downloads")).json()
+  expect(book.name).toBe("A #?.txt")
+  expect(book.url).toBe("/shop/_hamur/polar/download/"+book.id)
+  const path=book.url.slice("/shop".length)
+  expect((await askAs("u74",path)).status).toBe(404)
+  expect((await askAs("u73",path+"%2fother")).status).toBe(404)
+  const response=await askAs("u73",path)
+  expect(response.status).toBe(302)
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer")
+  expect(response.headers.get("cache-control")).toBe("private, no-store")
+  expect(await (await fetch(below(response.headers.get("location")!))).text()).toBe("A book")
 })
 
 test("the invoice under the app base opens only for the payer", async () => {

@@ -694,6 +694,28 @@ Use POST handlers with the same payer requirement as `getSubscriptions`. Your ap
 
 With the fake, `renew` applies a scheduled pause. Call it again at or after `until` to restart. After a restart use `renew` or `failPayment` to simulate the later charge.
 
+### `getDownloads`
+
+```ts
+function getDownloads(who: Who): Promise<Download[]>
+interface Download {
+  id: string
+  benefit: BenefitName
+  name: string
+  type: string
+  size: number
+  version: string | null
+  checksum: string | null
+  url: string
+}
+```
+
+Lists the files of the buyer's grants, including a seat holder's own files. The response is private. Without a file grant the list is empty and needs no Polar call. When a copy from 0.7.0 lacks grant details the first listing refreshes it. Polar requires a member session (`customer_sessions:write`). The server discards the session token after reading the list. `type` is the MIME type, `size` is in bytes and `checksum` is SHA-256 in hexadecimal when available.
+
+`url` points to `_hamur/polar/download/<id>` under the app's base URL. A GET without a session redirects to `redirect.account`. The app checks the signed-in customer's grants and reads the current list from Polar. A missing file or lost access gives 404. After 30 requests in a minute for one customer the answer is 429. If Polar is unavailable the answer is 503.
+
+A successful 302 has `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`. Its Location header holds a bearer URL valid for one hour, even if the benefit is removed in the meantime. Only share the app's link. Use `requireAccess` on your own route for files you host yourself.
+
 ### `getLicenses`
 
 `getLicenses(who: Who): Promise<License[]>` reads the license grants in the local copy, then asks Polar for each key. Without a grant it makes no call. A copy from 0.7.0 that holds grants is refreshed once to learn which have keys. A seat holder gets their own key. The response is private and must not be stored in a cache. Requires `license_keys:read`.
@@ -1023,7 +1045,11 @@ export const listReports = defineHandler({
 ```ts
 const fakePolar: FakePolar
 interface FakePolar {
-  benefit(name: BenefitName, options: { license: { activations?: number; usage?: number } }): Promise<void>
+  benefit(
+    name: BenefitName,
+    options:
+      { license: { activations?: number; usage?: number } } | { files: readonly { name: string; text: string }[] },
+  ): Promise<void>
   pay(customer: string, product: ProductName, options?: { tax?: number; grant?: false }): Promise<void>
   endTrial(customer: string, product: ProductName): Promise<void>
   renew(customer: string): Promise<void>
@@ -1080,7 +1106,7 @@ Each method resolves once the app has answered the webhooks of what it did, so t
 | `lag`             | makes the fake as slow as Polar: a payment on the page is `confirmed` for `payment` answers before it is `succeeded`, and `state` answers after a changed subscription still have the old state; one left out is 0, as both are without a call  |
 | `reset`           | deletes every customer of the fake, which empties their rows in the app's database too, and ends `holdWebhooks`, `fail` and `lag`. An ID the app passed to [`deleteCustomer`](#deletecustomer) stays deleted, so give the next test another one |
 
-Use `benefit` before buying to make a benefit issue license keys. Omit a limit for unlimited use. `reset` clears the setting.
+Use `benefit` before buying to attach text files or issue license keys. Omit a limit for unlimited use. `reset` clears the setting.
 
 For a call the fake leaves to your app, use `await fakePolar.answer("GET", "/v1/discounts/", { items: [], pagination: { total_count: 0, max_page: 1 } })`. The method and template select the response type. The answer applies until `reset()` and does not replace built-in operations.
 

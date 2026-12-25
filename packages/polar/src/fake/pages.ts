@@ -223,5 +223,20 @@ ${back(returnUrl)}`,
       )
     })
   }
-  return { checkout, portal, invoice }
+  function download(event: HamurEvent, key: string) {
+    return store.change((change) => {
+      const file = change.data.files?.find((f) => f.signed?.token === key)
+      if (event.request.method !== "GET" || !file?.signed || file.signed.expires <= change.now())
+        return missing("Open the file from the app again.")
+      const name = encodeURIComponent(file.name).replaceAll("'", "%27")
+      return new Response(file.text, {
+        headers: {
+          ...HEADERS,
+          "content-type": "text/plain; charset=utf-8",
+          "content-disposition": "attachment; filename*=UTF-8''" + name,
+        },
+      })
+    })
+  }
+  return { checkout, portal, invoice, download }
 }

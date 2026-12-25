@@ -28,7 +28,10 @@ export interface AccessOptions extends CustomerSources {
 }
 
 export interface Access {
-  grants(call: string, who: Who): Promise<Grant[]>
+  grants(
+    call: "getDownloads" | "getLicenses",
+    who: Who,
+  ): Promise<{ account: string; payer: string; grants: Grant[] } | undefined>
   hasAccess(who: Who, benefit: BenefitName): Promise<boolean>
   getBilling(who: Who): Promise<Billing>
   refreshBilling(who: Who): Promise<Billing>
@@ -198,21 +201,27 @@ export function createAccess({ server, names, database, read, store, now, ...sou
   return {
     async grants(call, who) {
       const asked = await askedOf(call, who)
-      if (!asked) return []
+      if (!asked) return
       const visible = (held: Held) =>
         (held.copy.state?.benefits ?? []).filter(
           (grant) =>
             benefits.includes(grant.benefit) &&
-            (asked.member === undefined || asked.pays === true || grant.to === "member"),
+            (call === "getDownloads" || asked.member === undefined || asked.pays === true || grant.to === "member"),
         )
-      const held = await heldBy(asked)
+      let held = await heldBy(asked)
       const grants = visible(held)
       const old = new Set(
-        grants.filter((grant) => grant.licenseKey === undefined).map((grant) => grant.payer ?? held.id),
+        grants
+          .filter((g) =>
+            call === "getDownloads"
+              ? g.benefitId === undefined || (g.benefitId && !g.member)
+              : g.licenseKey === undefined,
+          )
+          .map((grant) => grant.payer ?? held.id),
       )
-      if (!old.size) return grants
       for (const id of old) await store(id, await read(id))
-      return visible(await heldNow(asked))
+      if (old.size) held = await heldNow(asked)
+      return { account: asked.id, payer: held.id, grants: old.size ? visible(held) : grants }
     },
     async asked(call, who) {
       const asked = await askedOf(call, who)

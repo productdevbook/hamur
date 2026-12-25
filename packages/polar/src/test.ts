@@ -11,7 +11,11 @@ import { HAMUR_E7225 } from "./diagnostics/HAMUR_E7225.ts"
 
 /** The hand of a test on the fake Polar of the app under test. A customer is named by the ID the app knows them by. */
 export interface FakePolar {
-  benefit(name: BenefitName, options: { license: { activations?: number; usage?: number } }): Promise<void>
+  benefit(
+    name: BenefitName,
+    options:
+      { license: { activations?: number; usage?: number } } | { files: readonly { name: string; text: string }[] },
+  ): Promise<void>
   /** Supply a response for an operation the fake does not implement, until reset. */
   answer<M extends keyof PolarApi, P extends keyof PolarApi[M] & string>(
     method: M,

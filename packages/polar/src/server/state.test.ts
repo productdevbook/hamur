@@ -30,13 +30,22 @@ describe("a customer state of Polar", () => {
     }
     expect(state as unknown).toEqual({
       benefits: [
-        { licenseKey: null, grant: "grant-1", benefit: "pro" },
-        { licenseKey: null, grant: "grant-2", benefit: "of-another-app" },
+        { benefitId: null, licenseKey: null, grant: "grant-1", benefit: "pro" },
+        { benefitId: null, licenseKey: null, grant: "grant-2", benefit: "of-another-app" },
       ],
       subscriptions: [subscription, { ...subscription, id: "sub-2", product: null }],
       meters: [{ meter: "api-calls", used: 12.5, included: 100, balance: 87.5 }],
     })
     for (const value of Object.values(PERSON)) expect(JSON.stringify(state)).not.toContain(value)
+  })
+
+  test("file grants keep their member even without seats and mark a missing member as read", () => {
+    const row = customerState("u1", { benefits: ["pro"] })
+    const grant = { ...row.granted_benefits[0]!, benefit_type: "downloadables" }
+    const read = (member_id: string | null) =>
+      stateOf({ ...row, granted_benefits: [{ ...grant, member_id }] })?.benefits[0]
+    expect(read(null)?.benefitId).toBeNull()
+    expect(read("m")).toMatchObject({ benefitId: grant.benefit_id, member: "m" })
   })
 
   test("of a deleted customer is empty", () => {

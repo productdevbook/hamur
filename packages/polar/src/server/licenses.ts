@@ -98,7 +98,7 @@ export function createLicenses(
   }
   async function getLicenses(who: Who): Promise<License[]> {
     const licenses: License[] = []
-    for (const grant of await access.grants("getLicenses", who)) {
+    for (const grant of (await access.grants("getLicenses", who))?.grants ?? []) {
       if (!grant.licenseKey) continue
       const path = root + encodeURIComponent(grant.licenseKey)
       const result = await call("GET", path)
