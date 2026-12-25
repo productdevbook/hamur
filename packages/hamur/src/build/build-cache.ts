@@ -397,16 +397,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
   const archive = join(dir, `${key}.tar`)
   const index = join(dir, `${key}.inputs.json`)
   const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
+  const snapshot = async () => {
+    const { files, links, unread } = await listedFiles(hamur)
+    const listed = [...files].toSorted()
+    const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+    for (const [link, target] of links) known.set(link, `link:${target}`)
+    return { listed, known, unread }
+  }
   const hashed: TraceArgs = {}
   const { listed, known, unread } = await hamur.trace.step(
     "cache/inputs",
     async () => {
-      const { files, links, unread } = await listedFiles(hamur)
-      const listed = [...files].toSorted()
-      const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
-      for (const [link, target] of links) known.set(link, `link:${target}`)
-      hashed.files = known.size
-      return { listed, known, unread }
+      const inputs = await snapshot()
+      hashed.files = inputs.known.size
+      return inputs
     },
     hashed,
   )
@@ -456,6 +460,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       return { restored: true as const, onDemand: stored.onDemand }
     },
     async store(metafiles, onDemand) {
+      const current = await snapshot()
+      if (
+        unread ||
+        current.unread ||
+        listed.length !== current.listed.length ||
+        listed.some((file, index) => file !== current.listed[index]) ||
+        known.size !== current.known.size ||
+        [...known].some(([file, hash]) => current.known.get(file) !== hash)
+      ) {
+        buildLogger("hamur").debug(
+          "Build cache: inputs changed or could not be read during the build, skipping storage",
+        )
+        return
+      }
       const hashes = new Map(known)
       const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
