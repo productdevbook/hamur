@@ -19,6 +19,7 @@ const FILES = [
   "0004_checkout_intent.sql",
   "0005_members.sql",
   "0006_quantity.sql",
+  "0007_seat_claims.sql",
 ]
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
@@ -79,6 +80,10 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     ],
     primaryKey: ["server", "customer_id", "product"],
   },
+  polar_seat_claims: {
+    columns: ["server", "member_id", "purchase", "subscription", "seat_id", "due_at"],
+    primaryKey: ["server", "member_id", "purchase"],
+  },
   polar_members: {
     columns: [
       "server",
@@ -91,6 +96,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "seat_of",
       "due_at",
       "ended_at",
+      "unused_since",
     ],
     primaryKey: ["server", "member_id"],
   },

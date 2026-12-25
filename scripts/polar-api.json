@@ -39,9 +39,12 @@
     "immediate_claim?": "boolean"
   },
   "SeatsList": {
-    "seats": "CustomerSeat[]"
+    "seats": "CustomerSeat[]",
+    "total_seats": "integer",
+    "available_seats": "integer"
   },
   "CustomerSeat": {
+    "email": "string|null",
     "id": "uuid",
     "customer_id": "uuid|null",
     "member": "Member|null",

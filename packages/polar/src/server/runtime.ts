@@ -20,6 +20,7 @@ import { createProducts } from "./products.ts"
 import { readState } from "./read-state.ts"
 import { callPolar, tokenOf, type PolarCall } from "./request.ts"
 import { SETTLE } from "./settle.ts"
+import { createSeats } from "./seats.ts"
 import { createShop } from "./shop.ts"
 import { createSync } from "./sync.ts"
 import { createUsage } from "./usage.ts"
@@ -107,6 +108,7 @@ const shop = createShop({
   sleep,
 })
 
+export const teamSeats = createSeats(shop, later)
 export const checkout = createCheckout(shop)
 
 export const plans = createPlans(shop, access)

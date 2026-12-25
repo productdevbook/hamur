@@ -92,20 +92,8 @@ async function assign(
       immediate_claim: true,
       ...(target ? { member_id: target } : { email, external_member_id: user }),
     }
-    const waiting =
-      await db.first`select name from polar_sync where server=${server} and name='seats' and due_at>${new Date(now())}`
-    if (waiting) return false
-    const answer = await call("POST", path, { body }).catch(async (error) => {
-      const seconds = retrySeconds(error)
-      if (seconds !== undefined) {
-        const due = new Date(now() + seconds * 1000)
-        if (db.dialect === "mysql")
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on duplicate key update due_at=greatest(due_at,values(due_at))`
-        else
-          await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
-      }
-      throw error
-    })
+    if (await seatWait(db, server, now)) return false
+    const answer = await postSeat(db, server, call, now, path, body)
     if (!answer.ok) {
       if (
         answer.status === 400 &&
@@ -185,4 +173,33 @@ export function waitingSeats(db: Database, server: PolarServer, now: number) {
   return db.sql<{
     checkout_id: string
   }>`select checkout_id from polar_checkouts where server=${server} and seat_due<=${new Date(now)} and (paid_at is not null or check_at is null or check_at<=${new Date(now)}) order by seat_due limit 50`
+}
+
+export async function seatWait(db: Database, server: PolarServer, now: () => number) {
+  const at = now()
+  const row = await db.first<{
+    due_at: Date | string
+  }>`select due_at from polar_sync where server=${server} and name='seats' and due_at>${new Date(at)}`
+  return row ? Math.ceil((new Date(row.due_at).getTime() - at) / 1000) : 0
+}
+
+export async function postSeat(
+  db: Database,
+  server: PolarServer,
+  call: PolarCall,
+  now: () => number,
+  path: string,
+  body?: object,
+) {
+  return await call("POST", path, { body }).catch(async (error) => {
+    const seconds = retrySeconds(error)
+    if (seconds !== undefined) {
+      const due = new Date(now() + seconds * 1000)
+      if (db.dialect === "mysql")
+        await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on duplicate key update due_at=greatest(due_at,values(due_at))`
+      else
+        await db.run`insert into polar_sync (server,name,due_at,since) values (${server},'seats',${due},${new Date(now())}) on conflict (server,name) do update set due_at=excluded.due_at where polar_sync.due_at<excluded.due_at`
+    }
+    throw error
+  })
 }

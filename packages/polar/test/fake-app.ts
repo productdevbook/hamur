@@ -30,6 +30,7 @@ import {
   type PolarMethod,
   type PolarRequestOptions,
 } from "../src/server/request.ts"
+import { createSeats } from "../src/server/seats.ts"
 import { createShop } from "../src/server/shop.ts"
 import { createSync } from "../src/server/sync.ts"
 import { createUsage } from "../src/server/usage.ts"
@@ -344,6 +345,7 @@ export async function fakeApp({
     db,
     products,
     access,
+    teamSeats: createSeats(shop, (work) => afterwards.push(work)),
     checkout: createCheckout(shop),
     refundWith: (send: typeof call = call) =>
       createRefundOrder({ ...base, call: send, externalIdOf: products.externalIdOf, log: () => log }),

@@ -24,6 +24,7 @@ export const POLAR_FIELDS = {
     "GET /v1/subscriptions/{id}": [],
     "GET /v1/customer-seats": ["subscription_id", "order_id"],
     "POST /v1/customer-seats": [],
+    "POST /v1/customer-seats/{seat_id}/resend": [],
     "DELETE /v1/customer-seats/{seat_id}": [],
     "GET /v1/orders/": [
       "checkout_id",
@@ -71,8 +72,8 @@ export const POLAR_FIELDS = {
     ],
     Member: ["id", "customer_id", "external_id", "email", "role"],
     SeatAssign: ["order_id", "subscription_id", "member_id", "external_member_id", "email", "immediate_claim"],
-    SeatsList: ["seats"],
-    CustomerSeat: ["id", "customer_id", "member", "member_id", "status", "subscription_id", "order_id"],
+    SeatsList: ["seats", "total_seats", "available_seats"],
+    CustomerSeat: ["email", "id", "customer_id", "member", "member_id", "status", "subscription_id", "order_id"],
     BenefitGrant: [
       "id",
       "customer_id",

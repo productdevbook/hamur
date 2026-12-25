@@ -556,6 +556,54 @@ Use a POST handler for the payer. Set the total number of seats or units for one
 
 The same failures apply as for `changePlan`. An out-of-range count gives `quantity` (422). For seats, `least` includes the seats already assigned. A missing upper bound is null. A fraction, zero, a negative number or a one-time product gives HAMUR_E7201. A plan for one gives HAMUR_E7237. In tests, the fake accepts 1 through 300. You can also use `fakePolar.pay(customer, product, { quantity: 5 })`.
 
+### `getSeats`
+
+```ts
+function getSeats(event: HamurEvent): Promise<SeatGroup[]>
+
+interface SeatGroup {
+  id: string // subscription or one-time order
+  product: ProductName
+  total: number
+  free: number
+  seats: Seat[]
+}
+
+interface Seat {
+  id: string // identifies this member in this place
+  user: string | null // app ID, null until known
+  email: string
+  status: "claimed" | "pending"
+}
+```
+
+Only the payer can list, assign or revoke seats. The list comes from Polar for each running subscription and paid order of a configured seat product. Revoked places count as free. A Polar outage gives a 503.
+
+### `assignSeat`
+
+```ts
+function assignSeat(
+  event: HamurEvent,
+  product: ProductName,
+  person: { id?: string; email: string },
+  options?: { invite?: true },
+): Promise<Seat | ActionFailure<SeatFailure>>
+
+type SeatFailure = { reason: "none" | "unpaid" | "full" | "email" } | { reason: "wait"; seconds: number }
+```
+
+Use a POST handler. Look up the person's ID and address on the server. With an ID, the member can use the seat as soon as the grant arrives. Without an ID, send your own link and call `claimPurchases` after verification. With `invite: true`, Polar sends a link valid for 24 hours. Calling again resends a pending invitation. Omitting `invite` replaces a pending invitation with a claimed seat in two steps, removal then assignment. If the second fails, retry the assignment. A claimed seat is returned unchanged. For one-time purchases the oldest order with room is used first.
+
+A 409 means the payer has no such purchase (`none`), the plan is not running (`unpaid`), all places are taken (`full`) or the address cannot be used (`email`). For `full`, raise the quantity or buy more places. Polar limits assignments and resends, including refusals, to six a minute and twelve an hour. A 429 returns `wait` with `seconds` and a `Retry-After` header. The pause applies across customers. A buyer waiting for their first seat takes priority. Retry the request after the wait.
+
+### `revokeSeat`
+
+```ts
+function revokeSeat(event: HamurEvent, seat: string): Promise<void>
+```
+
+In a POST handler pass the ID from `getSeats`. A malformed ID gives HAMUR_E7201. A seat missing from the payer's list or already given to someone else is ignored. Polar reuses place IDs and cannot condition the removal on the member. Avoid changing the same place in the portal during removal. Access ends when the updated state arrives. The bill stays the same until you change the quantity.
+
 ### `getSubscriptions`
 
 ```ts
@@ -738,6 +786,8 @@ export const claim = defineHandler({
   },
 })
 ```
+
+On a shop selling seats, the verified address also claims unbound seats for the signed-in member. A member who does not pay can claim seats only. The result is `"claimed"` if either seats or purchases were found. If Polar limits assignments, `polar:sync` finishes pending invitations later. Never take the address from an unverified form field.
 
 Without a customer it throws a 401. The access token needs the scopes `customers:read` and `customers:write`.
 

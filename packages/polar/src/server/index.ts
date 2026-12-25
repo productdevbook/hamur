@@ -3,6 +3,7 @@ import { polar } from "#hamur/polar/access"
 import type { HamurRedirect } from "hamur/app"
 import type { ActionFailure, HamurEvent } from "hamur/server"
 import type { BenefitName, MeterName, ProductName } from "../index.ts"
+import type { Seat, SeatFailure, SeatGroup } from "./seats.ts"
 import type { Order } from "./history.ts"
 import type { Refund, RefundOptions, RefundFailure } from "./refund-order.ts"
 import type { Who } from "./access.ts"
@@ -17,6 +18,7 @@ import {
   checkout,
   claimPurchases as claim,
   deletions,
+  teamSeats,
   history,
   plans,
   portal,
@@ -166,4 +168,26 @@ export function changeQuantity(
   quantity: number,
 ): Promise<HamurRedirect | ActionFailure<QuantityFailure>> {
   return portal.changeQuantity(event, product, quantity)
+}
+
+export type { Seat, SeatFailure, SeatGroup } from "./seats.ts"
+
+/** List the seats of this payer's active plans and one-time purchases. */
+export function getSeats(event: HamurEvent): Promise<SeatGroup[]> {
+  return teamSeats.getSeats(event)
+}
+
+/** Give one place, or send an invitation through Polar. */
+export function assignSeat(
+  event: HamurEvent,
+  product: ProductName,
+  person: { id?: string; email: string },
+  options?: { invite?: true },
+): Promise<Seat | ActionFailure<SeatFailure>> {
+  return teamSeats.assignSeat(event, product, person, options)
+}
+
+/** Remove this occupant without reducing the billed quantity. */
+export function revokeSeat(event: HamurEvent, seat: string): Promise<void> {
+  return teamSeats.revokeSeat(event, seat)
 }
