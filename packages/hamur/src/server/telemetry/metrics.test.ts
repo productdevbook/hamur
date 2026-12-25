@@ -1,5 +1,5 @@
 import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
-import { afterEach, expect, jest, test } from "bun:test"
+import { afterEach, expect, jest, spyOn, test } from "bun:test"
 import { createLogger, type LogRecord } from "../../log/index.ts"
 import {
   createMetricRegistry,
@@ -242,4 +242,60 @@ test("a bad metric name and bad buckets carry their codes", () => {
   expect(() => registry.histogram("h", { buckets: [2, 1] })).toThrow(
     diagnostic("HAMUR_E2418", 'metric "h": buckets must be finite numbers in increasing order'),
   )
+})
+
+test("close waits for an export of the timer before the last export and the shutdown", async () => {
+  jest.useFakeTimers()
+  const { log } = quietLog()
+  const metrics = createServerMetrics({ interval: 1000 }, { baseURL: "/", env: {}, log })
+  const release = Promise.withResolvers<void>()
+  const events: string[] = []
+  let exports = 0
+  metrics.addExporter({
+    export: async () => {
+      const count = ++exports
+      if (count === 1) await release.promise
+      events.push(`exported ${count}`)
+    },
+    shutdown: async () => void events.push("shutdown"),
+  })
+  jest.advanceTimersByTime(1000)
+  const closed = metrics.close()
+  await settle()
+  expect(events).toEqual([])
+  release.resolve()
+  await closed
+  expect(events).toEqual(["exported 1", "exported 2", "shutdown"])
+})
+
+test("past the cap a request of a new route keeps nothing for it", () => {
+  const { log } = quietLog()
+  const metrics = createServerMetrics(true, { baseURL: "/", env: {}, log })
+  for (let i = 0; i <= MAX_ATTRIBUTE_SETS; i++) metrics.end("GET", `/${i}`, 200, 0.01)
+  const set = spyOn(Map.prototype, "set")
+  try {
+    metrics.end("GET", "/late", 200, 0.01)
+    metrics.end("PUT", "/late", 200, 0.01)
+    expect(set).not.toHaveBeenCalled()
+  } finally {
+    set.mockRestore()
+  }
+})
+
+test("a scrape writes the first of two metrics with one Prometheus name and warns once for the other", async () => {
+  const { log, warnings } = quietLog()
+  const metrics = createServerMetrics({ prometheus: { token: false } }, { baseURL: "/", env: {}, log })
+  useMetrics().gauge("orders.open").set(1)
+  useMetrics().gauge("orders_open").set(2)
+  const request = new Request("http://localhost/_hamur/metrics")
+  const body = await metrics.scrape(request).text()
+  await metrics.scrape(request).text()
+  expect(body).toContain("# TYPE orders_open gauge\norders_open 1\n")
+  expect(body).not.toContain("orders_open 2")
+  expect(warnings()).toEqual([
+    diagnostic(
+      "HAMUR_W2492",
+      'metrics: "orders_open" is left out of the Prometheus endpoint, because "orders.open" is already written there as orders_open',
+    ),
+  ])
 })

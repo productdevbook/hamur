@@ -148,6 +148,12 @@ function exceptionAttributes(error: unknown): SpanAttributes {
   return { "exception.type": typeof error, "exception.message": String(error) }
 }
 
+const copied = (value: SpanAttributeValue): SpanAttributeValue =>
+  Array.isArray(value) ? (value.slice() as SpanAttributeValue) : value
+
+const copiedAll = (attributes: SpanAttributes): SpanAttributes =>
+  Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, copied(value)]))
+
 export class RecordingSpan implements Span {
   readonly traceId: string
   readonly spanId: string
@@ -176,19 +182,20 @@ export class RecordingSpan implements Span {
     if (parentSpanId !== undefined) this.parentSpanId = parentSpanId
     this.name = name
     this.kind = kind
-    this.attributes = { ...attributes }
+    this.attributes = copiedAll(attributes)
   }
 
   setAttribute(key: string, value: SpanAttributeValue): void {
-    if (!this.ended) this.attributes[key] = value
+    if (!this.ended) this.attributes[key] = copied(value)
   }
 
   setAttributes(attributes: SpanAttributes): void {
-    if (!this.ended) Object.assign(this.attributes, attributes)
+    if (!this.ended) Object.assign(this.attributes, copiedAll(attributes))
   }
 
   addEvent(name: string, attributes?: SpanAttributes): void {
-    if (!this.ended) this.events.push({ name, time: now(), ...(attributes ? { attributes } : {}) })
+    if (!this.ended)
+      this.events.push({ name, time: now(), ...(attributes ? { attributes: copiedAll(attributes) } : {}) })
   }
 
   recordException(error: unknown): void {
