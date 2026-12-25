@@ -105,10 +105,12 @@ function ComboboxInput({
   className,
   children,
   disabled = false,
+  triggerLabel = 'Show options',
   showTrigger = true,
   showClear = false,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  triggerLabel?: string
   showTrigger?: boolean
   showClear?: boolean
 }) {
@@ -125,6 +127,7 @@ function ComboboxInput({
             size="icon-xs"
             variant="ghost"
             render={<ComboboxTrigger />}
+            aria-label={triggerLabel}
             data-slot="input-group-button"
             className={comboboxInputTriggerClassName}
             disabled={disabled}

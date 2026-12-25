@@ -119,11 +119,12 @@ function ComboboxClear(props: ComboboxClearProps) {
 
 function ComboboxInput(
   props: ComboboxInputProps & {
+    triggerLabel?: string
     showTrigger?: boolean
     showClear?: boolean
   },
 ) {
-  const rest = omit(props, 'class', 'children', 'disabled', 'showTrigger', 'showClear')
+  const rest = omit(props, 'class', 'children', 'disabled', 'showTrigger', 'showClear', 'triggerLabel')
   const disabled = () => props.disabled ?? false
   return (
     <InputGroup class={cn(comboboxInputClassName, props.class)}>
@@ -138,6 +139,7 @@ function ComboboxInput(
             size="icon-xs"
             variant="ghost"
             render={(triggerProps) => <ComboboxTrigger {...triggerProps} />}
+            aria-label={props.triggerLabel ?? 'Show options'}
             data-slot="input-group-button"
             class={comboboxInputTriggerClassName}
             disabled={disabled()}

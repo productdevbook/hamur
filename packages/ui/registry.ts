@@ -491,7 +491,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.7',
+    version: '0.1.8',
     base: true,
     parts: [
       'chip',

@@ -185,6 +185,22 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'names') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['combobox', 'select', 'input-otp']) {
+        const stage = await visit(fw, id)
+        const controls = stage.locator(id === 'input-otp' ? '[data-slot=input-otp-slot]' : 'button')
+        await controls.first().waitFor()
+        const labels = await controls.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute('aria-label') ?? (node as HTMLInputElement).labels?.[0]?.textContent),
+        )
+        if (id === 'input-otp') assert.deepEqual(labels, Array.from({ length: 6 }, (_, i) => 'Digit ' + (i + 1) + ' of 6'))
+        if (labels.some((label) => !label) || new Set(labels).size !== labels.length) failures.push(id + ' ' + fw)
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

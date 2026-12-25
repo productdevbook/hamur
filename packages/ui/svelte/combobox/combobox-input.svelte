@@ -19,11 +19,13 @@
     class: className,
     children,
     disabled = false,
+    triggerLabel = 'Show options',
     showTrigger = true,
     showClear = false,
     ...restProps
   }: ComboboxInputProps & {
     class?: ClassValue
+    triggerLabel?: string
     showTrigger?: boolean
     showClear?: boolean
   } = $props()
@@ -40,6 +42,7 @@
       <InputGroupButton
         size="icon-xs"
         variant="ghost"
+        aria-label={triggerLabel}
         data-slot="input-group-button"
         class={comboboxInputTriggerClassName}
         {disabled}

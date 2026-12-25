@@ -19,7 +19,7 @@ const items = [
 export default function SelectDemo() {
   return (
     <Select items={items}>
-      <SelectTrigger className="w-48">
+      <SelectTrigger aria-label="Fruit" className="w-48">
         <SelectValue placeholder="Select a fruit" />
       </SelectTrigger>
       <SelectContent>

@@ -195,6 +195,7 @@ class ComboboxTrigger {
       @if (showTrigger()) {
         <button
           hamurComboboxTrigger
+          [attr.aria-label]="triggerLabel()"
           uiInputGroupButton
           data-slot="input-group-button"
           [variant]="'ghost'"
@@ -254,6 +255,7 @@ class ComboboxInput extends InputGroup {
   })
   readonly placeholder = input<string | undefined>(undefined)
   readonly disabled = input(false, { transform: booleanAttribute })
+  readonly triggerLabel = input('Show options')
   readonly showTrigger = input(true, { transform: booleanAttribute })
   readonly showClear = input(false, { transform: booleanAttribute })
 
