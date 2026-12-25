@@ -347,12 +347,12 @@ describe("an order", () => {
     await products.store(handbook, at(0))
   })
 
-  test("marks its checkout as paid at the time it was made, until all of it is given back", async () => {
+  test("marks its checkout as paid at the payment time, until all of it is given back", async () => {
     const key = { server: "sandbox", customer: "u1", product: "handbook" } as const
     const until = at(0)
     await claimCheckout(db, key, undefined, { to: "/account", back: "/pricing", until })
     await recordCheckout(db, key, until, { id: "checkout-1", url: "https://polar.test/c", expiresAt: at(60) })
-    const own = { checkout_id: "checkout-1", created_at: at(2).toISOString() }
+    const own = { checkout_id: "checkout-1", created_at: at(1).toISOString() }
     expect(await send(order("order.paid", 1))).toBe(202)
     expect(await send(order("order.paid", 1, { checkout_id: "another" }))).toBe(202)
     for (const id of ["u2", null]) {
