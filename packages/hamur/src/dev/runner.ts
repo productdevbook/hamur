@@ -1,6 +1,6 @@
 import { statSync } from "node:fs"
 import { stat } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { importsPlugin } from "../build/imports.ts"
 import { loaderGuard, preprocessorGuard } from "../build/assets.ts"
 import { pageScriptChanged, queryDependents, queryGuard } from "../build/query.ts"
@@ -302,7 +302,9 @@ export async function runDev(
       resolve(dirs.srcDir, hamur.options.dir.layouts),
       join(dirs.srcDir, "documents"),
       join(dirs.srcDir, "plugins"),
-      join(dirs.srcDir, "components", "content"),
+      join(dirs.srcDir, "components"),
+      join(dirs.srcDir, "islands"),
+      join(dirs.srcDir, "server-islands"),
       join(dirs.serverDir, "index.ts"),
       join(dirs.serverDir, "utils"),
       join(dirs.serverDir, "graphql"),
@@ -323,6 +325,12 @@ export async function runDev(
     routeTable,
   ])
   await structure.scan()
+  // of app/components a scan finds only .server and .client files, and all of content/
+  const componentDirs = layered.map((dirs) => join(dirs.srcDir, "components"))
+  const unscanned = (path: string) =>
+    componentDirs.some((dir) => isInside(path, dir) && !isInside(path, join(dir, "content"))) &&
+    extname(path) !== "" &&
+    !/\.(?:server|client)\.[^.]+$/.test(path)
   const moduleEventFiles = new Set(kitState(hamur).appEvents.map(({ file }) => file))
   // Compared with the files once the watcher reports: a save made while the server starts must not be missed.
   const modulePolicyDirs = kitState(hamur).policies.map(({ dir }) => dir)
@@ -1262,7 +1270,7 @@ export async function runDev(
 
     const workerEdit = [webWorkers, serviceWorker].map((workers) => workers.changed(files)).includes(true)
     const globs = await refreshGlobs(hamur, files)
-    const structural = await structure.update(files)
+    const structural = (await structure.update(files)).filter((path) => !unscanned(path))
     if (structural.length && structural.every((path) => publicFolders.some((dir) => isInside(path, dir)))) {
       await virtual.write()
     } else if (
