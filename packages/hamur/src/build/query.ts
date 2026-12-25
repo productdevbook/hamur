@@ -149,6 +149,7 @@ async function bundleFile(
 }
 
 interface Queried {
+  composed?: Set<string>
   importers: Set<string>
   inputs: Set<string>
   /** Set once the file is imported with `?script`. */
@@ -204,12 +205,19 @@ export function addQueryImporter(hamur: HamurContext, file: string, importer: st
   queriedOf(hamur, file).importers.add(importer)
 }
 
+export function noteComposedSheets(hamur: HamurContext, file: string, inputs: Set<string>): void {
+  const composed = new Set(Array.from(inputs, realPath))
+  composed.delete(realPath(file))
+  queriedOf(hamur, file).composed = composed
+}
+
 /** The files that import a queried file, when one of `files` is that file or, for a `.css`, a file its bundle read (dev: Bun's watcher knows neither). */
 export function queryDependents(hamur: HamurContext, files: readonly string[]): string[] {
   const changed = new Set(files.map(realPath))
   const shown = fromRealPath([hamur.options.rootDir])
   const found = new Set<string>()
-  for (const [file, { importers, inputs }] of registries.get(hamur) ?? []) {
+  for (const [file, { importers, inputs, composed }] of registries.get(hamur) ?? []) {
+    if (composed && [...composed].some((input) => changed.has(input))) found.add(shown(file))
     if (changed.has(file) || [...inputs].some((input) => changed.has(realPath(input))))
       for (const importer of importers) found.add(shown(importer))
   }

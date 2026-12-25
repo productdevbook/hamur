@@ -5,6 +5,7 @@ import { shownPath } from "../config/errors.ts"
 import type { CssModulesConfig } from "../config/types.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
+import { noteComposedSheets } from "./query.ts"
 import { realPath } from "./paths.ts"
 import type { BuildTarget } from "./vfs.ts"
 
@@ -432,7 +433,9 @@ export function cssModulesPlugin(
         build.onLoad({ filter: /\.module\.(?:css|s[ac]ss|less|styl)$/, namespace: "file" }, async ({ path }) => {
           const file = DEV_MAPPED.test(path) ? path.slice(0, -".module.css".length) : path
           if (!MODULE.test(file)) return undefined
-          const sheet = await scope(file, path)
+          const inputs = new Set<string>()
+          const sheet = await scope(file, path, new Map(), inputs)
+          if (hamur.options.dev) noteComposedSheets(hamur, file, inputs)
           if (!sheet) return undefined
           const imports = linked ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
           return { contents: moduleSource(classMap(sheet.locals, localsConvention), imports), loader: "js" }
