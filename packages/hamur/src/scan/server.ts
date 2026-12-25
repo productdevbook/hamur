@@ -165,12 +165,15 @@ export function checkServerRoutes(routes: ServerRouteRecord[], describe: (route:
   }
 }
 
+/** The paths a page answers on: its own and those of `meta.alias`. */
+const servedPaths = (record: RouteRecord): string[] => [record.path, ...(record.aliases ?? [])].flatMap(expandOptional)
+
 /** Pairs of a page and a server route answering `GET` on the same path, as build warnings. */
 export function ambiguousRoutes(pages: RouteRecord[], serverRoutes: ServerRouteRecord[], rootDir: string): string[] {
   const byShape = new Map<string, RouteRecord>()
   const visit = (records: RouteRecord[]) => {
     for (const record of records) {
-      if (!record.pathless) for (const path of expandOptional(record.path)) byShape.set(shapeOf(path), record)
+      if (!record.pathless) for (const path of servedPaths(record)) byShape.set(shapeOf(path), record)
       visit(record.children)
     }
   }
@@ -210,8 +213,7 @@ export function revalidatePathClash(
   for (const route of serverRoutes) if (exact(route.path, false)) return clash("server route", route.file)
   const visit = (records: RouteRecord[]): string | undefined => {
     for (const record of records) {
-      if (!record.pathless && expandOptional(record.path).some((path) => exact(path, true)))
-        return clash("page", record.file)
+      if (!record.pathless && servedPaths(record).some((path) => exact(path, true))) return clash("page", record.file)
       const below = visit(record.children)
       if (below) return below
     }
