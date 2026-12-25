@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, cp, link, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
+import { chmod, cp, link, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { X509Certificate } from "node:crypto"
 import { networkInterfaces, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -153,10 +153,14 @@ test("a save made right after Local: is applied", async () => {
   expect(output()).not.toContain("reported no probe")
 }, 60_000)
 
-test("starting hamur dev removes probe files a previous run left in the watched directories", async () => {
+test("starting hamur dev preserves existing probe names and cleans up its own probes", async () => {
   const stale = [".hamur-probe", "app/.hamur-probe", "server/.hamur-probe"]
-  const { root } = await start(Object.fromEntries(stale.map((file) => [file, ""])))
-  expect(stale.filter((file) => existsSync(join(root, file)))).toEqual([])
+  const { root } = await start(Object.fromEntries(stale.map((file) => [file, "keep"])))
+  for (const file of stale) {
+    const path = join(root, file)
+    expect(await readFile(path, "utf8")).toBe("keep")
+    expect((await readdir(dirname(path))).filter((name) => name.startsWith(".hamur-probe-"))).toEqual([])
+  }
 }, 60_000)
 
 test("a change to a local module file restarts hamur dev", async () => {
