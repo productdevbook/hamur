@@ -1,19 +1,19 @@
 import { open, stat } from "node:fs/promises"
 
 /**
- * Writes a file's own bytes back over themselves: Bun's dev bundler reloads a module only on a write to its file, and a
- * stub embeds lists that live in another file. False when the file changed while it was read, so a save of the user's is
- * never overwritten with older bytes; the watcher reports that save as it does any.
+ * Writes a file's first byte back over itself: Bun's dev bundler reloads a module only on a write to its file, and a
+ * stub embeds lists that live in another file. One byte is enough for the event, so a save of the user's that lands before
+ * the write keeps its text and length. False when the file changed while it was read; the watcher reports that save.
  */
 export async function rewriteInPlace(file: string, afterRead?: () => Promise<void>): Promise<boolean> {
   const handle = await open(file, "r+")
   try {
     const before = await handle.stat()
-    const contents = await handle.readFile()
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(1), 0, 1, 0)
     await afterRead?.()
     const now = await handle.stat()
-    if (now.mtimeMs !== before.mtimeMs || now.size !== before.size || contents.length !== now.size) return false
-    await handle.write(contents, 0, contents.length, 0)
+    if (now.mtimeMs !== before.mtimeMs || now.size !== before.size) return false
+    await handle.write(buffer, 0, bytesRead, 0)
     return true
   } finally {
     await handle.close()
