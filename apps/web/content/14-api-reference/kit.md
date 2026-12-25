@@ -285,7 +285,7 @@ throw new DiagnosticError(HAMUR_E4610, { name: "injectRoute()" })
 
 ### `writeAppKey`, `WriteAppKeyResult`
 
-Gives `<rootDir>/.env` a new app key (`hamur create-key --env` runs it). A line that sets `HAMUR_KEY` to a value, also with `export`, spaces or quotes, is left alone and nothing changes (`status: "present"`); an empty `HAMUR_KEY=` line is filled in place; otherwise `HAMUR_KEY=<key>` is appended and the file is created when missing (`status: "written"`, with the `key`). It does not touch `process.env`. Build-time code only.
+Gives `<rootDir>/.env` a new app key (`hamur create-key --env` runs it). A line that sets `HAMUR_KEY` to a value, also with `export`, spaces or quotes, is left alone and nothing changes (`status: "present"`); an empty `HAMUR_KEY=` line is filled in place; otherwise `HAMUR_KEY=<key>` is appended and the file is created when missing (`status: "written"`, with the `key`). It preserves LF and CRLF line endings and does not touch `process.env`. Build-time code only.
 
 ```ts
 function writeAppKey(rootDir: string): WriteAppKeyResult
