@@ -34,7 +34,16 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
     const memory = options.path === ":memory:"
     const file = memory ? options.path : resolve(options.path)
     if (!memory) mkdirSync(dirname(file), { recursive: true })
-    db = new Database(file, { create: true, strict: true })
+    const handle = new Database(file, { create: true, strict: true })
+    try {
+      setUp(handle, memory)
+    } catch (error) {
+      handle.close()
+      throw error
+    }
+    return (db = handle)
+  }
+  const setUp = (db: Database, memory: boolean): void => {
     db.run("PRAGMA busy_timeout = 5000")
     // SQLite answers BUSY at once, without the busy timeout, while another connection switches the journal mode
     for (let attempt = 1; !memory; attempt++) {
@@ -58,7 +67,6 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
         if (!/duplicate column name/i.test((error as Error).message)) throw error
       }
     }
-    return db
   }
   const under = `(?1 = '' OR key = ?1 OR substr(key, 1, length(?1) + 1) = ?1 || ':' OR (substr(?1, -1) = ':' AND substr(key, 1, length(?1)) = ?1))`
   const live = `(expires IS NULL OR expires > ?2)`
