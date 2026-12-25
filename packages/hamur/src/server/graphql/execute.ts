@@ -439,10 +439,15 @@ function executeFields(
 ): MaybePromise<Record<string, unknown>> {
   const result: Record<string, unknown> = Object.create(null)
   let pending: Array<Promise<void>> | undefined
-  for (const group of groups) {
-    const value = executeField(run, group, source, path)
-    if (isPromise(value)) pending = settle(result, group.key, value, pending)
-    else result[group.key] = value
+  try {
+    for (const group of groups) {
+      const value = executeField(run, group, source, path)
+      if (isPromise(value)) pending = settle(result, group.key, value, pending)
+      else result[group.key] = value
+    }
+  } catch (error) {
+    if (pending) void Promise.allSettled(pending)
+    throw error
   }
   return pending ? whenSettled(pending, result) : result
 }
@@ -613,6 +618,13 @@ function executeObject(
   return executeFields(run, sub.groups, value, path)
 }
 
+function observeRemaining(items: unknown[], start: number): void {
+  for (let i = start; i < items.length; i++) {
+    const item = items[i]
+    if (item instanceof Promise) void item.catch(() => {})
+  }
+}
+
 function completeList(
   run: Run,
   itemType: TypeRef,
@@ -627,20 +639,26 @@ function completeList(
   let pending: Array<Promise<void>> | undefined
   let index = 0
   const nonNull = itemType.kind === "nonNull"
-  for (const item of value as Iterable<unknown>) {
-    const at = index++
-    const itemPath: Path = { prev: path, key: at }
-    let completed: MaybePromise<unknown>
-    try {
-      completed = isPromise(item)
-        ? completeLater(run, itemType, group, itemPath, item)
-        : complete(run, itemType, group, itemPath, item)
-      if (isPromise(completed)) completed = catchField(run, group, itemPath, nonNull, completed)
-    } catch (thrown) {
-      completed = fieldError(run, group, itemPath, nonNull, thrown)
+  try {
+    for (const item of value as Iterable<unknown>) {
+      const at = index++
+      const itemPath: Path = { prev: path, key: at }
+      let completed: MaybePromise<unknown>
+      try {
+        completed = isPromise(item)
+          ? completeLater(run, itemType, group, itemPath, item)
+          : complete(run, itemType, group, itemPath, item)
+        if (isPromise(completed)) completed = catchField(run, group, itemPath, nonNull, completed)
+      } catch (thrown) {
+        completed = fieldError(run, group, itemPath, nonNull, thrown)
+      }
+      if (isPromise(completed)) pending = settle(out as unknown as Record<number, unknown>, at, completed, pending)
+      else out[at] = completed
     }
-    if (isPromise(completed)) pending = settle(out as unknown as Record<number, unknown>, at, completed, pending)
-    else out[at] = completed
+  } catch (error) {
+    if (pending) void Promise.allSettled(pending)
+    if (Array.isArray(value)) observeRemaining(value, index)
+    throw error
   }
   return pending ? whenSettled(pending, out) : out
 }
