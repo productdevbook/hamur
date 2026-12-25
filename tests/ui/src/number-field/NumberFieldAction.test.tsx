@@ -64,6 +64,26 @@ function Parts() {
 describe('<NumberField.Root /> prop: valueCommittedAction', () => {
   const { render } = createRenderer()
 
+  it('rejects compact suffixes on paste without changing the amount', async () => {
+    const onValueChange = vi.fn()
+    const { user } = await render(
+      <NumberField.Root
+        locale="en-US"
+        format={{ notation: 'compact' }}
+        step="any"
+        onValueChange={onValueChange}
+      >
+        <Parts />
+      </NumberField.Root>,
+    )
+    await user.click(field())
+    await user.paste('1.2K')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(field()).toHaveValue('')
+    await user.paste('1.2')
+    expect(field()).toHaveValue('1.2')
+  })
+
   it('keeps an incomplete draft visible and blocks submission of the previous number', async () => {
     const { user } = await render(
       <form data-testid="form">
