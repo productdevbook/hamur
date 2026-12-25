@@ -56,9 +56,8 @@ export function prefixStorage(storage: Storage, base: string): Storage {
     removeMeta: async (key) => storage.removeMeta(full(key)),
     increment: async (key, by, options) => storage.increment(full(key), by, options),
     watch: (callback) =>
-      storage.watch((event, key) => {
-        if (key.startsWith(head)) callback(event, key.slice(head.length))
-      }),
+      // the result is given back so that a rejection of an async callback is caught
+      storage.watch((event, key) => (key.startsWith(head) ? callback(event, key.slice(head.length)) : undefined)),
   }
   onClearBelow(view, (key) => clearIn(head + normalizeKey(key)))
   return view
