@@ -542,6 +542,7 @@ function readDefinition(
   const close = at === -1 || inside[at] !== "{" ? -1 : closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close)))
     return fail("defineHandler needs an object literal")
+  const plain = mask(source, { jsx: jsxOf(shown), keepStrings: true })
   let written: RouteMethod | undefined
   let middleware: string | undefined
   let cache = false
@@ -566,141 +567,98 @@ function readDefinition(
   let handlerImport: HandlerImport | undefined
   let authorize: AuthorizeLiteral | undefined
   for (const part of members(masked, open, close)) {
-    const code = masked.slice(part.start, part.end)
-    if (/^\s*\.\.\./.test(code)) return fail("the options of defineHandler are written out, not spread")
-    const from = part.start + code.search(/\S/)
-    const keyed = MEMBER_KEY.exec(source.slice(from, part.end))
-    if (keyed && (keyed[1] ?? keyed[2] ?? keyed[3]) === "authorize") {
-      authorize = readAuthorizeLiteral(source, masked, from + keyed[0].length, part.end, (message) => fail(message))
-      continue
+    const text = plain.slice(part.start, part.end)
+    const from = part.start + text.search(/\S/)
+    if (plain.startsWith("...", from)) return fail("the options of defineHandler are written out, not spread")
+    const [prefix, isAsync, starred] = METHOD_PREFIX.exec(plain.slice(from, part.end))!
+    const keyed = MEMBER_KEY.exec(plain.slice(from + prefix.length, part.end))
+    if (!keyed) return fail("the build reads the names of its options, so each is a plain name")
+    const at = from + prefix.length + keyed[0].length
+    const value = plain.slice(at, part.end)
+    const flag = (key: string): boolean => {
+      const literal = /^\s*:\s*(true|false)\s*$/.exec(value)
+      return literal ? literal[1] === "true" : fail(`${key} must be true or false`)
     }
-    const listed = /^\s*(?:middleware|(["'])middleware\1)\s*(?=[:(,]|$)/.exec(code)
-    if (listed) {
-      const rest = source.slice(part.start + listed[0].length, part.end)
-      middleware = rest.trim() === "" ? "middleware" : /^\s*:/.test(rest) ? rest.replace(/^\s*:/, "").trim() : undefined
-      if (middleware === undefined) return fail("middleware must be a list")
-      continue
+    switch (keyed[1] ?? keyed[2] ?? keyed[3]) {
+      case "authorize":
+        authorize = readAuthorizeLiteral(plain, masked, at, part.end, (message) => fail(message))
+        break
+      case "middleware":
+        if (value.trim() === "") middleware = "middleware"
+        else if (/^\s*:/.test(value)) middleware = value.replace(/^\s*:/, "").trim()
+        else return fail("middleware must be a list")
+        break
+      case "cache":
+        cache = true
+        break
+      case "batch":
+        batch = flag("batch")
+        break
+      case "prerender":
+        if (!/^\s*:\s*(?:true|false|\{[\s\S]*\})\s*$/.test(value))
+          return fail("prerender must be true or an object with inputs")
+        prerender = !/^\s*:\s*false\s*$/.test(value)
+        break
+      case "output":
+        output = true
+        break
+      case "events":
+        events = true
+        break
+      case "input":
+        input = true
+        break
+      case "websocket":
+        websocket = true
+        break
+      case "jsonRpc":
+        jsonRpc = true
+        break
+      case "mcp":
+        if (!mcpOn) throw new ScanError(HAMUR_E1171, {}, { at: `${shown}#${name}` })
+        mcp = true
+        ;({ named: mcpTools, metadata: mcpMetadata } = readMcpLiteral(plain, masked, at, part.end, `${shown}#${name}`))
+        break
+      case "meta":
+        meta = true
+        break
+      case "live":
+        live = flag("live")
+        break
+      case "form":
+        form = true
+        break
+      case "handler": {
+        handler = true
+        const code = masked.slice(at, part.end)
+        if (starred) generator = isAsync !== undefined
+        else if (/^\s*:\s*async\s+function\s*\*/.test(code)) generator = true
+        else if (/^\s*(?:\(|:\s*(?:async\s+)?(?:function\b|\(|[\w$]+\s*=>))/.test(code)) generator = false
+        handlerImport = importedCall(plain, masked, at, part.end)
+        break
+      }
+      case "route": {
+        const literal = /^\s*:\s*(["'])([^"'\n]*)\1\s*$/.exec(value)
+        if (!literal) return fail("route must be a string literal")
+        route = literal[2]
+        break
+      }
+      case "raw":
+        raw = flag("raw")
+        break
+      case "status": {
+        const literal = /^\s*:\s*(\d+)\s*$/.exec(value)
+        status = literal ? Number(literal[1]) : Number.NaN
+        if (!Number.isInteger(status) || status < 200 || status > 299) return fail(HAMUR_E2095.message)
+        break
+      }
+      case "method": {
+        const literal = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY|\*)\1\s*$/.exec(value)
+        if (!literal)
+          return fail(`method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`)
+        written = literal[2] as RouteMethod
+      }
     }
-    if (/^\s*(?:cache|(["'])cache\1)\s*(?=[:(,]|$)/.test(source.slice(part.start, part.end))) {
-      cache = true
-      continue
-    }
-    const flag = /^\s*(?:batch|(["'])batch\1)\s*(?=[:(,]|$)/.exec(source.slice(part.start, part.end))
-    if (flag) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(source.slice(part.start + flag[0].length, part.end))
-      if (!value) return fail("batch must be true or false")
-      batch = value[1] === "true"
-      continue
-    }
-    const prerenderKey = /^\s*(?:prerender|(["'])prerender\1)\s*(?=[:(,]|$)/.exec(source.slice(part.start, part.end))
-    if (prerenderKey) {
-      const value = source.slice(part.start + prerenderKey[0].length, part.end)
-      if (!/^\s*:\s*(?:true|false|\{[\s\S]*\})\s*$/.test(value))
-        return fail("prerender must be true or an object with inputs")
-      prerender = !/^\s*:\s*false\s*$/.test(value)
-      continue
-    }
-    const text = source.slice(part.start, part.end)
-    if (/^\s*(?:output|(["'])output\1)\s*(?=[:(,]|$)/.test(text)) {
-      output = true
-      continue
-    }
-    if (/^\s*(?:events|(["'])events\1)\s*(?=[:(,]|$)/.test(text)) {
-      events = true
-      continue
-    }
-    if (/^\s*(?:input|(["'])input\1)\s*(?=[:(,]|$)/.test(text)) {
-      input = true
-      continue
-    }
-    if (/^\s*(?:websocket|(["'])websocket\1)\s*(?=[:(,]|$)/.test(text)) {
-      websocket = true
-      continue
-    }
-    if (/^\s*(?:jsonRpc|(["'])jsonRpc\1)\s*(?=[:(,]|$)/.test(text)) {
-      jsonRpc = true
-      continue
-    }
-    const mcpKey = /^\s*(?:mcp|(["'])mcp\1)\s*(?=[:(,]|$)/.exec(text)
-    if (mcpKey) {
-      if (!mcpOn)
-        throw new ScanError(
-          HAMUR_E1171,
-          {},
-          {
-            at: `${shown}#${name}`,
-          },
-        )
-      mcp = true
-      ;({ named: mcpTools, metadata: mcpMetadata } = readMcpLiteral(
-        source,
-        masked,
-        part.start + mcpKey[0].length,
-        part.end,
-        `${shown}#${name}`,
-      ))
-      continue
-    }
-    if (/^\s*(?:meta|(["'])meta\1)\s*(?=[:(,]|$)/.test(text)) {
-      meta = true
-      continue
-    }
-    const liveKey = /^\s*(?:live|(["'])live\1)\s*(?=[:(,]|$)/.exec(text)
-    if (liveKey) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(liveKey[0].length))
-      if (!value) return fail("live must be true or false")
-      live = value[1] === "true"
-      continue
-    }
-    if (/^\s*(?:form|(["'])form\1)\s*(?=[:(,]|$)/.test(text)) {
-      form = true
-      continue
-    }
-    if (/^\s*async\s*\*\s*(?:handler|(["'])handler\1)\s*\(/.test(code)) {
-      handler = true
-      generator = true
-      continue
-    }
-    const handlerKey = /^\s*(?:async\s+)?(?:handler|(["'])handler\1)\s*(?=[:(,]|$)/.exec(text)
-    if (handlerKey) {
-      handler = true
-      const rest = code.slice(handlerKey[0].length)
-      generator = /^\s*:\s*async\s+function\s*\*/.test(rest)
-        ? true
-        : /^\s*(?:\(|:\s*(?:async\s+)?(?:function\b|\(|[\w$]+\s*=>))/.test(rest)
-          ? false
-          : undefined
-      handlerImport = importedCall(source, masked, part.start + handlerKey[0].length, part.end)
-      continue
-    }
-    const routeKey = /^\s*(?:route|(["'])route\1)\s*(?=[:(,]|$)/.exec(text)
-    if (routeKey) {
-      const value = /^\s*:\s*(["'])([^"'\n]*)\1\s*$/.exec(text.slice(routeKey[0].length))
-      if (!value) return fail("route must be a string literal")
-      route = value[2]
-      continue
-    }
-    const rawKey = /^\s*(?:raw|(["'])raw\1)\s*(?=[:(,]|$)/.exec(text)
-    if (rawKey) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(rawKey[0].length))
-      if (!value) return fail("raw must be true or false")
-      raw = value[1] === "true"
-      continue
-    }
-    const statusKey = /^\s*(?:status|(["'])status\1)\s*(?=[:(,]|$)/.exec(text)
-    if (statusKey) {
-      const value = /^\s*:\s*(\d+)\s*$/.exec(text.slice(statusKey[0].length))
-      status = value ? Number(value[1]) : Number.NaN
-      if (!Number.isInteger(status) || status < 200 || status > 299) return fail(HAMUR_E2095.message)
-      continue
-    }
-    const key = /^\s*(?:method|(["'])\s*method\s*\1)\s*(?=[:(,]|$)/.exec(code)
-    if (!key) continue
-    const value = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY|\*)\1\s*$/.exec(
-      text.slice(key[0].length),
-    )
-    if (!value) return fail(`method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`)
-    written = value[2] as RouteMethod
   }
   if (mcp) {
     if (route === undefined) return fail("mcp needs a route")
@@ -847,6 +805,7 @@ const LISTS = new Set(["tools", "resources", "prompts"])
 const METADATA_LITERAL = "mcp.resourceMetadata must be an object literal of string array literals; the build reads it"
 const STRING_LITERAL = /^\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)')\s*$/
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/
+const METHOD_PREFIX = /^(?:(async)(?![\w$])(?=\s*[*\w$"'])\s*)?(\*\s*)?/
 const MEMBER_KEY = /^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*(?=[:(,]|$)/
 
 /** The object literal that is the whole value between `start` (after the key) and `end`: its braces in masked code. */

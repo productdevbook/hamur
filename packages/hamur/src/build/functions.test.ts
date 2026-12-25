@@ -237,3 +237,41 @@ test("the stub of a handler a page names in entries has neither its id nor its o
   expect(both).not.toContain(list.id)
   expect(both).toContain(`export const now = /* @__PURE__ */ __hamurFunction("fedcba9876543210"`)
 })
+
+test("a comment beside an option, and quotes around its name, change nothing", () => {
+  const plain = parseFunctionExports(
+    file(`method: "GET", route: "/a", status: 202, middleware: [signedIn], prerender: true`),
+    "x",
+  )
+  expect(plain).toEqual([
+    { export: "y", method: "GET", route: "/a", status: 202, middleware: "[signedIn]", prerender: true },
+  ])
+  for (const options of [
+    `// read\nmethod: "GET", // the address\nroute: "/a", /* taken */ status: 202, // checked\nmiddleware: [signedIn], // built\nprerender: true`,
+    `method: "GET" /* read */, route: "/a" // the address\n, status: /* taken */ 202, middleware: [signedIn] // checked\n, prerender: true /* built */`,
+    `"method": "GET", 'route': "/a", "status": 202, "middleware": [signedIn], 'prerender': true`,
+  ])
+    expect(parseFunctionExports(file(options), "x"), options).toEqual(plain)
+})
+
+test("a refusal does not depend on a comment", () => {
+  for (const [options, message] of [
+    [`method: "POST", // kept\ncache: { maxAge: 60 }`, `cache needs method "GET"`],
+    [
+      `method: "GET", route: "/a", /* all */ raw: true, // kept\ncache: { maxAge: 60 }`,
+      "raw cannot be used with cache",
+    ],
+    [
+      `method: "GET", authorize: { action: "read" /* it */ }, // kept\ncache: { maxAge: 60 }`,
+      "authorize cannot be used with cache or prerender",
+    ],
+  ] as const)
+    expect(() => parseFunctionExports(file(options), "x"), options).toThrow(message)
+})
+
+test("an option whose name the build cannot read is refused", () => {
+  for (const options of [`["route"]: "/a"`, `"r\\u006fute": "/a"`, `get route() { return "/a"; }`])
+    expect(() => parseFunctionExports(file(options), "x"), options).toThrow(
+      'export "y": the build reads the names of its options, so each is a plain name',
+    )
+})
