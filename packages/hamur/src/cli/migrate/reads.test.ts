@@ -3210,22 +3210,16 @@ export const load = async ({ params: { id } }) => ({ name: (await getPost({ id }
 })
 
 test("a value the load only spreads goes to the handler with it", async () => {
-  const { after, left } = await planned({
-    "app/pages/a.load.ts": `const defaults = { theme: "dark" }
+  const { after, left } = await planned(
+    app(`import { api } from "@acme/api"
 
-export const load = () => {
-  const all = { ...defaults, id: "1" }
-  return { all }
-}
-`,
-    "app/pages/a.tsx": `import { useData } from "@hamur/adapter-react"
+const defaults = { theme: "dark" }
 
-export default function Page() {
-  const { all } = useData<{ all: { theme: string; id: string } }>()
-  return <p>{all.theme}</p>
+export const load = async () => {
+  return { name: await api.get({ ...defaults, id: "1" }), posts: 0 }
 }
-`,
-  })
+`),
+  )
   expect(left).toEqual([])
   expect(Object.values(after).join("\n")).toContain('const defaults = { theme: "dark" }')
 })
