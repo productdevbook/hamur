@@ -310,7 +310,7 @@ async function apply(
       const outer = toMap(next.map)
       const inner = remapped ? map : incoming.encoded ? decodeInlineMap(incoming.encoded) : undefined
       map = inner ? compose(outer, inner) : outer
-      remapped = true
+      remapped = changed = true
     }
     if (next.code !== code) {
       code = next.code
