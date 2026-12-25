@@ -1411,6 +1411,20 @@ describe.skipIf(!ported)('<SortableList />', () => {
       expect(announced()).toBe('')
     })
 
+    it('rechecks canMove when dropping an unchanged list', async () => {
+      const onValueChange = vi.fn()
+      let allowed = true
+      const canMove = () => allowed
+      await render(<Basic rootProps={{ canMove, onValueChange }} />)
+      await grabAndStep(BANANAS, ['ArrowDown'])
+      allowed = false
+      await pressKey(' ')
+      await settle()
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(order()).toEqual(FRUITS)
+      expectNotGrabbed()
+    })
+
     it('calls canMove with the item, from, to and the committed value', async () => {
       const canMove = vi.fn(() => true)
       await render(<Basic rootProps={{ canMove }} />)
