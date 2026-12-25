@@ -50,6 +50,33 @@ try {
     }
     assert.deepEqual(counts, [1, 1, 1, 1, 1])
   }
+  if (!process.argv[2] || process.argv[2] === 'focus') {
+    const failures: string[] = []
+    for (const id of ['slider', 'image-cropper', 'media-player']) {
+      for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+        await page.goto(site.url + '/ui/components/' + id + '?framework=' + fw, { waitUntil: 'networkidle' })
+        const inputs = page.locator('.cp-stage-main input[type=range]')
+        await inputs.first().waitFor({ state: 'attached' })
+        await page.mouse.move(0, 0)
+        await page.keyboard.press('Tab')
+        for (const input of await inputs.all()) {
+          const shadow = () => input.evaluate((node) => getComputedStyle(node.parentElement!).boxShadow)
+          const before = await shadow()
+          await input.focus()
+          await page.waitForTimeout(250)
+          if (!(await input.getAttribute('aria-label'))) failures.push(id + ' ' + fw + ' unnamed')
+          if (before === await shadow()) failures.push(id + ' ' + fw + ' missing focus')
+          if (process.env.PICTURES) {
+            const box = (await input.boundingBox())!
+            const clip = { x: Math.max(0, box.x - 50), y: Math.max(0, box.y - 20), width: 120, height: 54 }
+            console.log(id, fw)
+            console.log('PIC ' + (await page.screenshot({ type: 'jpeg', clip })).toString('base64'))
+          }
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

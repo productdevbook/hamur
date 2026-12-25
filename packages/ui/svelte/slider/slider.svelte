@@ -16,12 +16,15 @@
   let {
     ref = $bindable(null),
     class: className,
+    children,
+    'aria-label': ariaLabel,
+    getAriaLabel,
     defaultValue,
     value,
     min = 0,
     max = 100,
     ...restProps
-  }: SliderRootProps & { class?: ClassValue } = $props()
+  }: SliderRootProps & { class?: ClassValue; getAriaLabel?: (index: number) => string } = $props()
 
   const values = $derived([value ?? defaultValue ?? [min, max]].flat())
 </script>
@@ -37,12 +40,18 @@
   thumbAlignment="edge"
   {...restProps}
 >
+  {@render children?.()}
   <SliderPrimitive.Control class={sliderControlClassName}>
     <SliderPrimitive.Track data-slot="slider-track" class={sliderTrackClassName}>
       <SliderPrimitive.Indicator data-slot="slider-range" class={sliderRangeClassName} />
     </SliderPrimitive.Track>
     {#each values, index (index)}
-      <SliderPrimitive.Thumb data-slot="slider-thumb" class={sliderThumbClassName} />
+      <SliderPrimitive.Thumb
+        data-slot="slider-thumb"
+        aria-label={ariaLabel ?? undefined}
+        {getAriaLabel}
+        class={sliderThumbClassName}
+      />
     {/each}
   </SliderPrimitive.Control>
 </SliderPrimitive.Root>

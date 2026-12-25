@@ -14,6 +14,8 @@ import { cn } from '../../styles/utils.ts'
 // `max`, `v-model:value`'s listener) falls through to the Base UI root.
 const props = defineProps<{
   class?: HTMLAttributes['class']
+  ariaLabel?: string
+  getAriaLabel?: (index: number) => string
   value?: number | readonly number[]
   defaultValue?: number | readonly number[]
 }>()
@@ -29,6 +31,7 @@ const thumbs = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().leng
     :value="value"
     thumb-alignment="edge"
   >
+    <slot />
     <SliderPrimitive.Control :class="sliderControlClassName">
       <SliderPrimitive.Track data-slot="slider-track" :class="sliderTrackClassName">
         <SliderPrimitive.Indicator data-slot="slider-range" :class="sliderRangeClassName" />
@@ -36,6 +39,8 @@ const thumbs = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().leng
       <SliderPrimitive.Thumb
         v-for="index in thumbs()"
         :key="index"
+        :aria-label="ariaLabel"
+        :get-aria-label="getAriaLabel"
         data-slot="slider-thumb"
         :class="sliderThumbClassName"
       />

@@ -10,12 +10,15 @@ import { cn } from '../styles/utils.ts'
 
 function Slider({
   className,
+  children,
+  'aria-label': ariaLabel,
+  getAriaLabel,
   defaultValue,
   value,
   min = 0,
   max = 100,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & Pick<SliderPrimitive.Thumb.Props, 'getAriaLabel'>) {
   const values = [value ?? defaultValue ?? [min, max]].flat()
 
   return (
@@ -29,6 +32,7 @@ function Slider({
       thumbAlignment="edge"
       {...props}
     >
+      {children}
       <SliderPrimitive.Control className={sliderControlClassName}>
         <SliderPrimitive.Track data-slot="slider-track" className={sliderTrackClassName}>
           <SliderPrimitive.Indicator data-slot="slider-range" className={sliderRangeClassName} />
@@ -37,6 +41,8 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            aria-label={ariaLabel}
+            getAriaLabel={getAriaLabel}
             className={sliderThumbClassName}
           />
         ))}
@@ -45,4 +51,7 @@ function Slider({
   )
 }
 
-export { Slider }
+const SliderLabel = SliderPrimitive.Label
+const SliderValue = SliderPrimitive.Value
+
+export { Slider, SliderLabel, SliderValue }
