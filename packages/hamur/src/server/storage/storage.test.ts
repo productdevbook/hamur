@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdir, mkdtemp, readdir, rmdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -1157,23 +1157,16 @@ describe("storage metadata details", () => {
 })
 
 describe("fs driver files", () => {
-  test("a sweep skips a key held for replacement and a later sweep keeps the published value", async () => {
+  test("a sweep preserves a replacement published after it read an expired header", async () => {
     const base = await tempDir()
     const writer = fsDriver({ base })
     await writer.setItem("shared", new Uint8Array([1]), Date.now() - 1)
-    const lock = join(base, "shared.lock")
-    await mkdir(lock)
-    try {
-      const sweeping = fsDriver({ base }, "session", { sweepEveryMs: 60_000 })
-      await sweeping.dispose?.()
-      expect(await readdir(base)).toContain("shared.data")
-    } finally {
-      await rmdir(lock)
-    }
-    await writer.setItem("shared", new Uint8Array([2]))
-    const next = fsDriver({ base }, "session", { sweepEveryMs: 60_000 })
-    await next.dispose?.()
-    expect(await next.getItem("shared")).toEqual(new Uint8Array([2]))
+    const sweeping = fsDriver({ base }, "session", {
+      sweepEveryMs: 60_000,
+      beforeSweepRename: () => writer.setItem("shared", new Uint8Array([2])),
+    })
+    await sweeping.dispose?.()
+    expect(await writer.getItem("shared")).toEqual(new Uint8Array([2]))
     expect(await readdir(base)).toEqual(["shared.data"])
   })
 
