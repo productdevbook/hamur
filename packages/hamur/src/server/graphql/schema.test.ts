@@ -43,6 +43,14 @@ type Query {
 type Mutation { renamePost(input: RenamePostInput!): Post! }
 `
 
+test("a directive that may stand once is refused on an extension of the schema too", () => {
+  const errors = build({
+    "a.graphql": "directive @tag on SCHEMA schema @tag { query: Query } type Query { a: Int }",
+    "b.graphql": "extend schema @tag",
+  }).errors.map(formatSchemaError)
+  expect(errors).toEqual(['server/graphql/b.graphql:1:15 The directive "@tag" can only be used once at this location.'])
+})
+
 describe("buildSchema: the compact schema", () => {
   test("shape, order and omitted keys", () => {
     const compact = compactOf(BLOG)

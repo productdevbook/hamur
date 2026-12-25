@@ -1447,15 +1447,14 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
       roots.set(entry.operation, { name: entry.type.name.value, file, at: entry })
     }
   }
-  if (hasSchemaDefinition) {
-    const [definition] = schemaDefinitions
-    addRoots(definition!.file, definition!.node.operationTypes)
-    checkDirectives(located(definition!.file, definition!.node.directives), "SCHEMA")
-  }
-  for (const extension of schemaExtensions) {
-    addRoots(extension.file, extension.node.operationTypes)
-    checkDirectives(located(extension.file, extension.node.directives), "SCHEMA")
-  }
+  const [definition] = schemaDefinitions
+  if (definition) addRoots(definition.file, definition.node.operationTypes)
+  for (const extension of schemaExtensions) addRoots(extension.file, extension.node.operationTypes)
+  const schemaParts = definition ? [definition, ...schemaExtensions] : schemaExtensions
+  checkDirectives(
+    schemaParts.flatMap(({ file, node }) => located(file, node.directives)),
+    "SCHEMA",
+  )
   if (!hasSchemaDefinition) {
     for (const operation of ROOT_OPERATIONS) {
       const name = DEFAULT_ROOT_NAMES[operation]
