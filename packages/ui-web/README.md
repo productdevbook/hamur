@@ -533,7 +533,9 @@ what the input would.
   `<hamur-color-picker-trigger>` the editor parts go in the Popover parts under the picker's name
   (`-portal`, `-positioner`, `-popup`, `-close`); the picker adds the popover element they share
   (`hamur-color-picker-popover`, hidden) when the first of them upgrades. `default-open` and `modal`
-  are the picker's attributes and `openchange` its event. A `<hamur-color-swatch>` or
+  are the picker's attributes and `openchange` its event. Set `actionsRef` to `{ current: null }`
+  before connecting the picker. Its `current` exposes `close()` and `unmount()`, both returning
+  `void`. The `onOpenChangeComplete(open)` callback receives a boolean after each transition. A `<hamur-color-swatch>` or
   `<hamur-color-swatch-picker>` inside the picker, its popup included, shows and sets its color.
 
 ## Collection inputs

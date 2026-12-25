@@ -218,6 +218,8 @@ const popup = definePopup(
             defaultOpen: (picker as Props).open === true || picker.hasAttribute('default-open'),
             modal: modalOf(picker),
             onOpenChange: openChanges.get(picker),
+            onOpenChangeComplete: (open: boolean) => (picker as Props).onOpenChangeComplete?.(open),
+            actionsRef: (picker as Props).actionsRef,
           }
         },
         bind(_, instance, { host }) {
@@ -552,8 +554,13 @@ type SliderParts = Elements<
 >
 type WheelParts = Elements<typeof colorPickerWheelPrimitive, typeof colorPickerWheelTags>
 
+type PickerRoot = InstanceType<PickerParts['Root']> & {
+  actionsRef?: { current: { close(): void; unmount(): void } | null }
+  onOpenChangeComplete?: (open: boolean) => void
+}
+
 export const ColorPicker: {
-  Root: PickerParts['Root']
+  Root: { new (): PickerRoot; prototype: PickerRoot }
   Trigger: PopoverParts['Trigger']
   Portal: PopoverParts['Portal']
   Positioner: PopoverParts['Positioner']

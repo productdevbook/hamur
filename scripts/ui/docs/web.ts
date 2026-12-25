@@ -89,7 +89,9 @@ export function readWeb(root: string, id: string): WebComponent | null {
       parts.set(name, partOf(declaration))
     }
   }
-  if (id === 'form' || id === 'field')
+  if (id === 'color-picker')
+    parts.get('Root')?.names.push({ name: 'onOpenChangeComplete', kind: 'property', property: null })
+  if (id === 'form' || id === 'field' || id === 'color-picker')
     parts.get('Root')?.names.push({ name: 'actionsRef', kind: 'property', property: null })
   return parts.size ? { index, parts } : null
 }
