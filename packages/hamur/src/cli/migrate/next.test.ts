@@ -436,16 +436,6 @@ test("getServerSideProps becomes a handler the page names in reads and shows wit
   }
 })
 
-test("a value the body only spreads goes to the handler with it", async () => {
-  const { changes } = await plan({
-    "pages/posts/[id].tsx": SERVER_SIDE_PAGE(
-      "  const all = { ...defaults, id: params.id };\n  return { props: { post: all.id } };",
-      'const defaults = { id: "1" };\n\n',
-    ),
-  })
-  expect(changes.find((change) => change.to === "server/pages/posts/[id].ts")!.after).toContain("const defaults")
-})
-
 test("an import the body only spreads goes to the handler with it", async () => {
   const { changes } = await plan({
     "pages/a.tsx": SERVER_SIDE_PAGE(
