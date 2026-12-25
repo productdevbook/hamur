@@ -13,7 +13,6 @@ export type PeerBuild = Pick<Bun.BuildConfig, "target" | "conditions" | "define"
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const PROBE_ENTRY = "__hamur-peer-probe.mjs"
 const PROBE_SCRIPT = join(import.meta.dir, "peer-probe.ts")
-const probed = new Map<string, Promise<string | undefined>>()
 
 function peerName(specifier: string): string {
   return specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0]!
@@ -237,7 +236,7 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
             }
           : base
       const external = new Set(config.external ?? [])
-      const key = JSON.stringify([rootDir, config.target, config.conditions, config.define])
+      const probed = new Map<string, Promise<string | undefined>>()
       let queue: Map<string, (file: string | undefined) => void> | undefined
 
       async function flush(): Promise<void> {
@@ -248,8 +247,7 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
       }
 
       function fromRoot(specifier: string): Promise<string | undefined> {
-        const id = `${key}\0${specifier}`
-        const known = probed.get(id)
+        const known = probed.get(specifier)
         if (known) return known
         if (!queue) {
           queue = new Map()
@@ -257,7 +255,7 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
         }
         const { promise, resolve: done } = Promise.withResolvers<string | undefined>()
         queue.set(specifier, done)
-        probed.set(id, promise)
+        probed.set(specifier, promise)
         return promise
       }
 

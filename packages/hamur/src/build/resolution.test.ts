@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
+import { peerPlugin } from "./peers.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -78,6 +79,32 @@ test("a linked package that brings its own zustand leaves one copy in the client
   )
   expect(copies).toHaveLength(1)
   expect(deduped.server).not.toContain("ZUSTAND_LINKED_COPY")
+}, 60_000)
+
+test("dedupe resolves changed package exports on the next build in one process", async () => {
+  const app = await createApp(
+    { "app/pages/index.ts": PAGE },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({framework:"fake",build:{dedupe:["zustand"]}}));`,
+  )
+  apps.push(app)
+  await linkedStore(app)
+  await app.write("node_modules/zustand/next.js", 'export default "NEXT_COPY"')
+  const hamur = await createContext({ rootDir: app.root })
+  const plugin = peerPlugin(hamur, { target: "browser" })
+  const bundle = async (entry: string) => {
+    await app.write(
+      "node_modules/zustand/package.json",
+      JSON.stringify({ name: "zustand", type: "module", exports: `./${entry}.js` }),
+    )
+    const result = await Bun.build({
+      entrypoints: [join(app.root, "app/pages/index.ts")],
+      target: "browser",
+      plugins: [plugin],
+    })
+    return result.outputs[0]!.text()
+  }
+  expect(await bundle("index")).toContain("ZUSTAND_APP_COPY")
+  expect(await bundle("next")).toContain("NEXT_COPY")
 }, 60_000)
 
 test("two files whose names differ only in case are each imported by their own name, in the client and the server", async () => {
