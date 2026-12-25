@@ -16,6 +16,34 @@ test("parses plain, quoted, exported and commented lines", () => {
   expect(parsed).toEqual({ A: "1", B: "two", C: "x # y", D: "q", E: "val", F: "a\nb" })
 })
 
+test("a double-quoted value ends at the first quote that is not escaped", () => {
+  const parsed = parseDotenv(
+    [
+      String.raw`JSON="{\"a\":1}" # note`,
+      String.raw`SLASH="a\\" # "note"`,
+      String.raw`DIR="C:\data\"`,
+      String.raw`SINGLE='a\' # 'note'`,
+    ].join("\n"),
+  )
+  expect(parsed).toEqual({ JSON: '{"a":1}', SLASH: "a\\\\", DIR: "C:\\data\\", SINGLE: "a\\" })
+})
+
+test("a reset keeps a value that the caller set after the load", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-dotenv-"))
+  try {
+    const file = join(dir, ".env.custom")
+    await writeFile(file, "HAMUR_RESET_KEPT=file\nHAMUR_RESET_UNDONE=file\n")
+    await loadDotenv(file)
+    process.env.HAMUR_RESET_KEPT = "caller"
+    resetDotenv()
+    expect(process.env.HAMUR_RESET_KEPT).toBe("caller")
+    expect(process.env.HAMUR_RESET_UNDONE).toBeUndefined()
+  } finally {
+    delete process.env.HAMUR_RESET_KEPT
+    await rm(dir, { recursive: true })
+  }
+})
+
 test("loadDotenv does not override existing variables", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-dotenv-"))
   try {
