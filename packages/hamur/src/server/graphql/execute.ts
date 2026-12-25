@@ -620,9 +620,8 @@ function executeObject(
 
 function observeRemaining(items: unknown[], start: number): void {
   for (let i = start; i < items.length; i++) {
-    // An unread getter may start work or throw another error.
-    const item: unknown = Object.getOwnPropertyDescriptor(items, i)?.value
-    if (item && typeof item === "object") void Promise.resolve(item).catch(() => {})
+    const item = items[i]
+    if (item instanceof Promise) void item.catch(() => {})
   }
 }
 

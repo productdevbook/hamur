@@ -290,6 +290,12 @@ describe("resolvers that return what the schema cannot hold", () => {
       const listener = (reason: unknown) => void unhandled.push(reason)
       const slow = Promise.withResolvers<number>()
       const later = Promise.withResolvers<number>()
+      let started = 0
+      const lazy = {
+        then() {
+          started++
+        },
+      }
       const first = new Error("first")
       const fail = () => {
         throw first
@@ -308,7 +314,7 @@ describe("resolvers that return what the schema cannot hold", () => {
                 return fail()
               },
             }),
-            items: () => [slow.promise, null, later.promise],
+            items: () => [slow.promise, null, later.promise, lazy],
             broken: function* () {
               yield slow.promise
               throw first
@@ -319,6 +325,7 @@ describe("resolvers that return what the schema cannot hold", () => {
         if (name === "list items") later.reject(new Error("last"))
         await Bun.sleep(10)
         expect(unhandled).toEqual([])
+        expect(started).toBe(0)
         expect(result.data).toEqual(data)
         expect(result.errors).toHaveLength(1)
         expect(result.errors![0]!.path).toEqual([...path])
