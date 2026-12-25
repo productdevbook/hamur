@@ -32,6 +32,18 @@ const pointerAt = (clientX: number) => ({
 describe('<Slider.Root /> range variables', () => {
   const { render, renderToString } = createRenderer()
 
+  it('accepts a decimal step that leaves exactly the minimum distance', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{ defaultValue: [0.1, 0.3], min: 0, max: 1, step: 0.1, minStepsBetweenValues: 1 }}
+      />,
+    )
+    await key(inputs()[0], 'ArrowRight')
+    expect(inputs()[0].value).toBe('0.2')
+    await key(inputs()[0], 'ArrowRight')
+    expect(inputs()[0].value).toBe('0.2')
+  })
+
   it.each([
     { name: 'one value', rootProps: { defaultValue: 30 }, expected: ['0%', '30%'] },
     { name: 'two values', rootProps: { defaultValue: [20, 60] }, expected: ['20%', '60%'] },
