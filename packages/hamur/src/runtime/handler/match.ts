@@ -92,8 +92,8 @@ export function answersPage(context: MatchContext, request: RequestInput, url: U
   }
 }
 
-/** `getCallContext`: from the URL and the id table alone, so server middleware can read it. */
-export function actionCallOf(context: MatchContext, request: Request): ReturnType<typeof getCallContext> {
+/** `getCallContext`: from the current request and the id table, so server middleware can read it. */
+export function actionCallOf(context: MatchContext, request: RequestInput): ReturnType<typeof getCallContext> {
   const { table, serverRouter, serverFunctions } = context
   try {
     const url = new URL(request.url)
@@ -102,7 +102,7 @@ export function actionCallOf(context: MatchContext, request: Request): ReturnTyp
       const entry = serverFunctions.get(id)
       return entry && { name: entry.name, calledFrom: "fetch" }
     }
-    const routed = serverRouter.match(url.pathname, request.method)?.route.fn
+    const routed = answeringRoute(context.find(url.pathname, request.method), request)?.fn
     if (routed) return { name: routed.name, calledFrom: "route" }
     const called = request.method === "POST" ? url.searchParams.get(FORM_KEY) : null
     if (called === null || serverRouter.match(url.pathname, request.method)) return undefined
