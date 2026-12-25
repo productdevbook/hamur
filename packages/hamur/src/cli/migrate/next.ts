@@ -12,6 +12,7 @@ import {
 } from "../../build/source-scan.ts"
 import { exportsOf, importsOf, specifierQuotes } from "./engine.ts"
 import { HANDLER_ADDRESS } from "./load-body.ts"
+import { usesOf } from "./load-file.ts"
 import { pageRead } from "./page-read.ts"
 import { nextLinkHref } from "./renames.ts"
 import type { FixResult, MigrationRow, MigrationSource, Rewrite, SourceFile, Status } from "./types.ts"
@@ -24,8 +25,7 @@ const SPECIFIERS = /^(?:next|@next\/[^/]+)(?:\/|$)|^next-/
 export const code = (text: string): string => `\`${text}\``
 export const importedFrom = (name: string, from: string): string => `${code(name)} (${code(from)})`
 export const capital = (word: string): string => word[0]!.toUpperCase() + word.slice(1)
-export const used = (masked: string, name: string): boolean =>
-  new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(masked)
+export const used = (masked: string, name: string): boolean => usesOf(masked, name).length > 0
 
 /** A file convention, at the root of `app/` or `pages/` and under `src/`: the first row whose glob matches a file is its row. */
 function files(
