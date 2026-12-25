@@ -197,6 +197,22 @@ describe("plans", () => {
     expect(plans.groups.get(operation.selectionSet.selections[0] as FieldNode)).toHaveLength(8)
   })
 
+  test("an input field or variable named like a member of Object.prototype is absent until it is given", async () => {
+    const schema = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse("input I { constructor: String toString: Int } type Query { keys(i: I): String }"),
+      },
+    ]).schema!
+    const { run } = await setup(
+      { Query: { keys: (_: unknown, { i }: { i: object }) => JSON.stringify(Object.keys(i)) } },
+      schema,
+    )
+    const fromVariable = await run("query($i: I) { keys(i: $i) }", { i: {} })
+    const fromLiteral = await run("query($constructor: String) { keys(i: { constructor: $constructor }) }")
+    expect([fromVariable.data, fromLiteral.data]).toEqual([{ keys: "[]" }, { keys: "[]" }])
+  })
+
   test("list literals and nested defaults are fresh for each call", async () => {
     const schema = buildSchema([
       {
