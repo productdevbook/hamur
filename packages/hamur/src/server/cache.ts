@@ -1547,7 +1547,7 @@ export function createCache<T>(
       const marker = `seeded:${key}`
       if (await storage.hasItem(marker)) return undefined
       const found = await seed()
-      if (!found || !valid(found.value) || !Number.isFinite(found.mtime)) return undefined
+      if (!found || !valid(found.value) || !Number.isFinite(found.mtime) || skipsCaches(event)) return undefined
       if ((await storage.increment(marker)) !== 1) return undefined
       const names = [...new Set([...known, ...(found.tags ?? []).filter((tag) => typeof tag === "string")])]
       const fill: CacheFill = {
