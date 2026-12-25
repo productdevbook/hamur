@@ -1439,12 +1439,13 @@ function fileEdits(
       const written = /^<([\w-]+)/.exec(masked.slice(entry.at))![1]!
       if (written !== fix.to) edits.push({ start: entry.at + 1, end: entry.at + 1 + written.length, text: fix.to })
       need(setup, fix.from, fix.to, fix.to, fix.default)
-      if (fix.to === fix.name || closed.has(fix.name)) continue
+      if (closed.has(fix.name)) continue
       closed.add(fix.name)
       for (const range of file.template) {
         for (const end of masked
           .slice(range.start, range.end)
           .matchAll(new RegExp(`</(${fix.name}|${kebab(fix.name)})(?=[\\s>])`, "g"))) {
+          if (end[1] === fix.to) continue
           const start = range.start + end.index + 2
           edits.push({ start, end: start + end[1]!.length, text: fix.to })
         }
@@ -2127,6 +2128,9 @@ export async function writePlan(
   let written = 0
   const changed = (path: string) =>
     new CliError("HAMUR_E0207", diagnostic("HAMUR_E0207", { file: path, command, written, total: plan.changes.length }))
+  const taken = (path: string) => (error: NodeJS.ErrnoException) => {
+    throw error.code === "EEXIST" ? changed(path) : error
+  }
   for (const change of plan.changes) {
     const file = join(real, change.path)
     const target = join(real, change.to)
@@ -2134,9 +2138,7 @@ export async function writePlan(
       const source = await lstat(file).catch(() => undefined)
       if (!source?.isFile()) throw changed(change.path)
       await mkdir(dirname(target), { recursive: true })
-      await copyFile(file, target, constants.COPYFILE_EXCL).catch(() => {
-        throw changed(change.to)
-      })
+      await copyFile(file, target, constants.COPYFILE_EXCL).catch(taken(change.to))
       await rm(file)
       await removeEmpty(real, change.path)
     } else if (change.remove) {
@@ -2146,17 +2148,17 @@ export async function writePlan(
       await removeEmpty(real, change.path)
     } else if (change.before === undefined) {
       await mkdir(dirname(target), { recursive: true })
-      await writeFile(target, change.after, { flag: "wx" }).catch(() => {
-        throw changed(change.to)
-      })
+      await writeFile(target, change.after, { flag: "wx" }).catch(taken(change.to))
     } else if (change.to !== change.path) {
       const current = await readFile(file, "utf8").catch(() => undefined)
       if (current !== change.before) throw changed(change.path)
       const { mode } = await stat(file)
       await mkdir(dirname(target), { recursive: true })
-      await writeFile(target, change.after, { flag: "wx", mode: mode & 0o777 }).catch(() => {
-        throw changed(change.to)
-      })
+      await writeFile(target, change.after, { flag: "wx", mode: mode & 0o777 }).catch(taken(change.to))
+      if ((await readFile(file, "utf8").catch(() => undefined)) !== change.before) {
+        await rm(target)
+        throw changed(change.path)
+      }
       await rm(file)
       await removeEmpty(real, change.path)
     } else if (!(await writeAtomically(file, change.before, change.after))) throw changed(change.path)
