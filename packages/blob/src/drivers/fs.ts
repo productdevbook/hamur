@@ -1,3 +1,4 @@
+import { useLogger } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
 import { createHash, randomUUID } from "node:crypto"
 import { openAsBlob } from "node:fs"
@@ -124,6 +125,38 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
     } catch (error) {
       if (isMissing(error)) return undefined
       throw error
+    }
+  }
+
+  async function acquire<T>(
+    pathname: string,
+    read: (file: string, meta: Meta) => Promise<T | undefined>,
+    exhausted?: T,
+  ): Promise<T | undefined> {
+    for (let tries = 0; tries < 3; tries++) {
+      const meta = await readMeta(pathname)
+      if (!meta) return undefined
+      try {
+        const value = await read(objectFile(pathname, meta.id), meta)
+        if (value !== undefined) return value
+      } catch (error) {
+        if (!isMissing(error)) throw error
+      }
+    }
+    return exhausted
+  }
+
+  let warned = false
+  const leftovers = new Map<string, boolean>()
+  async function cleanup(file: string, recursive: boolean) {
+    try {
+      await rm(file, { recursive, force: true })
+    } catch {
+      if (!warned) {
+        warned = true
+        useLogger().child({ name: "blob" }).warn("The file store could not remove old blob data after publication")
+      }
+      if (leftovers.size < 100) leftovers.set(file, recursive)
     }
   }
 
@@ -297,24 +330,21 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
           await rm(target, { force: true }).catch(() => {})
           throw error
         }
-        if (previous && previous.id !== id) await rm(objectFile(pathname, previous.id), { force: true })
+        const retry = leftovers.entries().next().value
+        if (retry) {
+          leftovers.delete(retry[0])
+          await cleanup(...retry)
+        }
+        if (previous && previous.id !== id) await cleanup(objectFile(pathname, previous.id), false)
       })
       return objectOf(pathname, meta)
     },
-    async get(pathname) {
-      const meta = await readMeta(pathname)
-      if (!meta) return undefined
-      const file = objectFile(pathname, meta.id)
-      if (typeof Bun !== "undefined") {
+    get(pathname) {
+      return acquire<Blob>(pathname, async (file, meta) => {
+        if (typeof Bun === "undefined") return openAsBlob(file, { type: meta.contentType })
         const blob = Bun.file(file, { type: meta.contentType })
         return (await blob.exists()) ? blob : undefined
-      }
-      try {
-        return await openAsBlob(file, { type: meta.contentType })
-      } catch (error) {
-        if (isMissing(error)) return undefined
-        throw error
-      }
+      })
     },
     async head(pathname) {
       const meta = await readMeta(pathname)
@@ -353,21 +383,15 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
           await rm(metaFile(pathname), { force: true })
         })
     },
-    async open(pathname, etag, range) {
-      for (let tries = 0; tries < 3; tries++) {
-        const meta = await readMeta(pathname)
-        if (!meta) return undefined
-        if (meta.etag !== etag) return "changed"
-        let handle: FileHandle
-        try {
-          handle = await open(objectFile(pathname, meta.id), "r")
-        } catch (error) {
-          if (isMissing(error)) continue
-          throw error
-        }
-        return streamOf(handle, range?.start ?? 0, range?.end ?? meta.size - 1)
-      }
-      return "changed"
+    open(pathname, etag, range) {
+      return acquire<ReadableStream<Uint8Array> | "changed">(
+        pathname,
+        async (file, meta) => {
+          if (meta.etag !== etag) return "changed"
+          return streamOf(await open(file, "r"), range?.start ?? 0, range?.end ?? meta.size - 1)
+        },
+        "changed",
+      )
     },
     async presign() {
       throw presignUnavailable("fs")
@@ -402,7 +426,7 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
           contentType: record.contentType,
           customMetadata: record.customMetadata,
         })
-        await rm(folder, { recursive: true, force: true })
+        await cleanup(folder, true)
         return stored
       },
       async abort(pathname, uploadId) {
