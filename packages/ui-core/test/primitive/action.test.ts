@@ -52,7 +52,8 @@ describe('switchPrimitive: checkedChangeAction', () => {
 
   it('consumes a lazy thenable once per change', async () => {
     const write = vi.fn((resolve: () => void) => resolve())
-    const instance = create({ checkedChangeAction: () => ({ then: write }) })
+    const lazy = Object.defineProperty({}, 'then', { value: write })
+    const instance = create({ checkedChangeAction: () => lazy })
     instance.api.toggle()
     await flush()
     expect(write).toHaveBeenCalledTimes(1)
