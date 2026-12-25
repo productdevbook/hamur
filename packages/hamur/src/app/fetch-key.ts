@@ -16,6 +16,13 @@ function stable(value: unknown): string {
   })
 }
 
+/** A body whose content cannot be read at once, so it can be no part of a key. */
+export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView {
+  return (
+    body instanceof Blob || body instanceof ReadableStream || body instanceof ArrayBuffer || ArrayBuffer.isView(body)
+  )
+}
+
 // `JSON.stringify` reads these bodies as `{}`, so each is written out under a name no option has.
 function bodyIdentity(url: string, body: unknown): Record<string, unknown> {
   if (body === undefined) return {}
@@ -27,8 +34,7 @@ function bodyIdentity(url: string, body: unknown): Record<string, unknown> {
     ])
     return { multipart: pairs }
   }
-  if (body instanceof Blob || body instanceof ReadableStream || body instanceof ArrayBuffer || ArrayBuffer.isView(body))
-    throw new DiagnosticError(HAMUR_E3087, { url, type: body.constructor.name })
+  if (isOpaqueBody(body)) throw new DiagnosticError(HAMUR_E3087, { url, type: body.constructor.name })
   return { body }
 }
 
