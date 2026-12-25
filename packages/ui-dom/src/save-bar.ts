@@ -603,10 +603,9 @@ function createSaveBarRuntime(context: {
     else console.error(error)
   }
 
-  const saveTogether = (reason: SaveBarReason, event: Event): Promise<boolean> => {
+  const saveTogether = (forms: Tracked[], reason: SaveBarReason, event: Event): Promise<boolean> => {
     const current = createRun(true)
     const abort = new AbortController()
-    const forms = trackedForms()
     const commits = forms.map(({ baseline }) => baseline.capture())
     const values = mergeSaveBarValues(forms.map(({ baseline }) => baseline.getValues()))
     const details: SaveBarSaveEventDetails = {
@@ -695,12 +694,12 @@ function createSaveBarRuntime(context: {
     syncForms()
     check(reason, event)
     if (!state.dirty) return Promise.resolve(true)
-    const forms = dirtyForms()
+    const forms = options.saveAction ? trackedForms() : dirtyForms()
     if (!validate(forms)) {
       dispatch([{ type: 'invalid' }], reason, event)
       return Promise.resolve(false)
     }
-    return options.saveAction ? saveTogether(reason, event) : submitForms(forms, event)
+    return options.saveAction ? saveTogether(forms, reason, event) : submitForms(forms, event)
   }
 
   const discard = (

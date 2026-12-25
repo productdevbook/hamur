@@ -206,6 +206,26 @@ describe('<SaveBar />', () => {
   })
 
   describe('prop: saveAction', () => {
+    it('validates untouched forms included in a combined save', async () => {
+      const saveAction = vi.fn()
+      await render(
+        <div>
+          <form id="profile">
+            <input name="name" data-testid="name" />
+          </form>
+          <form id="billing">
+            <input name="city" data-testid="city" required />
+          </form>
+          <Bar forms={['profile', 'billing']} saveAction={saveAction} />
+        </div>,
+      )
+      await settle()
+      await type('name', 'Grace')
+      await click(saveButton())
+      expect(saveAction).not.toHaveBeenCalled()
+      expect(bar()).toHaveAttribute('data-failed')
+    })
+
     it('is called once with the values of every form, and is pending until it settles', async () => {
       const action = deferred()
       const saveAction = vi.fn(
