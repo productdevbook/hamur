@@ -89,5 +89,7 @@ export function readWeb(root: string, id: string): WebComponent | null {
       parts.set(name, partOf(declaration))
     }
   }
+  if (id === 'form' || id === 'field')
+    parts.get('Root')?.names.push({ name: 'actionsRef', kind: 'property', property: null })
   return parts.size ? { index, parts } : null
 }

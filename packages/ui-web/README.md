@@ -165,6 +165,9 @@ what the input would.
   `errors` is a property too. A CheckboxGroup submits the values of its checked checkboxes that
   belong to the form, are connected and are not disabled (a disabled `<fieldset>` included). New
   `errors` after a submit focus the first invalid field once the fields show them.
+- **Imperative validation.** Assign `{ current: null }` to a form or field's `actionsRef` property.
+  Call `ref.current.validate()` to validate it or `ref.current.validate('email')` on a form to
+  validate only the named field. Both return `void`. The ref clears when the element disconnects.
 - **Messages.** A `<hamur-field-error>` with no children shows the error's message (a list when
   there are several); with children, it shows them while it matches.
 - **Text controls.** A text control a part shows the value of (NumberField's
