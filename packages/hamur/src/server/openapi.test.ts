@@ -261,6 +261,18 @@ describe("operationId (item 5)", () => {
   })
 })
 
+test("a duplicate operationId takes the next suffix that is free", async () => {
+  const document = await build([
+    route("/api/a", withMeta({ operationId: "list_2" })),
+    route("/api/b", withMeta({ operationId: "list" })),
+    route("/api/c", withMeta({ operationId: "list" })),
+  ])
+  expect(["a", "b", "c"].map((name) => op(document, `/api/${name}`).operationId)).toEqual(["list_2", "list", "list_3"])
+  expect(warnings()).toEqual([
+    "openapi: " + diagnostic("HAMUR_W2030", 'operationId "list" is used more than once; GET /api/c gets "list_3"'),
+  ])
+})
+
 describe("tags (item 6)", () => {
   test("from the path, from meta, and the root list sorted and merged", async () => {
     const document = await build(
