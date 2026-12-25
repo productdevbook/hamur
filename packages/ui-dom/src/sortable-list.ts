@@ -897,10 +897,7 @@ export class SortableListController {
     if (session.to === session.from) {
       return false
     }
-    const { value, canMove, comparer } = this.getParams()
-    if (sameArray(session.value, value, comparer)) {
-      return true
-    }
+    const { value, canMove } = this.getParams()
     const from = this.getIndex(session.item)
     return (
       from !== -1 &&

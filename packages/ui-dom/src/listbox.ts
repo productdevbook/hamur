@@ -268,7 +268,7 @@ const listboxOptions = /* @__PURE__ */ defineOptions({
     doc: 'When the items are objects, converts an item to the text typeahead matches. Strings and\nnumbers are matched as they are. Only used with `virtualized`.',
   }),
   isItemDisabled: /* @__PURE__ */ opt.callback<(itemValue: any) => boolean>({
-    doc: 'Whether an item of `items` is disabled, for items that are not mounted. A mounted\n`Listbox.Item` uses its own `disabled`. Only used with `virtualized`.',
+    doc: 'Disables virtualized items, including mounted items. An Item can also set `disabled`.',
   }),
   onItemHighlighted: /* @__PURE__ */ opt.callback<
     (itemValue: unknown, eventDetails: ListboxHighlightDetails) => void
@@ -358,7 +358,9 @@ export const isListboxValueSelected = (
   selected: unknown,
 ) => isListboxItemSelected(selected, value ?? null, options.multiple, comparerOf(options))
 const isItemDisabled = (state: ListboxView, options: ListboxFlags, props: ListboxItemProps) =>
-  isListboxDisabled(state, options) || Boolean(props.disabled)
+  isListboxDisabled(state, options) ||
+  Boolean(props.disabled) ||
+  Boolean(isWindowed(state, options) && options.isItemDisabled?.(props.value))
 const positionOf = (state: ListboxView, options: ListboxFlags, props: ListboxItemProps) => {
   if (!isWindowed(state, options)) return { index: props.index, count: props.count }
   const items = options.items!

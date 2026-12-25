@@ -939,6 +939,19 @@ describe('<Listbox />', () => {
     })
 
     describe('multiple', () => {
+      it('starts a new range at focus when the data loses its anchor', async () => {
+        const onValueChange = vi.fn()
+        const rootProps = { multiple: true, onValueChange }
+        const { user, setProps } = await renderWindowed(render, rootProps)
+        await user.tab()
+        await user.keyboard('{End}  {Home}')
+        expect(onValueChange.mock.lastCall?.[0]).toEqual([])
+        expect(getOption('Row 0')).toHaveFocus()
+        await setProps({ rootProps: { ...rootProps, items: ROWS.slice(0, WINDOW) } })
+        await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+        expect(onValueChange.mock.lastCall?.[0]).toEqual(ROWS.slice(0, 2))
+      })
+
       it('selects every item from the anchor to the end with Shift+End, mounted or not', async () => {
         const onValueChange = vi.fn()
         const { user } = await renderWindowed(render, { multiple: true, onValueChange })
@@ -968,6 +981,16 @@ describe('<Listbox />', () => {
         expect(onValueChange).toHaveBeenCalledTimes(1)
         expect(onValueChange.mock.calls[0][0]).toEqual(ROWS)
         expect(onValueChange.mock.calls[0][0]).toHaveLength(100)
+      })
+
+      it('marks mounted options disabled by isItemDisabled', async () => {
+        await renderWindowed(render, {
+          multiple: true,
+          isItemDisabled: (row: (typeof ROWS)[number]) => row.id === 1,
+        })
+        expect(getOption('Row 1')).toHaveAttribute('aria-disabled', 'true')
+        expect(getOption('Row 1')).toHaveAttribute('data-disabled')
+        expect(getOption('Row 0')).not.toHaveAttribute('aria-disabled')
       })
 
       it('leaves items out that isItemDisabled reports as disabled', async () => {

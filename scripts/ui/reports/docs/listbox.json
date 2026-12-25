@@ -1870,7 +1870,7 @@
           "type": "((itemValue: Value) => boolean)",
           "default": null,
           "required": false,
-          "description": "Whether an item of `items` is disabled, for items that are not mounted. A mounted\n`Listbox.Item` uses its own `disabled`. Only used with `virtualized`.",
+          "description": "Disables virtualized items, including mounted items. An Item can also set `disabled`.",
           "kind": "prop",
           "frameworks": {
             "react": {

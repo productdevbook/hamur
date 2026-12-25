@@ -2365,6 +2365,20 @@ describe.skipIf(!ported)('<Scheduler />', () => {
       expect(onAction).not.toHaveBeenCalled()
     })
 
+    it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
+      const onEventChange = vi.fn()
+      const { setProps } = await render(<Week rootProps={{ onEventChange }} />)
+      const slot = grid().querySelector<HTMLElement>(`[start="${TUE('12:00')}"]`)
+      const lunch = slot?.querySelector<HTMLElement>('hamur-scheduler-event') ?? event('lunch')
+      if (slot) Object.assign(slot.style, { display: 'block', height: '20px' })
+      const gesture = await press(lunch)
+      await gesture.move(0, 20)
+      expect(placeholder() ?? grid().querySelector('hamur-scheduler-placeholder')).not.toBe(null)
+      await setProps({ rootProps: { onEventChange, [flag]: true } })
+      await gesture.release()
+      expect(onEventChange).not.toHaveBeenCalled()
+    })
+
     it.skipIf(isJSDOM)('moves nothing when read-only', async () => {
       const onEventChange = vi.fn()
       await render(<ReadOnly rootProps={{ onEventChange }} />)
