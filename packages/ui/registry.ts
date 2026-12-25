@@ -816,7 +816,7 @@ export const registry: RegistryEntry[] = [
     name: 'carousel',
     title: 'Carousel',
     // 0.1.1: the headless Carousel replaces Embla; `CarouselAutoplayControl` is new.
-    version: '0.1.5',
+    version: '0.1.6',
     parts: ['autoplay-control', 'content', 'item', 'next', 'previous'],
     dependencies: {
       react: ['@hamur/ui-react'],

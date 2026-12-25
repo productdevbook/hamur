@@ -307,6 +307,27 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'carousel') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'carousel', 1280)
+      const root = stage.locator('[data-slot=carousel]')
+      await root.evaluate(n => n.setAttribute('dir','rtl'))
+      const prev = root.locator('[data-slot=carousel-previous]')
+      const next = root.locator('[data-slot=carousel-next]')
+      const rotation = () => prev.locator('svg').evaluate(n => getComputedStyle(n).rotate)
+      if ((await prev.boundingBox())!.x <= (await next.boundingBox())!.x || await rotation() !== '180deg') failures.push(fw)
+      if (process.env.PICTURES) {
+        await root.scrollIntoViewIfNeeded()
+        const {x,y,width,height} = (await root.boundingBox())!
+        console.log(fw, x, width, height, await rotation())
+        console.log('PIC ' + (await page.screenshot({clip:{x:x-52,y:y+height/2-26,width:width+104,height:52},type:'jpeg'})).toString('base64'))
+      }
+      await root.evaluate(n => n.setAttribute('data-orientation','vertical'))
+      if (await rotation() === '180deg') failures.push(fw + ' vertical')
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
