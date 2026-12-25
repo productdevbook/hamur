@@ -70,6 +70,16 @@ onEachDatabase("hamur_polar_usage", (db) => {
     ])
   })
 
+  test("moving the caller's date leaves the usage time and delivery unchanged", async () => {
+    const at = new Date(NOW - MINUTE)
+    const pending = track("u1", { at })
+    at.setTime(NOW + 60 * MINUTE)
+    await pending
+    await app.settle()
+    expect(await counted()).toMatchObject([{ at: new Date(NOW - MINUTE).toISOString() }])
+    expect(await rows()).toEqual([])
+  })
+
   test("without options it is one, now", async () => {
     await track("u1")
     await track("u1")

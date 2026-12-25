@@ -138,12 +138,13 @@ export function createRefundOrder({ server, names, database, call, externalIdOf,
     if (typeof order !== "string" || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(order))
       return fail(404, { reason: "none" })
     order = order.toLowerCase()
-    const id = options.id === undefined && options.amount === undefined ? order : options.id
+    const { id: callId, amount: requested, reason, comment, revoke } = options
+    const id = callId === undefined && requested === undefined ? order : callId
     if (
       typeof id !== "string" ||
       !id.trim() ||
       id.length > 500 ||
-      (options.amount !== undefined && id.toLowerCase() === order)
+      (requested !== undefined && id.toLowerCase() === order)
     )
       throw new DiagnosticError(HAMUR_E7201, {
         subject: "refundOrder: id",
@@ -157,20 +158,16 @@ export function createRefundOrder({ server, names, database, call, externalIdOf,
     const lease = await reserve(database(), server, order, id, now)
     let uncertain = false
     try {
-      let refund = await prior(call, order, id, options.id === undefined)
+      let refund = await prior(call, order, id, callId === undefined)
       if (refund) {
         const full = isObject(refund.metadata) ? refund.metadata.hamur_full : undefined
-        if (
-          options.amount !== undefined
-            ? refund.amount !== options.amount
-            : full === false || (full !== true && refundable > 0)
-        )
+        if (requested !== undefined ? refund.amount !== requested : full === false || (full !== true && refundable > 0))
           return fail(422, { reason: "amount", refundable })
       }
       if (!refund) {
         if (!lease) return fail(409, { reason: "busy" })
         if (!refundable) {
-          if (subscription && options.revoke === true)
+          if (subscription && revoke === true)
             return {
               id: null,
               amount: 0,
@@ -179,10 +176,10 @@ export function createRefundOrder({ server, names, database, call, externalIdOf,
               status: "succeeded",
               revoked: await end(subscription, order),
             }
-          if (!subscription && options.revoke) log().warn(diagnostic(HAMUR_W7236, { order }))
+          if (!subscription && revoke) log().warn(diagnostic(HAMUR_W7236, { order }))
           return fail(409, { reason: "refunded" })
         }
-        const amount = options.amount === undefined ? refundable : options.amount
+        const amount = requested === undefined ? refundable : requested
         if (!Number.isSafeInteger(amount) || amount <= 0 || amount > refundable)
           return fail(422, { reason: "amount", refundable })
         if (!(await lease.renew())) return fail(409, { reason: "busy" })
@@ -190,11 +187,11 @@ export function createRefundOrder({ server, names, database, call, externalIdOf,
         const answer = await call("POST", path, {
           body: {
             order_id: order,
-            reason: options.reason,
-            comment: options.comment,
+            reason,
+            comment,
             amount,
-            metadata: { hamur_refund: id, hamur_full: options.amount === undefined },
-            ...(!subscription && options.revoke === true ? { revoke_benefits: true } : {}),
+            metadata: { hamur_refund: id, hamur_full: requested === undefined },
+            ...(!subscription && revoke === true ? { revoke_benefits: true } : {}),
           },
         }).catch((error) => {
           if (error instanceof DiagnosticError || isRateLimited(error)) uncertain = false
@@ -233,9 +230,9 @@ export function createRefundOrder({ server, names, database, call, externalIdOf,
       )
         throw unreadable("answered with an incomplete refund")
       uncertain = false
-      if (!subscription && options.revoke && !refund.revoke_benefits) log().warn(diagnostic(HAMUR_W7236, { order }))
+      if (!subscription && revoke && !refund.revoke_benefits) log().warn(diagnostic(HAMUR_W7236, { order }))
       const revoked = subscription
-        ? options.revoke === true && (await end(subscription, order))
+        ? revoke === true && (await end(subscription, order))
         : refund.revoke_benefits === true
       return { id: receipt, status, amount, tax, currency, revoked }
     } finally {
