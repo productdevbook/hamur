@@ -210,12 +210,61 @@ test("a topic delivery reaches a schema route's peers as JSON and a plain route'
   await publish("room", "news")
   await publish("room", { n: 1 })
   await deliverLocal("room", "plain text")
-  await deliverLocal("room", '{"from":"relay"}')
+  await deliverLocal("room", '{"from":"relay"}', true)
+  await deliverLocal("room", '{"from":"relay"}', false)
   remove()
-  expect(typed.sent).toEqual(['"hi"', '"news"', '{"n":1}', '"plain text"', '{"from":"relay"}'])
-  expect(plain.sent).toEqual(["hi", "news", '{"n":1}', "plain text", '{"from":"relay"}'])
+  expect(typed.sent).toEqual([
+    '"hi"',
+    '"news"',
+    '{"n":1}',
+    '"plain text"',
+    '{"from":"relay"}',
+    JSON.stringify('{"from":"relay"}'),
+  ])
+  expect(plain.sent).toEqual(["hi", "news", '{"n":1}', "plain text", '{"from":"relay"}', '{"from":"relay"}'])
   await Promise.all([sender, typed, plain].map((socket) => events.close(socket, 1000, "")))
   expect(hasJsonSubscriber("room")).toBe(false)
+})
+
+test("schema sockets on two instances agree on text frames and values from both publishers", async () => {
+  const local = socketHandlers()
+  const remote = socketHandlers()
+  const hooks: WebSocketHooks & WebSocketOptions = { schema: {} }
+  const sender = topicSocket(hooks)
+  const here = topicSocket(hooks)
+  const there = topicSocket(hooks)
+  const peer = await openPeer(local, sender)
+  const localPeer = await openPeer(local, here)
+  const remotePeer = await openPeer(remote, there)
+  localPeer.subscribe("codes")
+  remotePeer.subscribe("codes")
+  const messages: [string, WebSocketData, boolean][] = []
+  setTopicRelay({
+    use() {},
+    async send(topic, frame, value) {
+      messages.push([topic, frame, value])
+    },
+  })
+  const listen = (events: typeof local) =>
+    addPublisher((topic, frame, json, value) => events.topics.publish(topic, frame, undefined, json, value))
+  let remove = listen(local)
+  try {
+    for (const data of ["123", "true", "null", { a: 1 }]) {
+      await publish("codes", data)
+      peer.publish("codes", data as never)
+    }
+    remove()
+    remove = listen(remote)
+    for (const message of messages) await deliverLocal(...message)
+    expect(here.sent).toEqual(['"123"', '"123"', '"true"', '"true"', '"null"', '"null"', '{"a":1}', '{"a":1}'])
+    expect(there.sent).toEqual(here.sent)
+    remote.topics.publish("codes", "123")
+    expect(there.sent.at(-1)).toBe('"123"')
+  } finally {
+    remove()
+    setTopicRelay(undefined)
+    await Promise.all([local.close(sender, 1000, ""), local.close(here, 1000, ""), remote.close(there, 1000, "")])
+  }
 })
 
 test("a platform publish (Bun's) sends the JSON text while a schema route's peer holds the topic", async () => {
