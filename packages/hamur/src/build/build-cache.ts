@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import pkg from "../../package.json" with { type: "json" }
 import { findConfigFile } from "../config/load.ts"
 import { namedDirs } from "../dev/named-dirs.ts"
-import { isInside, PROBE_FILE } from "../dev/watch.ts"
+import { isInside, isProbeFile } from "../dev/watch.ts"
 import { publicSources } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -227,7 +227,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
     ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
   ])
   const generated = [options.outputDir, options.buildDir, options.cacheDir]
-  const kept = (file: string) => basename(file) !== PROBE_FILE && !generated.some((dir) => isInside(file, dir))
+  const kept = (file: string) => !isProbeFile(basename(file)) && !generated.some((dir) => isInside(file, dir))
   const listing: Listing = { files: new Set(), links: new Map() }
   const own: FileRules = {
     enters(dir) {
@@ -240,7 +240,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
   const named = namedDirs(kitState(hamur).watchDirs, generated)
   const rules: FileRules = {
     enters: (dir) => named.enters(dir),
-    counts: (file) => basename(file) !== PROBE_FILE && named.counts(file),
+    counts: (file) => !isProbeFile(basename(file)) && named.counts(file),
   }
   for (const dir of named.dirs) await listFiles(dir, rules, listing)
   for (const source of (await publicSources(hamur)).values())
@@ -397,16 +397,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
   const archive = join(dir, `${key}.tar`)
   const index = join(dir, `${key}.inputs.json`)
   const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
+  const snapshot = async () => {
+    const { files, links, unread } = await listedFiles(hamur)
+    const listed = [...files].toSorted()
+    const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+    for (const [link, target] of links) known.set(link, `link:${target}`)
+    return { listed, known, unread }
+  }
   const hashed: TraceArgs = {}
   const { listed, known, unread } = await hamur.trace.step(
     "cache/inputs",
     async () => {
-      const { files, links, unread } = await listedFiles(hamur)
-      const listed = [...files].toSorted()
-      const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
-      for (const [link, target] of links) known.set(link, `link:${target}`)
-      hashed.files = known.size
-      return { listed, known, unread }
+      const inputs = await snapshot()
+      hashed.files = inputs.known.size
+      return inputs
     },
     hashed,
   )
@@ -456,6 +460,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       return { restored: true as const, onDemand: stored.onDemand }
     },
     async store(metafiles, onDemand) {
+      const current = await snapshot()
+      if (
+        unread ||
+        current.unread ||
+        listed.length !== current.listed.length ||
+        listed.some((file, index) => file !== current.listed[index]) ||
+        known.size !== current.known.size ||
+        [...known].some(([file, hash]) => current.known.get(file) !== hash)
+      ) {
+        buildLogger("hamur").debug(
+          "Build cache: inputs changed or could not be read during the build, skipping storage",
+        )
+        return
+      }
       const hashes = new Map(known)
       const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs

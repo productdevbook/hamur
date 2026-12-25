@@ -210,7 +210,7 @@ export function createSync({
       last = new Date(order.createdAt)
       if (facts.every((id) => told.has(id))) continue
       try {
-        await catchUp(order, { at: order.refunded > 0 ? at() : last, paidAt: last, refunded: true }, run)
+        await catchUp(order, { at: order.refunded > 0 ? at() : last, paidAt: null, refunded: true }, run)
       } catch (error) {
         run.asking.failed(error)
         run.log.error(`polar: order ${order.id} is not told yet, its product or its customer could not be read`)

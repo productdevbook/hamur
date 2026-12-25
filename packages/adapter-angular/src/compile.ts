@@ -1215,9 +1215,9 @@ export function hydrationStep(): AdapterTransform {
   }
 }
 
-const linked = new Map<string, { size: number; code: string }>()
+const linked = new Map<string, { source: string; code: string }>()
 
-/** Angular's linker on a partial-compiled package file (`ɵɵngDeclare*`), kept per path and size for the life of the process. */
+/** Angular's linker on a partial-compiled package file (`ɵɵngDeclare*`), kept per path and source for the life of the process. */
 export function linkStep(ctx: AdapterBuildContext): AdapterTransform {
   return {
     name: "hamur-angular-link",
@@ -1226,7 +1226,7 @@ export function linkStep(ctx: AdapterBuildContext): AdapterTransform {
       const ng = await loadAngular(ctx.rootDir)
       if (!ng.needsLinking(id, code)) return undefined
       const hit = linked.get(id)
-      if (hit?.size === code.length) return hit.code
+      if (hit?.source === code) return hit.code
       const result = await ng.babel.transformAsync(code, {
         filename: id,
         plugins: [ng.linkerPlugin],
@@ -1236,7 +1236,7 @@ export function linkStep(ctx: AdapterBuildContext): AdapterTransform {
         sourceMaps: false,
       })
       const out = result?.code ?? code
-      linked.set(id, { size: code.length, code: out })
+      linked.set(id, { source: code, code: out })
       return out
     },
   }

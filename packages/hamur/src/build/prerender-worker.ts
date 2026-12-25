@@ -2,7 +2,7 @@ import { consoleToStderr } from "../log/index.ts"
 import { settlePrerenderRuns } from "../shared/prerender.ts"
 import {
   answer,
-  loadServer,
+  loadServerCopy,
   recordedCalls,
   type PrerenderFetch,
   type WorkerMessage,
@@ -19,7 +19,7 @@ async function reply(message: WorkerMessage): Promise<unknown> {
     case "start":
       if (message.consoleToStderr) consoleToStderr()
       ;(globalThis as Record<string, unknown>)[message.flag] = true
-      serverFetch = await loadServer(message.entry)
+      serverFetch = await loadServerCopy(message.entry)
       base = message.entry.base
       return undefined
     case "ask":

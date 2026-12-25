@@ -117,6 +117,8 @@ export function Page(props: PageProps) {
       {form ? (
         <div id="form-target" data-testid="form-target" ref={measure('form-target')}>
           <input data-testid="text-input" />
+          <input type="radio" data-testid="radio" />
+          <input type="range" data-testid="range" />
           <textarea data-testid="textarea" />
           <div data-testid="editable" contentEditable suppressContentEditableWarning tabIndex={0}>
             editable

@@ -30,6 +30,7 @@ import {
   getSliderValues,
   getSliderWritingMode,
   resolveThumbCollision,
+  roundValueToStep,
   styleToString,
   validateMinimumDistance,
   valueToPercent,
@@ -1018,6 +1019,29 @@ function getIndicatorStyle(state: SliderView, options: SliderOptions) {
   )
 }
 
+function thumbBound(
+  state: SliderView,
+  options: SliderOptions,
+  props: InputSlotProps,
+  direction: -1 | 1,
+) {
+  const edge = direction < 0 ? options.min : options.max
+  if (options.thumbCollisionBehavior !== 'none') return String(edge)
+  const { values } = getSliderViewValues(state, options)
+  const index = getSliderThumbIndex(state, options, props)
+  const neighbor = values[index + direction]
+  if (index < 0 || neighbor === undefined) return String(edge)
+  const { min, step, minStepsBetweenValues } = options
+  const bound = neighbor - direction * step * minStepsBetweenValues
+  const snapped = roundValueToStep(bound, step, min)
+  // The input would move a value that lies outside its own bounds.
+  return String(
+    direction < 0
+      ? Math.max(min, Math.min(snapped, values[index]))
+      : Math.min(options.max, Math.max(snapped, values[index])),
+  )
+}
+
 function getAriaValueText(state: SliderView, options: SliderOptions, props: InputSlotProps) {
   const { values } = getSliderViewValues(state, options)
   const index = getSliderThumbIndex(state, options, props)
@@ -1631,8 +1655,8 @@ export const sliderPrimitive = /* @__PURE__ */ definePrimitive({
         disabled: (state, options, props) => flag(isThumbDisabled(state, options, props)),
         form: (_, options) => options.form,
         id: (state, options, props) => inputIdOf(state, options, props.key),
-        max: (_, options) => String(options.max),
-        min: (_, options) => String(options.min),
+        max: (state, options, props) => thumbBound(state, options, props, 1),
+        min: (state, options, props) => thumbBound(state, options, props, -1),
         name: (state, options) => state.field.name ?? options.name,
         step: (_, options) => String(options.step),
         type: 'range',

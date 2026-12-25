@@ -149,6 +149,21 @@ describe('<TimePicker />', () => {
       ).toEqual(['22:00', '22:30', '23:00', '23:30', '00:00', '00:30', '01:00'])
     })
 
+    it('blocks submission of an unavailable time', async () => {
+      await render(
+        <form data-testid="form">
+          <Picker
+            rootProps={{
+              name: 'time',
+              defaultValue: '12:00',
+              isTimeUnavailable: (time: string) => time === '12:00',
+            }}
+          />
+        </form>,
+      )
+      expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(false)
+    })
+
     it('marks the times isTimeUnavailable rules out unavailable', async () => {
       const { user } = await render(
         <Picker rootProps={{ isTimeUnavailable: (time: string) => time === '12:00' }} />,
@@ -313,12 +328,52 @@ describe('<TimePicker />', () => {
       ).toEqual(['Hours', 'Minutes', 'AM/PM'])
     })
 
+    it('keeps hours and periods available for a window between whole minutes', async () => {
+      const { user } = await render(
+        <Picker
+          list={false}
+          columns
+          rootProps={{ granularity: 'second', min: '09:00:15', max: '09:00:45' }}
+        />,
+      )
+      await user.click(trigger())
+      await screen.findByRole('dialog')
+      expect(option('9', 'hour')).not.toHaveAttribute('aria-disabled', 'true')
+      expect(option('0', 'dayPeriod')).not.toHaveAttribute('aria-disabled', 'true')
+      expect(option('8', 'hour')).toHaveAttribute('aria-disabled', 'true')
+      expect(option('1', 'dayPeriod')).toHaveAttribute('aria-disabled', 'true')
+    })
+
     it('shows no AM/PM column in a 24-hour locale', async () => {
       const { user } = await render(<Picker list={false} columns rootProps={{ locale: 'en-GB' }} />)
       await user.click(trigger())
       await screen.findByRole('dialog')
       expect(screen.getAllByRole('listbox')).toHaveLength(2)
       expect(option('23', 'hour')).toHaveTextContent('23')
+    })
+
+    it.each([
+      { min: undefined, max: undefined, expected: '09:15:30.000' },
+      { min: '09:15:30.125', max: '09:15:30.250', expected: '09:15:30.125' },
+    ])('completes milliseconds as $expected without a fourth column', async (bounds) => {
+      const { min, max, expected } = bounds
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Picker
+          list={false}
+          columns
+          rootProps={{ hourCycle: 24, granularity: 'millisecond', min, max, onValueChange }}
+        />,
+      )
+      await user.click(trigger())
+      await screen.findByRole('dialog')
+      expect(screen.getAllByRole('listbox')).toHaveLength(3)
+      await user.click(option('9', 'hour'))
+      await user.click(option('15', 'minute'))
+      expect(onValueChange).not.toHaveBeenCalled()
+      await user.click(option('30', 'second'))
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(expected)
+      await waitFor(() => expect(dialog()).toBe(null))
     })
 
     it('sets each segment and moves on, and closes once the last column completes the time', async () => {

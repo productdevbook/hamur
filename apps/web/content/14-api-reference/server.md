@@ -133,7 +133,7 @@ The client build drops each `server` part, and the imports only it used. A middl
 
 ### `getCallContext`
 
-Which handler the request calls, read from the URL and the id table, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
+Which handler the current request calls, accounting for rewrites and the `Accept` header, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
 
 ```ts
 function getCallContext(event: HamurEvent): { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
@@ -557,7 +557,7 @@ function captureError(event: HamurEvent, error: unknown, options?: { tags?: Reco
 
 ### `after`, `onDispose`
 
-The guide is [Server](/server#work-after-the-response). `after(event, fn)` runs `fn` once the answer's body is fully sent: on `bun` and in `hamur dev` when the last chunk of a streamed body was read, or right after a body that is not a stream was handed over; on `node` when the response finished; on `cloudflare`, `vercel` and `netlify` through `event.waitUntil` after the body settled. The answer is not held for it, and its length and chunking stay as they were. The tasks of one request run in the order added, each awaited before the next. Inside `fn` the event is still readable and `useEvent()` returns it. A throw or rejection goes to the `error` hook with `phase: "after"` and `handled: false`, and the next task still runs. `after` called once the answer was sent runs `fn` at once. On `bun` and `node` the drain at `SIGTERM` waits up to 5 s for the tasks still running, then runs the `close` hook.
+The guide is [Server](/server#work-after-the-response). `after(event, fn)` runs `fn` once the answer's body is fully sent: on `bun` and in `hamur dev` when the last chunk of a streamed body was read, or right after a body that is not a stream was handed over; on `node` when the response finished; on `cloudflare`, `vercel` and `netlify` through `event.waitUntil` after the body settled. The answer is not held for it, and its length and chunking stay as they were. The tasks of one request run in the order added, each awaited before the next. This includes tasks registered inside `onDispose`. Inside `fn` the event is still readable and `useEvent()` returns it. A throw or rejection goes to the `error` hook with `phase: "after"` and `handled: false`, and the next task still runs. `after` called once the answer was sent runs `fn` at once. On `bun` and `node` the drain at `SIGTERM` waits up to 5 s for the tasks still running, then runs the `close` hook.
 
 On Bun and in dev, return the `ReadableStream` directly when disposal must wait for the last chunk. Set status and headers on `event.response`. For a streaming proxy, return `upstream.body` and forward the status and the headers you need. A handler's own `Response`, including one returned by `fetch()`, is handed over intact. Bun exposes the same body interface for bytes and streams, so Hamur runs the callbacks at handoff for those responses even if the body is still streaming.
 
@@ -1183,7 +1183,7 @@ function readValidatedForm<T>(
 
 ### `readMultipart`
 
-Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as it is reached; a malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
+Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as the limit is exceeded and cancels the remaining upload. A malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
 
 ```ts
 function readMultipart(event: HamurEvent, options?: FormDataOptions): Promise<FormData>
@@ -1970,7 +1970,7 @@ interface TaskContext {
 
 ### `runTask`, `TaskName`, `TaskPayload`, `TaskResult`, `TaskPayloadArgs`, `TaskTypes`, `HamurTasks`
 
-Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
+Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. Turning off `server.asyncContext` still allows tasks to track nested runs. On a runtime without async context support, each call runs independently. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
 
 ```ts
 function runTask<N extends TaskName>(name: N, ...payload: TaskPayloadArgs<N>): Promise<TaskResult<N>>

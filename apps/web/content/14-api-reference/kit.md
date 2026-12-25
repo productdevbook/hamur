@@ -285,7 +285,7 @@ throw new DiagnosticError(HAMUR_E4610, { name: "injectRoute()" })
 
 ### `writeAppKey`, `WriteAppKeyResult`
 
-Gives `<rootDir>/.env` a new app key (`hamur create-key --env` runs it). A line that sets `HAMUR_KEY` to a value, also with `export`, spaces or quotes, is left alone and nothing changes (`status: "present"`); an empty `HAMUR_KEY=` line is filled in place; otherwise `HAMUR_KEY=<key>` is appended and the file is created when missing (`status: "written"`, with the `key`). It does not touch `process.env`. Build-time code only.
+Gives `<rootDir>/.env` a new app key (`hamur create-key --env` runs it). A line that sets `HAMUR_KEY` to a value, also with `export`, spaces or quotes, is left alone and nothing changes (`status: "present"`); an empty `HAMUR_KEY=` line is filled in place; otherwise `HAMUR_KEY=<key>` is appended and the file is created when missing (`status: "written"`, with the `key`). It preserves LF and CRLF line endings and does not touch `process.env`. Build-time code only.
 
 ```ts
 function writeAppKey(rootDir: string): WriteAppKeyResult
@@ -1321,7 +1321,7 @@ function useDevPublicAssets(): Promise<DevPublicAsset[]>
 
 ### `setDevRuntimeConfig`
 
-Sets one value of `runtimeConfig.public` in `hamur dev` memory: the runner keeps the edit, starts a new SSR process that reads it and resolves once that process (or a newer one) serves, so the next page load's `useRuntimeConfig().public` returns it. Edits wait for each other: one server rebuild at a time, and the edits made while one runs share the next. When the process does not start, the edit is rolled back and the call rejects. Every server process started after it keeps the edit until `hamur dev` restarts, which restores the config file's value. `path` is a dot path that starts with `public.`; `value` is JSON.
+Sets one value of `runtimeConfig.public` in `hamur dev` memory: the runner keeps the edit, starts a new SSR process that reads it and resolves once that process (or a newer one) serves, so the next page load's `useRuntimeConfig().public` returns it. Edits wait for each other: one server rebuild at a time, and the edits made while one runs share the next. When the process does not start, the call rejects and the previous edits are restored in their original order. Every server process started after it keeps the edit until `hamur dev` restarts, which restores the config file's value. `path` is a dot path that starts with `public.`; `value` is JSON.
 
 Errors: `hamur/kit: setDevRuntimeConfig path "apiSecret" must name a key of runtimeConfig.public, as "public.<key>"`, `hamur/kit: setDevRuntimeConfig path "public.__proto__.a" may not hold the key "__proto__"`, `hamur/kit: setDevRuntimeConfig("public.greeting"): value is not JSON (<reason>)`, `hamur/kit: setDevRuntimeConfig("public.greeting"): value may not hold the key "__proto__"` (also `constructor` and `prototype`, at any depth) and, outside `hamur dev`, `hamur/kit: setDevRuntimeConfig works in hamur dev only`; a server process that does not start rejects with `The server process did not start with the edited runtime config; the terminal says why`.
 

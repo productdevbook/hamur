@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, cp, link, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
+import { chmod, cp, link, mkdtemp, readFile, stat, utimes, writeFile } from "node:fs/promises"
 import { X509Certificate } from "node:crypto"
 import { networkInterfaces, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -155,7 +155,10 @@ test("a save made right after Local: is applied", async () => {
 
 test("starting hamur dev removes probe files a previous run left in the watched directories", async () => {
   const stale = [".hamur-probe", "app/.hamur-probe", "server/.hamur-probe"]
-  const { root } = await start(Object.fromEntries(stale.map((file) => [file, ""])))
+  const root = await app(Object.fromEntries(stale.map((file) => [file, ""])))
+  const old = new Date(Date.now() - 120_000)
+  for (const file of stale) await utimes(join(root, file), old, old)
+  await localOf(spawnDev(root, { port: 0 }))
   expect(stale.filter((file) => existsSync(join(root, file)))).toEqual([])
 }, 60_000)
 

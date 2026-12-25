@@ -816,7 +816,7 @@
     {
       "name": "Columns",
       "export": "TimePickerColumns",
-      "description": "The group of Columns, one per segment of the field, named like the popup. Renders a Column for\neach segment the field shows, in its order, when it has no children.\nRenders a `<div>` element.",
+      "description": "By default, shows hours, minutes, seconds and the day period as needed in field order. Completing the columns fills empty milliseconds with zero or the earliest allowed fraction of that second.\nRenders a `<div>` element.",
       "props": [
         {
           "name": "className",
@@ -1730,7 +1730,7 @@
     {
       "name": "Popup",
       "export": "DatePickerPopup",
-      "description": "The dialog that holds the calendar and the presets. It is named \"Choose date\" unless you name it.\nFocus moves to the highlighted day when it opens, and returns to the trigger (or to the segment\nAlt+Down was pressed on) when it closes.\nRenders a `<div>` element.",
+      "description": "The dialog named \"Choose times\" by default. Opening it focuses the active option in the first list or column.\nRenders a `<div>` element.",
       "props": [
         {
           "name": "className",
@@ -2646,14 +2646,14 @@
     {
       "name": "Preset",
       "export": "DatePickerPreset",
-      "description": "A button that sets the value to a date or a range, such as \"Last 7 days\". The value can be a\nfunction of today, which the picker reads from the clock after mount (or from `today`). It closes\nthe popup like a day does.\nRenders a `<button>` element.",
+      "description": "A button that selects a time range or computes one from the current time.\nRenders a `<button>` element.",
       "props": [
         {
           "name": "value",
           "type": "DatePickerUnitPreset",
           "default": null,
           "required": true,
-          "description": "The value the preset sets, in the picker's unit: a date (`'2026-11-07'`), a month (`'2026-11'`)\nor a year (`'2026'`), a range of that unit (`{ start, end }`), or a function of today, which it\nreceives in that unit, that returns one. A function preset is disabled until today is known.",
+          "description": "Pass a time range ({ start: '09:00', end: '17:00' }) or a function that receives the current time and returns a time range. The function preset is disabled until `now` is available.",
           "kind": "prop",
           "frameworks": {
             "react": {
@@ -4308,7 +4308,7 @@
     {
       "name": "Trigger",
       "export": "DatePickerTrigger",
-      "description": "A button that opens the popup. It is named \"Choose date\", or \"Change date, Saturday, November 7,\n2026\" once a date is chosen. It sits inside the control.\nRenders a `<button>` element.",
+      "description": "A button that opens the popup. Its default name is \"Choose times\" and includes the selection once chosen.\nRenders a `<button>` element.",
       "props": [
         {
           "name": "className",

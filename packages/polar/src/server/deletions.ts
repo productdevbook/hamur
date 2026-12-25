@@ -252,7 +252,7 @@ export function createDeletions({
   async function follow(checkout: DueCheckout & { deletedAt: Date }): Promise<Date | undefined> {
     const { id, customer, paidAt, expiresAt, deletedAt } = checkout
     // The deletion ended what was bought before it.
-    if (paidAt && paidAt <= deletedAt) return undefined
+    if (paidAt && paidAt < deletedAt) return undefined
     const { status, customer: polarId } = await readCheckoutState(call, id)
     if (status === "confirmed" && now() - expiresAt.getTime() < GIVEN_UP) return at(MINUTE)
     const last = expiresAt.getTime() + OVER

@@ -1,4 +1,4 @@
-import type { TypeNode, ValueNode, VariableDefinitionNode } from "./ast.ts"
+import type { ConstValueNode, TypeNode, ValueNode, VariableDefinitionNode } from "./ast.ts"
 import { InputError, literalToJSON } from "./literal.ts"
 
 export { InputError, literalToJSON }
@@ -48,6 +48,11 @@ export interface InputFieldInfo {
   readonly type: TypeRef
   readonly hasDefault: boolean
   readonly defaultValue?: unknown
+  readonly defaultLiteral?: ConstValueNode
+}
+
+export function defaultInput(types: InputTypes, field: InputFieldInfo): unknown {
+  return field.defaultLiteral ? coerceLiteral(types, field.defaultLiteral, field.type) : field.defaultValue
 }
 
 export interface InputTypes {
@@ -272,7 +277,7 @@ export function coerceLiteral(
       if (coerced !== undefined) {
         out[field.name] = coerced
       } else if (field.hasDefault) {
-        out[field.name] = field.defaultValue
+        out[field.name] = defaultInput(types, field)
       } else if (field.type.kind === "nonNull") {
         throw missingField(type.name, field)
       }
@@ -315,7 +320,7 @@ export function coerceInput(types: InputTypes, value: unknown, type: TypeRef): u
       if (provided !== undefined) {
         out[field.name] = coerceInput(types, provided, field.type)
       } else if (field.hasDefault) {
-        out[field.name] = field.defaultValue
+        out[field.name] = defaultInput(types, field)
       } else if (field.type.kind === "nonNull") {
         throw missingField(type.name, field)
       }

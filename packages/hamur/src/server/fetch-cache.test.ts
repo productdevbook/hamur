@@ -35,6 +35,36 @@ function upstream(answer: (request: Request, n: number) => Response = (_request,
   return { seen, app, calls: () => seen.length }
 }
 
+for (const cached of [false, true]) {
+  test(`${cached ? "serverCache" : "the request memo"} distinguishes two bindings and the local app at one URL`, async () => {
+    const service = (name: string) => upstream(() => Response.json({ name }))
+    const first = service("first")
+    const second = service("second")
+    const local = service("local")
+    const env = { API: { fetch: first.app }, SEARCH: { fetch: second.app } }
+    const options = cached ? { serverCache: { maxAge: 60 } } : {}
+    for (let i = 0; i < 2; i++) {
+      const event = createEvent(new Request("http://localhost/page"), { runtime: { name: "cloudflare", env } })
+      const clients = [
+        createFetch({ event, binding: "API" }),
+        createFetch({ event, binding: "SEARCH" }),
+        createFetch({ event, local: () => local.app }),
+      ]
+      for (let j = 0; j < 2; j++) {
+        expect(await Promise.all(clients.map((client) => client("/items", options)))).toEqual([
+          { name: "first" },
+          { name: "second" },
+          { name: "local" },
+        ])
+      }
+    }
+    for (const target of [first, second, local]) {
+      expect(target.calls()).toBe(cached ? 1 : 2)
+      expect(target.seen[0]!.url).toBe("http://localhost/items")
+    }
+  })
+}
+
 test("two calls within maxAge reach the upstream once; revalidateTag of its tag makes the third reach it", async () => {
   const { app, calls } = upstream()
   const fetch = createFetch({ local: () => app })

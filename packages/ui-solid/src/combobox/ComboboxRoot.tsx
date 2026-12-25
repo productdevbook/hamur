@@ -15,7 +15,6 @@ import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/
 import {
   flattenLeafItems,
   handleHiddenInputInvalid,
-  hasComboboxValue,
   isGroupedItems,
   stringifyAsValue,
 } from '@hamur/ui-core'
@@ -106,19 +105,9 @@ export const comboboxRoot =
     const refreshHidden = () => {
       const element = validation.inputRef.current as HTMLInputElement | null
       if (!element) return
-      const state = instance.state as never
-      const own = instance.options as Props
-      const multipleValue = kind.selectionMode(own) === 'multiple'
-      const current =
-        kind.selectionMode(own) === 'none' ? kind.input(state, own) : kind.selected(state, own)
-      element.value = Array.isArray(current)
-        ? ''
-        : stringifyAsValue(
-            current,
-            own.inputQuery === undefined && !kind.detached ? own.itemToStringValue : undefined,
-          )
-      element.required =
-        Boolean(own.required) && !(multipleValue && hasComboboxValue(current, 'multiple'))
+      const { attrs } = instance.part('hiddenInput').evaluate({})
+      element.value = String(attrs.value ?? '')
+      element.required = attrs.required != null
     }
     createEffect(
       () =>

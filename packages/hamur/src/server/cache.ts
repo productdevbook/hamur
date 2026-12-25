@@ -43,13 +43,22 @@ import {
   holdBody,
   isBufferedBody,
   markReadyBody,
+  NULL_BODY_STATUS,
   toEventHandler,
   toResponse,
   type EventHandler,
   type HandlerFunction,
   type HandlerObject,
 } from "./handler.ts"
-import { adoptSessionHeaderUse, sessionHeaderUse } from "./session.ts"
+import { flushSignedCookies, hasSignedCookies } from "./cookie.ts"
+import {
+  adoptSessionHeaderUse,
+  flushSessions,
+  hasSessionWrites,
+  sessionHeaderUse,
+  withSessionHeaders,
+  type SessionHeader,
+} from "./session.ts"
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
@@ -245,6 +254,8 @@ type StoredTag = [tag: string, expire: number, stale: number]
 export interface CacheFill {
   tags: Map<string, TagVersions | undefined>
   start: number
+  /** First expiry of each tag during this fill, or Infinity when only marked stale. */
+  revalidated?: Map<string, number>
   /** Set when a read it made came from a fill that was not stored, so this one is not stored either. */
   unstorable?: boolean
   /** The shortest lifetime `cacheLife` set during the fill. */
@@ -558,13 +569,14 @@ async function tagVersions(tags: string[]): Promise<TagVersions[]> {
 let sequence = 0
 /** The fills running in this process; on Workers one whose request ended goes with that request. */
 const liveFills = new LiveSet<CacheFill>()
-const revalidated = new Map<string, number>()
 
-/** Drops the revalidations no running fill began before, which can no longer leave a fill unstored. */
-function pruneRevalidated(): void {
-  let oldest = Infinity
-  for (const fill of liveFills) oldest = Math.min(oldest, fill.start)
-  for (const [tag, at] of revalidated) if (at <= oldest) revalidated.delete(tag)
+function revalidatedDuring(fill: CacheFill, read = Infinity): boolean {
+  if (!fill.revalidated || fill.start >= read) return false
+  for (const tag of fill.tags.keys()) {
+    const expired = fill.revalidated.get(tag)
+    if (expired !== undefined && expired <= read) return true
+  }
+  return false
 }
 
 /** Reads the versions of the fill's tags that have none yet, merged with any a nested read gave meanwhile. */
@@ -576,9 +588,6 @@ async function settle(fill: CacheFill): Promise<void> {
     fill.tags.set(tag, current ? merge(current, versions[i]!) : versions[i])
   })
 }
-
-const revalidatedDuring = (fill: CacheFill) =>
-  [...fill.tags.keys()].some((tag) => (revalidated.get(tag) ?? 0) > fill.start)
 
 const creating = inFlight<number>()
 
@@ -957,14 +966,31 @@ async function revalidateTags(
   call?: [CacheInvalidation, unknown[]],
 ): Promise<boolean> {
   sequence++
-  if (liveFills.size) for (const tag of list) revalidated.set(tag, sequence)
+  const histories = new Set<Map<string, number>>()
+  const recent = new Map<string, number>()
+  for (const fill of liveFills) histories.add((fill.revalidated ??= recent))
+  for (const changes of histories) {
+    for (const tag of list) {
+      const first = changes.get(tag)
+      if (first === undefined || (first === Infinity && mode === "expire"))
+        changes.set(tag, mode === "expire" ? sequence : Infinity)
+    }
+  }
   const index = tagIndex()
   await Promise.all(
     list.map(async (tag) => {
       const key = await counterKey(tag, mode === "stale")
-      // a counter this call created starts at the current time, as a fill's does, so it never returns to a version an older entry holds
-      if ((await index.increment(key)) === 1) await index.increment(key, Date.now() - 1)
-      await index.setItem(await revalidatedAtKey(tag), Date.now())
+      const advance = async () => {
+        // a counter this call created starts at the current time, as a fill's does, so it never returns to a version an older entry holds
+        if ((await index.increment(key)) === 1) await index.increment(key, Date.now() - 1)
+      }
+      try {
+        await index.setItem(await revalidatedAtKey(tag), Date.now())
+      } catch (error) {
+        await advance().catch(() => {})
+        throw error
+      }
+      await advance()
     }),
   )
   if (!call) return true
@@ -1221,6 +1247,7 @@ export function createCache<T>(
   }
   /** The fills a lookup joins, the process's on Bun and Node and its own request's on Workers. */
   const runsOf = perOwner(() => new Map<string, Run>())
+  const seeding = perOwner(() => new Set<string>())
   /** Every fill in progress whatever its owner, which `detach` reaches; on Workers a fill whose request ended goes with that request. */
   const inProgress = new LiveSet<Run>()
   /** Per key, when a refresh may run again after one failed. */
@@ -1511,15 +1538,18 @@ export function createCache<T>(
     fail: Fail,
     event: HamurEvent | undefined,
   ): Promise<Entry<T> | undefined> {
-    let entry: Entry<T> | undefined
+    const pending = seeding()
+    if (pending?.has(key)) return undefined
+    pending?.add(key)
+    const watcher = watch(key, true)
     try {
-      if ((await useStorage(tiers().at(-1)!).increment(`seeded:${key}`)) !== 1) return undefined
-      const existing = await read(key, fail)
-      if (existing) return existing.entry
+      const storage = useStorage(tiers().at(-1)!)
+      const marker = `seeded:${key}`
+      if (await storage.hasItem(marker)) return undefined
       const found = await seed()
-      if (!found || !valid(found.value) || !Number.isFinite(found.mtime)) return undefined
+      if (!found || !valid(found.value) || !Number.isFinite(found.mtime) || skipsCaches(event)) return undefined
+      if ((await storage.increment(marker)) !== 1) return undefined
       const names = [...new Set([...known, ...(found.tags ?? []).filter((tag) => typeof tag === "string")])]
-      if (await revalidatedSince(names, found.mtime)) return undefined
       const fill: CacheFill = {
         tags: new Map<string, TagVersions | undefined>(names.map((tag) => [tag, undefined])),
         start: sequence,
@@ -1527,22 +1557,31 @@ export function createCache<T>(
       await settle(fill)
       await createCounters(fill)
       const tags = storedVersions(fill)
-      if (!tags || skipsCaches(event)) return undefined
-      entry = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
+      if (!tags || (await revalidatedSince(names, found.mtime))) return undefined
+      const existing = await read(key, fail)
+      if (existing) return existing.entry
+      let recoveryWork
+      while ((recoveryWork = recovery(key))) await recoveryWork
+      if (watcher.moved() || skipsCaches(event)) return undefined
+      const entry: Entry<T> = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
+      const ttl = lifeTtl(s, undefined)
+      await lateWrite(
+        Promise.all(
+          tiers().map((base) =>
+            useStorage(base)
+              .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
+              .catch(fail),
+          ),
+        ),
+      )
+      return entry
     } catch (error) {
       fail(error)
       return undefined
+    } finally {
+      pending?.delete(key)
+      watcher.end()
     }
-    if (!entry) return undefined
-    const ttl = lifeTtl(s, undefined)
-    await Promise.all(
-      tiers().map((base) =>
-        useStorage(base)
-          .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
-          .catch(fail),
-      ),
-    )
-    return entry
   }
 
   /** `getMaxAge` of the entry a fill stores, unless `cacheLife` in the fill set a lifetime as short. */
@@ -1600,11 +1639,6 @@ export function createCache<T>(
     waited = false,
     alone = false,
   ): Promise<Answered<T> | typeof SKIPPED> {
-    const running = alone ? undefined : runs?.get(flight)
-    if (running) {
-      if (waited) running.start?.()
-      return running.call
-    }
     const fill: CacheFill = {
       tags: new Map<string, TagVersions | undefined>(known.map((tag) => [tag, undefined])),
       start: sequence,
@@ -1778,7 +1812,6 @@ export function createCache<T>(
       .finally(() => {
         pending?.drop(key)
         liveFills.delete(fill)
-        pruneRevalidated()
         inProgress.delete(run)
         if (runs?.get(flight) === run) runs.delete(flight)
       })
@@ -1804,6 +1837,7 @@ export function createCache<T>(
     event: HamurEvent | undefined,
     lifetime: ReturnType<typeof fetchLifetime> | undefined,
   ): Promise<Answered<T> | typeof SKIPPED> {
+    const requested = sequence
     const s = settings(lifetime)
     const key = await storageKey(parts)
     let pending
@@ -1811,6 +1845,13 @@ export function createCache<T>(
     const runs = runsOf()
     const flight = lifetime ? key + ":" + lifetime.id : key
     const running = runs?.get(flight)
+    const joinable = () => {
+      const run = runs?.get(flight)
+      if (!run || !revalidatedDuring(run.fill, requested)) return run
+      run.detached = true
+      runs?.delete(flight)
+      return undefined
+    }
     let found: Found | undefined
     const watcher = watch(key, (fixed?.length ?? 0) > 1 || s.staleIfError !== undefined)
     try {
@@ -1858,7 +1899,8 @@ export function createCache<T>(
         served()
         // a refresh that ran when this entry was read and has ended since already stored or dropped the entry, unless it was detached
         if (runs?.has(flight) || ((!running || running.detached) && !backingOff(flight))) {
-          const call = refresh(s, key, flight, produce, store, true, fail, discard, known, runs, event)
+          const call =
+            joinable()?.call ?? refresh(s, key, flight, produce, store, true, fail, discard, known, runs, event)
           waitUntil(
             call.then((filled) => void (filled !== SKIPPED && discard(filled.value))).catch(reportOnce(call, fail)),
           )
@@ -1887,14 +1929,19 @@ export function createCache<T>(
     span?.setAttributes({ "hamur.cache.hit": false, "hamur.cache.stale": false, "hamur.cache.status": "MISS" })
     const fillOwn = (alone: boolean) =>
       refresh(s, key, flight, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
-    let joined = runs?.get(flight)
-    let call = fillOwn(false)
+    let joined = joinable()
+    let call = joined?.call ?? fillOwn(false)
     // What a checked or skipped fill gave, its error too, is the answer of the caller that ran it
     while (joined) {
+      joined.start?.()
       await joined.call.catch(() => {})
       if (skipsCaches(event)) {
         watcher.end()
         return SKIPPED
+      }
+      if (revalidatedDuring(joined.fill, requested)) {
+        watcher.end()
+        return lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event, lifetime)
       }
       const { checked, skipped, left } = joined.fill
       if (left) {
@@ -1902,8 +1949,8 @@ export function createCache<T>(
         return SKIPPED
       }
       if (!checked && !skipped) break
-      joined = checked ? undefined : runs?.get(flight)
-      call = fillOwn(checked === true)
+      joined = checked ? undefined : joinable()
+      call = joined?.call ?? fillOwn(checked === true)
     }
     try {
       const filled = await call
@@ -2143,6 +2190,11 @@ export function isCachedResponse(value: unknown): value is CachedResponse {
       (pair) => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === "string" && typeof pair[1] === "string",
     )
   )
+}
+
+export function pendingCacheWrites(fork: HamurEvent): Promise<SessionHeader[]> | undefined {
+  if (!hasSignedCookies(fork) && !hasSessionWrites(fork)) return
+  return flushSignedCookies(fork).then(async (cookies) => [...cookies, ...(await flushSessions(fork))])
 }
 
 /** Whether a cache keyed by the `varies` headers may store the answer `fork` made: that of a route rule, of `cachedHandler` and of a `GET` handler. */
@@ -2521,7 +2573,16 @@ export function cachedHandler<T>(
     handOver?: HandOver,
   ): Promise<Produced> {
     const fork = cacheFork(event, varies, signal, fill, "GET", allow)
-    const response = toResponse(await withEvent(fork, () => inner.handler(fork)), fork)
+    let response = toResponse(await withEvent(fork, () => inner.handler(fork)), fork)
+    const writes = pendingCacheWrites(fork)
+    if (writes) {
+      try {
+        response = withSessionHeaders(response, await writes)
+      } catch (error) {
+        void response.body?.cancel().catch(() => {})
+        throw error
+      }
+    }
     adoptSessionHeaderUse(event, fork)
     if (fill?.noStore) markNoStore(event)
     if (
@@ -2708,7 +2769,7 @@ export function cachedHandler<T>(
       }
     }
     const init = { status: value.status, statusText: value.statusText, headers }
-    if (event.method === "HEAD") return answer(new Response(null, init), status)
+    if (event.method === "HEAD" || NULL_BODY_STATUS.has(value.status)) return answer(new Response(null, init), status)
     return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
   }
 

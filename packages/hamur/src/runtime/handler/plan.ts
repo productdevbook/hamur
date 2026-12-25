@@ -74,7 +74,7 @@ import { FALL_THROUGH, rendered, failed } from "./errors.ts"
 import { MODES, type Mode, type PlanFacts, type PlanRoute } from "./facts.ts"
 import { post } from "./form.ts"
 import type { Found, PlanEntry, Terminal } from "./find.ts"
-import { functionIdOf, pageMayAnswer } from "./match.ts"
+import { actionCallOf, functionIdOf, pageMayAnswer } from "./match.ts"
 import { buildMcpMetadataContext, mcpMetadataStep } from "./mcp-metadata.ts"
 import {
   always,
@@ -413,6 +413,7 @@ function targetPass(
   )
   keepCaller(request, next)
   event.request = next
+  eventInternals(event).actionCall = () => actionCallOf(context.matchContext, next)
   event.url = target
   event.params = {}
   if (status !== undefined) event.response.status = status

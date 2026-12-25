@@ -50,10 +50,7 @@ export async function createSourceEventStream(args: ExecuteArgs): Promise<AsyncI
   const info = group.info
   const path: Path = { prev: undefined, key: group.key }
   try {
-    if (info.argumentError !== undefined) throw info.argumentError
-    const values = info.dynamicArguments
-      ? coerceArguments(run.types, info.def!, info.argumentNodes, run.variables)
-      : info.staticArguments
+    const values = coerceArguments(run, info)
     const subscribe = run.resolvers.subscribers?.get(info.coordinate)
     if (!subscribe) throw new DiagnosticError(HAMUR_E2383, { coordinate: info.coordinate })
     const stream = await subscribe(args.rootValue, values, run.context, resolveInfo(run, info, path))
@@ -119,7 +116,7 @@ export function mapSourceToResponseEvent(
         step = await Promise.race([pending, closing])
       } catch (thrown) {
         if (closed) return DONE
-        closed = true
+        cancel()
         throw thrown
       }
       if (closed) return DONE
@@ -225,10 +222,13 @@ export async function serveSubscription(options: ServeSubscriptionOptions): Prom
   const args = { ...options.args, signal: controller.signal }
   let responses: AsyncIterableIterator<ExecutionResult, undefined> | undefined
   let gone = false
-  const leave = () => {
-    gone = true
+  const stop = () => {
     controller.abort()
     void responses?.return?.()
+  }
+  const leave = () => {
+    gone = true
+    stop()
   }
   const stream = openEventStream(event, leave, { heartbeat: options.heartbeat })
   const response = toResponse(stream.send(), event)
@@ -275,6 +275,7 @@ export async function serveSubscription(options: ServeSubscriptionOptions): Prom
       }
       complete()
     } catch (thrown) {
+      stop()
       await fail(thrown)
     }
   })()

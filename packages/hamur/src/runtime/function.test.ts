@@ -886,6 +886,57 @@ test("on the server the in-process call runs the server parts, not the client pa
   expect(ran).toEqual(["server"])
 })
 
+test("getCallContext follows rewrites and the negotiated route in middleware and cached handlers", async () => {
+  const seen: unknown[] = []
+  const call = { name: "catalog", calledFrom: "route" }
+  const route = defineHandler({
+    method: "GET",
+    route: "/catalog",
+    cache: { maxAge: 60 },
+    handler: (_, { event }) => getCallContext(event),
+  })
+  const { handler } = app(
+    {},
+    {
+      routes: [{ name: "catalog", path: "/catalog", children: [], component: async () => ({ default: "catalog" }) }],
+      routeRules: { "/sale": { rewrite: "/catalog" } },
+      serverRoutes: [
+        {
+          name: "catalog",
+          path: "/catalog",
+          method: "GET",
+          fn: { id: ID, name: "catalog", file: "catalog.ts", export: "catalog", raw: false },
+          handler: async () => ({ default: route }),
+        },
+      ],
+      serverMiddleware: [
+        {
+          name: "observe",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              const selected = getCallContext(event)
+              seen.push(selected)
+              if (selected) {
+                event.request = new Request("http://localhost/unrelated")
+                seen.push(getCallContext(event))
+              }
+            }),
+          }),
+        },
+      ] as never,
+    },
+  )
+  const get = (path: string, accept: string) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } }))
+  expect(await (await get("/sale", "application/json")).json()).toEqual(call)
+  expect(seen).toEqual([call, call])
+  expect((await get("/catalog", "text/html")).headers.get("content-type")).toContain("text/html")
+  expect(await (await get("/catalog", "application/json")).json()).toEqual(call)
+  expect(seen).toEqual([call, call, undefined, call, call])
+  expect((await get("/sale", "text/html")).headers.get("content-type")).toContain("text/html")
+  expect(seen).toEqual([call, call, undefined, call, call, undefined])
+})
+
 test("getCallContext names the function from the URL, so a server middleware refuses only cart.* calls", async () => {
   const seen: unknown[] = []
   const refuse = {
@@ -2415,6 +2466,53 @@ test("the cookie of a storage session, written once the answer is made, makes a 
       expect(await get({})).toEqual([false, "public, max-age=60"])
     }
   }
+})
+
+test("a cached GET finishes signed cookies and storage sessions for each caller", async () => {
+  const storage = "cached-visits"
+  mountStorage(storage, memoryDriver())
+  let calls = 0
+  const { call } = app({
+    visits: defineHandler({
+      method: "GET",
+      cache: { maxAge: 60 },
+      handler: async (_: unknown, { event }) => {
+        setCookie(event, "visit", String(++calls), { signed: "a".repeat(32) })
+        const session = await useSession(event, { password: "p".repeat(32), storage, maxAge: 60 })
+        await session.update({ visit: calls })
+        return "ok"
+      },
+    }),
+  })
+  for (const visit of [1, 2]) {
+    const response = await call("visits")
+    expect(response.headers.getSetCookie()).toHaveLength(2)
+    expect(response.headers.get("set-cookie")).toContain(`visit=${visit}.`)
+    expect(await useStorage(storage).getKeys()).toHaveLength(visit)
+  }
+})
+
+test("writing a storage session header prevents a cached GET from sharing the answer", async () => {
+  const storage = "cached-header-visits"
+  mountStorage(storage, memoryDriver())
+  const header = "x-hamur-session"
+  const { call } = app({
+    headerVisits: defineHandler({
+      method: "GET",
+      cache: { maxAge: 60 },
+      handler: async (_: unknown, { event }) => {
+        const session = await useSession(event, { password: "p".repeat(32), storage, header, maxAge: 60 })
+        await session.update({ visit: 1 })
+        return "ok"
+      },
+    }),
+  })
+  const first = await call("headerVisits")
+  const second = await call("headerVisits")
+  expect(first.headers.get(header)).toStartWith("1.")
+  expect(second.headers.get(header)).toStartWith("1.")
+  expect(first.headers.get(header)).not.toBe(second.headers.get(header))
+  expect(await useStorage(storage).getKeys()).toHaveLength(2)
 })
 
 test("a cached function whose handler sends a session header is not stored, replayed or shared: each caller gets its own seal and the answer is private", async () => {

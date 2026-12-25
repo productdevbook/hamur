@@ -12,11 +12,13 @@ import * as subscriptions from "./subscribe.ts"
 import { validate } from "./validate.ts"
 
 const sdl = `
+scalar Raw
 type Query { ok: Boolean }
 type Subscription {
   tick(from: Int = 0): Int!
   feed: Item
   broken: Int
+  invalid: Raw
   denied: Int
   plain: Int
   stuck: Int
@@ -82,6 +84,21 @@ function resolvers() {
           return source
         },
         resolve: (event: { name: string }) => event,
+      },
+      invalid: {
+        subscribe: async function* (
+          _parent: unknown,
+          _args: unknown,
+          _context: unknown,
+          info: { signal: AbortSignal },
+        ) {
+          signals.push(info.signal)
+          try {
+            yield { invalid: 1n }
+          } finally {
+            log.push("returned")
+          }
+        },
       },
       broken: {
         subscribe: async function* () {
@@ -269,6 +286,18 @@ describe("the SSE answer (graphql-sse distinct connections)", () => {
       'event: next\ndata: {"errors":[{"message":"Subscription field must return Async Iterable. Received: [1,2].","locations":[{"line":1,"column":16}],"path":["plain"]}]}\n\nevent: complete\ndata: \n\n',
     )
     expect(seen).toEqual([])
+  })
+
+  test("an event that cannot be serialized stops the source and still sends the error and completion", async () => {
+    const { serve, request, seen } = setup()
+    const response = await serve(request({ query: "subscription { invalid }" }))
+    expect(await response.text()).toBe(
+      'event: next\ndata: {"errors":[{"message":"Internal server error","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}\n\nevent: complete\ndata: \n\n',
+    )
+    expect(seen).toHaveLength(1)
+    expect(signals[0]!.aborted).toBe(true)
+    await until(() => log.includes("returned"))
+    expect(log).toEqual(["returned"])
   })
 
   test("a failing source stream ends with a masked error result and complete; the error reaches the error hook", async () => {
@@ -489,6 +518,7 @@ describe("resolvers", () => {
           "  The root field Subscription.tick has no resolver",
           "  The root field Subscription.feed has no resolver",
           "  The root field Subscription.broken has no resolver",
+          "  The root field Subscription.invalid has no resolver",
           "  The root field Subscription.denied has no resolver",
           "  The root field Subscription.stuck has no resolver",
           "  The root field Subscription.waits has no resolver",

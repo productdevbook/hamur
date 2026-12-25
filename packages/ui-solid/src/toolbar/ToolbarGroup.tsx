@@ -37,7 +37,7 @@ export interface ToolbarGroupProps
     PartProps<ToolbarGroupState>,
     Omit<JSX.HTMLAttributes<HTMLDivElement>, 'class' | 'style' | 'ref' | 'children'> {
   /**
-   * When `true` all toolbar items in the group are disabled.
+   * Disables the buttons and inputs in the group. Links remain usable.
    * @default false
    */
   disabled?: boolean | undefined

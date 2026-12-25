@@ -50,7 +50,8 @@ failure, orders the runs (`queue`, `replace`, `block`), rolls back on a rejectio
 `<key>ChangeAction` after `on<Key>Change` (`actionKey`), with the state keys `pending` and
 `actionError`; the runner ships only with a primitive that declares one (Switch).
 `setActionScope(fn)` gives the scope every action call runs in (React's Switch sets
-`startTransition`). `test/primitive/action.test.ts` runs it on Switch.
+`startTransition`). When an action returns a lazy thenable, the runner consumes it once and
+shares its outcome with the scope. `test/primitive/action.test.ts` runs it on Switch.
 
 ## The primitive kernel
 

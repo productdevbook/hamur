@@ -69,6 +69,15 @@ describe('Lightbox', () => {
   })
 
   describe('changing the item', () => {
+    it.each(['radio', 'range'])('leaves the arrows to a %s inside a slide', async (type) => {
+      await render(<Gallery rootProps={{ defaultOpen: true }} />)
+      const input = document.createElement('input')
+      input.type = type
+      byId('slide-0').append(input)
+      await key(input, 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('1 of 4')
+    })
+
     it('moves with the arrows, Home and End, and stops at the ends without loop', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Gallery rootProps={{ onValueChange }} />)
@@ -84,6 +93,17 @@ describe('Lightbox', () => {
       await key(byId('popup'), 'Home')
       expect(byId('value')).toHaveTextContent('1 of 4')
       expect(reasons(onValueChange).slice(1)).toEqual(['keyboard', 'keyboard', 'keyboard'])
+    })
+
+    it('reports completion after moving to the next slide while open', async () => {
+      const onValueChangeComplete = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onValueChangeComplete }} />)
+      await user.click(byId('trigger-0'))
+      await waitFor(() => expect(onValueChangeComplete).toHaveBeenCalledWith(0))
+      onValueChangeComplete.mockClear()
+      await user.click(byId('next'))
+      await waitFor(() => expect(onValueChangeComplete).toHaveBeenCalledWith(1))
+      expect(onValueChangeComplete).toHaveBeenCalledTimes(1)
     })
 
     it('goes round with loop, from Previous and Next', async () => {
@@ -128,6 +148,22 @@ describe('Lightbox', () => {
       })
       expect(byId('value')).toHaveTextContent('4 of 4')
       expect(user).toBeDefined()
+    })
+
+    it('reveals the next slide on the left during a rightward RTL swipe', async () => {
+      await render(<Gallery rootProps={{ defaultOpen: true, defaultValue: 1 }} />)
+      byId('popup').style.direction = 'rtl'
+      let transform = ''
+      byId('viewport').addEventListener(
+        'pointerup',
+        () => {
+          transform = byId('slide-2').style.transform
+        },
+        { capture: true, once: true },
+      )
+      await drag(120, 0)
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      expect(transform).toContain('-100%')
     })
 
     it('changes the item with a swipe and closes with a swipe down', async () => {
@@ -206,6 +242,18 @@ describe('Lightbox', () => {
   })
 
   describe('zoom', () => {
+    it('updates the image transform when the controlled zoom changes', async () => {
+      let setZoom!: (zoom: number) => void
+      function Controlled() {
+        const [zoom, update] = React.useState(1)
+        setZoom = update
+        return <Gallery rootProps={{ defaultOpen: true, zoom }} />
+      }
+      await render(<Controlled />)
+      await act(async () => setZoom(2))
+      expect(byId('image-0').style.getPropertyValue('--lightbox-zoom')).toBe('2')
+    })
+
     // A browser decodes the fixture's images on its own, so only jsdom holds an image loading.
     it.skipIf(!isJSDOM)('keeps the zoom buttons disabled until the image has loaded', async () => {
       const { user } = await render(<Gallery />)

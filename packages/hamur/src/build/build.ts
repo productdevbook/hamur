@@ -3,7 +3,7 @@ import { basename, join, relative, sep } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { copyModulePublic, discardEmits, writeEmitted } from "../kit/assets.ts"
 import { formatLinkFindings } from "../shared/link-report.ts"
-import { PROBE_FILE } from "../dev/watch.ts"
+import { isProbeFile } from "../dev/watch.ts"
 import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
@@ -93,7 +93,7 @@ function routePaths(routes: RouteRecord[]): string[] {
 
 async function publishable(publicDir: string, source: string): Promise<boolean> {
   const path = relative(publicDir, source).split(sep).join("/")
-  if (basename(source) === PROBE_FILE) return false
+  if (isProbeFile(basename(source))) return false
   if (path === "" || isPublicPath(path)) return true
   if (path === ".well-known" && (await stat(source)).isDirectory()) return true
   buildLogger("hamur").warn(diagnostic("HAMUR_W1185", diagnostic("HAMUR_W1185", { path })))

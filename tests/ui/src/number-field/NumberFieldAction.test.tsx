@@ -64,6 +64,48 @@ function Parts() {
 describe('<NumberField.Root /> prop: valueCommittedAction', () => {
   const { render } = createRenderer()
 
+  it('rejects compact suffixes on paste without changing the amount', async () => {
+    const onValueChange = vi.fn()
+    const { user } = await render(
+      <NumberField.Root
+        locale="en-US"
+        format={{ notation: 'compact' }}
+        step="any"
+        onValueChange={onValueChange}
+      >
+        <Parts />
+      </NumberField.Root>,
+    )
+    await user.click(field())
+    await user.paste('1.2K')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(field()).toHaveValue('')
+    await user.paste('1.2')
+    expect(field()).toHaveValue('1.2')
+  })
+
+  it('keeps an incomplete draft visible and blocks submission of the previous number', async () => {
+    const { user } = await render(
+      <form data-testid="form">
+        <NumberField.Root name="amount" required defaultValue={42}>
+          <Parts />
+        </NumberField.Root>
+      </form>,
+    )
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    await user.click(field())
+    await user.keyboard('{Control>}a{/Control}-')
+    expect(field()).toHaveValue('-')
+    expect(field()).not.toHaveAttribute('aria-invalid', 'true')
+    await user.tab()
+    expect(field()).toHaveValue('-')
+    expect(form.checkValidity()).toBe(false)
+    await user.click(field())
+    await user.keyboard('{End}3')
+    expect(field()).toHaveValue('-3')
+    expect(form.checkValidity()).toBe(true)
+  })
+
   it('has data-pending on its parts until the promise resolves and keeps the committed value', async () => {
     const run = deferred()
     const { user } = await render(

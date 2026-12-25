@@ -18,14 +18,10 @@ const props = defineProps<{
   defaultValue?: number | readonly number[]
 }>()
 
-// One thumb per value: a range takes two, a single number one; no array value gives two (min and
-// max), as in shadcn.
-const thumbs = () =>
-  Array.isArray(props.value)
-    ? props.value.length
-    : Array.isArray(props.defaultValue)
-      ? props.defaultValue.length
-      : 2
+const thumbs = () => {
+  const value = props.value ?? props.defaultValue
+  return Array.isArray(value) ? value.length : value === undefined ? 2 : 1
+}
 </script>
 
 <template>
@@ -43,6 +39,7 @@ const thumbs = () =>
       <SliderPrimitive.Thumb
         v-for="index in thumbs()"
         :key="index"
+        :index="index - 1"
         data-slot="slider-thumb"
         :class="sliderThumbClassName"
       />

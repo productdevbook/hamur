@@ -942,7 +942,7 @@ These are the names of [`hamur/app`](/api-reference/app#reads), exported by ever
 
 ### `useMatches`, `MatchedRoute`
 
-`useMatches()` gives `useRoute().matched`, outermost first, with each entry's `params` (the ones its path names) and `data`, the values of its [reads](/api-reference/app#reads) by name, `undefined` without any. Layouts are not in the list. It is for a component that shows something of every page on screen, such as breadcrumbs; the data of one page above is `useData` with the `reads` of that page. The `data` of a `MatchedRoute` is loosely typed (`any`): check `name` before reading it. It follows client navigations, a route kept across one and `refresh()`.
+`useMatches()` gives `useRoute().matched`, outermost first, with each entry's `params` (the ones its path names) and `data`, the values of its [reads](/api-reference/app#reads) by name, `undefined` without any. Layouts are not in the list. It is for a component that shows something of every page on screen, such as breadcrumbs; the data of one page above is `useData` with the `reads` of that page. The `data` of a `MatchedRoute` is loosely typed (`any`): check `name` before reading it. It follows client navigations, a route kept across one and `refresh()`. Omitted optional parameters are absent from `params`.
 
 ```ts
 function useMatches(): MatchedRoute[]

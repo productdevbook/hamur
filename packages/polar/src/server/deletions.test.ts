@@ -10,7 +10,7 @@ interface Polar {
   checkouts: Array<{ customer: string | null }>
   subscriptions: Array<{ customer: string }>
   grants: Array<{ customer: string }>
-  orders: unknown[]
+  orders: Array<{ createdAt: string }>
 }
 
 onEachDatabase("hamur_polar_deletions", (db) => {
@@ -319,6 +319,29 @@ onEachDatabase("hamur_polar_deletions", (db) => {
       await app.settle()
     }
     const statuses = async () => (await data()).subscriptions.map(({ status }) => status)
+
+    test("a recovered order created before deletion still needs a payment check", async () => {
+      await app.sync(0)
+      const key = await start()
+      const createdAt = new Date(app.state.now).toISOString()
+      app.state.now += 1_000
+      await app.deleteCustomer("u1")
+      await app.settle()
+      await change(({ checkouts }) => (checkouts[0]!.customer = null))
+      await app.act("holdWebhooks")
+      expect((await app.page("checkout", key, { action: "pay", email: "u1@buyer.test" })).status).toBe(303)
+      await app.act("releaseWebhooks", { drop: true })
+      await change(({ orders }) => (orders[0]!.createdAt = createdAt))
+      await app.sync(60)
+      expect(warnings()).toEqual([expect.stringContaining("Payment time unknown")])
+      expect(app.told.find(({ name }) => name === "polar.order.paid")?.payload).toMatchObject({
+        customer: null,
+        paidAt: new Date(app.state.now).toISOString(),
+      })
+      await app.sync(60)
+      await app.sync(60)
+      expect([looks(), await statuses()]).toEqual([1, ["canceled"]])
+    })
 
     test("is looked at until it is paid, and the trial it began is cancelled", async () => {
       const key = await start()

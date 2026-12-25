@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
-import { platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls } from "./lambda-shared.ts"
 import { HOST_HEADER, toRequest } from "./node.ts"
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.split(",")[0]?.trim()
@@ -26,7 +26,7 @@ function heldOpen(body: ReadableStream<Uint8Array>, settle: () => Promise<void>)
     {
       async pull(controller) {
         const { done, value } = await reader.read().catch(async (error) => {
-          await settle()
+          await settle().catch(() => {})
           throw error
         })
         if (!done) return controller.enqueue(value)
@@ -34,8 +34,7 @@ function heldOpen(body: ReadableStream<Uint8Array>, settle: () => Promise<void>)
         controller.close()
       },
       async cancel(reason) {
-        await reader.cancel(reason)
-        await settle()
+        await finish(reader.cancel(reason), settle)
       },
     },
     { highWaterMark: 0 },
@@ -59,15 +58,19 @@ export default function serve(handler: AppHandler, options: { maxRequestBodySize
         publicOrigin(req),
       )
       const call = platformCalls(handler, request, undefined)
-      call.response.catch(() => {})
-      const response = await Promise.race([call.response, overflow])
-      if (!response) {
-        controller.abort()
-        return tooLarge()
+      try {
+        let response = await Promise.race([call.response, overflow])
+        if (!response) {
+          controller.abort()
+          response = tooLarge()
+        }
+        if (response.body) return new Response(heldOpen(response.body, call.settle), response)
+        await call.settle()
+        return response
+      } catch (error) {
+        await call.settle().catch(() => {})
+        throw error
       }
-      if (response.body) return new Response(heldOpen(response.body, call.settle), response)
-      await call.settle()
-      return response
     },
   }
 }

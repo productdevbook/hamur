@@ -41,20 +41,20 @@ export async function readSource(
   return bytes
 }
 
-const resized = new Map<string, Uint8Array<ArrayBuffer>>()
+const resized = new Map<string, { digest: string; bytes: Uint8Array<ArrayBuffer> }>()
 
-/** `new Bun.Image(source).resize(n, n).png()`; a result is kept per file, modification time and size so `hamur dev` restarts do not decode again. */
+/** `new Bun.Image(source).resize(n, n).png()`; a result is kept per file and size for unchanged source bytes so `hamur dev` restarts do not decode again. */
 export async function resizeIcon(
   file: string,
-  mtimeMs: number,
+  digest: string,
   bytes: Uint8Array,
   size: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const key = `${file}\0${mtimeMs}\0${size}`
+  const key = `${file}\0${size}`
   const known = resized.get(key)
-  if (known) return known
+  if (known?.digest === digest) return known.bytes
   Bun.Image.backend = "bun"
   const out = new Uint8Array(await new Bun.Image(bytes).resize(size, size).png().bytes())
-  resized.set(key, out)
+  resized.set(key, { digest, bytes: out })
   return out
 }

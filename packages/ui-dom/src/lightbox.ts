@@ -51,6 +51,7 @@ import { prefersCarouselReducedMotion } from './carousel'
 import { DialogHandle, dialogPrimitive, dialogSlots, dialogState } from './dialog'
 import type { DialogRuntime } from './dialog'
 import { LiveStatus } from './live-status'
+import { afterAnimations } from './popups/animations'
 import { on } from './popups/popupSlots'
 import type { PopupPart } from './popups/popupRuntime'
 import { Timeout } from './popups/timeout'
@@ -152,6 +153,7 @@ type Options = ResolvedOptions<typeof lightboxOptions>
 export const lightboxState = (options: Options) => ({
   ...dialogState(options as never),
   hydrated: false,
+  rtl: false,
   fullscreenEnabled: false,
   fullscreen: false,
   gesture: 'none' as LightboxGesture,
@@ -164,6 +166,7 @@ export const lightboxState = (options: Options) => ({
 })
 
 interface View {
+  readonly rtl: boolean
   readonly open: boolean
   readonly mounted: boolean
   readonly transitionStatus: string | undefined
@@ -289,7 +292,8 @@ const slideStyle = (state: View, options: Options, index: number) => {
   if (isCurrent && state.gesture === 'dismiss') {
     return `transform: translate3d(0px, ${swipe}, 0px);`
   }
-  const along = `calc(${offset * 100}% + ${state.gesture === 'swipe' ? swipe : '0px'})`
+  const position = !vertical && state.rtl ? -offset : offset
+  const along = `calc(${position * 100}% + ${state.gesture === 'swipe' ? swipe : '0px'})`
   return vertical
     ? `transform: translate3d(0px, ${along}, 0px);`
     : `transform: translate3d(${along}, 0px, 0px);`
@@ -546,7 +550,7 @@ const lightboxSlots = (slot: any) => {
 // ---------------------------------------------------------------------------------------------
 
 const IGNORED_KEY_TARGETS =
-  'input:not([type="button"],[type="checkbox"],[type="radio"],[type="submit"],[type="reset"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],[role="textbox"],video,audio,[data-base-ui-swipe-ignore]'
+  'input:not([type="button"],[type="checkbox"],[type="submit"],[type="reset"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],[role="textbox"],video,audio,[data-base-ui-swipe-ignore]'
 const IGNORED_GESTURE_TARGETS = `${DEFAULT_SWIPE_IGNORE_SELECTOR},${BASE_UI_SWIPE_IGNORE_SELECTOR},video,audio,[contenteditable]:not([contenteditable="false"])`
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 30
@@ -819,6 +823,8 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   let lastValue = index()
   let lastOpen = isOpen()
+  let slideCompletion: AbortController | undefined
+  let lastZoom = zoom()
   let lastTransition = state().transitionStatus
 
   function pauseMedia(except: number | null) {
@@ -881,16 +887,35 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     const open = (view.state as View).open
     const transition = (view.state as View).transitionStatus
     void (view.state as View).playing
-    void (view.state as View).zoom
+    const nextZoom = zoomOf(view.state as View, view.options as Options)
     void (view.options as Options).autoplayInterval
     queueMicrotask(() => {
       if (context.instance.destroyed) return
       if (next !== lastValue) {
         const previous = lastValue
         lastValue = next
+        slideCompletion?.abort()
         onValue(previous, next)
+        if (open && lastOpen && !transition && !lastTransition && options().onValueChangeComplete) {
+          const slide = currentSlide()
+          const complete = () => {
+            if (isOpen() && index() === next) options().onValueChangeComplete?.(next)
+          }
+          if (slide) {
+            slideCompletion = new AbortController()
+            afterAnimations(slide, false, complete, slideCompletion.signal)
+          } else {
+            complete()
+          }
+        }
+      }
+      if (nextZoom !== lastZoom) {
+        lastZoom = nextZoom
+        pan = nextZoom <= 1 ? { x: 0, y: 0 } : clampCurrentPan(pan)
+        applyTransform()
       }
       if (open !== lastOpen) {
+        if (!open) slideCompletion?.abort()
         lastOpen = open
         onOpen(open)
       }
@@ -1037,6 +1062,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   }
 
   function setGesture(kind: LightboxGesture) {
+    if (kind === 'swipe') set('rtl', rtl())
     if (state().gesture !== kind) set('gesture', kind)
   }
 
@@ -1591,6 +1617,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   function bindLightboxPopup(element: HTMLElement, part: PopupPart): Cleanup {
     popup = element
+    set('rtl', rtl())
     const doc = ownerDocument(element)
     const status = doc.createElement('div')
     const props = liveStatus.getStatusProps()
@@ -1789,6 +1816,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   )
 
   const stop = () => {
+    slideCompletion?.abort()
     stopWatch()
     stopActive()
     stopStore()

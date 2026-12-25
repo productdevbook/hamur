@@ -43,6 +43,41 @@ const add = (manager: ReturnType<typeof Toast.createToastManager>, title: string
     manager.add({ title })
   })
 
+describe('Toast removal', () => {
+  const { render } = createRenderer()
+
+  it('keeps focus on a toast when another toast closes', async () => {
+    const manager = Toast.createToastManager()
+    await render(<Scene manager={manager} />)
+    await add(manager, 'oldest')
+    await act(async () => {
+      manager.add({ id: 'middle', title: 'middle' })
+    })
+    await add(manager, 'newest')
+    const button = byTestId('close-newest')
+    await act(async () => button.focus())
+    expect(button).toHaveFocus()
+    await act(async () => manager.close('middle'))
+    expect(button).toHaveFocus()
+  })
+
+  it('keeps a toast added by onRemove', async () => {
+    const manager = Toast.createToastManager()
+    await render(<Scene manager={manager} />)
+    await act(async () => {
+      manager.add({
+        id: 'first',
+        title: 'first',
+        onRemove: () => manager.add({ title: 'second', timeout: 0 }),
+      })
+    })
+    expect(byTestId('first')).toBeInTheDocument()
+    await act(async () => manager.close('first'))
+    await waitFor(() => expect(byTestId('second')).toBeInTheDocument())
+    expect(screen.queryByTestId('first')).toBe(null)
+  })
+})
+
 describe.skipIf(isJSDOM)('Toast hover', () => {
   const { render } = createRenderer()
 

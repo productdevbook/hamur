@@ -1,4 +1,4 @@
-import type { ValueNode } from "./ast.ts"
+import type { ConstValueNode, Location, ValueNode } from "./ast.ts"
 
 export class InputError extends Error {
   constructor(message: string) {
@@ -31,5 +31,45 @@ export function literalToJSON(node: ValueNode, variables?: Record<string, unknow
       }
       return out
     }
+  }
+}
+
+function valueNode(value: unknown, loc: Location): ConstValueNode {
+  if (value === null || value === undefined) return { kind: "NullValue", loc }
+  if (typeof value === "boolean") return { kind: "BooleanValue", loc, value }
+  if (typeof value === "string") return { kind: "StringValue", loc, value, block: false }
+  if (typeof value === "number" && Number.isFinite(value))
+    return { kind: Number.isSafeInteger(value) ? "IntValue" : "FloatValue", loc, value: String(value) }
+  if (Array.isArray(value)) return { kind: "ListValue", loc, values: value.map((item) => valueNode(item, loc)) }
+  if (typeof value !== "object") throw new InputError("Expected a JSON value for a variable in a scalar literal.")
+  return {
+    kind: "ObjectValue",
+    loc,
+    fields: Object.entries(value).map(([name, item]) => ({
+      kind: "ObjectField",
+      loc,
+      name: { kind: "Name", loc, value: name },
+      value: valueNode(item, loc),
+    })),
+  }
+}
+
+export function constantLiteral(node: ValueNode, variables: Record<string, unknown>): ConstValueNode {
+  switch (node.kind) {
+    case "Variable":
+      return valueNode(Object.hasOwn(variables, node.name.value) ? variables[node.name.value] : null, node.loc)
+    case "ListValue":
+      return { ...node, values: node.values.map((value) => constantLiteral(value, variables)) }
+    case "ObjectValue":
+      return {
+        ...node,
+        fields: node.fields.flatMap((field) => {
+          const value = field.value
+          if (value.kind === "Variable" && !Object.hasOwn(variables, value.name.value)) return []
+          return [{ ...field, value: constantLiteral(value, variables) }]
+        }),
+      }
+    default:
+      return node
   }
 }

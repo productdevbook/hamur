@@ -352,15 +352,17 @@ export const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
         const { defaultValue } = context.options as { defaultValue?: string[] }
         const uncontrolled = state.uncontrolled ?? context.options.value ?? defaultValue ?? EMPTY
         // None but the disabled ones that are ticked; all but the disabled ones that are not.
-        const none = allValues.filter((v) => childDisabled.get(v) && uncontrolled.includes(v))
-        const all = allValues.filter((v) => !childDisabled.get(v) || uncontrolled.includes(v))
-        if (uncontrolled.length === all.length || uncontrolled.length === 0) {
+        const none = allValues.filter((v) => childDisabled.get(v) && value.includes(v))
+        const all = allValues.filter((v) => !childDisabled.get(v) || value.includes(v))
+        const mixed = uncontrolled.filter((v) => !childDisabled.get(v) || value.includes(v))
+        for (const v of none) if (!mixed.includes(v)) mixed.push(v)
+        if (mixed.length === all.length || mixed.length === none.length) {
           setValue(value.length === all.length ? none : all, details)
           return
         }
         const status = state.status
         const next: Status = status === 'mixed' ? 'on' : status === 'on' ? 'off' : 'mixed'
-        setValue(next === 'on' ? all : next === 'off' ? none : (uncontrolled as string[]), details)
+        setValue(next === 'on' ? all : next === 'off' ? none : mixed, details)
         if (!details.isCanceled) set('status', next)
       },
       toggleChild(childValue, checked, details) {

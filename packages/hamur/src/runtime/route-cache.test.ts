@@ -382,6 +382,31 @@ function sessionApp(
   return { handler, get, renders }
 }
 
+test("a page that signs a cookie on a cache miss runs again for the next visitor", async () => {
+  let visits = 0
+  const { get } = sessionApp(
+    { "/about": { swr: 60 } },
+    {
+      routes: [
+        {
+          ...page("about", "/about"),
+          ...readsOf({
+            value: (_input, { event }) => {
+              setCookie(event, "visit", String(++visits), { signed: "a".repeat(32) })
+              return visits
+            },
+          }),
+        },
+      ],
+    },
+  )
+  for (const visit of [1, 2]) {
+    const response = await get("/about?signed")
+    expect(response.headers.get("set-cookie")).toContain(`visit=${visit}.`)
+    await response.text()
+  }
+})
+
 test("a page under a caching rule renders on a cache fork: the session never reaches it; authorization runs uncached on the real event", async () => {
   const { get, renders } = sessionApp({ "/dashboard": { swr: 60 } })
   const first = await (await get("/dashboard?fork", { headers: { cookie: "session=alice" } })).text()

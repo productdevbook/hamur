@@ -77,7 +77,8 @@ function optionsView(
   let view = viewed.get(options)
   if (!view) {
     const onOpenChange = (open: boolean, details: any) => {
-      if (!open && extras()?.controller && REFUSED.has(details.reason)) {
+      const refused = open ? details.reason === REASONS.triggerPress : REFUSED.has(details.reason)
+      if (refused && extras()?.controller) {
         details.cancel()
         return
       }
