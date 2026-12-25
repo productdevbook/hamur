@@ -325,7 +325,7 @@ A `raw` route that answers a `Response` is cached by a rule on its path:
 - Only `GET` and `HEAD` are cached.
 - The handler runs on a **cache fork**, a copy of the request that carries only the `varies` headers and no client address.
 - A handler that reads the cookie or `authorization`, as a session does, gets nothing unless those names are in `varies`; without them it always runs as an anonymous visitor. Its `event.context` starts empty, so what server middleware put there for the visitor (a `context.user` read from the session) never reaches a stored answer.
-- A response is stored only when its status is 2xx (not 206), it sets no cookie, and its `cache-control` has no `no-store`, `no-cache` or `private`. Cached 204 and 205 responses keep their status and headers and have no body.
+- A response is stored only when its status is 2xx (not 206), it sets no cookie, and its `cache-control` has no `no-store`, `no-cache` or `private`.
 - Other responses are sent to the caller that ran the handler and are not stored.
 - `invalidateRouteCache(url)` removes the entries a rule stored for an absolute URL, every `varies` variant included, and `invalidate(...args)` of a cached function removes the entry of those arguments.
 
