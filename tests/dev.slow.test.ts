@@ -1247,6 +1247,24 @@ test("the SSR HTML of a page rendering an svg imported with type text holds the 
   await rm(join(root, "app/pages/mark.ts"))
 }, 40_000)
 
+test("a page saved together with its opengraph image gets its route", async () => {
+  const dir = join(root, "app/pages/card")
+  await mkdir(dir)
+  await Promise.all([
+    writeFile(join(dir, "opengraph-image.png"), PNG),
+    writeFile(join(dir, "index.ts"), `export default (): string => "<main>card</main>";\n`),
+  ])
+  try {
+    await until(
+      () => fetch(`${base}/card`, { headers: { accept: "text/html" } }).then((response) => response.text()),
+      (text) => text.includes("<main>card</main>"),
+      "the page saved with its image",
+    )
+  } finally {
+    await rm(dir, { recursive: true })
+  }
+}, 40_000)
+
 test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundle, and a .css ?url is served bundled", async () => {
   await writeFile(join(root, "app/q.svg"), `<!-- query --><svg></svg>`)
   await writeFile(join(root, "app/q.png"), PNG)
