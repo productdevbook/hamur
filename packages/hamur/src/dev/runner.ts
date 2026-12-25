@@ -479,7 +479,10 @@ export async function runDev(
   kitState(hamur).devServerRoutes = { read: () => ssr.serverRoutes() }
   kitState(hamur).devServerHooks = { read: () => ssr.hooks() }
   kitState(hamur).devAnalyze = {
-    run: () => runDevAnalyze({ rootDir: options.rootDir, dotenv: options.dotenv, mode: options.mode }),
+    run: () => {
+      const { rootDir, dotenv, mode, configFile, set, overrides } = options
+      return runDevAnalyze({ rootDir, dotenv, mode, configFile, set, overrides })
+    },
   }
   const processes = createDevProcesses(kitState(hamur).devProcesses, {
     line: (name, line) => buildLogger(name).info(line),
