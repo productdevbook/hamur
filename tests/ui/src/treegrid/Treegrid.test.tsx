@@ -470,6 +470,29 @@ describe('<Treegrid />', () => {
       expect(row('docs')).toHaveFocus()
     })
 
+    it('does not select an unloaded parent when loading leaves fails', async () => {
+      const onValueChange = vi.fn()
+      const loadChildren = vi.fn(async () => {
+        throw new Error('Offline')
+      })
+      const { user } = await render(
+        <Files
+          rootProps={{
+            ...MULTIPLE,
+            cascade: true,
+            cascadeValue: 'leaves',
+            loadChildren,
+            onValueChange,
+          }}
+        />,
+      )
+      await focus(row('docs'))
+      await user.keyboard('{Control>}a{/Control}')
+      await settle()
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(loadChildren).toHaveBeenCalled()
+    })
+
     it('loads children: busy while loading, then expanded and announced', async () => {
       const load = deferred<readonly string[]>()
       function Lazy() {

@@ -1263,10 +1263,12 @@ export class TreegridController {
       return
     }
     const was = this.checkedOf(node) === 'checked'
-    this.cascadeAnchor = { value: node.value, baseValue: next }
-    if (params.commit(next, reason, event) && options.announce) {
-      this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
-    }
+    this.selectCascade(next, (next) => {
+      this.cascadeAnchor = { value: node.value, baseValue: next }
+      if (params.commit(next, reason, event) && options.announce) {
+        this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
+      }
+    })
   }
 
   /** Selects the rows from the anchor to the visible row at `target`. */
@@ -1297,9 +1299,11 @@ export class TreegridController {
           force: true,
         }) ?? value
     }
-    if (params.commit(value.slice(), reason, event)) {
-      this.announce({ type: 'selectedCount', count: this.countChecked(value) })
-    }
+    this.selectCascade(value.slice(), (value) => {
+      if (params.commit(value, reason, event)) {
+        this.announce({ type: 'selectedCount', count: this.countChecked(value) })
+      }
+    })
   }
 
   private ensureAnchor(value: unknown) {
@@ -1318,6 +1322,15 @@ export class TreegridController {
     const model = this.getSnapshot().model
     const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, value))
     return model.nodes.filter((node) => states.get(node) === 'checked').length
+  }
+
+  private selectCascade(value: unknown[], commit: (next: unknown[]) => void) {
+    this.loader.select(
+      value,
+      this.getParams().cascadeValue === 'leaves',
+      () => this.getSnapshot().model,
+      commit,
+    )
   }
 
   private selectAll(reason: TreegridCommitReason, event: Event) {
@@ -1339,11 +1352,13 @@ export class TreegridController {
       return
     }
     this.cascadeAnchor = null
-    if (!params.commit(next, reason, event)) {
-      return
-    }
-    const count = this.countChecked(next)
-    this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+    this.selectCascade(next, (next) => {
+      if (!params.commit(next, reason, event)) {
+        return
+      }
+      const count = this.countChecked(next)
+      this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+    })
   }
 
   /** One row's selection gesture: a range with `extend` in multiple mode, else a toggle. */

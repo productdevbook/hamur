@@ -1963,6 +1963,21 @@ describe('<Tree />', () => {
       expect(sorted(onValueChange.mock.calls[0][0])).toEqual(['q3', 'q4'])
     })
 
+    it('waits for lazy leaves before selecting all', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Lazy
+          data
+          load={async () => ['q3', 'q4']}
+          rootProps={{ multiple: true, cascade: true, cascadeValue: 'leaves', onValueChange }}
+        />,
+      )
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await waitFor(() => expect(onValueChange).toHaveBeenCalledTimes(1))
+      expect(sorted(onValueChange.mock.calls[0][0])).toEqual(['q3', 'q4', 'readme'])
+    })
+
     it('Ctrl+A checks every root, which checks everything, and clears it again', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Files rootProps={{ ...cascadeProps, onValueChange }} />)

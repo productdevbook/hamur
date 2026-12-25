@@ -32,7 +32,6 @@ import {
   getTreeSelectedValues,
   getTreeSiblingsToExpand,
   getTreeTabStop,
-  getTreeUnloadedChecked,
   isTreeExpandSiblingsKey,
   normalizeTreeCascadeValue,
   projectTreeCascadeValue,
@@ -1249,37 +1248,11 @@ export class TreeController {
       if (params.disallowEmptySelection && next.length === 0) {
         return true
       }
-      const unloaded =
-        params.cascadeValue === 'leaves' && params.loadChildren
-          ? getTreeUnloadedChecked(snapshot.model, next).filter(
-              (entry) => isWithin(entry, node) && this.needsLoad(entry),
-            )
-          : []
-      if (unloaded.length > 0) {
-        void Promise.all(unloaded.map((entry) => this.loader.load(entry)))
-          .then(
-            // The app renders the loaded children before they count.
-            () => new Promise((resolve) => setTimeout(resolve, 0)),
-          )
-          .then(() => {
-            const latest = this.getParams()
-            const model = this.getSnapshot().model
-            const after = toggleTreeChecked({
-              model,
-              value: latest.getValue() as unknown[],
-              itemValue: node.value,
-              cascadeValue: latest.cascadeValue,
-              force: true,
-            })
-            if (after) {
-              this.commitValue(after, node, reason, event)
-            }
-          })
-        return true
-      }
-      this.anchor = { value: node.value, baseValue: next }
-      this.commitValue(next, node, reason, event)
-      this.announceSelection(node, snapshot.checked?.get(node) === 'checked')
+      this.selectCascade(next, (selected) => {
+        this.anchor = { value: node.value, baseValue: selected }
+        this.commitValue(selected, node, reason, event)
+        this.announceSelection(node, snapshot.checked?.get(node) === 'checked')
+      })
       return true
     }
     const result = getListboxValueAfterPress({
@@ -1347,7 +1320,9 @@ export class TreeController {
             force: true,
           }) ?? value
       }
-      this.commitValue(value.slice(), target.node, reason, event)
+      this.selectCascade(value.slice(), (selected) => {
+        this.commitValue(selected, target.node, reason, event)
+      })
       return
     }
     this.commitValue(
@@ -1362,6 +1337,17 @@ export class TreeController {
       target.node,
       reason,
       event,
+    )
+  }
+
+  private selectCascade(value: unknown[], commit: (next: unknown[]) => void) {
+    const params = this.getParams()
+    this.loader.select(
+      value,
+      params.cascade && params.cascadeValue === 'leaves',
+      () => this.getSnapshot().model,
+      commit,
+      (node) => this.needsLoad(node),
     )
   }
 
@@ -1387,22 +1373,24 @@ export class TreeController {
       return
     }
     this.anchor = null
-    this.commitValue(next, undefined, 'keyboard', event)
-    const cleared = next.length < value.length || next.length === 0
-    if (cleared) {
-      this.announceEvent({ type: 'clearedAll' })
-      return
-    }
-    const count = params.cascade
-      ? (() => {
-          const model = this.getSnapshot().model
-          const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
-          return model.nodes.filter((node) => states.get(node) === 'checked').length
-        })()
-      : snapshot.rows.filter((row) =>
-          createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
-        ).length
-    this.announceEvent({ type: 'selectedAll', count })
+    this.selectCascade(next, (next) => {
+      this.commitValue(next, undefined, 'keyboard', event)
+      const cleared = next.length < value.length || next.length === 0
+      if (cleared) {
+        this.announceEvent({ type: 'clearedAll' })
+        return
+      }
+      const count = params.cascade
+        ? (() => {
+            const model = this.getSnapshot().model
+            const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
+            return model.nodes.filter((node) => states.get(node) === 'checked').length
+          })()
+        : snapshot.rows.filter((row) =>
+            createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
+          ).length
+      this.announceEvent({ type: 'selectedAll', count })
+    })
   }
 
   // -------------------------------------------------------------------------------------------

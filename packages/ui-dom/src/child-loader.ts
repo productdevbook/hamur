@@ -1,4 +1,10 @@
-import { compareItemEquality } from '@hamur/ui-core'
+import {
+  compareItemEquality,
+  getTreeUnloadedChecked,
+  normalizeTreeCascadeValue,
+  projectTreeCascadeValue,
+  type TreeModel,
+} from '@hamur/ui-core'
 import type { ItemEqualityComparer, TreeAnnouncement, TreeNode } from '@hamur/ui-core'
 
 /**
@@ -81,6 +87,34 @@ export class ChildLoader {
       node.children === null &&
       !this.loaded.has(node.value)
     )
+  }
+
+  private selection = 0
+
+  select(
+    value: unknown[],
+    leaves: boolean,
+    getModel: () => TreeModel,
+    commit: (next: unknown[]) => void,
+    needsLoad = (node: TreeNode) => this.canLoad(node),
+  ) {
+    const selection = ++this.selection
+    const pending = leaves ? getTreeUnloadedChecked(getModel(), value).filter(needsLoad) : []
+    if (!pending.length) {
+      commit(value)
+      return
+    }
+    void Promise.all(pending.map((node) => this.load(node))).then((counts) => {
+      if (counts.includes(null)) return
+      // The application renders loaded children before their values can be projected.
+      setTimeout(() => {
+        if (selection !== this.selection) return
+        const model = getModel()
+        if (pending.some((node) => model.find(node.value)?.children === null)) return
+        const next = projectTreeCascadeValue(model, normalizeTreeCascadeValue(model, value), 'leaves')
+        this.select(next, true, getModel, commit, needsLoad)
+      }, 0)
+    })
   }
 
   isLoading(value: unknown) {
@@ -172,6 +206,7 @@ export class ChildLoader {
 
   /** Aborts every load. */
   dispose() {
+    this.selection += 1
     for (const load of this.loads) {
       load.controller.abort()
     }
