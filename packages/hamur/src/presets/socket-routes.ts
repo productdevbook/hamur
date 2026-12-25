@@ -67,6 +67,7 @@ export function logUnreadSockets(routes: SocketRoute[]): void {
 /** The keys of the `websocket` object literal of the definition `name` in `source`, each with its value's source text. */
 export function socketKeys(source: string, name: string, jsx: boolean): Map<string, string> | undefined {
   const masked = mask(source, { jsx })
+  const plain = mask(source, { jsx, keepStrings: true })
   const declared = new RegExp(
     name === "default"
       ? `(?<![\\w$.])export\\s+default\\s+(?=${DEFINE}(?![\\w$]))`
@@ -77,7 +78,7 @@ export function socketKeys(source: string, name: string, jsx: boolean): Map<stri
   const open = call && literalAt(masked, call.open + 1)
   if (open === undefined) return undefined
   for (const part of members(masked, open, closing(masked, open))) {
-    const key = /^\s*(?:websocket|(["'])websocket\1)\s*:\s*/.exec(source.slice(part.start, part.end))
+    const key = /^\s*(?:websocket|(["'])websocket\1)\s*:\s*/.exec(plain.slice(part.start, part.end))
     if (!key) continue
     const inner = literalAt(masked, part.start + key[0].length)
     if (
@@ -87,7 +88,7 @@ export function socketKeys(source: string, name: string, jsx: boolean): Map<stri
       return undefined
     const keys = new Map<string, string>()
     for (const member of members(masked, inner, closing(masked, inner))) {
-      const text = source.slice(member.start, member.end)
+      const text = plain.slice(member.start, member.end)
       const found = /^\s*(?:async\s+)?(?:(["'])([\w$]+)\1|([A-Za-z_$][\w$]*))\s*(?=[:(,]|$)/.exec(text)
       if (!found) return undefined
       const at = text.indexOf(":", found[0].length)
