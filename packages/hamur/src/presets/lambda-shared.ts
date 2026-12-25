@@ -20,12 +20,6 @@ const isText = (headers: Headers): boolean => {
   return type !== null && TEXT_TYPE.test(type) && (!encoding || encoding.toLowerCase() === "identity")
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = ""
-  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(binary)
-}
-
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 
 export function wireBody(headers: Headers, bytes: Uint8Array): { body: string; bodyEncoding: "text" | "base64" } {
@@ -35,5 +29,8 @@ export function wireBody(headers: Headers, bytes: Uint8Array): { body: string; b
       return { body: decoder.decode(bytes), bodyEncoding: "text" }
     } catch {}
   }
-  return { body: toBase64(bytes), bodyEncoding: "base64" }
+  return {
+    body: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64"),
+    bodyEncoding: "base64",
+  }
 }
