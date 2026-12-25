@@ -5,8 +5,8 @@ import {
   keyOf,
   provideInstance,
   watchClosestDisabled,
+  watchRtl,
 } from '../internals/composite'
-import { isRtl } from '../internals/field'
 import { defineParts } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { ELEMENT_PREFIX } from '../internals/prefix'
@@ -24,8 +24,12 @@ const parts = defineParts(toolbarPrimitive, toolbarTags, {
     // The ToggleGroups and Toggles inside join its roving focus.
     root: {
       bind(_, instance, { host }) {
-        ;(instance.api as ToolbarApi).setRtl(isRtl(host))
-        return provideInstance(host, instance)
+        const stop = watchRtl(host, instance.api as ToolbarApi)
+        const release = provideInstance(host, instance)
+        return () => {
+          stop()
+          release()
+        }
       },
     },
     button: item,

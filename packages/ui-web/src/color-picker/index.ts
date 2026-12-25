@@ -40,7 +40,7 @@ import { provide } from '../internals/form'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
 import { valueAttribute } from '../internals/own-parts'
-import { definePopup } from '../internals/popup'
+import { bindPickerOpen, definePopup } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { attach, defineParts, instanceOf, parentOf, place, reattach } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
@@ -218,6 +218,8 @@ const popup = definePopup(
             defaultOpen: (picker as Props).open === true || picker.hasAttribute('default-open'),
             modal: modalOf(picker),
             onOpenChange: openChanges.get(picker),
+            onOpenChangeComplete: (open: boolean) => (picker as Props).onOpenChangeComplete?.(open),
+            actionsRef: (picker as Props).actionsRef,
           }
         },
         bind(_, instance, { host }) {
@@ -228,10 +230,7 @@ const popup = definePopup(
           queueMicrotask(() => {
             for (const part of picker.querySelectorAll(POPUP_PARTS)) attach(part)
           })
-          return instance.watch((tracker) => {
-            void (instance.view(tracker).state as Props).open
-            refreshes.get(picker)?.()
-          })
+          return bindPickerOpen(picker, instance, () => refreshes.get(picker)?.())
         },
       },
       trigger: {
@@ -555,8 +554,13 @@ type SliderParts = Elements<
 >
 type WheelParts = Elements<typeof colorPickerWheelPrimitive, typeof colorPickerWheelTags>
 
+type PickerRoot = InstanceType<PickerParts['Root']> & {
+  actionsRef?: { current: { close(): void; unmount(): void } | null }
+  onOpenChangeComplete?: (open: boolean) => void
+}
+
 export const ColorPicker: {
-  Root: PickerParts['Root']
+  Root: { new (): PickerRoot; prototype: PickerRoot }
   Trigger: PopoverParts['Trigger']
   Portal: PopoverParts['Portal']
   Positioner: PopoverParts['Positioner']

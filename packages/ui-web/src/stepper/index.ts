@@ -10,8 +10,7 @@ import {
 import type { StepperApi, StepperItemRef } from '@hamur/ui-dom/stepper'
 import { DEFAULT_FORM } from '@hamur/ui-dom/field'
 import { addStatus, afterCommit } from '../internals/commit'
-import { keyOf } from '../internals/composite'
-import { isRtl } from '../internals/field'
+import { keyOf, watchRtl } from '../internals/composite'
 import { FORM, contextOf } from '../internals/form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { defineParts } from '../internals/primitive'
@@ -73,8 +72,8 @@ const parts = defineParts(stepperPrimitive, stepperTags, {
       }),
       bind(_, instance, { host }) {
         const api = instance.api as unknown as StepperApi & RovingFocusRootApi
-        api.setRtl(isRtl(host))
         const stops = [
+          watchRtl(host, api),
           addStatus(host, `${ROOT}-status`, 'after'),
           afterCommit(host, instance, () => api.sync(), ['version', 'value']),
         ]

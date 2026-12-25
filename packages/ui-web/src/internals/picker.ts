@@ -28,7 +28,7 @@ import { changeEvents } from './events'
 import { groupRoot } from './field'
 import { authorLabels, authorNamed } from './labels'
 import { listForm } from './list-form'
-import { definePopup } from './popup'
+import { bindPickerOpen, definePopup } from './popup'
 import { ELEMENT_PREFIX } from './prefix'
 import { attach, defineParts, instanceOf, listen, parentOf } from './primitive'
 import type { Elements, PartHooks, Tags } from './primitive'
@@ -260,10 +260,7 @@ export function definePickerPopover(
             queueMicrotask(() => {
               for (const part of picker.querySelectorAll(partNames)) attach(part)
             })
-            return instance.watch((tracker) => {
-              void (instance.view(tracker).state as Props).open
-              refreshes.get(picker)?.()
-            })
+            return bindPickerOpen(picker, instance, () => refreshes.get(picker)?.())
           },
         },
         trigger: {

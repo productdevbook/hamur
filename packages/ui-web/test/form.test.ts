@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../src/form'
+import '../src/field'
 import { switchPrimitive, switchTags } from '@hamur/ui-core/switch'
 import { checkboxPrimitive, checkboxTags } from '@hamur/ui-dom/checkbox'
 import { buttonPrimitive, buttonTags } from '@hamur/ui-core/button'
@@ -162,4 +164,33 @@ describe('submit Button', () => {
     publish.click()
     expect(entries).toEqual([[['action', 'publish']]])
   })
+})
+
+it('validates a named field, a form and a field through actionsRef', async () => {
+  const box = mount(`<hamur-form><form>
+    <hamur-field name="email"><hamur-input><input /></hamur-input></hamur-field>
+    <hamur-field name="city"><hamur-input><input /></hamur-input></hamur-field>
+  </form></hamur-form>`)
+  await tick()
+  type Ref = { current: { validate(name?: string): void } | null }
+  const form: Ref = { current: null }
+  const field: Ref = { current: null }
+  const email = vi.fn()
+  const city = vi.fn()
+  Object.assign(box.querySelector('hamur-form')!, { actionsRef: form })
+  Object.assign(box.querySelector('[name=email]')!, { actionsRef: field, validate: email })
+  Object.assign(box.querySelector('[name=city]')!, { validate: city })
+  await tick()
+  expect(form.current!.validate('city')).toBeUndefined()
+  expect(city).toHaveBeenCalledOnce()
+  expect(email).not.toHaveBeenCalled()
+  expect(form.current!.validate()).toBeUndefined()
+  expect(city).toHaveBeenCalledTimes(2)
+  expect(email).toHaveBeenCalledOnce()
+  expect(field.current!.validate()).toBeUndefined()
+  expect(email).toHaveBeenCalledTimes(2)
+  box.remove()
+  await tick()
+  expect(field.current).toBeNull()
+  expect(form.current).toBeNull()
 })
