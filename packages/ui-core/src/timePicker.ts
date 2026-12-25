@@ -352,10 +352,18 @@ function hours24(config: FieldConfig, hour: number, period: number | null) {
 
 /** Whether some allowed time lies in `[from, from + span)` milliseconds of the day. */
 function hasAllowedIn(from: number, span: number, sample: number, bounds: TimePickerBounds) {
-  for (let at = from; at < from + span; at += sample) {
-    if (isTimeAllowed(toTime(at, sample < 1000 ? 'millisecond' : 'second'), bounds)) return true
+  const min = bounds.min && parseTime(bounds.min) ? msOf(bounds.min) : 0
+  const max = bounds.max && parseTime(bounds.max) ? msOf(bounds.max) : DAY - 1
+  const within = (lower: number, upper: number) => {
+    const start = Math.ceil(Math.max(from, lower) / sample) * sample
+    const end = Math.min(from + span - 1, upper)
+    if (!bounds.isTimeUnavailable) return start <= end
+    for (let at = start; at <= end; at += sample) {
+      if (!bounds.isTimeUnavailable(toTime(at, sample === 1000 ? 'second' : 'minute'))) return true
+    }
+    return false
   }
-  return false
+  return min <= max ? within(min, max) : within(min, DAY - 1) || within(0, max)
 }
 
 /** Whether a Column option can be chosen, given the parts already chosen (6.1 of the design). */
@@ -368,18 +376,20 @@ function isColumnOptionAllowed(
 ) {
   if (!bounds.min && !bounds.max && !bounds.isTimeUnavailable) return true
   const minute = 60_000
+  const sample =
+    config.granularity === 'second' || config.granularity === 'millisecond' ? 1000 : minute
   if (type === 'dayPeriod') {
-    return hasAllowedIn(value * 12 * 3_600_000, 12 * 3_600_000, minute, bounds)
+    return hasAllowedIn(value * 12 * 3_600_000, 12 * 3_600_000, sample, bounds)
   }
   if (type === 'hour') {
     return hours24(config, value, parts.dayPeriod).some((hour) =>
-      hasAllowedIn(hour * 3_600_000, 3_600_000, minute, bounds),
+      hasAllowedIn(hour * 3_600_000, 3_600_000, sample, bounds),
     )
   }
   if (parts.hour === null) return true
   return hours24(config, parts.hour, parts.dayPeriod).some((hour) => {
     if (type === 'minute') {
-      return hasAllowedIn(hour * 3_600_000 + value * minute, minute, 1000, bounds)
+      return hasAllowedIn(hour * 3_600_000 + value * minute, minute, sample, bounds)
     }
     if (parts.minute === null) return true
     return isTimeAllowed(

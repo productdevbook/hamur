@@ -328,6 +328,22 @@ describe('<TimePicker />', () => {
       ).toEqual(['Hours', 'Minutes', 'AM/PM'])
     })
 
+    it('keeps hours and periods available for a window between whole minutes', async () => {
+      const { user } = await render(
+        <Picker
+          list={false}
+          columns
+          rootProps={{ granularity: 'second', min: '09:00:15', max: '09:00:45' }}
+        />,
+      )
+      await user.click(trigger())
+      await screen.findByRole('dialog')
+      expect(option('9', 'hour')).not.toHaveAttribute('aria-disabled', 'true')
+      expect(option('0', 'dayPeriod')).not.toHaveAttribute('aria-disabled', 'true')
+      expect(option('8', 'hour')).toHaveAttribute('aria-disabled', 'true')
+      expect(option('1', 'dayPeriod')).toHaveAttribute('aria-disabled', 'true')
+    })
+
     it('shows no AM/PM column in a 24-hour locale', async () => {
       const { user } = await render(<Picker list={false} columns rootProps={{ locale: 'en-GB' }} />)
       await user.click(trigger())
