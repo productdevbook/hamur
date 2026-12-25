@@ -26,6 +26,7 @@ import {
   status,
   type,
 } from './fixtures'
+import { RepeaterFixture } from '../repeater/fixtures'
 import type { ControlCase } from './fixtures'
 
 const reasons = (spy: { mock: { calls: any[][] } }) =>
@@ -206,6 +207,30 @@ describe('<SaveBar />', () => {
   })
 
   describe('prop: saveAction', () => {
+    it('keeps pending save errors with the submitted rows after a move', async () => {
+      const action = deferred<{ errors: Record<string, string> }>()
+      const saveAction = vi.fn(() => action.promise)
+      await render(
+        <div>
+          <Form id="profile">
+            <RepeaterFixture />
+          </Form>
+          <Bar forms={['profile']} saveAction={saveAction} />
+        </div>,
+      )
+      await settle()
+      await type('price-a', '1')
+      await type('price-b', '2')
+      await type('price-c', '3')
+      await click(saveButton())
+      expect(saveAction).toHaveBeenCalledTimes(1)
+      await click(byTestId('previous-b'))
+      expect(input('price-b').name).toBe('lines.0.price')
+      await run(() => action.resolve({ errors: { 'lines.1.price': 'Too high' } }))
+      expect(input('price-b')).toHaveAttribute('aria-invalid', 'true')
+      expect(input('price-a')).not.toHaveAttribute('aria-invalid', 'true')
+    })
+
     it('validates untouched forms included in a combined save', async () => {
       const saveAction = vi.fn()
       await render(
