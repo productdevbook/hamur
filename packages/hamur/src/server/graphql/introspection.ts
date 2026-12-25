@@ -279,7 +279,7 @@ function createSources(schema: GraphQLSchema) {
 
   return {
     schema: {
-      description: undefined,
+      description: schema.description,
       get types() {
         return [...schema.types.values()].map(namedType)
       },
