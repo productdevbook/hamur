@@ -12,7 +12,7 @@ export interface PublicPatches {
 }
 
 interface Pending {
-  apply(): () => void
+  apply(): void
   resolve(): void
   reject(error: Error): void
 }
@@ -23,7 +23,7 @@ interface Pending {
  * an edit counts as its success.
  */
 export function createPublicPatches(rebuild: () => Promise<unknown>, served: () => number | undefined): PublicPatches {
-  const patches = new Map<string, PublicPatch>()
+  let patches = new Map<string, PublicPatch>()
   let version = 0
   let batch: Pending[] = []
   let chain = Promise.resolve()
@@ -31,19 +31,20 @@ export function createPublicPatches(rebuild: () => Promise<unknown>, served: () 
   async function flush(): Promise<void> {
     const taken = batch
     batch = []
-    const undos = taken.map((pending) => pending.apply())
+    const before = new Map(patches)
+    for (const pending of taken) pending.apply()
     const target = ++version
     await rebuild().catch(() => {})
     if ((served() ?? -1) >= target) {
       for (const pending of taken) pending.resolve()
       return
     }
-    for (const undo of undos.reverse()) undo()
+    patches = before
     version++
     for (const pending of taken) pending.reject(new Error(EDIT_FAILED))
   }
 
-  const enqueue = (apply: () => () => void) =>
+  const enqueue = (apply: () => void) =>
     new Promise<void>((resolve, reject) => {
       batch.push({ apply, resolve, reject })
       if (batch.length === 1) chain = chain.then(flush)
@@ -54,25 +55,13 @@ export function createPublicPatches(rebuild: () => Promise<unknown>, served: () 
     edit(path, value) {
       return enqueue(() => {
         const key = JSON.stringify(path)
-        const before = patches.get(key)
         patches.delete(key)
         patches.set(key, [[...path], value])
-        return () => {
-          patches.delete(key)
-          if (before) patches.set(key, before)
-        }
       })
     },
     reset() {
       if (!patches.size && !batch.length) return Promise.resolve()
-      return enqueue(() => {
-        const before = [...patches]
-        patches.clear()
-        return () => {
-          patches.clear()
-          for (const [key, patch] of before) patches.set(key, patch)
-        }
-      })
+      return enqueue(() => patches.clear())
     },
   }
 }

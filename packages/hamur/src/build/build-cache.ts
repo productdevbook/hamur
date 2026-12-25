@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import pkg from "../../package.json" with { type: "json" }
 import { findConfigFile } from "../config/load.ts"
 import { namedDirs } from "../dev/named-dirs.ts"
-import { isInside, PROBE_FILE } from "../dev/watch.ts"
+import { isInside, isProbeFile } from "../dev/watch.ts"
 import { publicSources } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -227,7 +227,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
     ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
   ])
   const generated = [options.outputDir, options.buildDir, options.cacheDir]
-  const kept = (file: string) => basename(file) !== PROBE_FILE && !generated.some((dir) => isInside(file, dir))
+  const kept = (file: string) => !isProbeFile(basename(file)) && !generated.some((dir) => isInside(file, dir))
   const listing: Listing = { files: new Set(), links: new Map() }
   const own: FileRules = {
     enters(dir) {
@@ -240,7 +240,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
   const named = namedDirs(kitState(hamur).watchDirs, generated)
   const rules: FileRules = {
     enters: (dir) => named.enters(dir),
-    counts: (file) => basename(file) !== PROBE_FILE && named.counts(file),
+    counts: (file) => !isProbeFile(basename(file)) && named.counts(file),
   }
   for (const dir of named.dirs) await listFiles(dir, rules, listing)
   for (const source of (await publicSources(hamur)).values())
