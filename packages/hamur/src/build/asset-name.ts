@@ -16,6 +16,12 @@ export function assetsPath(hamur: HamurContext): string {
   return dir ? `${dir}/` : ""
 }
 
+/** `<baseURL><app.buildAssetsDir>`, or `undefined` when the directory is the root, where any file could be. */
+export function assetsBase(hamur: HamurContext): string | undefined {
+  const { baseURL, buildAssetsDir } = hamur.options.app
+  return assetsPath(hamur) ? publicPathOf(baseURL, buildAssetsDir) : undefined
+}
+
 /** The prefix of every URL under `app.buildAssetsDir`: the CDN URL in a build that has one, else `app.baseURL`. */
 export function publicPath(hamur: HamurContext): string {
   const { app, dev } = hamur.options
