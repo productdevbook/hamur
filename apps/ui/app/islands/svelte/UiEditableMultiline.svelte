@@ -10,6 +10,6 @@
 
 <!-- Enter types a line break; Ctrl+Enter or Cmd+Enter saves, and the textarea grows with its text. -->
 <Editable defaultValue={bio} placeholder="Add a bio" autoResize class="w-md max-w-full">
-  <EditablePreview aria-label="Bio" />
+  <EditablePreview />
   <EditableInput aria-label="Bio" render={textarea} />
 </Editable>

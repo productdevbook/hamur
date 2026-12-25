@@ -7,7 +7,7 @@ import { Editable, EditableInput, EditablePreview } from '@hamur/ui/angular/edit
   imports: [Editable, EditableInput, EditablePreview],
   template: `
     <div uiEditable [defaultValue]="bio" placeholder="Add a bio" autoResize class="w-md max-w-full">
-      <span uiEditablePreview aria-label="Bio"></span>
+      <span uiEditablePreview></span>
       <textarea uiEditableInput aria-label="Bio"></textarea>
     </div>
   `,

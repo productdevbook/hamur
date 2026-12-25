@@ -201,6 +201,19 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'editable') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await visit(fw, 'editable')
+      const previews = page.locator('.cp-stage [data-slot=editable-preview]')
+      await previews.nth(1).waitFor()
+      for (const preview of await previews.all()) {
+        const name = await preview.innerText()
+        if (!name || !(await page.getByRole('button', { name, exact: true }).count())) failures.push(fw + ' ' + name)
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
