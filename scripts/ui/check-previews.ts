@@ -122,6 +122,18 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'edges') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['toolbar', 'collapsible']) {
+        const stage = await visit(fw, id)
+        if (await stage.evaluate((node) => node.scrollWidth > node.clientWidth)) failures.push(id + ' ' + fw)
+        if (id === 'toolbar') await stage.locator('a').first().focus()
+        if (process.env.PICTURES) console.log('PIC ' + (await stage.screenshot({ type: 'jpeg' })).toString('base64'))
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

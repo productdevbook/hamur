@@ -11,7 +11,7 @@ import {
   selector: 'ui-toolbar-demo',
   imports: [Toolbar, ToolbarButton, ToolbarGroup, ToolbarLink, ToolbarSeparator],
   template: `
-    <div uiToolbar aria-label="Formatting">
+    <div uiToolbar aria-label="Formatting" class="max-w-full overflow-x-auto">
       <div uiToolbarGroup aria-label="Text style">
         <button uiToolbarButton>Bold</button>
         <button uiToolbarButton>Italic</button>
