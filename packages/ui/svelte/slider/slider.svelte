@@ -23,10 +23,8 @@
     ...restProps
   }: SliderRootProps & { class?: ClassValue } = $props()
 
-  // One thumb per value: a range takes two, a single number one.
-  const values = $derived(
-    Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max],
-  )
+  const current = $derived(value ?? defaultValue ?? [min, max])
+  const values = $derived(Array.isArray(current) ? current : [current])
 </script>
 
 <SliderPrimitive.Root
@@ -45,7 +43,7 @@
       <SliderPrimitive.Indicator data-slot="slider-range" class={sliderRangeClassName} />
     </SliderPrimitive.Track>
     {#each values, index (index)}
-      <SliderPrimitive.Thumb data-slot="slider-thumb" class={sliderThumbClassName} />
+      <SliderPrimitive.Thumb {index} data-slot="slider-thumb" class={sliderThumbClassName} />
     {/each}
   </SliderPrimitive.Control>
 </SliderPrimitive.Root>

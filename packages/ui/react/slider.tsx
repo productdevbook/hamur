@@ -16,12 +16,8 @@ function Slider({
   max = 100,
   ...props
 }: SliderPrimitive.Root.Props) {
-  // One thumb per value: a range takes two, a single number one.
-  const values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max]
+  const current = value ?? defaultValue ?? [min, max]
+  const count = Array.isArray(current) ? current.length : 1
 
   return (
     <SliderPrimitive.Root
@@ -38,10 +34,11 @@ function Slider({
         <SliderPrimitive.Track data-slot="slider-track" className={sliderTrackClassName}>
           <SliderPrimitive.Indicator data-slot="slider-range" className={sliderRangeClassName} />
         </SliderPrimitive.Track>
-        {Array.from({ length: values.length }, (_, index) => (
+        {Array.from({ length: count }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            index={index}
             className={sliderThumbClassName}
           />
         ))}

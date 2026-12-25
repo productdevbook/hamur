@@ -21,7 +21,7 @@ type ClassValue = Parameters<typeof cn>[number]
 /**
  * `<div uiSlider [defaultValue]="[25, 75]">`: the Base UI slider with its control, track, range
  * and one thumb per value from the template (a range takes two, a single number one; with no
- * array, two for `min` and `max`, as in React). `thumbAlignment` defaults to React's `edge`
+ * value, two for `min` and `max`, as in React). `thumbAlignment` defaults to React's `edge`
  * (`provideDefaultInputs`); a bound one wins.
  */
 @Component({
@@ -67,7 +67,7 @@ type ClassValue = Parameters<typeof cn>[number]
         <div hamurSliderIndicator data-slot="slider-range" [class]="rangeClassName"></div>
       </div>
       @for (thumb of thumbs(); track $index) {
-        <div hamurSliderThumb data-slot="slider-thumb" [class]="thumbClassName"></div>
+        <div hamurSliderThumb [index]="$index" data-slot="slider-thumb" [class]="thumbClassName"></div>
       }
     </div>
   `,
@@ -78,13 +78,8 @@ class Slider {
   private readonly root = inject(SliderRootPrimitive)
   /** One entry per thumb. */
   protected readonly thumbs = computed(() => {
-    const value = this.root.value()
-    const defaultValue = this.root.defaultValue()
-    return Array.isArray(value)
-      ? value
-      : Array.isArray(defaultValue)
-        ? defaultValue
-        : [this.root.min(), this.root.max()]
+    const value = this.root.value() ?? this.root.defaultValue() ?? [this.root.min(), this.root.max()]
+    return Array.isArray(value) ? value : [value]
   })
   protected readonly controlClassName = sliderControlClassName
   protected readonly trackClassName = sliderTrackClassName
