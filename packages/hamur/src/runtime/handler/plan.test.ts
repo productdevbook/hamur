@@ -1141,8 +1141,29 @@ test("a late answer step belongs only to its request while another call of the s
   expect(seen.sort()).toEqual(["after", "dispose"])
 })
 
+test("writing to an exact route's empty params stays with that request", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes([
+      {
+        name: "exact",
+        path: "/exact",
+        handler: async () => ({
+          default: eventHandler((event) => {
+            const previous = event.params.local
+            event.params.local = "written"
+            return { previous: previous ?? null }
+          }),
+        }),
+      },
+    ]),
+  })
+  for (let i = 0; i < 3; i++) expect(await (await handler.fetch(get("/exact"))).json()).toEqual({ previous: null })
+})
+
 test("two rewrites keep one event while a nested fetch gets its own request and answer", async () => {
   let original: HamurEvent | undefined
+  let id = ""
   const handler = createAppHandler({
     ...OPTIONS(),
     asyncContext: () => new AsyncLocalStorage<RequestStore>(),
@@ -1177,9 +1198,11 @@ test("two rewrites keep one event while a nested fetch gets its own request and 
   })
   handler.hooks.hookOnce("request", (event) => {
     original = event
+    id = getRequestId(event)
   })
   const response = await handler.fetch(get("/from"))
   expect(await response.json()).toEqual({ same: true, path: "/end", inner: { own: true, path: "/inner" } })
+  expect(response.headers.get("x-request-id")).toBe(id)
   expect(response.headers.get("x-from")).toBe("yes")
   expect(response.headers.get("x-end")).toBe("yes")
   expect(response.headers.has("x-inner")).toBe(false)

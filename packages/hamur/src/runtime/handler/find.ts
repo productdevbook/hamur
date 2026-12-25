@@ -190,7 +190,7 @@ export function createFinder({
   const asksApp = hasMatchers(routes)
   /** By handler pattern, then by page patterns and refusals. */
   const entries = new Map<string | undefined, Map<string, PlanEntry>>()
-  const exact = new Map<string, PathFacts>()
+  const exact = new Map<string, PathFacts & { emptyParams: boolean }>()
 
   const entryOf = (routed: Matched<ServerPathMatch>, paged: Matched<TableMatch>): PlanEntry => {
     const route = routed.value?.path
@@ -279,13 +279,17 @@ export function createFinder({
   return (path, method) => {
     if (asksApp) return matchedWhenRead(path, method)
     let kept = exact.get(path)
-    if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path)))
+    if (!kept && statics.has(path)) {
+      const facts = resolve(path)
+      kept = { ...facts, emptyParams: Object.keys(facts.params).length === 0 }
+      exact.set(path, kept)
+    }
     const { entry, params, page, lowerCased, slashed, file } = kept ?? resolve(path)
     return {
       asksApp: false,
       entry,
       terminal: terminalOf(entry, method),
-      params: kept ? copied(params) : params,
+      params: kept?.emptyParams ? {} : kept ? copied(params) : params,
       page,
       lowerCased,
       slashed,
