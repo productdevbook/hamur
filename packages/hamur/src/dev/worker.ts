@@ -240,7 +240,7 @@ export function listen(
   })
   const idHeader = (options.server?.requestIdHeader ?? "x-request-id").toLowerCase()
   const events = socketHandlers()
-  addPublisher((topic, data, json) => events.topics.publish(topic, data, undefined, json))
+  addPublisher((topic, data, json, value) => events.topics.publish(topic, data, undefined, json, value))
   const pubsub = options.server?.pubsub
   if (pubsub)
     startPubsub({ url: pubsubUrl(pubsub, process.env), channelPrefix: pubsub.channelPrefix, connect: bunRedis })
