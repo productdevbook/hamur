@@ -32,7 +32,7 @@ export const apiWait = defineHandler({
   route: "/api/wait",
   method: "GET",
   raw: true,
-  async handler({ event }) {
+  async handler(_input: unknown, { event }) {
     seen.waiting++;
     await new Promise((done) => event.request.signal.addEventListener("abort", done, { once: true }));
     seen.aborted++;
