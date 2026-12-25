@@ -933,6 +933,8 @@ test("getCallContext follows rewrites and the negotiated route in middleware and
   expect((await get("/catalog", "text/html")).headers.get("content-type")).toContain("text/html")
   expect(await (await get("/catalog", "application/json")).json()).toEqual(call)
   expect(seen).toEqual([call, call, undefined, call, call])
+  expect((await get("/sale", "text/html")).headers.get("content-type")).toContain("text/html")
+  expect(seen).toEqual([call, call, undefined, call, call, undefined])
 })
 
 test("getCallContext names the function from the URL, so a server middleware refuses only cart.* calls", async () => {
