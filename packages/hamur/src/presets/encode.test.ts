@@ -1,4 +1,4 @@
-import { requestOf } from "../shared/request-input.ts"
+import { currentOf, requestOf, type RequestInput } from "../shared/request-input.ts"
 import { expect, spyOn, test } from "bun:test"
 import * as zlib from "node:zlib"
 import { brotliDecompressSync, gunzipSync, inflateSync, zstdDecompressSync } from "node:zlib"
@@ -264,6 +264,31 @@ test("If-None-Match with the compressed form reaches the handler without the suf
   expect([identity.status, identity.headers.get("etag")]).toEqual([304, '"abc"'])
   const mismatch = await app.get({ "accept-encoding": "gzip", "if-none-match": '"abc-br"' })
   expect(mismatch.status).toBe(200)
+})
+
+test("a short held answer to a GET leaves the request's headers alone until something reads them", async () => {
+  for (const [sent, seen] of [
+    [undefined, null],
+    ['"abc-br"', '"abc-br", "abc"'],
+  ] as const) {
+    const request = new Request("http://x/", {
+      headers: { "accept-encoding": "br", ...(sent ? { "if-none-match": sent } : {}) },
+    })
+    const { headers } = request
+    let reads = 0
+    Object.defineProperty(request, "headers", { get: () => (reads++, headers) })
+    let input: RequestInput | undefined
+    await throughPlatform(compressionSteps(OPTIONS), (asked) => {
+      input = asked
+      return holdBody(html("short"), "short")
+    })(request)
+    expect(reads).toBe(0)
+    expect(currentOf(input!)).toBe(request)
+    expect(input!.headers.get("if-none-match")).toBe(seen)
+    expect(requestOf(input!) === request).toBe(sent === undefined)
+    expect(requestOf(input!)).toBe(requestOf(input!))
+    expect(currentOf(input!)).toBe(requestOf(input!))
+  }
 })
 
 test("an answer whose headers are immutable and a set-cookie list survive", async () => {

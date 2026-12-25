@@ -322,7 +322,7 @@ export function bunServe(
     try {
       // Read before anything is awaited: Bun has no address for a client that left.
       const address = server.requestIP(request)?.address
-      const answer = handler.fetch(request, { ...platformOf(server), address })
+      const answer = handler.fetch(request, { ...platformOf(server), address, native: request })
       return answer instanceof Promise
         ? answer.then(
             (response) => sent(request, response),

@@ -1,4 +1,4 @@
-import { requestOf, type RequestInput } from "../shared/request-input.ts"
+import { deferred, requestOf, type DeferredRequest, type RequestInput } from "../shared/request-input.ts"
 import { hash } from "node:crypto"
 import { constants, createBrotliCompress, createDeflate, createGzip } from "node:zlib"
 import * as zlib from "node:zlib"
@@ -198,6 +198,51 @@ function withOwnETags(request: Request, coding: CompressCoding): Request {
   return new Request(request, { headers })
 }
 
+/** A request whose `withOwnETags` waits until something reads its headers: an answer nobody compares with a tag then never makes them. */
+class OwnETagsRequest implements DeferredRequest {
+  readonly [deferred] = true
+  readonly #native: Request
+  readonly #codingOf: (request: RequestInput) => CompressCoding | undefined
+  #request: Request | undefined = undefined
+
+  constructor(native: Request, codingOf: (request: RequestInput) => CompressCoding | undefined) {
+    this.#native = native
+    this.#codingOf = codingOf
+  }
+
+  get method(): string {
+    return this.#native.method
+  }
+
+  get url(): string {
+    return this.#native.url
+  }
+
+  get body(): Request["body"] {
+    return this.#native.body
+  }
+
+  get signal(): AbortSignal {
+    return this.#native.signal
+  }
+
+  get headers(): Headers {
+    return this.materialize().headers
+  }
+
+  /** The marks of a request are on the one the platform gave until there is another. */
+  current(): Request {
+    return this.#request ?? this.#native
+  }
+
+  materialize(): Request {
+    if (this.#request) return this.#request
+    const native = this.#native
+    const coding = native.headers.has("if-none-match") ? this.#codingOf(native) : undefined
+    return (this.#request = coding === undefined ? native : withOwnETags(native, coding))
+  }
+}
+
 /** `compressionSteps` around one `fetch`, for the files the bun preset holds in memory. */
 export function compressing(handler: Pick<AppHandler, "fetch">, options: CompressOptions): { fetch: Fetch } {
   const codingOf = negotiator(options.encodings)
@@ -231,9 +276,13 @@ export function compressionSteps(
         name: "coded etags",
         kind: "before",
         run(ctx) {
-          if (!ctx.input.headers.has("if-none-match")) return undefined
-          const coding = codingOf(ctx.input)
-          if (coding !== undefined) ctx.input = withOwnETags(requestOf(ctx.input), coding)
+          const { input } = ctx
+          if (input.method !== "GET" && input.method !== "HEAD") return undefined
+          if (!(deferred in input)) ctx.input = new OwnETagsRequest(input, codingOf)
+          else if (input.headers.has("if-none-match")) {
+            const coding = codingOf(input)
+            if (coding !== undefined) ctx.input = withOwnETags(requestOf(input), coding)
+          }
           return undefined
         },
       },

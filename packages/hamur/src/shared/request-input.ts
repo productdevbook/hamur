@@ -5,7 +5,7 @@ export interface DeferredRequest {
   readonly method: string
   readonly url: string
   readonly headers: Pick<Headers, "get" | "has">
-  readonly body: null
+  readonly body: Request["body"]
   readonly signal: AbortSignal
   current(): Request | undefined
   materialize(): Request

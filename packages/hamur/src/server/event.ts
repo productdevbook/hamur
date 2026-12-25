@@ -384,7 +384,7 @@ class RequestEvent {
   }
 
   get request(): Request {
-    return requestOf(this.#input)
+    return (this.#input = requestOf(this.#input))
   }
 
   set request(request: Request) {
