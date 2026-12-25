@@ -13,7 +13,7 @@ import {
 import { devServiceWorkerManifest } from "../build/service-worker-types.ts"
 import { buildLogger } from "../log/index.ts"
 import { stripBase } from "../shared/url.ts"
-import type { DevWorkers } from "./web-workers.ts"
+import { createBuildsUnderSaves, type DevWorkers } from "./web-workers.ts"
 
 interface Built {
   code: string
@@ -28,6 +28,7 @@ export function createDevServiceWorker(hamur: HamurContext, plugins: Bun.BunPlug
   const { build, serviceWorker, app } = hamur.options
   let built: Promise<Built> | undefined
   let reads = new Set<string>()
+  const builds = createBuildsUnderSaves()
 
   const compile = async (entry: string): Promise<Built> => {
     await writeGeneratedEntry(hamur)
@@ -60,7 +61,7 @@ export function createDevServiceWorker(hamur: HamurContext, plugins: Bun.BunPlug
         })
       if (entry === undefined || !serviceWorker.dev) return answer(unregisterWorker(hamur))
       if (!built) {
-        const current = compile(entry)
+        const current = builds.run(() => compile(entry))
         built = current
         reads = new Set([realPath(entry)])
         current.then(
@@ -81,6 +82,7 @@ export function createDevServiceWorker(hamur: HamurContext, plugins: Bun.BunPlug
     },
     changed(files) {
       const changed = new Set(files.map(realPath))
+      builds.saved(changed)
       if (![...reads].some((input) => changed.has(input))) return false
       built = undefined
       reads = new Set()
