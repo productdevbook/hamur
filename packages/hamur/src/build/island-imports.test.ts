@@ -52,6 +52,11 @@ test("comments and strings do not import a component of another library", () => 
   expect(() => run('import(/* chart */ "../islands/vue/Chart.vue")')).toThrow("HAMUR_E1355")
 })
 
+test("JSX text in JavaScript does not hide a later island import", () => {
+  const code = `const view = <p>That's it</p>; const load = () => import("./Chart")`
+  expect([...islandSpecifiers(code, "view.js")]).toEqual(["./Chart"])
+})
+
 test("only script code supplies island specifiers in a component", () => {
   const source = `<template>from "./example"</template><script lang="ts">/* import "./other" */ export {Chart} from "./chart"</script>`
   expect([...islandSpecifiers(source, "page.vue")]).toEqual(["./chart"])

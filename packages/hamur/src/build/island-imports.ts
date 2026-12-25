@@ -7,7 +7,7 @@ import type { HamurContext } from "./context.ts"
 import { fileLibraries, type FileLibraries, type LibraryFolder } from "./island-plugins.ts"
 import { foreignIslands, islandOfFile } from "./islands.ts"
 import { sourceDirs } from "./layers.ts"
-import { mask, scriptBlocks } from "./source-scan.ts"
+import { jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
@@ -15,11 +15,9 @@ const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
 
 export function* islandSpecifiers(source: string, file?: string): Generator<string> {
   const blocks =
-    file && /\.(?:vue|svelte)$/.test(file)
-      ? scriptBlocks(source)
-      : [{ start: 0, end: source.length, lang: file?.endsWith("x") ? "tsx" : "ts" }]
+    file && /\.(?:vue|svelte)$/.test(file) ? scriptBlocks(source) : [{ start: 0, end: source.length, lang: undefined }]
   for (const { start, end, lang } of blocks) {
-    const code = mask(source.slice(start, end), { jsx: lang.endsWith("x") })
+    const code = mask(source.slice(start, end), { jsx: lang === undefined ? jsxOf(file ?? "") : lang.endsWith("x") })
     for (const match of code.matchAll(SPECIFIERS)) {
       const close = start + match.index + match[0].length - 1
       yield source.slice(close - match[2]!.length, close)
