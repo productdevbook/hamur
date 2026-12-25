@@ -518,6 +518,7 @@ describe("resolvers", () => {
           "  The root field Subscription.tick has no resolver",
           "  The root field Subscription.feed has no resolver",
           "  The root field Subscription.broken has no resolver",
+          "  The root field Subscription.invalid has no resolver",
           "  The root field Subscription.denied has no resolver",
           "  The root field Subscription.stuck has no resolver",
           "  The root field Subscription.waits has no resolver",
