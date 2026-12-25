@@ -5,7 +5,7 @@
 // Grid) override it. Events, handles and the Placeholder are placed by the segment's CSS variables.
 
 export const schedulerClassName =
-  'group/scheduler flex w-full flex-col gap-3 text-sm [--scheduler-gutter:--spacing(16)] [--scheduler-slot-height:--spacing(8)]'
+  'group/scheduler flex w-full flex-col gap-3 text-sm [--scheduler-gutter:--spacing(16)] [--scheduler-slot-height:--spacing(12)]'
 
 export const schedulerHeadingClassName = 'text-base leading-none font-medium'
 
@@ -42,13 +42,13 @@ export const schedulerEventClassName =
 
 /** A grip at the inline end of the event's top edge, shown while the event is hovered or focused. */
 export const schedulerMoveHandleClassName =
-  'absolute start-[calc((var(--scheduler-event-column)_+_1)/var(--scheduler-event-columns)*100%_-_1.25rem_-_2px)] top-[calc(var(--scheduler-event-offset)*100%_+_2px)] z-20 flex size-5 cursor-grab touch-none items-center justify-center rounded-sm text-primary-foreground opacity-0 outline-none hover:bg-primary-foreground/20 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-focused:opacity-100 data-grabbed:cursor-grabbing data-grabbed:bg-primary-foreground/20 data-grabbed:opacity-100 data-hovered:opacity-100 data-disabled:[&_svg]:opacity-50'
+  'absolute start-[calc((var(--scheduler-event-column)_+_1)/var(--scheduler-event-columns)*100%_-_1.5rem_-_2px)] top-[calc(var(--scheduler-event-offset)*100%_+_2px)] z-20 flex size-6 cursor-grab touch-none items-center justify-center rounded-sm text-primary-foreground opacity-0 outline-none hover:bg-primary-foreground/20 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-focused:opacity-100 data-grabbed:cursor-grabbing data-grabbed:bg-primary-foreground/20 data-grabbed:opacity-100 data-hovered:opacity-100 data-disabled:[&_svg]:opacity-50'
 
 export const schedulerMoveHandleIconClassName = 'size-3.5'
 
-/** A bar across the event's top (`start`) or bottom (`end`) edge with a pill in its middle. */
+/** A grip at the event's top (`start`) or bottom (`end`) edge with a pill in its middle. */
 export const schedulerResizeHandleClassName =
-  'absolute start-[calc(var(--scheduler-event-column)/var(--scheduler-event-columns)*100%)] z-20 h-2 w-[calc(100%/var(--scheduler-event-columns))] cursor-ns-resize touch-none rounded-sm opacity-0 outline-none after:absolute after:inset-x-0 after:top-1/2 after:mx-auto after:h-1 after:w-6 after:-translate-y-1/2 after:rounded-full after:bg-primary-foreground/70 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:after:opacity-50 data-focused:opacity-100 data-grabbed:opacity-100 data-hovered:opacity-100 data-[edge=end]:top-[calc((var(--scheduler-event-offset)_+_var(--scheduler-event-span))*100%_-_0.5rem)] data-[edge=start]:top-[calc(var(--scheduler-event-offset)*100%)]'
+  'absolute start-[calc((var(--scheduler-event-column)_+_0.5)/var(--scheduler-event-columns)*100%_-_0.75rem)] z-20 size-6 cursor-ns-resize touch-none rounded-sm opacity-0 outline-none after:absolute after:inset-x-0 data-[edge=start]:after:top-1 data-[edge=end]:after:bottom-1 after:mx-auto after:h-1 after:w-6 after:rounded-full after:bg-primary-foreground/70 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:after:opacity-50 data-focused:opacity-100 data-grabbed:opacity-100 data-hovered:opacity-100 data-[edge=end]:top-[calc((var(--scheduler-event-offset)_+_var(--scheduler-event-span))*100%_-_1.5rem)] data-[edge=start]:top-[calc(var(--scheduler-event-offset)*100%)]'
 
 export const schedulerPlaceholderClassName =
   'pointer-events-none absolute inset-x-0 top-[calc(var(--scheduler-event-offset)*100%)] z-30 h-[calc(var(--scheduler-event-span)*100%)] rounded-md border-2 border-dashed border-primary bg-primary/10 data-invalid:border-destructive data-invalid:bg-destructive/10 data-[kind=select]:border-solid data-[kind=select]:border-ring data-[kind=select]:bg-ring/10'

@@ -251,6 +251,43 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'targets') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['calendar-heatmap', 'scheduler', ...(fw === 'react' ? ['breadcrumb','command','date-picker','date-range-picker','image-cropper','marquee','media-player','month-picker','month-range-picker','resizable','slider','time-picker','time-range-picker'] : [])]) {
+        const stage = await visit(fw, id, id === 'scheduler' ? 1280 : 360)
+        const hits = await stage.evaluate((el) => {
+          const boxes = Array.from(el.querySelectorAll('a[href],button,input,[role=spinbutton],[role=separator],[role=slider],[role=option],td[role=gridcell],td[data-level]:not([data-padding]),[data-slot^=scheduler-][tabindex],[data-slot$=-handle]'))
+            .filter(n => !n.matches(':disabled,[aria-disabled=true]'))
+            .map(n => ({ n, r:n.getBoundingClientRect(), name:n.getAttribute('data-slot') ?? n.tagName }))
+            .filter(({r}) => r.width > 1 && r.height > 1)
+          const collisions = new Set<string>()
+          for (const {n,r,name} of boxes) {
+            if (r.width >= 24 && r.height >= 24) continue
+            const x = r.x + r.width/2, y = r.y + r.height/2
+            for (const b of boxes) {
+              if (n.contains(b.n) || b.n.contains(n)) continue
+              const t = b.r
+              const header = n.closest('[data-slot=scheduler-grid-header]')
+              if (header && b.n.closest('[data-slot=scheduler-grid-body]') && y + 12 <= header.getBoundingClientRect().bottom) continue
+              if (t.width < 24 || t.height < 24
+                ? Math.hypot(x-t.x-t.width/2, y-t.y-t.height/2) < 24
+                : Math.hypot(Math.max(t.x-x,0,x-t.right),Math.max(t.y-y,0,y-t.bottom)) < 12)
+                collisions.add(name + ' intersects ' + b.name)
+            }
+          }
+          return [...collisions]
+        })
+        if (hits.length) failures.push(fw + ' ' + id + ' ' + hits.join(', '))
+        if (process.env.PICTURES && ['calendar-heatmap','scheduler'].includes(id)) {
+          const rect = (await stage.boundingBox())!
+          await stage.scrollIntoViewIfNeeded()
+          console.log('PIC ' + (await page.screenshot({clip:{...(await stage.boundingBox())!, x:id === 'scheduler' ? 420 : rect.x,width:Math.min(rect.width,390),height:Math.min(rect.height,240)},type:'jpeg',quality:42})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

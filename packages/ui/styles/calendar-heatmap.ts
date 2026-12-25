@@ -12,7 +12,7 @@ export const calendarHeatmapClassName =
 export const calendarHeatmapViewportClassName =
   'overflow-x-auto pb-1 [scroll-padding-inline-start:--spacing(10)]'
 
-export const calendarHeatmapGridClassName = 'border-separate border-spacing-[3px]'
+export const calendarHeatmapGridClassName = 'border-separate border-spacing-3 in-data-[orientation=vertical]:border-spacing-[3px]'
 
 export const calendarHeatmapCaptionClassName = 'sr-only'
 

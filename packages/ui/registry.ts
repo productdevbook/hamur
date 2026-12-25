@@ -1235,7 +1235,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'calendar-heatmap',
     title: 'Calendar Heatmap',
-    version: '0.1.0',
+    version: '0.1.1',
     base: true,
     parts: [
       'active-day',
@@ -1823,7 +1823,7 @@ export const registry: RegistryEntry[] = [
   // UI's component ID, its PrevButton, NextButton and TodayButton on `buttonVariants`' outline.
   styleItem({
     name: 'scheduler',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Scheduler',
     base: true,
     cva: true,
