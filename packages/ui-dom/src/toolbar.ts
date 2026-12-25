@@ -214,8 +214,35 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
       props: itemProps,
       attrs: {
         ...itemAttrs,
+        disabled: (state, options, props) =>
+          on(isToolbarItemDisabled(state, options, props) && !isFocusable(props)),
         'aria-disabled': (state, options, props) =>
           isToolbarItemDisabled(state, options, props) ? 'true' : undefined,
+      },
+      bind(el, part) {
+        if (el.tagName !== 'INPUT') return
+        const input = el as HTMLInputElement
+        let madeReadOnly = false
+        const sync = () => {
+          if (
+            isToolbarItemDisabled(part.state, part.options, part.props) &&
+            isFocusable(part.props)
+          ) {
+            if (!input.readOnly) {
+              input.readOnly = true
+              madeReadOnly = true
+            }
+          } else if (madeReadOnly) {
+            input.readOnly = false
+            madeReadOnly = false
+          }
+        }
+        sync()
+        const stop = part.watchProps?.(sync)
+        return () => {
+          stop?.()
+          if (madeReadOnly) input.readOnly = false
+        }
       },
       on: {
         click: preventWhenDisabled,

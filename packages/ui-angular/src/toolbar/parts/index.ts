@@ -88,6 +88,7 @@ export type ToolbarInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-focusable]': "part.attr('data-focusable')",
+    '[attr.disabled]': "part.attr('disabled')",
     '[attr.aria-disabled]': "part.attr('aria-disabled')",
   },
 })
