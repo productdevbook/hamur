@@ -591,7 +591,7 @@ export function buildContexts(values: HandlerValues) {
     const shown = called ? undefined : shownURL(event, url)
     return assertNotSelf(
       assertSameOrigin(resolveRedirect(redirect, routes, baseURL, shown), origin),
-      withOrigin(new URL(url), origin),
+      withOrigin(new URL(shown ?? url), origin),
     )
   }
 
