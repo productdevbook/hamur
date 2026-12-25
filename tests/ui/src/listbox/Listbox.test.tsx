@@ -939,6 +939,18 @@ describe('<Listbox />', () => {
     })
 
     describe('multiple', () => {
+      it('starts a new range at focus when the data loses its anchor', async () => {
+        const onValueChange = vi.fn()
+        const rootProps = { multiple: true, onValueChange, value: [] }
+        const { user, setProps } = await renderWindowed(render, rootProps)
+        await user.tab()
+        await user.keyboard('{End} {Home}')
+        expect(getOption('Row 0')).toHaveFocus()
+        await setProps({ rootProps: { ...rootProps, items: ROWS.slice(0, WINDOW) } })
+        await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+        expect(onValueChange.mock.lastCall?.[0]).toEqual(ROWS.slice(0, 2))
+      })
+
       it('selects every item from the anchor to the end with Shift+End, mounted or not', async () => {
         const onValueChange = vi.fn()
         const { user } = await renderWindowed(render, { multiple: true, onValueChange })

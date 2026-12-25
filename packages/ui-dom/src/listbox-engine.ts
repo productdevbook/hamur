@@ -170,6 +170,7 @@ const NO_CAUSE = { reason: 'none' as const, event: undefined }
 interface Anchor {
   element: HTMLElement | null
   index: number
+  value: unknown
   baseValue: unknown[]
 }
 
@@ -453,7 +454,7 @@ export class ListboxEngine {
   }
 
   private setAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
-    this.anchor = { element: view.element(index), index, baseValue }
+    this.anchor = { element: view.element(index), index, value: view.value(index), baseValue }
   }
 
   private anchorIndex(view: ListboxView) {
@@ -461,7 +462,10 @@ export class ListboxEngine {
     if (!anchor) {
       return -1
     }
-    return this.isData() || !anchor.element ? anchor.index : view.indexOf(anchor.element)
+    if (this.isData()) {
+      return this.getItemPosition(anchor.value, undefined, undefined).index ?? -1
+    }
+    return anchor.element ? view.indexOf(anchor.element) : anchor.index
   }
 
   /**
@@ -529,18 +533,20 @@ export class ListboxEngine {
     reason: ListboxCommitReason,
     event: Event,
     view: ListboxView,
+    from = targetIndex,
   ) {
     const params = this.getParams()
-    if (!this.anchor) {
-      this.setAnchor(view, targetIndex, toArray(params.getValue()))
+    let anchorIndex = this.anchorIndex(view)
+    if (anchorIndex === -1) {
+      this.setAnchor(view, from, toArray(params.getValue()))
+      anchorIndex = from
     }
-    const anchorIndex = this.anchorIndex(view)
     params.commit(
       getListboxRangeValue({
         baseValue: this.anchor?.baseValue ?? toArray(params.getValue()),
         itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
         disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
-        anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
+        anchorIndex,
         targetIndex,
         comparer: params.isItemEqualToValue,
       }),
@@ -854,10 +860,7 @@ export class ListboxEngine {
     }
 
     if (params.multiple && !params.readOnly && from !== -1) {
-      if (!this.anchor) {
-        this.setAnchor(view, from, toArray(params.getValue()))
-      }
-      this.selectRange(next, 'keyboard', event, view)
+      this.selectRange(next, 'keyboard', event, view, from)
     }
 
     this.goTo(view, next, 'keyboard', event)
