@@ -5,7 +5,7 @@ import { join, relative } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addBuildLogSink, setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
-import { buildCacheDir, buildCacheKeyParts, canonical, pruneBuildCache } from "./build-cache.ts"
+import { buildCacheDir, buildCacheKeyParts, canonical, openBuildCache, pruneBuildCache } from "./build-cache.ts"
 import { createContext } from "./context.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -79,6 +79,33 @@ const expectHit = (result: { restored: boolean; miss?: string }) =>
 const cacheDirOf = (root: string) => buildCacheDir(join(root, "node_modules/.cache/hamur"))
 const archives = async (root: string) =>
   (await readdir(cacheDirOf(root)).catch((): string[] => [])).filter((name) => name.endsWith(".tar")).toSorted()
+
+test("an edit or a new file during a build leaves no archive under the original inputs", async () => {
+  const { root } = await app()
+  const context = await createContext({ rootDir: root, dotenv: ".env" })
+  const file = join(root, "app/pages/about.ts")
+  const output = join(context.options.outputDir, "public")
+  await mkdir(output, { recursive: true })
+  await writeFile(join(output, "about.html"), "changed")
+  const lines: string[] = []
+  const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+  const level = setBuildLogLevel("debug")
+  try {
+    const beforeEdit = await openBuildCache(context)
+    await writeFile(file, 'export default () => "changed"')
+    await beforeEdit.store([], null)
+    await writeFile(file, files["app/pages/about.ts"])
+    expect((await (await openBuildCache(context)).restore()).restored).toBe(false)
+    const beforeAddition = await openBuildCache(context)
+    await writeFile(join(root, "app/pages/new.ts"), "export default () => null")
+    await beforeAddition.store([], null)
+    expect(await archives(root)).toEqual([])
+    expect(lines.filter((line) => line.startsWith("Build cache: inputs changed"))).toHaveLength(2)
+  } finally {
+    setBuildLogLevel(level)
+    remove()
+  }
+})
 
 test("a second build with no change restores the archive and writes a byte-identical .output/public", async () => {
   const { root } = await app()
