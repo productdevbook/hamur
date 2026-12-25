@@ -5,7 +5,6 @@ export const POLAR_VERSION = "2027-01"
 export const POLAR_FIELDS = {
   /** The operations, with the query parameters sent. */
   operations: {
-    "GET /v1/benefits/external/{external_id}": [],
     "GET /v1/license-keys/{id}": [],
     "POST /v1/license-keys/validate": [],
     "POST /v1/license-keys/activate": [],

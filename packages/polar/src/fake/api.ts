@@ -360,9 +360,15 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     if (action === "read") return { status: 200, body: { ...details(), activations: row.devices.map(device) } }
     const conditions = isObject(body.conditions) ? body.conditions : {}
     const purchase = { subscription: null, order: null, subscription_id: null, order_id: null }
+    if (
+      body.activation_id !== undefined &&
+      (typeof body.activation_id !== "string" ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.activation_id))
+    )
+      throw wrong("activation_id", "Input should be a valid UUID", body.activation_id, "uuid_parsing")
     if (action === "activate") {
-      if (row.limit !== null && row.devices.length >= row.limit)
-        throw new Refusal(403, "NotPermitted", "Activation limit reached")
+      if (row.limit === null) throw new Refusal(403, "NotPermitted", "This key does not support activation")
+      if (row.devices.length >= row.limit) throw new Refusal(403, "NotPermitted", "Activation limit reached")
       const item = {
         id: crypto.randomUUID(),
         label: String(body.label),
@@ -373,7 +379,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       row.devices.push(item)
       return { status: 200, body: { ...device(item), license_key: { ...details(), ...purchase } } }
     }
-    const active = row.devices.find((d) => d.id === body.activation_id)
+    const active = row.devices.find((d) => d.id === String(body.activation_id).toLowerCase())
     if (action === "deactivate") {
       if (!active) throw notFound()
       row.devices.splice(row.devices.indexOf(active), 1)
@@ -939,10 +945,6 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
     "POST /v1/license-keys/activate": (call) => license("activate", call),
     "POST /v1/license-keys/deactivate": (call) => license("deactivate", call),
     "POST /v1/license-keys/validate": (call) => license("validate", call),
-    "GET /v1/benefits/external/{external_id}"({ change: { data }, key }) {
-      if (!productsIn(data).some((p) => p.benefits.includes(key))) throw notFound()
-      return { status: 200, body: catalog.benefit(key, data.createdAt) }
-    },
     "GET /v1/benefits/"({ change: { data }, query }) {
       const names = new Set(productsIn(data).flatMap(({ benefits }) => benefits))
       const rows = [...names].map((name) => catalog.benefit(name, data.createdAt))

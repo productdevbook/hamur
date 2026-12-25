@@ -199,12 +199,20 @@ export function createAccess({ server, names, database, read, store, now, ...sou
     async grants(call, who) {
       const asked = await askedOf(call, who)
       if (!asked) return []
+      const visible = (held: Held) =>
+        (held.copy.state?.benefits ?? []).filter(
+          (grant) =>
+            benefits.includes(grant.benefit) &&
+            (asked.member === undefined || asked.pays === true || grant.to === "member"),
+        )
       const held = await heldBy(asked)
-      return (held.copy.state?.benefits ?? []).filter(
-        (grant) =>
-          benefits.includes(grant.benefit) &&
-          (asked.member === undefined || asked.pays === true || grant.to === "member"),
+      const grants = visible(held)
+      const old = new Set(
+        grants.filter((grant) => grant.licenseKey === undefined).map((grant) => grant.payer ?? held.id),
       )
+      if (!old.size) return grants
+      for (const id of old) await store(id, await read(id))
+      return visible(await heldNow(asked))
     },
     async asked(call, who) {
       const asked = await askedOf(call, who)

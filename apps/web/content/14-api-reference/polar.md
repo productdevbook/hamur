@@ -696,7 +696,7 @@ With the fake, `renew` applies a scheduled pause. Call it again at or after `unt
 
 ### `getLicenses`
 
-`getLicenses(who: Who): Promise<License[]>` reads the license grants in the local copy, then asks Polar for each key. Without a grant it makes no call. A seat holder gets their own key. The response is private and must not be stored in a cache. Requires `license_keys:read`.
+`getLicenses(who: Who): Promise<License[]>` reads the license grants in the local copy, then asks Polar for each key. Without a grant it makes no call. A copy from 0.7.0 that holds grants is refreshed once to learn which have keys. A seat holder gets their own key. The response is private and must not be stored in a cache. Requires `license_keys:read`.
 
 ```ts
 type Conditions = Record<string, string | number | boolean>
@@ -725,9 +725,11 @@ interface License extends Omit<LicenseCheck, "customer" | "activation"> {
 - Send the same `conditions` used for activation. A wrong benefit, key, device or condition gives `invalid` (403).
 - `use` counts that many units. A limit exceeded gives `usage` (409) and counts nothing. A successful check without `use` says nothing about units left. A timeout may already have counted.
 
+Keys and new labels take 1 to 500 characters. A conditions or metadata record takes up to 50 entries, names of 1 to 40 characters and values that are booleans, finite numbers or strings of 1 to 500 characters. Send a nonnegative safe integer for `use`. Invalid inputs give `invalid` (400). A malformed activation ID gives `invalid` (403) on a check and does nothing on release.
+
 ### `activateLicense`
 
-`activateLicense(benefit, key, { label, conditions?, meta? })` reserves a place and returns a `LicenseCheck` with its activation ID. The label names the device. Both optional records are `Conditions`. Requires `benefits:read` as well. A wrong benefit gives back the place and returns `invalid` (403). A valid key without a free place gives `limit` (409). A 503 may mean the place was taken.
+`activateLicense(benefit, key, { label, conditions?, meta? })` reserves a place and returns a `LicenseCheck` with its activation ID. The label names the device. Both optional records are `Conditions`. The key is checked against the benefit before reserving a place, across all versions of that benefit. A wrong benefit returns `invalid` (403). A key without a device limit returns `activation: null` and takes no place. A valid key without a free place gives `limit` (409). A 503 may mean the place was taken.
 
 ### `deactivateLicense`
 

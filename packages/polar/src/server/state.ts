@@ -25,7 +25,10 @@ export interface Grant {
   to?: "member" | "customer"
   ask?: boolean
   benefitId?: string
-  licenseKey?: string
+  /** Absent in older copies. Null means the grant was read and has no key. */
+  licenseKey?: string | null
+  /** In a combined seat view only, the customer whose grant this is. */
+  payer?: string
 }
 export interface CustomerState {
   /** The external ID of each granted benefit, by the grant that gave it. */
@@ -132,7 +135,7 @@ export function stateOf(data: unknown, seats = false): CustomerState | undefined
   return readable(() => ({
     benefits: rows(data.granted_benefits).flatMap((row) => {
       if (row.external_benefit_id === null) return []
-      const grant: Grant = { grant: text(row.id), benefit: text(row.external_benefit_id) }
+      const grant: Grant = { grant: text(row.id), benefit: text(row.external_benefit_id), licenseKey: null }
       if (seats && typeof row.member_id === "string") grant.member = row.member_id
       if (seats && typeof row.external_member_id === "string") grant.user = row.external_member_id
       if (row.benefit_type === "downloadables" && typeof row.benefit_id === "string") grant.benefitId = row.benefit_id
