@@ -420,7 +420,8 @@ export function entriesAsk(request: Request): EntriesAsk | undefined {
 
 /** The request of a target pass keeps the marks an in-process caller set on the one asked for, and its prerender route list. */
 export function carryMarks(from: Request, to: Request): Request {
-  if (isPrerender(from)) markPrerender(to)
+  const fields = prerenderFields(from)
+  if (fields) markPrerender(to, fields.paramsId)
   if (isFullPayload(from)) markFullPayload(to)
   if (isFullRender(from)) markFullRender(to)
   const registry = globalThis as RoutesRegistry
