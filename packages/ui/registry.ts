@@ -278,12 +278,12 @@ export const registry: RegistryEntry[] = [
   },
   // 0.1.1: the accordion-down/-up keyframes in `@theme inline`, reading Base UI's
   // `--accordion-panel-height` (BN-322).
-  themeEntry('neutral', 'Neutral', '0.1.1'),
+  themeEntry('neutral', 'Neutral', '0.1.2'),
   // shadcn's other base colors (BN-318), with the same `base.css`.
-  themeEntry('stone', 'Stone', '0.1.0'),
-  themeEntry('zinc', 'Zinc', '0.1.0'),
-  themeEntry('gray', 'Gray', '0.1.0'),
-  themeEntry('slate', 'Slate', '0.1.0'),
+  themeEntry('stone', 'Stone', '0.1.1'),
+  themeEntry('zinc', 'Zinc', '0.1.1'),
+  themeEntry('gray', 'Gray', '0.1.1'),
+  themeEntry('slate', 'Slate', '0.1.1'),
   {
     name: 'button',
     title: 'Button',

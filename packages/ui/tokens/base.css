@@ -82,3 +82,11 @@
     @apply bg-background text-foreground;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot],
+  [data-slot='toast-icon'] svg {
+    animation-name: none !important;
+    transition-property: none !important;
+  }
+}

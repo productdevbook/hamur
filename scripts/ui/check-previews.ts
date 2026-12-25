@@ -288,6 +288,25 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'motion') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      for (const id of ['spinner', 'skeleton', 'switch']) {
+        const stage = await visit(fw, id)
+        const part = stage.locator('[data-slot=' + (id === 'switch' ? 'switch-thumb' : id) + ']').first()
+        await part.waitFor()
+        if (process.env.PICTURES) console.log('PIC ' + (await part.screenshot({type:'jpeg'})).toString('base64'))
+        const style = await part.evaluate(n => {
+          const s = getComputedStyle(n)
+          return [s.animationName, s.transitionProperty, s.opacity]
+        })
+        if (style[0] !== 'none' || style[1] !== 'none' || style[2] === '0') failures.push(fw + ' ' + id + ' ' + style)
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
