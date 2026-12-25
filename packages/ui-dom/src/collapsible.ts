@@ -468,6 +468,7 @@ export class CollapsiblePanelController {
       })
 
     const handleBeforeMatch = (event: Event) => {
+      if (event.target !== panel || params.getLatestOpen()) return
       let hadStartingStyle = false
       const opened = change(true, event, () => {
         this.shouldSkipNextOpen = true

@@ -299,7 +299,7 @@
           "type": "boolean",
           "default": "false",
           "required": false,
-          "description": "When `true` all toolbar items in the group are disabled.",
+          "description": "Disables the buttons and inputs in the group. Links remain usable.",
           "kind": "prop",
           "frameworks": {
             "react": {

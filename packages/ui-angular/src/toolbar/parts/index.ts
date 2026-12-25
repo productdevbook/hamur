@@ -135,7 +135,7 @@ export type ToolbarGroupState = SlotStateOf<typeof PRIMITIVE, 'group'>
   },
 })
 export class ToolbarGroup {
-  /** When `true` all toolbar items in the group are disabled. */
+  /** Disables the buttons and inputs in the group. Links remain usable. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly className = input<ClassNameInput<ToolbarGroupState>>(undefined)
   readonly styleFn = input<StyleInput<ToolbarGroupState>>(undefined)

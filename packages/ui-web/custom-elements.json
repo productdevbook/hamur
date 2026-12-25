@@ -6639,7 +6639,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "When `true` all toolbar items in the group are disabled."
+              "description": "Disables the buttons and inputs in the group. Links remain usable."
             }
           ],
           "members": [
@@ -6650,7 +6650,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "When `true` all toolbar items in the group are disabled.",
+              "description": "Disables the buttons and inputs in the group. Links remain usable.",
               "attribute": "disabled",
               "reflects": true
             }

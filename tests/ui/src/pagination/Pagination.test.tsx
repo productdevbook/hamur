@@ -767,6 +767,7 @@ describe('<Pagination />', () => {
       { name: 'page 5 from 10 to 20', from: 5, size: '20', expected: 3, pages: 50 },
       { name: 'page 5 from 10 to 50', from: 5, size: '50', expected: 1, pages: 20 },
       { name: 'page 7 from 10 to 20', from: 7, size: '20', expected: 4, pages: 50 },
+      { name: 'page 100 from 10 to 20', from: 100, size: '20', expected: 50, pages: 50 },
     ])(
       'keeps the first item of the current page visible on $name',
       async ({ from, size, expected, pages }) => {

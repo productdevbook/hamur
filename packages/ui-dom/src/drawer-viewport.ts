@@ -372,7 +372,8 @@ export class DrawerViewportController {
       // on a gesture that never started (e.g. a press inside `Drawer.Content`). Recomputing
       // from them would re-apply drag progress to a drawer that rests on its snap point.
       if (swiping && details && Number.isFinite(details.deltaY)) {
-        resolvedProgress = offsetToProgress(clamp(baseOffset + details.deltaY, 0, popupHeight))
+        const delta = getDisplacement(params.swipeDirection, details.deltaX, details.deltaY)
+        resolvedProgress = offsetToProgress(clamp(baseOffset + delta, 0, popupHeight))
       } else if (snapPointProgress !== null) {
         resolvedProgress = snapPointProgress
       }
