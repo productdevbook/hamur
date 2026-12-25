@@ -16049,6 +16049,12 @@ declare module "hamur/kit" {
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
     }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
+    }
   } & {
     readonly HAMUR_E2001: {
       readonly title: "A preset breaks the preset contract"
@@ -29099,6 +29105,12 @@ declare module "hamur/adapter" {
       readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
+    }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
     }
   } & {
     readonly HAMUR_E2001: {

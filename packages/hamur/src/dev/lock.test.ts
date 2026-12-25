@@ -89,10 +89,22 @@ test("a lock whose pid now belongs to another process is stale", async () => {
   expect("taken" in taken && taken.taken.identity).toBe(processIdentity(process.pid)!)
 })
 
-test("a lock with pid 0, 1 or a negative pid does not parse", async () => {
+test("a lock of process 1 is live while its start time matches, as in a container", async () => {
+  const dir = await buildDir()
+  const identity = processIdentity(1)
+  if (identity === undefined) return
+  await takeDevLock(dir, await deadPid())
+  const lock: DevLock = { version: 1, pid: 1, startedAt: new Date().toISOString(), identity }
+  await writeFile(join(dir, DEV_LOCK), JSON.stringify(lock))
+  expect(await takeDevLock(dir)).toEqual({ held: lock })
+  await writeFile(join(dir, DEV_LOCK), JSON.stringify({ ...lock, identity: "another-run" }))
+  expect("taken" in (await takeDevLock(dir))).toBe(true)
+})
+
+test("a lock with pid 0 or a negative pid does not parse", async () => {
   const dir = await buildDir()
   await takeDevLock(dir, await deadPid())
-  for (const pid of [0, 1, -1]) {
+  for (const pid of [0, -1]) {
     await writeFile(join(dir, DEV_LOCK), JSON.stringify({ version: 1, pid, startedAt: new Date().toISOString() }))
     expect(await readDevLock(dir)).toBeUndefined()
   }

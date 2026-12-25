@@ -295,6 +295,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0287](/errors/HAMUR_E0287) | Access to a path was denied |  |
 | [HAMUR_E0288](/errors/HAMUR_E0288) | A filesystem ran out of space |  |
 | [HAMUR_E0289](/errors/HAMUR_E0289) | A redirects JSON entry has an unknown key |  |
+| [HAMUR_E0290](/errors/HAMUR_E0290) | hamur dev stop does not signal process 1 |  |
 
 ## Scan, build and dev (1001 – 1999)
 
