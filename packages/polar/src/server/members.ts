@@ -228,7 +228,7 @@ export async function prepareGrants(
       const external = detail ? detail.external_id : g.user
       const owner = detail ? detail.role === "owner" : external === id
       const user = typeof external === "string" && external !== id ? external : null
-      const email = typeof detail?.email === "string" ? detail.email : null
+      const email = external !== id && typeof detail?.email === "string" ? detail.email : null
       if (
         !prior ||
         prior.unused_since ||

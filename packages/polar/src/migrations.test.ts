@@ -81,7 +81,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["server", "customer_id", "product"],
   },
   polar_seat_claims: {
-    columns: ["server", "member_id", "purchase", "subscription", "seat_id", "due_at"],
+    columns: ["server", "member_id", "purchase", "subscription", "replacing", "seat_id", "due_at"],
     primaryKey: ["server", "member_id", "purchase"],
   },
   polar_members: {

@@ -417,12 +417,20 @@ export function createSync({
             if (sellsSeats(names))
               for (const row of await waitingSeats(database(), server, now())) {
                 if (!run.goesOn()) break
-                await firstSeat(database(), server, call, now, row.checkout_id, log)
+                try {
+                  await firstSeat(database(), server, call, now, row.checkout_id, log)
+                } catch (error) {
+                  log.error(error, "polar: first seat will be tried again")
+                }
               }
             if (sellsSeats(names))
               for (const row of await dueInvites(database(), server, at())) {
                 if (!run.goesOn()) break
-                await acceptInvite(database(), server, call, now, row)
+                try {
+                  await acceptInvite(database(), server, call, now, row, log)
+                } catch (error) {
+                  log.error(error, "polar: seat invitation will be tried again")
+                }
               }
           },
         },

@@ -162,3 +162,76 @@ onEachDatabase("hamur_polar_seat_bindings", (db) => {
     }
   })
 })
+
+const pauseAfterRemoval = () => {
+  app.state.beforeCall = (verb, path) => {
+    if (verb === "POST" && path === "/v1/customer-seats") throw unavailable("wait", { status: 429 }, 900000)
+  }
+}
+const claimAlice = () => app.claimPurchases(app.visit(alice.id), { verifiedEmail: alice.email })
+test("retry a replacement if the seat assignment is rate limited", async () => {
+  await give({ email: alice.email }, true)
+  pauseAfterRemoval()
+  expect(await app.teamSeats.assignSeat(payer(), "team", alice)).toMatchObject({ status: 429 })
+  app.state.beforeCall = undefined
+  await app.sync(16)
+  expect((await list())[0]?.seats[0]).toMatchObject({ status: "claimed", user: alice.id })
+})
+test("an interrupted removal resumes from intent", async () => {
+  await give({ email: alice.email }, true)
+  app.state.afterRemoval = () => {
+    throw unavailable("offline", {})
+  }
+  await claimAlice().catch(() => {})
+  app.state.afterRemoval = undefined
+  await app.sync(6)
+  expect((await list())[0]?.seats[0]).toMatchObject({ status: "claimed", user: alice.id })
+})
+test("drop pending claims on removal", async () => {
+  const seat = await give({ email: alice.email }, true)
+  pauseAfterRemoval()
+  await claimAlice()
+  app.state.beforeCall = undefined
+  await app.teamSeats.revokeSeat(payer(), seat.id)
+  await app.sync(16)
+  expect((await list())[0]?.free).toBe(1)
+})
+test("claim a second invitation by address", async () => {
+  const seat = await give(alice)
+  await app.teamSeats.revokeSeat(payer(), seat.id)
+  await give({ email: alice.email }, true)
+  expect(await claimAlice()).toBe("claimed")
+  expect((await list())[0]?.seats[0]).toMatchObject({ status: "claimed", user: alice.id })
+})
+test("an old first seat cannot hold up an assignment", async () => {
+  const time = new Date(app.state.now - 3600000)
+  await app.db
+    .run`insert into polar_checkouts(server,customer_id,product,seat_user,paid_at,to_path,back_path,expires_at) values('fake','other','team','other',${time},'/','/',${time})`
+  expect(await give(alice)).toMatchObject({ status: "claimed" })
+})
+
+test("warn when a replacement has no place left", async () => {
+  await give({ email: alice.email }, true)
+  pauseAfterRemoval()
+  await claimAlice()
+  app.state.beforeCall = undefined
+  const group = (await list())[0]!
+  await app.call("POST", "/v1/customer-seats", {
+    body: { subscription_id: group.id, email: bob.email, immediate_claim: true },
+  })
+  await app.sync(16)
+  await app.sync()
+  expect(app.logs.filter((record) => JSON.stringify(record).includes("HAMUR_W7238"))).toHaveLength(1)
+})
+test("one unavailable checkout does not prevent a claim", async () => {
+  await give({ email: alice.email }, true)
+  pauseAfterRemoval()
+  await claimAlice()
+  app.state.beforeCall = undefined
+  const time = new Date(app.state.now - 3600000)
+  await app.db
+    .run`insert into polar_checkouts(server,customer_id,product,seat_user,paid_at,to_path,back_path,expires_at,checkout_id,seat_due,seat_email) values('fake','other','team','other',${time},'/','/',${time},'blocked',${time},'other@buyer.test')`
+  app.state.silent = (path) => path.endsWith("/blocked")
+  await app.sync(16)
+  expect((await list())[0]?.seats[0]).toMatchObject({ user: alice.id, status: "claimed" })
+})

@@ -11,7 +11,15 @@ import { customerPath } from "./read-state.ts"
 import { refused, retrySeconds, unreadable } from "./request.ts"
 import { isRunning, type Shop } from "./shop.ts"
 import { isObject } from "./state.ts"
-import { delayAssignment, rememberInvite, roster, seatPath, takePlace, type Source } from "./seat-claims.ts"
+import {
+  acceptInvite,
+  delayAssignment,
+  rememberInvite,
+  roster,
+  seatPath,
+  takePlace,
+  type Source,
+} from "./seat-claims.ts"
 
 export interface Seat {
   id: string
@@ -28,6 +36,7 @@ export interface SeatGroup {
 }
 export type SeatFailure = { reason: "none" | "unpaid" | "full" | "email" } | { reason: "wait"; seconds: number }
 interface Purchase {
+  checkout: string | null
   id: string
   product: ProductName
   source: Source
@@ -63,7 +72,12 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
           unpaid.add(plan.product)
           continue
         }
-        all.push({ id: plan.id, product: plan.product, source: { subscription_id: plan.id } })
+        all.push({
+          checkout: typeof plan.data.checkout_id === "string" ? plan.data.checkout_id : null,
+          id: plan.id,
+          product: plan.product,
+          source: { subscription_id: plan.id },
+        })
       }
     if (orders.length) {
       const rows = await pages(call, "/v1/orders/", {
@@ -85,7 +99,7 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
           continue
         const name = await shop.externalIdOf(row.product)
         if (name && orders.includes(name))
-          all.push({ id: row.id, product: name as ProductName, source: { order_id: row.id } })
+          all.push({ checkout: row.checkout, id: row.id, product: name as ProductName, source: { order_id: row.id } })
       }
     }
     return { all, unpaid }
@@ -178,6 +192,7 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
     if (byId && byEmail && byEmail.id !== byId.id) return failEmail()
     const member = byId ?? byEmail
     const target = typeof member?.id === "string" ? member.id : undefined
+    if (user && member?.external_id === id && user !== id) return failEmail()
     if (target) {
       const prior = await db.first<{
         user_id: string | null
@@ -202,7 +217,27 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
         ended_at: unknown
       }>`select user_id,ended_at from polar_members where server=${server} and member_id=${s.member} and customer_id=${id} and polar_id=${polarId!}`
       if (!binding || binding.ended_at || (user && binding.user_id !== user)) return failEmail()
-      if (!binding.user_id && s.status === "pending") await rememberInvite(db, server, s.member, group!.source, s.place)
+      if (s.status === "pending") {
+        const claim = await rememberInvite(
+          db,
+          server,
+          s.member,
+          group!.source,
+          s.place,
+          invite ? undefined : new Date(now()),
+        )
+        if (!invite) {
+          if (!claim) return wait(60)
+          const result = await acceptInvite(db, server, call, now, claim, event.log)
+          if (typeof result === "number") return wait(result)
+          if (result === "blocked") return fail(409, { reason: "full" as const })
+          const current = (await held(event, product)).groups
+            .find((g) => g.id === group!.id)
+            ?.seats.find((item) => item.member === s.member && item.status === "claimed")
+          if (!current) return failEmail()
+          s = current
+        }
+      }
       await changed(event, id)
       return visible({ ...s, user: binding.user_id })
     }
@@ -215,8 +250,8 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
       if (!sent.ok) throw refused("POST", path, sent)
       return save(seat, member?.role === "owner")
     }
-    if (seat) await takePlace(call, seat.place)
-    const personId = seat?.member ?? target
+    if (seat) return save(seat, member?.role === "owner")
+    const personId = target
     const body = {
       ...group.source,
       immediate_claim: !invite,
@@ -289,6 +324,9 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
           shown: typeof seat,
         })
       const { id, polarId, groups } = await held(event)
+      if (!polarId) return
+      const db = database()
+      await db.run`delete from polar_seat_claims where server=${server} and member_id=${parts[1]!} and seat_id=${parts[0]!} and exists(select 1 from polar_members where server=${server} and customer_id=${id} and polar_id=${polarId} and member_id=${parts[1]!})`
       for (const group of groups) {
         const found = group.seats.find((s) => s.id === seat)
         if (!found) continue
@@ -304,9 +342,9 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
           )
         )
           return
+        if (group.checkout)
+          await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and customer_id=${id} and checkout_id=${group.checkout}`
         await takePlace(call, found.place)
-        await database()
-          .run`delete from polar_seat_claims where server=${server} and member_id=${found.member} and purchase=${group.id}`
         await changed(event, id)
         return
       }

@@ -95,7 +95,7 @@ export function createClaim(shop: Shop) {
     const visitor = await shop.buyer(event, seats)
     const user = visitor.member?.id ?? visitor.linked?.id ?? visitor.id
     const teams = seats
-      ? await claimAddress(database(), server, call, shop.now, email.toLowerCase(), user)
+      ? await claimAddress(database(), server, call, shop.now, email.toLowerCase(), user, event.log)
       : new Set<string>()
     for (const team of teams) {
       try {

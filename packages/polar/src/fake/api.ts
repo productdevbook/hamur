@@ -653,6 +653,7 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
           total_seats: total,
           available_seats: total - seats.filter((s) => s.status !== "revoked").length,
           seats: seats.map((s) => {
+            if (s.status === "revoked") return { ...s, member_id: null, member: null, email: null }
             const member = data.members.find((m) => m.id === s.member_id) ?? null
             return { ...s, member, email: member?.email ?? null }
           }),

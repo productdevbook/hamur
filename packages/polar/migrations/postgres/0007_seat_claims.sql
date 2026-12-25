@@ -4,6 +4,7 @@ create table polar_seat_claims (
   member_id text not null,
   purchase text not null,
   subscription integer not null,
+  replacing integer not null default 0,
   seat_id text not null,
   due_at timestamptz,
   primary key (server, member_id, purchase)

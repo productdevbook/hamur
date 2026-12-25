@@ -2280,3 +2280,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7235](/errors/HAMUR_W7235) | A refunded subscription may still renew |  |
 | [HAMUR_W7236](/errors/HAMUR_W7236) | A one-time refund left benefits open |  |
 | [HAMUR_E7237](/errors/HAMUR_E7237) | A quantity needs a counted product |  |
+| [HAMUR_W7238](/errors/HAMUR_W7238) | A seat could not be reassigned |  |

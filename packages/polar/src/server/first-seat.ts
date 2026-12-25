@@ -84,7 +84,7 @@ async function assign(
     if (prior && (prior.ended_at || (prior.user_id && prior.user_id !== user))) return "blocked"
   }
   const held = list.data.seats.filter(isObject).find((s) => s.member_id === target && s.customer_id === polarId)
-  if (held?.status === "revoked" || held?.status === "pending") return true
+  if (held?.status === "pending") return true
   let seat: unknown = held
   if (!seat) {
     const body = {
@@ -93,15 +93,13 @@ async function assign(
       ...(target ? { member_id: target } : { email, external_member_id: user }),
     }
     if (await seatWait(db, server, now)) return false
+    if (
+      !(await db.first`select seat_user from polar_checkouts where server=${server} and checkout_id=${row.checkout_id} and seat_user=${user}`)
+    )
+      return true
     const answer = await postSeat(db, server, call, now, path, body)
     if (!answer.ok) {
-      if (
-        answer.status === 400 &&
-        (answer.type === "SeatNotAvailable" ||
-          answer.type === "MemberEmailMismatch" ||
-          answer.type === "SeatAlreadyAssigned")
-      )
-        return "blocked"
+      if (answer.status === 400 || answer.status === 422) return "blocked"
       throw refused("POST", path, answer)
     }
     seat = answer.data
