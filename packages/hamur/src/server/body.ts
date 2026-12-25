@@ -161,7 +161,11 @@ export async function readBodyBytes(event: HamurEvent, options: BodyOptions = {}
 }
 
 /** `readBodyBytes` without a promise of its own: what it refuses before it reads, it throws at once. */
-export function bodyBytes(event: HamurEvent, maxBodySize?: number): Promise<Uint8Array | undefined> {
+export function bodyBytes(
+  event: HamurEvent,
+  maxBodySize?: number,
+  sentLength?: string | null,
+): Promise<Uint8Array | undefined> {
   const state = eventInternals(event)
   const limit = maxBodySize ?? state.maxBodySize
   if (state.rawBody)
@@ -170,7 +174,7 @@ export function bodyBytes(event: HamurEvent, maxBodySize?: number): Promise<Uint
       return raw
     })
   if (state.bodyUse) throw alreadyRead()
-  const length = inputOf(event).headers.get("content-length")
+  const length = sentLength === undefined ? inputOf(event).headers.get("content-length") : sentLength
   // refused before reading, so a later call with a larger limit can still read the body
   if (declaredAbove(length, limit)) throw tooLarge()
   return (state.rawBody = collect(event, limit, length))

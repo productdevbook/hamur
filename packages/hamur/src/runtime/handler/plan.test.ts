@@ -1212,3 +1212,79 @@ test("the plan shared under an app matcher keeps each route's terminal and each 
     setParamMatchers({})
   }
 })
+
+function jsonPost() {
+  return createAppHandler({
+    ...OPTIONS(),
+    server: { maxBodySize: 8 },
+    serverRoutes: [
+      {
+        name: "echo",
+        path: "/echo",
+        method: "POST",
+        fn: { id: "0123456789abcdef", name: "echo", file: "server/echo.ts", export: "echo", raw: false },
+        handler: async () => ({
+          default: defineHandler({ method: "POST", route: "/echo", handler: (input: { x: number }) => input }),
+        }),
+      },
+    ],
+  })
+}
+
+test("JSON route checks the declared length and the bytes it actually receives", async () => {
+  const handler = jsonPost()
+  const send = async (length: string[], body = '{"x":1}', chunked = false) => {
+    const headers = new Headers({ "content-type": "application/json" })
+    for (const value of length) headers.append("content-length", value)
+    if (chunked) headers.set("transfer-encoding", "chunked")
+    const sent = chunked
+      ? new ReadableStream<Uint8Array>({
+          start(controller) {
+            const bytes = new TextEncoder().encode(body)
+            controller.enqueue(bytes.slice(0, 4))
+            controller.enqueue(bytes.slice(4))
+            controller.close()
+          },
+        })
+      : body
+    const response = await handler.fetch(get("/echo", { method: "POST", headers, body: sent }))
+    return response.status === 200 ? await response.json() : response.status
+  }
+  for (const lengths of [[], ["7"], ["7", "7"], ["bad"], ["2"]]) {
+    expect(await send(lengths)).toEqual({ x: 1 })
+    expect(await send(lengths, '{"x":1234}')).toBe(413)
+  }
+  expect(await send(["9"])).toBe(413)
+  expect(await send([], '{"x":1}', true)).toEqual({ x: 1 })
+  expect(await send([], '{"x":1234}', true)).toBe(413)
+})
+
+test("only JSON reaches a JSON route and cross-origin forms still stop at the origin check", async () => {
+  const handler = jsonPost()
+  const send = (type: string) =>
+    handler.fetch(
+      get("/echo", {
+        method: "POST",
+        body: '{"x":1}',
+        headers: { "content-type": type, origin: "https://other.example" },
+      }),
+    )
+  for (const type of [
+    "application/json",
+    "APPLICATION/JSON",
+    "application/json;charset=utf-8",
+    " Application/JSON  ; charset=UTF-8 ",
+  ]) {
+    const response = await send(type)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ x: 1 })
+  }
+  for (const type of ["application/json, text/plain", "text/plain, application/json", "application/ json"]) {
+    const response = await send(type)
+    expect(response.status).toBe(415)
+    expect(response.headers.get("accept-post")).toBe("application/json")
+  }
+  for (const type of ["text/plain", "multipart/form-data; boundary=a", "application/x-www-form-urlencoded"]) {
+    expect((await send(type)).status).toBe(403)
+  }
+})
