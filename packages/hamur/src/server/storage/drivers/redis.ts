@@ -72,10 +72,16 @@ const GLOB = /[*?[\]\\]/g
 const KEEPALIVE_DELAY = 30_000
 
 const encoder = new TextEncoder()
-/** `INCRBY`, and `PEXPIREAT` when it created the key, in one script: a key removed between two commands would come back without its expiry. */
-const INCREMENT_WITH_EXPIRY = `local created = redis.call("EXISTS", KEYS[1]) == 0
+/**
+ * The range check, `INCRBY`, and `PEXPIREAT` when it created the key, in one script, so no other write comes between.
+ * Answers nil for a value or a sum outside the safe integer range.
+ */
+const INCREMENT = `local current = redis.call("GET", KEYS[1])
+local number = current and tonumber(current) or 0
+local limit = 9007199254740991
+if math.abs(number) > limit or math.abs(number + tonumber(ARGV[1])) > limit then return false end
 local value = redis.call("INCRBY", KEYS[1], ARGV[1])
-if created then redis.call("PEXPIREAT", KEYS[1], ARGV[2]) end
+if not current and ARGV[2] then redis.call("PEXPIREAT", KEYS[1], ARGV[2]) end
 return value`
 const decoder = new TextDecoder()
 const text = (reply: unknown) => (typeof reply === "string" ? reply : decoder.decode(reply as Uint8Array))
@@ -324,21 +330,15 @@ export function redisDriver(
       return left < 0 ? {} : { expires: Date.now() + left }
     },
     async increment(key, by, expires) {
-      let next: number
       try {
         const redis = await connection()
-        next = Number(
-          expires === undefined
-            ? await redis.send("INCRBY", [full(key), String(by)])
-            : await redis.send("EVAL", [INCREMENT_WITH_EXPIRY, "1", full(key), String(by), String(expires)]),
-        )
+        const at = expires === undefined ? [] : [String(expires)]
+        const reply = await redis.send("EVAL", [INCREMENT, "1", full(key), String(by), ...at])
+        return reply === null ? undefined : Number(reply)
       } catch (error) {
         if (/not an integer|overflow/i.test((error as Error)?.message ?? "")) return undefined
         throw error
       }
-      if (Number.isSafeInteger(next)) return next
-      await (await connection()).send("INCRBY", [full(key), String(-by)])
-      return undefined
     },
     async dispose() {
       disposed = true
