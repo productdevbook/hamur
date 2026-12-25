@@ -8,6 +8,7 @@ import {
   readJsonRpcMessage,
   type JsonRpcId,
 } from "../json-rpc.ts"
+import { mediaQuality } from "../handler.ts"
 import { MCP_PROTOCOL_VERSIONS } from "./protocol.ts"
 
 export type JsonObject = Record<string, unknown>
@@ -122,13 +123,6 @@ function headerText(value: string): string | undefined {
   }
 }
 
-function acceptsJson(accept: string): boolean {
-  return accept.split(",").some((range) => {
-    const type = range.split(";")[0]!.trim().toLowerCase()
-    return type === JSON_TYPE || type === "*/*"
-  })
-}
-
 /** One stateless `POST`, checked in the order of the chapter; each check answers before the next runs. */
 export async function answerMcpRequest(server: McpServer, host: McpHost): Promise<Response> {
   const { request } = host
@@ -140,7 +134,8 @@ export async function answerMcpRequest(server: McpServer, host: McpHost): Promis
   if ((headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase() !== JSON_TYPE)
     return host.refuse(415, { "accept-post": JSON_TYPE })
   const accept = headers.get("accept")
-  if (accept !== null && !acceptsJson(accept)) return host.refuse(406, {}, "MCP needs accept: application/json")
+  if (accept !== null && mediaQuality(accept, JSON_TYPE) <= 0)
+    return host.refuse(406, {}, "MCP needs accept: application/json")
   const text = await host.body()
   let body: unknown
   try {
@@ -312,9 +307,9 @@ async function callTool(server: McpServer, host: McpHost, params: JsonObject, er
   checkParamHeaders(host.request.headers, tool, args, era)
   const value = await tool.call(args, host.request.signal)
   if ("error" in value) return { content: [{ type: "text", text: value.error }], isError: true }
-  if ("text" in value) return { content: [{ type: "text", text: value.text }] }
   if ("media" in value) return { content: [{ ...value.media }] }
-  const json = value.json === undefined ? null : value.json
+  const json = "text" in value ? value.text : (value.json ?? null)
+  const text = "text" in value ? value.text : JSON.stringify(json)
   const structured = listedOutput(tool, era) !== undefined && (era === "modern" || isObject(json))
-  return { content: [{ type: "text", text: JSON.stringify(json) }], ...(structured ? { structuredContent: json } : {}) }
+  return { content: [{ type: "text", text }], ...(structured ? { structuredContent: json } : {}) }
 }
