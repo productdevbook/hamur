@@ -116,6 +116,7 @@ interface SideRuntime {
   /** A call started a load whose end no render has shown yet. */
   started: boolean
   countAtLoad: number
+  boundary: HTMLElement | null
   /** `reset()` ended the load: its end says nothing. */
   silenced: boolean
   /** The Trigger a press loaded from, with the Articles mounted then. */
@@ -140,6 +141,7 @@ function createSideRuntime(threshold: number): SideRuntime {
     status: null,
     started: false,
     countAtLoad: 0,
+    boundary: null,
     silenced: false,
     pressed: null,
     sentinel: null,
@@ -355,6 +357,8 @@ export class InfiniteScrollController {
       signal: abort.signal,
     }) as InfiniteScrollLoadDetails
     const articlesBefore = new Set(this.articles.keys())
+    const countBefore = this.getCount()
+    const boundary = this.getOrdered().at(side === 'start' ? 0 : -1) ?? null
     if (side === 'start') this.recordStart()
     let result
     try {
@@ -373,7 +377,8 @@ export class InfiniteScrollController {
     runtime.promiseError = false
     runtime.silenced = false
     runtime.started = true
-    runtime.countAtLoad = this.getCount()
+    runtime.countAtLoad = countBefore
+    runtime.boundary = boundary
     runtime.edge.update(Number.NEGATIVE_INFINITY)
     if (isInfiniteScrollAutomaticReason(reason)) {
       runtime.autoLoads += 1
@@ -913,6 +918,7 @@ export class InfiniteScrollController {
       if (previous !== 'loading') {
         if (!runtime.started) {
           runtime.countAtLoad = count
+          runtime.boundary = this.getOrdered().at(side === 'start' ? 0 : -1) ?? null
           runtime.silenced = false
         }
         runtime.loadingTimeout.start(INFINITE_SCROLL_LOADING_STATUS_DELAY, () => {
@@ -931,7 +937,13 @@ export class InfiniteScrollController {
     }
     runtime.started = false
     runtime.loadingTimeout.clear()
-    const added = Math.max(0, count - runtime.countAtLoad)
+    const ordered = this.getOrdered()
+    const index = runtime.boundary ? ordered.indexOf(runtime.boundary) : -1
+    runtime.boundary = null
+    const candidates =
+      index < 0 ? ordered : side === 'start' ? ordered.slice(0, index) : ordered.slice(index + 1)
+    const growth = Math.max(0, count - runtime.countAtLoad)
+    const added = count === ordered.length && index >= 0 ? Math.min(growth, candidates.length) : growth
     const pressed = runtime.pressed
     runtime.pressed = null
     if (!runtime.pending) {
@@ -957,7 +969,7 @@ export class InfiniteScrollController {
     if (pressed && added > 0) {
       const doc = ownerDocument(pressed.trigger)
       if (activeElement(doc) === pressed.trigger) {
-        const fresh = this.getOrdered().find((element) => !pressed.articles.has(element))
+        const fresh = candidates.find((element) => !pressed.articles.has(element))
         fresh?.focus()
       }
     }
