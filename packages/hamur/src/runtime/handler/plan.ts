@@ -107,7 +107,7 @@ import {
   concrete,
   pageAnswer,
   releaseFile,
-  handlerRoute,
+  composeHandler,
   runServerMiddleware,
   maintenanceStep,
   limitRate,
@@ -875,16 +875,24 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: (_facts, { terminal }) => !terminal || terminal.kind === "handler" || terminal.kind === "malformed",
       marks: IN_ROUTES,
     },
-    () => (ctx) => {
-      const { found, event } = ctx
-      const { terminal } = found
-      if (terminal.kind === "malformed") throw createError({ status: 400 })
-      if (terminal.kind !== "handler") return undefined
-      if (terminal.negotiates) {
-        noteNegotiated(event)
-        if (acceptsHtml(ctx.input)) return undefined
+    (facts) => {
+      // The fallback plan for app-defined matching can see different terminals.
+      const handlers = new Map<Terminal, ReturnType<typeof composeHandler>>()
+      return (ctx) => {
+        const { terminal } = ctx.found
+        if (terminal.kind === "malformed") throw createError({ status: 400 })
+        if (terminal.kind !== "handler") return undefined
+        if (terminal.negotiates) {
+          noteNegotiated(ctx.event)
+          if (acceptsHtml(ctx.input)) return undefined
+        }
+        let runHandler = handlers.get(terminal)
+        if (!runHandler) {
+          runHandler = composeHandler(facts, terminal.route, ctx.plan.route)
+          handlers.set(terminal, runHandler)
+        }
+        return runHandler(ctx)
       }
-      return handlerRoute(ctx, { route: terminal.route, params: found.params })
     },
   ),
   before(

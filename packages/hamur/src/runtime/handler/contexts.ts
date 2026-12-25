@@ -793,6 +793,9 @@ export function buildContexts(values: HandlerValues) {
     get serverTiming() {
       return setupContext.serverTiming
     },
+    get tracing() {
+      return setupContext.tracer !== undefined
+    },
     shownErrors,
     reportedErrors,
     functionTerminals: new WeakMap(),

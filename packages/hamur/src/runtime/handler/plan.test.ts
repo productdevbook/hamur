@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { AsyncLocalStorage } from "node:async_hooks"
+import { useEvent, type RequestStore } from "../../server/context.ts"
+import { $fetch } from "../../server/fetch.ts"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import { rewrite } from "../../app/redirect.ts"
 import { setParamMatchers } from "../../app/params.ts"
@@ -15,7 +18,7 @@ import {
   type Stage,
 } from "../../pipeline/index.ts"
 import { STAGE_NAMES, type PipelineFetch } from "../../pipeline/stages.ts"
-import { after } from "../../server/after.ts"
+import { after, onDispose } from "../../server/after.ts"
 import {
   ANSWER_ORDER,
   ANSWER_PLACES,
@@ -1082,4 +1085,130 @@ test("a request hook added after the start runs from the next request", async ()
   stop()
   await handler.fetch(get("/api/item"))
   expect(calls).toBe(1)
+})
+
+test("a late answer step belongs only to its request while another call of the same route is suspended", async () => {
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const done = Promise.withResolvers<void>()
+  const seen: string[] = []
+  const current = () => useEvent()
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+    serverRoutes: rawRoutes([
+      {
+        name: "overlap",
+        path: "/overlap",
+        handler: async () => ({
+          default: eventHandler(async (event) => {
+            if (event.url.search) {
+              event.params.token = "first"
+              started.resolve()
+              await resume.promise
+              return new Response(current() === event ? (event.params.token as string) : "wrong event")
+            }
+            const earlier = event.params.token
+            event.params.token = "second"
+            return { earlier: earlier ?? null }
+          }),
+        }),
+      },
+    ]),
+  })
+  const first = handler.fetch(get("/overlap?wait"))
+  await started.promise
+  handler.hooks.hookOnce("beforeResponse", (event) => {
+    getRequestId(event)
+    after(event, () => {
+      seen.push("after")
+      if (seen.length === 2) done.resolve()
+    })
+    onDispose(event, () => {
+      seen.push("dispose")
+      if (seen.length === 2) done.resolve()
+    })
+  })
+  const second = await handler.fetch(get("/overlap"))
+  resume.resolve()
+  expect(await second.json()).toEqual({ earlier: null })
+  expect(second.headers.has("x-request-id")).toBe(true)
+  const response = await first
+  expect(await response.text()).toBe("first")
+  expect(response.headers.has("x-request-id")).toBe(false)
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+  await done.promise
+  expect(seen.sort()).toEqual(["after", "dispose"])
+})
+
+test("two rewrites keep one event while a nested fetch gets its own request and answer", async () => {
+  let original: HamurEvent | undefined
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+    routeRules: {
+      "/from": { rewrite: "/middle", headers: { "x-from": "yes" } },
+      "/middle": { rewrite: "/end" },
+      "/end": { headers: { "x-end": "yes" } },
+      "/inner": { headers: { "x-inner": "yes" } },
+    },
+    serverRoutes: rawRoutes([
+      {
+        name: "end",
+        path: "/end",
+        handler: async () => ({
+          default: eventHandler(async (event) => {
+            const inner = await $fetch("/inner")
+            return { same: event === original && useEvent() === event, path: event.url.pathname, inner }
+          }),
+        }),
+      },
+      {
+        name: "inner",
+        path: "/inner",
+        handler: async () => ({
+          default: eventHandler((event) => ({
+            own: event !== original && event === useEvent(),
+            path: event.url.pathname,
+          })),
+        }),
+      },
+    ]),
+  })
+  handler.hooks.hookOnce("request", (event) => {
+    original = event
+  })
+  const response = await handler.fetch(get("/from"))
+  expect(await response.json()).toEqual({ same: true, path: "/end", inner: { own: true, path: "/inner" } })
+  expect(response.headers.get("x-from")).toBe("yes")
+  expect(response.headers.get("x-end")).toBe("yes")
+  expect(response.headers.has("x-inner")).toBe(false)
+})
+
+test("the plan shared under an app matcher keeps each route's terminal and each call's params separate", async () => {
+  setParamMatchers({ known: { file: "app/params/known.ts", match: () => true } })
+  try {
+    const { fetch, planAt } = await served({
+      routes: [{ ...page("item", "/items/:id"), matchers: { id: "known" } }],
+      serverRoutes: rawRoutes(
+        ["a", "b"].map((name) => ({
+          name,
+          path: "/api/" + name + "/:id",
+          method: "GET",
+          handler: async () => ({ default: eventHandler((event) => ({ name, id: event.params.id })) }),
+        })),
+      ),
+    })
+    expect(planAt("/api/a/1")).toBe(planAt("/api/b/2"))
+    const answers = await Promise.all(
+      ["a/1", "b/2", "a/3"].map(async (path) => (await fetch(get("/api/" + path))).json()),
+    )
+    expect(answers).toEqual([
+      { name: "a", id: "1" },
+      { name: "b", id: "2" },
+      { name: "a", id: "3" },
+    ])
+  } finally {
+    setParamMatchers({})
+  }
 })

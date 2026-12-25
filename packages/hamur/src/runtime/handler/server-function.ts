@@ -103,11 +103,12 @@ export interface ServerFunctionContext {
   dev: boolean
   buildId: Promise<string>
   readonly serverTiming: boolean
+  readonly tracing: boolean
   shownErrors: WeakSet<object>
-  /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
+  /** The errors `routeHandler` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
   reportedErrors: WeakMap<object, unknown>
   functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, MaybePromise<FunctionTerminal>>
-  routeHandlers: WeakMap<LazyServerRoute, EventHandler>
+  routeHandlers: WeakMap<LazyServerRoute, EventHandler<Response>>
   functionCaches: WeakMap<object, ReturnType<typeof createCache<FilledAnswer | LiveAnswer>>>
   liveOwners: WeakMap<LiveAnswer, HamurEvent>
   leftOut: (raw: unknown, event: HamurEvent) => boolean
@@ -272,37 +273,37 @@ function answerInTime({ timeout, answer }: FunctionTerminal, call: FunctionReque
   return withinDeadline(call.event, answer(call))
 }
 
-/** A `route`'s record as a handler, the id path's steps with the route's input and answer. */
-export function routeHandler(context: ServerFunctionContext, route: LazyServerRoute): EventHandler {
-  const { routeHandlers } = context
-  let handler = routeHandlers.get(route)
-  if (!handler) routeHandlers.set(route, (handler = eventHandler((event) => functionRoute(context, event, route))))
-  return handler
-}
-
-function functionRoute(
-  context: ServerFunctionContext,
-  event: HamurEvent,
-  route: LazyServerRoute,
-): MaybePromise<Response> {
-  const { reportedErrors, at } = context
-  const failed = functionFailure(context, event, route.fn.id, route.fn.name)
-  const request = inputOf(event)
-  return catching(
-    () => {
-      at(event, "function")
-      return whenReady(
-        terminalOf(context, route, () => composeRoute(context, route)),
-        (terminal) => answerInTime(terminal, { event, request, failed }),
-      )
-    },
-    async (raw) => {
+/** Shared by plans and cache fills. Only the loaded terminal survives the call, never its event. */
+export function routeHandler(context: ServerFunctionContext, route: LazyServerRoute): EventHandler<Response> {
+  const { routeHandlers, reportedErrors, at } = context
+  const known = routeHandlers.get(route)
+  if (known) return known
+  const { id, name } = route.fn
+  let loaded: FunctionTerminal | undefined
+  const load = () => composeRoute(context, route)
+  const handler = eventHandler<Response>((event) => {
+    const call = { event, request: inputOf(event), failed: functionFailure(context, event, id, name) }
+    const refused = async (raw: unknown) => {
       if (isDeadlineError(event, raw)) throw raw
-      const error = await failed(raw, true)
+      const error = await call.failed(raw, true)
       reportedErrors.set(error, raw)
       throw error
-    },
-  )
+    }
+    try {
+      at(event, "function")
+      const result = loaded
+        ? answerInTime(loaded, call)
+        : whenReady(terminalOf(context, route, load), (terminal) => {
+            loaded = terminal
+            return answerInTime(terminal, call)
+          })
+      return result instanceof Promise ? result.catch(refused) : result
+    } catch (error) {
+      return refused(error)
+    }
+  })
+  routeHandlers.set(route, handler)
+  return handler
 }
 
 async function composeRoute(context: ServerFunctionContext, route: LazyServerRoute): Promise<FunctionTerminal> {
@@ -315,6 +316,13 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   const label = meta?.label ?? name
   const cache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
   const read = routeReader(route.path, raw)
+  const invoke = (on: HamurEvent, input: unknown, source?: InputSource) =>
+    callFunction(fn, false, input, on, {}, undefined, source)
+  const execute =
+    context.serverTiming || context.tracing
+      ? (on: HamurEvent, input: unknown, source?: InputSource) =>
+          measuredRun(context, on, label, () => invoke(on, input, source))
+      : invoke
   const statusOf = (current: number) => (current === 200 ? success : current)
   const encode = (value: unknown, on: HamurEvent) => routeJson(value, label, taintCheck(on, dev))
   const answerOf = (call: FunctionRequest, value: unknown, status: number, init: Headers | undefined): Response => {
@@ -388,9 +396,9 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     answer(call) {
       const { event } = call
       return whenReady(read(event, event.params ?? {}), ({ input, source }) => {
-        const run = (on: HamurEvent) =>
-          measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
-        return cache ? kept(call, input, cache, run) : whenReady(run(event), (value) => ran(call, value))
+        return cache
+          ? kept(call, input, cache, (on) => execute(on, input, source))
+          : whenReady(execute(event, input, source), (value) => ran(call, value))
       })
     },
   }
