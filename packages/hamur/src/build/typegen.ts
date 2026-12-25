@@ -869,54 +869,69 @@ export function graphqlOperationTypes(compact: CompactSchema, operations: Readon
         return (abstract?.kind === "interface" || abstract?.kind === "union") && schema.isSubType(abstract, type)
       }
 
+      /** A selection set of one node of the field, and whether that node is under `@skip` or `@include`. */
+      interface Branch {
+        set: SelectionSetNode
+        conditional: boolean
+      }
+      /** The nodes of one response key, and the branches that select it without a condition of their own. */
+      interface Selected {
+        nodes: Array<{ node: FieldNode; conditional: boolean }>
+        always: Set<Branch>
+      }
+
       const collect = (
-        sets: ReadonlyArray<SelectionSetNode>,
+        set: SelectionSetNode,
+        branch: Branch,
         type: ObjectType,
         conditional: boolean,
-        into: Map<string, { nodes: FieldNode[]; optional: boolean }>,
+        into: Map<string, Selected>,
         spread: Set<string>,
       ) => {
-        for (const set of sets) {
-          for (const selection of set.selections) {
-            const optional = conditional || isConditional(selection)
-            if (selection.kind === "Field") {
-              const responseKey = selection.alias?.value ?? selection.name.value
-              const entry = into.get(responseKey) ?? { nodes: [], optional: true }
-              entry.nodes.push(selection)
-              entry.optional &&= optional
-              into.set(responseKey, entry)
-            } else if (selection.kind === "InlineFragment") {
-              if (applies(selection.typeCondition?.name.value, type))
-                collect([selection.selectionSet], type, optional, into, spread)
-            } else {
-              const fragment = fragments.get(selection.name.value)
-              if (fragment && !spread.has(fragment.name.value) && applies(fragment.typeCondition.name.value, type)) {
-                collect([fragment.selectionSet], type, optional, into, new Set([...spread, fragment.name.value]))
-              }
+        for (const selection of set.selections) {
+          const optional = conditional || isConditional(selection)
+          if (selection.kind === "Field") {
+            const responseKey = selection.alias?.value ?? selection.name.value
+            const entry = into.get(responseKey) ?? { nodes: [], always: new Set<Branch>() }
+            entry.nodes.push({ node: selection, conditional: branch.conditional || optional })
+            if (!optional) entry.always.add(branch)
+            into.set(responseKey, entry)
+          } else if (selection.kind === "InlineFragment") {
+            if (applies(selection.typeCondition?.name.value, type))
+              collect(selection.selectionSet, branch, type, optional, into, spread)
+          } else {
+            const fragment = fragments.get(selection.name.value)
+            if (fragment && !spread.has(fragment.name.value) && applies(fragment.typeCondition.name.value, type)) {
+              const seen = new Set([...spread, fragment.name.value])
+              collect(fragment.selectionSet, branch, type, optional, into, seen)
             }
           }
         }
       }
 
-      const selectionType = (sets: ReadonlyArray<SelectionSetNode>, parent: NamedType | undefined): string => {
+      const selectionType = (branches: readonly Branch[], parent: NamedType | undefined): string => {
         if (parent?.kind !== "object" && parent?.kind !== "interface" && parent?.kind !== "union") return "unknown"
         const concrete = parent.kind === "object" ? [parent] : schema.possibleTypes(parent)
         const shapes = concrete.map((type) => {
-          const fields = new Map<string, { nodes: FieldNode[]; optional: boolean }>()
-          collect(sets, type, false, fields, new Set())
-          const entries = [...fields].map(([responseKey, { nodes, optional }]) => {
-            const name = nodes[0]!.name.value
+          const fields = new Map<string, Selected>()
+          for (const branch of branches) collect(branch.set, branch, type, false, fields, new Set())
+          const entries = [...fields].map(([responseKey, { nodes, always }]) => {
+            // present wherever its parent is: a node without a condition selects it, or every node does
+            const required = always.size === branches.length || [...always].some((branch) => !branch.conditional)
+            const name = nodes[0]!.node.name.value
             let value = "unknown"
             if (name === "__typename") value = q(type.name)
             else {
               const field = type.fields.get(name)
-              const children = nodes.flatMap((node) => (node.selectionSet ? [node.selectionSet] : []))
+              const children = nodes.flatMap(({ node, conditional }) =>
+                node.selectionSet ? [{ set: node.selectionSet, conditional }] : [],
+              )
               if (field)
                 value = referenceType(field.type, (named) =>
                   children.length ? selectionType(children, schema.getType(named)) : leaf(schema.getType(named), named),
                 )
             }
-            return `${key(responseKey)}${optional ? "?" : ""}: ${value}`
+            return `${key(responseKey)}${required ? "" : "?"}: ${value}`
           })
           return entries.length ? `{ ${entries.join("; ")} }` : "Record<never, never>"
         })
@@ -924,7 +939,7 @@ export function graphqlOperationTypes(compact: CompactSchema, operations: Readon
       }
 
       const root = schema.roots[definition.operation]
-      const data = selectionType([definition.selectionSet], root)
+      const data = selectionType([{ set: definition.selectionSet, conditional: false }], root)
       const variables = definition.variableDefinitions.map((variable) => {
         const ref = typeRefFromNode(variable.type)
         return `${key(variable.variable.name.value)}${ref.kind !== "nonNull" || variable.defaultValue ? "?" : ""}: ${referenceType(ref, input)}`
