@@ -24,6 +24,7 @@ import {
   resolveTimePickerPreset,
   resolveTimeRangeInputs,
   syncTimeRangeInputs,
+  valueFromParts,
 } from '@hamur/ui-core'
 import type {
   DateFieldLabels,
@@ -792,6 +793,15 @@ export function defineTimePicker(name: string, range: boolean) {
         const config = timePickerConfigOf(state, options)
         const key = fieldKeyOf(state)
         const next = applyTimeColumnPick(columnPartsOf(state, options, config), type, value)
+        if (config.granularity === 'millisecond' && next.millisecond === null) {
+          const time = valueFromParts(config, { ...next, millisecond: 0 })
+          if (time) {
+            const min = options.min && partsFromValue(config, options.min)
+            const sameSecond = options.min?.slice(0, 8) === time.slice(0, 8)
+            next.millisecond =
+              min && sameSecond && !isTimeAllowed(time, options) ? min.millisecond : 0
+          }
+        }
         const controller =
           key === 'single' ? getSegmentFieldController(state.control) : box.controllers[key]
         highlight(type, String(value))

@@ -352,6 +352,30 @@ describe('<TimePicker />', () => {
       expect(option('23', 'hour')).toHaveTextContent('23')
     })
 
+    it.each([
+      { min: undefined, max: undefined, expected: '09:15:30.000' },
+      { min: '09:15:30.125', max: '09:15:30.250', expected: '09:15:30.125' },
+    ])('completes milliseconds as $expected without a fourth column', async (bounds) => {
+      const { min, max, expected } = bounds
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Picker
+          list={false}
+          columns
+          rootProps={{ hourCycle: 24, granularity: 'millisecond', min, max, onValueChange }}
+        />,
+      )
+      await user.click(trigger())
+      await screen.findByRole('dialog')
+      expect(screen.getAllByRole('listbox')).toHaveLength(3)
+      await user.click(option('9', 'hour'))
+      await user.click(option('15', 'minute'))
+      expect(onValueChange).not.toHaveBeenCalled()
+      await user.click(option('30', 'second'))
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(expected)
+      await waitFor(() => expect(dialog()).toBe(null))
+    })
+
     it('sets each segment and moves on, and closes once the last column completes the time', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Picker list={false} columns rootProps={{ onValueChange }} />)

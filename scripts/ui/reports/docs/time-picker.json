@@ -808,7 +808,7 @@
     {
       "name": "Columns",
       "export": "TimePickerColumns",
-      "description": "The group of Columns, one per segment of the field, named like the popup. Renders a Column for\neach segment the field shows, in its order, when it has no children.\nRenders a `<div>` element.",
+      "description": "By default, shows hours, minutes, seconds and the day period as needed in field order. Completing the columns fills empty milliseconds with zero or the earliest allowed fraction of that second.\nRenders a `<div>` element.",
       "props": [
         {
           "name": "className",
