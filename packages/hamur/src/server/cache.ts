@@ -49,7 +49,15 @@ import {
   type HandlerFunction,
   type HandlerObject,
 } from "./handler.ts"
-import { adoptSessionHeaderUse, sessionHeaderUse } from "./session.ts"
+import { flushSignedCookies, hasSignedCookies } from "./cookie.ts"
+import {
+  adoptSessionHeaderUse,
+  flushSessions,
+  hasSessionWrites,
+  sessionHeaderUse,
+  withSessionHeaders,
+  type SessionHeader,
+} from "./session.ts"
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
@@ -2145,6 +2153,11 @@ export function isCachedResponse(value: unknown): value is CachedResponse {
   )
 }
 
+export function pendingCacheWrites(fork: HamurEvent): Promise<SessionHeader[]> | undefined {
+  if (!hasSignedCookies(fork) && !hasSessionWrites(fork)) return
+  return flushSignedCookies(fork).then(async (cookies) => [...cookies, ...(await flushSessions(fork))])
+}
+
 /** Whether a cache keyed by the `varies` headers may store the answer `fork` made: that of a route rule, of `cachedHandler` and of a `GET` handler. */
 export function cacheable(
   { status, headers }: Pick<Response, "status" | "headers">,
@@ -2521,7 +2534,16 @@ export function cachedHandler<T>(
     handOver?: HandOver,
   ): Promise<Produced> {
     const fork = cacheFork(event, varies, signal, fill, "GET", allow)
-    const response = toResponse(await withEvent(fork, () => inner.handler(fork)), fork)
+    let response = toResponse(await withEvent(fork, () => inner.handler(fork)), fork)
+    const writes = pendingCacheWrites(fork)
+    if (writes) {
+      try {
+        response = withSessionHeaders(response, await writes)
+      } catch (error) {
+        void response.body?.cancel().catch(() => {})
+        throw error
+      }
+    }
     adoptSessionHeaderUse(event, fork)
     if (fill?.noStore) markNoStore(event)
     if (

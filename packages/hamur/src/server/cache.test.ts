@@ -30,7 +30,8 @@ import {
   type CdnPurge,
 } from "./cache.ts"
 import { sharedRequestContext, useEvent, withEvent, type RequestStore } from "./context.ts"
-import { getCookie } from "./cookie.ts"
+import { getCookie, getSignedCookie, setCookie } from "./cookie.ts"
+import { flushSessions, useSession } from "./session.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventSettings, requestEvent, type HamurEvent } from "./event.ts"
 import { eventHandler, runHandler, type EventHandler } from "./handler.ts"
@@ -374,6 +375,73 @@ describe("cachedHandler", () => {
     const bodies = await Promise.all([1, 2, 3].map(async () => (await runHandler(handler, event())).text()))
     expect(bodies).toEqual(["shared", "shared", "shared"])
     expect(calls).toBe(1)
+  })
+
+  test("each caller receives the signed cookie written on its cache fork", async () => {
+    const signed = "a".repeat(32)
+    let calls = 0
+    const handler = cachedHandler(
+      (fork) => {
+        setCookie(fork, "visit", String(++calls), { signed })
+        return new Response("ok")
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    for (const visit of ["1", "2"]) {
+      const response = await runHandler(handler, event())
+      const cookie = response.headers.getSetCookie()[0]!.split(";")[0]!
+      expect(await getSignedCookie(event("/", { headers: { cookie } }), "visit", signed)).toBe(visit)
+    }
+  })
+
+  test("each cache miss persists the session before returning its cookie", async () => {
+    const storage = freshBase()
+    const options = { storage, password: "p".repeat(32), maxAge: 60 }
+    let calls = 0
+    const handler = cachedHandler(
+      async (fork) => {
+        const session = await useSession(fork, options)
+        await session.update({ visit: ++calls })
+        return session.id
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    for (const visit of [1, 2]) {
+      const response = await runHandler(handler, event())
+      expect(response.headers.has("set-cookie")).toBe(true)
+      const keys = await useStorage(storage).getKeys()
+      expect(keys).toHaveLength(visit)
+      expect(keys).toContain(`__Host-hamur-session:${await response.text()}`)
+    }
+  })
+
+  test("a read-only storage session can share an answer for the same cookie", async () => {
+    const options = { storage: freshBase(), password: "p".repeat(32), maxAge: 60 }
+    const issue = async (visit: number) => {
+      const owner = event()
+      await (await useSession(owner, options)).update({ visit })
+      const [line] = await flushSessions(owner)
+      return line![1].split(";")[0]!
+    }
+    const first = await issue(1)
+    const second = await issue(2)
+    let calls = 0
+    const handler = cachedHandler(
+      async (fork) => {
+        const session = await useSession(fork, options)
+        return `${session.data.visit}/${++calls}`
+      },
+      { maxAge: 60, base: freshBase(), varies: ["cookie"] },
+    )
+    for (const [cookie, value] of [
+      [first, "1/1"],
+      [first, "1/1"],
+      [second, "2/2"],
+    ] as const) {
+      const response = await runHandler(handler, event("/", { headers: { cookie } }))
+      expect(response.headers.has("set-cookie")).toBe(false)
+      expect(await response.text()).toBe(value)
+    }
   })
 
   test("errors, set-cookie and no-store responses are not cached or shared", async () => {
