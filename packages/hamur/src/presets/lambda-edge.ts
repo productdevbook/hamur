@@ -3,7 +3,7 @@ import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
-import { wireBody, platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls, wireBody } from "./lambda-shared.ts"
 
 export interface CloudFrontHeaders {
   [name: string]: Array<{ key?: string; value: string }> | undefined
@@ -196,9 +196,10 @@ export default function serve(handler: AppHandler) {
         event.Records?.[0]?.cf?.config?.eventType === "viewer-request" ? VIEWER_REQUEST_LIMIT : ORIGIN_REQUEST_LIMIT
       if (truncated) return failure(413, "Request body too large for Lambda@Edge")
       const call = platformCalls(handler, request, address)
-      const result = await fromResponse(await call.response, limit)
-      await call.settle()
-      return result
+      return finish(
+        call.response.then((response) => fromResponse(response, limit)),
+        call.settle,
+      )
     },
   }
 }

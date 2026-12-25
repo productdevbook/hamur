@@ -4,6 +4,7 @@ import { runScheduled } from "../server/task.ts"
 import { servesTenants } from "../server/tenant-source.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler, EntryOptions } from "./bun.ts"
+import { backgroundWork, finish } from "./lambda-shared.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 
 interface NetlifyContext {
@@ -61,12 +62,8 @@ export default function serve(
   const scheduled = async (index: number): Promise<void> => {
     const entry = options.scheduledTasks?.[index]
     if (!entry) throw new Error(`scheduledTasks has no expression number ${index}`)
-    const later: Promise<unknown>[] = []
-    await runScheduled(entry.cron, entry.tasks, Math.floor(Date.now() / MINUTE) * MINUTE, (promise) =>
-      later.push(promise),
-    )
-    for (let settled = 0; settled < later.length; settled = later.length) await Promise.allSettled(later.slice(settled))
-    await handler.flush?.()
+    const { waitUntil, settle } = backgroundWork(handler)
+    await finish(runScheduled(entry.cron, entry.tasks, Math.floor(Date.now() / MINUTE) * MINUTE, waitUntil), settle)
   }
   return Object.assign(fetch, { fetch, scheduled })
 }
