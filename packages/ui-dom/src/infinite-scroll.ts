@@ -945,6 +945,12 @@ export class InfiniteScrollController {
     const growth = Math.max(0, count - runtime.countAtLoad)
     const added =
       count === ordered.length && index >= 0 ? Math.min(growth, candidates.length) : growth
+    const otherSide = side === 'start' ? 'end' : 'start'
+    const other = this.sides[otherSide]
+    if (added && this.getStatus(otherSide) === 'loading') {
+      other.countAtLoad = count
+      other.boundary = ordered.at(otherSide === 'start' ? 0 : -1) ?? null
+    }
     const pressed = runtime.pressed
     runtime.pressed = null
     if (!runtime.pending) {
@@ -970,7 +976,10 @@ export class InfiniteScrollController {
     if (pressed && added > 0) {
       const doc = ownerDocument(pressed.trigger)
       if (activeElement(doc) === pressed.trigger) {
-        const fresh = candidates.find((element) => !pressed.articles.has(element))
+        const fresh =
+          count === ordered.length
+            ? ordered[side === 'start' ? 0 : count - added]
+            : candidates.find((element) => !pressed.articles.has(element))
         fresh?.focus()
       }
     }
