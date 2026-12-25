@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, symlink, unlink } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
@@ -213,6 +213,31 @@ test(
       ],
     ]
     for (const [files, message] of cases) expect(await refusal(files), message).toBe(message)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a named binding follows all stars through a barrel and honors its explicit exports",
+  async () => {
+    const files = {
+      "server/index.ts": 'export { save } from "./actions";',
+      "server/actions.ts": 'export * from "./a"; export * from "./b";',
+      "server/a.ts": H + fn("save"),
+      "server/b.ts": H + fn("save"),
+    }
+    expect(await refusal(files)).toBe(
+      `server/actions.ts: ${diagnostic("HAMUR_E1155", `export "save" comes from both ./a and ./b; JavaScript would drop it. Name one: export { save } from "./a"`)}`,
+    )
+    const binding = async (changed: Record<string, string>) => {
+      const { doors, roots } = await table({ ...files, ...changed })
+      return doors.get(roots[0]!.door)!.map((entry) => basename(entry.file))
+    }
+    expect(await binding({ "server/b.ts": 'export { save } from "./a";' })).toEqual(["a.ts"])
+    expect(await binding({ "server/actions.ts": files["server/actions.ts"] + ' export { save } from "./b";' })).toEqual(
+      ["b.ts"],
+    )
+    expect(await binding({ "server/b.ts": 'export * from "./actions";' })).toEqual(["a.ts"])
   },
   LOAD_TIMEOUT,
 )
