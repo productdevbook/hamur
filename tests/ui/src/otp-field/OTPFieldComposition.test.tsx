@@ -19,6 +19,29 @@ const first = () => screen.getByTestId<HTMLInputElement>('first')
 describe('OTPField composition', () => {
   const { render } = createRenderer()
 
+  it('counts each unrestricted Unicode code point as one slot', async () => {
+    const onValueComplete = vi.fn()
+    const { user } = await render(
+      <OTPField.Root length={2} validationType="none" onValueComplete={onValueComplete}>
+        <OTPField.Input data-testid="first" />
+        <OTPField.Input data-testid="second" />
+      </OTPField.Root>,
+    )
+    const second = screen.getByTestId('second')
+    await user.click(first())
+    await user.paste('😀')
+    expect(onValueComplete).not.toHaveBeenCalled()
+    expect(first()).toHaveValue('😀')
+    expect(second).toHaveValue('')
+    expect(second).toHaveFocus()
+    await user.paste('B')
+    expect(onValueComplete.mock.calls[0][0]).toBe('😀B')
+    expect(second).toHaveValue('B')
+    await user.keyboard('{Home}{Delete}')
+    expect(first()).toHaveValue('B')
+    expect(second).toHaveValue('')
+  })
+
   it('takes what is typed in a slot that replaced the composing one', async () => {
     const onValueChange = vi.fn()
     const { setProps } = await render(<Code slot="one" onValueChange={onValueChange} />)
