@@ -1447,6 +1447,50 @@ describe("overlay driver", () => {
     expect(await below.getKeys()).toHaveLength(4)
   })
 
+  test("clear never shows a lower item: not while it runs, and not when a mark fails", async () => {
+    const [top, bottom] = [memoryDriver(), memoryDriver()]
+    await createStorage(bottom).setItem("a", "below")
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let held = false
+    const slow = stack(
+      {
+        ...top,
+        setItem: async (key, value, expires) => {
+          if (held) await gate
+          await top.setItem(key, value, expires)
+        },
+      },
+      bottom,
+    )
+    await slow.setItem("a", "top")
+    await slow.removeItem("a")
+    held = true
+    const cleared = slow.clear()
+    await Bun.sleep(5)
+    expect(await slow.getItem("a")).toBeUndefined()
+    release()
+    await cleared
+    expect(await slow.getItem("a")).toBeUndefined()
+
+    const upper = memoryDriver()
+    let failing = false
+    const broken = stack(
+      {
+        ...upper,
+        setItem: async (key, value, expires) => {
+          if (failing) throw new Error("disk full")
+          await upper.setItem(key, value, expires)
+        },
+      },
+      bottom,
+    )
+    await broken.setItem("a", "top")
+    failing = true
+    await expect(broken.clear()).rejects.toThrow("disk full")
+    expect(await broken.getItem("a")).toBe("top")
+  })
+
   test("metadata comes from the first layer that has the item", async () => {
     const [top, bottom] = [memoryDriver(), memoryDriver()]
     const kv = stack(top, bottom)
