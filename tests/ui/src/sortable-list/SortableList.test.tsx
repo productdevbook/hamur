@@ -1415,13 +1415,17 @@ describe.skipIf(!ported)('<SortableList />', () => {
       const onValueChange = vi.fn()
       let allowed = true
       const canMove = () => allowed
-      await render(<Basic rootProps={{ canMove, onValueChange }} />)
+      await render(<Basic staticOrder="forward" rootProps={{ canMove, onValueChange }} />)
       await grabAndStep(BANANAS, ['ArrowDown'])
+      expect(root()).toHaveAttribute('data-sorting')
       allowed = false
       await pressKey(' ')
       await settle()
       expect(onValueChange).not.toHaveBeenCalled()
-      expect(order()).toEqual(FRUITS)
+      const names = Array.from(list().querySelectorAll('[data-name]'), (element) =>
+        element.getAttribute('data-name'),
+      )
+      expect(names).toEqual(FRUITS)
       expectNotGrabbed()
     })
 
@@ -3151,7 +3155,9 @@ describe.skipIf(!ported)('<SortableList /> in a layout', () => {
 
     it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
       const onValueChange = vi.fn()
-      const { setProps } = await render(<Basic rootProps={{ onValueChange }} />)
+      const { setProps } = await render(
+        <Basic staticOrder="forward" rootProps={{ onValueChange }} />,
+      )
       const gesture = await press(handle(BANANAS))
       await gesture.move(0, Math.round(PITCH * 2.2))
       expect(root()).toHaveAttribute('data-sorting')

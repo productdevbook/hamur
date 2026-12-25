@@ -621,14 +621,18 @@ describe('<ImageCropper.Area />', () => {
     })
 
     it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
-      const { setProps, onValueChange, onValueCommitted } = await pointerSetup()
+      const actionsRef: { current: any } = { current: null }
+      const { setProps, onValueChange, onValueCommitted } = await pointerSetup({
+        rootProps: { actionsRef },
+        viewportProps: { style: { display: 'block' } },
+      })
       const gesture = await drag(area(), centreOf(area()))
       await gesture.move(30, 0)
-      expect(current()).toEqual({ ...INITIAL, x: 210 })
-      await setProps({ rootProps: { onValueChange, onValueCommitted, [flag]: true } })
+      expect(actionsRef.current.getDetails().crop).toEqual({ ...INITIAL, x: 210 })
+      await setProps({ rootProps: { actionsRef, onValueChange, onValueCommitted, [flag]: true } })
       await gesture.release()
       expect(onValueCommitted).not.toHaveBeenCalled()
-      expect(current()).toEqual(INITIAL)
+      expect(actionsRef.current.getDetails().crop).toEqual(INITIAL)
     })
 
     it('captures the pointer on the Area and keeps moving outside the Viewport', async () => {
