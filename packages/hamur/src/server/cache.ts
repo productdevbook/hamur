@@ -962,9 +962,17 @@ async function revalidateTags(
   await Promise.all(
     list.map(async (tag) => {
       const key = await counterKey(tag, mode === "stale")
-      await index.setItem(await revalidatedAtKey(tag), Date.now())
-      // a counter this call created starts at the current time, as a fill's does, so it never returns to a version an older entry holds
-      if ((await index.increment(key)) === 1) await index.increment(key, Date.now() - 1)
+      const advance = async () => {
+        // a counter this call created starts at the current time, as a fill's does, so it never returns to a version an older entry holds
+        if ((await index.increment(key)) === 1) await index.increment(key, Date.now() - 1)
+      }
+      try {
+        await index.setItem(await revalidatedAtKey(tag), Date.now())
+      } catch (error) {
+        await advance().catch(() => {})
+        throw error
+      }
+      await advance()
     }),
   )
   if (!call) return true
@@ -1516,7 +1524,6 @@ export function createCache<T>(
     if (pending?.has(key)) return undefined
     pending?.add(key)
     const watcher = watch(key, true)
-    let entry: Entry<T> | undefined
     try {
       const storage = useStorage(tiers().at(-1)!)
       const marker = `seeded:${key}`
@@ -1535,8 +1542,21 @@ export function createCache<T>(
       if (!tags || (await revalidatedSince(names, found.mtime))) return undefined
       const existing = await read(key, fail)
       if (existing) return existing.entry
+      let recoveryWork
+      while ((recoveryWork = recovery(key))) await recoveryWork
       if (watcher.moved() || skipsCaches(event)) return undefined
-      entry = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
+      const entry: Entry<T> = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
+      const ttl = lifeTtl(s, undefined)
+      await lateWrite(
+        Promise.all(
+          tiers().map((base) =>
+            useStorage(base)
+              .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
+              .catch(fail),
+          ),
+        ),
+      )
+      return entry
     } catch (error) {
       fail(error)
       return undefined
@@ -1544,15 +1564,6 @@ export function createCache<T>(
       pending?.delete(key)
       watcher.end()
     }
-    const ttl = lifeTtl(s, undefined)
-    await Promise.all(
-      tiers().map((base) =>
-        useStorage(base)
-          .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
-          .catch(fail),
-      ),
-    )
-    return entry
   }
 
   /** `getMaxAge` of the entry a fill stores, unless `cacheLife` in the fill set a lifetime as short. */

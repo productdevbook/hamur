@@ -3711,6 +3711,69 @@ describe("multi-tier bases and integrity", () => {
     })
   }
 
+  test("a failed revalidation timestamp still expires the stored entry", async () => {
+    const index = memoryDriver()
+    const failure = new Error("timestamp failed")
+    mountStorage("cache:tags", {
+      ...index,
+      async setItem(key, value, expires) {
+        if (key.endsWith(":at")) throw failure
+        await index.setItem(key, value, expires)
+      },
+    })
+    try {
+      let calls = 0
+      const get = defineCachedFunction(() => ++calls, { base: freshBase(), maxAge: 60, tags: ["posts"] })
+      expect(await get()).toBe(1)
+      expect(await get()).toBe(1)
+      await expect(revalidateTag("posts")).rejects.toBe(failure)
+      expect(await get()).toBe(2)
+    } finally {
+      await unmountStorage("cache:tags")
+    }
+  })
+
+  for (const change of ["invalidate", "live fill"]) {
+    test(`a concurrent ${change} waits for a pending seed write`, async () => {
+      const reached = gate()
+      const resume = gate()
+      const store = memoryDriver()
+      const base = `cache-seed-${++mounts}`
+      let hold = true
+      mountStorage(base, {
+        ...store,
+        async setItem(key, value, expires) {
+          if (hold) {
+            hold = false
+            reached.open()
+            await resume.opened
+          }
+          await store.setItem(key, value, expires)
+        },
+      })
+      let calls = 0
+      const page = cachedHandler(
+        () => `live${++calls}`,
+        { maxAge: 60, base },
+        () => [],
+        async () => builtPage(),
+      )
+      const get = async () => (await runHandler(page, event())).text()
+      const first = get()
+      await reached.opened
+      let done = false
+      const next = (change === "invalidate" ? page.invalidate("http://localhost/x") : get()).then(() => {
+        done = true
+      })
+      await Bun.sleep(5)
+      resume.open()
+      expect(done).toBe(false)
+      expect(await first).toBe("seed")
+      await next
+      expect(await get()).toBe("live1")
+    })
+  }
+
   test("a live response stored while the seed loads wins on this request and the next", async () => {
     const reached = gate()
     const resume = gate()
