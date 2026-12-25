@@ -1250,13 +1250,13 @@ export async function runDev(
     }
 
     const appPages = pagesDirs(hamur.options, srcDir)
-    if (
-      files.some(
-        (file) =>
-          (dirname(file) === srcDir && (isIconName(basename(file)) || isMetadataImageName(basename(file)))) ||
-          (appPages.some((dir) => isInside(file, dir)) && isMetadataImageName(basename(file))),
-      )
-    ) {
+    const images = files.filter(
+      (file) =>
+        (dirname(file) === srcDir && (isIconName(basename(file)) || isMetadataImageName(basename(file)))) ||
+        (appPages.some((dir) => isInside(file, dir)) && isMetadataImageName(basename(file))),
+    ).length
+    // with other files in the batch, the images are part of the full rescan below
+    if (images && images === files.length) {
       await virtual.write()
       await rebuildServer("Icon or image files changed")
       await virtual.reload()
@@ -1266,9 +1266,10 @@ export async function runDev(
     const workerEdit = [webWorkers, serviceWorker].map((workers) => workers.changed(files)).includes(true)
     const globs = await refreshGlobs(hamur, files)
     const structural = await structure.update(files)
-    if (structural.length && structural.every((path) => publicFolders.some((dir) => isInside(path, dir)))) {
+    if (!images && structural.length && structural.every((path) => publicFolders.some((dir) => isInside(path, dir)))) {
       await virtual.write()
     } else if (
+      images ||
       structural.length ||
       files.includes(routeTable) ||
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
@@ -1277,6 +1278,7 @@ export async function runDev(
       (await pageReadsChanged(hamur, files)) ||
       (await standaloneHydrateChanged(hamur, files))
     ) {
+      if (images) await virtual.write()
       await rescan(structural.length ? undefined : [...files, ...globs])
       await typegen(hamur)
       await rewriteStubs()
@@ -1287,7 +1289,9 @@ export async function runDev(
             ? `${slashPath(relative(rootDir, routeTable))} changed`
             : files.some((file) => documentDirs.some((dir) => isInside(file, dir)))
               ? "Document changed"
-              : "Page meta or reads changed",
+              : images
+                ? "Icon or image files changed"
+                : "Page meta or reads changed",
       )
       await virtual.reload()
       log("Reloading the browser")
