@@ -62,7 +62,7 @@ test("nested steps lie inside their parent, sorted by start and then by the long
 })
 
 test("the Bun builds of the trim phase are bun steps too", async () => {
-  const trace = createTrace(clock(1, 2, 3, 4))
+  const trace = createTrace(clock(1, 2, 3, 4, 5))
   await trace.step("trim/bun-build", async () => {})
   await trace.step("trim/bun-build-native", async () => {})
   expect(trace.events().map(({ cat }) => cat)).toEqual(["bun", "bun"])
