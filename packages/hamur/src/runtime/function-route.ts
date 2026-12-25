@@ -115,7 +115,8 @@ const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 /** The bytes of a body, which must be `application/json`; `undefined` when nothing was sent. */
 function sentBytes(event: HamurEvent): MaybePromise<Uint8Array | undefined> {
   const { request } = event
-  const type = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
+  const media = request.headers.get("content-type") ?? ""
+  const type = media === JSON_TYPE ? media : media.split(";")[0]!.trim().toLowerCase()
   const length = request.headers.get("content-length")
   if (length === "0") return undefined
   // Reading `request.body` makes a stream on Bun, so it is read only where its absence would change the answer.
@@ -123,7 +124,7 @@ function sentBytes(event: HamurEvent): MaybePromise<Uint8Array | undefined> {
   if ((length === null || type !== JSON_TYPE || declaredAbove(length, maxBodySize)) && request.body === null)
     return undefined
   if (type && type !== JSON_TYPE) refused(event)
-  const bytes = bodyBytes(event)
+  const bytes = bodyBytes(event, undefined, length)
   return type ? bytes : bytes.then((sent) => (sent?.length ? refused(event) : undefined))
 }
 
