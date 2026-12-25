@@ -5754,6 +5754,8 @@ describe("shells", () => {
       late?: string
       rule?: RouteRule
       document?: string
+      island?: () => unknown
+      streamTimeout?: number
     } = {},
   ) {
     const greeting = options.greeting ?? ((event: HamurEvent) => delay(300, `Hello ${who(event)}`))
@@ -5776,13 +5778,16 @@ describe("shells", () => {
         [
           "User",
           async () => ({
-            default: (props: Record<string, unknown>, ctx: RenderContext) =>
-              `<p>${String(props.tone)} ${who(useRequestEvent(ctx.app))}</p>`,
+            default:
+              options.island ??
+              ((props: Record<string, unknown>, ctx: RenderContext) =>
+                `<p>${String(props.tone)} ${who(useRequestEvent(ctx.app))}</p>`),
           }),
         ],
       ]),
       writeLine: () => {},
       ...(options.shells ? { shells: options.shells } : {}),
+      ...(options.streamTimeout === undefined ? {} : { streamTimeout: options.streamTimeout }),
       ...(options.scripts === false ? { scripts: false } : {}),
     })
   }
@@ -5851,6 +5856,31 @@ describe("shells", () => {
       expect(rest.indexOf(island)).toBeLessThan(rest.indexOf(script))
       expect(rest.endsWith(`${script}</body></html>`)).toBe(true)
       expect(rest).not.toContain(user === "Ada" ? "Grace" : "Ada")
+    }
+  })
+
+  test("the next server island is not started once the stream timed out or was cancelled", async () => {
+    const shell = await builtShell()
+    const island = shell.holes.find((hole) => hole.kind === "server-island")!
+    const twice = { ...shell, holes: [...shell.holes, { ...island, uid: "s1" }] }
+    for (const end of ["timeout", "cancel"] as const) {
+      const first = gate<string>()
+      let renders = 0
+      const handler = shellApp({
+        shells: { "/product": twice },
+        greeting: () => "Hello",
+        island: () => (renders++, first.promise),
+        ...(end === "timeout" ? { streamTimeout: 30 } : {}),
+      })
+      const response = await handler.fetch(
+        new Request("http://localhost/product", { headers: { accept: "text/html" } }),
+      )
+      await Bun.sleep(10)
+      if (end === "timeout") await response.text()
+      else await response.body!.cancel()
+      first.resolve("<p>one</p>")
+      await Bun.sleep(10)
+      expect([end, renders]).toEqual([end, 1])
     }
   })
 

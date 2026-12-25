@@ -128,7 +128,9 @@ export function shellStep(
     (hole): hole is Extract<ShellHole, { kind: "server-island" }> => hole.kind === "server-island",
   )
   const stops: Array<() => void> = []
+  let stopped = false
   const stop = () => {
+    stopped = true
     for (const halt of stops) halt()
   }
   const sources: Array<() => Promise<string | undefined>> = []
@@ -159,16 +161,18 @@ export function shellStep(
   }
   if (islandHoles.length) {
     let previous: Promise<unknown> = Promise.resolve()
-    const renders = islandHoles.map((hole) => {
-      const html = previous.then(() => islandHoleHtml(context, event, hole))
+    const { signal } = inputOf(event)
+    const renders = islandHoles.map((hole, index) => {
+      // An island nothing can send any more is not started; its wait already ended, so the value is ignored.
+      const html = previous.then(() =>
+        stopped || signal.aborted || settledOf(islands.promises[index]!)
+          ? undefined
+          : islandHoleHtml(context, event, hole),
+      )
       previous = html.catch(() => {})
       return html
     })
-    const islands = settleWithin(renders, {
-      timeout: streamTimeout,
-      mask: maskRendered(event),
-      signal: inputOf(event).signal,
-    })
+    const islands = settleWithin(renders, { timeout: streamTimeout, mask: maskRendered(event), signal })
     stops.push(islands.stop)
     const next = islands.settling(islandHoles.map((_, index) => index))
     sources.push(async () => {
