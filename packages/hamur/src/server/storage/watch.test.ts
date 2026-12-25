@@ -8,6 +8,7 @@ import { memoryDriver } from "./drivers/memory.ts"
 import { overlayDriver } from "./drivers/overlay.ts"
 import {
   createStorage,
+  mountConfigured,
   mountStorage,
   unmountStorage,
   useStorage,
@@ -417,4 +418,27 @@ test("an overlay reports a change another process made in one of its layers", as
   expect(reported().at(-1)).toEqual(["remove", "a"])
   unwatch()
   await driver.dispose?.()
+})
+
+test("watch opens a mount that opens at its first use, and throws when that fails", () => {
+  const name = `watch-${crypto.randomUUID()}`
+  let watched = 0
+  mountConfigured(name, {}, () => ({ ...memoryDriver(), watch: () => (watched++, () => {}) }))
+  const unwatch = useStorage(name).watch(() => {})
+  expect(watched).toBe(1)
+  unwatch()
+  mountConfigured(name, {}, () => {
+    throw new Error("no such bucket")
+  })
+  expect(() => useStorage(name).watch(() => {})).toThrow("no such bucket")
+})
+
+test("an async listener of a prefixed view that rejects does not crash", async () => {
+  const storage = createStorage(memoryDriver())
+  const view = prefixStorage(storage, "u")
+  view.watch(async () => {
+    throw new Error("async boom")
+  })
+  await view.setItem("a", 1)
+  await sleep(20)
 })
