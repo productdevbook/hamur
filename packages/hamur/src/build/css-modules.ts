@@ -5,6 +5,7 @@ import { shownPath } from "../config/errors.ts"
 import type { CssModulesConfig } from "../config/types.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
+import { noteComposedSheets } from "./query.ts"
 import { realPath } from "./paths.ts"
 import type { BuildTarget } from "./vfs.ts"
 
@@ -130,9 +131,33 @@ export interface ScopedSheet {
 export interface ScopeOptions {
   /** The scoped name of a class of this file, or of the file at `from` (a path as written in `composes … from`). */
   name(local: string, from?: string): string
-  /** For error messages. */
   file: string
+  displayFile?: string
 }
+
+interface CssClass {
+  name: string
+  composes: Array<CssClass | string>
+}
+
+function classNames(local: CssClass): string[] {
+  const seen = new Set<CssClass>()
+  const names = new Set<string>()
+  function visit(entry: CssClass | string) {
+    if (typeof entry === "string") {
+      names.add(entry)
+      return
+    }
+    if (seen.has(entry)) return
+    seen.add(entry)
+    names.add(entry.name)
+    for (const other of entry.composes) visit(other)
+  }
+  visit(local)
+  return [...names]
+}
+
+type ClassTable = Map<string, Map<string, CssClass>>
 
 const COMPOSES = /^\s*composes\s*:([\s\S]*?);?\s*$/i
 const FROM = /^([\s\S]*?)\s+from\s+(?:(global)|"([^"]*)"|'([^']*)')$/i
@@ -141,12 +166,22 @@ const FROM = /^([\s\S]*?)\s+from\s+(?:(global)|"([^"]*)"|'([^']*)')$/i
  * Renames the class selectors of `text`, read with a tokenizer of its own: comments, strings, `url(…)` and attribute
  * selectors are copied, a rule's prelude is a selector unless it starts with `@`, and what ends at `;` or `}` is a declaration.
  */
-export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
-  const locals = new Map<string, string[]>()
+export function scopeCss(text: string, options: ScopeOptions, classes: ClassTable = new Map()): ScopedSheet {
   const composed: string[] = []
-  const local = (name: string) => {
-    if (!locals.has(name)) locals.set(name, [options.name(name)])
-    return locals.get(name)![0]!
+  function table(file: string) {
+    let entries = classes.get(file)
+    if (!entries) classes.set(file, (entries = new Map()))
+    return entries
+  }
+  const locals = table(options.file)
+  const local = (name: string, from?: string) => {
+    const entries = from === undefined ? locals : table(resolve(dirname(options.file), from))
+    let entry = entries.get(name)
+    if (!entry) {
+      entry = { name: options.name(name, from), composes: [] }
+      entries.set(name, entry)
+    }
+    return entry
   }
 
   const selector = (prelude: string): string => {
@@ -184,7 +219,7 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
         at = end
       } else if (char === "." && identEnd(prelude, at + 1) > at + 1) {
         const end = identEnd(prelude, at + 1)
-        out += `.${cssEscape(local(unescape(prelude.slice(at + 1, end))))}`
+        out += `.${cssEscape(local(unescape(prelude.slice(at + 1, end))).name)}`
         at = end
       } else {
         out += char
@@ -195,20 +230,43 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
   }
 
   const rules: Array<string | undefined> = []
+  const comments: Array<[number, number]> = []
+  const code = (segment: string) => {
+    if (!comments.length) return segment
+    let at = 0
+    let clean = ""
+    for (const [left, right] of comments) {
+      clean += segment.slice(at, left) + " "
+      at = right
+    }
+    return clean + segment.slice(at)
+  }
   const declaration = (segment: string): string => {
-    const match = COMPOSES.exec(segment)
+    const match = COMPOSES.exec(code(segment))
     if (!match) return segment
     const owner = rules.at(-1)
     if (owner === undefined)
-      throw new DiagnosticError("HAMUR_E1429", diagnostic("HAMUR_E1429", {}), { at: options.file })
+      throw new DiagnosticError("HAMUR_E1429", diagnostic("HAMUR_E1429", {}), {
+        at: options.displayFile ?? options.file,
+      })
     const value = match[1]!.trim()
     const from = FROM.exec(value)
     const names = (from ? from[1]! : value).split(/\s+/).filter(Boolean)
     const path = from?.[3] ?? from?.[4]
-    if (path !== undefined) composed.push(path)
-    const list = locals.get(owner)!
-    for (const name of names) list.push(from?.[2] ? name : path !== undefined ? options.name(name, path) : local(name))
-    return ""
+    if (path !== undefined) {
+      if (!/^\.\.?\//.test(path))
+        throw new DiagnosticError(
+          "HAMUR_E1430",
+          diagnostic("HAMUR_E1430", { local: names[0]!, from: JSON.stringify(path) }),
+          {
+            at: options.displayFile ?? options.file,
+          },
+        )
+      composed.push(path)
+    }
+    const list = locals.get(owner)!.composes
+    for (const name of names) list.push(from?.[2] ? name : local(name, path))
+    return comments.map(([left, right]) => segment.slice(left, right)).join(" ")
   }
 
   let out = ""
@@ -217,8 +275,11 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
   let at = 0
   while (at < text.length) {
     const char = text[at]!
-    if (char === "/" && text[at + 1] === "*") at = commentEnd(text, at)
-    else if (char === '"' || char === "'") at = stringEnd(text, at)
+    if (char === "/" && text[at + 1] === "*") {
+      const end = commentEnd(text, at)
+      comments.push([at - start, end - start])
+      at = end
+    } else if (char === '"' || char === "'") at = stringEnd(text, at)
     else if (char === "\\") at += 2
     else if (char === "(") {
       const unquoted =
@@ -236,29 +297,38 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
     } else if (depth > 0) at++
     else if (char === "{") {
       const prelude = text.slice(start, at)
-      if (prelude.trimStart().startsWith("@")) {
+      const trimmed = code(prelude).trim()
+      if (trimmed.startsWith("@")) {
         out += prelude
         rules.push(undefined)
       } else {
         out += selector(prelude)
-        const trimmed = prelude.trim()
         rules.push(
           trimmed[0] === "." && identEnd(trimmed, 1) === trimmed.length ? unescape(trimmed.slice(1)) : undefined,
         )
       }
       out += "{"
+      comments.length = 0
       start = ++at
     } else if (char === ";") {
       out += declaration(text.slice(start, at + 1))
+      comments.length = 0
       start = ++at
     } else if (char === "}") {
       out += `${declaration(text.slice(start, at))}}`
       rules.pop()
+      comments.length = 0
       start = ++at
     } else at++
   }
   out += text.slice(start)
-  return { css: out, locals, composed }
+  return {
+    css: out,
+    get locals() {
+      return new Map(Array.from(locals, ([key, entry]) => [key, classNames(entry)] as const))
+    },
+    composed,
+  }
 }
 
 const RESERVED = new Set(
@@ -314,7 +384,14 @@ export function cssModulesPlugin(
   const linked = target === "client" || marks
   const { rootDir } = hamur.options
   const { localsConvention, generateScopedName } = hamur.options.build.cssModules
-  const scope = async (file: string, loaded: string): Promise<ScopedSheet | undefined> => {
+  const scope = async (
+    file: string,
+    loaded: string,
+    classes: ClassTable = new Map(),
+    seen = new Set<string>(),
+  ): Promise<ScopedSheet | undefined> => {
+    if (seen.has(file)) return undefined
+    seen.add(file)
     const lang = MODULE.exec(file)![1]!
     let css: string
     try {
@@ -328,15 +405,15 @@ export function cssModulesPlugin(
       if (file === loaded || !(error instanceof Error) || LOCATED.test(error.message)) throw error
       throw new Error(`${shownPath(rootDir, file)}: ${error.message}`, { cause: error })
     }
-    const name = (local: string, from?: string) => {
-      if (from === undefined) return scopedName(generateScopedName, rootDir, file, local)
-      if (!/^\.\.?\//.test(from))
-        throw new DiagnosticError("HAMUR_E1430", diagnostic("HAMUR_E1430", { local, from: JSON.stringify(from) }), {
-          at: shownPath(rootDir, file),
-        })
-      return scopedName(generateScopedName, rootDir, resolve(dirname(file), from), local)
+    const name = (local: string, from?: string) =>
+      scopedName(generateScopedName, rootDir, from === undefined ? file : resolve(dirname(file), from), local)
+    const sheet = scopeCss(css, { name, file, displayFile: shownPath(rootDir, file) }, classes)
+    if (SHEET.test(loaded)) return sheet
+    for (const from of sheet.composed) {
+      const other = resolve(dirname(file), from)
+      if (MODULE.test(other)) await scope(other, loaded, classes, seen)
     }
-    return scopeCss(css, { name, file: shownPath(rootDir, file) })
+    return sheet
   }
   const hooks = linked
     ? [
@@ -356,7 +433,9 @@ export function cssModulesPlugin(
         build.onLoad({ filter: /\.module\.(?:css|s[ac]ss|less|styl)$/, namespace: "file" }, async ({ path }) => {
           const file = DEV_MAPPED.test(path) ? path.slice(0, -".module.css".length) : path
           if (!MODULE.test(file)) return undefined
-          const sheet = await scope(file, path)
+          const inputs = new Set<string>()
+          const sheet = await scope(file, path, new Map(), inputs)
+          if (hamur.options.dev) noteComposedSheets(hamur, file, inputs)
           if (!sheet) return undefined
           const imports = linked ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
           return { contents: moduleSource(classMap(sheet.locals, localsConvention), imports), loader: "js" }
