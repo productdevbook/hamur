@@ -371,7 +371,7 @@ interface CheckoutOptions {
 
 `to` and `back` are paths of the app without `app.baseURL`. Another address is an error, so one out of a query leads nowhere else: `startCheckout: to must be a path of the app, such as "/account" (got "https://evil.example/")`.
 
-A seat product requires a signed-in buyer (HAMUR_E7231). The first seat goes to the member, or to the customer in a personal app. The return, the payment webhook and `polar:sync` try the assignment. If no seat is free or the member cannot receive it, assignment stops with HAMUR_W7234. Check the address and assign the seat in Polar. When Polar limits requests the product stays in `activating` while the buyer waits. Only the grant gives access. A second click for a different seat holder or while assignment is pending returns `busy`. A one-time seat product can be bought again. Seat purchases do not count as duplicates.
+A seat product requires a signed-in buyer (HAMUR_E7231). The first seat goes to the member, or to the customer in a personal app. The return, the payment webhook and `polar:sync` try the assignment. If no seat is free or the member cannot receive it, assignment stops with HAMUR_W7234. Check the address and assign the seat in Polar. When Polar limits requests the product stays in `activating` while the buyer waits. Only the grant gives access. A second click for a different seat holder or while assignment is pending returns `busy`. An existing invitation for the same buyer finishes assignment, so a one-time seat product can be bought again even before the buyer accepts. Seat purchases do not count as duplicates.
 
 ### A guest
 
