@@ -392,7 +392,7 @@ export function queryPlugin(
  * `?worker` and `?sharedworker`, their `&url` (the worker's URL) and `&inline` (a `Blob` URL of its text); a
  * component that imports one still renders on the server, where `&url` is an empty string.
  */
-function workerModule(hamur: HamurContext, file: string, query: string, target: BuildTarget): string {
+export function workerModule(hamur: HamurContext, file: string, query: string, target: BuildTarget): string {
   const [name, form] = query.split("&") as [string, string | undefined]
   if (target === "server") {
     if (form === "url") return `export default "";`
@@ -407,9 +407,11 @@ function workerModule(hamur: HamurContext, file: string, query: string, target: 
     const text = hamur.options.dev
       ? `"import " + JSON.stringify(new URL(${JSON.stringify(workerUrl(hamur, file))}, location.href).href) + ";"`
       : JSON.stringify(workerUrl(hamur, file, "inline"))
-    url = `URL.createObjectURL(new Blob([${text}], { type: "text/javascript" }))`
+    url = `workerURL ??= URL.createObjectURL(new Blob([${text}], { type: "text/javascript" }))`
   } else url = JSON.stringify(workerUrl(hamur, file))
-  return `export default class extends ${base} { constructor(options) { super(${url}, { type: "module", ...options }); } }`
+  const declaration = form === "inline" ? "let workerURL; " : ""
+  const options = name === "sharedworker" ? '(typeof options === "string" ? { name: options } : options)' : "options"
+  return `${declaration}export default class extends ${base} { constructor(options) { super(${url}, { type: "module", ...${options} }); } }`
 }
 
 /** The last plugin; an import whose query no plugin resolved fails with the one list of every query Hamur knows. */

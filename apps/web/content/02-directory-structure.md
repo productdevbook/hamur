@@ -161,7 +161,7 @@ worker.postMessage(2)
 const resizer = new Resizer()
 ```
 
-The first argument must be `new URL("<string literal>", import.meta.url)` naming a script, and the options, when given, an object literal of literal values; any other form is left as written. `new SharedWorker(…)` and `?sharedworker` work the same way. The generated types declare a `?worker` import as a constructor of `Worker` and a `?sharedworker` import as one of `SharedWorker`.
+The first argument must be `new URL("<string literal>", import.meta.url)` naming a script, and the options, when given, an object literal of literal values; any other form is left as written. `new SharedWorker(…)` and `?sharedworker` work the same way. The generated types declare a `?worker` import as a constructor of `Worker` and a `?sharedworker` import as one of `SharedWorker`. For a shared worker, `new W("one")` sets the same name as `new W({ name: "one" })`.
 
 Every worker is a module worker: the constructor gets `{ type: "module", ...options }`, and `type: "classic"` fails the build:
 
@@ -175,7 +175,7 @@ On the server, `new Worker(…)` is left as written, and a `?worker` import is a
 
 In `hamur dev` a worker is served at `/_hamur/worker/<hash of its path>.js` and built on its first request. An edit of the worker or of a file it imports reloads the page, since a running worker cannot be swapped.
 
-`?worker&url` default-exports the worker file's URL, the same string the constructor forms use, for an `AudioWorklet.addModule` or a `new Worker(url, { type: "module" })` of your own; on the server it is an empty string. `?worker&inline` is the same constructor over a `Blob` URL of the bundled text: the text is part of the client chunk and no worker file is written, which suits a small worker that must not cost a request (in `hamur dev` the `Blob` imports the served worker, so errors and source maps behave as in any dev worker). Both work with `?sharedworker`, and the generated types declare them. Inside a worker started from an inline worker, a worker file's URL is the page's absolute path, which a `blob:` base cannot resolve; start nested workers from file workers.
+`?worker&url` default-exports the worker file's URL, the same string the constructor forms use, for an `AudioWorklet.addModule` or a `new Worker(url, { type: "module" })` of your own; on the server it is an empty string. `?worker&inline` is the same constructor over a `Blob` URL of the bundled text: the text is part of the client chunk and no worker file is written, which suits a small worker that must not cost a request (in `hamur dev` the `Blob` imports the served worker, so errors and source maps behave as in any dev worker). An inline module creates its blob URL on first use and reuses it for later calls. Both forms work with `?sharedworker`, and the generated types declare them. Inside a worker started from an inline worker, a worker file's URL is the page's absolute path, which a `blob:` base cannot resolve; start nested workers from file workers.
 
 `import.meta.worker` is `true` in a worker and `false` in the client and server builds, in `hamur build` and in `hamur dev`, so a module the page and the worker share can tell where it runs; the generated types declare it as `boolean`.
 
