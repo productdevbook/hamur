@@ -34,7 +34,7 @@ const years = ['2024', '2025', '2026', '2027', '2028', '2029'].map((value) => ({
 <!-- Each FieldSet's description sits in a Field of its own: in Vue, Base UI's Field.Description
 throws outside a Field, where React's renders. -->
 <template>
-  <div class="w-full max-w-md">
+  <div class="w-md max-w-full">
     <form @submit.prevent>
       <FieldGroup>
         <FieldSet>
