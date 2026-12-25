@@ -5,5 +5,6 @@ import { groupRoot } from '../internals/field'
 
 /** Shared state for a series of checkboxes: `<hamur-checkbox-group>`. */
 export const CheckboxGroup = defineControl(checkboxGroupPrimitive, checkboxGroupTags, {
+  formAssociated: true,
   parts: { root: groupRoot(CheckboxGroupFieldLink, { groupField: true }) },
 }).Root
