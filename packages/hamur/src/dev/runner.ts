@@ -386,7 +386,7 @@ export async function runDev(
         ...importMapExternals(hamur),
         guard.plugin,
         virtual.plugin,
-        markdownPagePlugin(hamur),
+        markdownPagePlugin(hamur, "client"),
         ...[
           cssModulesPlugin(hamur, "client"),
           ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, "client", true, adapter)),
