@@ -819,6 +819,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   let lastValue = index()
   let lastOpen = isOpen()
+  let lastZoom = zoom()
   let lastTransition = state().transitionStatus
 
   function pauseMedia(except: number | null) {
@@ -881,7 +882,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     const open = (view.state as View).open
     const transition = (view.state as View).transitionStatus
     void (view.state as View).playing
-    void (view.state as View).zoom
+    const nextZoom = zoomOf(view.state as View, view.options as Options)
     void (view.options as Options).autoplayInterval
     queueMicrotask(() => {
       if (context.instance.destroyed) return
@@ -889,6 +890,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
         const previous = lastValue
         lastValue = next
         onValue(previous, next)
+      }
+      if (nextZoom !== lastZoom) {
+        lastZoom = nextZoom
+        pan = nextZoom <= 1 ? { x: 0, y: 0 } : clampCurrentPan(pan)
+        applyTransform()
       }
       if (open !== lastOpen) {
         lastOpen = open

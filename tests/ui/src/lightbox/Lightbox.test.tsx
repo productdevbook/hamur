@@ -206,6 +206,18 @@ describe('Lightbox', () => {
   })
 
   describe('zoom', () => {
+    it('updates the image transform when the controlled zoom changes', async () => {
+      let setZoom!: (zoom: number) => void
+      function Controlled() {
+        const [zoom, update] = React.useState(1)
+        setZoom = update
+        return <Gallery rootProps={{ defaultOpen: true, zoom }} />
+      }
+      await render(<Controlled />)
+      await act(async () => setZoom(2))
+      expect(byId('image-0').style.getPropertyValue('--lightbox-zoom')).toBe('2')
+    })
+
     // A browser decodes the fixture's images on its own, so only jsdom holds an image loading.
     it.skipIf(!isJSDOM)('keeps the zoom buttons disabled until the image has loaded', async () => {
       const { user } = await render(<Gallery />)
