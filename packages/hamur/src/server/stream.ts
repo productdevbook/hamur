@@ -27,7 +27,8 @@ export interface EventStream {
   /**
    * Sends one server-sent event; non-strings are sent as JSON. The promise resolves when the body's queue has room
    * again, so `await push(...)` is backpressure. After the stream ended nothing is written and it resolves at once.
-   * Throws `TypeError` for an `id` or `event` with CR, LF or NUL and for a `retry` that is not a non-negative integer.
+   * On an open stream an `id` or `event` with CR, LF or NUL throws `HAMUR_E2353`, and a `retry` that is not a
+   * non-negative integer throws `HAMUR_E2354`.
    */
   push(data: unknown, options?: EventPushOptions): Promise<void>
   close(): void
@@ -290,7 +291,9 @@ export function openEventStream(
   return {
     push(data, nameOrOptions) {
       const options = typeof nameOrOptions === "string" ? { event: nameOrOptions } : (nameOrOptions ?? {})
+      if (closed || signal?.aborted) return Promise.resolve()
       const text = frame(data, options)
+      // a `toJSON` of `data` may have ended the stream
       if (closed || signal?.aborted) return Promise.resolve()
       controller.enqueue(encoder.encode(text))
       return ready()

@@ -1,6 +1,16 @@
 const SPECIAL = /[.+^${}()|[\]\\/*?]/g
 const literal = (text: string) => text.replace(SPECIAL, "\\$&")
 
+/** The text of a brace group split at its unescaped commas; each part keeps its backslashes for `translate`. */
+function alternatives(group: string): string[] {
+  const parts = [""]
+  for (let i = 0; i < group.length; i++) {
+    if (group[i] === ",") parts.push("")
+    else parts[parts.length - 1] += group[i] === "\\" ? group[i]! + (group[++i] ?? "") : group[i]
+  }
+  return parts
+}
+
 function translate(pattern: string): string {
   let out = ""
   for (let i = 0; i < pattern.length; i++) {
@@ -18,9 +28,7 @@ function translate(pattern: string): string {
       const end = pattern.indexOf("}", i)
       if (end === -1) out += "\\{"
       else {
-        out += `(?:${pattern
-          .slice(i + 1, end)
-          .split(",")
+        out += `(?:${alternatives(pattern.slice(i + 1, end))
           .map(translate)
           .join("|")})`
         i = end
