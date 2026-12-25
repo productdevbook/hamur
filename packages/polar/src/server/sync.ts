@@ -7,6 +7,7 @@ import type { Names } from "./billing.ts"
 import { deleteGuestCheckouts, dueCheckouts, moveCheck, takeCheck, type DueCheckout } from "./checkouts.ts"
 import { checkBy, dueCustomers, readCopy, takeCustomer } from "./copy.ts"
 import type { Deletions } from "./deletions.ts"
+import { disputeOf } from "./disputes.ts"
 import { listValues } from "./event-rows.ts"
 import type { Events } from "./events.ts"
 import { createFill } from "./fill.ts"
@@ -65,7 +66,7 @@ const KEPT = 100 * DAY
 const ORDERS = "/v1/orders/"
 const REFUNDS = "/v1/refunds/"
 
-type Job = "orders" | "refunds" | "daily"
+type Job = "disputes" | "open-disputes" | "orders" | "refunds" | "daily"
 
 export interface SyncRun {
   signal: AbortSignal
@@ -234,6 +235,43 @@ export function createSync({
     }
     // Two orders may have one time, so the next list begins just before the last one.
     await finish("orders", at(), last ? new Date(last.getTime() - 1) : null)
+  }
+
+  async function disputes({ log, asking, goesOn }: Run) {
+    const turn = await turnOf("disputes")
+    if (!turn) return
+    const next = at(-OVERLAP)
+    const from = turn.seenTo ?? turn.since
+    try {
+      for (let page = 1; ; page++) {
+        const items = await listOf("/v1/disputes/", { sorting: "-created_at", limit: PAGE, page })
+        asking.heard()
+        for (const item of items) {
+          if (!goesOn()) return
+          const row = disputeOf(item)
+          if (new Date(row.createdAt) <= from) break
+          await orders.disputed(row)
+        }
+        if (items.length < PAGE || new Date(disputeOf(items[items.length - 1]).createdAt) <= from) break
+      }
+      // Polar sorts by creation, so a change to an older dispute needs its own lookup.
+      if (await turnOf("open-disputes")) {
+        const open = await database().sql<{
+          dispute_id: string
+        }>`select dispute_id from polar_disputes where server=${server} and status in ('early_warning','needs_response','under_review')`
+        for (const { dispute_id } of open) {
+          if (!goesOn()) return
+          const row = await orders.readDispute(dispute_id)
+          if (row) await orders.disputed(row)
+        }
+        await finish("open-disputes", at(DAY))
+      }
+      await finish("disputes", at(HOUR), next)
+    } catch (error) {
+      if (!(error instanceof DiagnosticError && error.code === "HAMUR_E7215")) throw error
+      log.error(error.message)
+      await finish("disputes", at(DAY), turn.seenTo ?? turn.since)
+    }
   }
 
   /** Once an hour: which orders have a refund that is new, however old the order is. */
@@ -434,6 +472,7 @@ export function createSync({
               }
           },
         },
+        { asks: true, work: disputes },
         { asks: true, work: listRefunds },
         { asks: true, work: readRefunds },
         { asks: true, work: list },
@@ -470,7 +509,7 @@ export function createSync({
       const db = database()
       if ((await fill.left()) === "due") return true
       const job =
-        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' and name not like 'refund-call:%' and name <> 'seats' limit 1`
+        await db.first`select name from polar_sync where server = ${server} and due_at <= ${at()} and name not like 'fill:%' and name not like 'refund-call:%' and name not in ('seats','open-disputes') limit 1`
       if (job || (await waits(true)) || (await waits(false))) return true
       const checkouts = await Promise.all([true, false].map((paid) => dueCheckouts(db, server, paid, at(), 1)))
       if (checkouts.some((rows) => rows.length > 0) || (await usage.isDue())) return true

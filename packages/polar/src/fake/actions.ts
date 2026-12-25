@@ -350,6 +350,28 @@ export function createActions(catalog: Catalog, bodies: Bodies) {
       settle(change, subscription)
     },
 
+    dispute(change: Change, row: FakeOrder, status: import("../events.ts").DisputeStatus) {
+      const prior = row.dispute
+      const at = change.now()
+      row.dispute = {
+        id: prior?.id ?? crypto.randomUUID(),
+        created_at: prior?.created_at ?? at,
+        modified_at: at,
+        status,
+        payment_id: prior?.payment_id ?? crypto.randomUUID(),
+      }
+      row.disputed = status !== "won"
+      send(change, prior ? "dispute.updated" : "dispute.created", bodies.dispute(change.data, row))
+      const plan = change.data.subscriptions.find((s) => s.id === row.subscription)
+      if (status === "won" && plan && isBillable(plan)) this.cancelAtEnd(change, plan)
+      if (status !== "lost" && status !== "prevented") return
+      if (plan) this.cancelNow(change, plan)
+      else {
+        for (const seat of change.data.seats) if (seat.order_id === row.id) seat.status = "revoked"
+        grant(change, row.customer, row.id, [])
+        sendState(change, customerOf(change, row.customer))
+      }
+    },
     /** `revoke` closes what the order opened; without it a refund takes no benefit away. */
     refund(
       change: Change,

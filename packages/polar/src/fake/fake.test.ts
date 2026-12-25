@@ -63,11 +63,23 @@ const types = () => app.webhooks.map(({ body }) => JSON.parse(body).type as stri
 const PAYLOADS: Record<string, SchemaName> = {
   "customer.state_changed": "WebhookCustomerStateChangedPayload",
   "customer.deleted": "WebhookCustomerDeletedPayload",
+  "dispute.created": "WebhookDisputeCreatedPayload",
+  "dispute.updated": "WebhookDisputeUpdatedPayload",
   "order.paid": "WebhookOrderPaidPayload",
   "order.refunded": "WebhookOrderRefundedPayload",
 }
 
 describe("webhooks", () => {
+  test("dispute changes follow the webhook and lookup schemas", async () => {
+    await app.act("pay", "u1", "handbook")
+    for (const status of ["needs_response", "under_review", "won"]) {
+      await app.act("dispute", "u1", "handbook", status)
+      const row = app.webhooks.findLast((h) => JSON.parse(h.body).type.startsWith("dispute."))!
+      const payload = JSON.parse(row.body)
+      expect(problemsOf(PAYLOADS[payload.type]!, payload)).toEqual([])
+      await ask("GET", "/v1/disputes/" + payload.data.id, undefined, 200, "Dispute")
+    }
+  })
   test("are signed, follow Polar's schemas and are taken by the module's own step", async () => {
     await app.act("pay", "u1", "pro-monthly")
     await app.act("pay", "u1", "handbook")

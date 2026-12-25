@@ -252,4 +252,10 @@ export const DIAGNOSTICS = {
     cause: "Polar refused the assignment or the place was taken during a retry.",
     fix: "Check the seat list and assign a free place in Polar.",
   },
+  HAMUR_W7239: {
+    title: "A dispute needs a response",
+    message: "dispute {dispute} needs a response in Polar by {deadline}",
+    cause: "The cardholder disputed a payment.",
+    fix: "Submit evidence in the Polar dashboard before the deadline.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

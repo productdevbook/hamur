@@ -78,6 +78,8 @@ export const insertEvent = (
     let where = state
       ? `exists (select 1 from polar_customers where server = ${bind(server)} and id = ${bind(state.customer)} and version = ${bind(state.version)})`
       : "1 = 1"
+    if (name === "polar.order.disputed")
+      where += ` and exists(select 1 from polar_disputes where server=${bind(server)} and dispute_id=${bind(payload.dispute)} and status=${bind(payload.status)})`
     if (state?.recipient !== undefined)
       where += ` and exists (select 1 from polar_links where server = ${bind(server)} and id = ${bind(state.recipient)} and customer = ${bind(state.customer)} and ended_at is null)`
     const [from, twice] =

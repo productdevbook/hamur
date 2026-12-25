@@ -343,7 +343,7 @@ export function createSeats(shop: Shop, later: (work: () => Promise<void>) => un
         )
           return
         if (group.checkout)
-          await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and customer_id=${id} and checkout_id=${group.checkout}`
+          await db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and customer_id=${id} and checkout_id=${group.checkout} and (seat_user=${found.user} or (${found.user === null ? 1 : 0}=1 and lower(seat_email)=${found.email.toLowerCase()}))`
         await takePlace(call, found.place)
         await changed(event, id)
         return

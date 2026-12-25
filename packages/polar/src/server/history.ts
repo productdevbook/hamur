@@ -1,4 +1,6 @@
 import { isActionFailure, isHamurError, type HamurEvent } from "hamur/server"
+import type { DisputeStatus } from "../events.ts"
+import { listValues } from "./event-rows.ts"
 import type { ProductName } from "../index.ts"
 import type { Access, Who } from "./access.ts"
 import { orderOf } from "./orders.ts"
@@ -20,6 +22,7 @@ export interface Order {
   tax: number
   currency: string
   refunded: number
+  dispute: DisputeStatus | null
   refundable: number
   quantity: number | null
   subscription: string | null
@@ -76,6 +79,7 @@ export function createHistory(
       tax,
       currency,
       refunded,
+      dispute: null,
       refundable: data.refundable_amount,
       quantity: row.quantity ?? null,
       subscription,
@@ -119,6 +123,18 @@ export function createHistory(
     for (const entry of data.items) {
       const item = await describe(entry, owner, namesById)
       if (item) items.push(item)
+    }
+    for (let i = 0; i < items.length; i += 90) {
+      const orders = new Map(items.slice(i, i + 90).map((item) => [item.id, item]))
+      const rows = await shop.database().sql<{
+        order_id: string
+        status: DisputeStatus
+      }>`select order_id,status from polar_disputes where server=${shop.server} and order_id in (${listValues([...orders.keys()])}) order by as_of`
+      for (const row of rows) {
+        const item = orders.get(row.order_id)!
+        item.dispute = row.status
+        if (row.status !== "won") item.refundable = 0
+      }
     }
     return { items, page, perPage, total: data.pagination.total_count, pages: data.pagination.max_page }
   }

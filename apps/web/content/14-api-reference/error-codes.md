@@ -2281,3 +2281,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7236](/errors/HAMUR_W7236) | A one-time refund left benefits open |  |
 | [HAMUR_E7237](/errors/HAMUR_E7237) | A quantity needs a counted product |  |
 | [HAMUR_W7238](/errors/HAMUR_W7238) | A seat could not be reassigned |  |
+| [HAMUR_W7239](/errors/HAMUR_W7239) | A dispute needs a response |  |

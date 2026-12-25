@@ -144,13 +144,35 @@ interface PolarAccessRevoked {
 }
 ```
 
+### `PolarOrderDisputed`, `DisputeStatus`
+
+```ts
+type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
+interface PolarOrderDisputed {
+  customer: string | null
+  order: string
+  product: ProductName
+  dispute: string
+  status: DisputeStatus
+  amount: number // including tax
+  tax: number
+  currency: string
+  reason: string | null
+  answerBy: string | null // ISO timestamp if a response is due
+}
+```
+
+With `disputes:read`, sync checks hourly for new disputes and daily for updates to open ones. Without that scope sync logs HAMUR_E7215 once a day and continues its other work. It can recover the current status but cannot reconstruct missed intermediate statuses. HAMUR_W7239 warns when evidence is due. Submit it in the Polar dashboard.
+
+Access follows Polar's state. An open dispute alone leaves access in place. Losing a dispute or preventing a chargeback ends the purchase. Winning keeps the benefits and a subscription ends with its period.
+
 ### `HamurPolar`
 
 The interface behind the three names. Typegen fills it in from the options, in `.hamur/types/polar.d.ts`; an app never writes to it.
 
 ### The webhook
 
-The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid` and `order.refunded`, and put its secret in the variable of `polar.webhookSecret`. [`hamur polar check --prod`](/cli#hamur-polar) says whether it is right. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
+The module answers `POST /_hamur/polar/webhook` below `app.baseURL`, before the steps of the app's own `server/index.ts`, so a `requireUser` on `/**` does not turn Polar away. Make an endpoint for that address in Polar with the format `raw`, the API version `2027-01` and the events `customer.state_changed`, `customer.deleted`, `product.created`, `product.updated`, `order.paid`, `order.refunded`, `dispute.created` and `dispute.updated`, and put its secret in the variable of `polar.webhookSecret`. [`hamur polar check --prod`](/cli#hamur-polar) says whether it is right. To change a secret without losing a webhook, put the new one beside the old one with a comma between them, up to eight.
 
 A webhook is Polar's when one of the secrets signed its ID, its time and its bytes ([Standard Webhooks](https://www.standardwebhooks.com)), and its time is at most 5 minutes from the server's.
 
@@ -172,11 +194,12 @@ The log names a webhook's type, its ID and what was done, and never its body.
 
 ### Events
 
-The module declares four [app events](/events), so code that sends a receipt or ships a book is a listener and not a part of the webhook:
+The module declares five [app events](/events), so code that sends a receipt or ships a book is a listener and not a part of the webhook:
 
 | Event                  | Payload                                                                                          | Told                                                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `polar.order.paid`     | [`PolarOrderPaid`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked)     | for each paid order, a renewal and an order of 0 too; `reason` tells a first purchase from a renewal                         |
+| `polar.order.disputed` | [`PolarOrderDisputed`](#polarorderdisputed-disputestatus)                                        | once per observed dispute status on a configured product                                                                     |
 | `polar.order.refunded` | [`PolarOrderRefunded`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | each time the sum that was given back grows                                                                                  |
 | `polar.access.granted` | [`PolarAccessGranted`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a customer has a benefit they did not have, whatever gave it                                                            |
 | `polar.access.revoked` | [`PolarAccessRevoked`](#polarorderpaid-polarorderrefunded-polaraccessgranted-polaraccessrevoked) | when a benefit has been gone for 2 minutes. Polar can take one away and give it back seconds later, which is not told at all |
@@ -688,7 +711,7 @@ function getOrders(
 
 Reads the orders of this shop’s products from Polar with `orders:read`, newest first, excluding drafts. Pages start at 1 with 20 orders by default and at most 100. Pass the event on a billing page. Only the payer may see the orders. Reserve `{ customer: id }` for trusted server code.
 
-An order has `id`, invoice `number` or null, `product`, `title`, `status`, billing `reason`, `createdAt`, `subscription` and `quantity` (both nullable), `currency` and amounts in the smallest currency unit. Both `amount` and `refunded` include tax. `tax` is the original tax. `refundable` excludes tax.
+An order has `id`, invoice `number` or null, `product`, `title`, `status`, billing `reason`, `createdAt`, `subscription` and `quantity` (both nullable), `currency` and amounts in the smallest currency unit. Both `amount` and `refunded` include tax. `tax` is the original tax. `refundable` excludes tax. `dispute` is the latest known `DisputeStatus` or null. A dispute other than `won` makes `refundable` zero, even when the order still shows as paid.
 
 `invoice` is null for pending or void orders. Otherwise it points to `_hamur/polar/invoice/<order>` under the app base. Open that path with an ordinary link. Guests go to the account page. A team member who cannot pay gets 403, an unknown order or another customer’s order gets 404. After 30 requests in a minute the customer gets 429. If billing details are missing the customer goes to the portal. A document still being generated after four seconds gives 503 with `Retry-After: 5`. The app redirects to a private, temporary link once it is ready.
 
@@ -953,6 +976,7 @@ interface FakePolar {
   renew(customer: string): Promise<void>
   failPayment(customer: string): Promise<void>
   cancel(customer: string, options?: { now?: boolean }): Promise<void>
+  dispute(customer: string, product: ProductName, status: DisputeStatus): Promise<void>
   refund(customer: string, product: ProductName, options?: { amount?: number; revoke?: boolean }): Promise<void>
   deliver(): Promise<void>
   holdWebhooks(): Promise<void>

@@ -810,6 +810,22 @@ export function createApi({ store, catalog, bodies, actions, webhookUrl, now }: 
       return { status: 201, body: bodies.refund(change.data, refund) }
     },
 
+    "GET /v1/disputes/"({ change: { data }, query }) {
+      return page(
+        query,
+        data.orders.flatMap((row) => (row.dispute ? [bodies.dispute(data, row)] : [])),
+        {
+          order_id: (row, values) => values.includes(row.order_id),
+          status: (row, values) => values.includes(row.status),
+        },
+        "-created_at",
+      )
+    },
+    "GET /v1/disputes/{id}"({ change: { data }, key }) {
+      const row = data.orders.find((o) => o.dispute?.id === key)
+      if (!row) throw notFound()
+      return { status: 200, body: bodies.dispute(data, row) }
+    },
     "GET /v1/refunds/"({ change: { data }, query }) {
       const rows = data.refunds.map((row) => bodies.refund(data, row))
       return page(query, rows, { order_id: (row, values) => values.includes(row.order_id) }, "-created_at")

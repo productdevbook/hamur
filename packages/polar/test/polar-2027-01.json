@@ -540,6 +540,43 @@
     "api_version": "string",
     "data": "Customer"
   },
+  "Dispute": {
+    "id": "uuid",
+    "created_at": "time",
+    "modified_at": "time|null",
+    "status": "\"early_warning\"|\"needs_response\"|\"under_review\"|\"prevented\"|\"lost\"|\"won\"",
+    "resolved": "boolean",
+    "closed": "boolean",
+    "order_id": "uuid",
+    "payment_id": "uuid",
+    "customer": "OrderCustomer",
+    "reason": "string|null",
+    "evidence_due_by": "time|null",
+    "past_due": "boolean",
+    "amount": "integer",
+    "tax_amount": "integer",
+    "currency": "string",
+    "case_id": "uuid|null",
+    "evidence_requirements": "never[]"
+  },
+  "WebhookDisputeCreatedPayload": {
+    "event_id?": "uuid",
+    "type": "\"dispute.created\"",
+    "timestamp": "time",
+    "organization_id": "uuid",
+    "external_organization_id": "string|null",
+    "api_version": "string",
+    "data": "Dispute"
+  },
+  "WebhookDisputeUpdatedPayload": {
+    "event_id?": "uuid",
+    "type": "\"dispute.updated\"",
+    "timestamp": "time",
+    "organization_id": "uuid",
+    "external_organization_id": "string|null",
+    "api_version": "string",
+    "data": "Dispute"
+  },
   "WebhookOrderPaidPayload": {
     "event_id?": "uuid",
     "type": "\"order.paid\"",

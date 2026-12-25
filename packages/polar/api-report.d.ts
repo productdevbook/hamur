@@ -3,6 +3,7 @@
 // @hamur/polar
 declare module "@hamur/polar" {
   export type BenefitName = NameOf<"benefit">
+  export type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   export interface HamurPolar {}
   export type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
@@ -29,6 +30,18 @@ declare module "@hamur/polar" {
     }
   }
   export type PolarInterval = "day" | "week" | "month" | "year"
+  export interface PolarOrderDisputed {
+    customer: string | null
+    order: string
+    product: ProductName
+    dispute: string
+    status: DisputeStatus
+    amount: number
+    tax: number
+    currency: string
+    reason: string | null
+    answerBy: string | null
+  }
   export interface PolarOrderPaid {
     customer: string | null
     order: string
@@ -133,6 +146,7 @@ declare module "@hamur/polar/server" {
     adopt?: (externalId: string) => boolean | Promise<boolean>
   }
   export type ClaimResult = "claimed" | "none" | "taken"
+  type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   interface HamurPolar {}
   type MeterName = NameOf<"meter">
   type NameOf<K extends string> = HamurPolar extends Record<K, infer Name extends string> ? Name : string
@@ -147,6 +161,7 @@ declare module "@hamur/polar/server" {
     tax: number
     currency: string
     refunded: number
+    dispute: DisputeStatus | null
     refundable: number
     quantity: number | null
     subscription: string | null
@@ -386,6 +401,7 @@ declare module "@hamur/polar/middleware" {
 
 // @hamur/polar/test
 declare module "@hamur/polar/test" {
+  type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
   export interface FakePolar {
     pay(
       customer: string,
@@ -405,6 +421,7 @@ declare module "@hamur/polar/test" {
         now?: boolean
       },
     ): Promise<void>
+    dispute(customer: string, product: ProductName, status: DisputeStatus): Promise<void>
     refund(
       customer: string,
       product: ProductName,

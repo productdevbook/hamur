@@ -1,3 +1,4 @@
+import { POLAR_FIELDS } from "../polar-fields.ts"
 import { isObject } from "../server/state.ts"
 import { isBillable, type Actions } from "./actions.ts"
 import { emailProblem } from "./api.ts"
@@ -126,6 +127,19 @@ export function createControl({ store, catalog, actions, delivery }: ControlOpti
           else if (!row.cancelAtPeriodEnd) actions.cancelAtEnd(change, row)
       }),
 
+    dispute: ([customer, product, status]) =>
+      act((change) => {
+        const buyer = customerOf(change, text("dispute: customer", customer))
+        const row = change.data.orders.findLast(
+          (order) =>
+            order.customer === buyer?.id && order.product === product && order.paid && order.refunded < order.amount,
+        )
+        if (!row) throw new Wrong("dispute: product", "a paid order", product)
+        const stages = POLAR_FIELDS.values.DisputeStatus
+        const stage = stages.find((s) => s === status)
+        if (!stage) throw new Wrong("dispute: status", list(stages), status)
+        actions.dispute(change, row, stage)
+      }),
     refund: ([customer, product, options]) =>
       act((change) => {
         const { amount, revoke }: Record<string, unknown> = isObject(options) ? options : {}

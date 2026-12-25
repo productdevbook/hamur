@@ -35,6 +35,21 @@ export interface PolarOrderRefunded {
   full: boolean
 }
 
+export type DisputeStatus = "early_warning" | "prevented" | "needs_response" | "under_review" | "won" | "lost"
+export interface PolarOrderDisputed {
+  customer: string | null
+  order: string
+  product: ProductName
+  dispute: string
+  status: DisputeStatus
+  /** With tax, in the smallest unit of the currency. */
+  amount: number
+  tax: number
+  currency: string
+  reason: string | null
+  answerBy: string | null
+}
+
 /** The payload of `polar.access.granted`. */
 export interface PolarAccessGranted {
   member: string | null
@@ -52,6 +67,7 @@ export interface PolarAccessRevoked {
 /** The payload of each event of the module, by its name. */
 export interface PolarEvents {
   "polar.order.paid": PolarOrderPaid
+  "polar.order.disputed": PolarOrderDisputed
   "polar.order.refunded": PolarOrderRefunded
   "polar.access.granted": PolarAccessGranted
   "polar.access.revoked": PolarAccessRevoked
@@ -105,6 +121,18 @@ export default defineAppEvents({
     paidAt: "string",
     duplicateOf: "text",
     quantity: "quantity",
+  }),
+  "polar.order.disputed": object<PolarOrderDisputed>({
+    customer: "text",
+    order: "string",
+    product: "string",
+    dispute: "string",
+    status: "string",
+    amount: "number",
+    tax: "number",
+    currency: "string",
+    reason: "text",
+    answerBy: "text",
   }),
   "polar.order.refunded": object<PolarOrderRefunded>({
     customer: "text",

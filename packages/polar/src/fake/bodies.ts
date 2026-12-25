@@ -270,6 +270,27 @@ export function createBodies(
       }
     },
 
+    dispute(data: FakeData, row: FakeOrder) {
+      const dispute = row.dispute!
+      const status = dispute.status
+      const { email: _email, external_id: _external, ...buyer } = customer(customerOf(data, row.customer))
+      return {
+        ...dispute,
+        order_id: row.id,
+        customer: buyer,
+        amount: row.amount,
+        tax_amount: row.tax,
+        currency: "usd",
+        resolved: status === "won" || status === "lost",
+        closed: ["won", "lost", "prevented"].includes(status),
+        reason: "fraudulent",
+        evidence_due_by:
+          status === "needs_response" ? new Date(Date.parse(dispute.modified_at) + 7 * 86400000).toISOString() : null,
+        past_due: false,
+        case_id: null,
+        evidence_requirements: [],
+      }
+    },
     refund(data: FakeData, row: FakeRefund) {
       const order = data.orders.find(({ id }) => id === row.order)!
       return {

@@ -6,6 +6,7 @@ import type { PolarServer } from "../types.ts"
 import { customersOf } from "./copy.ts"
 import type { Events } from "./events.ts"
 import type { HeardWebhook } from "./heard.ts"
+import { disputeOf } from "./disputes.ts"
 import { orderOf, type Orders } from "./orders.ts"
 import type { Products } from "./products.ts"
 import { signingKeys, verifyWebhook } from "./signature.ts"
@@ -122,6 +123,13 @@ export function createWebhook({
         if (!isRead(version, "the product", log)) await products.refresh(id)
         else if (!(await products.store(data, told))) throw unreadable(type)
         return "stored"
+      }
+      case "dispute.created":
+      case "dispute.updated": {
+        const id = polarIdOf(data)
+        if (id === undefined || Number.isNaN(told.getTime())) throw unreadable(type)
+        const dispute = isRead(version, "the dispute", log) ? disputeOf(data) : await orders.readDispute(id)
+        return dispute ? orders.disputed(dispute) : "nothing to do"
       }
       case "order.paid":
       case "order.refunded": {

@@ -96,6 +96,13 @@ export interface FakeOrder {
   amount: number
   tax: number
   invoice?: { token: string; expires: string }
+  dispute?: {
+    id: string
+    created_at: string
+    modified_at: string
+    status: import("../events.ts").DisputeStatus
+    payment_id: string
+  }
   disputed?: boolean
   refunded: number
   /** The period it pays for. */
