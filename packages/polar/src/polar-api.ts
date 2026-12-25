@@ -1,4 +1,4 @@
-// Generated from Polar 2027-01 by scripts/polar-types.ts --write.
+/** @generatedContract Polar 2027-01 by scripts/polar-types.ts --write. */
 export interface PolarApi {
   DELETE: {
     "/v1/benefit-grants/{id}": { args: [options: { params: { id: string } }]; result: ApiBenefitGrant }

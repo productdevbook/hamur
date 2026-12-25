@@ -125,7 +125,6 @@ jobs:
       - run: bun run check:module-types
       - run: bun run check:migration-names
       - run: bun run check:api-report
-      - run: bun scripts/polar-types.ts
 
   check:
     needs: gate

@@ -101,9 +101,9 @@ export function generatePolarTypes(doc: OpenApi) {
   }
   const table = [...methods].map(([verb, rows]) => verb.toUpperCase() + ":{" + rows.sort().join(";") + "}").sort()
   return (
-    "// Generated from Polar " +
+    "/** @generatedContract Polar " +
     POLAR_VERSION +
-    " by scripts/polar-types.ts --write.\nexport interface PolarApi {" +
+    " by scripts/polar-types.ts --write. */\nexport interface PolarApi {" +
     table.join(";") +
     "}\n" +
     types.sort().join("\n")

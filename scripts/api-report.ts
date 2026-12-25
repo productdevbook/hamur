@@ -525,6 +525,7 @@ export class Reporter {
   /** The report of one package, before formatting. */
   report(pkg: ReportPackage): string {
     const printed = new Set<string>()
+    const generated = new Set<string>()
     const sections: string[] = []
     const internal = internalEntries(pkg)
     for (const [key, value] of Object.entries(pkg.exports)) {
@@ -572,6 +573,14 @@ export class Reporter {
           for (const next of this.#references(declaration)) {
             if (seen.has(next)) continue
             seen.add(next)
+            // A generated contract is reviewed in its own file. Keep its dependants in full.
+            const source = this.#files.get(next.file)!
+            if (source.startsWith("/** @generatedContract ")) {
+              const path = "./" + posix.relative(pkg.dir, next.file) + ".ts"
+              const hash = new Bun.CryptoHasher("sha256").update(source).digest("hex")
+              generated.add(`type ${next.local} = import(${JSON.stringify(path)}).${next.local} // ${hash}`)
+              continue
+            }
             used.push(next)
             const prefix = next.keyword ? `${next.keyword} ` : ""
             items.push({
@@ -595,7 +604,7 @@ export class Reporter {
         : `declare module ${JSON.stringify(specifier)} {}`
       sections.push([`// ${specifier}`, block, ...augmentations.sort(compare)].join("\n"))
     }
-    return `${HEADER}\n${sections.join("\n\n")}\n`
+    return `${HEADER}\n${[...generated, ...sections].join("\n\n")}\n`
   }
 }
 
