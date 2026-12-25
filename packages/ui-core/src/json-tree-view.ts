@@ -970,10 +970,18 @@ export function getJsonTreeViewValueMatchRanges(
     return []
   }
   if (node.type === 'string') {
-    return getJsonTreeViewMatchRanges(node.text.slice(1, -1), query, locale).map((range) => ({
-      start: range.start + 1,
-      end: range.end + 1,
-    }))
+    const value = node.value as string
+    const ranges = getJsonTreeViewMatchRanges(value, query, locale)
+    if (!ranges.length) return ranges
+    const offsets = [1]
+    let raw = 0
+    let displayed = 1
+    for (const char of value) {
+      raw += char.length
+      displayed += JSON.stringify(char).length - 2
+      offsets[raw] = displayed
+    }
+    return ranges.map(({ start, end }) => ({ start: offsets[start], end: offsets[end] }))
   }
   return getJsonTreeViewMatchRanges(node.text, query, locale)
 }

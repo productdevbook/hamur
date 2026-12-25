@@ -20,8 +20,6 @@ import {
   isTreegridRowSelected,
   normalizeTreeCascadeValue,
   toNativeEvent,
-  toggleTreeChecked,
-  toggleTreeCheckedAll,
 } from '@hamur/ui-core'
 import type {
   DataTableSection,
@@ -52,7 +50,7 @@ import {
   isCellElement,
 } from './cell-controls'
 import { hasTextSelectionIn, isInsideControl } from './surface-press'
-import { ChildLoader } from './child-loader'
+import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'
@@ -306,6 +304,11 @@ export class TreegridController {
     this.loader = new ChildLoader(() => {
       const params = this.getParams()
       return {
+        getSelection: () => ({
+          model: this.getSnapshot().model,
+          value: toArray(params.getValue()),
+          cascadeValue: params.cascadeValue,
+        }),
         isItemEqualToValue: params.isItemEqualToValue,
         loadChildren: params.loadChildren,
         onLoadChildrenError: params.onLoadChildrenError,
@@ -1241,7 +1244,6 @@ export class TreegridController {
     event: Event,
     options: { announce: boolean; force?: boolean | undefined },
   ) {
-    const params = this.getParams()
     if (!this.isCascade()) {
       if (options.force === true && this.getSnapshot().selected(node.value)) {
         return
@@ -1252,21 +1254,15 @@ export class TreegridController {
       })
       return
     }
-    const next = toggleTreeChecked({
-      model: this.getSnapshot().model,
-      value: toArray(params.getValue()),
-      itemValue: node.value,
-      cascadeValue: params.cascadeValue,
-      force: options.force,
-    })
-    if (!next || (params.disallowEmptySelection && next.length === 0)) {
-      return
-    }
     const was = this.checkedOf(node) === 'checked'
-    this.cascadeAnchor = { value: node.value, baseValue: next }
-    if (params.commit(next, reason, event) && options.announce) {
-      this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
-    }
+    this.loader.select(toggleBranch(node.value, options.force), (next) => {
+      const params = this.getParams()
+      if (params.disallowEmptySelection && !next.length) return
+      this.cascadeAnchor = { value: node.value, baseValue: next }
+      if (params.commit(next, reason, event) && options.announce) {
+        this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
+      }
+    })
   }
 
   /** Selects the rows from the anchor to the visible row at `target`. */
@@ -1283,23 +1279,15 @@ export class TreegridController {
     const anchorIndex = view.indexOf(anchor.value)
     const from = Math.min(anchorIndex === -1 ? target : anchorIndex, target)
     const to = Math.max(anchorIndex === -1 ? target : anchorIndex, target)
-    let value: readonly unknown[] = anchor.baseValue
-    for (let index = from; index <= to; index += 1) {
-      if (!view.selectable(index)) {
-        continue
+    const items = rows
+      .slice(from, to + 1)
+      .filter((_, i) => view.selectable(from + i))
+      .map((row) => row.value)
+    this.loader.select(checkRange(items, anchor.baseValue), (value) => {
+      if (this.getParams().commit(value, reason, event)) {
+        this.announce({ type: 'selectedCount', count: this.countChecked(value) })
       }
-      value =
-        toggleTreeChecked({
-          model: this.getSnapshot().model,
-          value,
-          itemValue: rows[index].value,
-          cascadeValue: params.cascadeValue,
-          force: true,
-        }) ?? value
-    }
-    if (params.commit(value.slice(), reason, event)) {
-      this.announce({ type: 'selectedCount', count: this.countChecked(value) })
-    }
+    })
   }
 
   private ensureAnchor(value: unknown) {
@@ -1329,21 +1317,16 @@ export class TreegridController {
       this.selection.selectAll(this.createBodyView(), reason, event)
       return
     }
-    const value = toArray(params.getValue())
-    const next = toggleTreeCheckedAll({
-      model: this.getSnapshot().model,
-      value,
-      cascadeValue: params.cascadeValue,
+    this.loader.select(selectAllBranches, (next) => {
+      const latest = this.getParams()
+      if (latest.disallowEmptySelection && !next.length) return
+      this.cascadeAnchor = null
+      if (!latest.commit(next, reason, event)) {
+        return
+      }
+      const count = this.countChecked(next)
+      this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
     })
-    if (params.disallowEmptySelection && next.length === 0) {
-      return
-    }
-    this.cascadeAnchor = null
-    if (!params.commit(next, reason, event)) {
-      return
-    }
-    const count = this.countChecked(next)
-    this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
   }
 
   /** One row's selection gesture: a range with `extend` in multiple mode, else a toggle. */

@@ -276,6 +276,17 @@ describe('<AvailabilityGrid />', () => {
       expect(marked('data-selected')).toEqual(expected)
     })
 
+    it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
+      const onValueChange = vi.fn()
+      const { setProps } = await renderGrid(<Schedule rootProps={{ onValueChange }} />)
+      const pointer = await press(cell(1, '09:30'))
+      await pointer.moveTo(cell(2, '10:30'))
+      expect(marked('data-preview')).toHaveLength(6)
+      await setProps({ rootProps: { onValueChange, [flag]: true } })
+      await pointer.up()
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
     it('shrinks the preview when the pointer comes back', async () => {
       await renderGrid(<Schedule />)
 
