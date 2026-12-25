@@ -2417,6 +2417,30 @@ test("the cookie of a storage session, written once the answer is made, makes a 
   }
 })
 
+test("a cached GET finishes signed cookies and storage sessions for each caller", async () => {
+  const storage = "cached-visits"
+  mountStorage(storage, memoryDriver())
+  let calls = 0
+  const { call } = app({
+    visits: defineHandler({
+      method: "GET",
+      cache: { maxAge: 60 },
+      handler: async (_: unknown, { event }) => {
+        setCookie(event, "visit", String(++calls), { signed: "a".repeat(32) })
+        const session = await useSession(event, { password: "p".repeat(32), storage, maxAge: 60 })
+        await session.update({ visit: calls })
+        return "ok"
+      },
+    }),
+  })
+  for (const visit of [1, 2]) {
+    const response = await call("visits")
+    expect(response.headers.getSetCookie()).toHaveLength(2)
+    expect(response.headers.get("set-cookie")).toContain(`visit=${visit}.`)
+    expect(await useStorage(storage).getKeys()).toHaveLength(visit)
+  }
+})
+
 test("a cached function whose handler sends a session header is not stored, replayed or shared: each caller gets its own seal and the answer is private", async () => {
   const password = "a-password-that-is-32-chars-long"
   const { call } = app({
