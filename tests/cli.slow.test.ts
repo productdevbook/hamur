@@ -2496,7 +2496,7 @@ describe("hamur module add and hamur module search", () => {
       fakes,
       "bun",
       FAKE_INSTALL +
-        `const { readFileSync, writeFileSync } = await import("node:fs");
+        `const { readFileSync } = await import("node:fs");
 const manifest = readFileSync("package.json", "utf8");
 writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) => line + '    "@hamur/i18n": "${core}",\\n'));
 `,
