@@ -56,6 +56,13 @@ test("a step's map is composed with the incoming one into one inline map that th
   expect(throughInlineMap({ source: "a.vue", line: 2, column: 1, content: out!.code })).toMatchObject({ line: 2 })
 })
 
+test("a step that changes only the source map is not dropped", async () => {
+  const added: SourceMapV3 = { version: 3, sources: ["a.ts"], names: [], mappings: "AAAA" }
+  const out = await runChain([step("x", (code) => ({ code, map: added }))], "const a = 1;\n", ctx)
+  expect(out!.code.startsWith("const a = 1;\n")).toBe(true)
+  expect(out!.code).toContain("sourceMappingURL")
+})
+
 test("steps run in order, filter.code is tested on the code each one gets, and nothing changed gives undefined", async () => {
   const order: string[] = []
   const steps = [
