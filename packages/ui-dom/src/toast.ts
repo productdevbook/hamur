@@ -280,6 +280,9 @@ export class ToastController<T extends ToastLike> {
       this.clearTimer(toastId)
     }
 
+    const closing = toastsToClose[0]?.ref?.current
+    const moveFocus =
+      closeAll || (closing && contains(closing, activeElement(ownerDocument(closing))))
     const endingToasts = toasts.map((item) =>
       closeAll || item.id === toastId
         ? { ...item, transitionStatus: 'ending' as const, height: 0 }
@@ -294,7 +297,7 @@ export class ToastController<T extends ToastLike> {
       }
     })
 
-    this.handleFocusManagement(toastId)
+    if (moveFocus) this.handleFocusManagement(toastId)
   }
 
   promiseToast = <Value>(

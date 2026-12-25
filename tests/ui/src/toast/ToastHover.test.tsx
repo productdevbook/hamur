@@ -46,6 +46,21 @@ const add = (manager: ReturnType<typeof Toast.createToastManager>, title: string
 describe('Toast removal', () => {
   const { render } = createRenderer()
 
+  it('keeps focus on a toast when another toast closes', async () => {
+    const manager = Toast.createToastManager()
+    await render(<Scene manager={manager} />)
+    await add(manager, 'oldest')
+    await act(async () => {
+      manager.add({ id: 'middle', title: 'middle' })
+    })
+    await add(manager, 'newest')
+    const button = byTestId('close-newest')
+    await act(async () => button.focus())
+    expect(button).toHaveFocus()
+    await act(async () => manager.close('middle'))
+    expect(button).toHaveFocus()
+  })
+
   it('keeps a toast added by onRemove', async () => {
     const manager = Toast.createToastManager()
     await render(<Scene manager={manager} />)
