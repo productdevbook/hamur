@@ -2,7 +2,7 @@ import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2173, HAMUR_E2194, HAMUR_E2208 } from "../../../shared/diagnostics/texts/server.ts"
 import { createHash } from "node:crypto"
 import { mkdirSync, watch, type FSWatcher } from "node:fs"
-import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { HEADER_MAX } from "../envelope.ts"
 import { namedDriver, readOnlyError, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
@@ -144,6 +144,27 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
     known.set(file, { hash, at: now })
   }
 
+  // The expiry check and unlink must exclude replacement by every process sharing this directory.
+  async function guard(file: string, wait: boolean, work: () => Promise<void>): Promise<void> {
+    const lock = file.slice(0, -SUFFIX.length) + ".lock"
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await mkdir(lock, { mode: dirMode })
+        break
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+        if (!wait) return
+        if (attempt === 100) throw error
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }
+    try {
+      await work()
+    } finally {
+      await rmdir(lock)
+    }
+  }
+
   const readHead = async (file: string): Promise<Uint8Array | undefined> => {
     const handle = await open(file, "r").catch(() => undefined)
     if (!handle) return undefined
@@ -239,13 +260,15 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       for (const key of await walk(base)) {
         if (removed >= SWEEP_MAX) break
         const file = fileOf(key)
-        const head = await readHead(file)
-        if (head === undefined) continue
-        const end = head.indexOf(NEWLINE)
-        const expires = Number(new TextDecoder().decode(head.subarray(0, end)))
-        if (end === -1 || !Number.isFinite(expires) || expires === 0 || expires > Date.now()) continue
-        await removeFile(file)
-        removed++
+        await guard(file, false, async () => {
+          const head = await readHead(file)
+          if (head === undefined) return
+          const end = head.indexOf(NEWLINE)
+          const expires = Number(new TextDecoder().decode(head.subarray(0, end)))
+          if (end === -1 || !Number.isFinite(expires) || expires === 0 || expires > Date.now()) return
+          await removeFile(file)
+          removed++
+        })
       }
     })()
       .catch(() => {})
@@ -267,7 +290,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       if (watchers.size) remember(file, digest(bytes))
       try {
         await writeFile(temp, bytes, { mode: fileMode })
-        await replaceFile(temp, file, bytes)
+        await guard(file, true, () => replaceFile(temp, file, bytes))
       } catch (error) {
         known.delete(file)
         await rm(temp, { force: true }).catch(() => {})
