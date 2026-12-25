@@ -708,6 +708,11 @@ test("a route's module is imported once by its first requests together, again af
   gate.resolve()
   expect([await Promise.all(first), loads]).toEqual([[500, 500], 1])
   expect([await get(), await get(), loads]).toEqual([200, 200, 2])
+  handler.hooks.hookOnce("beforeResponse", (_event, response) => {
+    response.headers.set("x-late", "yes")
+  })
+  const marked = async () => (await handler.fetch(new Request("http://localhost/late"))).headers.get("x-late")
+  expect([await marked(), await marked(), loads]).toEqual(["yes", null, 2])
 })
 
 test("a server part that returns without next answers with its value; a throw is the function's error; validation runs after the middleware", async () => {
