@@ -40,7 +40,7 @@ import { provide } from '../internals/form'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
 import { valueAttribute } from '../internals/own-parts'
-import { definePopup } from '../internals/popup'
+import { bindPickerOpen, definePopup } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { attach, defineParts, instanceOf, parentOf, place, reattach } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
@@ -228,10 +228,7 @@ const popup = definePopup(
           queueMicrotask(() => {
             for (const part of picker.querySelectorAll(POPUP_PARTS)) attach(part)
           })
-          return instance.watch((tracker) => {
-            void (instance.view(tracker).state as Props).open
-            refreshes.get(picker)?.()
-          })
+          return bindPickerOpen(picker, instance, () => refreshes.get(picker)?.())
         },
       },
       trigger: {
