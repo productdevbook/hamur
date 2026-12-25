@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { jsxOf, members } from "../build/source-scan.ts"
+import { jsxOf, members, stringLiteral } from "../build/source-scan.ts"
 import { suggest } from "../shared/suggest.ts"
 import { defaultCall, memberKey } from "./default-call.ts"
 import { ScanError } from "./pages.ts"
@@ -31,22 +31,6 @@ export interface AppEventsScan {
 export const EVENTS_FILES = ["events.ts", "events.mts", "events.js", "events.mjs"]
 const EVENT_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
-const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0", "\n": "" }
-
-function unescape(text: string): string {
-  return text.replace(
-    /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
-    (_, long: string, unicode: string, hex: string, char: string) =>
-      long || unicode || hex ? String.fromCodePoint(parseInt(long || unicode || hex, 16)) : (ESCAPES[char] ?? char),
-  )
-}
-
-export function stringLiteral(code: string, masked: string, start: number, end: number): string | undefined {
-  if (!/^\s*(["'`])\s*\1\s*$/.test(masked.slice(start, end))) return undefined
-  const text = code.slice(start, end).trim()
-  if (text.startsWith("`") && text.includes("${")) return undefined
-  return unescape(text.slice(1, -1))
-}
 
 /** The keys of `export default defineAppEvents({ … })`, read from the file's text. */
 export function readEventNames(code: string, shown: string): string[] {

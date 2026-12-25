@@ -347,6 +347,23 @@ export function scriptBlocks(
   })
 }
 
+const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0", "\n": "" }
+
+/** The value of a string literal (or a template without `${}`) between `start` and `end`; `undefined` for any other expression. */
+export function stringLiteral(code: string, masked: string, start: number, end: number): string | undefined {
+  // the quotes are found in the masked text: a comment beside the literal is blank there
+  const span = masked.slice(start, end)
+  const quote = /^\s*(["'`])\s*\1\s*$/.exec(span)?.[1]
+  if (!quote) return undefined
+  const text = code.slice(start + span.indexOf(quote) + 1, start + span.lastIndexOf(quote))
+  if (quote === "`" && text.includes("${")) return undefined
+  return text.replace(
+    /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
+    (_, long: string, unicode: string, hex: string, char: string) =>
+      long || unicode || hex ? String.fromCodePoint(parseInt(long || unicode || hex, 16)) : (ESCAPES[char] ?? char),
+  )
+}
+
 /** The index of the bracket closing the one at `open` in masked code, or -1. */
 export function closing(masked: string, open: number): number {
   let depth = 0
