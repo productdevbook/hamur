@@ -296,6 +296,25 @@ function importedBinding(
   return undefined
 }
 
+type Starred = Map<string, { definition: Definition; via: string }>
+
+function addStar(starred: Starred, shown: string, name: string, definition: Definition, specifier: string) {
+  const other = starred.get(name)
+  if (other && !sameBinding(other.definition, definition))
+    throw new ScanError(
+      "HAMUR_E1155",
+      diagnostic("HAMUR_E1155", {
+        quoted: q(name),
+        other: other.via,
+        specifier,
+        name,
+        via: q(other.via),
+      }),
+      { at: shown },
+    )
+  if (!other) starred.set(name, { definition, via: specifier })
+}
+
 /** Follows `exported` of `file`: an `undefined` when `file` does not export it, a throw when what it exports is not a definition. */
 function follow(reader: DoorReader, file: string, exported: string, seen: Set<string>): Definition | undefined {
   const key = `${file}#${exported}`
@@ -326,17 +345,15 @@ function follow(reader: DoorReader, file: string, exported: string, seen: Set<st
     return via(imported.specifier, imported.binding.imported)
   }
   if (parsed.declared.includes(exported)) throw notDefined(shown, exported)
+  const starred: Starred = new Map()
   for (const { specifier, namespace } of parsed.stars) {
     if (namespace !== undefined || exported === "default") continue
-    if (FOREIGN.test(specifier)) {
-      const found = reader.foreign(specifier)?.find((entry) => entry.name === exported)
-      if (found) return found
-      continue
-    }
-    const found = follow(reader, resolveFrom(reader, file, specifier), exported, seen)
-    if (found) return found
+    const found = FOREIGN.test(specifier)
+      ? reader.foreign(specifier)?.find((entry) => entry.name === exported)
+      : follow(reader, resolveFrom(reader, file, specifier), exported, new Set(seen))
+    if (found) addStar(starred, shown, exported, found, specifier)
   }
-  return undefined
+  return starred.get(exported)?.definition
 }
 
 /** The declaration `class … extends <base>` that `exported` of `file` is, following relative imports and re-exports; `undefined` when the build cannot read one. */
@@ -420,7 +437,7 @@ function names(reader: DoorReader, file: string, seen: Set<string>): Map<string,
   }
   const declared = parsed.declared[0]
   if (declared !== undefined) throw notDefined(shown, declared)
-  const starred = new Map<string, { definition: Definition; via: string }>()
+  const starred: Starred = new Map()
   for (const { specifier, namespace } of parsed.stars) {
     if (namespace !== undefined)
       throw new ScanError("HAMUR_E1154", diagnostic("HAMUR_E1154", { namespace }), {
@@ -435,20 +452,7 @@ function names(reader: DoorReader, file: string, seen: Set<string>): Map<string,
     } else items = names(reader, resolveFrom(reader, file, specifier), seen)
     for (const [name, definition] of items) {
       if (listed.has(name)) continue
-      const other = starred.get(name)
-      if (other && !sameBinding(other.definition, definition))
-        throw new ScanError(
-          "HAMUR_E1155",
-          diagnostic("HAMUR_E1155", {
-            quoted: q(name),
-            other: other.via,
-            specifier,
-            name,
-            via: q(other.via),
-          }),
-          { at: shown },
-        )
-      if (!other) starred.set(name, { definition, via: specifier })
+      addStar(starred, shown, name, definition, specifier)
     }
   }
   for (const [name, { definition }] of starred) listed.set(name, definition)
