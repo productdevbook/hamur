@@ -3785,6 +3785,196 @@ describe("multi-tier bases and integrity", () => {
     ).not.toThrow()
   })
 
+  const builtPage = (): CacheSeed => ({
+    status: 200,
+    headers: [],
+    body: new TextEncoder().encode("seed"),
+    mtime: Date.now() - 1000,
+    tags: ["posts"],
+  })
+
+  for (const paused of ["time read", "version write"]) {
+    test(`a tag revalidation overlapping the seed's ${paused} prevents a stale hit`, async () => {
+      const index = memoryDriver()
+      const reached = gate()
+      const resume = gate()
+      mountStorage("cache:tags", {
+        ...index,
+        async getItem(key) {
+          const value = await index.getItem(key)
+          if (paused === "time read" && key.endsWith(":at")) {
+            reached.open()
+            await resume.opened
+          }
+          return value
+        },
+        async increment(key, by, expires) {
+          const version = await index.increment!(key, by, expires)
+          if (paused === "version write" && by === 1) {
+            reached.open()
+            await resume.opened
+          }
+          return version
+        },
+      })
+      try {
+        const page = cachedHandler(
+          () => "live",
+          { maxAge: 60, base: freshBase() },
+          () => [],
+          async () => builtPage(),
+        )
+        const get = async () => (await runHandler(page, event())).text()
+        if (paused === "time read") {
+          const first = get()
+          await reached.opened
+          await revalidateTag("posts")
+          resume.open()
+          expect(await first).toBe("live")
+        } else {
+          const change = revalidateTag("posts")
+          await reached.opened
+          const first = await get()
+          resume.open()
+          await change
+          expect(first).toBe("live")
+        }
+        expect(await get()).toBe("live")
+      } finally {
+        resume.open()
+        await unmountStorage("cache:tags")
+      }
+    })
+  }
+
+  test("a failed revalidation timestamp still expires the stored entry", async () => {
+    const index = memoryDriver()
+    const failure = new Error("timestamp failed")
+    mountStorage("cache:tags", {
+      ...index,
+      async setItem(key, value, expires) {
+        if (key.endsWith(":at")) throw failure
+        await index.setItem(key, value, expires)
+      },
+    })
+    try {
+      let calls = 0
+      const get = defineCachedFunction(() => ++calls, { base: freshBase(), maxAge: 60, tags: ["posts"] })
+      expect(await get()).toBe(1)
+      expect(await get()).toBe(1)
+      await expect(revalidateTag("posts")).rejects.toBe(failure)
+      expect(await get()).toBe(2)
+    } finally {
+      await unmountStorage("cache:tags")
+    }
+  })
+
+  for (const change of ["invalidate", "live fill"]) {
+    test(`a concurrent ${change} waits for a pending seed write`, async () => {
+      const reached = gate()
+      const resume = gate()
+      const store = memoryDriver()
+      const base = `cache-seed-${++mounts}`
+      let hold = true
+      mountStorage(base, {
+        ...store,
+        async setItem(key, value, expires) {
+          if (hold) {
+            hold = false
+            reached.open()
+            await resume.opened
+          }
+          await store.setItem(key, value, expires)
+        },
+      })
+      let calls = 0
+      const page = cachedHandler(
+        () => `live${++calls}`,
+        { maxAge: 60, base },
+        () => [],
+        async () => builtPage(),
+      )
+      const get = async () => (await runHandler(page, event())).text()
+      const first = get()
+      await reached.opened
+      let done = false
+      const next = (change === "invalidate" ? page.invalidate("http://localhost/x") : get()).then(() => {
+        done = true
+      })
+      await Bun.sleep(5)
+      resume.open()
+      expect(done).toBe(false)
+      expect(await first).toBe("seed")
+      await next
+      expect(await get()).toBe("live1")
+    })
+  }
+
+  test("a live response stored while the seed loads wins on this request and the next", async () => {
+    const reached = gate()
+    const resume = gate()
+    let calls = 0
+    const page = cachedHandler(
+      () => `live${++calls}`,
+      { maxAge: 60, base: freshBase() },
+      () => [],
+      async () => {
+        reached.open()
+        await resume.opened
+        return builtPage()
+      },
+    )
+    const get = async () => (await runHandler(page, event())).text()
+    const first = get()
+    await reached.opened
+    expect(await get()).toBe("live1")
+    resume.open()
+    expect(await first).toBe("live1")
+    expect(await get()).toBe("live1")
+    expect(calls).toBe(1)
+  })
+
+  test("invalidating the key while a seed loads prevents planting it", async () => {
+    const reached = gate()
+    const resume = gate()
+    const page = cachedHandler(
+      () => "live",
+      { maxAge: 60, base: freshBase() },
+      () => [],
+      async () => {
+        reached.open()
+        await resume.opened
+        return builtPage()
+      },
+    )
+    const first = runHandler(page, event())
+    await reached.opened
+    await page.invalidate("http://localhost/x")
+    resume.open()
+    expect(await (await first).text()).toBe("live")
+  })
+
+  test("query variants and missing seed files leave no permanent markers", async () => {
+    const base = freshBase()
+    const page = cachedHandler(
+      () => "live",
+      { maxAge: 60, base },
+      () => [],
+      async (fork) => (fork.url.search || fork.url.pathname !== "/page" ? undefined : builtPage()),
+    )
+    const get = async (path: string) => (await runHandler(page, event(path))).text()
+    const markers = () => useStorage(base).getKeys("seeded")
+    expect(await get("/page?a=1")).toBe("live")
+    expect(await get("/page?a=2")).toBe("live")
+    expect(await get("/missing")).toBe("live")
+    expect(await markers()).toEqual([])
+    expect(await get("/page")).toBe("seed")
+    expect(await markers()).toHaveLength(1)
+    await page.invalidate("http://localhost/page")
+    expect(await get("/page")).toBe("live")
+    expect(await markers()).toHaveLength(1)
+  })
+
   test("the isr seed marker lives in the last tier: after invalidate, an instance with an empty first tier does not seed again", async () => {
     const { redis } = tiers()
     const first = `cache-mem-${++mounts}`

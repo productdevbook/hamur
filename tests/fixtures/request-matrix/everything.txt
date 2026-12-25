@@ -1693,8 +1693,8 @@ POST /_hamur/revalidate {content-type: application/json, authorization: Bearer m
     server-timing: total;dur=<ms>
     x-request-id: <uuid>
     body: {"revalidated":true,"now":1767225630000}
-    calls: hook request > cache.increment tags:<hash> > cache.setItem tags:<hash>:at > cache.getItem tags:<hash>:at$ > hook beforeResponse 200 > log info POST /_hamur/revalidate 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
-    after: spans storage.increment cache, storage.setItem cache, POST
+    calls: hook request > cache.setItem tags:<hash>:at > cache.getItem tags:<hash>:at$ > cache.increment tags:<hash> > hook beforeResponse 200 > log info POST /_hamur/revalidate 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.setItem cache, storage.increment cache, POST
 
 GET /api/item (3)
     200
