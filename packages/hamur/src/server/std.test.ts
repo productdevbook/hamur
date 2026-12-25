@@ -459,6 +459,12 @@ describe("types", () => {
   })
 })
 
+test("a pattern whose flag changes its meaning is not published", () => {
+  for (const pattern of [/a/i, /^a$/m, /a.b/s]) expect(json(std.string({ pattern }))).toEqual({ type: "string" })
+  for (const pattern of [/^a$/, /^a$/u])
+    expect(json(std.string({ pattern }))).toEqual({ type: "string", pattern: "^a$" })
+})
+
 describe("a member schema that refers to its own root", () => {
   const vendor = (schema: Record<string, unknown>) =>
     ({

@@ -156,7 +156,9 @@ function string(options: StringOptions = {}): Schema<string, string> {
     if (!(pattern instanceof RegExp)) throw new DiagnosticError(HAMUR_E2126, { rule: "be a RegExp" })
     if (pattern.global || pattern.sticky) throw new DiagnosticError(HAMUR_E2126, { rule: "not use the g or y flag" })
   }
-  const json = () => pick({ type: "string", minLength: min, maxLength: max, pattern: pattern?.source })
+  // JSON Schema has no flags: with one that widens what matches, the source alone would refuse accepted strings.
+  const source = pattern && !/[ims]/.test(pattern.flags) ? pattern.source : undefined
+  const json = () => pick({ type: "string", minLength: min, maxLength: max, pattern: source })
   return make<string, string>((value) => {
     if (value === undefined) return REQUIRED
     if (typeof value !== "string") return fail("Expected a string")
