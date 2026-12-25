@@ -234,6 +234,23 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'past') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'scheduler', 1280)
+      const event = stage.locator('[data-slot=scheduler-event][data-past]').first()
+      await event.waitFor()
+      if (process.env.PICTURES) console.log('PIC ' + (await event.screenshot({ type: 'jpeg' })).toString('base64'))
+      const results = Object.entries(await contrast(event))
+      for (const mode of ['light', 'dark']) {
+        const min = Math.min(...results.filter(([k]) => k.endsWith(mode)).map(([, value]) => value))
+        console.log(fw, mode, min)
+        if (min < 4.5) failures.push(fw + ' ' + mode)
+      }
+      if (process.env.PICTURES) console.log('PIC ' + (await event.screenshot({ type: 'jpeg' })).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
@@ -270,6 +287,11 @@ async function contrast(node: import('@playwright/test').Locator) {
           const style = getComputedStyle(box)
           canvas.globalAlpha = Number(style.opacity)
           const bg = paint(style.backgroundColor)
+          if (canvas.globalAlpha < 1) {
+            canvas.globalAlpha = 1
+            paint(getComputedStyle(root).getPropertyValue('--ui-background'))
+            canvas.globalAlpha = Number(style.opacity)
+          }
           const fg = paint(getComputedStyle(target).color)
           return Math.max(bg, fg) / Math.min(bg, fg)
         }, { mode, rule })

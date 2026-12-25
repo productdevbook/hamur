@@ -1823,7 +1823,7 @@ export const registry: RegistryEntry[] = [
   // UI's component ID, its PrevButton, NextButton and TodayButton on `buttonVariants`' outline.
   styleItem({
     name: 'scheduler',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Scheduler',
     base: true,
     cva: true,
