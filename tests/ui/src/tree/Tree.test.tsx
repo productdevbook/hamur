@@ -1978,6 +1978,32 @@ describe('<Tree />', () => {
       expect(sorted(onValueChange.mock.calls[0][0])).toEqual(['q3', 'q4', 'readme'])
     })
 
+    it('announces all checked nodes when selecting all shortens the parent value', async () => {
+      const { user } = await render(
+        <Files
+          rootProps={{
+            ...cascadeProps,
+            cascadeValue: 'parents',
+            defaultValue: ['intro', 'api-tree', 'q3', 'readme'],
+          }}
+        />,
+      )
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await settle()
+      expect(announced()).toBe('9 items selected')
+    })
+
+    it('does not announce a canceled Select All', async () => {
+      const onValueChange = (_value: unknown, details: { cancel(): void }) => details.cancel()
+      const { user } = await render(<Files rootProps={{ ...cascadeProps, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await settle()
+      expect(checked()).toEqual([])
+      expect(announced()).toBe('')
+    })
+
     it('Ctrl+A checks every root, which checks everything, and clears it again', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Files rootProps={{ ...cascadeProps, onValueChange }} />)

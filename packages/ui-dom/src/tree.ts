@@ -216,7 +216,7 @@ export interface TreeControllerParams {
   getValue(): unknown
   getExpanded(): readonly unknown[]
   /** Reports a new value; the adapter builds the details and commits unless canceled. */
-  commit(value: unknown, reason: TreeCommitReason, event: Event, extra: TreeValueChangeExtra): void
+  commit(value: unknown, reason: TreeCommitReason, event: Event, extra: TreeValueChangeExtra): boolean | void
   /** Reports a new expansion; returns whether it was applied (not canceled). */
   commitExpanded(
     expanded: unknown[],
@@ -1225,7 +1225,7 @@ export class TreeController {
         next as unknown[],
       )
     }
-    params.commit(next, reason, event, extra)
+    return params.commit(next, reason, event, extra) !== false
   }
 
   /** Toggles or selects an item the way a press does; returns whether it acted. */
@@ -1374,12 +1374,7 @@ export class TreeController {
     }
     this.anchor = null
     this.selectCascade(next, (next) => {
-      this.commitValue(next, undefined, 'keyboard', event)
-      const cleared = next.length < value.length || next.length === 0
-      if (cleared) {
-        this.announceEvent({ type: 'clearedAll' })
-        return
-      }
+      if (!this.commitValue(next, undefined, 'keyboard', event)) return
       const count = params.cascade
         ? (() => {
             const model = this.getSnapshot().model
@@ -1389,7 +1384,7 @@ export class TreeController {
         : snapshot.rows.filter((row) =>
             createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
           ).length
-      this.announceEvent({ type: 'selectedAll', count })
+      this.announceEvent(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
     })
   }
 
@@ -2591,6 +2586,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
   box.commit = (next, reason, event, extra) => {
     const details = createTreeChangeDetails(reason, event, extra, options().pressReason)
     change('value', next, { reason: details.reason, event, shared: details })
+    return !details.isCanceled
   }
   box.commitExpanded = (next, reason, event, extra) => {
     const details = createTreeExpandedChangeDetails(reason, event, extra)
