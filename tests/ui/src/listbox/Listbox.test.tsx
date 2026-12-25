@@ -982,6 +982,16 @@ describe('<Listbox />', () => {
         expect(onValueChange.mock.calls[0][0]).toHaveLength(100)
       })
 
+      it('marks mounted options disabled by isItemDisabled', async () => {
+        await renderWindowed(render, {
+          multiple: true,
+          isItemDisabled: (row: (typeof ROWS)[number]) => row.id === 1,
+        })
+        expect(getOption('Row 1')).toHaveAttribute('aria-disabled', 'true')
+        expect(getOption('Row 1')).toHaveAttribute('data-disabled')
+        expect(getOption('Row 0')).not.toHaveAttribute('aria-disabled')
+      })
+
       it('leaves items out that isItemDisabled reports as disabled', async () => {
         const onValueChange = vi.fn()
         const { user } = await renderWindowed(render, {
