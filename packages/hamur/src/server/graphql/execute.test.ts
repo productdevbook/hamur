@@ -137,6 +137,48 @@ describe("plans", () => {
     expect(plans.collections - after).toBe(1)
   })
 
+  test("list literals and nested defaults are fresh for each call", async () => {
+    const schema = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse(`
+      input Options { ids: [Int!]! = [4, 5] }
+      type Query { reverse(ids: [Int!]!, options: Options = {}): [Int!]! }
+    `),
+      },
+    ]).schema!
+    const { run } = await setup(
+      {
+        Query: {
+          reverse: (_: unknown, { ids, options }: { ids: number[]; options: { ids: number[] } }) => [
+            ...ids.reverse(),
+            ...options.ids.reverse(),
+          ],
+        },
+      },
+      schema,
+    )
+    for (const source of [
+      "{ reverse(ids: [1, 2]) }",
+      "{ reverse(ids: [1, 2], options: {}) }",
+      "query($o: Options) { reverse(ids: [1, 2], options: $o) }",
+    ]) {
+      for (let i = 0; i < 2; i++) {
+        expect((await run(source, { o: {} })).data).toEqual({ reverse: [2, 1, 5, 4] })
+      }
+    }
+  })
+
+  test("primitive literal arguments share a frozen record", async () => {
+    const seen: unknown[] = []
+    const { run } = await setup({ Query: { echo: (_: unknown, args: unknown) => seen.push(args) } })
+    await run("{ echo(n: 2) }")
+    await run("{ echo(n: 2) }")
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(seen[1])
+    expect(Object.isFrozen(seen[0])).toBe(true)
+  })
+
   test("arguments that read a variable are coerced per request", async () => {
     const { run } = await setup({})
     const source = "query($n: Int) { echo(n: $n) }"

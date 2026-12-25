@@ -50,10 +50,7 @@ export async function createSourceEventStream(args: ExecuteArgs): Promise<AsyncI
   const info = group.info
   const path: Path = { prev: undefined, key: group.key }
   try {
-    if (info.argumentError !== undefined) throw info.argumentError
-    const values = info.dynamicArguments
-      ? coerceArguments(run.types, info.def!, info.argumentNodes, run.variables)
-      : info.staticArguments
+    const values = coerceArguments(run, info)
     const subscribe = run.resolvers.subscribers?.get(info.coordinate)
     if (!subscribe) throw new DiagnosticError(HAMUR_E2383, { coordinate: info.coordinate })
     const stream = await subscribe(args.rootValue, values, run.context, resolveInfo(run, info, path))

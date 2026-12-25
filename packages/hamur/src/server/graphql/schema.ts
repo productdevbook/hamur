@@ -43,6 +43,7 @@ export interface InputValueDef {
   readonly type: TypeRef
   readonly hasDefault: boolean
   readonly defaultValue?: unknown
+  readonly defaultLiteral?: ConstValueNode
   readonly deprecationReason?: string
 }
 
@@ -130,6 +131,7 @@ export interface CompactInputValue {
   d?: string
   r?: string
   dv?: unknown
+  dl?: ConstValueNode
 }
 export interface CompactAppliedDirective {
   n: string
@@ -238,6 +240,7 @@ function inputValueDef(value: CompactInputValue): InputValueDef {
     type: typeRefFromString(value.t),
     hasDefault: value.dv !== undefined,
     defaultValue: value.dv,
+    defaultLiteral: value.dl,
     deprecationReason: value.r,
   }
 }
@@ -1505,7 +1508,10 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
     if (node.description) value.d = node.description.value
     const reason = deprecationOf(node.directives)
     if (reason !== undefined) value.r = reason
-    if (node.defaultValue !== undefined) value.dv = defaultOf(node, label)
+    if (node.defaultValue !== undefined) {
+      value.dv = defaultOf(node, label)
+      if (value.dv !== null && typeof value.dv === "object") value.dl = node.defaultValue
+    }
     return value
   }
 
