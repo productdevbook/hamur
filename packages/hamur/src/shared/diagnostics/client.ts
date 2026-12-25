@@ -573,4 +573,11 @@ export const DIAGNOSTICS = {
       "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function.",
     fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`.",
   },
+  HAMUR_E3087: {
+    title: "A fetch key cannot be made from the request body",
+    message: "{url}: a fetch key cannot be made from a {type} body; give the call a key",
+    cause:
+      "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once.",
+    fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
