@@ -1218,7 +1218,7 @@ export function createCache<T>(
       swr: found.swr ?? true,
       maxResolveTime: resolveTime(found.maxResolveTime),
       clientMaxAge: found.clientMaxAge,
-      staleIfError: found.staleIfError,
+      staleIfError: found.staleIfError || undefined,
     }
     settled = { config: cacheConfig, id: lifetime?.id, value }
     return value
