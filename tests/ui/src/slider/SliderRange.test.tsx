@@ -51,6 +51,21 @@ describe('<Slider.Root /> range variables', () => {
     expect(inputs()[1].min).toBe('61')
   })
 
+  it('keeps values that start closer than the minimum distance inside their own bounds', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{
+          defaultValue: [2, 4],
+          minStepsBetweenValues: 5,
+          thumbCollisionBehavior: 'none',
+        }}
+      />,
+    )
+    expect(inputs().map((input) => input.value)).toEqual(['2', '4'])
+    expect(inputs()[0].max).toBe('2')
+    expect(inputs()[1].min).toBe('4')
+  })
+
   it('accepts a decimal step that leaves exactly the minimum distance', async () => {
     await render(
       <RangeSlider

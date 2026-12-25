@@ -357,18 +357,19 @@ function hasAllowedIn(
   granularity: TimeGranularity,
   bounds: TimePickerBounds,
 ) {
-  const sample = granularity === 'minute' ? 60_000 : 1000
+  const unit = granularity === 'minute' ? 60_000 : granularity === 'second' ? 1000 : 1
+  // An hour or a half day is sampled by the minute: the app's callback runs for every option.
+  const sample = Math.max(unit, span > 60_000 ? 60_000 : span > 1000 ? 1000 : 1)
   const min = bounds.min && parseTime(bounds.min) ? msOf(bounds.min) : 0
   const max = bounds.max && parseTime(bounds.max) ? msOf(bounds.max) : DAY - 1
   const within = (lower: number, upper: number) => {
-    const first = Math.max(from, lower)
-    const start = granularity === 'millisecond' ? first : Math.ceil(first / sample) * sample
-    const end = Math.min(from + span - 1, upper)
-    if (!bounds.isTimeUnavailable) return start <= end
-    for (let at = start; at <= end; at += sample - (at % sample)) {
+    const start = Math.ceil(Math.max(from, lower) / unit) * unit
+    const end = Math.floor(Math.min(from + span - 1, upper) / unit) * unit
+    if (start > end || !bounds.isTimeUnavailable) return start <= end
+    for (let at = start; at < end; at += sample - (at % sample)) {
       if (!bounds.isTimeUnavailable(toTime(at, granularity))) return true
     }
-    return false
+    return !bounds.isTimeUnavailable(toTime(end, granularity))
   }
   return min <= max ? within(min, max) : within(min, DAY - 1) || within(0, max)
 }

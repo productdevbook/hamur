@@ -1034,7 +1034,12 @@ function thumbBound(
   const { min, step, minStepsBetweenValues } = options
   const bound = neighbor - direction * step * minStepsBetweenValues
   const snapped = roundValueToStep(bound, step, min)
-  return String(snapped)
+  // The input would move a value that lies outside its own bounds.
+  return String(
+    direction < 0
+      ? Math.max(min, Math.min(snapped, values[index]))
+      : Math.min(options.max, Math.max(snapped, values[index])),
+  )
 }
 
 function getAriaValueText(state: SliderView, options: SliderOptions, props: InputSlotProps) {

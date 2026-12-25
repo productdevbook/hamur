@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import single from '../../../scripts/ui/reports/docs/time-picker.json'
 import range from '../../../scripts/ui/reports/docs/time-range-picker.json'
 import { emptyFieldParts, resolveFieldConfig } from '../src/dateField'
@@ -230,6 +230,14 @@ describe('initial focus', () => {
     expect(getTimePickerInitialKey(config24, list(null), { now: '15:20' })).toBe('16:00')
     expect(getTimePickerInitialKey(config24, list(null), { now: '23:20' })).toBe('06:00')
     expect(getTimePickerInitialKey(config24, list(null), {})).toBe('06:00')
+  })
+
+  it('asks the app about a bounded number of times for an hour with no free time', () => {
+    const isTimeUnavailable = vi.fn(() => true)
+    const config = resolveFieldConfig({ kind: 'time', locale: 'en-GB', granularity: 'millisecond' })
+    const hours = getTimeColumnOptions(config, emptyFieldParts(), 'hour', { isTimeUnavailable })
+    expect(hours.every((option) => option.unavailable)).toBe(true)
+    expect(isTimeUnavailable.mock.calls.length).toBeLessThanOrEqual(24 * 61)
   })
 
   it('starts a Column at the part of now', () => {
