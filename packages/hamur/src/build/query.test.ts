@@ -66,6 +66,21 @@ test("a save between reading a query entry and hashing the result rebuilds the t
   expect(runs).toBe(2)
 })
 
+test("a query builds once when its newly discovered dependency predates the build", async () => {
+  const app = await createApp({ "entry.ts": 'import "./dep.ts"', "dep.ts": "old" })
+  apps.push(app)
+  const file = join(app.root, "entry.ts")
+  const dep = join(app.root, "dep.ts")
+  await Bun.sleep(1100)
+  let runs = 0
+  const result = await stableBundle(file, async () => {
+    runs++
+    return { text: await Bun.file(dep).text(), inputs: [file, dep] }
+  })
+  expect(result.text).toBe("old")
+  expect(runs).toBe(1)
+})
+
 test("a query rechecks an import discovered during the build", async () => {
   const app = await createApp({ "entry.ts": 'import "./dep.ts"', "dep.ts": "old" })
   apps.push(app)

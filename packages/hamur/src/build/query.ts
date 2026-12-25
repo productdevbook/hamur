@@ -1,4 +1,5 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { stat } from "node:fs/promises"
 import { availableParallelism } from "node:os"
 import { basename, dirname, extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -78,9 +79,20 @@ export async function stableBundle(
   )
     return cached
   for (;;) {
+    // A file timestamp rounded down to the nearest second can still belong to this build.
+    const cutoff = Date.now() - 1000
     const result = await build()
     const hashes = await hashesOf(result.inputs)
-    if (result.inputs.every((input) => before.get(input) === hashes.get(input))) return { ...result, hashes }
+    const verified = await Promise.all(
+      result.inputs.map((input) => {
+        if (before.has(input)) return before.get(input) === hashes.get(input)
+        return stat(input).then(
+          ({ ctimeMs, mtimeMs }) => ctimeMs < cutoff && mtimeMs < cutoff,
+          () => false,
+        )
+      }),
+    )
+    if (verified.every(Boolean)) return { ...result, hashes }
     before = hashes
   }
 }
