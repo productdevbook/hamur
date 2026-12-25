@@ -6,7 +6,7 @@ import { join } from "node:path"
 import type { FormDataOptions } from "../app/action.ts"
 import { readBodyBytes } from "./body.ts"
 import { createEvent } from "./event.ts"
-import { readMultipart } from "./multipart.ts"
+import { multipartOf, readMultipart } from "./multipart.ts"
 import { fsDriver } from "./storage/drivers/fs.ts"
 import { createStorage } from "./storage/index.ts"
 
@@ -287,6 +287,33 @@ describe("malformed bodies answer 400 Invalid multipart body", () => {
 })
 
 describe("limits", () => {
+  for (const limit of ["field count", "body size"]) {
+    test(`exceeding the ${limit} before the first file cancels the upload`, async () => {
+      let cancelled = 0
+      const count = limit === "field count" ? 1001 : 1
+      const fields = Array.from({ length: count }, () => ({ name: "field", value: "text" }))
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(body([...fields, { name: "file", filename: "a.txt", value: "" }], { close: false }))
+        },
+        cancel() {
+          cancelled++
+        },
+      })
+      const event = eventOf(stream)
+      if (limit === "body size") {
+        expect(await multipartOf(event).leadingFields()).toEqual([["field", "text"]])
+        expect(await fail(readMultipart(event, { maxBodySize: 1 }))).toEqual({
+          status: 413,
+          message: "Request body is too large",
+        })
+      } else {
+        expect(await fail(readMultipart(event))).toEqual({ status: 413, message: "More than 1000 fields in the form" })
+      }
+      expect(cancelled).toBe(1)
+    })
+  }
+
   test("a content-length above maxBodySize answers 413 before a byte is read", async () => {
     const { stream, pulled } = chunked(body(SAMPLE), [10])
     const event = createEvent(
