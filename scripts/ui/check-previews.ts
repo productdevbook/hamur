@@ -150,6 +150,22 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'header') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await visit(fw, 'button', 1280)
+      for (const mode of ['light', 'dark']) {
+        await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), mode)
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+        if (extra) failures.push(fw + ' ' + mode + ' ' + extra)
+        if (process.env.PICTURES) {
+          const clip = { x: 900, y: 0, width: 380, height: 68 }
+          console.log('PIC ' + (await page.screenshot({ type: 'jpeg', clip })).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
