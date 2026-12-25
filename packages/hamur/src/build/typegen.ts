@@ -39,6 +39,7 @@ import { serviceWorkerEntry } from "../scan/service-worker.ts"
 import { buildLogger } from "../log/index.ts"
 import { existsSync } from "node:fs"
 import { sourcePackages } from "../adapter/source-packages.ts"
+import { mask } from "./source-scan.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { srcImportsKey } from "./island-imports.ts"
@@ -1547,8 +1548,11 @@ async function writeServiceWorkerTypes(hamur: HamurContext, present: boolean): P
   await Bun.write(join(dir, "env.d.ts"), envDts(true))
 }
 
-/** Adds `.hamur/tsconfig.sw.json` to the references of the app's solution `tsconfig.json` when it lists the contexts and lacks it. */
-async function referenceServiceWorker(hamur: HamurContext): Promise<void> {
+/**
+ * Keeps the reference to `.hamur/tsconfig.sw.json` in the app's solution `tsconfig.json`: added to a `references` list that
+ * lacks it while the app has a worker, and taken out again without one when it still reads as it was written.
+ */
+async function referenceServiceWorker(hamur: HamurContext, present: boolean): Promise<void> {
   const { rootDir, buildDir } = hamur.options
   const file = join(rootDir, "tsconfig.json")
   const path = `./${relative(rootDir, join(buildDir, "tsconfig.sw.json")).replace(/\\/g, "/")}`
@@ -1558,18 +1562,46 @@ async function referenceServiceWorker(hamur: HamurContext): Promise<void> {
   } catch {
     return
   }
-  if (text.includes("tsconfig.sw.json")) return
-  const references = /("references"\s*:\s*\[)([\s\S]*?)(\n?[ \t]*\])/.exec(text)
-  if (!references) return
-  const [whole, open, inner, close] = references as unknown as [string, string, string, string]
-  const entry = `{ "path": ${JSON.stringify(path)} }`
-  const added =
-    inner.trim() === "" ? `${open}\n    ${entry}${close}` : `${open}${inner.trimEnd()},\n    ${entry}${close}`
-  await Bun.write(
-    file,
-    text.replace(whole, () => added),
+  const changed = present ? withReference(text, path) : withoutReference(text, path)
+  if (changed === undefined) return
+  await Bun.write(file, changed)
+  buildLogger("hamur").info(
+    present
+      ? `added ${path} to the references of tsconfig.json`
+      : `removed ${path} from the references of tsconfig.json`,
   )
-  buildLogger("hamur").info(`added ${path} to the references of tsconfig.json`)
+}
+
+const referenceEntry = (path: string): string => `{ "path": ${JSON.stringify(path)} }`
+
+/** The end of the last thing before `to` that is not a space or a comment. */
+const codeEnd = (code: string, to: number): number => code.slice(0, to).trimEnd().length
+
+function withReference(text: string, path: string): string | undefined {
+  if (text.includes("tsconfig.sw.json")) return undefined
+  const code = mask(text, { jsx: false, keepStrings: true })
+  const list = /"references"\s*:\s*\[/.exec(code)
+  if (!list) return undefined
+  const close = mask(text, { jsx: false }).indexOf("]", list.index + list[0].length)
+  if (close === -1) return undefined
+  const last = codeEnd(code, close)
+  const comma = "[,".includes(code[last - 1]!) ? "" : ","
+  const end = text.slice(0, close).trimEnd().length
+  return `${text.slice(0, last)}${comma}${text.slice(last, end)}\n    ${referenceEntry(path)}${text.slice(end)}`
+}
+
+function withoutReference(text: string, path: string): string | undefined {
+  const entry = referenceEntry(path)
+  const code = mask(text, { jsx: false, keepStrings: true })
+  const at = code.indexOf(entry)
+  if (at === -1) return undefined
+  const before = codeEnd(code, at)
+  const start = text.slice(0, at).trimEnd().length
+  let after = at + entry.length
+  if (code[before - 1] === ",") return `${text.slice(0, before - 1)}${text.slice(before, start)}${text.slice(after)}`
+  const next = after + code.slice(after).search(/\S/)
+  if (code[next] === ",") after = next + 1
+  return `${text.slice(0, start)}${text.slice(after)}`
 }
 
 /** Writes `.hamur/tsconfig.json`, the four context tsconfigs and `.hamur/types/*.d.ts`, `hamur.d.ts` referencing every type file. */
@@ -1634,7 +1666,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   for (const [name, config] of Object.entries(contexts))
     await Bun.write(join(buildDir, `tsconfig.${name}.json`), tsconfigText(config))
   await writeServiceWorkerTypes(hamur, contexts.sw !== undefined)
-  if (contexts.sw) await referenceServiceWorker(hamur)
+  await referenceServiceWorker(hamur, contexts.sw !== undefined)
   await writeDoorTypes(hamur)
   await writeLayerTsconfigs(hamur, root)
   writeIslandReferences(hamur)
@@ -1685,9 +1717,11 @@ async function writeTemplatesOutsideTypes(hamur: HamurContext, templates: TypeTe
     const contents = await template.getContents(hamur)
     if (contents !== undefined) await Bun.write(join(dir, template.filename), contents)
   }
-  const kept = new Set(templates.map(({ filename }) => filename))
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (!kept.has(entry.name)) await rm(join(dir, entry.name), { recursive: true, force: true })
+  const kept = templates.map(({ filename }) => join(dir, filename))
+  for (const name of await readdir(dir, { recursive: true })) {
+    const path = join(dir, name)
+    if (!kept.some((file) => file === path || file.startsWith(`${path}${sep}`)))
+      await rm(path, { recursive: true, force: true })
   }
 }
 
