@@ -233,4 +233,10 @@ export const DIAGNOSTICS = {
     cause: "Polar accepted the refund, but the separate request to end the subscription failed.",
     fix: "Retry refundOrder with the same ID and revoke set to true, or end the subscription in Polar.",
   },
+  HAMUR_W7236: {
+    title: "A one-time refund left benefits open",
+    message: "order {order} was already refunded without revoking its benefits. End access in Polar",
+    cause: "Polar can revoke one-time benefits only when issuing the refund.",
+    fix: "Revoke the benefits in Polar. Do not send another refund.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

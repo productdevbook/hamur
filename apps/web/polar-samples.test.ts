@@ -66,3 +66,27 @@ test("the config the payments guide starts with needs no variable, and the one i
   expect(sandbox.output).toContain('polar.server is "sandbox" in a production build')
   expect(sandbox.code).toBe(0)
 }, 180_000)
+
+test("the duplicate payment listener retries busy and reports other refusals", async () => {
+  const result = await run([
+    "--eval",
+    `
+    import {mock,expect} from "bun:test"
+    import {fail} from "hamur/server"
+    let reason="busy",id
+    mock.module("@hamur/polar/server",()=>({
+      polarRequest:async()=>({refundable_amount:100}),
+      refundOrder:async(_,options)=>{id=options.id;return fail(409,{reason})}
+    }))
+    const {default:listener}=await import("./start/refund-duplicate.ts")
+    const logged=[]
+    const tell=()=>listener.run({order:"sale",duplicateOf:"earlier",reason:"purchase",amount:110,tax:10},{log:{warn:(...args)=>logged.push(args)}})
+    await expect(tell()).rejects.toThrow()
+    expect(id).not.toBe("sale")
+    reason="disputed"
+    await tell()
+    expect(JSON.stringify(logged)).toContain("disputed")
+  `,
+  ])
+  expect(result).toEqual({ output: "", code: 0 })
+})
