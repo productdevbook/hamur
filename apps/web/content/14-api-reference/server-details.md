@@ -493,6 +493,7 @@ The sample guards the document only. The page of `server.openapi.ui` still opens
 
 - On the `cloudflare` preset, `createFetch({ binding: "API" })` makes a client whose `/` URLs call `env.API.fetch` of a [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/), so one Worker calls another without a public request.
 - Declare the binding in `services` of the wrangler config.
+- Request memoization and `serverCache` keep a separate answer for each binding and for the local app, even when they use the same path.
 - Method, headers, body, `query`, JSON handling, `retry` and `FetchError` are those of `$fetch`; the request's host is `http://localhost`, or the origin of `event` when you pass one, and a URL that is absolute still goes to the network.
 - A name that is not in the env throws `createFetch binding "API" is not in the env`, and on any other preset the call throws `createFetch binding needs the cloudflare preset`.
 - `binding` is a `hamur/server` option only; `createFetch` of `hamur/app` does not take it.
