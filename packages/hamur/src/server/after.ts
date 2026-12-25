@@ -110,7 +110,7 @@ export function after(event: HamurEvent, fn: () => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "after", verb: "takes" })
   const state = stateOf(event)
   const task = keepIdentity(fn)
-  if (state.ended) return keep(event, run(state, event, task))
+  if (state.ended && !state.queue.length) return keep(event, run(state, event, task))
   state.queue.push(task)
   keepDone(event, state)
 }
