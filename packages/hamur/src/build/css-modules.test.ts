@@ -9,6 +9,7 @@ import {
   camelCase,
   classMap,
   cssEscape,
+  cssModulesPlugin,
   moduleSource,
   scopeCss,
   scopedName,
@@ -114,6 +115,19 @@ test("scopeCss reads composes of this file, of another file and of global, and r
   expect(composed).toEqual(["./other.module.css"])
 })
 
+test("composed classes follow forward references once in declaration order and stop at cycles", () => {
+  const { locals } = scope(".primary { composes: button button } .button { composes: base } .base { composes: button }")
+  expect(locals.get("primary")).toEqual(["a_primary", "a_button", "a_base"])
+  expect(locals.get("button")).toEqual(["a_button", "a_base"])
+  expect(locals.get("base")).toEqual(["a_base", "a_button"])
+})
+
+test("comments around a composition stay in the CSS and a comment opener in a string stays text", () => {
+  const { css, locals } = scope('/* owner */ .a /* name */ { /* note */ composes: b; content: "/*"; }')
+  expect(locals.get("a")).toEqual(["a_a", "a_b"])
+  expect(css).toBe('/* owner */ .a_a /* name */ {/* note */ content: "/*"; }')
+})
+
 test("composes outside a rule of one class is an error", () => {
   expect(() => scope(".a .b { composes: c }")).toThrow(
     "app/a.module.css: HAMUR_E1429 composes is allowed only in a rule whose selector is one class, such as .a { composes: b }",
@@ -179,6 +193,32 @@ test("moduleSource exports the map by default and each identifier key by name", 
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+test("both builds export the full chain through a second CSS module", async () => {
+  const app = await createApp({
+    "app/entry.ts": 'export {default} from "./a.module.css"',
+    "app/a.module.css": '.primary { composes: button from "./b.module.css" }',
+    "app/b.module.css": ".button { composes: base } .base { color: red }",
+  })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  const name = (file: string, local: string) =>
+    scopedName(
+      hamur.options.build.cssModules.generateScopedName,
+      app.root,
+      join(app.root, "app", file + ".module.css"),
+      local,
+    )
+  const expected = [name("a", "primary"), name("b", "button"), name("b", "base")].join(" ")
+  for (const target of ["client", "server"] as const) {
+    const result = await Bun.build({
+      entrypoints: [join(app.root, "app/entry.ts")],
+      plugins: [cssModulesPlugin(hamur, target)],
+      target: target === "client" ? "browser" : "bun",
+    })
+    expect(await result.outputs.find((output) => output.kind === "entry-point")!.text()).toContain(expected)
+  }
 })
 
 test("composes from a package path fails the client build with a code", async () => {
