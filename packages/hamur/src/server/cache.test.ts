@@ -1198,7 +1198,50 @@ describe("cache tags", () => {
     expect(await get()).toBe("outer 3 inner 2")
   })
 
-  test("a fill revalidated during its run is not stored, and neither is a fill that joined it later", async () => {
+  for (const declared of [true, false]) {
+    test(`readers after expiry share a new fill for a ${declared ? "declared" : "late"} tag`, async () => {
+      sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())
+      const started = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      const second = Promise.withResolvers<void>()
+      let runs = 0
+      const fn = defineCachedFunction(
+        async () => {
+          const run = ++runs
+          if (run === 1) {
+            started.resolve()
+            await release.promise
+          } else second.resolve()
+          if (!declared) await cacheTag(useEvent(), "posts")
+          return run
+        },
+        { maxAge: 60, base: freshBase(), tags: declared ? ["posts"] : [] },
+      )
+      const read = () => withEvent(event(), () => fn())
+      const first = read()
+      await started.promise
+      const early = read()
+      await Bun.sleep(5)
+      await revalidateTag("posts")
+      const late = [read(), read()]
+      try {
+        if (declared) await second.promise
+        else {
+          await Bun.sleep(5)
+          expect(runs).toBe(1)
+          await revalidateTag("posts")
+        }
+      } finally {
+        release.resolve()
+      }
+      expect(await Promise.all([first, early])).toEqual([1, 1])
+      expect(await Promise.all(late)).toEqual([2, 2])
+      expect(await read()).toBe(2)
+      expect(runs).toBe(2)
+    })
+  }
+
+  test.each(["stale" as const, "expire" as const])("nested reads after %s share only valid fills", async (mode) => {
     sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())
     await revalidateTag("posts")
     const store = memoryDriver()
@@ -1240,12 +1283,18 @@ describe("cache tags", () => {
     })
     const first = withEvent(event("/f"), () => posts())
     await running
-    await revalidateTag("posts")
+    await revalidateTag("posts", { mode })
     const joined = text(pageOf, event("/j"))
     await joining
     await Bun.sleep(0)
     release()
     expect(await first).toBe(1)
+    if (mode === "expire") {
+      expect(await joined).toBe("outer 1 inner 2")
+      expect(await text(pageOf, event("/j"))).toBe("outer 1 inner 2")
+      expect(runs).toEqual({ outer: 1, inner: 2 })
+      return
+    }
     expect(await joined).toBe("outer 1 inner 1")
     expect(await text(pageOf, event("/j"))).toBe("outer 2 inner 2")
     expect(await text(pageOf, event("/j"))).toBe("outer 2 inner 2")
