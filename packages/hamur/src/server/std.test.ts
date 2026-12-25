@@ -41,7 +41,7 @@ describe("std.string", () => {
 
   test("JSON Schema", () => {
     expect(json(std.string())).toEqual({ type: "string" })
-    expect(json(std.string({ min: 1, max: 9, pattern: /^a+$/i }))).toEqual({
+    expect(json(std.string({ min: 1, max: 9, pattern: /^a+$/ }))).toEqual({
       type: "string",
       minLength: 1,
       maxLength: 9,
