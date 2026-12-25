@@ -12,6 +12,7 @@ import {
   findSelectionIndex,
   flattenLeafItems,
   getClearedSelection,
+  getComboboxFieldStringValue,
   isClearVisible,
   isGroupedItems,
   resolveClearedQueryHighlight,
@@ -661,8 +662,12 @@ export function createComboboxRuntime(kernel: PopupKernel, host: ComboboxRuntime
 
   function serializedValue() {
     const a = aria()
-    const raw = a.selectionMode === 'none' ? a.inputValue : a.selectedValue
-    return Array.isArray(raw) ? '' : stringifyAsValue(raw, a.itemToStringValue)
+    if (Array.isArray(a.selectedValue)) return ''
+    return String(
+      getComboboxFieldStringValue(a.selectionMode, a.inputValue, a.selectedValue, (item) =>
+        stringifyAsValue(item, a.itemToStringValue),
+      ) ?? '',
+    )
   }
 
   function forceMount() {

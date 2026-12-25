@@ -721,7 +721,16 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
     else fn()
   }
   const synced = () => state.typed === null || stale
+  const draftMessage = 'Please enter a number.'
+  const setDraftValidity = (invalid: boolean) => {
+    const hidden = state.inputElement
+    if (!hidden) return
+    if (invalid ? hidden.validity.customError : hidden.validationMessage !== draftMessage) return
+    hidden.setCustomValidity(invalid ? draftMessage : '')
+    void hidden.form
+  }
   const sync = () => {
+    setDraftValidity(false)
     stale = false
     set('typed', null)
   }
@@ -733,6 +742,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
   const show = (text: string) => {
     if (text === formatNumberFieldValue(state.value, options().locale, options().format)) sync()
     else {
+      setDraftValidity(false)
       set('typed', text)
       stale = true
     }
@@ -1099,6 +1109,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       instance.batch(() => {
         stale = false
         set('typed', text)
+        setDraftValidity(action.type === 'text' && action.value === null)
         if (action.type === 'clear') setValue(null, REASONS.inputClear, event)
         else if (action.value !== null) setValue(action.value, REASONS.inputChange, event)
       })
@@ -1173,6 +1184,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       pendingCaret = result.caret
       instance.batch(() => {
         stale = false
+        setDraftValidity(false)
         set('typed', result.text)
         setValue(result.value, REASONS.inputPaste, event)
       })

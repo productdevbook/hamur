@@ -31,6 +31,8 @@ export interface ToolbarView {
 export interface ToolbarApi extends RovingFocusRootApi, RovingFocusSlotsApi {
   /** Keeps `disabledIndices` to the items' metadata; returns the stop. */
   watchItems(): () => void
+  /** Calls `fn` now and each time the root's `disabled` turns; returns the stop. */
+  watchDisabled(fn: () => void): () => void
 }
 
 const on = (flag: boolean | undefined) => (flag ? '' : undefined)
@@ -154,7 +156,12 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
     }),
   ],
   state: () => ({ disabledIndices: undefined as number[] | undefined }),
-  api: (context): Pick<ToolbarApi, 'watchItems'> => ({
+  api: (context): Pick<ToolbarApi, 'watchItems' | 'watchDisabled'> => ({
+    watchDisabled: (fn) =>
+      context.instance.watch((tracker) => {
+        void (context.instance.view(tracker).options as ToolbarFlags).disabled
+        fn()
+      }),
     watchItems() {
       const { roving } = context.instance.api as ToolbarApi
       return roving.subscribe(() => {
@@ -184,7 +191,7 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
       props: {
         disabled: /* @__PURE__ */ opt.boolean({
           default: false,
-          doc: 'When `true` all toolbar items in the group are disabled.',
+          doc: 'Disables the buttons and inputs in the group. Links remain usable.',
         }),
       },
       attrs: {
@@ -216,6 +223,36 @@ export const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
         ...itemAttrs,
         'aria-disabled': (state, options, props) =>
           isToolbarItemDisabled(state, options, props) ? 'true' : undefined,
+      },
+      live: {
+        disabled: (state, options, props) =>
+          on(isToolbarItemDisabled(state, options, props) && !isFocusable(props)),
+      },
+      bind(el, part) {
+        if (el.tagName !== 'INPUT') return
+        const input = el as HTMLInputElement
+        let madeReadOnly = false
+        const sync = () => {
+          if (
+            isToolbarItemDisabled(part.state, part.options, part.props) &&
+            isFocusable(part.props)
+          ) {
+            if (!input.readOnly) {
+              input.readOnly = true
+              madeReadOnly = true
+            }
+          } else if (madeReadOnly) {
+            input.readOnly = false
+            madeReadOnly = false
+          }
+        }
+        const stopRoot = part.api.watchDisabled(sync)
+        const stop = part.watchProps?.(sync)
+        return () => {
+          stopRoot()
+          stop?.()
+          if (madeReadOnly) input.readOnly = false
+        }
       },
       on: {
         click: preventWhenDisabled,

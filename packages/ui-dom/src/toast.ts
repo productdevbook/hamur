@@ -136,13 +136,10 @@ export class ToastController<T extends ToastLike> {
     }
 
     const toast = state.toasts[index]
-    if (!skipOnRemove) {
-      toast?.onRemove?.()
-    }
-
     const newToasts = [...state.toasts]
     newToasts.splice(index, 1)
     this.setToasts(newToasts)
+    if (!skipOnRemove) toast?.onRemove?.()
   }
 
   addToast = (toast: Partial<Omit<T, 'updateKey'>>): string => {
@@ -283,6 +280,9 @@ export class ToastController<T extends ToastLike> {
       this.clearTimer(toastId)
     }
 
+    const closing = toastsToClose[0]?.ref?.current
+    const moveFocus =
+      closeAll || (closing && contains(closing, activeElement(ownerDocument(closing))))
     const endingToasts = toasts.map((item) =>
       closeAll || item.id === toastId
         ? { ...item, transitionStatus: 'ending' as const, height: 0 }
@@ -297,7 +297,7 @@ export class ToastController<T extends ToastLike> {
       }
     })
 
-    this.handleFocusManagement(toastId)
+    if (moveFocus) this.handleFocusManagement(toastId)
   }
 
   promiseToast = <Value>(

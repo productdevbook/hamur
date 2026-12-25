@@ -892,7 +892,7 @@
     },
     "media-player": {
       "min": 156480,
-      "gzip": 46313
+      "gzip": 46845
     },
     "mention-input": {
       "min": 349879,
@@ -1538,7 +1538,7 @@
     },
     "media-player": {
       "min": 167129,
-      "gzip": 46311
+      "gzip": 46781
     },
     "mention-input": {
       "min": 337120,
@@ -2400,11 +2400,11 @@
     },
     "time-picker": {
       "min": 522815,
-      "gzip": 136047
+      "gzip": 137638
     },
     "time-range-picker": {
       "min": 534188,
-      "gzip": 137187
+      "gzip": 138815
     },
     "timer": {
       "min": 92873,
@@ -2834,7 +2834,7 @@
     },
     "media-player": {
       "min": 150823,
-      "gzip": 44527
+      "gzip": 44989
     },
     "mention-input": {
       "min": 332514,
@@ -3484,7 +3484,7 @@
     },
     "media-player": {
       "min": 157215,
-      "gzip": 46163
+      "gzip": 46747
     },
     "mention-input": {
       "min": 338843,
@@ -3648,7 +3648,7 @@
     },
     "slider": {
       "min": 106780,
-      "gzip": 32448
+      "gzip": 32790
     },
     "sortable-list": {
       "min": 134870,

@@ -2,7 +2,7 @@ import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
 import { parseCookies } from "../shared/cookie.ts"
-import { platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls } from "./lambda-shared.ts"
 
 /** The members of `@azure/functions` v4's `HttpRequest` that the converter reads. */
 export interface AzureHttpRequest {
@@ -120,9 +120,7 @@ export default function serve(handler: AppHandler, options: { azure?: { swa?: bo
     handler: async (request: AzureHttpRequest, _context?: unknown): Promise<AzureHttpResponse> => {
       if (isRefusedMethod(request.method)) return fromResponse(notImplemented())
       const call = platformCalls(handler, await toRequest(request, swa), undefined)
-      const result = await fromResponse(await call.response)
-      await call.settle()
-      return result
+      return finish(call.response.then(fromResponse), call.settle)
     },
   }
 }

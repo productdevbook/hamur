@@ -1043,6 +1043,26 @@ describe.skipIf(!ported)('<Popconfirm />', () => {
   })
 
   describe('dismissing while pending', () => {
+    it('keeps the original trigger when a different row is pressed during confirmation', async () => {
+      const handle = Popconfirm.createHandle()
+      const gate = deferred()
+      const { user } = await render(
+        <div>
+          <Popconfirm.Trigger handle={handle} data-testid="other">
+            Other row
+          </Popconfirm.Trigger>
+          <Scene handle={handle} rootProps={{ modal: false, onConfirm: () => gate.promise }} />
+        </div>,
+      )
+      await openWith(user)
+      await press(user, confirm())
+      await press(user, byTestId('other'))
+      expect(trigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(byTestId('other')).toHaveAttribute('aria-expanded', 'false')
+      await act(async () => gate.resolve())
+      await waitForClosed()
+    })
+
     const refused = [
       {
         name: 'a press outside',

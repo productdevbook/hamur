@@ -47,4 +47,4 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
   server/index.mjs                     export { handler }
 ```
 
-`handler(event, context)` is the function Stormkit's `@stormkit/serverless` wrapper produces: `event` is `{ url, path, method, body, headers }` and the answer is `{ statusCode, headers, body }`, or `buffer` (base64) for a binary body, so a streamed answer is read to its end and sent whole. A body over `server.maxRequestBodySize` is answered `413`. Do not set an output folder in Stormkit: it takes precedence over `.stormkit/`.
+`handler(event, context)` is the function Stormkit's `@stormkit/serverless` wrapper produces: `event` is `{ url, path, method, body, headers }` and the answer is `{ statusCode, headers, body }`, or `buffer` (base64) for a binary body, so a streamed answer is read to its end and sent whole. Text responses keep a leading UTF-8 byte order mark. Invalid UTF-8 is sent as a base64 `buffer` to preserve the original bytes. A body over `server.maxRequestBodySize` is answered `413`. Do not set an output folder in Stormkit: it takes precedence over `.stormkit/`.

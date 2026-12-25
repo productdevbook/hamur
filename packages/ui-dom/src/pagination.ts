@@ -628,11 +628,10 @@ export const paginationPrimitive = /* @__PURE__ */ definePrimitive({
         const current = model()
         if (!Number.isFinite(pageSize) || pageSize < 1 || pageSize === current.pageSize) return
         if (!context.change('pageSize', pageSize, { reason: REASONS.pageSizeChange, event })) return
-        commit(
-          getPaginationPageAfterPageSizeChange(current.page, current.pageSize, pageSize),
-          REASONS.pageSizeChange,
-          event,
-        )
+        const page = getPaginationPageAfterPageSizeChange(current.page, current.pageSize, pageSize)
+        if (page !== current.page) {
+          context.change('value', page, { reason: REASONS.pageSizeChange, event })
+        }
       },
       watchStatus(element) {
         const tracker = new PaginationStatusTracker()
