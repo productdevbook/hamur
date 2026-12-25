@@ -24,6 +24,7 @@ The rules, limits and error messages behind the [Server](/server) guide. The sig
 - `handlerMiddleware` and `middleware` must be array literals, and every entry of `handlerMiddleware` an imported name, because the client stub embeds its client part.
 - `export { a, b as c } from "./x.ts"` and `export * from "./x/index.ts"` are followed to any depth.
 - A handler is `const a = defineHandler({ … })` at the top level of its file, with any name, in any folder; `server/index.ts` itself defines nothing.
+- When a file exports one handler under several names, as in `export { save, save as oldSave }`, both names share one client stub.
 - A constant, a class or a factory call in the chain fails: `server/index.ts: export "a" is not defined with defineHandler: the build reads \`const a = defineHandler({ … })\` at its definition and runs nothing`.
 - A star over a file with helpers therefore fails; name the handlers instead.
 - Two stars that provide one name fail: `server/index.ts: export "same" comes from both ./a.ts and ./b.ts; JavaScript would drop it. Name one: export { same } from "./a.ts"`.

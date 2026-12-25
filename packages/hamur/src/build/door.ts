@@ -154,6 +154,15 @@ function typeEnd(masked: string, start: number): number {
   return masked.length
 }
 
+export function* handlerDeclarations(masked: string, level = topLevel(masked)) {
+  const calls = findCalls(masked, [DEFINE])
+  for (const match of masked.matchAll(/(?<![\w$.])(export\s+)?const\s+([\w$]+)\s*(?::[^=]+)?=\s*/g)) {
+    if (!level[match.index]) continue
+    const call = calls.find((found) => found.start === match.index + match[0].length)
+    yield { name: match[2]!, exported: !!match[1], start: match.index, call }
+  }
+}
+
 function parseModule(file: string): ParsedModule {
   const code = readFileSync(file, "utf8")
   const masked = mask(code, { jsx: jsxOf(file) })
@@ -191,15 +200,12 @@ function parseModule(file: string): ParsedModule {
     parsed.stars.push({ specifier: from.specifier, ...(match[1] ? { namespace: match[1] } : {}) })
   }
 
-  const calls = findCalls(masked, [DEFINE])
-  for (const match of masked.matchAll(/(?<![\w$.])(export\s+)?const\s+([\w$]+)\s*(?::[^=]+)?=\s*/g)) {
-    if (!level[match.index]) continue
-    const call = calls.find((found) => found.start === match.index + match[0].length)
+  for (const { name, exported, start, call } of handlerDeclarations(masked, level)) {
     if (call) {
-      parsed.definitions.add(match[2]!)
-      parsed.spans.push({ start: match.index, end: withSemicolon(masked, call.close + 1) })
-      if (match[1]) parsed.named.push({ exported: match[2]!, local: match[2]! })
-    } else if (match[1]) parsed.declared.push(match[2]!)
+      parsed.definitions.add(name)
+      parsed.spans.push({ start, end: withSemicolon(masked, call.close + 1) })
+      if (exported) parsed.named.push({ exported: name, local: name })
+    } else if (exported) parsed.declared.push(name)
   }
 
   for (const match of masked.matchAll(
