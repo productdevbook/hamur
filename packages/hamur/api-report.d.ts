@@ -12340,7 +12340,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1284: {
       readonly title: "A public file comes from two sources"
       readonly message: "public file {path} comes from {first} and from {second}"
-      readonly cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file."
+      readonly cause: "Two prerendered URLs write the same file, or two sources among `public/`, an `addPublicAssets` directory and an emitted file share a path."
       readonly fix: "Remove one source or rename its file."
     }
     readonly HAMUR_E1285: {
@@ -25385,7 +25385,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1284: {
       readonly title: "A public file comes from two sources"
       readonly message: "public file {path} comes from {first} and from {second}"
-      readonly cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file."
+      readonly cause: "Two prerendered URLs write the same file, or two sources among `public/`, an `addPublicAssets` directory and an emitted file share a path."
       readonly fix: "Remove one source or rename its file."
     }
     readonly HAMUR_E1285: {

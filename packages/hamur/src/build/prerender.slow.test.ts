@@ -42,6 +42,14 @@ test("pageLinks scans href attributes in every quoting style and decodes entitie
   expect(pageLinks(html)).toEqual(["/a?x=1&y=2", "/b", "/c"])
 })
 
+test("pageLinks skips inert anchors and reads past quoted angle brackets", () => {
+  expect(
+    pageLinks(`<!-- <a href="/old"> --><script>const text = '<a href="/script">'</script>
+    <style>body::before { content: '<a href="/style">' }</style>
+    <a title="price > 20" href="/products/42">item</a>`),
+  ).toEqual(["/products/42"])
+})
+
 test("linkPath keeps same-origin app paths below baseURL without query or hash", () => {
   expect(linkPath("/blog/a?x=1#h", "http://localhost/", "/")).toBe("/blog/a")
   expect(linkPath("second", "http://localhost/blog/first", "/")).toBe("/blog/second")
@@ -588,6 +596,24 @@ test("generate does not request crawled links to public files or to file-like pa
   expect(log).toContain("/feed.xml")
   expect(await outFile(root, "public/feed.xml").text()).toBe("<feed/>")
   expect(log).toContain("/v1.2")
+})
+
+test("the crawl follows a dotted page param but skips files matched only by a catch-all", async () => {
+  const { root } = await linked(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/people/jane.doe">profile</a><a href="/logo.png">logo</a>';`,
+      "app/pages/people/[name].ts": `export default () => "<h1>profile</h1>";`,
+      "app/pages/[...rest].ts": `export default () => "fallback";`,
+      "middleware log": LOGGER,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+  )
+  await Bun.write(requestLog(root), "")
+  expect((await generate(root, { REQUEST_LOG: requestLog(root) })).code).toBe(0)
+  const log = (await Bun.file(requestLog(root)).text()).split("\n")
+  expect(log).toContain("/people/jane.doe")
+  expect(log).not.toContain("/logo.png")
+  expect(await outFile(root, "public/people/jane.doe").text()).toContain("<h1>profile</h1>")
 })
 
 test("prerenderRoutes queues the paths a seeded handler names, as a crawled link, with crawl off", async () => {

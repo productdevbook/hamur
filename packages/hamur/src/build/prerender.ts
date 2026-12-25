@@ -86,10 +86,10 @@ import {
   type PrerenderServer,
 } from "./prerender-server.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { HAMUR_E1284 } from "../shared/diagnostics/build/HAMUR_E1284.ts"
 import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"
 
 export const ORIGIN = "http://localhost"
-const HREF = /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#39;": "'", "&lt;": "<", "&gt;": ">" }
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308])
 
@@ -201,16 +201,26 @@ const isFile = (file: string) =>
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const isOk = (answer: PrerenderAnswer) => answer.status >= 200 && answer.status <= 299
 
-/** `<a href>` values of a page, by attribute scan; entities in the value are decoded. */
-export function pageLinks(html: string): string[] {
-  return [...html.matchAll(HREF)].map((match) =>
-    (match[1] ?? match[2] ?? match[3] ?? "").replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!),
-  )
-}
-
 const TAG = /<([a-zA-Z][^\s>/]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 const INERT = /<(script|style)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi
+
+/** `<a href>` values of a page, by attribute scan; entities in the value are decoded. */
+export function pageLinks(html: string): string[] {
+  const links: string[] = []
+  for (const [, tag, attributes] of html.replace(INERT, "").matchAll(TAG)) {
+    if (tag!.toLowerCase() !== "a") continue
+    for (const [, name, quoted, single, bare] of attributes!.matchAll(ATTRIBUTE)) {
+      if (name!.toLowerCase() !== "href") continue
+      const value = quoted ?? single ?? bare
+      if (value !== undefined) links.push(decodeAttribute(value))
+      break
+    }
+  }
+  return links
+}
+
+const decodeAttribute = (value: string) => value.replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!)
 
 /** The `action` of each `<form>` of a page and the `formaction` of each other element, by attribute scan; entities decoded. */
 export function formActions(html: string): string[] {
@@ -218,10 +228,7 @@ export function formActions(html: string): string[] {
   for (const [, tag, attributes] of html.replace(INERT, "").matchAll(TAG)) {
     const own = tag!.toLowerCase() === "form" ? "action" : "formaction"
     for (const [, name, quoted, single, bare] of attributes!.matchAll(ATTRIBUTE))
-      if (name!.toLowerCase() === own)
-        actions.push(
-          (quoted ?? single ?? bare ?? "").replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!),
-        )
+      if (name!.toLowerCase() === own) actions.push(decodeAttribute(quoted ?? single ?? bare ?? ""))
   }
   return actions
 }
@@ -233,7 +240,7 @@ export function pageIds(html: string): Set<string> {
     for (const [, name, quoted, single, bare] of attributes!.matchAll(ATTRIBUTE)) {
       const key = name!.toLowerCase()
       if (key !== "id" && !(key === "name" && tag!.toLowerCase() === "a")) continue
-      ids.add((quoted ?? single ?? bare ?? "").replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!))
+      ids.add(decodeAttribute(quoted ?? single ?? bare ?? ""))
     }
   }
   return ids
@@ -1027,14 +1034,6 @@ async function prerenderRoutes(
   const publicOrigin = startOrigin(options.app.origin, process.env)
   const publicDir = join(options.outputDir, "public")
 
-  const pagePaths = new Set(
-    records
-      .map((route) => route.path)
-      .filter((path) => !isDynamicPage(path))
-      .map(pageUrl)
-      .map(trimSlash),
-  )
-
   /** The server route that answers `path`, which comes before every page but one of the same shape. */
   function serverRouteOf(path: string): { route?: ServerRouteRecord } | undefined {
     try {
@@ -1065,9 +1064,10 @@ async function prerenderRoutes(
     const own = name && inside(options.publicDir, name)
     if (own && (await isFile(own))) return true
     if (path.slice(path.lastIndexOf("/") + 1).indexOf(".") <= 0) return false
-    if (pagePaths.has(trimSlash(path))) return false
     try {
-      return getRoutes.match(path) === undefined
+      if (getRoutes.match(path)) return false
+      const page = table.match(path)
+      return !page || paramsOf(pagePatterns(page)[0]!).some(({ array }) => array)
     } catch {
       return true
     }
@@ -1076,7 +1076,7 @@ async function prerenderRoutes(
   const kept = new Set<string>()
   const claimed = new Set<string>()
   const below = new Map<string, string>()
-  const pageFiles = new Set<string>()
+  const pageFiles = new Map<string, string>()
 
   /** Registers `name` as a file; throws when a parent is already a file or `name` is already a directory. */
   function claim(name: string): void {
@@ -1115,6 +1115,7 @@ async function prerenderRoutes(
     file: string,
     body: string | Uint8Array | (() => Promise<string | Uint8Array | StoredBody>),
     skipped: string,
+    documentPath?: string,
   ): Promise<boolean> {
     const name = nameOf(file)
     const own = inside(options.publicDir, name)
@@ -1131,6 +1132,14 @@ async function prerenderRoutes(
     }
     const target = inside(publicDir, name)
     if (!target) throw new Error(`cannot write ${name} outside the output`)
+    if (documentPath !== undefined) {
+      const first = pageFiles.get(name)
+      if (first !== undefined && first !== documentPath) {
+        problems.push(new DiagnosticError(HAMUR_E1284, { path: name, first, second: documentPath }).message)
+        return false
+      }
+      pageFiles.set(name, documentPath)
+    }
     claim(name)
     await mkdir(dirname(target), { recursive: true })
     const content = typeof body === "function" ? await body() : body
@@ -1379,6 +1388,7 @@ async function prerenderRoutes(
         return content()
       },
       skipped,
+      REDIRECT_STATUS.has(page.status) ? undefined : page.path,
     )
     if (stored !== undefined) await rm(stored, { force: true })
     if (!wrote) return false
@@ -1483,7 +1493,6 @@ async function prerenderRoutes(
       if (seedTags) await writeSeed(canonical(trimSlash(path)), response.status, headers, body, seedTags)
       if (isHtml) recordHtml(path, html)
     } else {
-      pageFiles.add(nameOf(file))
       if (
         await writePage(
           { path, status: response.status, headers: new Headers(headers), body, links, prerenderRoutes: () => {} },
@@ -1503,6 +1512,7 @@ async function prerenderRoutes(
           stored.set(path, {
             cacheKey,
             status: response.status,
+            html: isHtml,
             files: [nameOf(file)],
             links: crawl && isHtml ? links : [],
             ...(handed.length ? { handed } : {}),
@@ -1563,8 +1573,7 @@ async function prerenderRoutes(
     for (const { pattern, rule } of rules.match(path).matches) if (rule.ensureStatic === true) guarded.add(pattern)
     const redirect = REDIRECT_STATUS.has(page.status)
     const [main, ...rest] = page.files
-    const isHtml = !redirect && main!.endsWith(".html")
-    if (!redirect) pageFiles.add(main!)
+    const isHtml = !redirect && (page.html ?? main!.endsWith(".html"))
     const read = (index: number) => async () => ({ file: sources[index]! })
     let htmlName: string | undefined
     if (
@@ -1572,6 +1581,7 @@ async function prerenderRoutes(
         main!,
         read(0),
         redirect ? `the redirect page of ${path} is not written` : `the prerendered page ${path} is not written`,
+        redirect ? undefined : path,
       )
     ) {
       written.push(path)
@@ -1579,7 +1589,7 @@ async function prerenderRoutes(
       if (isHtml) {
         htmlName = main
         htmlWritten = true
-        htmlPaths.push(path)
+        recordHtml(path, checkFragments ? await Bun.file(sources[0]!).text() : "")
       }
       stored.set(path, page)
       reused++
