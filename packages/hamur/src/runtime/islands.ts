@@ -84,9 +84,9 @@ export function serverMarked(root: {
   ]
 }
 
-/** What the islands runtime gives the swap module. */
 export type SwapKind = "push" | "replace" | "pop"
 
+/** What the islands runtime gives the swap module. */
 export interface SwapHost {
   /** The prefix of the build's files, from which a swap takes the next page's scripts; `undefined` when `app.buildAssetsDir` is the root, where any file could be. */
   assets?: string | undefined
