@@ -141,26 +141,28 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
 
   function start(run: Run<T>) {
     ;(run.details as { signal?: AbortSignal }).signal = run.controller.signal
-    let result: unknown
+    let pending: Promise<unknown> | undefined
+    let failure: unknown
     let threw = false
     const call = () => {
       try {
-        result = run.action(run.value, run.details as ActionDetails)
+        const result = run.action(run.value, run.details as ActionDetails)
+        if (isThenable(result)) pending = Promise.resolve(result)
       } catch (reason) {
         threw = true
-        result = reason
+        failure = reason
         return undefined
       }
       // The scope's promise never rejects: the failure is the runner's, not the renderer's.
-      return isThenable(result) ? Promise.resolve(result).then(noop, noop) : undefined
+      return pending?.then(noop, noop)
     }
     if (scope && !options.unscoped) scope(call)
     else call()
     running = run
-    if (threw) return fail(run, result)
-    if (!isThenable(result)) return succeed(run)
+    if (threw) return fail(run, failure)
+    if (!pending) return succeed(run)
     write({ pending: true, value: run.value })
-    Promise.resolve(result).then(
+    pending.then(
       () => {
         if (running === run && !run.controller.signal.aborted) succeed(run)
       },
