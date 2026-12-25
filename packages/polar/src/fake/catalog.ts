@@ -30,6 +30,7 @@ export interface CatalogOptions {
 
 /** A product of the config, or one that was sold before the config lost it. */
 export interface CatalogProduct {
+  per?: "seat"
   name: string
   interval: PolarInterval | null
   intervalCount: number
@@ -46,7 +47,7 @@ export function createCatalog({ products, meters }: CatalogOptions) {
   const sold = (name: string): CatalogProduct | undefined => {
     if (!Object.hasOwn(products, name)) return undefined
     const { benefits, interval, intervalCount = 1 } = products[name]!
-    return { name, interval: interval ?? null, intervalCount, benefits, archived: false }
+    return { name, per: products[name]!.per, interval: interval ?? null, intervalCount, benefits, archived: false }
   }
 
   const base = ({ name, interval, intervalCount, archived }: CatalogProduct, createdAt: string) => ({
@@ -94,7 +95,7 @@ export function createCatalog({ products, meters }: CatalogOptions) {
     ...dates(createdAt),
     id: idOf(`price:${name}`),
     source: "catalog",
-    amount_type: "fixed",
+    amount_type: sold(name)?.per === "seat" ? "seat_based" : "fixed",
     price_currency: CURRENCY,
     tax_behavior: null,
     is_archived: false,

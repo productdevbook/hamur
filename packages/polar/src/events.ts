@@ -36,12 +36,14 @@ export interface PolarOrderRefunded {
 
 /** The payload of `polar.access.granted`. */
 export interface PolarAccessGranted {
+  member: string | null
   customer: string
   benefit: BenefitName
 }
 
 /** The payload of `polar.access.revoked`. */
 export interface PolarAccessRevoked {
+  member: string | null
   customer: string
   benefit: BenefitName
 }
@@ -108,6 +110,6 @@ export default defineAppEvents({
     currency: "string",
     full: "boolean",
   }),
-  "polar.access.granted": object<PolarAccessGranted>({ customer: "string", benefit: "string" }),
-  "polar.access.revoked": object<PolarAccessRevoked>({ customer: "string", benefit: "string" }),
+  "polar.access.granted": object<PolarAccessGranted>({ member: "text", customer: "string", benefit: "string" }),
+  "polar.access.revoked": object<PolarAccessRevoked>({ member: "text", customer: "string", benefit: "string" }),
 })

@@ -1,6 +1,9 @@
 import type { Database } from "@hamur/db"
 import type { Logger } from "hamur/server"
-import { clearMemo, DiagnosticError } from "hamur/server/internal"
+import { sellsSeats } from "./billing.ts"
+import { pages } from "./members.ts"
+import { HAMUR_W7233 } from "../diagnostics/HAMUR_W7233.ts"
+import { diagnostic, clearMemo, DiagnosticError } from "hamur/server/internal"
 import type { PolarServer } from "../types.ts"
 import type { Names } from "./billing.ts"
 import { runningEvent } from "./access.ts"
@@ -66,6 +69,88 @@ export function createDeletions({
   now,
 }: DeletionsOptions): Deletions {
   const at = (ms = 0) => new Date(now() + ms)
+  const seats = sellsSeats(names)
+  const dueMembers = () =>
+    database().sql<{
+      member_id: string
+      polar_id: string
+      due_at: Date | string
+    }>`select member_id,polar_id,due_at from polar_members where server=${server} and ended_at is not null and due_at<=${at()} order by due_at limit 100`
+  async function removeMembers(run?: { asking: Asking; goesOn(): boolean }) {
+    const db = database()
+    for (const row of await dueMembers()) {
+      if (run && !run.goesOn()) return
+      try {
+        await removeMember(db, row)
+      } catch (error) {
+        log().error(`polar: member removal will be retried: ${(error as Error).message}`)
+        // Report the failure at the end of sync without closing the gate on unrelated deletions.
+        if (run) run.asking.error ??= { value: error }
+        // One missing scope affects every member, but not customer deletion.
+        if (error instanceof DiagnosticError) break
+      }
+    }
+  }
+
+  async function removeMember(db: Database, row: Awaited<ReturnType<typeof dueMembers>>[number]) {
+    const { member_id: member, polar_id: polar } = row
+    if (
+      !(
+        await db.run`update polar_members set due_at=${at(CLAIM)} where server=${server} and member_id=${member} and due_at=${row.due_at}`
+      ).changes
+    )
+      return
+    const path = `/v1/customers/${encodeURIComponent(polar)}/members/${encodeURIComponent(member)}`
+    const result = await call("DELETE", path)
+    // A member can have become the last owner since the grant was settled.
+    if (!result.ok && result.status === 422 && result.type === "PolarRequestValidationError") {
+      // A seat can be taken before the first benefit is granted, or on a product with no benefits.
+      const sources: Array<{ order_id: string } | { subscription_id: string }> = []
+      for (const sub of await pages(call, "/v1/subscriptions/", { customer_id: polar })) {
+        if (
+          sub.customer_id === polar &&
+          typeof sub.id === "string" &&
+          typeof sub.seats === "number" &&
+          sub.status !== "canceled"
+        )
+          sources.push({ subscription_id: sub.id })
+      }
+      for (const order of await pages(call, "/v1/orders/", { customer_id: polar })) {
+        if (
+          order.customer_id === polar &&
+          typeof order.id === "string" &&
+          typeof order.seats === "number" &&
+          order.subscription_id === null &&
+          order.paid === true
+        )
+          sources.push({ order_id: order.id })
+      }
+      for (const query of sources) {
+        const answer = await call("GET", "/v1/customer-seats", {
+          query,
+        })
+        if (!answer.ok) throw refused("GET", "/v1/customer-seats", answer)
+        if (!isObject(answer.data) || !Array.isArray(answer.data.seats)) return
+        for (const seat of answer.data.seats) {
+          if (
+            !isObject(seat) ||
+            seat.member_id !== member ||
+            seat.customer_id !== polar ||
+            typeof seat.id !== "string" ||
+            seat.status === "revoked"
+          )
+            continue
+          const endpoint = `/v1/customer-seats/${encodeURIComponent(seat.id)}`
+          const revoked = await call("DELETE", endpoint)
+          if (!revoked.ok && !isMissing(revoked)) throw refused("DELETE", endpoint, revoked)
+        }
+      }
+      log().warn(diagnostic(HAMUR_W7233, {}))
+      await db.run`update polar_members set due_at=null where server=${server} and member_id=${member}`
+    } else if (result.ok || isMissing(result)) {
+      await db.run`delete from polar_members where server=${server} and member_id=${member} and ended_at is not null`
+    } else throw refused("DELETE", path, result)
+  }
 
   /**
    * Deletes the customer at Polar, which ends their subscriptions, unless another call does or usage of theirs is not sent yet; whether
@@ -97,6 +182,7 @@ export function createDeletions({
 
   async function removeNow(id: string): Promise<void> {
     try {
+      if (seats) await removeMembers()
       if (await usage.isUnsent(id)) await usage.sendSoon()
       for (const due of await dueLinks(database(), server, at(), 1, id)) {
         if (await usage.isUnsent(due.customer)) await usage.sendSoon()
@@ -199,6 +285,7 @@ export function createDeletions({
     },
 
     async isDue() {
+      if (seats && (await dueMembers()).length) return true
       const db = database()
       return (
         (await dueDeletions(db, server, at(), 1)).length > 0 ||
@@ -211,13 +298,15 @@ export function createDeletions({
       const id = customerId("deleteCustomer: the ID", given)
       // Before anything is written, since Polar could never be asked to delete it.
       customerPath(id)
-      await markDeleted(database(), server, id, at())
+      await markDeleted(database(), server, id, at(), seats)
       const event = runningEvent()
       if (event) clearMemo(event)
       void later(() => removeNow(id))
     },
 
-    async sendDue({ asking, goesOn }) {
+    async sendDue(run) {
+      const { asking, goesOn } = run
+      if (seats && goesOn()) await removeMembers(run)
       const customers = await dueDeletions(database(), server, at(), MOST)
       const links = await dueLinks(database(), server, at(), MOST)
       for (const work of [...customers.map((due) => () => remove(due)), ...links.map((due) => () => unlink(due))]) {

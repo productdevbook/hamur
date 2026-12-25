@@ -161,6 +161,9 @@ export async function checkPolar({
         // Polar counts what is archived as live too.
         archived: row.is_archived === true,
         interval: orNull(row.recurring_interval, text),
+        seat:
+          Array.isArray(row.prices) &&
+          row.prices.some((price) => price.amount_type === "seat_based" && !price.is_archived),
         count: typeof row.recurring_interval_count === "number" ? row.recurring_interval_count : 1,
         benefits: (Array.isArray(row.benefits) ? row.benefits : []).map((benefit) => idsOf(fieldsOf(benefit))),
       })),
@@ -180,6 +183,11 @@ export async function checkPolar({
       const { id, archived, interval, count, benefits: held } = product
       if (archived) notice?.(`product ${shown(name)} is archived in Polar's ${server} and not on sale`)
       const { benefits } = products[name]!
+      if (product.seat !== (products[name]!.per === "seat"))
+        differences.push({
+          what: `the seat price of ${shown(name)} disagrees with polar.products`,
+          fix: [`${product.seat ? 'set per: "seat" in' : "remove per from"} polar.products[${shown(name)}]`],
+        })
       differences.push(...intervalOf(name, products[name]!, interval, count))
       const missing = [...new Set(benefits)].filter((benefit) => !held.some(({ external }) => external === benefit))
       if (missing.length) lacking.push({ name, id, held, missing })

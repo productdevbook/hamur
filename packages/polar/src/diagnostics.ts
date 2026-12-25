@@ -201,4 +201,29 @@ export const DIAGNOSTICS = {
     cause: "The `default` connection is `d1`, a binding that exists only in the deployed Worker.",
     fix: 'Set `tasks.http` and post to the task `polar:sync`. With the payload `{ "all": true }` it lists every customer, and the schedule reads them.',
   },
+  HAMUR_E7231: {
+    title: "A seat needs a buyer",
+    message: "startCheckout cannot sell a seat of {product} to a guest",
+    cause: "A guest has no account to receive the seat.",
+    fix: "Ask the buyer to sign in before starting the checkout.",
+  },
+  HAMUR_W7232: {
+    title: "The seat price and the product options differ",
+    message: "the price of {product} and polar.products disagree on whether it is sold by the seat",
+    cause: "Only one of Polar and the app lists the product as sold by the seat.",
+    fix: 'Compare the current prices in Polar with `per: "seat"` in the product options.',
+  },
+  HAMUR_W7233: {
+    title: "A team still needs its owner",
+    message: "Polar needs another owner before the former owner can leave the team",
+    cause: "Polar keeps the last owner of a customer.",
+    fix: "Give another team member the owner role in Polar.",
+  },
+  HAMUR_W7234: {
+    title: "The first seat needs a manual assignment",
+    message:
+      "the first seat of checkout {checkout} could not be assigned. Check the seats and member address in Polar and assign the seat manually",
+    cause: "No seat is free, the address belongs to another member or the member is no longer available.",
+    fix: "Check the seat holders and the member address in Polar. Assign the seat to the intended person there.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

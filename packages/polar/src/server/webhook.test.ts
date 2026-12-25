@@ -528,11 +528,31 @@ describe("the answer", () => {
     expect(await rows()).toEqual([])
   })
 
-  test("is 413 to a body over 1 MB, and 202 to one of 1 MB", async () => {
+  test("refuses missing headers and old or future timestamps before consuming the body", async () => {
+    for (const seconds of [0, -301, 301]) {
+      const init = await signedWebhook(paid(1, "pro"), now + seconds * 1000)
+      const request = new Request("http://a.test/", init)
+      if (!seconds) request.headers.delete("webhook-signature")
+      const answer = createWebhook({
+        server: "sandbox",
+        secret: () => WEBHOOK_SECRET,
+        database: () => db,
+        read: (id) => readState(ACCESS, id, deps),
+        store: events.store,
+        products,
+        orders,
+        now: () => now,
+      })
+      expect((await answer(createEvent(request))).status).toBe(403)
+      expect(request.bodyUsed).toBe(false)
+    }
+  })
+
+  test("is 413 to a body over 8 MB, and 202 to one of 8 MB", async () => {
     const payload = JSON.stringify({ type: "order.created", data: "" })
     const filled = (size: number) => payload.replace('""', `"${"x".repeat(size - payload.length)}"`)
-    expect(await send(filled(1024 * 1024))).toBe(202)
-    const large = send(filled(1024 * 1024 + 1))
+    expect(await send(filled(8 * 1024 * 1024))).toBe(202)
+    const large = send(filled(8 * 1024 * 1024 + 1))
     await expect(large).rejects.toMatchObject({ status: 413 })
   })
 

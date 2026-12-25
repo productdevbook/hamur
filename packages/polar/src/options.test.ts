@@ -62,7 +62,7 @@ describe("resolveOptions", () => {
       invalid('polar.products["pro"] must be an object with benefits (got "month")'),
     )
     expect(thrown({ products: { pro: { benefits: [], price: 10 } } })).toBe(
-      invalid('a key of polar.products["pro"] must be benefits, interval or intervalCount (got "price")'),
+      invalid('a key of polar.products["pro"] must be benefits, interval, intervalCount or per (got "price")'),
     )
     expect(thrown({ products: { pro: {} } })).toBe(
       invalid('polar.products["pro"].benefits must be an array of external IDs (got undefined)'),

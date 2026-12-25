@@ -268,3 +268,15 @@ test("a token without one scope is told so, and the rest is still compared", asy
     "Polar refused GET /v1/meters/ (403): the access token has no scope meters:read",
   ])
 })
+
+test("polar check names a seat price that the config treats as flat", async () => {
+  expect(
+    await check(
+      "/v1/products/",
+      only("handbook", (row) => ({ ...row, prices: [{ amount_type: "seat_based" }] })),
+    ),
+  ).toContainEqual({
+    what: 'the seat price of "handbook" disagrees with polar.products',
+    fix: ['set per: "seat" in polar.products["handbook"]'],
+  })
+})

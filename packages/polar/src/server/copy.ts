@@ -4,6 +4,8 @@ import { sha256Hex } from "hamur/server/internal"
 import type { BenefitName } from "../index.ts"
 import type { PolarServer } from "../types.ts"
 import { endLink, linkTo, lockCustomer } from "./links.ts"
+import { prepareGrants } from "./members.ts"
+import type { PolarCall } from "./request.ts"
 import { checkOpen } from "./checkouts.ts"
 import { checkAfter, insertEvent, jsonValue, listedRows, listValues, type NewEvent } from "./event-rows.ts"
 import {
@@ -59,7 +61,11 @@ export async function customersOf(db: Database, server: PolarServer, polarId: st
 
 /** What is told of the states that are stored. */
 export interface Tells {
-  /** The benefits of the config. */
+  seats?: boolean
+  call?: PolarCall
+  onGrantFailure?: (error: unknown) => void
+  /** Finish a signed webhook only while the exact state it supplied is current. */
+  resolving?: boolean
   benefits: readonly string[]
   /** For how many milliseconds a benefit has to be gone before it is told. */
   settle: number
@@ -79,19 +85,66 @@ const accessEvents = (
   asOf: Date,
   { granted, revoked }: AccessChange,
   claim?: string,
+  member: string | null = null,
 ): Promise<NewEvent[]> =>
   Promise.all(
     (["granted", "revoked"] as const).flatMap((kind) =>
       (kind === "granted" ? granted : revoked).map(async (benefit): Promise<NewEvent> => {
-        const fact = await sha256Hex(JSON.stringify([id, benefit, claim ?? asOf.toISOString()]))
+        const fact = await sha256Hex(
+          JSON.stringify([id, benefit, claim ?? asOf.toISOString(), ...(member ? [member] : [])]),
+        )
         return {
           id: `access.${kind}:${fact}`,
           name: `polar.access.${kind}`,
-          payload: { customer: id, benefit: benefit as BenefitName },
+          payload: { customer: id, benefit: benefit as BenefitName, member },
         }
       }),
     ),
   )
+
+/** Settle losses independently for each audience, including a flat and a seat grant of the same benefit. */
+async function changes(
+  id: string,
+  held: CustomerState | undefined,
+  state: CustomerState,
+  at: Date,
+  tells: Tells,
+  claim?: string,
+) {
+  if (!tells.seats) {
+    const change = accessChange(held, state, at, tells.benefits, tells.settle)
+    return { events: await accessEvents(id, at, change, claim), leaving: change.leaving }
+  }
+  const groups = new Map<string | null, { before: CustomerState; after: CustomerState }>()
+  function group(member: string | null) {
+    let pair = groups.get(member)
+    if (!pair) {
+      pair = {
+        before: { benefits: [], subscriptions: [], meters: [], leaving: [] },
+        after: { benefits: [], subscriptions: [], meters: [] },
+      }
+      groups.set(member, pair)
+    }
+    return pair
+  }
+  function add(source: CustomerState | undefined, side: "before" | "after") {
+    for (const g of source?.benefits ?? []) {
+      if (g.to === "member" && (g.ask || !g.user)) continue
+      group(g.to === "member" ? g.user! : null)[side].benefits.push(g)
+    }
+  }
+  add(held, "before")
+  add(state, "after")
+  for (const mark of held?.leaving ?? []) group(mark.member ?? null).before.leaving!.push(mark)
+  const leaving: AccessChange["leaving"] = []
+  const events: NewEvent[] = []
+  for (const [member, { before, after }] of groups) {
+    const change = accessChange(before, after, at, tells.benefits, tells.settle)
+    for (const mark of change.leaving) leaving.push(member ? { ...mark, member } : mark)
+    events.push(...(await accessEvents(id, at, change, claim, member)))
+  }
+  return { events, leaving }
+}
 
 /**
  * Publish a link and the grants of the copy it starts with together. The version marks this attempt only if the
@@ -111,9 +164,7 @@ export async function linkCustomer(
     const held = row?.polar_id === polarId ? parsed(row) : undefined
     const now = new Date(tells.now())
     const version = crypto.randomUUID()
-    const grants = held
-      ? await accessEvents(customer, now, accessChange(undefined, held, now, tells.benefits, 0), version)
-      : []
+    const grants = held ? (await changes(customer, undefined, held, now, { ...tells, settle: 0 }, version)).events : []
     const [, , marked, replaced, added] = await db.batch([
       lockCustomer(db, server, id < customer ? id : customer),
       lockCustomer(db, server, id < customer ? customer : id),
@@ -155,7 +206,7 @@ export async function storeState(
   db: Database,
   server: PolarServer,
   id: string,
-  { state, polarId, asOf, deleted }: DatedState,
+  { state: input, polarId, asOf, deleted }: DatedState,
   tells?: Tells,
 ): Promise<Stored> {
   const dropped: Stored = { stored: false, events: [] }
@@ -172,17 +223,30 @@ export async function storeState(
     const read = row?.as_of ?? null
     const before = dateOf(read)
     const held = row && parsed(row)
-    if (before && before >= asOf) {
+    if (tells?.resolving && (before?.getTime() !== asOf.getTime() || !held?.benefits.some((g) => g.ask))) return dropped
+    if (before && before >= asOf && !tells?.resolving) {
       // Where `as_of` has moved on meanwhile, the row has a later state and needs no check.
-      if (before.getTime() === asOf.getTime() && !(held && isSameState(held, state)))
+      if (before.getTime() === asOf.getTime() && !(held && isSameState(held, input)))
         await db.run`update polar_customers set check_at = ${asOf} where server = ${server} and id = ${id} and as_of = ${read}`
       return dropped
     }
     const isNews = read !== null || row?.version !== LISTED
-    const change = tells && isNews ? accessChange(held, state, asOf, tells.benefits, tells.settle) : undefined
+    const state = tells?.seats
+      ? await prepareGrants(
+          db,
+          server,
+          id,
+          polarId,
+          row?.polar_id === polarId ? held : undefined,
+          input,
+          tells.call,
+          tells.onGrantFailure,
+        )
+      : input
     const next = following(held, state, asOf)
-    if (change?.leaving.length) next.leaving = change.leaving
-    const events = change ? await accessEvents(id, asOf, change) : []
+    const { events, leaving } =
+      tells && isNews ? await changes(id, held, state, asOf, tells) : { events: [], leaving: [] }
+    if (leaving.length) next.leaving = leaving
     const named = polarId ?? row?.polar_id ?? null
     const json = jsonValue(JSON.stringify(next))
     const check = checkAt(next, asOf, tells?.settle)
@@ -190,7 +254,7 @@ export async function storeState(
     const update =
       read === null
         ? db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of is null and coalesce(version,'') = ${row?.version ?? ""} and deleted_at is null and delete_at is null`
-        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read} and deleted_at is null and delete_at is null`
+        : db.run`update polar_customers set polar_id = ${named}, state = ${json}, as_of = ${asOf}, version = ${version}, ${checkAfter(asOf, check)} where server = ${server} and id = ${id} and as_of = ${read} and coalesce(version,'') = ${row?.version ?? ""} and deleted_at is null and delete_at is null`
     const added = row ? [] : [newRow(db, server, id)]
     const told = events.map(
       (event) => db.run`${insertEvent(server, event, new Date(tells!.now()), { customer: id, version })}`,
@@ -344,12 +408,24 @@ export async function readCopy(
 }
 
 /** Ends what the customer has, and has them deleted at Polar; `deleted_at` is when the app said so, `delete_at` when Polar is told next. */
-export async function markDeleted(db: Database, server: PolarServer, id: string, at: Date): Promise<void> {
+export async function markDeleted(
+  db: Database,
+  server: PolarServer,
+  id: string,
+  at: Date,
+  seats = false,
+): Promise<void> {
   await db.batch([
     newRow(db, server, id),
     db.run`update polar_customers set state = null, as_of = coalesce(as_of, ${at}), check_at = null, waiting = 0, version = ${crypto.randomUUID()}, deleted_at = coalesce(deleted_at, ${at}), delete_at = ${at} where server = ${server} and id = ${id}`,
     checkOpen(db, server, id, at),
     endLink(db, server, id, at),
+    ...(seats
+      ? [
+          db.run`update polar_members set ended_at=${at},due_at=${at},email=null where server=${server} and user_id=${id} and ended_at is null`,
+          db.run`update polar_checkouts set seat_user=null,seat_email=null,seat_due=null where server=${server} and seat_user=${id}`,
+        ]
+      : []),
   ])
 }
 

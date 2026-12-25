@@ -7,7 +7,7 @@ import { HAMUR_E7202 } from "./diagnostics/HAMUR_E7202.ts"
 import { HAMUR_E7213 } from "./diagnostics/HAMUR_E7213.ts"
 
 const KEYS = ["products", "meters", "server", "accessToken", "webhookSecret", "customer", "redirect"]
-const PRODUCT_KEYS = ["benefits", "interval", "intervalCount"]
+const PRODUCT_KEYS = ["benefits", "interval", "intervalCount", "per"]
 const REDIRECTS = { pricing: "/pricing", account: "/account" }
 const INTERVALS: readonly PolarInterval[] = ["day", "week", "month", "year"]
 const SERVERS: readonly PolarServer[] = ["production", "sandbox", "fake"]
@@ -59,17 +59,19 @@ function resolveProduct(name: string, input: unknown): PolarProduct {
   if (!isObject(input)) throw invalid(label, "an object with benefits", input)
   checkKeys(label, input, PRODUCT_KEYS)
   const benefits = names(`${label}.benefits`, input.benefits)
+  const base: PolarProduct = { benefits }
+  if (input.per !== undefined) base.per = choice(`${label}.per`, input.per, ["seat"] as const)
   const { intervalCount } = input
   if (input.interval === undefined) {
     if (intervalCount !== undefined)
       throw invalid(`${label}.interval`, `${oneOf(INTERVALS.map(shown))} beside intervalCount`, undefined)
-    return { benefits }
+    return base
   }
   const interval = choice(`${label}.interval`, input.interval, INTERVALS)
-  if (intervalCount === undefined) return { benefits, interval }
+  if (intervalCount === undefined) return { ...base, interval }
   if (!Number.isSafeInteger(intervalCount) || (intervalCount as number) < 1)
     throw invalid(`${label}.intervalCount`, "a whole number from 1", intervalCount)
-  return { benefits, interval, intervalCount: intervalCount as number }
+  return { ...base, interval, intervalCount: intervalCount as number }
 }
 
 /** No value is repeated in the error: a secret pasted into the config would be in it. */

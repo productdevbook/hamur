@@ -122,10 +122,14 @@ export function createShop(options: ShopOptions) {
     ...options,
 
     /** The customer of the request; a 401 without one, and for one whose account is deleted, whose session elsewhere may still go on. */
-    async buyer(event: HamurEvent): Promise<Customer> {
+    async buyer(event: HamurEvent, portal = false): Promise<Customer> {
       const found = await customer(event)
       if (!found || (await deletedAt(database(), server, found.linked?.id ?? found.id)))
         throw createError({ status: 401, message: "Unauthorized" })
+      if (found.member && (await deletedAt(database(), server, found.member.id)))
+        throw createError({ status: 401, message: "Unauthorized" })
+      if (!portal && found.pays === false)
+        throw createError({ status: 403, message: "This needs someone who pays for the team" })
       return found
     },
 
@@ -190,8 +194,17 @@ export function createShop(options: ShopOptions) {
 }
 
 /** Whether every benefit of the product is open. */
-export function holds(state: CustomerState | undefined, { benefits }: PolarProduct): boolean {
-  const granted = new Set(state?.benefits.map(({ benefit }) => benefit))
+export function holds(
+  state: CustomerState | undefined,
+  { benefits, per }: PolarProduct,
+  seats: boolean,
+  user?: string,
+): boolean {
+  const granted = new Set(
+    state?.benefits
+      .filter((g) => !seats || (per === "seat" ? g.to === "member" && !!user && g.user === user : g.to !== "member"))
+      .map(({ benefit }) => benefit),
+  )
   return benefits.every((benefit) => granted.has(benefit))
 }
 

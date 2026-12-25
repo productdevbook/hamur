@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { signingKeys, webhookProblem } from "./signature.ts"
+import { signingKeys, verifyWebhook } from "./signature.ts"
 
 const STANDARD = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
 const OLD = "polar_whs_an-older-secret"
@@ -25,7 +25,7 @@ interface Sent {
   timestamp?: string
 }
 
-const problem = ({
+const problem = async ({
   secrets = STANDARD,
   signature = SIGNATURES[STANDARD],
   body = BODY,
@@ -39,7 +39,13 @@ const problem = ({
     "webhook-signature": signature,
   })
   if (without) headers.delete(without)
-  return webhookProblem(headers, new TextEncoder().encode(body), signingKeys(secrets), (SENT + age) * 1000)
+  const result = await verifyWebhook(
+    headers,
+    async () => new TextEncoder().encode(body),
+    signingKeys(secrets),
+    () => (SENT + age) * 1000,
+  )
+  return typeof result === "string" ? result : undefined
 }
 
 describe("a signature is taken", () => {

@@ -110,7 +110,7 @@ const DEPS: PolarDeps = {
   now: () => performance.now(),
 }
 
-const HOLDS_AN_ID = new Set(["external", "client", "claim", "members"])
+const HOLDS_AN_ID = new Set(["external", "client", "claim", "members", "customer-seats"])
 
 /** `path` without its query, each ID in it as `<id>`: an app's customer ID may be an email address, and a client secret opens a checkout. */
 export function shownPath(path: string): string {
@@ -226,7 +226,8 @@ function visitorEvent(): HamurEvent | undefined {
   }
 }
 
-const limited = new WeakSet<object>()
+const limited = new WeakMap<object, number>()
+export const retrySeconds = (error: unknown) => (isObject(error) ? limited.get(error) : undefined)
 
 /** Whether `error` is of a call that Polar answered 429: it has too many of them now, whatever is asked. */
 export const isRateLimited = (error: unknown): boolean => isObject(error) && limited.has(error)
@@ -251,7 +252,7 @@ export function unavailable(problem: string, fields: { status?: number; error?: 
   const seconds = wait === undefined ? VISITOR_WAIT : Math.max(1, Math.ceil(wait / 1000))
   event?.response.headers.set("retry-after", String(seconds))
   const error = createError({ status: 503, cause })
-  if (fields.status === 429) limited.add(error)
+  if (fields.status === 429) limited.set(error, seconds)
   return error
 }
 

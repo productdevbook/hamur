@@ -11,7 +11,53 @@
     "discount_id?": "uuid|null",
     "metadata?": "object"
   },
+  "Member": {
+    "id": "uuid",
+    "customer_id": "uuid",
+    "external_id": "string|null",
+    "email": "string",
+    "role": "MemberRole"
+  },
+  "SeatAssign": {
+    "order_id?": "uuid|null",
+    "subscription_id?": "uuid|null",
+    "member_id?": "uuid|null",
+    "external_member_id?": "string|null",
+    "email?": "string|null",
+    "immediate_claim?": "boolean"
+  },
+  "SeatsList": {
+    "seats": "CustomerSeat[]"
+  },
+  "CustomerSeat": {
+    "id": "uuid",
+    "customer_id": "uuid|null",
+    "member": "Member|null",
+    "member_id": "uuid|null",
+    "status": "SeatStatus",
+    "subscription_id": "uuid|null",
+    "order_id": "uuid|null"
+  },
+  "BenefitGrant": {
+    "id": "uuid",
+    "customer_id": "uuid",
+    "member_id?": "uuid|null",
+    "member?": "Member|null",
+    "order_id": "uuid|null",
+    "subscription_id": "uuid|null",
+    "manually_granted_at": "time|null",
+    "is_granted": "boolean"
+  },
+  "ListResource_BenefitGrant_": {
+    "items": "BenefitGrant[]",
+    "pagination": "Pagination"
+  },
+  "ListResource_Member_": {
+    "items": "Member[]",
+    "pagination": "Pagination"
+  },
   "Checkout": {
+    "subscription_id": "uuid|null",
     "id": "uuid",
     "created_at": "time",
     "status": "CheckoutStatus",
@@ -20,6 +66,7 @@
     "customer_id": "uuid|null"
   },
   "CustomerSessionCustomerExternalIDCreate": {
+    "member_id?": "uuid|null",
     "external_customer_id": "string",
     "return_url?": "string|null"
   },
@@ -42,6 +89,7 @@
     "active_meters": "CustomerStateMeter[]"
   },
   "CustomerStateSubscription": {
+    "seats": "integer|null",
     "id": "uuid",
     "status": "\"active\"|\"trialing\"",
     "amount": "integer",
@@ -55,6 +103,10 @@
     "external_product_id": "string|null"
   },
   "CustomerStateBenefitGrant": {
+    "member_id": "uuid|null",
+    "external_member_id": "string|null",
+    "properties": "BenefitGrantDiscordProperties|BenefitGrantGitHubRepositoryProperties|BenefitGrantDownloadablesProperties|BenefitGrantLicenseKeysProperties|BenefitGrantCustomProperties|BenefitGrantFeatureFlagProperties|BenefitGrantSlackSharedChannelProperties",
+    "benefit_type": "BenefitType",
     "id": "uuid",
     "benefit_id": "uuid",
     "external_benefit_id": "string|null"
@@ -93,6 +145,8 @@
     "pagination": "Pagination"
   },
   "Subscription": {
+    "seats?": "integer|null",
+    "customer_id": "uuid",
     "id": "uuid",
     "status": "SubscriptionStatus",
     "cancel_at_period_end": "boolean",
@@ -126,6 +180,8 @@
     "pagination": "Pagination"
   },
   "Order": {
+    "seats?": "integer|null",
+    "customer_id": "uuid",
     "id": "uuid",
     "created_at": "time",
     "status": "OrderStatus",
@@ -362,7 +418,22 @@
     "limit?": "integer",
     "page?": "integer"
   },
+  "GET /v1/customers/external/{external_id}/members": {
+    "page?": "integer",
+    "limit?": "integer"
+  },
+  "GET /v1/benefit-grants/": {
+    "external_customer_id?": "string|string[]|null",
+    "is_granted?": "boolean|null",
+    "page?": "integer",
+    "limit?": "integer"
+  },
+  "GET /v1/customer-seats": {
+    "subscription_id?": "uuid|null",
+    "order_id?": "uuid|null"
+  },
   "GET /v1/orders/": {
+    "checkout_id?": "uuid|uuid[]|null",
     "customer_id?": "uuid|uuid[]|null",
     "external_customer_id?": "string|string[]|null",
     "external_product_id?": "string|string[]|null",

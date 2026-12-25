@@ -35,15 +35,17 @@ const call: PolarCall = (method, path, options) => callPolar(polar, method, path
 /** The fake never says that a benefit is gone when it is not. */
 const settle = polar.server === "fake" ? 0 : SETTLE
 
+export const seats = Object.values(listed).some((p) => p.per === "seat")
 const base = {
   server: polar.server,
   names: { products: listed, meters },
   database: () => useDatabase(),
-  read: (id: string) => readState(polar, id),
+  read: (id: string) => readState(polar, id, undefined, seats),
   now: () => Date.now(),
 }
 
 const telling = {
+  call,
   ...base,
   settle,
   emit: emitAppEvent,
@@ -71,7 +73,7 @@ export const products = createProducts({ ...shared, call })
 
 const ordering = { ...shared, call, externalIdOf: products.externalIdOf, settle, log: telling.log }
 
-export const orders = createOrders({ ...ordering, events })
+export const orders = createOrders({ ...ordering, events, later })
 
 /** A run of `polar:sync` tells at its end, where no listener keeps it from the next customer. */
 const untold = createEvents({ ...telling, later: () => {} })

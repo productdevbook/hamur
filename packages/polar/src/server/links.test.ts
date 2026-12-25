@@ -77,8 +77,8 @@ onEachDatabase("hamur_polar_links", (db) => {
       expect(await claim()).toBe("claimed")
       await app.settle()
       expect(app.told.filter(({ name }) => name === "polar.access.granted").map(({ payload }) => payload)).toEqual([
-        { customer: "u1", benefit: "pro" },
-        { customer: "u1", benefit: "team" },
+        { customer: "u1", member: null, benefit: "pro" },
+        { customer: "u1", member: null, benefit: "team" },
       ])
     })
 
