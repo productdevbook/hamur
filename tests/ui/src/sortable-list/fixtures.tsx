@@ -201,7 +201,7 @@ export interface FixtureProps {
   extra?: (item: unknown) => React.ReactNode
   extraItem?: unknown
   keyByIndex?: boolean
-  staticOrder?: 'reversed'
+  staticOrder?: 'reversed' | 'forward'
   outsideHandle?: boolean
   outsideMoveButton?: boolean
 }
@@ -330,27 +330,26 @@ export function SortableFixture(props: FixtureProps) {
   }
 
   const reversedItems = items.map((_, index) => items[items.length - 1 - index])
-  const listChildren =
-    staticOrder === 'reversed'
-      ? reversedItems.map(renderItem)
-      : (item: unknown, index: number) => {
-          const node = renderItem(item, index)
-          if (extraItem === undefined || index !== (defaultValue ?? items).length - 1) {
-            return node
-          }
-          return (
-            <React.Fragment key={`group-${index}`}>
-              {node}
-              <SortableList.Item
-                value={extraItem}
-                data-testid={id('item', labelOf(extraItem))}
-                className="sl-item"
-              >
-                {labelOf(extraItem)}
-              </SortableList.Item>
-            </React.Fragment>
-          )
+  const listChildren = staticOrder
+    ? (staticOrder === 'reversed' ? reversedItems : items).map(renderItem)
+    : (item: unknown, index: number) => {
+        const node = renderItem(item, index)
+        if (extraItem === undefined || index !== (defaultValue ?? items).length - 1) {
+          return node
         }
+        return (
+          <React.Fragment key={`group-${index}`}>
+            {node}
+            <SortableList.Item
+              value={extraItem}
+              data-testid={id('item', labelOf(extraItem))}
+              className="sl-item"
+            >
+              {labelOf(extraItem)}
+            </SortableList.Item>
+          </React.Fragment>
+        )
+      }
 
   const { style: ownListStyle, ...restListProps } = listProps
   const sortable = (
