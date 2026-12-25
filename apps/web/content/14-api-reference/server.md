@@ -1970,7 +1970,7 @@ interface TaskContext {
 
 ### `runTask`, `TaskName`, `TaskPayload`, `TaskResult`, `TaskPayloadArgs`, `TaskTypes`, `HamurTasks`
 
-Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
+Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. Turning off `server.asyncContext` still allows tasks to track nested runs. On a runtime without async context support, each call runs independently. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
 
 ```ts
 function runTask<N extends TaskName>(name: N, ...payload: TaskPayloadArgs<N>): Promise<TaskResult<N>>

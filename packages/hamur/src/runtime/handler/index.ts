@@ -50,6 +50,7 @@ export function createAppHandler(options: AppHandlerOptions) {
   setPageRouteResolver((pattern) => pageRouteOf(matchContext, pattern))
   setAppAnswers((path) => answersPath(matchContext, path))
   setTasks(tasks, {
+    context: setupContext.requestContext ?? (tasks.length ? setupContext.asyncContext?.() : undefined),
     baseURL,
     runtime: runtime.name,
     queue: taskQueue,
