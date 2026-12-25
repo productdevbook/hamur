@@ -138,7 +138,7 @@ In Vue the server waits without an `await`. Write `const { data } = await useFet
 
 ## Angular
 
-Pages, layouts, the app root, the error page and islands are standalone `@Component` classes in `.ts` files. The adapter compiles them ahead of time with Angular's own compiler, in the same build as the rest of the app, and links Angular's partial-compiled packages. Routing, data, head, state and the server come from Hamur: the adapter does not use `@angular/router` or `@angular/ssr`.
+Pages, layouts, the app root, the error page and islands are standalone `@Component` classes in `.ts` files. The adapter compiles them ahead of time with Angular's own compiler, in the same build as the rest of the app, and links Angular's partial-compiled packages. Routing, data, head, state and the server come from Hamur: the adapter does not use `@angular/router` or `@angular/ssr`. The adapter links partially compiled dependencies from their current source, including edits that leave the file size unchanged.
 
 Install the peers:
 
