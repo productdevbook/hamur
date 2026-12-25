@@ -5,7 +5,6 @@ import { SFC } from "../scan/page-reads.ts"
 import { refusalNeedsOf, ScanError, SCRIPT_FILE } from "../scan/pages.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import { searchNames } from "../shared/page-reads.ts"
 import type { HamurContext } from "./context.ts"
 import { paramsOf } from "./entries.ts"
 import { nameEntriesHandlers, type DoorExport, type EntriesHandler } from "./functions.ts"
@@ -47,8 +46,8 @@ interface EntriesScan {
   handlerOf(file: string, from: { specifier: string; imported: string }): DoorExport | undefined
   /** What answers requests with `handler` under another name, as an error says it. */
   listingOf(handler: DoorExport): Promise<string | undefined>
-  /** The query keys an entry of the page may list. */
-  queryNames(route: RouteRecord): string[]
+  /** The query keys an entry may list and the files that read them. */
+  queryNames(route: RouteRecord): ReadonlyMap<string, string>
   shown(file: string): string
 }
 
@@ -97,11 +96,13 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
 
 function checkQueryNames(route: RouteRecord, scan: EntriesScan): void {
   const params = paramsOf(route.path).map(({ name }) => name)
-  if (!params.length && !scan.queryNames(route).length)
+  const queries = scan.queryNames(route)
+  if (!params.length && !queries.size)
     throw new ScanError("HAMUR_E1048", diagnostic("HAMUR_E1048", { file: scan.shown(route.file), path: route.path }))
-  const clash = searchNames(route.reads).find((name) => params.includes(name))
-  if (clash === undefined) return
-  throw new ScanError("HAMUR_E1361", diagnostic("HAMUR_E1361", { file: scan.shown(route.file), name: clash }))
+  for (const [name, file] of queries) {
+    if (params.includes(name))
+      throw new ScanError("HAMUR_E1361", diagnostic("HAMUR_E1361", { file: scan.shown(file), name }))
+  }
 }
 
 async function handlerFor(
