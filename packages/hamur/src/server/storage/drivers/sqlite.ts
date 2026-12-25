@@ -71,8 +71,11 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
   const under = `(?1 = '' OR key = ?1 OR substr(key, 1, length(?1) + 1) = ?1 || ':' OR (substr(?1, -1) = ':' AND substr(key, 1, length(?1)) = ?1))`
   const live = `(expires IS NULL OR expires > ?2)`
   const expired = `(expires IS NOT NULL AND expires <= ?4)`
-  const integer = `CAST(CAST(CAST(value AS TEXT) AS INTEGER) AS TEXT) = CAST(value AS TEXT)`
-  const safe = `abs(CAST(CAST(value AS TEXT) AS INTEGER) + CAST(?2 AS INTEGER)) <= ${Number.MAX_SAFE_INTEGER}`
+  const current = `CAST(CAST(value AS TEXT) AS INTEGER)`
+  const integer = `CAST(${current} AS TEXT) = CAST(value AS TEXT)`
+  const limit = Number.MAX_SAFE_INTEGER
+  // BETWEEN, not abs(): abs of the smallest 64-bit integer raises "integer overflow"
+  const safe = `${current} BETWEEN -${limit} AND ${limit} AND ${current} + CAST(?2 AS INTEGER) BETWEEN -${limit} AND ${limit}`
 
   function read(key: string): Uint8Array | undefined {
     const row = open().query<Row, [string]>(`SELECT value, expires FROM "${table}" WHERE key = ?1`).get(key)
