@@ -69,6 +69,21 @@ describe('values', () => {
 })
 
 describe('slots', () => {
+  it('falls back to the default step when a positive step rounds to zero', () => {
+    const push = Array.prototype.push
+    let slots
+    try {
+      Array.prototype.push = function (...items) {
+        if (this.length > 10 && items[0] === '09:00:00.000') throw new Error('step did not advance')
+        return push.apply(this, items)
+      }
+      slots = getTimeSlots({ min: '09:00', max: '09:01', step: 0.0001 })
+    } finally {
+      Array.prototype.push = push
+    }
+    expect(slots).toEqual(['09:00'])
+  })
+
   it('lists the day from midnight at the step', () => {
     const slots = getTimeSlots({ step: 3600 })
     expect(slots).toHaveLength(24)

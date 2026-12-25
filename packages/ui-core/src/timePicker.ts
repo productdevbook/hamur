@@ -230,7 +230,11 @@ export function getTimeSlots(options: {
   step?: number | undefined
   granularity?: TimeGranularity | undefined
 }): TimeString[] {
-  const step = options.step && options.step > 0 ? options.step : DEFAULT_TIME_LIST_STEP
+  const requested = options.step ?? DEFAULT_TIME_LIST_STEP
+  const step =
+    Number.isFinite(requested) && Math.round(requested * 1000) > 0
+      ? requested
+      : DEFAULT_TIME_LIST_STEP
   const granularity = slotGranularity(options.granularity ?? 'minute', step)
   const min = options.min && parseTime(options.min) ? msOf(options.min) : 0
   const max = options.max && parseTime(options.max) ? msOf(options.max) : null
