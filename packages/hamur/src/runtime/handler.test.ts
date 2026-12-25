@@ -8183,3 +8183,24 @@ describe("site head on the error page", () => {
     expect(body).not.toContain("https://example.com/missing")
   })
 })
+
+test("the payload of an error page holds the state its server render wrote, scripted and with islands", async () => {
+  for (const errorPageMeta of [undefined, { hydrate: "islands" as const }]) {
+    const handler = createAppHandler({
+      routes: [route("home", "/")],
+      adapter: {
+        render: async ({ app }: { app: { state: import("../app/state.ts").State } }) => {
+          app.state.set("locale", "fr")
+          return { body: "<p>error</p>" }
+        },
+        renderComponent: async () => ({ html: "" }),
+      } as never,
+      rootId: "r",
+      errorPage: () => "x",
+      errorPageMeta,
+    })
+    const page = await handler.renderPage(new Request("http://localhost/nope"))
+    expect(page.status).toBe(404)
+    expect((page.payload as { state: unknown }).state).toEqual({ locale: "fr" })
+  }
+})

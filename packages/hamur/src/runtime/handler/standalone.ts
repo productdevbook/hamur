@@ -297,6 +297,7 @@ export async function standaloneResponse(
   })
   const result = bare ? rendered : await placePrehydrate(rendered, app, nonce, scriptHashes)
   sealResponse(app, ignoredWrite(url))
+  if (!bare) payload.state = app.state.dump()
   const documentNames = renderedDocumentComponents(app)
   const clientNames = context.resumes ? [] : clientDocumentComponents(manifest, documentNames)
   if (clientNames.length) payload.documentComponents = clientNames
