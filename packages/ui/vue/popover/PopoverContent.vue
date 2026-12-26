@@ -9,6 +9,17 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
+    positionerProps?: Pick<
+      InstanceType<typeof PopoverPrimitive.Positioner>['$props'],
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
     class?: HTMLAttributes['class']
     side?: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
     sideOffset?: number
@@ -27,6 +38,7 @@ const props = withDefaults(
       :side="side"
       :side-offset="sideOffset"
       :class="popoverContentPositionerClassName"
+      v-bind="props.positionerProps"
     >
       <PopoverPrimitive.Popup
         v-slot="slotProps"

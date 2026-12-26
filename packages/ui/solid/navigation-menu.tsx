@@ -52,9 +52,21 @@ function ChevronDownIcon(props: ComponentProps<'svg'>) {
 function NavigationMenu(
   props: Omit<NavigationMenuRootProps, 'children'> & {
     children?: JSX.Element
-  } & Pick<NavigationMenuPositionerProps, 'align'>,
+  } & Pick<NavigationMenuPositionerProps, 'align'> & {
+      positionerProps?: Pick<
+        NavigationMenuPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'children', 'align')
+  const rest = omit(props, 'positionerProps', 'class', 'children', 'align')
   return (
     <NavigationMenuPrimitive.Root
       data-slot="navigation-menu"
@@ -62,7 +74,7 @@ function NavigationMenu(
       {...rest}
     >
       {props.children}
-      <NavigationMenuPositioner align={props.align ?? 'start'} />
+      <NavigationMenuPositioner align={props.align ?? 'start'} {...props.positionerProps} />
     </NavigationMenuPrimitive.Root>
   )
 }

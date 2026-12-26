@@ -81,6 +81,7 @@ function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof Dro
 }
 
 function MenubarContent({
+  positionerProps,
   className,
   align = 'start',
   alignOffset = -4,
@@ -89,6 +90,7 @@ function MenubarContent({
 }: React.ComponentProps<typeof DropdownMenuContent>) {
   return (
     <DropdownMenuContent
+      positionerProps={positionerProps}
       data-slot="menubar-content"
       align={align}
       alignOffset={alignOffset}

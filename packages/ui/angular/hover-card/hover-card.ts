@@ -53,7 +53,7 @@ class HoverCardTrigger {}
   hostDirectives: [
     {
       directive: PreviewCardPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [

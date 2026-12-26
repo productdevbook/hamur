@@ -221,7 +221,14 @@ class SelectScrollDownButton {
   hostDirectives: [
     {
       directive: SelectPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'alignItemWithTrigger'],
+      inputs: [
+        'positionerProps',
+        'side',
+        'sideOffset',
+        'align',
+        'alignOffset',
+        'alignItemWithTrigger',
+      ],
     },
   ],
   providers: [provideDefaultInputs(SelectPositionerPrimitive, { sideOffset: 4 })],

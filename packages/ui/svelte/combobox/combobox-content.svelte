@@ -19,10 +19,11 @@
     align = 'start',
     alignOffset = 0,
     anchor,
+    positionerProps,
     ...restProps
   }: ComboboxPopupProps &
     Pick<ComboboxPositionerProps, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'> & {
-      class?: ClassValue
+      positionerProps?: Pick<ComboboxPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue
     } = $props()
 </script>
 
@@ -34,11 +35,12 @@
     {alignOffset}
     {anchor}
     class={comboboxContentPositionerClassName}
+    {...positionerProps}
   >
     <ComboboxPrimitive.Popup
       bind:ref
       data-slot="combobox-content"
-      data-chips={!!anchor}
+      data-chips={!!(positionerProps?.anchor ?? anchor)}
       class={cn(comboboxContentClassName, className)}
       {...restProps}
     />

@@ -284,7 +284,7 @@ class ComboboxInput extends InputGroup {
   hostDirectives: [
     {
       directive: ComboboxPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'anchor'],
+      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset', 'anchor'],
     },
   ],
   providers: [provideDefaultInputs(ComboboxPositionerPrimitive, { align: 'start', sideOffset: 6 })],
@@ -293,7 +293,7 @@ class ComboboxInput extends InputGroup {
     <div
       hamurComboboxPopup
       data-slot="combobox-content"
-      [attr.data-chips]="!!positioner.anchor()"
+      [attr.data-chips]="!!(positioner.positionerProps()?.anchor ?? positioner.anchor())"
       [class]="computedClass()"
     >
       <ng-content />

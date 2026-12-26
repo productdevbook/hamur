@@ -77,7 +77,7 @@ class PopoverTrigger {}
   hostDirectives: [
     {
       directive: PopoverPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [

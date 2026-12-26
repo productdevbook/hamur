@@ -87,9 +87,21 @@ function ContextMenuTrigger(props: ContextMenuTriggerProps) {
 
 function ContextMenuContent(
   props: MenuPopupProps &
-    Pick<MenuPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'>,
+    Pick<MenuPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+      positionerProps?: Pick<
+        MenuPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'align', 'alignOffset', 'side', 'sideOffset')
+  const rest = omit(props, 'positionerProps', 'class', 'align', 'alignOffset', 'side', 'sideOffset')
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Positioner
@@ -98,6 +110,7 @@ function ContextMenuContent(
         alignOffset={props.alignOffset ?? 4}
         side={props.side ?? 'right'}
         sideOffset={props.sideOffset ?? 0}
+        {...props.positionerProps}
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"

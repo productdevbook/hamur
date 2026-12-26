@@ -80,9 +80,21 @@ function DropdownMenuTrigger(props: MenuTriggerProps) {
 
 function DropdownMenuContent(
   props: MenuPopupProps &
-    Pick<MenuPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'>,
+    Pick<MenuPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+      positionerProps?: Pick<
+        MenuPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'align', 'alignOffset', 'side', 'sideOffset')
+  const rest = omit(props, 'positionerProps', 'class', 'align', 'alignOffset', 'side', 'sideOffset')
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -91,6 +103,7 @@ function DropdownMenuContent(
         alignOffset={props.alignOffset ?? 0}
         side={props.side ?? 'bottom'}
         sideOffset={props.sideOffset ?? 4}
+        {...props.positionerProps}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"

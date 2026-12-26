@@ -8,6 +8,8 @@ Pass the items to `Combobox`; `ComboboxInput` filters, `ComboboxContent` holds `
 
 Set `triggerLabel` on `ComboboxInput` to translate the “Show options” button.
 
+Pass `positionerProps` to `ComboboxContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
+
 ## Examples
 
 | Example | Shows               |

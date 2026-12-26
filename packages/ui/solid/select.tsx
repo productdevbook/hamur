@@ -126,10 +126,23 @@ function SelectContent(
   props: Omit<SelectPopupProps, 'children'> & { children?: JSX.Element } & Pick<
       SelectPositionerProps,
       'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-    >,
+    > & {
+      positionerProps?: Pick<
+        SelectPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
   const rest = omit(
     props,
+    'positionerProps',
     'class',
     'children',
     'side',
@@ -148,6 +161,7 @@ function SelectContent(
         alignOffset={props.alignOffset ?? 0}
         alignItemWithTrigger={alignItemWithTrigger()}
         class={selectContentPositionerClassName}
+        {...props.positionerProps}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"

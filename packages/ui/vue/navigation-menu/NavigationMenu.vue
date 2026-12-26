@@ -6,7 +6,21 @@ import { cn } from '../../styles/utils.ts'
 import NavigationMenuPositioner from './NavigationMenuPositioner.vue'
 
 const props = withDefaults(
-  defineProps<{ class?: HTMLAttributes['class']; align?: 'start' | 'center' | 'end' }>(),
+  defineProps<{
+    positionerProps?: Pick<
+      InstanceType<typeof NavigationMenuPrimitive.Positioner>['$props'],
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+    class?: HTMLAttributes['class']
+    align?: 'start' | 'center' | 'end'
+  }>(),
   { align: 'start' },
 )
 </script>
@@ -18,6 +32,6 @@ const props = withDefaults(
     :class="cn(navigationMenuClassName, props.class)"
   >
     <slot v-bind="slotProps" />
-    <NavigationMenuPositioner :align="align" />
+    <NavigationMenuPositioner :align="align" v-bind="props.positionerProps" />
   </NavigationMenuPrimitive.Root>
 </template>

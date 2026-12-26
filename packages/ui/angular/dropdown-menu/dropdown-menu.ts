@@ -119,7 +119,10 @@ class DropdownMenuTrigger {
   selector: '[uiDropdownMenuContent]',
   imports: [MenuPopupPrimitive],
   hostDirectives: [
-    { directive: MenuPositionerPrimitive, inputs: ['side', 'sideOffset', 'align', 'alignOffset'] },
+    {
+      directive: MenuPositionerPrimitive,
+      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
+    },
   ],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {

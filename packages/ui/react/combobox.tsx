@@ -141,6 +141,7 @@ function ComboboxInput({
 }
 
 function ComboboxContent({
+  positionerProps,
   className,
   side = 'bottom',
   sideOffset = 6,
@@ -152,7 +153,19 @@ function ComboboxContent({
   Pick<
     ComboboxPrimitive.Positioner.Props,
     'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'
-  >) {
+  > & {
+    positionerProps?: Pick<
+      ComboboxPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <ComboboxPrimitive.Portal>
       <ComboboxPrimitive.Positioner
@@ -162,10 +175,11 @@ function ComboboxContent({
         alignOffset={alignOffset}
         anchor={anchor}
         className={comboboxContentPositionerClassName}
+        {...positionerProps}
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
-          data-chips={!!anchor}
+          data-chips={!!(positionerProps?.anchor ?? anchor)}
           className={cn(comboboxContentClassName, className)}
           {...props}
         />

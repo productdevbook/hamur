@@ -223,6 +223,10 @@ export function injectPopupPart(
       hooks.bound = renderAfter('click')
     } else if (slot === 'positioner') {
       kit?.positioner(owner, hooks, primitive)
+      const props = hooks.props
+      if (inputs.positionerProps) {
+        hooks.props = (authored) => ({ ...inputs.positionerProps?.(), ...props?.(authored) })
+      }
     } else if (extra.root !== null && (slot === 'popup' || (slot === 'viewport' && !extra.bound))) {
       kit?.within(component)
       if (slot === 'popup') popup(hooks)

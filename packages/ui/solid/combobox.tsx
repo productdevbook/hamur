@@ -124,7 +124,15 @@ function ComboboxInput(
     showClear?: boolean
   },
 ) {
-  const rest = omit(props, 'class', 'children', 'disabled', 'showTrigger', 'showClear', 'triggerLabel')
+  const rest = omit(
+    props,
+    'class',
+    'children',
+    'disabled',
+    'showTrigger',
+    'showClear',
+    'triggerLabel',
+  )
   const disabled = () => props.disabled ?? false
   return (
     <InputGroup class={cn(comboboxInputClassName, props.class)}>
@@ -156,9 +164,30 @@ function ComboboxInput(
 
 function ComboboxContent(
   props: ComboboxPopupProps &
-    Pick<ComboboxPositionerProps, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'>,
+    Pick<ComboboxPositionerProps, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'> & {
+      positionerProps?: Pick<
+        ComboboxPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'side', 'sideOffset', 'align', 'alignOffset', 'anchor')
+  const rest = omit(
+    props,
+    'positionerProps',
+    'class',
+    'side',
+    'sideOffset',
+    'align',
+    'alignOffset',
+    'anchor',
+  )
   return (
     <ComboboxPrimitive.Portal>
       <ComboboxPrimitive.Positioner
@@ -168,10 +197,11 @@ function ComboboxContent(
         alignOffset={props.alignOffset ?? 0}
         anchor={props.anchor}
         class={comboboxContentPositionerClassName}
+        {...props.positionerProps}
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
-          data-chips={String(!!props.anchor)}
+          data-chips={String(!!(props.positionerProps?.anchor ?? props.anchor))}
           class={cn(comboboxContentClassName, props.class)}
           {...rest}
         />

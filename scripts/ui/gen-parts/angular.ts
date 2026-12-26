@@ -519,6 +519,22 @@ export function generateAngular(spec: PartsSpec): Record<string, string> {
       )
     }
     const members = fields.map(memberOf)
+    if (
+      positioner &&
+      [
+        'Select',
+        'Combobox',
+        'Menu',
+        'Tooltip',
+        'Popover',
+        'PreviewCard',
+        'NavigationMenu',
+      ].includes(component)
+    ) {
+      members.push(
+        `  readonly positionerProps = input<Partial<Pick<SlotPropsOf<typeof PRIMITIVE, 'positioner'>, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>>>()`,
+      )
+    }
     members.push(...extraInputs(named?.inputs ?? {}))
     if (root && capabilities.hiddenInput && !named?.own?.includes('inputRef') && !shared) {
       members.push(INPUT_REF)

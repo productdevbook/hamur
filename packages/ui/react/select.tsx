@@ -108,6 +108,7 @@ function SelectTrigger({
 }
 
 function SelectContent({
+  positionerProps,
   className,
   children,
   side = 'bottom',
@@ -120,7 +121,19 @@ function SelectContent({
   Pick<
     SelectPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
+  > & {
+    positionerProps?: Pick<
+      SelectPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -130,6 +143,7 @@ function SelectContent({
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
         className={selectContentPositionerClassName}
+        {...positionerProps}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"

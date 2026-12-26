@@ -88,7 +88,7 @@ class TooltipTrigger {}
   hostDirectives: [
     {
       directive: TooltipPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [

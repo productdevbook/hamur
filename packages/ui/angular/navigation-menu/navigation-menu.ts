@@ -46,7 +46,15 @@ type Align = 'start' | 'center' | 'end'
   hostDirectives: [
     {
       directive: NavigationMenuPositionerPrimitive,
-      inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'className', 'styleFn'],
+      inputs: [
+        'positionerProps',
+        'side',
+        'sideOffset',
+        'align',
+        'alignOffset',
+        'className',
+        'styleFn',
+      ],
     },
   ],
   providers: [
@@ -101,11 +109,13 @@ class NavigationMenuPositioner {
   template: `
     <ng-content />
     <ng-template hamurNavigationMenuPortal>
-      <div uiNavigationMenuPositioner [align]="align()"></div>
+      <div uiNavigationMenuPositioner [positionerProps]="positionerProps()" [align]="align()"></div>
     </ng-template>
   `,
 })
 class NavigationMenu {
+  readonly positionerProps =
+    input<ReturnType<NavigationMenuPositionerPrimitive['positionerProps']>>()
   readonly align = input<Align>('start')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
