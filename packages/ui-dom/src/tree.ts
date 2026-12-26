@@ -1281,7 +1281,12 @@ export class TreeController {
   }
 
   /** Selects the range from the anchor to the row at `targetIndex`. */
-  private selectRange(targetIndex: number, event: Event, reason: TreeCommitReason) {
+  private selectRange(
+    targetIndex: number,
+    event: Event,
+    reason: TreeCommitReason,
+    origin = targetIndex,
+  ) {
     const params = this.getParams()
     const snapshot = this.getSnapshot()
     const rows = snapshot.rows
@@ -1289,10 +1294,10 @@ export class TreeController {
     if (!target || params.readOnly || params.disabled) {
       return
     }
-    const anchor = (this.effects.anchor ??= {
-      value: target.value,
+    const anchor = this.effects.anchor ?? {
+      value: (rows[origin] ?? target).value,
       baseValue: toArray(params.getValue()),
-    })
+    }
     const anchorIndex = rows.findIndex((row) => this.matches(row.value, anchor.value))
     const commit = (next: unknown[]) => {
       this.commitValue(next, target.node, reason, event, anchor)
@@ -1578,9 +1583,6 @@ export class TreeController {
     if (key === ' ' && event.shiftKey && params.multiple && !fromInput) {
       event.preventDefault()
       if (from !== -1) {
-        if (!this.effects.anchor) {
-          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
-        }
         this.selectRange(from, native, 'keyboard')
       }
       return true
@@ -1630,10 +1632,7 @@ export class TreeController {
       }
       const action = getTreeKeyTarget({ move, rows, from, loop: params.loopFocus })
       if (event.shiftKey && params.multiple && !params.readOnly && action?.type === 'focus') {
-        if (!this.effects.anchor) {
-          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
-        }
-        this.selectRange(action.index, native, 'keyboard')
+        this.selectRange(action.index, native, 'keyboard', from)
       }
       if (action?.type === 'focus') {
         this.goTo(rows, action.index, 'keyboard', native)

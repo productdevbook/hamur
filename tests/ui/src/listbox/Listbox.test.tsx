@@ -428,6 +428,16 @@ describe('<Listbox />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(3)
     })
 
+    it('does not keep the anchor of a canceled first range', async () => {
+      const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
+      const { user } = await render(<Fruits rootProps={{ multiple: true, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(getSelected()).toEqual([])
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(getSelected()).toEqual(['banana', 'cherry'])
+    })
+
     it('discards the anchor of a refused controlled press', async () => {
       const onValueChange = vi.fn((_value, details) => {
         if (customElements.get('hamur-listbox')) details.cancel()

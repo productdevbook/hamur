@@ -1247,15 +1247,14 @@ export class TreegridController {
   }
 
   /** Selects the rows from the anchor to the visible row at `target`. */
-  private selectRange(target: number, reason: TreegridCommitReason, event: Event) {
+  private selectRange(target: number, reason: TreegridCommitReason, event: Event, origin = target) {
     const view = this.createBodyView()
     if (!this.isCascade()) {
-      this.selection.selectRange(view, target, reason, event)
+      this.selection.selectRange(view, target, reason, event, origin)
       return
     }
     const rows = this.getSnapshot().rows
-    this.selection.ensureAnchor(rows[target].value)
-    const anchor = this.selection.effects.anchor!
+    const anchor = this.selection.rangeAnchor(rows[origin].value)
     const anchorIndex = view.indexOf(anchor.value)
     const from = Math.min(anchorIndex === -1 ? target : anchorIndex, target)
     const to = Math.max(anchorIndex === -1 ? target : anchorIndex, target)
@@ -1717,7 +1716,6 @@ export class TreegridController {
     event.preventDefault()
     if (event.shiftKey) {
       if (params.multiple) {
-        this.selection.ensureAnchor(node.value)
         this.selectRange(this.getSnapshot().rowIndex.get(node) ?? 0, 'keyboard', native)
       } else if (!this.isNodeSelected(node)) {
         this.toggleRow(node, 'keyboard', native, { announce: true })
@@ -1833,8 +1831,7 @@ export class TreegridController {
     if (to === from && (move === 'up' || move === 'down')) {
       return
     }
-    this.selection.ensureAnchor(meta.value)
-    this.selectRange(to, 'keyboard', event)
+    this.selectRange(to, 'keyboard', event, from)
     const row = this.getGridRows().find(
       (entry) => entry.section === 'body' && entry.position === to,
     )

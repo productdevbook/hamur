@@ -804,10 +804,6 @@ export class GridListController {
     this.selection.toggle(meta.value, reason, event)
   }
 
-  private selectRange(view: View, targetIndex: number, reason: GridListCommitReason, event: Event) {
-    this.selection.selectRange(view, targetIndex, reason, event)
-  }
-
   private selectAll(event: Event) {
     this.selection.selectAll(this.createView(), 'keyboard', event)
   }
@@ -855,7 +851,7 @@ export class GridListController {
         const view = this.createView()
         const index = view.indexOf(meta.value)
         if (index !== -1) {
-          this.selectRange(view, index, 'pointer', event)
+          this.selection.selectRange(view, index, 'pointer', event)
         }
         return
       }
@@ -1063,8 +1059,7 @@ export class GridListController {
         const view = this.createView()
         const index = view.indexOf(meta.value)
         if (index !== -1) {
-          this.selection.ensureAnchor(meta.value)
-          this.selectRange(view, index, 'keyboard', native)
+          this.selection.selectRange(view, index, 'keyboard', native)
         }
       }
       return
@@ -1132,8 +1127,7 @@ export class GridListController {
       return
     }
     if (extend) {
-      this.selection.ensureAnchor(meta.value)
-      this.selectRange(view, next, 'keyboard', event)
+      this.selection.selectRange(view, next, 'keyboard', event, from)
     }
     this.goTo(view, next, 'keyboard', event)
   }

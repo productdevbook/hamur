@@ -403,8 +403,8 @@ export class ListboxEngine {
     return undefined
   }
 
-  private setAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
-    this.effects.anchor = {
+  private createAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
+    return {
       element: view.element(index),
       index,
       value: view.value(index),
@@ -478,13 +478,14 @@ export class ListboxEngine {
     from = targetIndex,
   ) {
     const params = this.getParams()
+    let anchor = this.effects.anchor
     let anchorIndex = this.anchorIndex(view)
     if (anchorIndex === -1) {
-      this.setAnchor(view, from, toArray(params.getValue()))
+      anchor = this.createAnchor(view, from, toArray(params.getValue()))
       anchorIndex = from
     }
     const next = getListboxRangeValue({
-      baseValue: this.effects.anchor?.baseValue ?? toArray(params.getValue()),
+      baseValue: anchor?.baseValue ?? toArray(params.getValue()),
       itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
       disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
       anchorIndex,
@@ -492,7 +493,7 @@ export class ListboxEngine {
       comparer: params.isItemEqualToValue,
     })
     params.commit(next, reason, event)
-    this.effects.stage(next, this.effects.anchor)
+    this.effects.stage(next, anchor)
   }
 
   /** The index the keys start from: the item the event is in (real focus), else the highlight. */
@@ -555,9 +556,6 @@ export class ListboxEngine {
     if (key === ' ' && event.shiftKey && params.multiple && ranges && from !== -1) {
       event.preventDefault()
       if (!params.readOnly && !view.disabled(from)) {
-        if (!this.effects.anchor) {
-          this.setAnchor(view, from, toArray(params.getValue()))
-        }
         this.selectRange(from, 'keyboard', native, view)
       }
       return

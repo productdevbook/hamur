@@ -1445,8 +1445,7 @@ export class DataTableController {
     if (to === from && (move === 'up' || move === 'down')) {
       return
     }
-    this.selection.ensureAnchor(meta.value)
-    this.selection.selectRange(view, to, 'keyboard', event)
+    this.selection.selectRange(view, to, 'keyboard', event, from)
     const column = cell.parentElement
       ? this.getCellColumn(
           getDataTableRowCells(cell.parentElement),

@@ -1392,6 +1392,16 @@ describe('<Tree />', () => {
   })
 
   describe('selection', () => {
+    it('does not keep the anchor of a canceled first range', async () => {
+      const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
+      const { user } = await render(<Files rootProps={{ multiple: true, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual([])
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['reports', 'readme'])
+    })
+
     it('discards the anchor of a refused controlled press', async () => {
       const onValueChange = vi.fn((_value, details) => {
         if (customElements.get('hamur-tree')) details.cancel()
