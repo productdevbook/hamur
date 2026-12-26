@@ -139,3 +139,7 @@ test('reads AvailabilityGrid parts declared with a local Vue tags object', () =>
   assert.ok(vue.parts.has('Cell'))
   assert.ok(vue.parts.has('LegendItem'))
 })
+
+test('reads the selector of a single directive', () => {
+  assert.equal(readAdapters(ROOT, 'button', 'Button', []).angular.selectors?.get('Button'), 'hamurButton')
+})

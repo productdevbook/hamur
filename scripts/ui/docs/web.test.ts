@@ -83,3 +83,8 @@ test('the manifest includes properties installed by element hooks', () => {
         .names.some((n) => n.name === 'getAriaValueText'),
     )
 })
+
+test('the tree and JSON tree groups have separate tags', () => {
+  for (const id of ['tree', 'json-tree-view', 'tree-select'])
+    assert.equal(readWeb(ROOT, id)!.parts.get('Group')?.tag, 'hamur-' + id + '-group')
+})
