@@ -460,7 +460,7 @@ export class FieldRegistry {
     const { commit, markedDirtyRef, validityData } = this.getParams()
     const { registration } = this
     markedDirtyRef.current = true
-    commit(registration ? this.getRegistrationValue(registration) : validityData.value)
+    return commit(registration ? this.getRegistrationValue(registration) : validityData.value)
   }
 
   /** Publishes the current registration. Runs after field state changes. */

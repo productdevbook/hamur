@@ -1,7 +1,10 @@
+import { parseColor } from '../color'
+import {runTagPipeline,createTagsInputChangeDetails} from '../tags-input'
 import { isValidDate, isValidMonth, isValidYear } from '../date'
 import { isValidTime, isValidDateTime } from '../dateField'
 import { durationToMilliseconds } from '../duration'
 import { createChangeEventDetails, REASONS } from '../events'
+import { getRepeaterKey } from '../repeater'
 import { catalogs } from './collection'
 import type { PageReader } from './bridge'
 import type { AnyInstance, BoundPart, JsonSchema } from '../primitive'
@@ -80,6 +83,13 @@ const nativeText = new Set([
   'mention-input',
   'phone-input',
 ])
+export function readKey(instance:AnyInstance,key:string){
+ const state=instance.state as Record<string,any>
+ const options=instance.options as Record<string,any>
+ if(key==='open')return state.open??options.open
+ if(key==='value'&&instance.primitive.name==='mention-input')return options.value??state.ownValue
+ return state[key]
+}
 export function applicable(target: Target, action: Action, reader: PageReader) {
   const kind = target.instance.primitive.name
   if (kind === 'masked-input' && reader.marks(target.main).confirm === undefined) return false
@@ -109,7 +119,7 @@ export function prepare(
     keyed && requested != null ? (Array.isArray(requested) ? requested : [requested]) : []
   if (keyed) {
     const mode = options.selectionMode
-    if (mode === 'none' && key === 'value') return
+    if ((mode === 'none'||options.selectable===false) && key === 'value') return
     const many =
       key === 'expanded' ||
       key === 'selection' ||
@@ -146,7 +156,7 @@ export function prepare(
     (args.index < 0 || args.index >= (options.items?.length ?? 0))
   )
     return
-  const before = key ? state[key] : undefined
+  const before = key ? readKey(instance,key) : undefined
   const details = createChangeEventDetails(REASONS.none, undefined, main.el)
   const control = key === 'value' && nativeText.has(kind) ? reader.control(main) : undefined
   if (
@@ -195,7 +205,7 @@ export function prepare(
     kind.startsWith('color-') &&
     key === 'value' &&
     next !== null &&
-    !/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(next)
+    !parseColor(next)
   )
     return
   const temporal =
@@ -298,18 +308,37 @@ export function prepare(
     return
   const execute = () => {
     const api = instance.api as Record<string, any>
+    if(key&&same(before,next))return true
     if (action.name === 'scrollToIndex') return api.controller.scrollToIndex(args.index)
+    if (kind==='repeater'&&action.name==='move')return api.controller.move(getRepeaterKey(moving,options.getItemKey),args.to)
     if (action.name === 'move')
       return args.action ? api.controller.move(args.action) : api.controller.move(moving, args.to)
     if (['add', 'undo'].includes(action.name) && kind === 'repeater')
       return api.controller[action.name]()
     if (key === 'selection') return api.setSelection(next, REASONS.none, details.event)
+    if(kind==='tree-select'&&key==='inputValue')return api.setInputValue(next,details.event,REASONS.inputChange)
+    if(kind==='phone-input'&&key==='country')return api.rootController.setSelectedValue(next,details)
     if (key === 'inputValue' && api.setInputValue) return api.setInputValue(next, details)
     if (kind === 'combobox' && key !== 'open')
       return key === 'inputValue'
         ? api.rootController.setInputValue(next, details)
         : api.rootController.setSelectedValue(next, details)
+    if(kind==='tags-input'){
+      const controller=api.runtime.controller
+      const params=controller.getParams()
+      if(key==='inputValue')return params.setInputValue(next,details)
+      const result=runTagPipeline({...params,value:[],segments:next})
+      if(!same(result.value,next))return false
+      return controller.change(next,createTagsInputChangeDetails(REASONS.imperativeAction,details.event,{added:next.filter((tag:string)=>!before.includes(tag)),removed:before.filter((tag:string)=>!next.includes(tag))}))
+    }
     if (key === 'value') {
+      if(kind==='tag-group')return api.runtime.controller.getParams().commit(next,REASONS.none,details.event)
+      if(kind==='list-detail')return api.press(next,main.el,details.event)
+      if(kind==='select'){
+       const result=api['~change']('value',next,details)
+       if(result&&!options.multiple&&state.open)api.setOpen(false,details)
+       return result
+      }
       if (kind === 'stepper')
         return api.controller.move(next, REASONS.triggerPress, details.event, main.el)
       if (kind === 'tabs') return api.select(next, details.event, details)
@@ -329,7 +358,13 @@ export function prepare(
         return api.controller.getParams().commit(next, REASONS.none, details.event)
     }
     if (control) return control.write(next)
-    if (action.name === 'validate') return api.validate(args.fieldName)
+    if(action.name==='validate'){
+      if(kind==='field')return api.validate()
+      const fields=api.context(state,options).formRef.current.fields as Map<string,import('../field').FormField>
+      const selected=Array.from(fields.values()).filter(field=>args.fieldName===undefined||field.name===args.fieldName)
+      if(!selected.length||selected.some(field=>!field.controlRef.current||!reader.available?.(field.controlRef.current)))return false
+      return Promise.all(selected.map(field=>field.validate()))
+    }
     if (kind === 'editable')
       return key ? api.change(key, next, details) : api.controller[action.name](details.event)
     if (kind === 'search-highlight' && key === 'query') return api.changeQuery(next, details)
@@ -417,7 +452,7 @@ export function prepare(
     if (key === 'pressed') return before === next || api.toggle(details.event)
     if (key === 'open') {
       const trigger = parts.find((p) => p.slot === 'trigger') ?? main
-      const owner = api.setOpen ? api : options.popover
+      const owner = api.setOpen ? api : options.popover??api.store
       if (!owner) return false
       return owner.setOpen(next, createChangeEventDetails(REASONS.none, undefined, trigger.el))
     }
@@ -431,14 +466,15 @@ export function prepare(
     next: requested,
     execute,
     valid: () =>
+      (!moveKey||moving!==undefined&&catalog(target,reader)?.byKey.get(moveKey)===moving)&&
       (!keyed ||
         selected.every((k) => catalog(target, reader)?.byKey.get(k) === keyed.byKey.get(k))) &&
       (!key ||
-        (same(state[key], before) &&
+        (same(readKey(instance,key), before) &&
           (!control ||
             (reader.control(main)?.element === control.element &&
               reader.control(main)?.value === control.value)))),
     accepted: () =>
-      !key || (same(state[key], next) && (!control || reader.control(main)?.value === next)),
+      !key || (same(readKey(instance,key), next) && (!control || ['masked-input','phone-input'].includes(kind)|| reader.control(main)?.value === next)),
   }
 }

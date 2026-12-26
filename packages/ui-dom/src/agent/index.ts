@@ -280,13 +280,23 @@ export function createPageReader(
       }
       return true
     },
-    marks: ({ el }) => inspect(el),
+    marks({instance,el}) {
+      const flags=inspect(el)
+      if(!['password-input','payment-card','otp-field'].includes(instance.primitive.name))return flags
+      const nodes=Array.from(path(el))
+      if(!root||el.ownerDocument!==doc||!nodes.some(node=>root.contains(node))||nodes.some(node=>node.hasAttribute(HIDDEN)||node.hasAttribute(SECRET)))return flags
+      return {hidden:true,secret:true,confirm:undefined,privateEntry:true}
+    },
     label: ({ el }) => accessibleName(el, read),
     text: ({ el }) => read(el),
     contains: (outer, inner) => path(inner.el).has(outer.el),
     compare(a, b) {
       if (a.el === b.el) return 0
       return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    },
+    available(el){
+      const marks=inspect(el)
+      return !marks.hidden&&!marks.secret&&el.isConnected&&!el.matches(':disabled,[readonly],[inert]')
     },
     control(part) {
       const el = part.el

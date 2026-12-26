@@ -82,6 +82,7 @@ export function checkSchema(schema: Schema, value: unknown, path: string): strin
   }
   if (typeOf(value) === 'object' && (schema.properties || schema.required)) {
     const record = value as Record<string, unknown>
+    if(Object.prototype.toString.call(record)!=='[object Object]'||Object.keys(record).length>100)return path+' is invalid'
     for (const key of schema.required ?? []) {
       if (!Object.hasOwn(record, key)) return `${path}.${key} is missing`
     }
@@ -107,6 +108,7 @@ export function checkSchema(schema: Schema, value: unknown, path: string): strin
     }
   }
   if (schema.items && Array.isArray(value)) {
+    if(Object.keys(value).length!==value.length)return path+' is invalid'
     for (let index = 0; index < value.length; index += 1) {
       const error = checkSchema(schema.items, value[index], `${path}[${index}]`)
       if (error) return error
@@ -150,6 +152,7 @@ const pageSchema = {
             type: 'array',
             items: { type: 'object', properties: { key: string, label: string } },
           },
+          name:string,
           errors: strings,
           person: string,
           press: strings,
