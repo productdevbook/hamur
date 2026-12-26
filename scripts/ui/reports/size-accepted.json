@@ -190,9 +190,9 @@
     "to": 24315
   },
   "solid/cascader": {
-    "decision": "183",
-    "from": 78275,
-    "to": 90251
+    "decision": "819",
+    "from": 88803,
+    "to": 89704
   },
   "solid/color-picker": {
     "decision": "819",
@@ -2200,9 +2200,9 @@
     "to": 60524
   },
   "angular/week-picker": {
-    "decision": "183",
-    "from": 75939,
-    "to": 103434
+    "decision": "819",
+    "from": 102120,
+    "to": 103156
   },
   "angular/year-field": {
     "decision": "817",
@@ -2765,9 +2765,9 @@
     "to": 92909
   },
   "web/select": {
-    "decision": "210",
-    "from": 76934,
-    "to": 78589
+    "decision": "819",
+    "from": 78965,
+    "to": 79802
   },
   "web/slider": {
     "decision": "819",
@@ -3185,14 +3185,14 @@
     "to": 95118
   },
   "web/time-picker": {
-    "decision": "817",
-    "from": 115309,
-    "to": 116712
+    "decision": "819",
+    "from": 116712,
+    "to": 117992
   },
   "web/time-range-picker": {
-    "decision": "817",
-    "from": 115301,
-    "to": 116701
+    "decision": "819",
+    "from": 116701,
+    "to": 117991
   },
   "next-react/table-of-contents": {
     "decision": "923",
@@ -3596,8 +3596,8 @@
   },
   "web/menu": {
     "decision": "819",
-    "from": 89115,
-    "to": 90066
+    "from": 90066,
+    "to": 91006
   },
   "web/menubar": {
     "decision": "819",
@@ -3703,5 +3703,10 @@
     "decision": "819",
     "from": 90044,
     "to": 90977
+  },
+  "vue/calendar-heatmap": {
+    "decision": "819",
+    "from": 44347,
+    "to": 44802
   }
 }

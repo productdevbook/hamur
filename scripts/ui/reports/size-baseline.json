@@ -696,7 +696,7 @@
     },
     "calendar-heatmap": {
       "min": 156393,
-      "gzip": 44347
+      "gzip": 44802
     },
     "carousel": {
       "min": 90616,
@@ -2484,7 +2484,7 @@
     },
     "week-picker": {
       "min": 383538,
-      "gzip": 102120
+      "gzip": 103156
     },
     "year-calendar": {
       "min": 192491,
@@ -2646,7 +2646,7 @@
     },
     "cascader": {
       "min": 307181,
-      "gzip": 88803
+      "gzip": 89704
     },
     "checkbox": {
       "min": 75030,
@@ -3492,7 +3492,7 @@
     },
     "menu": {
       "min": 323455,
-      "gzip": 90066
+      "gzip": 91006
     },
     "menubar": {
       "min": 87704,
@@ -3628,7 +3628,7 @@
     },
     "select": {
       "min": 275145,
-      "gzip": 78965
+      "gzip": 79802
     },
     "separator": {
       "min": 38097,
@@ -3700,11 +3700,11 @@
     },
     "time-picker": {
       "min": 408492,
-      "gzip": 116712
+      "gzip": 117992
     },
     "time-range-picker": {
       "min": 408476,
-      "gzip": 116701
+      "gzip": 117991
     },
     "timer": {
       "min": 81142,
