@@ -225,6 +225,31 @@ describe('agent tasks', () => {
     expect(find('tree').state.value).toBe(value)
   })
 
+  it.each([
+    { name: 'empty', loadChildren: async () => [], error: 'A folder is empty' },
+    {
+      name: 'unreachable',
+      loadChildren: () => Promise.reject(new Error('offline')),
+      error: 'could not be loaded',
+    },
+  ])('says why an $name folder stays closed', async ({ loadChildren, error }) => {
+    const { run, find } = await visit(
+      <Tree.Root aria-label="Files" loadChildren={loadChildren}>
+        <Tree.Item value="reports" expandable>
+          <Tree.ItemContent>
+            <Tree.ItemText>Reports</Tree.ItemText>
+          </Tree.ItemContent>
+        </Tree.Item>
+      </Tree.Root>,
+    )
+    const folder = find('tree')
+    const expanded = [folder.choices![0].key]
+    const result = await run({ ref: folder.ref, action: 'setExpanded', args: { expanded } })
+    expect(result.ok).toBe(false)
+    expect(JSON.stringify(result)).toContain(error)
+    expect(find('tree').state.expanded).toBeUndefined()
+  })
+
   it('edits an address and advances to review in a modal', async () => {
     const { run, find } = await visit(
       <Dialog.Root>

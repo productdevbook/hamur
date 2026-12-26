@@ -684,10 +684,10 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         if (!current()) return fail('Target changed')
       }
       if (plan?.load) {
-        const loaded = await Promise.race([plan.load(controller.signal), cancelled])
+        const problem = await Promise.race([plan.load(controller.signal), cancelled])
         if (controller.signal.aborted)
           return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
-        if (!loaded) return fail('No children loaded. Check the folder and try again.')
+        if (typeof problem === 'string') return fail(problem)
         if (!current()) return fail('Target changed')
       }
       const previous = realm.source

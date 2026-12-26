@@ -199,7 +199,7 @@ export function prepare(
   )
     return
   const before = key ? readKey(instance, key) : undefined
-  let load: ((signal: AbortSignal) => Promise<boolean>) | undefined
+  let load: ((signal: AbortSignal) => Promise<string | undefined>) | undefined
   if (key === 'expanded' && ['tree', 'tree-select', 'treegrid'].includes(kind)) {
     const { controller } = instance.api as any
     const { model } = controller.getSnapshot()
@@ -219,7 +219,9 @@ export function prepare(
         signal.addEventListener('abort', abort, { once: true })
         try {
           const counts = await Promise.all(pending.map((node) => loader.load(node)))
-          return counts.every((count) => count !== null && count !== 0)
+          if (counts.includes(null))
+            return 'The folder could not be loaded. Try again or ask a person.'
+          if (counts.includes(0)) return 'A folder is empty, so nothing was expanded.'
         } finally {
           signal.removeEventListener('abort', abort)
         }
