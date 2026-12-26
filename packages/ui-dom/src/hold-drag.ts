@@ -206,7 +206,7 @@ export class HoldDrag<Data extends object = object> {
 
   private isHoldingTouch() {
     const { gesture } = this
-    return Boolean(gesture?.touch && (gesture.held || gesture.started))
+    return Boolean(gesture?.touch && !gesture.canceled && (gesture.held || gesture.started))
   }
 
   private begin(gesture: HoldDragGesture<Data>) {
@@ -261,7 +261,7 @@ export class HoldDrag<Data extends object = object> {
   }
 
   private readonly handleSelectStart = (event: Event) => {
-    if (this.gesture?.started) event.preventDefault()
+    if (this.gesture?.started && !this.gesture.canceled) event.preventDefault()
   }
 
   private readonly handleTouchMove = (event: TouchEvent) => {

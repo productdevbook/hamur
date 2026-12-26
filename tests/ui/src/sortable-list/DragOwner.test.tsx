@@ -35,3 +35,14 @@ it('cancels a detached capture when the document receives lostpointercapture', (
   expect(onCancel).toHaveBeenCalledOnce()
   expect(onRelease).not.toHaveBeenCalled()
 })
+
+it('allows scrolling and text selection after Escape before the pointer lifts', () => {
+  const { capture } = startDrag()
+  const send = (type: string) =>
+    capture.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))
+  expect(send('touchmove')).toBe(false)
+  expect(send('selectstart')).toBe(false)
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+  expect(send('touchmove')).toBe(true)
+  expect(send('selectstart')).toBe(true)
+})
