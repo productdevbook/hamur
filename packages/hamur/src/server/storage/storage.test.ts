@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -866,6 +866,11 @@ for (const [name, make, skip] of drivers) {
         'storage: increment of "huge" needs a safe integer value (got 1152921504606847000)',
       )
       expect(await kv.getItem("huge")).toBe(2 ** 60)
+      await kv.setItem("over", 2 ** 53)
+      await expect(kv.increment("over", -1)).rejects.toThrow(
+        'storage: increment of "over" needs a safe integer value (got 9007199254740992)',
+      )
+      expect(await kv.getItem("over")).toBe(2 ** 53)
     })
 
     timed("increment's ttl applies only when the call creates the key", async () => {
@@ -959,7 +964,7 @@ describe("increment is atomic across instances of a native driver", () => {
     const two = createStorage(redisDriver({ url: redis.url, base }))
     await Promise.all(Array.from({ length: 100 }, (_, i) => (i % 2 ? one : two).increment("count")))
     expect(await one.getItem("count")).toBe(100)
-    expect(redis.commands.filter((command) => command === "INCRBY").length).toBeGreaterThanOrEqual(100)
+    expect(redis.commands.filter((command) => command === "EVAL").length).toBeGreaterThanOrEqual(100)
   })
 
   test("memory: two storages over one driver add 100 concurrently", async () => {
@@ -1117,6 +1122,16 @@ describe("storage metadata details", () => {
     setSystemTime(new Date(Date.now() + 61_000))
     expect(await kv.getMeta("big")).toEqual({})
     setSystemTime()
+  })
+
+  test("a sqlite open that failed is not kept", async () => {
+    const path = join(await tempDir(), "broken.sqlite")
+    await writeFile(path, "not a database".repeat(100))
+    const driver = openSqlite({ path })
+    await expect(driver.getItem("k")).rejects.toThrow()
+    await rm(path)
+    await driver.setItem("k", new Uint8Array([1]))
+    expect(await driver.getItem("k")).toEqual(new Uint8Array([1]))
   })
 
   test("sqlite adds the mtime column to a table made before it", async () => {
@@ -1445,6 +1460,50 @@ describe("overlay driver", () => {
     await kv.clear()
     expect(await kv.getKeys()).toEqual([])
     expect(await below.getKeys()).toHaveLength(4)
+  })
+
+  test("clear never shows a lower item: not while it runs, and not when a mark fails", async () => {
+    const [top, bottom] = [memoryDriver(), memoryDriver()]
+    await createStorage(bottom).setItem("a", "below")
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let held = false
+    const slow = stack(
+      {
+        ...top,
+        setItem: async (key, value, expires) => {
+          if (held) await gate
+          await top.setItem(key, value, expires)
+        },
+      },
+      bottom,
+    )
+    await slow.setItem("a", "top")
+    await slow.removeItem("a")
+    held = true
+    const cleared = slow.clear()
+    await Bun.sleep(5)
+    expect(await slow.getItem("a")).toBeUndefined()
+    release()
+    await cleared
+    expect(await slow.getItem("a")).toBeUndefined()
+
+    const upper = memoryDriver()
+    let failing = false
+    const broken = stack(
+      {
+        ...upper,
+        setItem: async (key, value, expires) => {
+          if (failing) throw new Error("disk full")
+          await upper.setItem(key, value, expires)
+        },
+      },
+      bottom,
+    )
+    await broken.setItem("a", "top")
+    failing = true
+    await expect(broken.clear()).rejects.toThrow("disk full")
+    expect(await broken.getItem("a")).toBe("top")
   })
 
   test("metadata comes from the first layer that has the item", async () => {
@@ -3993,4 +4052,15 @@ describe("prefixStorage clear goes through the driver", () => {
     expect(meta.expires).toBeGreaterThan(Date.now())
     expect(await parent.getItem("u:1")).toBeUndefined()
   })
+})
+
+test("memory keeps its own copy of a Buffer, on the way in and out", async () => {
+  const driver = memoryDriver()
+  const given = Buffer.from("abc")
+  await driver.setItem("k", given)
+  given.fill("x")
+  const read = (await driver.getItem("k"))!
+  expect(new TextDecoder().decode(read)).toBe("abc")
+  read.fill(0)
+  expect(new TextDecoder().decode((await driver.getItem("k"))!)).toBe("abc")
 })

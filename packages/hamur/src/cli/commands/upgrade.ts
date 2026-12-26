@@ -1,4 +1,4 @@
-import { realpath, rm, stat } from "node:fs/promises"
+import { realpath, rm, rmdir, stat } from "node:fs/promises"
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import pkg from "../../../package.json" with { type: "json" }
 import {
@@ -183,6 +183,14 @@ async function finish(
   changes: string[],
   notes: string[],
 ): Promise<number> {
+  const hamurDir = join(rootDir, ".hamur")
+  const running = await liveDevLock(hamurDir)
+  if (!running) {
+    // Before the install, whose postinstall writes the types here; the mark of an unfinished run stays for the next one.
+    const mark = await Bun.file(join(rootDir, UNFINISHED)).text()
+    await removeTree(hamurDir)
+    await Bun.write(join(rootDir, UNFINISHED), mark)
+  }
   if (values["no-install"] !== true) {
     const detected = (await packageManager(rootDir)).split(" ")[0]!
     const manager = detected === "unknown" ? "bun" : detected
@@ -206,11 +214,11 @@ async function finish(
         diagnostic("HAMUR_E0129", { command, code, then: "; package.json was changed, run it again" }),
       )
   }
-  const running = await liveDevLock(join(rootDir, ".hamur"))
   if (running)
     out.line("Kept .hamur/: hamur dev runs there (pid " + running.pid + "); run hamur dev stop and hamur cleanup")
-  else await removeTree(join(rootDir, ".hamur"))
   await rm(join(rootDir, UNFINISHED), { force: true })
+  // Only an empty one goes: the install wrote none of its own.
+  await rmdir(hamurDir).catch(() => {})
   for (const line of changes) out.line(line)
   out.line(
     values["no-install"] === true
@@ -363,7 +371,7 @@ export const upgrade = defineCommand({
     if (values["dry-run"] === true) {
       for (const line of unifiedDiff("package.json", source, next)) out.line(line)
       for (const line of changes) out.line("would change " + line)
-      if (await hasAgentsBlock(rootDir)) out.line("would change AGENTS.md")
+      if (values["no-install"] !== true && (await hasAgentsBlock(rootDir))) out.line("would change AGENTS.md")
       for (const note of notes) out.line(note)
       out.line("Changelog " + changelog)
       return 0

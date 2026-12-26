@@ -527,7 +527,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...entry.options,
       `routeRules: ${routeRulesSource(hamur.routeRules)}`,
       "redirects",
-      "fixedParams",
+      "...fixedParams",
       "shells",
       ...(preset.cdnCacheHeader ? [`cdnCacheHeader: ${q(preset.cdnCacheHeader)}`] : []),
       ...(preset.cdnTagHeader ? [`cdnTagHeader: ${q(preset.cdnTagHeader)}`] : []),

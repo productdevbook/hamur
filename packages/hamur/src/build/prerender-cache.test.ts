@@ -112,6 +112,42 @@ test("changing one entry's cacheKey re-renders only that page", async () => {
   expect(index?.pages["/blog/b"]?.files).toEqual(["blog/b/index.html", "blog/b/_payload.json"])
 })
 
+test("a fresh or reused document cannot be overwritten by another URL", async () => {
+  for (const reuse of [false, true]) {
+    const { root } = await app(
+      files,
+      config('{ cache: true, cacheKey: () => "v1", format: "file", concurrency: 1, failOnError: false }'),
+    )
+    if (reuse) {
+      reset(["a"])
+      await generate(root)
+    }
+    reset(["a", "a.html"])
+    await expect(generate(root)).rejects.toThrow("public file blog/a.html comes from /blog/a and from /blog/a.html")
+    if (reuse) expect(spied.__loads).not.toContain("a")
+  }
+}, 60_000)
+
+test("a new link to a missing id fails even when the target HTML was reused", async () => {
+  reset(["a"])
+  const { root } = await app(
+    {
+      ...files,
+      "app/pages/blog/[slug].ts": files["app/pages/blog/[slug].ts"].replace(
+        'export default (params) => "<h1>post " + params.slug + "</h1>";',
+        `export default () => globalThis.__cacheKeys.a === "1" ? "first" : '<a href="/about#missing">about</a>';`,
+      ),
+    },
+    config('{ cache: true, cacheKey: () => "v1", onMissingId: "fail" }'),
+  )
+  await generate(root)
+  spied.__cacheKeys.a = "2"
+  await expect(generate(root)).rejects.toThrow(
+    '/blog/a links to /about#missing, but /about has no element with id "missing"',
+  )
+  expect(spied.__loads).toEqual(["a"])
+}, 60_000)
+
 test("a reused page's stored links are crawled, so a page only it links to is still written", async () => {
   reset()
   const { root } = await app()

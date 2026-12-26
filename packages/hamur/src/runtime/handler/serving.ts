@@ -1,5 +1,6 @@
 import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { watchHooks } from "../../hooks/index.ts"
+import { holdAfterWork } from "../../server/after.ts"
 import { ask, noAnswerSteps } from "../../server/answer-mask.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
 import { eventInternals, requestEvent, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
@@ -20,7 +21,7 @@ import { runAnswer, runFinish } from "./answer-steps.ts"
 import type { MaybePromise } from "./compose.ts"
 import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
 import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
-import type { Platform } from "./response.ts"
+import { afterSent, type Platform } from "./response.ts"
 import { failInProcess } from "./server-function.ts"
 import { ready, setup } from "./setup.ts"
 
@@ -206,12 +207,14 @@ function eventOf(
   return event
 }
 
-/** The answer `undefined` of a request nothing matched under `fallthrough`; every other throw goes on. */
-function passed({ state }: PlanContext, error: unknown): Response {
+/** The answer `undefined` of a request nothing matched under `fallthrough`; every other throw goes on. The request ends when the host has sent its own answer. */
+function passed({ state, event, input }: PlanContext, error: unknown): Response {
   if (error !== FALL_THROUGH) throw error
   state.counted?.cancel()
   state.trace?.span?.end()
-  return undefined as unknown as Response
+  eventInternals(event).handedOver = true
+  const response = undefined as unknown as Response
+  return holdAfterWork(event, false) ? afterSent(event, input, response, state.platform) : response
 }
 
 /** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */

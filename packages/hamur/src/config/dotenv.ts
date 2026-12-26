@@ -11,11 +11,11 @@ export function parseDotenv(text: string): Record<string, string> {
     if (!match) continue
     const key = match[1]!
     let value = match[2]!.trim()
-    const quote = value[0]
-    if ((quote === '"' || quote === "'") && value.indexOf(quote, 1) > 0) {
-      const end = value.indexOf(quote, 1)
-      value = value.slice(1, end)
-      if (quote === '"') value = value.replace(/\\n/g, "\n").replace(/\\"/g, '"')
+    // the second form is for a value whose last character is a backslash, as a Windows folder
+    const quoted = /^"((?:\\.|[^"\\])*)"|^"([^"]*)"|^'([^']*)'/.exec(value)
+    if (quoted) {
+      const double = quoted[1] ?? quoted[2]
+      value = double === undefined ? quoted[3]! : double.replace(/\\n/g, "\n").replace(/\\"/g, '"')
     } else {
       const hash = value.search(/\s#/)
       if (hash >= 0) value = value.slice(0, hash).trim()
@@ -25,16 +25,20 @@ export function parseDotenv(text: string): Record<string, string> {
   return result
 }
 
-const written = new Map<string, string | undefined>()
+const written = new Map<string, { previous: string | undefined; value: string }>()
 
 function setEnv(env: Record<string, string | undefined>, key: string, value: string): void {
-  if (env === process.env && !written.has(key)) written.set(key, env[key])
+  if (env === process.env) {
+    const first = written.get(key)
+    written.set(key, { previous: first ? first.previous : env[key], value })
+  }
   env[key] = value
 }
 
 /** Puts back the variables `loadDotenv` and `loadModeDotenv` set in `process.env`, so a later `loadConfig` starts from what the process had; what other code set is left alone. */
 export function resetDotenv(): void {
-  for (const [key, previous] of written) {
+  for (const [key, { previous, value }] of written) {
+    if (process.env[key] !== value) continue
     if (previous === undefined) delete process.env[key]
     else process.env[key] = previous
   }

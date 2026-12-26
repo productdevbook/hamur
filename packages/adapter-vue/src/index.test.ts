@@ -2782,6 +2782,26 @@ describe("useFetch key, pick, clear and watch", () => {
     expect(fixed.requests).toHaveLength(1)
     fixed.unmount()
   })
+
+  test("with a key, a Blob body is no key error, the same Blob is no change and another one fetches again", async () => {
+    const [first, second] = [new Blob(["a"]), new Blob(["b"])]
+    const tick = ref(0)
+    const same = await mount(
+      () => useFetch("/api/upload", { key: "upload", method: "POST", body: () => (tick.value, first) }),
+      () => void tick.value++,
+    )
+    expect(same.requests).toHaveLength(1)
+    same.unmount()
+
+    const body = ref(first)
+    const other = await mount(
+      () => useFetch("/api/upload", { key: "upload", method: "POST", body }),
+      () => void (body.value = second),
+    )
+    expect(other.requests).toHaveLength(2)
+    expect(other.requests[1]![1].body).toBe(second)
+    other.unmount()
+  })
 })
 
 describe("navigateTo", () => {

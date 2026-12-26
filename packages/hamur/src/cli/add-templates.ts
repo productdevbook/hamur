@@ -27,6 +27,12 @@ export function pascalName(segment: string): string {
   return joined === "" || /^\d/.test(joined) ? "Page" + joined : joined
 }
 
+/** The name a file declares: `pascalName`, with `suffix` when the file already uses that one. */
+function declaredName(segment: string, suffix: string, used: Array<string | undefined>): string {
+  const name = pascalName(segment)
+  return used.includes(name) ? name + suffix : name
+}
+
 export function titleOf(segment: string): string {
   const list = words(segment)
   return list.length === 0 ? "Page" : upperFirst(list.join(" "))
@@ -84,6 +90,14 @@ const RESERVED = new Set([
   "await",
   "async",
   "of",
+  "implements",
+  "interface",
+  "package",
+  "private",
+  "protected",
+  "public",
+  "eval",
+  "arguments",
 ])
 
 export const isReserved = (name: string): boolean => RESERVED.has(name)
@@ -109,9 +123,10 @@ export function readKey(handler: string): string {
 export const isPageName = (name: string): boolean => PAGE_NAMES.includes(name)
 
 export function pageSource(library: Library, name: string, read?: PageRead): string {
-  const component = pascalName(name)
   const title = titleOf(name)
   const inject = library === "angular"
+  const used = inject ? ["Component", "JsonPipe"] : ["JSON"]
+  const component = declaredName(name, "Page", [...used, read?.handler])
   const hooks = [
     ...(inject && read ? ["injectData"] : []),
     ...(inject ? ["injectHead"] : []),
@@ -352,7 +367,7 @@ export function layoutSource(library: Library, name: string): string {
 }
 
 export function componentSource(library: Library, name: string): string {
-  const component = pascalName(name)
+  const component = library === "angular" ? declaredName(name, "Component", ["Component"]) : pascalName(name)
   switch (library) {
     case "vue":
       return text('<script setup lang="ts"></script>', "", "<template>", `  <div>${component}</div>`, "</template>")

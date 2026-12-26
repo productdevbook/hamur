@@ -336,6 +336,15 @@ test("a GET form to a page is intercepted; a form outside baseURL is not", () =>
   ).toEqual({ intercept: false, reason: "outside-base" })
 })
 
+test("under the hash history a GET form's action of #/<path> is that app path below the base, and no action the page", () => {
+  const current = "file:///site/about"
+  const sent = (action: string | null) =>
+    decideSubmit(submit, form({ action }), null, { current, baseURL: "/site/", hash: true })
+  expect(sent("#/search")).toEqual({ intercept: true, action: "file:///site/search", replace: false })
+  expect(sent(null)).toEqual({ intercept: true, action: current, replace: false })
+  expect(sent("/search")).toEqual({ intercept: false, reason: "hash-history" })
+})
+
 test("under the hash history only an href of #/<path> is intercepted, as that app path below the base", () => {
   const hashed = { current: "file:///site/about", baseURL: "/site/", hash: true }
   expect(decideIntercept(click, anchor("#/blog/a?x=1"), hashed)).toEqual({

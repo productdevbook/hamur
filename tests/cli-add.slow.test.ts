@@ -138,6 +138,10 @@ describe("hamur add in a hamur init app", () => {
     expect(await read(angular, "app/layouts/wide.ts")).toContain("export default class WideLayout {}")
     expect(await read(angular, "app/components/ui/card.ts")).toContain("export default class Card {}")
     expect(await read(angular, "app/error.ts")).toContain("input.required<ErrorPageProps>()")
+    await hamur(angular, "add", "page", "component")
+    expect(await read(angular, "app/pages/component.ts")).toContain("export default class ComponentPage {")
+    await hamur(angular, "add", "component", "component")
+    expect(await read(angular, "app/components/component.ts")).toContain("export default class ComponentComponent {}")
 
     const html = await starter("html", "templates-html")
     expect((await hamur(html, "add", "page", "faq")).stdout).toBe("Wrote app/pages/faq.ts\n")
@@ -337,6 +341,21 @@ describe("hamur add in a hamur init app", () => {
         'Invalid name "../x"; use letters, digits and _ - . [ ] ( ) @ separated by "/"',
       ],
       [["page", "a b"], "HAMUR_E0172", 'Invalid name "a b"; use letters, digits and _ - . [ ] ( ) @ separated by "/"'],
+      [
+        ["handler", "index", "--force"],
+        "HAMUR_E0172",
+        'Invalid name "index"; it is the file that exports the handlers',
+      ],
+      [
+        ["handler", "define-handler"],
+        "HAMUR_E0172",
+        'Invalid name "define-handler"; the file imports defineHandler, so the handler cannot take that name',
+      ],
+      ...["private", "eval"].map((name): [string[], DiagnosticCode, string] => [
+        ["handler", name],
+        "HAMUR_E0172",
+        `Invalid name "${name}"; the last segment must make an export name that starts with a letter and is not a reserved word`,
+      ]),
     ]
     for (const [args, code, message] of cases) {
       const result = await hamur(dir, "add", ...args)

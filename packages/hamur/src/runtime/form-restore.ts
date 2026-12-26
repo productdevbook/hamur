@@ -71,7 +71,7 @@ function restoreInput(source: string, values: unknown): string {
 function restoreSelect(open: string, inner: string, values: unknown): string {
   const attributes = attributesOf(open)
   const name = attributes.get("name")
-  if (!name || /\sselected(?=[\s>=/]|$)/i.test(inner)) return inner
+  if (!name || [...inner.matchAll(OPTION)].some((option) => attributesOf(option[1]!).has("selected"))) return inner
   const current = valueOfControl(values, decode(name))
   if (current === undefined) return inner
   let taken = false

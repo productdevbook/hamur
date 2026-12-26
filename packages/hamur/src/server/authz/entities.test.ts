@@ -9,6 +9,7 @@ import { defineHandler } from "../../runtime/function.ts"
 import type { EntityRef } from "../../shared/authz.ts"
 import { sharedRequestContext, type RequestStore } from "../context.ts"
 import { createEvent, type HamurEvent } from "../event.ts"
+import { explain } from "./authorize.ts"
 import { defineEntities, getPrincipal, setAuthz, type EntityData, type EntitySource } from "./define.ts"
 import { requestEntities } from "./entities.ts"
 
@@ -76,8 +77,8 @@ function app({ principal = () => ADA, sources = {} }: Setup = {}) {
     policies: async () => ({
       default: {
         policies: [],
-        index: {},
-        contexts: {},
+        index: { "view|User|Document": [] },
+        contexts: { view: { kind: "record", attributes: new Map() } },
         entityTypes: schema.entityTypes,
         actions: {
           view: { type: "Action", id: "view", groups: [{ type: "Action", id: "edit" }] },
@@ -116,6 +117,13 @@ describe("loading", () => {
     const answers = await Promise.all(ids.map((id) => can(event, doc(id), owned)))
     expect(answers).toEqual(ids.map(() => true))
     expect(calls).toEqual({ User: [["ada"]], Document: [ids] })
+  })
+
+  test("two checks at once count each loaded entity in one explanation only", async () => {
+    app()
+    const event = request()
+    const [a, b] = await Promise.all([explain(event, "view", doc("a")), explain(event, "view", doc("b"))])
+    expect([a.entities, b.entities].sort()).toEqual([1, 2])
   })
 
   test("a chain of depth 3 costs three rounds, whatever the number of resources", async () => {

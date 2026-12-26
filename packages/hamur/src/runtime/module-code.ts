@@ -1,8 +1,9 @@
-const TOKEN = /(\s+|,)|([A-Za-z_$][\w$]*)|("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|`(?:[^`\\]|\\[^])*`)|([^])/y
+const TOKEN =
+  /(\s+|,(?=\s*[)\]}]))|([A-Za-z_$][\w$]*)|("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|`(?:[^`\\]|\\[^])*`|\.?\d(?:[eE][+-]\d|[\w.])*)|([^])/y
 
 const PROPERTY = "\0"
 
-/** The names, strings and signs of `code` from `from`, at most `limit`; a name after a dot is marked, since a bundler never renames it. */
+/** The names, strings, numbers and signs of `code` from `from`, at most `limit`; a name after a dot is marked, since a bundler never renames it. */
 export function codeTokens(code: string, from = 0, limit = Infinity): string[] {
   const tokens: string[] = []
   TOKEN.lastIndex = from

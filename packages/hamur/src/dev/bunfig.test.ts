@@ -21,6 +21,17 @@ test("the dev bunfig names the build's browsers for CSS, unless the app's bunfig
   expect(target('[serve.static]\ncssTarget = ["chrome120"]\n')).toEqual(["chrome120"])
 })
 
+test("a table below [serve.static] is written once, as part of it", () => {
+  for (const header of ["[serve.static.define]", `[ serve . "static" . 'define' ] # note`]) {
+    const text = renderDevBunfig(`${header}\nA = "1"\n\n[test]\nroot = "x"\n`, "/app", { B: "2" })
+    expect(text).not.toContain(header)
+    expect(Bun.TOML.parse(text)).toMatchObject({
+      serve: { static: { define: { A: "1", B: "2" } } },
+      test: { root: "x" },
+    })
+  }
+})
+
 test("the dev client bundle reads import.meta.dev, .client, .server and .trustedTypes as the client build does", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },

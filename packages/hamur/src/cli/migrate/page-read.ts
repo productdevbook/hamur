@@ -86,7 +86,7 @@ function inputOf({ masked, declaration, joinsRest }: HandlerRead, params: string
   const taken = destructured
     ? patternAt(masked, masked.indexOf("{", open))
     : name && takenFrom(masked, declaration.body, quoted(name))
-  if (!taken)
+  if (!taken || taken.some(({ key }) => key !== "params" && key !== "query"))
     throw new LeftError(
       "it uses its argument other than by the names `params` and `query`; write the handler and the `reads` of the page by hand",
     )
@@ -107,12 +107,16 @@ function inputOf({ masked, declaration, joinsRest }: HandlerRead, params: string
   const text = (key: string, helper: string, value: string): string => `${key}: ${helper}(${QUOTE}${value}${QUOTE})`
   const object = (parts: string[]): string => (parts.length ? `{ ${parts.join(", ")} }` : "{}")
   const parts: string[] = []
-  if (taken.some(({ key }) => key === "params") || (destructured && !keys.length)) {
-    const rest = params.find((param) => param.startsWith("...") && (joinsRest || param.endsWith("?")))
-    if (rest)
-      throw new LeftError(
-        `\`${rest.endsWith("?") ? `[[${rest.slice(0, -1)}]]` : `[${rest}]`}\` ${joinsRest ? "is one string there and a list in Hamur" : "with no match is an empty list in Hamur, not `undefined`"}; write the handler and the \`reads\` of the page by hand`,
-      )
+  const wholeParams = taken.some(({ key }) => key === "params") || (destructured && !keys.length)
+  const rest = params.find(
+    (param) =>
+      param.startsWith("...") && (joinsRest || param.endsWith("?")) && (wholeParams || keys.includes(bare(param))),
+  )
+  if (rest)
+    throw new LeftError(
+      `\`${rest.endsWith("?") ? `[[${rest.slice(0, -1)}]]` : `[${rest}]`}\` ${joinsRest ? "is one string there and a list in Hamur" : "with no match is an empty list in Hamur, not `undefined`"}; write the handler and the \`reads\` of the page by hand`,
+    )
+  if (wholeParams) {
     parts.push(`params: ${object(params.map((param) => text(bare(param), "param", param)))}`)
   }
   if (keys.length)

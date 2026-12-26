@@ -1902,6 +1902,35 @@ test("a server-only type template is referenced from the server tsconfig and its
   expect(node).not.toContain("only-server.d.ts")
 })
 
+test("a type template outside the app context in a folder is kept, and removed once it is no longer added", async () => {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";` })
+  apps.push(app)
+  const typegen = (filenames: string[]) =>
+    createContext({
+      rootDir: app.root,
+      overrides: {
+        use: [
+          kit.defineModule({
+            meta: { name: "test" },
+            setup: () => {
+              for (const filename of filenames)
+                kit.addTypeTemplate({ filename, getContents: () => "export {};\n" }, { context: ["server"] })
+            },
+          })(),
+        ],
+      },
+    })
+  const exists = (filename: string) => Bun.file(join(app.root, ".hamur/types-templates", filename)).exists()
+  await typegen(["billing/events.d.ts", "billing/old.d.ts", "gone/all.d.ts"])
+  expect(await exists("billing/events.d.ts")).toBe(true)
+  await typegen(["billing/events.d.ts"])
+  expect(await Promise.all(["billing/events.d.ts", "billing/old.d.ts", "gone/all.d.ts"].map(exists))).toEqual([
+    true,
+    false,
+    false,
+  ])
+})
+
 test("addTypeTemplate refuses a context that is not app, server, shared or node", async () => {
   await withModule(() => {
     const add = (context: unknown) => () =>
