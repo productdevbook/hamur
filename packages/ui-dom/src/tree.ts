@@ -307,7 +307,7 @@ const DRAG_EXPAND_DELAY = 800
 
 export class TreeController {
   private registrations = new Map<HTMLElement, Registration>()
-  private order = new RegistrationOrder(this.registrations, () => this.itemChanged())
+  private order = new RegistrationOrder(this.registrations, () => this.notifyItems())
   private stateRevision = 0
   private snapshot: Snapshot | null = null
   private snapshotKey: unknown[] = []
@@ -484,6 +484,10 @@ export class TreeController {
 
   private invalidateItems() {
     this.order.invalidate()
+    this.notifyItems()
+  }
+
+  private notifyItems() {
     const params = this.getParams()
     if (params.onItemsChange) {
       params.onItemsChange()

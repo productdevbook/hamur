@@ -44,7 +44,7 @@ export function sectionOf(row: { getMeta(): { section: keyof typeof sections } }
 }
 
 export class RegistrationOrder<T extends { element: HTMLElement }> {
-  private cached?: T[] | undefined
+  private cached: T[] | undefined
   private watch?: ReturnType<typeof observe>
   private version = 0
 
@@ -54,8 +54,13 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
     private rank?: (item: T) => number,
   ) {}
 
-  get revision() {
+  private refresh() {
     this.watch?.drain()
+    if (this.cached && !this.cached[0].element.isConnected) this.invalidate()
+  }
+
+  get revision() {
+    this.refresh()
     return this.version
   }
 
@@ -67,9 +72,8 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
   }
 
   read() {
-    this.watch?.drain()
-    if (this.cached && this.cached[0].element.isConnected) return this.cached
-    if (this.cached) this.invalidate()
+    this.refresh()
+    if (this.cached) return this.cached
     const list = Array.from(this.items.values()).filter((item) => item.element.isConnected)
     const { rank } = this
     list.sort(
@@ -84,7 +88,8 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
       if (root) {
         this.watch = observe(
           root,
-          (node) => list.some((item) => node.contains(item.element)),
+          (node) =>
+            this.items.has(node as HTMLElement) || list.some((item) => node.contains(item.element)),
           () => {
             this.invalidate()
             if (this.notify) queueMicrotask(this.notify)
