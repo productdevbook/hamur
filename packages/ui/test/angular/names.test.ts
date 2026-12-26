@@ -111,6 +111,16 @@ const hamurUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'duration-field',
+  'loading-overlay',
+  'payment-card',
+  'swipe-actions',
+  'search-highlight',
+  'truncated-text',
+  'wheel-picker',
+  'repeater',
+  'availability-grid',
+  'token-field',
 ]
 
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,

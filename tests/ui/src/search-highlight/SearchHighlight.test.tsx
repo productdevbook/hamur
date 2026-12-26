@@ -93,6 +93,21 @@ describe.skipIf(!ported)('<SearchHighlight />', () => {
     })
 
     describe('matching', () => {
+      it('keeps the registered ranges on the matches of the initial query', async () => {
+        await render(
+          <React.Suspense fallback={null}>
+            <Find rootProps={{ defaultQuery: 'cat' }}>
+              <p>One cat and another cat</p>
+            </Find>
+          </React.Suspense>,
+        )
+        await settle()
+
+        expect(counted()).toBe('1/2')
+        expect(marked()).toEqual(['cat', 'cat'])
+        expect(current()?.toString()).toBe('cat')
+      })
+
       it('marks what is typed, counts it and leaves the DOM as it was', async () => {
         await render(<Find />)
         const html = content().innerHTML

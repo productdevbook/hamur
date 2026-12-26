@@ -1,0 +1,5 @@
+export { default as SwipeActions } from './SwipeActions.vue'
+export { default as SwipeActionsContent } from './SwipeActionsContent.vue'
+export { default as SwipeActionsActions } from './SwipeActionsActions.vue'
+export { default as SwipeActionsAction } from './SwipeActionsAction.vue'
+export { default as SwipeActionsTrigger } from './SwipeActionsTrigger.vue'

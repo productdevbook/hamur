@@ -116,6 +116,16 @@ const baseUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'duration-field',
+  'loading-overlay',
+  'payment-card',
+  'swipe-actions',
+  'search-highlight',
+  'truncated-text',
+  'wheel-picker',
+  'repeater',
+  'availability-grid',
+  'token-field',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no
@@ -223,6 +233,7 @@ describe('React names against shadcn base-vega', () => {
                 (part !== 'Handle' ||
                   component === 'ImageCropper' ||
                   component === 'ImageCompare' ||
+                  component === 'Repeater' ||
                   component === 'SortableList'),
             )
           : ['Root']
