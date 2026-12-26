@@ -21,6 +21,29 @@ import {
 import { Members } from '../data-table/fixtures'
 import { Checkout } from '../stepper/fixtures'
 
+function Directory() {
+  const [role, setRole] = React.useState('')
+  const [ascending, setAscending] = React.useState(false)
+  const editors = ascending ? ['grace', 'linus'] : ['linus', 'grace']
+  return (
+    <div>
+      <SearchField.Root onValueChange={setRole}>
+        <SearchField.Input aria-label="Filter by role" />
+      </SearchField.Root>
+      <Members
+        rows={role === 'Editor' ? editors : ['ada', ...editors]}
+        rootProps={{
+          selectable: true,
+          multiple: true,
+          onSortChange: (sort: { direction: string } | null) =>
+            setAscending(sort?.direction === 'ascending'),
+        }}
+        options={{ checkbox: true, sortable: true }}
+      />
+    </div>
+  )
+}
+
 function Files() {
   const [loaded, setLoaded] = React.useState(false)
   return (
@@ -133,17 +156,7 @@ describe('agent tasks', () => {
   })
 
   it('finds a named filter and selects the matching table row', async () => {
-    const { run, find } = await visit(
-      <div>
-        <SearchField.Root>
-          <SearchField.Input aria-label="Filter by role" />
-        </SearchField.Root>
-        <Members
-          rootProps={{ selectable: true, multiple: true }}
-          options={{ checkbox: true, sortable: true }}
-        />
-      </div>,
-    )
+    const { run, find } = await visit(<Directory />)
     const filter = find('search-field', 'Filter by role')
     expect((await run({ ref: filter.ref, action: 'setValue', args: { value: 'Editor' } })).ok).toBe(
       true,
@@ -152,6 +165,34 @@ describe('agent tasks', () => {
     const value = row.choices!.map((choice) => choice.key)
     expect(value).toHaveLength(1)
     expect((await run({ ref: row.ref, action: 'setValue', args: { value } })).ok).toBe(true)
+    expect(find('data-table').state.value).toEqual(value)
+  })
+
+  it('accepts the filter name without confusing its input for a second filter', async () => {
+    const { run, find } = await visit(<Directory />)
+    const { label } = find('search-field', 'Filter by role')
+    const result = await run({ label, action: 'setValue', args: { value: 'Editor' } })
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(find('data-table').choices).toHaveLength(2)
+  })
+
+  it('returns the filtered rows in their new order after sorting', async () => {
+    const { run, find } = await visit(<Directory />)
+    const filter = find('search-field', 'Filter by role')
+    const ref = find('data-table').ref
+    const sort = { column: 'name', direction: 'ascending' }
+    const result = await run(
+      { ref: filter.ref, action: 'setValue', args: { value: 'Editor' } },
+      { ref, action: 'setSort', args: { sort } },
+    )
+    expect(result.ok).toBe(true)
+    const choices = find('data-table').choices!
+    expect(choices.map((choice) => choice.label)).toEqual([
+      expect.stringContaining('Grace Hopper'),
+      expect.stringContaining('Linus Torvalds'),
+    ])
+    const value = choices.map((choice) => choice.key)
+    expect((await run({ ref, action: 'setValue', args: { value } })).ok).toBe(true)
     expect(find('data-table').state.value).toEqual(value)
   })
 
