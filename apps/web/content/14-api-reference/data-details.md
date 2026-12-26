@@ -20,6 +20,7 @@ The options, limits and messages behind the [Data](/data) guide. The signatures 
 - Both return `data`, `error`, `status` (`idle`, `pending`, `success` or `error`), `pending`, `refresh()`, `execute()` (the same function) and `clear()`.
 - The key of `useAsyncData(fn, input)` is made from the handler and the input. Any other function needs a key first: `useAsyncData("comments", () => $fetch("/api/comments"))`.
 - Components with the same key share one call.
+- `useFetch` makes its key from the URL and the options. A `URLSearchParams` body counts as its pairs, and a `FormData` body as its pairs with each file as name, size, type and `lastModified`. The content of a `Blob`, a stream or a buffer cannot be read at once, so such a call needs `key`, else it throws [HAMUR_E3087](/errors/HAMUR_E3087).
 - The URL, `query`, `body` and the key may be getters (in Vue also refs). A new value moves the component to the new key.
 - The function of a keyed call gets `{ signal, runtimeConfig }`. `signal` aborts when a newer run replaces it, when the entry is cleared and when no component uses the key any more; `runtimeConfig` is what `useRuntimeConfig()` returns.
 - After `hamur typegen`, `useFetch("/api/posts/hello").data` has the type of the handler with that `route`.

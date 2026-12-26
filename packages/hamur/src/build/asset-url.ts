@@ -1,7 +1,8 @@
 import { statSync, type Stats } from "node:fs"
-import { dirname, extname, join, resolve } from "node:path"
+import { dirname, extname, join, relative, resolve } from "node:path"
 import { formatPosition, shownPath } from "../config/errors.ts"
 import { mapImport } from "./imports.ts"
+import { matchFiles } from "./build-reads.ts"
 import type { HamurContext } from "./context.ts"
 import { serverOnlyFile } from "./import-guard.ts"
 import { fromRealPath, importPath } from "./paths.ts"
@@ -148,12 +149,16 @@ export async function rewriteAssetUrls(
     const slash = pattern.lastIndexOf("/", star)
     const directory = slash === -1 ? undefined : absolute(pattern.slice(0, slash))
     if (directory === undefined || !EXTENSION.test(parsed.quasis.at(-1)!)) continue
-    const found: string[] = []
-    try {
-      for await (const name of new Bun.Glob(pattern.slice(slash + 1)).scan({ cwd: directory, onlyFiles: true })) {
-        if (!SCRIPT_EXTENSIONS.has(extname(name).slice(1).toLowerCase())) found.push(name.split("\\").join("/"))
-      }
-    } catch {}
+    const matched = await matchFiles(hamur, {
+      parts: [{ cwd: directory, glob: pattern.slice(slash + 1) }],
+      without: [],
+      dot: false,
+      skipNames: [],
+      skipDirs: [],
+    })
+    const found = [...matched.keys()]
+      .filter((path) => !SCRIPT_EXTENSIONS.has(extname(path).slice(1).toLowerCase()))
+      .map((path) => relative(directory, path).split("\\").join("/"))
     if (!found.length) {
       say(`${show(join(directory, pattern.slice(slash + 1)))} matches no file`)
       continue

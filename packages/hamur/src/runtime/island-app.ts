@@ -17,7 +17,7 @@ import { logClient } from "../app/client-log.ts"
 import type { PageScriptTag } from "../app/page-scripts.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
 import { parse } from "../shared/parse.ts"
-import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
+import { islandRoute, type IslandPayload, type SharedIslandContext, type SwapKind } from "./islands.ts"
 
 /**
  * The app context and the frozen route every island of the page reads, from the payload's text; the route is the one the server
@@ -158,9 +158,12 @@ export function callIslandHook(
   app: AppContext,
   name: "app:mounted" | "page:start" | "page:finish",
   route: ResolvedRoute,
+  action?: SwapKind,
 ): Promise<void> {
   const called =
-    name === "app:mounted" ? app.hooks.callHook(name, app) : app.hooks.callHook(name, route, { action: "push" })
+    name === "app:mounted"
+      ? app.hooks.callHook(name, app)
+      : app.hooks.callHook(name, route, { ...(action && { action }) })
   return called.catch(async (error: unknown) =>
     (await import("../app/client-error.ts")).reportClientError(app, error, { render: false }),
   )

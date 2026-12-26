@@ -30,22 +30,22 @@ export async function runIslandPlugins(
       })
     }
     await add(runnable.filter((record) => files.includes(record.file!)))
-    let scanned = false
+    let scanned: Map<AppPluginRecord, string> | undefined
     for (;;) {
       const have = new Set([...named.values(), ...before.map(({ name }) => name)])
       const wanted = new Set([...chosen.values()].flatMap(dependsOnOf).filter((name) => !have.has(name)))
       if (!wanted.size) break
       const left = runnable.filter((record) => !chosen.has(record))
-      const byRecord = left.filter((record) => wanted.has(record.name))
-      if (byRecord.length) await add(byRecord)
-      else if (scanned || !left.length) break
-      else {
-        scanned = true
-        const loaded = await Promise.all(left.map((record) => record.load!()))
-        const found = left.filter((record, index) => wanted.has(pluginNameOf(record, loaded[index]!.default)))
-        if (!found.length) break
-        await add(found)
+      let next = left.filter((record) => wanted.has(record.name))
+      if (!next.length) {
+        if (!scanned) {
+          const loaded = await Promise.all(left.map((record) => record.load!()))
+          scanned = new Map(left.map((record, index) => [record, pluginNameOf(record, loaded[index]!.default)]))
+        }
+        next = left.filter((record) => wanted.has(scanned!.get(record)!))
       }
+      if (!next.length) break
+      await add(next)
     }
     if (!chosen.size) return
     const kept = plugins.map((record) =>

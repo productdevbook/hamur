@@ -50,6 +50,32 @@ interface Built {
   inputs: Set<string>
 }
 
+/**
+ * What a first build reads is known only when it ends, so a save made meanwhile may name a file no one knows yet: the
+ * saves made during a build are noted, and the build runs again while its inputs hold one.
+ */
+export function createBuildsUnderSaves() {
+  const running = new Set<Set<string>>()
+  return {
+    saved(files: ReadonlySet<string>): void {
+      for (const noted of running) for (const file of files) noted.add(file)
+    },
+    async run<T extends { inputs: ReadonlySet<string> }>(build: () => Promise<T>): Promise<T> {
+      const noted = new Set<string>()
+      running.add(noted)
+      try {
+        for (;;) {
+          const result = await build()
+          if (![...noted].some((file) => result.inputs.has(file))) return result
+          noted.clear()
+        }
+      } finally {
+        running.delete(noted)
+      }
+    },
+  }
+}
+
 /** Builds a worker on its first request with the dev client plugins, until a file it read changes. */
 export function createDevWorkers(hamur: HamurContext, plugins: Bun.BunPlugin[]): DevWorkers {
   const { build, rootDir, buildDir } = hamur.options
@@ -57,6 +83,7 @@ export function createDevWorkers(hamur: HamurContext, plugins: Bun.BunPlugin[]):
   const built = new Map<string, Promise<Built>>()
   /** The files each worker read, or its own file while it builds or after it failed. */
   const reads = new Map<string, Set<string>>()
+  const builds = createBuildsUnderSaves()
 
   const compile = async (hash: string, file: string): Promise<Built> => {
     const client: Bun.BuildConfig = {
@@ -91,7 +118,7 @@ export function createDevWorkers(hamur: HamurContext, plugins: Bun.BunPlugin[]):
       const hash = match[1]!
       let pending = built.get(hash)
       if (!pending) {
-        const current = compile(hash, file)
+        const current = builds.run(() => compile(hash, file))
         built.set(hash, (pending = current))
         reads.set(hash, new Set([realPath(file)]))
         current.then(
@@ -125,6 +152,7 @@ export function createDevWorkers(hamur: HamurContext, plugins: Bun.BunPlugin[]):
     },
     changed(files) {
       const changed = new Set(files.map(realPath))
+      builds.saved(changed)
       let found = false
       for (const [hash, inputs] of reads) {
         if (![...inputs].some((input) => changed.has(input))) continue

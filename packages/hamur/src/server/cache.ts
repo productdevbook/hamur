@@ -1218,7 +1218,7 @@ export function createCache<T>(
       swr: found.swr ?? true,
       maxResolveTime: resolveTime(found.maxResolveTime),
       clientMaxAge: found.clientMaxAge,
-      staleIfError: found.staleIfError,
+      staleIfError: found.staleIfError || undefined,
     }
     settled = { config: cacheConfig, id: lifetime?.id, value }
     return value
@@ -1699,6 +1699,8 @@ export function createCache<T>(
       try {
         before = await versioned()
         if (skipped()) return SKIPPED
+        // the caller already has its 504
+        deadline?.signal.throwIfAborted()
         value = await produce(deadline?.signal, fill, waited)
       } catch (error) {
         if (fill.left) return await dropped()

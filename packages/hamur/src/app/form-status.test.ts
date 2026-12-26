@@ -39,6 +39,17 @@ test("a tracked form post (Form action={fn}) is pending with the form's data and
   expect(heard).toBe(4)
 })
 
+test("the store drops the FormData when the last running post settles", async () => {
+  const status = createFormStatus()
+  status.submitted(new FormData())
+  const done = Promise.resolve()
+  status.track(done, "/todos")
+  await done
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  status.track(new Promise(() => {}), "/todos")
+  expect(status.get().data).toBeNull()
+})
+
 test("subscribe stops when unsubscribed", () => {
   const status = createFormStatus()
   let heard = 0

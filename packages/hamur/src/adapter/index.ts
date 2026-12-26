@@ -111,7 +111,7 @@ export type { TransformContext, TransformResult } from "../build/transform-chain
 export { createAppContext, publicError, runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 export type { CreateAppContextOptions } from "../app/app.ts"
 export { asyncDataKey, asyncDataOf, createAsyncData } from "../app/async-data.ts"
-export { fetchKey } from "../app/fetch-key.ts"
+export { fetchKey, isOpaqueBody } from "../app/fetch-key.ts"
 export { TIME_PROPS, timeAttributes, timeView, watchTime } from "../app/time.ts"
 export type { TimeInput, TimeView } from "../app/time.ts"
 export {

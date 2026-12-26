@@ -40,7 +40,6 @@ import { serviceWorkerEntry } from "../scan/service-worker.ts"
 import { buildLogger } from "../log/index.ts"
 import { existsSync } from "node:fs"
 import { sourcePackages } from "../adapter/source-packages.ts"
-import { mask } from "./source-scan.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { srcImportsKey } from "./island-imports.ts"
@@ -1137,16 +1136,18 @@ function tasksDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
-/** `.hamur/types/app-events.d.ts`: `HamurAppEvents`, event name → payload type, from each `server/events.ts`. */
+/** `.hamur/types/app-events.d.ts`: `HamurAppEvents` and `HamurAppEventInputs`, from each `server/events.ts`. */
 function appEventsDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
-  const imports = hamur.appEvents.files.map(
-    ({ file }) => `AppEventPayloads<typeof import(${q(typeImportPath(dir, file))}).default>`,
-  )
+  const maps = (type: string) =>
+    hamur.appEvents.files
+      .map(({ file }) => `${type}<typeof import(${q(typeImportPath(dir, file))}).default>`)
+      .join(", ")
   return [
-    `import type { AppEventPayloads } from "hamur/server";`,
+    `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
     `declare module "hamur/server" {`,
-    `  interface HamurAppEvents extends ${imports.join(", ")} {}`,
+    `  interface HamurAppEvents extends ${maps("AppEventPayloads")} {}`,
+    `  interface HamurAppEventInputs extends ${maps("AppEventInputs")} {}`,
     "}",
     "",
   ].join("\n")

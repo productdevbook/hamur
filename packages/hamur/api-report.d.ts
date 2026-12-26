@@ -5801,6 +5801,14 @@ declare module "hamur/server" {
     serverHTML?: Map<string, string[]>
   }
   type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
+  export type AppEventInput<N> = N extends keyof HamurAppEventInputs
+    ? unknown extends HamurAppEventInputs[N]
+      ? AppEventPayload<N>
+      : HamurAppEventInputs[N]
+    : AppEventPayload<N>
+  export type AppEventInputs<A extends AppEvents> = {
+    [K in keyof A["events"] & string]: StandardSchemaV1.InferInput<A["events"][K]>
+  }
   export type AppEventName = keyof HamurAppEvents extends never ? string : keyof HamurAppEvents & string
   export type AppEventPayload<N> = N extends keyof HamurAppEvents ? HamurAppEvents[N] : unknown
   export type AppEventPayloads<A extends AppEvents> = {
@@ -6738,6 +6746,7 @@ declare module "hamur/server" {
     text?(text: RewriterText): void | Promise<void>
   }
   export const HTML_LIMITED_BOTS: RegExp
+  export interface HamurAppEventInputs {}
   export interface HamurAppEvents {}
   interface HamurAppProvides {}
   export class HamurError<D = unknown> extends Error {
@@ -9287,6 +9296,7 @@ declare module "hamur/server" {
     options?: Omit<CookieOptions, "maxAge" | "expires">,
   ): void
   export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+  export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
   export function enqueue<N extends TaskName>(
     name: N,
     payload: TaskPayload<N>,
@@ -14220,6 +14230,12 @@ declare module "hamur/kit" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -27278,6 +27294,12 @@ declare module "hamur/adapter" {
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
     }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
+    }
   } & {
     readonly HAMUR_E0001: {
       readonly title: "More than one adapter is installed"
@@ -36067,6 +36089,7 @@ declare module "hamur/adapter" {
   export function isHeld(value: unknown): boolean
   export function isIslandReference(component: unknown): component is IslandComponent
   export function isOnline(): boolean
+  export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
   export function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
   export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boolean
   export function isQueryLocation(to: unknown): to is QueryLocation

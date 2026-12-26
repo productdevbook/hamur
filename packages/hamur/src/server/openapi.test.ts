@@ -10,6 +10,7 @@ import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { createOpenAPI, getOpenAPIDocument } from "./openapi.ts"
 import type { OpenAPIConfig } from "../shared/openapi-config.ts"
 import type { LazyServerRoute } from "./routes.ts"
+import { std } from "./std.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.ts"
 import type { Handler } from "../app/server-function.ts"
 import { defineHandler, functionInternals } from "../runtime/function.ts"
@@ -258,6 +259,18 @@ describe("operationId (item 5)", () => {
         diagnostic("HAMUR_W2030", 'operationId "listThings" is used more than once; GET /api/two gets "listThings_2"'),
     ])
   })
+})
+
+test("a duplicate operationId takes the next suffix that is free", async () => {
+  const document = await build([
+    route("/api/a", withMeta({ operationId: "list_2" })),
+    route("/api/b", withMeta({ operationId: "list" })),
+    route("/api/c", withMeta({ operationId: "list" })),
+  ])
+  expect(["a", "b", "c"].map((name) => op(document, `/api/${name}`).operationId)).toEqual(["list_2", "list", "list_3"])
+  expect(warnings()).toEqual([
+    "openapi: " + diagnostic("HAMUR_W2030", 'operationId "list" is used more than once; GET /api/c gets "list_3"'),
+  ])
 })
 
 describe("tags (item 6)", () => {
@@ -1050,4 +1063,20 @@ describe("authorize on a routed handler", () => {
     expect(op(document, "/plain")["x-hamur-authorize"]).toBeUndefined()
     expect(document.components).toBeUndefined()
   })
+})
+
+test("every $ref of a std schema around recursive members resolves in the document", async () => {
+  const node = fake({
+    input: {
+      $ref: "#/$defs/node",
+      $defs: { node: { type: "object", properties: { next: { $ref: "#/$defs/node" } } } },
+    },
+  })
+  const self = fake({ input: { type: "array", items: { $ref: "#" } } })
+  const body = std.object({ first: node, rest: std.array(std.object({ second: self })) }) as unknown as Fake
+  const document = await build([route("/api/tree", withSchema({ body }), "POST")])
+  const refs = [...JSON.stringify(document).matchAll(/"\$ref":"#\/([^"]*)"/g)].map((match) => match[1]!)
+  expect(refs.length).toBeGreaterThan(2)
+  for (const ref of refs)
+    expect([ref, typeof ref.split("/").reduce<any>((at, part) => at?.[part], document)]).toEqual([ref, "object"])
 })
