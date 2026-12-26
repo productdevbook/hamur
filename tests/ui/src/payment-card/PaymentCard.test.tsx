@@ -542,6 +542,7 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       await render(<Card rootProps={{ autoAdvance: true }} />)
       await type(number(), MASTERCARD)
 
+      expect(composingKey(expiry(), 'Backspace')).toBe(true)
       await pressDelete(expiry(), 'Backspace')
       expect(document.activeElement).toBe(number())
       expect(selection(number())).toEqual([19, 19])
