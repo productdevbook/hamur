@@ -40,3 +40,16 @@ test("a Link target carries the untrimmed query of the updater and the raw keys 
   })
   expect(searchTarget("/posts", { search: {} }, (() => ({})) as never)).toBe("/posts")
 })
+
+test("trimming compares dates by time and keeps opaque values", async () => {
+  const dates = schemaOf(({ day }) => ({ value: { day: new Date(String(day ?? "2026-01-01")) } }))
+  expect(trimSearchSync([dates], { day: "2026-01-02" })).toBe("day=2026-01-02")
+  expect(await trimSearch([dates], { day: "2026-01-01" })).toBe("")
+  const sets = schemaOf(({ tag }) => ({ value: { tag: new Set([tag]) } }))
+  expect(trimSearchSync([sets], { tag: "a" })).toBe("tag=a")
+})
+
+test("retaining a key leaves a question mark in the fragment alone", () => {
+  const route = { search: {}, query: { lang: "en" }, matched: [{ searchRetain: ["lang"] }] }
+  expect(searchTarget("/help#faq?panel=2", route)).toBe("/help?lang=en#faq?panel=2")
+})
