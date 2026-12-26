@@ -8,7 +8,7 @@ import { bodyETag, notModifiedResponse, validatorsMatch } from "../../server/cac
 import { corsHeaders } from "../../server/cors.ts"
 import { clearDeadline, deadlineBody, signalOwner } from "../../server/deadline.ts"
 import { isDraftRequest } from "../../server/draft.ts"
-import { eventInternals, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, writtenHeaders, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
 import {
   acceptsHtml,
   isBufferedBody,
@@ -188,19 +188,19 @@ export const withStepHeaders = (response: Response, event: HamurEvent): Response
   withCorsHeaders(toResponse(response, event), event)
 
 /** What a request step set on the event after `next`, on the answer `next` gave. */
-export function withAddedHeaders(
-  response: Response,
-  event: HamurEvent,
-  before: ReadonlyArray<[string, string]>,
-): Response {
-  const added = [...event.response.headers].filter(
-    ([name, value]) => !before.some((pair) => pair[0] === name && pair[1] === value),
-  )
-  const cookies = added.filter(([name]) => name === "set-cookie").map(([, value]) => value)
-  const answer = withHeaders(
-    response,
-    added.filter(([name]) => name !== "set-cookie"),
-  )
+export function withAddedHeaders(response: Response, event: HamurEvent, before: Headers | undefined): Response {
+  const headers = writtenHeaders(event)
+  if (!headers || headers === before) return response
+  const added: [string, string][] = []
+  const cookies: string[] = []
+  let previous: Set<string> | undefined
+  headers.forEach((value, name) => {
+    if (name === "set-cookie") {
+      previous ??= new Set(before?.getSetCookie())
+      if (!previous.has(value)) cookies.push(value)
+    } else if (before?.get(name) !== value) added.push([name, value])
+  })
+  const answer = withHeaders(response, added)
   if (!cookies.length) return answer
   try {
     for (const cookie of cookies) answer.headers.append("set-cookie", cookie)

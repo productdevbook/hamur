@@ -2,7 +2,7 @@ import type { RequestInput } from "../shared/request-input.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
-import { writtenHeaders, type HamurEvent } from "./event.ts"
+import { heldHeaders, type HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"
 import { whenReady, type MaybePromise } from "../shared/ready.ts"
 import { isStreamBody, markStreamBody } from "./telemetry/trace.ts"
@@ -247,9 +247,9 @@ export function answerHeaders(written: Headers | undefined, type: string | undef
 
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
 export function toResponse(value: unknown, event: HamurEvent): Response {
-  if (value instanceof Response) return withWrittenHeaders(value, writtenHeaders(event))
+  if (value instanceof Response) return withWrittenHeaders(value, heldHeaders(event))
   const { status, statusText } = event.response
-  const written = writtenHeaders(event)
+  const written = heldHeaders(event)
   const init = (type?: string): ResponseInit => {
     const headers = answerHeaders(written, written?.has("content-type") ? undefined : type)
     return statusText === undefined ? { status, headers } : { status, statusText, headers }
