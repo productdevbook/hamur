@@ -699,7 +699,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'toast',
     title: 'Toast',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     // `toaster`: the Toaster that React's file exports, its own file in Vue and Svelte as in
     // shadcn-vue and shadcn-svelte (`Toaster.vue`, `toaster.svelte`).

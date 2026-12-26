@@ -1392,15 +1392,16 @@
       }
     },
     "toast": {
-      "version": "0.1.5",
-      "hash": "93457b34835f0f082d505b257100ae9c31860180d8cdde8e36879ce2876cd0be",
+      "version": "0.1.6",
+      "hash": "7eeef0e440a42349606a3e09595b3cd7c25e0d581190997dbe6efd4029f9c106",
       "versions": {
         "0.1.0": "6fcfade390f079b5230425df7dcf2d97d443dc990ae4cc534e9bfff798ef1c39",
         "0.1.1": "6fcfade390f079b5230425df7dcf2d97d443dc990ae4cc534e9bfff798ef1c39",
         "0.1.2": "35813ffd3d80e0dffd1376db503cc9be4e94d24ded0f73a00046c754ea003915",
         "0.1.3": "35813ffd3d80e0dffd1376db503cc9be4e94d24ded0f73a00046c754ea003915",
         "0.1.4": "8d68ed2ee9a57cd2a59c89aa367978b2bf2bfd5c07dc32f7252a8ab85270f4e0",
-        "0.1.5": "93457b34835f0f082d505b257100ae9c31860180d8cdde8e36879ce2876cd0be"
+        "0.1.5": "93457b34835f0f082d505b257100ae9c31860180d8cdde8e36879ce2876cd0be",
+        "0.1.6": "7eeef0e440a42349606a3e09595b3cd7c25e0d581190997dbe6efd4029f9c106"
       }
     },
     "toggle": {
@@ -2997,15 +2998,16 @@
       }
     },
     "toast": {
-      "version": "0.1.5",
-      "hash": "e6a06a9eb21f4cc07b9f0b8163b83b3ec41cf53170d307226d393fa0eba8578f",
+      "version": "0.1.6",
+      "hash": "b872cc9790646ad38e730e0c2a8018322574d762b0a2e43846a212b224a99a97",
       "versions": {
         "0.1.0": "0f51fb1954665a38d1cb02563eb97e9c79041859865e3a6ae8559f329eeca39e",
         "0.1.1": "27ded8656f3447eb008abfd35ac3664f4fc0308ded8fa6ae6fc1ce2643df2aac",
         "0.1.2": "d1084089372e9c4101725b246fce25406ccedd7af2e92a72491153c94f7841eb",
         "0.1.3": "d1084089372e9c4101725b246fce25406ccedd7af2e92a72491153c94f7841eb",
         "0.1.4": "b3e5da9c98973847c5c811db9aaa6874766bbc484b95adb1e12b2bd108e4ab38",
-        "0.1.5": "e6a06a9eb21f4cc07b9f0b8163b83b3ec41cf53170d307226d393fa0eba8578f"
+        "0.1.5": "e6a06a9eb21f4cc07b9f0b8163b83b3ec41cf53170d307226d393fa0eba8578f",
+        "0.1.6": "b872cc9790646ad38e730e0c2a8018322574d762b0a2e43846a212b224a99a97"
       }
     },
     "toggle": {
@@ -4602,15 +4604,16 @@
       }
     },
     "toast": {
-      "version": "0.1.5",
-      "hash": "4d7cb62d38436c84542a121d725b27e6d2856c4bb7eca430f97348fc66e23455",
+      "version": "0.1.6",
+      "hash": "70c23bd6a0cde65ededbc3d16ccacd8cb0cd676c1cc9a5b6947ff87f13d653e6",
       "versions": {
         "0.1.0": "e9e2e19ec99e83efa1d5151d422e4ffde013b7240afe6f5e3cd2badb48e27e47",
         "0.1.1": "d1efe93cf56ba0f01119d057276bcf189e79537b72db7a37f54a18b5fa02da3f",
         "0.1.2": "f14fb34c9a086088c3797a05f81be43e6e04a6320d9c5a48f5ebfbc17d33b1c3",
         "0.1.3": "f14fb34c9a086088c3797a05f81be43e6e04a6320d9c5a48f5ebfbc17d33b1c3",
         "0.1.4": "d083be4fc020303acf7d9699af28a23ead09cf5748d475744dc68d34b5c386ea",
-        "0.1.5": "4d7cb62d38436c84542a121d725b27e6d2856c4bb7eca430f97348fc66e23455"
+        "0.1.5": "4d7cb62d38436c84542a121d725b27e6d2856c4bb7eca430f97348fc66e23455",
+        "0.1.6": "70c23bd6a0cde65ededbc3d16ccacd8cb0cd676c1cc9a5b6947ff87f13d653e6"
       }
     },
     "toggle": {
@@ -6207,15 +6210,16 @@
       }
     },
     "toast": {
-      "version": "0.1.5",
-      "hash": "140127fc37b30f3e2603030cf52dea2c169a0550356166cc286bf2248640a474",
+      "version": "0.1.6",
+      "hash": "9091fa462572d2d1060ec983922bbdc09d69ebc7089bf6439c0220b2db5f1f70",
       "versions": {
         "0.1.0": "30fb4f6ae65d154a26264f0f6f6bd1d369b555700faade1943ab3de4f9f5ee0b",
         "0.1.1": "30fb4f6ae65d154a26264f0f6f6bd1d369b555700faade1943ab3de4f9f5ee0b",
         "0.1.2": "84db0b4307801cb8b20d7a635e2153e5ff757423f4582a00985ea82469602c60",
         "0.1.3": "e4effd74a1904f5bb1ff30457835e55b0889fb9510519534daec441ccd29ce66",
         "0.1.4": "dd629405e5fdd6dcb4b64227ba0903b9d292f0cdad0c8d43318e7cd31d4b9350",
-        "0.1.5": "140127fc37b30f3e2603030cf52dea2c169a0550356166cc286bf2248640a474"
+        "0.1.5": "140127fc37b30f3e2603030cf52dea2c169a0550356166cc286bf2248640a474",
+        "0.1.6": "9091fa462572d2d1060ec983922bbdc09d69ebc7089bf6439c0220b2db5f1f70"
       }
     },
     "toggle": {
@@ -7812,15 +7816,16 @@
       }
     },
     "toast": {
-      "version": "0.1.5",
-      "hash": "9348fba9f1563853c64d304c7e90f7284b8620c3dbf2c6d1237a274b0d6d0491",
+      "version": "0.1.6",
+      "hash": "85b928d0d65a572c4615a12912c1067af37f9ca7b59b577a0994f87e201c728d",
       "versions": {
         "0.1.0": "56ad06e13d1d3622df75bde35f5e2f83f40f55459556383614bd01da844bbf78",
         "0.1.1": "56ad06e13d1d3622df75bde35f5e2f83f40f55459556383614bd01da844bbf78",
         "0.1.2": "f85cf87d8de30f61fbdbf0b5b808fd277dde1c702fa28256562873f3ec0c659b",
         "0.1.3": "f85cf87d8de30f61fbdbf0b5b808fd277dde1c702fa28256562873f3ec0c659b",
         "0.1.4": "d15609fdabcad53ee963c64d4ce26c14be2b086cc858ee5d8b68aed3cfe63ec1",
-        "0.1.5": "9348fba9f1563853c64d304c7e90f7284b8620c3dbf2c6d1237a274b0d6d0491"
+        "0.1.5": "9348fba9f1563853c64d304c7e90f7284b8620c3dbf2c6d1237a274b0d6d0491",
+        "0.1.6": "85b928d0d65a572c4615a12912c1067af37f9ca7b59b577a0994f87e201c728d"
       }
     },
     "toggle": {
