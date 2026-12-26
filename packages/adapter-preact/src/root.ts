@@ -15,21 +15,18 @@ import type {
 import { routeStateOf } from "hamur/adapter"
 import type { ErrorSource, NavigationSource } from "./contexts.ts"
 import {
+  RootContext,
+  type RootValues,
   RouteContext,
   RouterContext,
   SearchContext,
   searchStoreOf,
-  BaseURLContext,
   HrefContext,
   LevelsContext,
   ErrorContext,
-  HeadContext,
-  StateContext,
   LayoutContext,
   MarkdownPageContext,
   SubmittedContext,
-  AppContextContext,
-  NavigationContext,
 } from "./contexts.ts"
 
 function navigationOf(navigator: unknown): NavigationSource | null {
@@ -73,6 +70,7 @@ export function levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads"> {
 
 /** What a page's tree gives its root and an island's root leaves to the module that reads it. */
 export interface RootParts {
+  island?: object
   router: RouterApi | RouterSource
   head: Head | null
   layout: ReturnType<typeof layoutOf>
@@ -80,20 +78,45 @@ export interface RootParts {
   error: ErrorSource
 }
 
+// A page keeps its app and each island keeps its own context across updates. Never retain a server render.
+const roots = typeof window === "undefined" ? undefined : new WeakMap<object, RootValues>()
+
+function rootValues(key: object, value: RootValues): RootValues {
+  if (!roots) return value
+  const previous = roots.get(key)
+  if (
+    previous &&
+    previous.app === value.app &&
+    previous.head === value.head &&
+    previous.state === value.state &&
+    previous.navigation === value.navigation &&
+    previous.baseURL === value.baseURL
+  )
+    return previous
+  roots.set(key, value)
+  return value
+}
+
 /** The contexts of a root around `children`. */
 export function rootElement(
   ctx: Source,
-  { router, head, layout, markdownPage, error }: RootParts,
+  { island, router, head, layout, markdownPage, error }: RootParts,
   children: ComponentChildren,
 ): VNode<any> {
   const route = routeValue(ctx)
   const page = createElement(LevelsContext.Provider, { value: levelsOf(ctx) }, children)
+  const search = searchStoreOf(ctx.app, route.search, router)
+  const state = ctx.app.state
+  const app = ctx.app
+  const submitted = { handlerState: ctx.payload?.handlerState }
+  const navigation = navigationOf(ctx.navigator)
+  const root = rootValues(island ?? app, { app, head, state, navigation, baseURL: ctx.baseURL ?? "/" })
   return createElement(
     RouteContext.Provider,
     { value: route },
     createElement(
       SearchContext.Provider,
-      { value: searchStoreOf(ctx.app, route.search, router) },
+      { value: search },
       createElement(
         RouterContext.Provider,
         { value: router },
@@ -101,34 +124,18 @@ export function rootElement(
           ErrorContext.Provider,
           { value: error },
           createElement(
-            HeadContext.Provider,
-            { value: head },
+            RootContext.Provider,
+            { value: root },
             createElement(
-              StateContext.Provider,
-              { value: ctx.app.state },
+              SubmittedContext.Provider,
+              { value: submitted },
               createElement(
-                AppContextContext.Provider,
-                { value: ctx.app },
+                HrefContext.Provider,
+                { value: ctx.href },
                 createElement(
-                  SubmittedContext.Provider,
-                  { value: { handlerState: ctx.payload?.handlerState } },
-                  createElement(
-                    NavigationContext.Provider,
-                    { value: navigationOf(ctx.navigator) },
-                    createElement(
-                      BaseURLContext.Provider,
-                      { value: ctx.baseURL ?? "/" },
-                      createElement(
-                        HrefContext.Provider,
-                        { value: ctx.href },
-                        createElement(
-                          LayoutContext.Provider,
-                          { value: layout },
-                          createElement(MarkdownPageContext.Provider, { value: markdownPage }, page),
-                        ),
-                      ),
-                    ),
-                  ),
+                  LayoutContext.Provider,
+                  { value: layout },
+                  createElement(MarkdownPageContext.Provider, { value: markdownPage }, page),
                 ),
               ),
             ),

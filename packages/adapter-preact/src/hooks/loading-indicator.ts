@@ -7,14 +7,14 @@ import type {
   LoadingIndicatorState,
 } from "hamur/adapter"
 import { createLoadingIndicator, loadingIndicatorOptions, paintLoadingIndicator } from "hamur/adapter"
-import { NavigationContext } from "../contexts.ts"
+import { RootContext } from "../contexts.ts"
 import { useHeldApp } from "./held-app.ts"
 
 export function useLoadingIndicator(
   options?: LoadingIndicatorOptions,
 ): LoadingIndicatorState & LoadingIndicatorActions {
   const store = createLoadingIndicator(useHeldApp(), options)
-  const source = useContext(NavigationContext)
+  const source = useContext(RootContext).navigation
   const [state, setState] = useLocalState(store.get())
   useEffect(() => {
     setState(store.get())
