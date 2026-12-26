@@ -146,8 +146,10 @@ export class RowSelection<Reason> {
     if (!params.commit(next, reason, event)) {
       return
     }
-    if (next.length < value.length || next.length === 0) {
+    if (next.length === 0) {
       params.announce({ type: 'clearedAll' })
+    } else if (next.length < value.length) {
+      params.announce({ type: 'selectedCount', count: next.length })
     } else {
       params.announce({ type: 'selectedAll', count: next.length })
     }
