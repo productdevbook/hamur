@@ -11,7 +11,7 @@ const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/sr
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FILES = {
-  "server/state.ts": `export const state = { gone: false, flooded: 0, aborted: false, cancelled: false };\n`,
+  "server/state.ts": `export const state = { gone: false, flooded: 0, started: false, aborted: false, cancelled: false };\n`,
   "server/ticker.ts": `import { defineHandler } from "hamur/server";
 import { state } from "./state.ts";
 
@@ -48,8 +48,13 @@ export const slow = defineHandler({
   method: "GET",
   raw: true,
   handler: async (_input, { event }) => {
-    event.request.signal.addEventListener("abort", () => (state.aborted = true), { once: true });
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise<void>((resolve) => {
+      event.request.signal.addEventListener("abort", () => {
+        state.aborted = true;
+        resolve();
+      }, { once: true });
+      state.started = true;
+    });
     const body = new ReadableStream({
       pull: (controller) => new Promise((resolve) => setTimeout(() => resolve(state.cancelled || controller.enqueue(new TextEncoder().encode("data: tick\\n\\n"))), 100)),
       cancel: () => void (state.cancelled = true),
@@ -152,7 +157,12 @@ async function dev(): Promise<{ origin: string; log: () => string }> {
 }
 
 const state = async (origin: string) =>
-  (await (await fetch(`${origin}/api/state`)).json()) as { flooded: number; aborted: boolean; cancelled: boolean }
+  (await (await fetch(`${origin}/api/state`)).json()) as {
+    flooded: number
+    started: boolean
+    aborted: boolean
+    cancelled: boolean
+  }
 
 test("hamur dev answers a live handler's event stream as it is written and aborts the handler when the client leaves", async () => {
   const { origin, log } = await dev()
@@ -181,8 +191,15 @@ test("hamur dev cancels the body and aborts the request of a client that left be
   const { origin, log } = await dev()
   const leave = new AbortController()
   const asked = fetch(`${origin}/api/slow`, { signal: leave.signal }).catch(() => undefined)
-  await Bun.sleep(300)
-  leave.abort()
+  try {
+    await until(
+      () => state(origin),
+      ({ started }) => started,
+      () => `the slow handler never started\n${log()}`,
+    )
+  } finally {
+    leave.abort()
+  }
   await asked
   await until(
     () => state(origin),
