@@ -27,8 +27,7 @@ function describe(p: Policy) {
         ')',
     ),
     ...p.press.map((slot) => 'press ' + slot),
-    p.reason,
-    p.person,
+    p.person ?? p.reason,
   ]
     .filter(Boolean)
     .join(' · ')

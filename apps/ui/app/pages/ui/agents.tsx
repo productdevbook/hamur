@@ -16,10 +16,13 @@ const toc = [
 ]
 const sample = `import { createAgent } from '@hamur/ui-dom/agent/index'
 
+const root = document.querySelector('#preferences')
+if (!root) throw new Error('Preferences form missing')
+
 const agent = createAgent({
-  root: document.querySelector('#preferences'),
+  root,
   allow: ({ step, text }) =>
-    step.action === 'setChecked' &&
+    'action' in step && step.action === 'setChecked' &&
     step.label === 'Daily digest' &&
     text === undefined
 })
