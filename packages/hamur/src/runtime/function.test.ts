@@ -3241,3 +3241,29 @@ test("a deadline marked passed during a synchronous check prevents handler entry
     clearDeadline(event)
   }
 })
+
+test("concurrent direct and child calls report the registered name on their owning request", async () => {
+  const inner = defineHandler({
+    handler: async (key: string) => {
+      await Promise.resolve()
+      throw new Error(key)
+    },
+  })
+  nameServerFunction(inner, { id: "inner", label: "todo.ts#inner", url: "/_hamur/fn/inner" })
+  const outer = defineHandler({
+    handler: async (key: string, { event }) => {
+      const target = key === "direct" ? event : createEvent(new Request("http://localhost/child"))
+      return inner(key, { event: target }).catch((error) => error.message)
+    },
+  })
+  const { handler, post } = app({ inner, outer }, { asyncContext: () => new AsyncLocalStorage<RequestStore>() })
+  const seen: string[] = []
+  handler.hooks.hook("function:error", (error, { id, name, event }) => {
+    seen.push([id, name, (error as Error).message, event.request.headers.get("x-owner")].join("/"))
+  })
+  const answers = await Promise.all(
+    ["direct", "child"].map(async (key) => (await body(await post("outer", key, { "x-owner": key }))).value),
+  )
+  expect(answers).toEqual(["Internal Server Error", "Internal Server Error"])
+  expect(seen.sort()).toEqual(["inner/todo.inner/child/child", "inner/todo.inner/direct/direct"])
+})
