@@ -57,7 +57,7 @@ export interface AgentHarness {
   flush(): Promise<void>
 }
 
-const field = { kind: 'field', label: '', state: {}, actions: [], press: [], parts: [] }
+const field = { kind: 'field', label: '', state: {}, actions: ['validate'], press: [], parts: [] }
 const switchEntry = (ref: string, label: string, checked: unknown = false) => ({
   ref,
   kind: 'switch',

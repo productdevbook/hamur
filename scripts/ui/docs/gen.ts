@@ -92,8 +92,10 @@ const FRAMEWORK_OWN: Record<Framework, Record<string, string>> = {
   vue: {},
   svelte: {
     ref: 'bindable element ref',
-    'aria-description': "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react",
-    'Button.type': "the native button's `type`, which only Svelte's `<button>` attributes list and React takes from @types/react",
+    'aria-description':
+      "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react",
+    'Button.type':
+      "the native button's `type`, which only Svelte's `<button>` attributes list and React takes from @types/react",
   },
   angular: {
     'Portal.attrs': 'attributes of the portal element, which an `ng-template` cannot carry',
@@ -184,7 +186,9 @@ const ids = readdirSync(at('packages/ui-react/src'))
   .filter((id) => existsSync(at(`packages/ui-react/src/${id}/index.ts`)))
   .toSorted()
 const indexOf = (pkg: string, id: string) =>
-  at(`${pkg === 'react' ? 'tests/ui-upstream/react' : `packages/${packageDir(pkg)}`}/src/${id}/index.ts`)
+  at(
+    `${pkg === 'react' ? 'tests/ui-upstream/react' : `packages/${packageDir(pkg)}`}/src/${id}/index.ts`,
+  )
 // Every component is read, in the same order, also with `--only`, which only limits what is written
 // and checked: the checker prints a union's members in the order of its internal type ids, which
 // depend on what the program holds and on the order the types are first resolved.
@@ -748,7 +752,7 @@ const files = new Map<string, string>()
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 for (const r of results) files.set(`scripts/ui/reports/docs/${r.id}.json`, json(r.data))
 if (!only) {
-  files.set('scripts/ui/reports/agents.json',json(agentRows()))
+  files.set('scripts/ui/reports/agents.json', json(agentRows()))
   files.set(
     'scripts/ui/reports/docs/index.json',
     json({

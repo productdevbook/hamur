@@ -1,6 +1,6 @@
 import type { JsonSchema, OptionDescriptor, Primitive } from '../primitive'
-import { manifest,children,policy } from './manifest'
-import type {Action,Schema} from './actions'
+import { manifest, children, policy } from './manifest'
+import type { Action, Schema } from './actions'
 
 /** One action in the manifest, as the bridge runs and describes it. */
 export interface ActionSpec extends Action {
@@ -32,8 +32,18 @@ export function descriptorSchema(descriptor: OptionDescriptor): JsonSchema {
 
 function specs(kind: string): ActionSpec[] {
   return (policy(kind)?.actions ?? []).map((action) => {
-    const keys=Object.keys(action.params)
-    return {...action,call:action.name,keys,args:{type:'object',properties:action.params,required:keys.filter(k=>!action.optional?.includes(k)),additionalProperties:false}}
+    const keys = Object.keys(action.params)
+    return {
+      ...action,
+      call: action.name,
+      keys,
+      args: {
+        type: 'object',
+        properties: action.params,
+        required: keys.filter((k) => !action.optional?.includes(k)),
+        additionalProperties: false,
+      },
+    }
   })
 }
 
@@ -45,14 +55,16 @@ const typeOf = (value: unknown) =>
   value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
 
 /** The first way `value` breaks `schema`, as a sentence, or `undefined` when it fits. */
-export function checkSchema(
-  schema: Schema,
-  value: unknown,
-  path: string,
-): string | undefined {
-  if(schema.anyOf)return schema.anyOf.some(s=>!checkSchema(s,value,path))?undefined:path+' is invalid'
-  if(typeof value==='string'&&(value.length>(schema.maxLength??200)||schema.pattern&&!new RegExp(schema.pattern).test(value)))return path+' is invalid'
-  if(Array.isArray(value)&&value.length>(schema.maxItems??100))return path+' is too long'
+export function checkSchema(schema: Schema, value: unknown, path: string): string | undefined {
+  if (schema.anyOf)
+    return schema.anyOf.some((s) => !checkSchema(s, value, path)) ? undefined : path + ' is invalid'
+  if (
+    typeof value === 'string' &&
+    (value.length > (schema.maxLength ?? 200) ||
+      (schema.pattern && !new RegExp(schema.pattern).test(value)))
+  )
+    return path + ' is invalid'
+  if (Array.isArray(value) && value.length > (schema.maxItems ?? 100)) return path + ' is too long'
   const { type } = schema
   if (type) {
     const actual = typeOf(value)
@@ -79,11 +91,15 @@ export function checkSchema(
           ? schema.properties[key]
           : undefined
       if (!property) {
-        if(typeof schema.additionalProperties==='object'){
- if(!/^[a-z0-9_-]{1,60}$/i.test(key)||checkSchema(schema.additionalProperties,record[key],path))return path+' is invalid'
- continue
- }
- if (schema.additionalProperties === false) return `${path}.${key} is not an argument`
+        if (typeof schema.additionalProperties === 'object') {
+          if (
+            !/^[a-z0-9_-]{1,60}$/i.test(key) ||
+            checkSchema(schema.additionalProperties, record[key], path)
+          )
+            return path + ' is invalid'
+          continue
+        }
+        if (schema.additionalProperties === false) return `${path}.${key} is not an argument`
         continue
       }
       const error = checkSchema(property, record[key], `${path}.${key}`)
@@ -110,7 +126,7 @@ const strings = { type: 'array', items: string }
 const cursor = { ...string, description: 'Continue the previous page with its nextCursor.' }
 const state = {
   type: 'object',
-  additionalProperties: { type: ['string', 'number', 'boolean', 'null','array','object'] },
+  additionalProperties: { type: ['string', 'number', 'boolean', 'null', 'array', 'object'] },
 }
 const pageSchema = {
   type: 'object',
@@ -129,7 +145,13 @@ const pageSchema = {
           kind: string,
           label: string,
           state,
-          actions: strings,choices:{type:'array',items:{type:'object',properties:{key:string,label:string}}},errors:strings,person:string,
+          actions: strings,
+          choices: {
+            type: 'array',
+            items: { type: 'object', properties: { key: string, label: string } },
+          },
+          errors: strings,
+          person: string,
           press: strings,
           items: strings,
           parts: {
@@ -168,17 +190,24 @@ const resultSchema = {
 const oneOf = [{ required: ['ref'] }, { required: ['label'] }]
 
 export function agentTools(primitives?: readonly Primitive[]) {
-  const kinds = primitives?.map((p) => p.name) ?? Object.keys({...manifest,...children})
+  const kinds = primitives?.map((p) => p.name) ?? Object.keys({ ...manifest, ...children })
   const steps: object[] = []
   for (const kind of kinds) {
     for (const spec of specs(kind)) {
-      const previous=steps.find(s=>JSON.stringify((s as any).properties)===JSON.stringify({ ...target, action: { enum: [spec.name] }, args: spec.args })) as {title:string}|undefined
- if(previous&&!primitives){previous.title+=', '+kind+' '+spec.name;continue}
+      const previous = steps.find(
+        (s) =>
+          JSON.stringify((s as any).properties) ===
+          JSON.stringify({ ...target, action: { enum: [spec.name] }, args: spec.args }),
+      ) as { title: string } | undefined
+      if (previous && !primitives) {
+        previous.title += ', ' + kind + ' ' + spec.name
+        continue
+      }
       steps.push({
         title: `${kind} ${spec.name}`,
         type: 'object',
         properties: { ...target, action: { enum: [spec.name] }, args: spec.args },
-        required: spec.args.required?.length?['action','args']:['action'],
+        required: spec.args.required?.length ? ['action', 'args'] : ['action'],
         oneOf,
         additionalProperties: false,
       })

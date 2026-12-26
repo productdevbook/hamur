@@ -1,5 +1,5 @@
-import {prepare,same,applicable} from './actions'
-import {catalogs,type AgentChoice} from './collection'
+import { prepare, same, applicable } from './actions'
+import { catalogs, type AgentChoice } from './collection'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
 import { policy } from './manifest'
@@ -34,7 +34,9 @@ export interface PageReader {
   /** Negative when `a`'s element comes before `b`'s in the document. */
   compare(a: BoundPart, b: BoundPart): number
   /** Whether the part takes no press now (its state is disabled). */
-  control(part:BoundPart):{element:Element,value:string,write(value:string):boolean}|undefined
+  control(
+    part: BoundPart,
+  ): { element: Element; value: string; write(value: string): boolean } | undefined
   held(part: BoundPart): boolean
   /** Runs the part's declared `press` through the binding runtime. */
   press(part: BoundPart): void
@@ -62,9 +64,9 @@ export interface AgentEntry {
   readonly label: string
   readonly state: AgentState
   /** The actions it takes now, from the agent manifest. */
-  readonly choices?:AgentChoice[]
-  readonly errors?:string[]
-  readonly person?:string
+  readonly choices?: AgentChoice[]
+  readonly errors?: string[]
+  readonly person?: string
   readonly actions: readonly string[]
   /** The parts a `press` step may name now. */
   readonly press: readonly string[]
@@ -268,16 +270,18 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     return restricted || options.disabled || options.readOnly || reader.held(main)
   }
   const actionsOf = (item: Found) =>
-    disabled(item) || (['switch','checkbox'].includes(item.instance.primitive.name)&&item.main.slot!=='root') || (item.instance.primitive.name==='popover'&&item.main.slot!=='trigger')
+    disabled(item) ||
+    (['switch', 'checkbox'].includes(item.instance.primitive.name) && item.main.slot !== 'root') ||
+    (item.instance.primitive.name === 'popover' && item.main.slot !== 'trigger')
       ? []
-      : actionSpecs(item.instance.primitive).filter(spec=>applicable(item,spec,reader))
-  const pressed=new WeakMap<BoundPart,string>()
- let pressId=0
- const pressName=(part:BoundPart)=>{
- if(!['checkboxItem','radioItem'].includes(part.slot))return part.slot
- if(!pressed.has(part))pressed.set(part,part.slot+'-'+ ++pressId)
- return pressed.get(part)!
- }
+      : actionSpecs(item.instance.primitive).filter((spec) => applicable(item, spec, reader))
+  const pressed = new WeakMap<BoundPart, string>()
+  let pressId = 0
+  const pressName = (part: BoundPart) => {
+    if (!['checkboxItem', 'radioItem'].includes(part.slot)) return part.slot
+    if (!pressed.has(part)) pressed.set(part, part.slot + '-' + ++pressId)
+    return pressed.get(part)!
+  }
   const pressesOf = (item: Found) => {
     const slots: readonly string[] = policy(item.instance.primitive.name)?.press ?? []
     if (!slots.length || disabled(item)) return []
@@ -286,12 +290,12 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         slots.includes(part.slot) &&
         part.instance.primitive.slots[part.slot].press.length > 0 &&
         !reader.held(part) &&
-        (pressName(part)!==part.slot||parts.findIndex((p) => p.slot === part.slot) === i),
+        (pressName(part) !== part.slot || parts.findIndex((p) => p.slot === part.slot) === i),
     )
   }
-  const catalog=catalogs()
+  const catalog = catalogs()
   const stateOf = (item: Found): AgentState => {
-    const {instance,restricted}=item
+    const { instance, restricted } = item
     const state: AgentState = {}
     if (
       restricted ||
@@ -310,18 +314,54 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     )
     for (const spec of actionSpecs(instance.primitive)) keys.push(...spec.keys)
     for (const key of new Set(keys)) {
-      const raw=(instance.state as AgentState)[key]
-      const choices=['value','expanded','selection','dismissed'].includes(key)?catalog(item,reader):undefined
-      if(choices&&raw!=null){
-        if(Array.isArray(raw))state[key]=raw.slice(0,100).map(v=>choices.ids.get(v)).filter(Boolean)
-        else if(choices.ids.has(raw))state[key]=choices.ids.get(raw)
+      const raw = (instance.state as AgentState)[key]
+      const choices = ['value', 'expanded', 'selection', 'dismissed'].includes(key)
+        ? catalog(item, reader)
+        : undefined
+      if (choices && raw != null) {
+        if (Array.isArray(raw))
+          state[key] = raw
+            .slice(0, 100)
+            .map((v) => choices.ids.get(v))
+            .filter(Boolean)
+        else if (choices.ids.has(raw)) state[key] = choices.ids.get(raw)
         continue
       }
       const value = safeValue(raw)
       if (value !== undefined) state[key] = value
- else if(Array.isArray(raw)&&['slider','calendar','month-calendar','year-calendar','tags-input','drill-down-menu','json-tree-view'].includes(instance.primitive.name))state[key]=raw.slice(0,100).map(safeValue).filter(v=>v!==undefined)
- else if(key==='sort'&&raw&&typeof raw==='object'&&'column' in raw&&'direction' in raw)state[key]={column:safeValue(raw.column),direction:safeValue(raw.direction)}
- else if((instance.primitive.name.includes('range')||['calendar-heatmap','scheduler'].includes(instance.primitive.name))&&raw&&typeof raw==='object'&&'start' in raw&&'end' in raw)state[key]={start:safeValue(raw.start),end:safeValue(raw.end)}
+      else if (
+        Array.isArray(raw) &&
+        [
+          'slider',
+          'calendar',
+          'month-calendar',
+          'year-calendar',
+          'tags-input',
+          'drill-down-menu',
+          'json-tree-view',
+        ].includes(instance.primitive.name)
+      )
+        state[key] = raw
+          .slice(0, 100)
+          .map(safeValue)
+          .filter((v) => v !== undefined)
+      else if (
+        key === 'sort' &&
+        raw &&
+        typeof raw === 'object' &&
+        'column' in raw &&
+        'direction' in raw
+      )
+        state[key] = { column: safeValue(raw.column), direction: safeValue(raw.direction) }
+      else if (
+        (instance.primitive.name.includes('range') ||
+          ['calendar-heatmap', 'scheduler'].includes(instance.primitive.name)) &&
+        raw &&
+        typeof raw === 'object' &&
+        'start' in raw &&
+        'end' in raw
+      )
+        state[key] = { start: safeValue(raw.start), end: safeValue(raw.end) }
     }
     return state
   }
@@ -382,38 +422,47 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       if (item === outer || (outer && !outer.parts.some((p) => reader.contains(p, item.main))))
         continue
       const label = labelOf(item)
-      const errors:string[]=[]
-      if(name==='field'&&!item.restricted){
-        const messages=(item.instance.state as any).validityData?.errors??[]
-        for(const message of [...item.parts.filter(p=>p.slot==='error').map(p=>reader.text(p)),...messages]){
-          if(typeof message==='string'&&message&&!errors.includes(pageText(message)))errors.push(pageText(message))
-          if(errors.length===2)break
+      const errors: string[] = []
+      if (name === 'field' && !item.restricted) {
+        const messages = (item.instance.state as any).validityData?.errors ?? []
+        for (const message of [
+          ...item.parts.filter((p) => p.slot === 'error').map((p) => reader.text(p)),
+          ...messages,
+        ]) {
+          if (typeof message === 'string' && message && !errors.includes(pageText(message)))
+            errors.push(pageText(message))
+          if (errors.length === 2) break
         }
       }
-      const options=item.restricted?undefined:catalog(item,reader)?.choices.filter(c=>hasWords(c.label,wanted))
-      const items = hasWords(label, wanted)||errors.some(t=>hasWords(t,wanted))
+      const options = item.restricted
         ? undefined
-        : item.parts
-            .filter((p) => p.slot === 'item')
-            .map((p) => pageText(reader.text(p)))
-            .filter((t) => hasWords(t, wanted))
-      if (items && !items.length&&!options?.length) continue
+        : catalog(item, reader)?.choices.filter((c) => hasWords(c.label, wanted))
+      const items =
+        hasWords(label, wanted) || errors.some((t) => hasWords(t, wanted))
+          ? undefined
+          : item.parts
+              .filter((p) => p.slot === 'item')
+              .map((p) => pageText(reader.text(p)))
+              .filter((t) => hasWords(t, wanted))
+      if (items && !items.length && !options?.length) continue
       const ref = refs.get(item.instance)!
       const offset = index === start ? (resume?.offset ?? 0) : 0
       if (entries.length >= 25) return more(ref, offset)
       const parts: AgentPart[] = []
       const matched: string[] = []
-      const choices:AgentChoice[]=[]
+      const choices: AgentChoice[] = []
       const entry = {
         ref,
         kind: name,
-        label,...(errors.length?{errors}:{}),
+        label,
+        ...(errors.length ? { errors } : {}),
         state: stateOf(item),
-        ...(!item.marks.secret&&policy(name)?.person?{person:policy(name)?.person}:{}),
+        ...(!item.marks.secret && policy(name)?.person ? { person: policy(name)?.person } : {}),
         actions: actionsOf(item).map((a) => a.name),
         press: pressesOf(item).map(pressName),
         parts,
-        ...(items ? { items: matched } : {}),...(options?.length?{choices}:{}),
+        ...(items ? { items: matched } : {}),
+        ...(options?.length ? { choices } : {}),
       }
       if (bytes(entry) > 4000) entry.state = {}
       const base = bytes(entry) + 1
@@ -422,7 +471,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       size += base
       let indexInEntry = 0
       function* details() {
-        if(options)yield* options
+        if (options) yield* options
         yield* partsOf(item)
         if (items) yield* items
       }
@@ -439,7 +488,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         }
         size += count
         if (typeof value === 'string') matched.push(value)
-        else if('key' in value)choices.push(value)
+        else if ('key' in value) choices.push(value)
         else parts.push(value)
       }
     }
@@ -490,11 +539,13 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     if (running.has(instance)) return fail('Busy')
     const name = instance.primitive.name
     const partOf = (candidate: Found) =>
-      'press' in step ? pressesOf(candidate).find((p) => pressName(p) === step.press) : candidate.main
+      'press' in step
+        ? pressesOf(candidate).find((p) => pressName(p) === step.press)
+        : candidate.main
     const part = partOf(item)
-    let key = name === 'popover' ? 'open' : ['switch','checkbox'].includes(name)?'checked':''
+    let key = name === 'popover' ? 'open' : ['switch', 'checkbox'].includes(name) ? 'checked' : ''
     let before = stateOf(item)[key]
- let plan:ReturnType<typeof prepare>|undefined
+    let plan: ReturnType<typeof prepare> | undefined
     let expected: unknown
     let run: () => unknown
     if ('press' in step) {
@@ -514,23 +565,23 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
       if (error) return fail(spec.name + ': ' + pageText(error))
-      plan=prepare(item,spec,args,reader,catalog)
-      if(!plan)return fail('Invalid or unavailable value')
-      key=plan.key??''
-      expected=plan.next
-      before=plan.before
-      function freeze(value:unknown){
- if(!value||typeof value!=='object')return
- for(const part of Object.values(value))freeze(part)
- Object.freeze(value)
- }
- freeze(args)
-      run=plan.execute
+      plan = prepare(item, spec, args, reader, catalog)
+      if (!plan) return fail('Invalid or unavailable value')
+      key = plan.key ?? ''
+      expected = plan.next
+      before = plan.before
+      function freeze(value: unknown) {
+        if (!value || typeof value !== 'object') return
+        for (const part of Object.values(value)) freeze(part)
+        Object.freeze(value)
+      }
+      freeze(args)
+      run = plan.execute
     }
     const text = reader.marks(part!).confirm ?? item.marks.confirm
     const label = labelOf(item)
     function current(after = false) {
-      const targets = find(after?{ref,action:""}:step)
+      const targets = find(after ? { ref, action: '' } : step)
       const target = targets[0]
       if (
         targets.length !== 1 ||
@@ -550,7 +601,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
           (!after && next !== part) ||
           next.slot !== part!.slot ||
           (reader.marks(next).confirm ?? target.marks.confirm) !== text ||
-          (!after && (plan?!plan.valid():stateOf(target)[key]!==before))
+          (!after && (plan ? !plan.valid() : stateOf(target)[key] !== before))
         )
           return undefined
       }
@@ -583,14 +634,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       }
       const previous = realm.source
       realm.source = 'agent'
-      let outcome:unknown
+      let outcome: unknown
       try {
-        outcome=run()
+        outcome = run()
       } finally {
         realm.source = previous
       }
-      if(outcome instanceof Promise)outcome=await Promise.race([outcome,cancelled])
-      if(outcome===false)return fail('Refused by the application')
+      if (outcome instanceof Promise) outcome = await Promise.race([outcome, cancelled])
+      if (outcome === false) return fail('Refused by the application')
       await waitForIdle(instance, controller.signal)
       if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
       if (!current(true)) return fail('Target changed')
@@ -598,8 +649,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
       const final = current(true)
       if (!final) return fail('Target changed')
-      if (plan?!plan.accepted():key&&stateOf(final)[key] !== expected) return fail('Refused by the application')
-      return { ok: true, ref, changed: !key||same(expected,before) ? {} : { [key]: expected } }
+      if (plan ? !plan.accepted() : key && stateOf(final)[key] !== expected)
+        return fail('Refused by the application')
+      return { ok: true, ref, changed: !key || same(expected, before) ? {} : { [key]: expected } }
     } catch {
       return fail('Refused by the application')
     } finally {

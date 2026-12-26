@@ -49,7 +49,7 @@ function hasExport(file: string, expected: string, seen = new Set<string>()): bo
   return false
 }
 export function hasReason(reason: string) {
- return !!reason.trim()&&!/^none\s+yet\b/i.test(reason.trim())
+  return !!reason.trim() && !/^none\s+yet\b/i.test(reason.trim())
 }
 export function checkAgent() {
   const problems: string[] = []
@@ -105,7 +105,8 @@ export function checkAgent() {
     ),
   )
   for (const [id, p] of Object.entries({ ...manifest, ...children })) {
-    if (!p.actions.length && (!('reason' in p) || !hasReason(p.reason))) problems.push('missing reason: ' + id)
+    if (!p.actions.length && !p.press.length && (!('reason' in p) || !hasReason(p.reason)))
+      problems.push('missing reason: ' + id)
   }
   return problems
 }

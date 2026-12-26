@@ -1665,7 +1665,7 @@ export const tokenFieldKind: ComboboxKind = {
       }
     })
     controllers.set(instance, controller)
-    Object.assign(runtime,{editActions:controller.actions})
+    Object.assign(runtime, { editActions: controller.actions })
     view().box.instance = instance
     // The store reads the instance's api, which is still being made: the controller follows the
     // state from the first commit on.

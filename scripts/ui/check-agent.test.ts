@@ -14,8 +14,8 @@ test('new and retired exports both fail coverage', () => {
   ])
 })
 
-test('placeholders never justify a missing action',()=>{
- assert.equal(hasReason(' None yet '),false)
- assert.equal(hasReason(' '),false)
- assert.equal(hasReason('Displays state.'),true)
+test('placeholders never justify a missing action', () => {
+  assert.equal(hasReason(' None yet '), false)
+  assert.equal(hasReason(' '), false)
+  assert.equal(hasReason('Displays state.'), true)
 })

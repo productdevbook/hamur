@@ -48,12 +48,18 @@ for (const column of columns) {
       gzip(normal) - gzip(stripped),
     )
     if (normal !== stripped) throw new Error(column.id + ' includes bridge code')
-    if(column===columns[0]){
- writeFileSync(file,"export { createAgent, registerTools } from '@hamur/ui-dom/agent/index'")
- const chunks=await bundle(column.plugins(),{bridge:file},resolve(dir,'bridge'),EXTERNAL)
- const code=chunks.map(chunk=>chunk.code).join('')
- console.log('bridge',bytes(code),gzip(code))
- }
+    if (column === columns[0]) {
+      const entry = resolve(import.meta.dir, '../../../packages/ui-dom/src/agent/index.ts')
+      writeFileSync(file, `export { createAgent, registerTools } from '${entry}'`)
+      const chunks = await bundle(
+        column.plugins(),
+        { bridge: file },
+        resolve(dir, 'bridge'),
+        EXTERNAL,
+      )
+      const code = chunks.map((chunk) => chunk.code).join('')
+      console.log('bridge', bytes(code), gzip(code))
+    }
     Bun.gc(true)
   } finally {
     rmSync(dir, { recursive: true, force: true })

@@ -1,69 +1,120 @@
-import {realm,type AnyInstance} from '../primitive'
-import type {Target} from './actions'
-import type {PageReader} from './bridge'
+import { realm, type AnyInstance } from '../primitive'
+import type { Target } from './actions'
+import type { PageReader } from './bridge'
 
-export interface AgentChoice {key:string,label:string}
-const groups:Record<string,string>={'accordion':'accordion-item','radio-group':'radio','segment-group':'segment-group-item','toggle-group':'toggle','checkbox-group':'checkbox','announcement-banner':'announcement-banner-item'}
-const kinds=new Set([...Object.keys(groups),'tabs','stepper','grid-list','listbox','combobox','select','tree','tree-select','cascader','data-table','treegrid','tag-group','navigation-menu','list-detail','wheel-picker-column','transfer-list-list','repeater','sortable-list','virtualizer'])
-const slots=new Set(['item','tab','row','trigger','tag','option'])
-export function collection(target:Target,reader:PageReader){
- const {instance,main,parts}=target
- const kind=instance.primitive.name
- if(!kinds.has(kind))return
- const options=instance.options as Record<string,any>
- const values=new Map<unknown,string>()
- const blocked=new Set<unknown>()
- const add=(value:unknown,label:unknown,disabled=false)=>{
- if(value==null)return
- if(disabled){blocked.add(value);values.delete(value);return}
- if(blocked.has(value))return
- const title=typeof label==='string'||typeof label==='number'?String(label).slice(0,200):''
- if(title||!values.has(value))values.set(value,title)
- }
- const list=options.items??options.rows??(kind==='sortable-list'?(instance.state as any).value:undefined)
- function items(rows:any[],depth=0){
- if(depth>12)return
- for(const row of rows){
- if(row==null)continue
- if(Array.isArray(row.items)){items(row.items,depth+1);continue}
- const value=kind==='select'||kind==='wheel-picker-column'?row.value??row:row
- const label=typeof row==='object'?row.label??row.textValue??row.name:row
- add(value,label,row.disabled===true||options.disabledItems?.includes?.(value))
- if(Array.isArray(row.children))items(row.children,depth+1)
- }
- }
- if(Array.isArray(list))items(list)
- else if(kind==='select'&&list&&typeof list==='object')for(const [v,label] of Object.entries(list))add(v,label)
- for(const p of realm.parts.keys()){
- const child=groups[kind]===p.instance.primitive.name
- if(child? !reader.contains(main,p)||!['root','trigger'].includes(p.slot):p.instance!==instance||!slots.has(p.slot))continue
- const props=(child?p.instance.options:p.props) as any
- const v=props.item?.value??props.value??props.item??props.id
- if(v==null)continue
- const marks=reader.marks(p)
- if(marks.hidden||marks.secret||props.disabled||reader.held(p)){add(v,'',true);continue}
- if(child||parts.includes(p))add(v,reader.text(p)||reader.label(p))
- }
- return values
+export interface AgentChoice {
+  key: string
+  label: string
+}
+const groups: Record<string, string> = {
+  accordion: 'accordion-item',
+  'radio-group': 'radio',
+  'segment-group': 'segment-group-item',
+  'toggle-group': 'toggle',
+  'checkbox-group': 'checkbox',
+  'announcement-banner': 'announcement-banner-item',
+}
+const kinds = new Set([
+  ...Object.keys(groups),
+  'tabs',
+  'stepper',
+  'grid-list',
+  'listbox',
+  'combobox',
+  'select',
+  'tree',
+  'tree-select',
+  'cascader',
+  'data-table',
+  'treegrid',
+  'tag-group',
+  'navigation-menu',
+  'list-detail',
+  'wheel-picker-column',
+  'transfer-list-list',
+  'repeater',
+  'sortable-list',
+  'virtualizer',
+])
+const slots = new Set(['item', 'tab', 'row', 'trigger', 'tag', 'option'])
+export function collection(target: Target, reader: PageReader) {
+  const { instance, main, parts } = target
+  const kind = instance.primitive.name
+  if (!kinds.has(kind)) return
+  const options = instance.options as Record<string, any>
+  const values = new Map<unknown, string>()
+  const blocked = new Set<unknown>()
+  const add = (value: unknown, label: unknown, disabled = false) => {
+    if (value == null) return
+    if (disabled) {
+      blocked.add(value)
+      values.delete(value)
+      return
+    }
+    if (blocked.has(value)) return
+    const title =
+      typeof label === 'string' || typeof label === 'number' ? String(label).slice(0, 200) : ''
+    if (title || !values.has(value)) values.set(value, title)
+  }
+  const list =
+    options.items ??
+    options.rows ??
+    (kind === 'sortable-list' ? (instance.state as any).value : undefined)
+  function items(rows: any[], depth = 0) {
+    if (depth > 12) return
+    for (const row of rows) {
+      if (row == null) continue
+      if (Array.isArray(row.items)) {
+        items(row.items, depth + 1)
+        continue
+      }
+      const value = kind === 'select' || kind === 'wheel-picker-column' ? (row.value ?? row) : row
+      const label = typeof row === 'object' ? (row.label ?? row.textValue ?? row.name) : row
+      add(value, label, row.disabled === true || options.disabledItems?.includes?.(value))
+      if (Array.isArray(row.children)) items(row.children, depth + 1)
+    }
+  }
+  if (Array.isArray(list)) items(list)
+  else if (kind === 'select' && list && typeof list === 'object')
+    for (const [v, label] of Object.entries(list)) add(v, label)
+  for (const p of realm.parts.keys()) {
+    const child = groups[kind] === p.instance.primitive.name
+    if (
+      child
+        ? !reader.contains(main, p) || !['root', 'trigger'].includes(p.slot)
+        : p.instance !== instance || !slots.has(p.slot)
+    )
+      continue
+    const props = (child ? p.instance.options : p.props) as any
+    const v = props.item?.value ?? props.value ?? props.item ?? props.id
+    if (v == null) continue
+    const marks = reader.marks(p)
+    if (marks.hidden || marks.secret || props.disabled || reader.held(p)) {
+      add(v, '', true)
+      continue
+    }
+    if (child || parts.includes(p)) add(v, reader.text(p) || reader.label(p))
+  }
+  return values
 }
 
-export function catalogs(){
- let serial=0
- const keys=new WeakMap<AnyInstance,Map<unknown,string>>()
- return (target:Target,reader:PageReader)=>{
- const values=collection(target,reader)
- if(!values)return
- const old=keys.get(target.instance)
- const ids=new Map<unknown,string>()
- const byKey=new Map<string,unknown>()
- const choices:AgentChoice[]=[]
- for(const [value,label] of values){
- const key=old?.get(value)??'k'+ ++serial
- ids.set(value,key)
- byKey.set(key,value)
- choices.push({key,label})
- }
- keys.set(target.instance,ids)
- return {choices,byKey,ids}
- }
+export function catalogs() {
+  let serial = 0
+  const keys = new WeakMap<AnyInstance, Map<unknown, string>>()
+  return (target: Target, reader: PageReader) => {
+    const values = collection(target, reader)
+    if (!values) return
+    const old = keys.get(target.instance)
+    const ids = new Map<unknown, string>()
+    const byKey = new Map<string, unknown>()
+    const choices: AgentChoice[] = []
+    for (const [value, label] of values) {
+      const key = old?.get(value) ?? 'k' + ++serial
+      ids.set(value, key)
+      byKey.set(key, value)
+      choices.push({ key, label })
+    }
+    keys.set(target.instance, ids)
+    return { choices, byKey, ids }
+  }
 }
