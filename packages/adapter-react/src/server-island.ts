@@ -6,7 +6,7 @@ import {
   serverIslandProps,
   asyncDataOf,
 } from "hamur/adapter"
-import { AppContextContext } from "./contexts.ts"
+import { RootContext } from "./contexts.ts"
 import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 
 const isServer = typeof window === "undefined"
@@ -26,7 +26,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   props,
   fallback,
 }: ServerIslandProps<P>): ReactNode {
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   if (!app) throw new DiagnosticError(HAMUR_E4001, { name: "ServerIsland" })
   const id = useId()
   const [kept] = useState(() => !isServer && asyncDataOf(app).hydrating)

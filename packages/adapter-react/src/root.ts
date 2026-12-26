@@ -14,20 +14,17 @@ import type {
 import type { layoutOf } from "hamur/adapter"
 import { routeStateOf } from "hamur/adapter"
 import {
-  AppContextContext,
-  BaseURLContext,
   ErrorContext,
-  HeadContext,
   HrefContext,
   LayoutContext,
   LevelsContext,
   MarkdownPageContext,
-  NavigationContext,
+  RootContext,
+  type RootValues,
   RouteContext,
   RouterContext,
   SearchCommit,
   SearchContext,
-  StateContext,
   SubmittedContext,
   searchStoreOf,
   type ErrorSource,
@@ -75,6 +72,7 @@ export function levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads"> {
 
 /** What a page's tree gives its root and an island's root leaves to the module that reads it. */
 export interface RootParts {
+  island?: object
   router: RouterApi | RouterSource
   head: Head | null
   layout: ReturnType<typeof layoutOf>
@@ -87,16 +85,40 @@ export function provide<T>(provider: Provider<T>, value: NoInfer<T>, children: R
   return jsx(provider, { value, children })
 }
 
+// A page keeps its app and each island keeps its own context across updates. Never retain a server render.
+const roots = typeof window === "undefined" ? undefined : new WeakMap<object, RootValues>()
+
+function rootValues(key: object, value: RootValues): RootValues {
+  if (!roots) return value
+  const previous = roots.get(key)
+  if (
+    previous &&
+    previous.app === value.app &&
+    previous.head === value.head &&
+    previous.state === value.state &&
+    previous.navigation === value.navigation &&
+    previous.baseURL === value.baseURL
+  )
+    return previous
+  roots.set(key, value)
+  return value
+}
+
 /** The contexts of a root around `children`; a page and an island give the same tree, which `useId` counts on. */
 export function rootElement(
   ctx: Source,
-  { router, head, layout, markdownPage, initialError }: RootParts,
+  { island, router, head, layout, markdownPage, initialError }: RootParts,
   children: ReactNode,
 ): ReactElement {
   const error: ErrorSource = { store: ctx.app.error, initial: initialError }
   const route = routeValue(ctx)
   const search = searchStoreOf(ctx.app, route.search, router)
   const page = provide(LevelsContext.Provider, levelsOf(ctx), children)
+  const state = ctx.app.state
+  const app = ctx.app
+  const submitted = { handlerState: ctx.payload?.handlerState }
+  const navigation = navigationOf(ctx.navigator)
+  const root = rootValues(island ?? app, { app, head, state, navigation, baseURL: ctx.baseURL ?? "/" })
   return provide(
     RouteContext.Provider,
     route,
@@ -112,35 +134,15 @@ export function rootElement(
             ErrorContext.Provider,
             error,
             provide(
-              HeadContext.Provider,
-              head,
+              RootContext.Provider,
+              root,
               provide(
-                StateContext.Provider,
-                ctx.app.state,
+                SubmittedContext.Provider,
+                submitted,
                 provide(
-                  AppContextContext.Provider,
-                  ctx.app,
-                  provide(
-                    SubmittedContext.Provider,
-                    { handlerState: ctx.payload?.handlerState },
-                    provide(
-                      NavigationContext.Provider,
-                      navigationOf(ctx.navigator),
-                      provide(
-                        BaseURLContext.Provider,
-                        ctx.baseURL ?? "/",
-                        provide(
-                          HrefContext.Provider,
-                          ctx.href,
-                          provide(
-                            LayoutContext.Provider,
-                            layout,
-                            provide(MarkdownPageContext.Provider, markdownPage, page),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  HrefContext.Provider,
+                  ctx.href,
+                  provide(LayoutContext.Provider, layout, provide(MarkdownPageContext.Provider, markdownPage, page)),
                 ),
               ),
             ),

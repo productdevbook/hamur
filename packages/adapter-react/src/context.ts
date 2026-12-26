@@ -1,11 +1,29 @@
-import { Activity, createElement, Fragment, type ComponentType, type ReactElement, type ReactNode } from "react"
+import {
+  Activity,
+  useMemo,
+  useContext,
+  createElement,
+  Fragment,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from "react"
 import { Guard, RouteBoundaryBase, Unrescued, rethrown } from "./error-boundary.ts"
 import type { ClearErrorOptions, ErrorPageProps } from "hamur/app"
 import type { ClientContext, RenderContext, RenderEntry, RenderTree, RouterApi, RouterSource } from "hamur/adapter"
 import { createRouterApi, layoutOf, routeBoundary, routeStateOf } from "hamur/adapter"
 import { markdownPageOf } from "hamur/app"
 import type { KeptOutlet } from "./keepalive.ts"
-import { EntryContext, ErrorContext, LevelsContext, OutletContext, RouteContext, SlotsContext } from "./contexts.ts"
+import {
+  RootContext,
+  type RootValues,
+  EntryContext,
+  ErrorContext,
+  LevelsContext,
+  OutletContext,
+  RouteContext,
+  SlotsContext,
+} from "./contexts.ts"
 import { levelsOf, rootElement, routeValue, type Source } from "./root.ts"
 
 export * from "./contexts.ts"
@@ -137,3 +155,19 @@ export function buildElement(ctx: Source): ReactElement {
     page,
   )
 }
+
+/** A standalone provider can supply one part of a root and inherit the others. */
+function rootPart<K extends keyof RootValues>(key: K) {
+  function Provider({ value, children }: { value: RootValues[K]; children?: ReactNode }) {
+    const parent = useContext(RootContext)
+    const root = useMemo(() => ({ ...parent, [key]: value }), [parent, value])
+    return createElement(RootContext.Provider, { value: root }, children)
+  }
+  return { Provider }
+}
+
+export const AppContextContext = /* @__PURE__ */ rootPart("app")
+export const HeadContext = /* @__PURE__ */ rootPart("head")
+export const StateContext = /* @__PURE__ */ rootPart("state")
+export const NavigationContext = /* @__PURE__ */ rootPart("navigation")
+export const BaseURLContext = /* @__PURE__ */ rootPart("baseURL")

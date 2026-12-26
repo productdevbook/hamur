@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo, useRef, useSyncExternalStore } from "react"
 import type { UseCookieOptions } from "hamur/app"
 import { useCookie as cookieOf } from "hamur/app"
-import { AppContextContext } from "../contexts.ts"
+import { RootContext } from "../contexts.ts"
 
 export function useCookie<T = string>(
   name: string,
@@ -15,7 +15,7 @@ export function useCookie<T = string>(
   name: string,
   options: Omit<UseCookieOptions<T>, "app"> = {},
 ): [T | undefined, (value: T | undefined) => void] {
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   const live = useRef<UseCookieOptions<T>>({}).current
   for (const key of Object.keys(live)) delete live[key as keyof typeof live]
   Object.assign(live, options, app ? { app } : {})

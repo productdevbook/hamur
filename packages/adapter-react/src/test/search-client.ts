@@ -8,7 +8,8 @@ const { Fragment, createElement, memo, use } = await import("react")
 const { createRoot } = await import("react-dom/client")
 const { flushSync } = await import("react-dom")
 const { buildElement } = await import("../context.ts")
-const { useSearch } = await import("../index.ts")
+const { useHeldApp } = await import("../hooks/held-app.ts")
+const { useSearch, useRoute } = await import("../index.ts")
 
 console.error = noop
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -30,7 +31,17 @@ const navigator = {
   replace: async (to: string) => void calls.push(["replace", to]),
   navigate: async (to: string) => void calls.push(["navigate", to]),
 }
-const renders = { page: 0, tab: 0 }
+const renders = { page: 0, tab: 0, app: 0, route: 0 }
+const AppReader = memo(function AppReader() {
+  useHeldApp()
+  renders.app++
+  return null
+})
+const RouteReader = memo(function RouteReader() {
+  useRoute()
+  renders.route++
+  return null
+})
 let setSearch: ((...args: never[]) => Promise<void>) | undefined
 function Page() {
   const page = useSearch((search) => (search as unknown as { page: number }).page)
@@ -44,9 +55,18 @@ function Tab() {
   return null
 }
 const app = {}
+const head = {}
 const MemoPage = memo(Page)
 const MemoTab = memo(Tab)
-const Both = () => createElement(Fragment, null, createElement(MemoPage), createElement(MemoTab))
+const Both = () =>
+  createElement(
+    Fragment,
+    null,
+    createElement(MemoPage),
+    createElement(MemoTab),
+    createElement(AppReader),
+    createElement(RouteReader),
+  )
 const context = (search: Record<string, unknown>) => ({
   route: {
     name: "posts",
@@ -61,7 +81,7 @@ const context = (search: Record<string, unknown>) => ({
   },
   tree: { components: [{ id: "page", component: Both }] },
   app,
-  head: {},
+  head,
   href: (to: string) => to,
   baseURL: "/",
   navigator,
