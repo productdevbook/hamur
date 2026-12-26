@@ -2062,6 +2062,12 @@ export const registry: RegistryEntry[] = [
     parts: ['link'],
   }),
   styleItem({
+    name: 'list-detail',
+    title: 'List Detail',
+    base: true,
+    parts: ['list', 'item', 'detail', 'title', 'back', 'empty'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
