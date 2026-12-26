@@ -23,7 +23,13 @@ export function splitPath(path: string): string[] {
   if (path.charCodeAt(0) === 47) start = 1
   if (end > start && path.charCodeAt(end - 1) === 47) end--
   if (end <= start) return []
-  return path.slice(start, end).split("/")
+  const parts: string[] = []
+  for (let slash = path.indexOf("/", start); slash !== -1 && slash < end; slash = path.indexOf("/", start)) {
+    parts.push(path.slice(start, slash))
+    start = slash + 1
+  }
+  parts.push(path.slice(start, end))
+  return parts
 }
 
 const OPTIONAL_SEGMENT = /^:[A-Za-z_][A-Za-z0-9_]*\?$/
