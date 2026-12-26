@@ -225,7 +225,7 @@ export function coerceLiteral(
 ): unknown {
   if (node.kind === "Variable") {
     if (!variables) throw new InputError(`Variable "$${node.name.value}" is not allowed here.`)
-    const value = variables[node.name.value]
+    const value = Object.hasOwn(variables, node.name.value) ? variables[node.name.value] : undefined
     if (type.kind === "nonNull" && value === null) {
       throw new InputError(`Expected non-nullable type "${typeRefToString(type)}" not to be null.`)
     }
@@ -316,7 +316,7 @@ export function coerceInput(types: InputTypes, value: unknown, type: TypeRef): u
     }
     const out: Record<string, unknown> = {}
     for (const field of fields.values()) {
-      const provided = value[field.name]
+      const provided = Object.hasOwn(value, field.name) ? value[field.name] : undefined
       if (provided !== undefined) {
         out[field.name] = coerceInput(types, provided, field.type)
       } else if (field.hasDefault) {

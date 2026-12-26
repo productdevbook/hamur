@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import type { ConstValueNode, OperationDefinitionNode } from "./ast.ts"
+import type { ConstValueNode, FieldNode, OperationDefinitionNode } from "./ast.ts"
 import { createPlanStore, execute, inputTypesFor, type PlanStore } from "./execute.ts"
 import { formatError } from "./errors.ts"
 import { parse } from "./parser.ts"
@@ -76,7 +76,7 @@ async function setup(resolvers: Record<string, unknown>, schema = built.schema!)
       signal,
     })
   }
-  return { run, plans }
+  return { run, plans, documents }
 }
 
 describe("scalar literals", () => {
@@ -178,6 +178,39 @@ describe("plans", () => {
     const after = plans.collections
     await run(source, { hide: false })
     expect(plans.collections - after).toBe(1)
+  })
+
+  test("the field groups kept for one field do not grow with every combination of conditions", async () => {
+    const { run, plans, documents } = await setup({})
+    const source = `query($a: Boolean!, $b: Boolean!, $c: Boolean!, $d: Boolean!) {
+      user { name }
+      user @include(if: $a) { age }
+      user @include(if: $b) { b: name }
+      user @include(if: $c) { c: name }
+      user @include(if: $d) { d: name }
+    }`
+    let last
+    for (let bits = 0; bits < 16; bits++)
+      last = await run(source, { a: !!(bits & 1), b: !!(bits & 2), c: !!(bits & 4), d: !!(bits & 8) })
+    expect(last!.data).toEqual({ user: { name: "Ada", age: 36, b: "Ada", c: "Ada", d: "Ada" } })
+    const operation = documents.get(source)!.definitions[0] as OperationDefinitionNode
+    expect(plans.groups.get(operation.selectionSet.selections[0] as FieldNode)).toHaveLength(8)
+  })
+
+  test("an input field or variable named like a member of Object.prototype is absent until it is given", async () => {
+    const schema = buildSchema([
+      {
+        file: "q.graphql",
+        document: parse("input I { constructor: String toString: Int } type Query { keys(i: I): String }"),
+      },
+    ]).schema!
+    const { run } = await setup(
+      { Query: { keys: (_: unknown, { i }: { i: object }) => JSON.stringify(Object.keys(i)) } },
+      schema,
+    )
+    const fromVariable = await run("query($i: I) { keys(i: $i) }", { i: {} })
+    const fromLiteral = await run("query($constructor: String) { keys(i: { constructor: $constructor }) }")
+    expect([fromVariable.data, fromLiteral.data]).toEqual([{ keys: "[]" }, { keys: "[]" }])
   })
 
   test("list literals and nested defaults are fresh for each call", async () => {

@@ -44,6 +44,14 @@ const typeNames = async (run: ReturnType<typeof serverFor>) => {
     .filter((name) => !name.startsWith("__"))
 }
 
+test("__schema { description } is the description of the schema definition", async () => {
+  const described = serverFor('"The shop" schema { query: Query } type Query { a: Int }')
+  const plain = serverFor("type Query { a: Int }")
+  const query = "{ __schema { description } }"
+  expect((await described(query)).data.__schema.description).toBe("The shop")
+  expect((await plain(query)).data.__schema.description).toBeNull()
+})
+
 describe("built-in scalars in __schema.types (3.5)", () => {
   test("only the built-in scalars that a field, argument or input field uses are listed", async () => {
     expect((await typeNames(serverFor("type Query { a: String }"))).sort()).toEqual(["Boolean", "Query", "String"])

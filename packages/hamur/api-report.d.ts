@@ -654,6 +654,7 @@ declare module "hamur" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -10446,6 +10447,7 @@ declare module "hamur/kit" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -23428,6 +23430,7 @@ declare module "hamur/adapter" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -39465,6 +39468,7 @@ declare module "hamur/test" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
