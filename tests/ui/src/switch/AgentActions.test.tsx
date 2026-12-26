@@ -7,6 +7,7 @@ import { Collapsible } from '#controls/collapsible'
 import { createAgent } from '../../../../packages/ui-dom/src/agent/index'
 
 import { Input } from '#controls/input'
+import { Dialog } from '#controls/dialog'
 import { SearchField } from '#controls/search-field'
 import { Slider } from '#controls/slider'
 import { Popover } from '#controls/popover'
@@ -32,6 +33,32 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('reports a successful open when a modal hides its trigger', async () => {
+    await render(
+      <Dialog.Root>
+        <Dialog.Trigger>Settings</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <Dialog.Title>Settings</Dialog.Title>
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'dialog' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setOpen', args: { open: true } }],
+        })
+        expect(document.querySelector('[role=dialog]')).not.toBeNull()
+        expect(result.ok, JSON.stringify(result)).toBe(true)
+      })
+    } finally {
+      agent.destroy()
+    }
+  })
   it.each(['disabled', 'confirm', 'missing', 'enabled'])('checks a %s sort trigger', async (mode) => {
     let calls = 0
     await render(
