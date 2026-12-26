@@ -2,6 +2,7 @@ import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VoiceRecorder } from '@base-ui/react/voice-recorder'
 import { createRenderer, isJSDOM } from '#test-utils'
+import { shadowContainer } from '../neutral/shadow'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { afterReset } from '../neutral/formReset'
 import {
@@ -835,6 +836,13 @@ describe('<VoiceRecorder />', () => {
   })
 
   describe('in a Field and a Form', () => {
+    it('focuses the control from a Field label inside a shadow root', async () => {
+      const { shadow, container } = shadowContainer()
+      const { user } = await render(<Recorder options={{ field: true }} />, { container })
+      await user.click(container.querySelector<HTMLElement>('[data-testid="label"]')!)
+      expect(shadow.activeElement).toBe(container.querySelector('[data-testid="trigger"]'))
+    })
+
     it('is named by the Field label, which focuses the Trigger, and is described', async () => {
       const { user } = await render(<Recorder options={{ field: true, description: true }} />)
 
