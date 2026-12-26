@@ -888,7 +888,11 @@ export function createHead({
 }: CreateHeadOptions = {}): Head {
   const entries: Array<{ input: HeadInput; rank: number; server: boolean }> = []
   const inputs = () => entries.map((entry) => entry.input)
-  const clientInputs = () => entries.flatMap((entry) => (entry.server ? [] : [entry.input]))
+  const clientInputs = () => {
+    const client: HeadInput[] = []
+    for (const entry of entries) if (!entry.server) client.push(entry.input)
+    return client
+  }
   const resolved = (all: HeadInput[], server?: readonly boolean[]) =>
     headRules.reduce(
       (tags, rule) => rule(tags, site, noindex),
@@ -1000,7 +1004,7 @@ export function createHead({
       const final = nonce ? tags.map((t) => (takesNonce(t) ? { ...t, attrs: { ...t.attrs, nonce } } : t)) : tags
       const { before, after, bodyOpen, bodyClose } = orderForDocument(final)
       const head = before.map(serialize)
-      const title = resolveTitle(server.includes(true) ? clientInputs() : all, site)
+      const title = resolveTitle(clientInputs(), site)
       for (const tag of after) head.push(serialize(tag))
       if (title !== undefined)
         head.splice(before.length + titleIndex(after), 0, "<title>" + escapeHtml(title) + "</title>")

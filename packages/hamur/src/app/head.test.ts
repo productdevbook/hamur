@@ -2741,3 +2741,15 @@ describe("the noindex alternates rule", () => {
     expect(hreflangs()).toBe(2)
   })
 })
+
+test("a tag getter can change the title before the head resolves it", () => {
+  const head = createHead()
+  const title = head.push({ title: "before" })
+  head.push({
+    get meta() {
+      title.patch({ title: "after" })
+      return []
+    },
+  })
+  expect(head.render().head).toContain("<title>after</title>")
+})
