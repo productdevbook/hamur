@@ -10,8 +10,8 @@ import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
 import { bypassCache, noStore } from "../server/cache.ts"
-import { armDeadline } from "../server/deadline.ts"
-import { createEvent, type HamurEvent } from "../server/event.ts"
+import { armDeadline, clearDeadline } from "../server/deadline.ts"
+import { createEvent, eventInternals, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
@@ -30,6 +30,7 @@ import {
   lazyFunction,
   nameServerFunction,
   runServerFunction,
+  serverFunctionValue,
 } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
@@ -1371,6 +1372,25 @@ test("a server part that calls next() twice rejects with next() called more than
     diagnostic("HAMUR_E2103", "next() called more than once"),
   )
   expect(runs).toBe(1)
+})
+
+test("a server part can call next() again after the context it passed could not be read", async () => {
+  const retrying = defineMiddleware({
+    server: ({ next }) => {
+      const context = {
+        get user(): string {
+          throw new Error("no user")
+        },
+      }
+      try {
+        return next({ context })
+      } catch {
+        return next()
+      }
+    },
+  })
+  const { post } = app({ [ID]: defineHandler({ middleware: [retrying], handler: () => "ok" }) })
+  expect((await body(await post(ID, null))).value).toBe("ok")
 })
 
 test("next() of a server part gives a promise, and rejects, when the handler answers or throws at once", async () => {
@@ -3141,4 +3161,112 @@ test("concurrent in-process failures report through the owning request even with
   )
   expect(answers).toEqual(["Internal Server Error", "Internal Server Error"])
   expect(seen.sort()).toEqual(["inner/child/child", "inner/direct/direct"])
+})
+
+test("a thousand function middleware may call next and unwind", async () => {
+  let count = 0
+  const fn = defineHandler({
+    method: "GET",
+    middleware: Array.from({ length: 1000 }, () =>
+      defineMiddleware(({ next }) =>
+        next().then((value) => {
+          count++
+          return value
+        }),
+      ),
+    ),
+    handler: () => "ok",
+  })
+  expect(await runServerFunction(fn, undefined, createEvent(new Request("http://localhost/")))).toBe("ok")
+  expect(count).toBe(1000)
+})
+
+test("validation starts inside next and the handler follows its caller's finally", async () => {
+  const order: string[] = []
+  const fn = defineHandler({
+    method: "GET",
+    input: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate(value: unknown) {
+          order.push("validate")
+          return { value }
+        },
+      },
+    },
+    middleware: [
+      defineMiddleware(({ next }) => {
+        try {
+          return next()
+        } finally {
+          order.push("finally")
+        }
+      }),
+    ],
+    handler: () => {
+      order.push("handler")
+      return true
+    },
+  })
+  await runServerFunction(fn, "ok", createEvent(new Request("http://localhost/")))
+  expect(order).toEqual(["validate", "finally", "handler"])
+})
+
+test("a ready function returns its checked value immediately and a dropped next cannot leak a rejection", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  const ready = defineHandler({ method: "GET", input: text, output: text, handler: (value) => value }) as Handler<
+    unknown,
+    unknown
+  >
+  await runServerFunction(ready, "ok", event)
+  expect(serverFunctionValue(ready, "ok", event)).toBe("ok")
+  for (const handler of [
+    () => {
+      throw new Error("sync")
+    },
+    () => Promise.reject(new Error("async")),
+  ]) {
+    const fn = defineHandler({
+      method: "GET",
+      middleware: [
+        defineMiddleware(({ next }) => {
+          void next()
+          return "own"
+        }),
+      ],
+      handler,
+    })
+    expect(await runServerFunction(fn, undefined, event)).toBe("own")
+  }
+  await Bun.sleep(0)
+})
+
+test("a deadline marked passed during a synchronous check prevents handler entry", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  armDeadline(event, 60)
+  const deadline = eventInternals(event).deadline!
+  let ran = false
+  const fn = defineHandler({
+    method: "GET",
+    input: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate(value: unknown) {
+          deadline.passed = true
+          return { value }
+        },
+      },
+    },
+    handler: () => {
+      ran = true
+    },
+  })
+  try {
+    await expect(runServerFunction(fn, "ok", event)).rejects.toBe(deadline.error)
+    expect(ran).toBe(false)
+  } finally {
+    clearDeadline(event)
+  }
 })

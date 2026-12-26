@@ -21,7 +21,15 @@ import { isStreamBody } from "../../server/telemetry/trace.ts"
 import { hasNonce } from "../../shared/prerender.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { cdnCacheControl, cdnMayKeep, isStorable, sharedPastRule, withCdnTags } from "./cdn.ts"
-import { composeAnswer, type MaybePromise, type AnswerHalf, type AnswerStep } from "./compose.ts"
+import {
+  runHook,
+  attempt,
+  goOn,
+  composeAnswer,
+  type MaybePromise,
+  type AnswerHalf,
+  type AnswerStep,
+} from "./compose.ts"
 import { NOINDEX_VALUE } from "./document.ts"
 import { withSessionsWritten, report } from "./errors.ts"
 import type { PlanFacts, PlanRoute } from "./facts.ts"
@@ -80,27 +88,32 @@ export function answerHalves<C>(rows: readonly AnswerRow<C>[]) {
 }
 
 /** The steps asked for by now, the foreign ones too unless the answer is still the one made with the prepared headers. */
-function runSegment(segment: Segment, ctx: PlanContext, response: Response): MaybePromise<Response> {
+function runSegment(
+  segment: Segment,
+  ctx: PlanContext,
+  response: Response,
+  next?: AnswerHalf<PlanContext>,
+): MaybePromise<Response> {
   const { masks, foreign, made } = ctx.state
   const mask = response === made ? masks[segment] : masks[segment] | foreign[segment]
-  return mask === 0 ? response : HALVES.composed(segment, mask)(ctx, response)
+  if (!mask) return next ? next(ctx, response) : response
+  const answer = HALVES.composed(segment, mask)(ctx, response)
+  return next ? goOn(ctx, answer, next) : answer
 }
 
 /** The settle, dress and hook segments. */
 export function runAnswer(ctx: PlanContext, response: Response): MaybePromise<Response> {
   endSessions(ctx.event)
-  const settled = runSegment("settle", ctx, response)
-  return settled instanceof Promise ? settled.then((value) => dress(ctx, value)) : dress(ctx, settled)
+  return runSegment("settle", ctx, response, dress)
 }
 
 function dress(ctx: PlanContext, response: Response): MaybePromise<Response> {
   ctx.state.sent = true
   eventInternals(ctx.event).answer.answered = true
-  const dressed = runSegment("dress", ctx, response)
-  return dressed instanceof Promise ? dressed.then((value) => runHook(ctx, value)) : runHook(ctx, dressed)
+  return runSegment("dress", ctx, response, hook)
 }
 
-function runHook(ctx: PlanContext, response: Response): MaybePromise<Response> {
+function hook(ctx: PlanContext, response: Response): MaybePromise<Response> {
   if (ctx.context.latest().hooked.beforeResponse) {
     ask(ctx.event, "before response hook")
     ask(ctx.event, "kept after the hook")
@@ -115,15 +128,12 @@ export function runFinish(ctx: PlanContext, response: Response): MaybePromise<Re
   internals.answer.storable = () => isStorable(context.cdnContext, response)
   // A platform's own waitUntil is called for each answer, whether or not a hook listens.
   if (state.platform.waitUntil || context.latest().hooked.afterResponse) ask(event, "after response hook")
-  const answer = runSegment("finish", ctx, response)
-  if (!(answer instanceof Promise)) {
-    internals.handedOver = true
-    return answer
-  }
-  return answer.then((sent) => {
-    internals.handedOver = true
-    return sent
-  })
+  return runSegment("finish", ctx, response, handedOver)
+}
+
+function handedOver(ctx: PlanContext, response: Response): Response {
+  eventInternals(ctx.event).handedOver = true
+  return response
 }
 
 const keptByNone = (response: Response, { cdnCacheHeader, cdnTagHeader }: PlanFacts) =>
@@ -251,12 +261,13 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     ({ context, event, input }, response) => withETag(context.responseContext, response, event, input),
   ),
 
-  answerStep("before response hook", asked, async ({ context, event }, response) => {
-    await context.hooks
-      .callHook("beforeResponse", event, response)
-      .catch((error) => report(context.errorsContext, error, event, "hook", { handled: false }))
-    return response
-  }),
+  answerStep("before response hook", asked, ({ context, event }, response) =>
+    attempt(
+      () => runHook(context.hooks, "beforeResponse", event, response),
+      () => response,
+      (error) => report(context.errorsContext, error, event, "hook", { handled: false }).then(() => response),
+    ),
+  ),
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
@@ -341,10 +352,17 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   ),
   answerStep("after response hook", asked, ({ context, event, state }, response) => {
     if (!state.platform.waitUntil && !context.latest().hooked.afterResponse) return response
+    let returned = false
+    const failed = (error: unknown) => report(context.errorsContext, error, event, "hook", { handled: false })
     event.waitUntil(
       Promise.resolve()
-        .then(() => context.hooks.callHook("afterResponse", event, response))
-        .catch((error) => report(context.errorsContext, error, event, "hook", { handled: false })),
+        .then(() => {
+          const result = runHook(context.hooks, "afterResponse", event, response)
+          returned = true
+          return result
+        })
+        // A local fetch receives its answer before the error hook sees even a synchronous throw.
+        .catch((error) => (returned ? failed(error) : Promise.resolve().then(() => failed(error)))),
     )
     return response
   }),

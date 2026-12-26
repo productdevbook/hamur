@@ -1,3 +1,4 @@
+import { attempt, type MaybePromise } from "../../shared/ready.ts"
 import { currentOf, type RequestInput } from "../../shared/request-input.ts"
 import { requestStore } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
@@ -244,15 +245,32 @@ export async function inSpan<T>(
   work: (span: RecordingSpan) => T | Promise<T>,
   kind: SpanKind = "internal",
 ): Promise<T> {
+  return spanResult(trace, name, attributes, work, kind)
+}
+
+export function spanResult<T>(
+  trace: TraceState,
+  name: string,
+  attributes: SpanAttributes | undefined,
+  work: (span: RecordingSpan) => MaybePromise<T>,
+  kind: SpanKind = "internal",
+): MaybePromise<T> {
   const span = startSpan(trace, name, kind, attributes)
-  try {
-    return await work(span)
-  } catch (error) {
-    span.recordException(error)
-    throw error
-  } finally {
-    span.end()
-  }
+  return attempt(
+    () => work(span),
+    (value) => {
+      span.end()
+      return value
+    },
+    (error) => {
+      try {
+        span.recordException(error)
+      } finally {
+        span.end()
+      }
+      throw error
+    },
+  )
 }
 
 /** What an in-process call hands the inner request: the caller's decision and, with ids, the parent span. */

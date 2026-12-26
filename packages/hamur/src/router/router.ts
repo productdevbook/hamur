@@ -36,9 +36,29 @@ export interface InsertOptions {
   matchers?: Record<string, ParamMatcher>
 }
 
+/** Shared by the handler and page routers for one lookup. Keep raw escapes for canonical redirects. */
+export interface RequestPath {
+  decoded?: { path: string; raw: string[]; segments: string[] }
+}
+
+function splitRequestPath(path: string, shared?: RequestPath) {
+  const raw = splitPath(path)
+  let segments = raw
+  if (path.includes("%")) {
+    try {
+      segments = raw.map((segment) => (segment.includes("%") ? decodeURIComponent(segment) : segment))
+    } catch {
+      throw new MalformedPathError(path)
+    }
+  }
+  const decoded = { path, raw, segments }
+  if (shared) shared.decoded = decoded
+  return decoded
+}
+
 export interface Router<T> {
   insert(pattern: string, data: T, options?: InsertOptions): void
-  match(path: string): RouteMatch<T> | undefined
+  match(path: string, shared?: RequestPath): RouteMatch<T> | undefined
   /** Every inserted route in the order `match` tries them: at each node its own route, then static, mixed and param children, then the optional, catch-all and optional catch-all routes. */
   list(): Array<{ pattern: string; data: T }>
 }
@@ -408,21 +428,8 @@ export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptio
   return {
     insert,
     list: () => leavesOf(root).map(({ pattern, data }) => ({ pattern, data })),
-    match(path) {
-      const raw = splitPath(path)
-      let segments = raw
-      if (path.includes("%")) {
-        // Canonical paths keep the original spelling of captured segments.
-        if (fold) segments = raw.slice()
-        try {
-          for (let i = 0; i < segments.length; i++) {
-            const segment = segments[i]!
-            if (segment.includes("%")) segments[i] = decodeURIComponent(segment)
-          }
-        } catch {
-          throw new MalformedPathError(path)
-        }
-      }
+    match(path, shared) {
+      const { raw, segments } = shared?.decoded?.path === path ? shared.decoded : splitRequestPath(path, shared)
       if (!fold) return walk(root, segments, 0, [], [])
       const folded: Array<string | undefined> = []
       const found = walk(root, segments, 0, [], folded)

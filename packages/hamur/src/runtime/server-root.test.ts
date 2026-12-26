@@ -478,16 +478,18 @@ test("the answer of next() a middleware drops has its body cancelled, and a wrap
       run: async (_ctx, _step, work) => work(),
     })
     const event = { context: {}, response: { headers: new Headers() } } as unknown as HamurEvent
-    await run(
-      { event, entered: new Set() },
-      async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+    await Promise.resolve(
+      run(
+        { event, entered: new Set() },
+        async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+      ),
     ).catch(() => {})
     await Bun.sleep(0)
     expect([name, cancelled]).toEqual([name, name !== "wrap"])
   }
 })
 
-test("a long list of matching entries without a server step falls through once", async () => {
+test("entries without a server step skip matching and fall through once", async () => {
   const empty = { name: "empty" }
   const steps = Array.from({ length: 20_000 }, () => empty)
   let visited = 0
@@ -506,6 +508,6 @@ test("a long list of matching entries without a server step falls through once",
     run: async (_ctx, _step, work) => work(),
   })
   const response = await run({ event: {} as HamurEvent, entered: new Set() }, async () => new Response(String(++calls)))
-  expect(visited).toBe(steps.length)
+  expect(visited).toBe(0)
   expect(await response.text()).toBe("1")
 })

@@ -23,7 +23,7 @@ import { acceptsHtml, toResponse } from "../../server/handler.ts"
 import { SAFE_METHODS } from "../../server/origin.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
 import { keepCaller } from "../../server/telemetry/request-id.ts"
-import { inSpan, type TraceState } from "../../server/telemetry/trace.ts"
+import { spanResult, type TraceState } from "../../server/telemetry/trace.ts"
 import { resolveRequestTenant } from "../../server/tenant-source.ts"
 import { ownRequestURL } from "../../server/utils.ts"
 import { upgradeSocket } from "../../server/websocket.ts"
@@ -54,6 +54,8 @@ import { accessStep } from "./access.ts"
 import { ANSWER_STEPS, masksOf } from "./answer-steps.ts"
 import {
   NEXT_STAGE,
+  runHook,
+  attempt,
   toTail,
   compose,
   noAnswer,
@@ -93,7 +95,6 @@ import {
 import { noteFile, noteNegotiated, noteShell, type RequestNotes } from "./notes.ts"
 import { buildNotFoundMarkContext, notFoundMarkStep } from "./not-found-mark.ts"
 import { buildRedirectMarkContext, redirectMarkStep } from "./redirect-mark.ts"
-import { buildRequestHookContext, requestHookStep } from "./request-hook.ts"
 import { withAddedHeaders, type Platform } from "./response.ts"
 import { serverComponentRoute, serverIslandRoute } from "./server-component.ts"
 import { serverFunction } from "./server-function.ts"
@@ -597,10 +598,14 @@ export const STEP_ROWS: readonly StepRow[] = [
       return (ctx) => mcpMetadataStep(context, ctx)
     },
   ),
-  before("request hook", "request hook", { runs: firstPass, needed: ({ hooked }) => hooked.request }, (facts) => {
-    const context = buildRequestHookContext(facts)
-    return (ctx) => requestHookStep(context, ctx)
-  }),
+  before(
+    "request hook",
+    "request hook",
+    { runs: firstPass, needed: ({ hooked }) => hooked.request },
+    ({ hooks }) =>
+      ({ event }) =>
+        runHook(hooks, "request", event),
+  ),
   before("access", "access rules", GUARDED, ({ accessContext, runsStage, staticContext }) => async (ctx) => {
     const { request, event, url, rule, below } = ctx
     const { files, builtAssets, builtBaseURL } = staticContext
@@ -675,8 +680,10 @@ export const STEP_ROWS: readonly StepRow[] = [
       },
   ),
 
-  before("staticFiles", "public file", WITH_FILES, () => async (ctx) => {
+  before("staticFiles", "public file", WITH_FILES, ({ hooked }) => async (ctx) => {
     const { lookedUp, event } = ctx
+    // Concurrent request hooks start before the first call into the file reader.
+    if (!lookedUp && hooked.request && ctx.plan.route.file) await Promise.resolve()
     const file = lookedUp ? lookedUp.file : await lookUpFile(ctx)
     if (lookedUp) lookedUp.taken = true
     if (file) {
@@ -720,7 +727,7 @@ export const STEP_ROWS: readonly StepRow[] = [
   ),
   around("routeRules", "deadline", { needed: setBy("timeout") }, (_facts, { target }) => (ctx, next) => {
     if (ctx.rule.timeout !== undefined && !target) armDeadline(ctx.event, ctx.rule.timeout)
-    return withinDeadline(ctx.event, Promise.resolve(next()))
+    return withinDeadline(ctx.event, next())
   }),
   before(
     "routeRules",
@@ -808,12 +815,12 @@ export const STEP_ROWS: readonly StepRow[] = [
           ? ({ event }, step, work) => {
               const trace = sampledTrace(event)
               return trace
-                ? inSpan(trace, `middleware ${step.name}`, { "hamur.middleware": step.name }, work)
-                : Promise.resolve().then(work)
+                ? spanResult(trace, `middleware ${step.name}`, { "hamur.middleware": step.name }, work)
+                : work()
             }
-          : (_ctx, _step, work) => Promise.resolve().then(work),
+          : (_ctx, _step, work) => work(),
       })
-      return (ctx, next) => run(ctx, next as () => Promise<Response>)
+      return (ctx, next) => run(ctx, next as () => MaybePromise<Response>)
     },
   ),
 
@@ -1135,13 +1142,18 @@ const refusable =
 
 const closing =
   (stages: Composed<PlanContext>): Composed<PlanContext> =>
-  async (ctx, tail) => {
-    try {
-      return await stages(ctx, tail)
-    } finally {
-      ctx.closed = true
-    }
-  }
+  (ctx, tail) =>
+    attempt(
+      () => stages(ctx, tail),
+      (answer) => {
+        ctx.closed = true
+        return answer
+      },
+      (error) => {
+        ctx.closed = true
+        throw error
+      },
+    )
 
 const releasing =
   (stages: Composed<PlanContext>): Composed<PlanContext> =>

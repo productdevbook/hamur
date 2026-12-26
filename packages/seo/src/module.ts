@@ -17,6 +17,6 @@ export default defineModule<SeoConfig>({
     setupSchemaOrg(input.schemaOrg, hamur)
     setupLinkChecker(input.linkChecker, hamur)
     setupLlms(llms, hamur)
-    addServer(createResolver(import.meta.url).resolve("./server/door.ts"))
+    addServer(createResolver(import.meta.url).resolve(llms ? "./server/door.ts" : "./server/door-basic.ts"))
   },
 })
