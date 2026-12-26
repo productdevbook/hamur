@@ -1009,6 +1009,31 @@ test("the solution tsconfig.json gets the sw reference once", async () => {
   expect(await Bun.file(join(plain.root, "tsconfig.json")).text()).toBe(`{ "extends": "./.hamur/tsconfig.json" }\n`)
 })
 
+test("the sw reference goes after a trailing comma and comments, and leaves with the worker", async () => {
+  const solution = (last: string) =>
+    `{\n  "files": [],\n  "include": [],\n  // "references": []\n  "references": [\n    // a ] in a comment\n    { "path": "./.hamur/tsconfig.app.json" }${last}\n  ]\n}\n`
+  const added = `    { "path": "./.hamur/tsconfig.sw.json" }`
+  for (const [last, written] of [
+    ["", `,\n${added}`],
+    [",", `,\n${added}`],
+    [" // kept", `, // kept\n${added}`],
+    [", // kept", `, // kept\n${added}`],
+  ] as const) {
+    const app = await typegenApp({ "app/sw.ts": WORKER, "tsconfig.json": solution(last) }, "")
+    const read = () => Bun.file(join(app.root, "tsconfig.json")).text()
+    expect(await read()).toBe(solution(written))
+    await rm(join(app.root, "app/sw.ts"))
+    await createContext({ rootDir: app.root })
+    expect(await read()).toBe(solution(last.replace(/^,/, "")))
+  }
+})
+
+test("a reference to tsconfig.sw.json that is not written as typegen writes it stays", async () => {
+  const solution = `{ "files": [], "references": [{"path":"./.hamur/tsconfig.sw.json"}] }\n`
+  const app = await typegenApp({ "tsconfig.json": solution }, "")
+  expect(await Bun.file(join(app.root, "tsconfig.json")).text()).toBe(solution)
+})
+
 const manifestOf = async (app: FakeApp) => Bun.file(join(app.root, ".hamur/routes.json")).text()
 
 test("routes.json lists pages with reads and layout and the server routes, sorted by path, and is rewritten only when its bytes change", async () => {
