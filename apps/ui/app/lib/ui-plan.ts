@@ -59,6 +59,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'tree-select',
       'date-field',
       'time-field',
+      'duration-field',
       'date-time-field',
       'month-field',
       'year-field',

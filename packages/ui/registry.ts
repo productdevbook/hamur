@@ -2100,4 +2100,12 @@ export const registry: RegistryEntry[] = [
     parts: ['input', 'submit'],
     registryDependencies: ['button'],
   }),
+  styleItem({
+    name: 'duration-field',
+    title: 'Duration Field',
+    base: true,
+    cva: true,
+    parts: ['clear', 'input', 'segment'],
+    registryDependencies: ['button'],
+  }),
 ]
