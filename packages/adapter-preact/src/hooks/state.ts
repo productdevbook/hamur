@@ -4,7 +4,7 @@ import { stateArguments, requireApp } from "hamur/adapter"
 import type { StateKey } from "hamur/app"
 import { clearState as clearStateOf } from "hamur/app"
 import { HAMUR_E4401 } from "../diagnostics/HAMUR_E4401.ts"
-import { StateContext } from "../contexts.ts"
+import { RootContext } from "../contexts.ts"
 import { useHeldApp } from "./held-app.ts"
 
 export function clearState(keys?: Parameters<typeof clearStateOf>[1], options?: { reset?: boolean }): void {
@@ -15,7 +15,7 @@ export function useState<T>(key: StateKey<T>): [T, (value: T | ((previous: T) =>
 export function useState<T>(key: string, init?: T | (() => T)): [T, (value: T | ((previous: T) => T)) => void]
 export function useState<T>(...args: unknown[]): [T, (value: T | ((previous: T) => T)) => void] {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
-  const state = useContext(StateContext)
+  const state = useContext(RootContext).state
   if (!state) requireApp("useState", HAMUR_E4401)
   state.use(key, init)
   const value = useSourceValue(

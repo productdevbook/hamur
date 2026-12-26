@@ -5,11 +5,11 @@ import { requireApp, createActionRunner, linkActionRunner, restoredResult } from
 import type { HandlerForm, HamurError } from "hamur/app"
 import { createForm } from "hamur/app"
 import { HAMUR_E4401 } from "../diagnostics/HAMUR_E4401.ts"
-import { AppContextContext, FormStatusContext, SubmittedContext } from "../contexts.ts"
+import { RootContext, FormStatusContext, SubmittedContext } from "../contexts.ts"
 import { useRouter } from "./router.ts"
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   if (!app) requireApp("useForm", HAMUR_E4401)
   const current = useContext(SubmittedContext)
   const submitted = useRef(current)
@@ -41,7 +41,7 @@ export function useAction<I, O>(
   const latest = useRef({ options, router })
   latest.current = { options, router }
   const { handlerState } = useContext(SubmittedContext)
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   const runner = useMemo(
     () =>
       createActionRunner(fn, {
