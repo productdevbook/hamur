@@ -243,7 +243,7 @@ export function freeNames(source: string, globals: (name: string) => boolean = i
 }
 
 function isGlobal(name: string): boolean {
-  return wordsOf().page.has(name)
+  return wordsOf().page.has(name) || /^(?:HTML|SVG|MathML)\w*Element$/.test(name)
 }
 
 /** The source of `fn` as an expression a standalone script can call; a method's `run(el) {}` becomes `function run(el) {}`. */
