@@ -1,3 +1,5 @@
+import { buttonVariants } from '../../styles/button.ts'
+import { cn } from '../../styles/utils.ts'
 import { h } from 'vue'
 import { afterEach, describe } from 'vitest'
 import { SaveBar, SaveBarBar, SaveBarStatus, SaveBarSave, SaveBarDiscard } from '../../vue/save-bar'
@@ -36,7 +38,7 @@ describe('SaveBar', () => {
       wrap: (child) => h(SaveBar, null, () => child),
       slot: 'save-bar-save',
       tag: 'button',
-      className: saveBarSaveClassName,
+      className: cn(buttonVariants({ variant: 'default', size: 'sm' }), saveBarSaveClassName),
     },
     {
       name: 'SaveBarDiscard',
@@ -44,7 +46,7 @@ describe('SaveBar', () => {
       wrap: (child) => h(SaveBar, null, () => child),
       slot: 'save-bar-discard',
       tag: 'button',
-      className: saveBarDiscardClassName,
+      className: cn(buttonVariants({ variant: 'outline', size: 'sm' }), saveBarDiscardClassName),
     },
   ])
 })

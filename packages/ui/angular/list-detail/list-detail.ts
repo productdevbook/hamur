@@ -18,6 +18,10 @@ import {
   listDetailEmptyClassName,
 } from '../../styles/list-detail.ts'
 import { cn } from '../../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from '../button/button.ts'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -90,8 +94,16 @@ class ListDetailTitle {
   host: { 'data-slot': 'list-detail-back', '[class]': 'computedClass()' },
 })
 class ListDetailBack {
+  readonly variant = input<ButtonVariants['variant']>('outline')
+  readonly size = input<ButtonVariants['size']>('sm')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
-  protected readonly computedClass = computed(() => cn(listDetailBackClassName, this.userClass()))
+  protected readonly computedClass = computed(() =>
+    cn(
+      buttonVariants({ variant: this.variant(), size: this.size() }),
+      listDetailBackClassName,
+      this.userClass(),
+    ),
+  )
 }
 
 @Directive({

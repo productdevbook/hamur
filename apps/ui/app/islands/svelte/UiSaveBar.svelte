@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from '@hamur/ui/svelte/button/index.js'
   import {
     SaveBar,
     SaveBarBar,
@@ -13,7 +14,7 @@
 </script>
 
 <div class="flex w-full max-w-md flex-col gap-3">
-  <button type="button" class="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground" onclick={() => dirty = true}>Make a change</button>
+  <Button type="button" class="self-start" variant="outline" size="sm" onclick={() => dirty = true}>Make a change</Button>
   <SaveBar dirty={dirty} guard={false} saveAction={finish} onDiscard={finish}>
     <SaveBarBar>
       <span class="me-auto group-data-pending/save-bar:hidden group-data-failed/save-bar:hidden">Unsaved changes</span>

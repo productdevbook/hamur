@@ -2033,6 +2033,8 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'announcement-banner',
+    cva: true,
+    registryDependencies: ['button'],
     title: 'Announcement Banner',
     base: true,
     parts: ['region', 'item', 'close', 'status'],
@@ -2045,6 +2047,8 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'drill-down-menu',
+    cva: true,
+    registryDependencies: ['button'],
     title: 'Drill Down Menu',
     base: true,
     parts: ['viewport', 'level', 'back', 'title', 'list', 'item', 'link', 'trigger'],
@@ -2063,12 +2067,16 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'list-detail',
+    cva: true,
+    registryDependencies: ['button'],
     title: 'List Detail',
     base: true,
     parts: ['list', 'item', 'detail', 'title', 'back', 'empty'],
   }),
   styleItem({
     name: 'save-bar',
+    cva: true,
+    registryDependencies: ['button'],
     title: 'Save Bar',
     base: true,
     parts: ['bar', 'status', 'save', 'discard'],

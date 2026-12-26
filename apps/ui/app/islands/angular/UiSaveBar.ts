@@ -1,3 +1,4 @@
+import { Button } from '@hamur/ui/angular/button/button'
 import { Component } from '@angular/core'
 import {
   SaveBar,
@@ -9,12 +10,15 @@ import {
 
 @Component({
   selector: 'ui-save-bar-demo',
-  imports: [SaveBar, SaveBarBar, SaveBarStatus, SaveBarSave, SaveBarDiscard],
+  imports: [Button, SaveBar, SaveBarBar, SaveBarStatus, SaveBarSave, SaveBarDiscard],
   template: `
     <div class="flex w-full max-w-md flex-col gap-3">
       <button
+        uiButton
         type="button"
-        class="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
+        class="self-start"
+        variant="outline"
+        size="sm"
         (click)="dirty = true"
       >
         Make a change

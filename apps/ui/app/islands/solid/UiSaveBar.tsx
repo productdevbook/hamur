@@ -1,3 +1,4 @@
+import { Button } from '@hamur/ui/solid/button'
 import { createSignal } from 'solid-js'
 import {
   SaveBar,
@@ -14,13 +15,15 @@ export default function SaveBarDemo() {
   }
   return (
     <div class="flex w-full max-w-md flex-col gap-3">
-      <button
+      <Button
         type="button"
-        class="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
+        class="self-start"
+        variant="outline"
+        size="sm"
         onClick={() => setDirty(true)}
       >
         Make a change
-      </button>
+      </Button>
       <SaveBar dirty={dirty()} guard={false} saveAction={finish} onDiscard={finish}>
         <SaveBarBar>
           <span class="me-auto group-data-pending/save-bar:hidden group-data-failed/save-bar:hidden">

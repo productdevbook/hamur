@@ -1,3 +1,5 @@
+import { buttonVariants } from '../../styles/button.ts'
+import { cn } from '../../styles/utils.ts'
 import { h } from 'vue'
 import { afterEach, describe } from 'vitest'
 import {
@@ -69,7 +71,7 @@ describe('ListDetail', () => {
       wrap: (child) => h(ListDetail, null, () => child),
       slot: 'list-detail-back',
       tag: 'button',
-      className: listDetailBackClassName,
+      className: cn(buttonVariants({ variant: 'outline', size: 'sm' }), listDetailBackClassName),
     },
   ])
 })

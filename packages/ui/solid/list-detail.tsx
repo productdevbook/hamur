@@ -19,6 +19,10 @@ import {
   listDetailEmptyClassName,
 } from '../styles/list-detail.ts'
 import { cn } from '../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from './button.tsx'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 function ListDetail(props: ListDetailRootProps) {
   const rest = omit(props, 'class')
@@ -75,12 +79,16 @@ function ListDetailTitle(props: ListDetailTitleProps) {
   )
 }
 
-function ListDetailBack(props: ListDetailBackProps) {
-  const rest = omit(props, 'class')
+function ListDetailBack(props: ListDetailBackProps & ButtonVariants) {
+  const rest = omit(props, 'class', 'variant', 'size')
   return (
     <ListDetailPrimitive.Back
       data-slot="list-detail-back"
-      class={cn(listDetailBackClassName, props.class)}
+      class={cn(
+        buttonVariants({ variant: props.variant ?? 'outline', size: props.size ?? 'sm' }),
+        listDetailBackClassName,
+        props.class,
+      )}
       {...rest}
     />
   )

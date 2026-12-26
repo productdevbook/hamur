@@ -1,3 +1,5 @@
+import { buttonVariants } from '../../styles/button.ts'
+import { cn } from '../../styles/utils.ts'
 import { afterEach, describe } from 'vitest'
 import {
   ListDetail,
@@ -68,7 +70,7 @@ describe('ListDetail', () => {
       template: `<div uiListDetail><button uiListDetailBack class="mt-7"></button></div>`,
       slot: 'list-detail-back',
       tag: 'button',
-      className: listDetailBackClassName,
+      className: cn(buttonVariants({ variant: 'outline', size: 'sm' }), listDetailBackClassName),
     },
   ])
 })

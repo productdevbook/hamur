@@ -1,3 +1,4 @@
+import { Button } from '@hamur/ui/react/button'
 import { useState } from 'react'
 import {
   SaveBar,
@@ -14,13 +15,15 @@ export default function SaveBarDemo() {
   }
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
-      <button
+      <Button
         type="button"
-        className="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
+        className="self-start"
+        variant="outline"
+        size="sm"
         onClick={() => setDirty(true)}
       >
         Make a change
-      </button>
+      </Button>
       <SaveBar dirty={dirty} guard={false} saveAction={finish} onDiscard={finish}>
         <SaveBarBar>
           <span className="me-auto group-data-pending/save-bar:hidden group-data-failed/save-bar:hidden">

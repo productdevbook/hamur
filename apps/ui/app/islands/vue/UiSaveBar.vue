@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@hamur/ui/vue/button'
 import { ref } from 'vue'
 import {
   SaveBar,
@@ -15,13 +16,9 @@ function finish() {
 
 <template>
   <div class="flex w-full max-w-md flex-col gap-3">
-    <button
-      type="button"
-      class="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
-      @click="dirty = true"
-    >
+    <Button type="button" class="self-start" variant="outline" size="sm" @click="dirty = true">
       Make a change
-    </button>
+    </Button>
     <SaveBar :dirty="dirty" :guard="false" :save-action="finish" @discard="finish">
       <SaveBarBar>
         <span class="me-auto group-data-pending/save-bar:hidden group-data-failed/save-bar:hidden"

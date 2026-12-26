@@ -22,6 +22,10 @@ import {
   drillDownMenuTriggerClassName,
 } from '../../styles/drill-down-menu.ts'
 import { cn } from '../../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from '../button/button.ts'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -75,9 +79,15 @@ class DrillDownMenuLevel {
   host: { 'data-slot': 'drill-down-menu-level-back', '[class]': 'computedClass()' },
 })
 class DrillDownMenuBack {
+  readonly variant = input<ButtonVariants['variant']>('ghost')
+  readonly size = input<ButtonVariants['size']>('sm')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
   protected readonly computedClass = computed(() =>
-    cn(drillDownMenuBackClassName, this.userClass()),
+    cn(
+      buttonVariants({ variant: this.variant(), size: this.size() }),
+      drillDownMenuBackClassName,
+      this.userClass(),
+    ),
   )
 }
 

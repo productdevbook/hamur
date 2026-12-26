@@ -13,6 +13,10 @@ import {
   saveBarDiscardClassName,
 } from '../styles/save-bar.ts'
 import { cn } from '../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from './button.tsx'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 const SaveBar = SaveBarPrimitive.Root
 
@@ -38,23 +42,31 @@ function SaveBarStatus(props: SaveBarStatusProps) {
   )
 }
 
-function SaveBarSave(props: SaveBarSaveProps) {
-  const rest = omit(props, 'class')
+function SaveBarSave(props: SaveBarSaveProps & ButtonVariants) {
+  const rest = omit(props, 'class', 'variant', 'size')
   return (
     <SaveBarPrimitive.Save
       data-slot="save-bar-save"
-      class={cn(saveBarSaveClassName, props.class)}
+      class={cn(
+        buttonVariants({ variant: props.variant ?? 'default', size: props.size ?? 'sm' }),
+        saveBarSaveClassName,
+        props.class,
+      )}
       {...rest}
     />
   )
 }
 
-function SaveBarDiscard(props: SaveBarDiscardProps) {
-  const rest = omit(props, 'class')
+function SaveBarDiscard(props: SaveBarDiscardProps & ButtonVariants) {
+  const rest = omit(props, 'class', 'variant', 'size')
   return (
     <SaveBarPrimitive.Discard
       data-slot="save-bar-discard"
-      class={cn(saveBarDiscardClassName, props.class)}
+      class={cn(
+        buttonVariants({ variant: props.variant ?? 'outline', size: props.size ?? 'sm' }),
+        saveBarDiscardClassName,
+        props.class,
+      )}
       {...rest}
     />
   )

@@ -4,7 +4,6 @@ export const saveBarBarClassName =
 export const saveBarStatusClassName = 'sr-only'
 
 export const saveBarSaveClassName =
-  'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-3 font-medium data-pending:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:ring-2 focus-visible:ring-foreground bg-primary text-primary-foreground hover:underline data-failed:ring-2 data-failed:ring-destructive'
+  'data-pending:cursor-wait data-failed:ring-2 data-failed:ring-destructive motion-reduce:transition-none'
 
-export const saveBarDiscardClassName =
-  'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-3 font-medium data-pending:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:ring-2 focus-visible:ring-foreground border bg-background text-foreground hover:bg-muted'
+export const saveBarDiscardClassName = 'data-pending:cursor-wait motion-reduce:transition-none'

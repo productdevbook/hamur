@@ -52,7 +52,7 @@ import {
                 <path d="M3 5h18v14H3Z M3 6l9 7 9-7"></path>
               </svg>
             </span>
-            <span uiBottomNavigationBadge>3</span>
+            <span uiBottomNavigationBadge>12</span>
             <span uiBottomNavigationLabel>Docs</span>
           </a>
         </li>

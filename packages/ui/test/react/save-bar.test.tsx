@@ -1,3 +1,5 @@
+import { buttonVariants } from '../../styles/button.ts'
+import { cn } from '../../styles/utils.ts'
 import { afterEach, describe } from 'vitest'
 import {
   SaveBar,
@@ -51,7 +53,7 @@ describe('SaveBar', () => {
       ),
       slot: 'save-bar-save',
       tag: 'button',
-      className: saveBarSaveClassName,
+      className: cn(buttonVariants({ variant: 'default', size: 'sm' }), saveBarSaveClassName),
     },
     {
       name: 'SaveBarDiscard',
@@ -64,7 +66,7 @@ describe('SaveBar', () => {
       ),
       slot: 'save-bar-discard',
       tag: 'button',
-      className: saveBarDiscardClassName,
+      className: cn(buttonVariants({ variant: 'outline', size: 'sm' }), saveBarDiscardClassName),
     },
   ])
 })

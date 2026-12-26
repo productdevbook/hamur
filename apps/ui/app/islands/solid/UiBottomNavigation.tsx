@@ -41,7 +41,7 @@ export default function BottomNavigationDemo() {
                 <path d="M3 5h18v14H3Z M3 6l9 7 9-7"></path>
               </svg>
             </BottomNavigationIcon>
-            <BottomNavigationBadge>3</BottomNavigationBadge>
+            <BottomNavigationBadge>12</BottomNavigationBadge>
             <BottomNavigationLabel>Docs</BottomNavigationLabel>
           </BottomNavigationLink>
         </BottomNavigationItem>

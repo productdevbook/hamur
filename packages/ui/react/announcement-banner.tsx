@@ -9,6 +9,10 @@ import {
   announcementBannerStatusClassName,
 } from '../styles/announcement-banner.ts'
 import { cn } from '../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from './button.tsx'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 function AnnouncementBanner({ className, ...props }: AnnouncementBannerPrimitive.Root.Props) {
   return (
@@ -55,14 +59,24 @@ function AnnouncementBannerItem({ className, ...props }: AnnouncementBannerPrimi
   )
 }
 
-function AnnouncementBannerClose({ className, ...props }: AnnouncementBannerPrimitive.Close.Props) {
+function AnnouncementBannerClose({
+  className,
+  variant = 'ghost',
+  size = 'icon-sm',
+  ...props
+}: AnnouncementBannerPrimitive.Close.Props & ButtonVariants) {
   return (
     <AnnouncementBannerPrimitive.Close
       data-slot="announcement-banner-item-close"
       className={
         typeof className === 'function'
-          ? (state) => cn(announcementBannerCloseClassName, className(state))
-          : cn(announcementBannerCloseClassName, className)
+          ? (state) =>
+              cn(
+                buttonVariants({ variant, size }),
+                announcementBannerCloseClassName,
+                className(state),
+              )
+          : cn(buttonVariants({ variant, size }), announcementBannerCloseClassName, className)
       }
       {...props}
     />

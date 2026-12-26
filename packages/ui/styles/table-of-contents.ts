@@ -6,4 +6,4 @@ export const tableOfContentsListClassName =
 export const tableOfContentsItemClassName = 'min-w-0'
 
 export const tableOfContentsLinkClassName =
-  'flex min-h-8 items-center rounded-md px-3 py-1 hover:bg-muted data-active:bg-accent data-active:font-semibold data-active:underline data-active:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:ring-2 focus-visible:ring-foreground'
+  'flex min-h-8 items-center rounded-md px-3 py-1 hover:bg-muted data-active:bg-accent data-active:font-semibold data-active:underline data-active:underline-offset-4 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'

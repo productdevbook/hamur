@@ -23,6 +23,10 @@ import {
   drillDownMenuTriggerClassName,
 } from '../styles/drill-down-menu.ts'
 import { cn } from '../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from './button.tsx'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 function DrillDownMenu(props: DrillDownMenuRootProps) {
   const rest = omit(props, 'class')
@@ -57,12 +61,16 @@ function DrillDownMenuLevel(props: DrillDownMenuLevelProps) {
   )
 }
 
-function DrillDownMenuBack(props: DrillDownMenuBackProps) {
-  const rest = omit(props, 'class')
+function DrillDownMenuBack(props: DrillDownMenuBackProps & ButtonVariants) {
+  const rest = omit(props, 'class', 'variant', 'size')
   return (
     <DrillDownMenuPrimitive.Back
       data-slot="drill-down-menu-level-back"
-      class={cn(drillDownMenuBackClassName, props.class)}
+      class={cn(
+        buttonVariants({ variant: props.variant ?? 'ghost', size: props.size ?? 'sm' }),
+        drillDownMenuBackClassName,
+        props.class,
+      )}
       {...rest}
     />
   )

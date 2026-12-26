@@ -13,6 +13,10 @@ import {
   saveBarDiscardClassName,
 } from '../../styles/save-bar.ts'
 import { cn } from '../../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from '../button/button.ts'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -65,8 +69,16 @@ class SaveBarStatus {
   host: { 'data-slot': 'save-bar-save', '[class]': 'computedClass()' },
 })
 class SaveBarSave {
+  readonly variant = input<ButtonVariants['variant']>('default')
+  readonly size = input<ButtonVariants['size']>('sm')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
-  protected readonly computedClass = computed(() => cn(saveBarSaveClassName, this.userClass()))
+  protected readonly computedClass = computed(() =>
+    cn(
+      buttonVariants({ variant: this.variant(), size: this.size() }),
+      saveBarSaveClassName,
+      this.userClass(),
+    ),
+  )
 }
 
 @Directive({
@@ -77,8 +89,16 @@ class SaveBarSave {
   host: { 'data-slot': 'save-bar-discard', '[class]': 'computedClass()' },
 })
 class SaveBarDiscard {
+  readonly variant = input<ButtonVariants['variant']>('outline')
+  readonly size = input<ButtonVariants['size']>('sm')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
-  protected readonly computedClass = computed(() => cn(saveBarDiscardClassName, this.userClass()))
+  protected readonly computedClass = computed(() =>
+    cn(
+      buttonVariants({ variant: this.variant(), size: this.size() }),
+      saveBarDiscardClassName,
+      this.userClass(),
+    ),
+  )
 }
 
 export { SaveBar, SaveBarBar, SaveBarStatus, SaveBarSave, SaveBarDiscard }

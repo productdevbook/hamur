@@ -8,6 +8,10 @@ import {
   saveBarDiscardClassName,
 } from '../styles/save-bar.ts'
 import { cn } from '../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from './button.tsx'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 const SaveBar = SaveBarPrimitive.Root
 
@@ -39,28 +43,39 @@ function SaveBarStatus({ className, ...props }: SaveBarPrimitive.Status.Props) {
   )
 }
 
-function SaveBarSave({ className, ...props }: SaveBarPrimitive.Save.Props) {
+function SaveBarSave({
+  className,
+  variant = 'default',
+  size = 'sm',
+  ...props
+}: SaveBarPrimitive.Save.Props & ButtonVariants) {
   return (
     <SaveBarPrimitive.Save
       data-slot="save-bar-save"
       className={
         typeof className === 'function'
-          ? (state) => cn(saveBarSaveClassName, className(state))
-          : cn(saveBarSaveClassName, className)
+          ? (state) => cn(buttonVariants({ variant, size }), saveBarSaveClassName, className(state))
+          : cn(buttonVariants({ variant, size }), saveBarSaveClassName, className)
       }
       {...props}
     />
   )
 }
 
-function SaveBarDiscard({ className, ...props }: SaveBarPrimitive.Discard.Props) {
+function SaveBarDiscard({
+  className,
+  variant = 'outline',
+  size = 'sm',
+  ...props
+}: SaveBarPrimitive.Discard.Props & ButtonVariants) {
   return (
     <SaveBarPrimitive.Discard
       data-slot="save-bar-discard"
       className={
         typeof className === 'function'
-          ? (state) => cn(saveBarDiscardClassName, className(state))
-          : cn(saveBarDiscardClassName, className)
+          ? (state) =>
+              cn(buttonVariants({ variant, size }), saveBarDiscardClassName, className(state))
+          : cn(buttonVariants({ variant, size }), saveBarDiscardClassName, className)
       }
       {...props}
     />

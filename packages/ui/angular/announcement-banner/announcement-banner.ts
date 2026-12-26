@@ -14,6 +14,10 @@ import {
   announcementBannerStatusClassName,
 } from '../../styles/announcement-banner.ts'
 import { cn } from '../../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from '../button/button.ts'
+
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -85,9 +89,15 @@ class AnnouncementBannerItem {
   host: { 'data-slot': 'announcement-banner-item-close', '[class]': 'computedClass()' },
 })
 class AnnouncementBannerClose {
+  readonly variant = input<ButtonVariants['variant']>('ghost')
+  readonly size = input<ButtonVariants['size']>('icon-sm')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
   protected readonly computedClass = computed(() =>
-    cn(announcementBannerCloseClassName, this.userClass()),
+    cn(
+      buttonVariants({ variant: this.variant(), size: this.size() }),
+      announcementBannerCloseClassName,
+      this.userClass(),
+    ),
   )
 }
 

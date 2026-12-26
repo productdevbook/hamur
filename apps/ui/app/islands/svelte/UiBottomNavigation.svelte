@@ -31,7 +31,7 @@
             </path>
           </svg>
         </BottomNavigationIcon>
-        <BottomNavigationBadge>3</BottomNavigationBadge>
+        <BottomNavigationBadge>12</BottomNavigationBadge>
         <BottomNavigationLabel>Docs</BottomNavigationLabel>
       </BottomNavigationLink>
     </BottomNavigationItem>

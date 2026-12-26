@@ -6,7 +6,7 @@ import { drillDownMenuClassName } from '../styles/drill-down-menu.ts'
 import { headerRowClassName } from '../styles/header.ts'
 import { linkCardClassName } from '../styles/link-card.ts'
 import { listDetailItemClassName } from '../styles/list-detail.ts'
-import { saveBarSaveClassName } from '../styles/save-bar.ts'
+import { buttonVariants } from '../styles/button.ts'
 import { sectionNavLinkClassName } from '../styles/section-nav.ts'
 import { tableOfContentsLinkClassName } from '../styles/table-of-contents.ts'
 import { contrast, oklch, themeCases, themeTokens } from './contrast.ts'
@@ -19,7 +19,7 @@ const pairs = [
   ['Row', headerRowClassName, '', 'background', 'foreground'],
   ['Card', linkCardClassName, '', 'card', 'card-foreground'],
   ['Selection', listDetailItemClassName, 'data-selected:', 'primary', 'primary-foreground'],
-  ['Save', saveBarSaveClassName, '', 'primary', 'primary-foreground'],
+  ['Save', buttonVariants(), '', 'primary', 'primary-foreground'],
   ['Section link', sectionNavLinkClassName, 'hover:', 'muted', 'foreground'],
   ['Current heading', tableOfContentsLinkClassName, 'data-active:', 'accent', 'foreground'],
 ] as const
