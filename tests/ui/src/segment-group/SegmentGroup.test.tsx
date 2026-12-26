@@ -522,6 +522,21 @@ describe.skipIf(!ported)('<SegmentGroup />', () => {
   })
 
   describe('form reset', () => {
+    it('resets through the replacement owner in the same task', async () => {
+      const original = document.body.appendChild(document.createElement('form'))
+      original.id = 'owner'
+      cleanups.push(() => original.remove())
+      const { user } = await render(<Basic rootProps={{ form: 'owner' }} />)
+      await user.click(month())
+      expect(checkedLabels()).toEqual(['Month'])
+      const replacement = document.createElement('form')
+      replacement.id = 'owner'
+      cleanups.push(() => replacement.remove())
+      original.replaceWith(replacement)
+      await resetForm(replacement)
+      expect(checkedLabels()).toEqual(['Week'])
+    })
+
     it('brings back Week on form.reset() after Month was checked', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<InForm rootProps={{ onValueChange }} />)

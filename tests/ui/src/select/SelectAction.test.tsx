@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import { Select } from '@base-ui/react/select'
+import { shadowContainer } from '../neutral/shadow'
 import { createRenderer } from '#test-utils'
 
 /** `valueChangeAction` (decision 210): the Select's tests, run on every framework. */
@@ -323,5 +324,43 @@ describe('<Select.Root /> prop: valueChangeAction', () => {
 
     run.resolve()
     await settle()
+  })
+})
+
+describe('<Select.Label />', () => {
+  const { render } = createRenderer()
+
+  it('finds the trigger in an intermediate shadow root', async () => {
+    const { shadow, container: host } = shadowContainer()
+    const container = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).append(container)
+    await render(
+      <Select.Root>
+        <Select.Label data-testid="caption">Letter</Select.Label>
+        <Select.Trigger data-testid="control">Open</Select.Trigger>
+      </Select.Root>,
+      { container },
+    )
+    const control = container.querySelector<HTMLElement>('[data-testid="control"]')!
+    shadow.append(control)
+    await act(async () => container.querySelector<HTMLElement>('[data-testid="caption"]')!.click())
+    expect(shadow.activeElement).toBe(control)
+    container.append(control)
+  })
+})
+
+describe('Select trigger composition', () => {
+  const { render } = createRenderer()
+
+  it('ignores a composing arrow on the select trigger', async () => {
+    await render(
+      <Select.Root>
+        <Select.Trigger>Open</Select.Trigger>
+      </Select.Root>,
+    )
+    const trigger = screen.getByText('Open')
+    await act(async () => trigger.focus())
+    expect(await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })).toBe(true)
+    expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
   })
 })

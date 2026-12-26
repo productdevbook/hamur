@@ -197,6 +197,20 @@ describe('<Treegrid />', () => {
   })
 
   describe('keyboard on rows', () => {
+    it('does not sort the same rows on each arrow', async () => {
+      const { user } = await render(<Files />)
+      await focus(row('src'))
+      await user.keyboard('{ArrowDown}')
+      const compare = vi.spyOn(row('docs'), 'compareDocumentPosition')
+      try {
+        await user.keyboard('{ArrowDown}')
+        expect(row('test')).toHaveFocus()
+        expect(compare).not.toHaveBeenCalled()
+      } finally {
+        compare.mockRestore()
+      }
+    })
+
     it('Down and Up move between visible rows, with no wrap', async () => {
       const { user } = await render(<Files rootProps={SRC_OPEN} />)
       await focus(row('src'))
@@ -401,6 +415,19 @@ describe('<Treegrid />', () => {
       await user.click(cell('test', 'size'))
       expect(onAction).toHaveBeenCalledTimes(1)
       expect(selected()).toEqual([])
+    })
+
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-treegrid')) details.cancel()
+      })
+      const rootProps = { ...MULTIPLE, value: [], onValueChange }
+      const { user } = await render(<Files rootProps={rootProps} />)
+      await user.click(cell('src', 'size'))
+      await user.keyboard('{Shift>}')
+      await user.click(cell('test', 'size'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['test'])
     })
 
     it('Shift+Down extends the selection and Ctrl+A selects every row', async () => {

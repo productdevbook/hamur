@@ -1,3 +1,4 @@
+import { formOwner } from './form-reset'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
@@ -69,7 +70,7 @@ export function restoreOTPInput(input: HTMLInputElement, slotValue: string) {
 /**
  * Submits the form that owns the OTP field. The hidden input only renders for a valid `length`
  * and the slots may be portaled, so prefer the hidden input's form before falling back to the
- * first slot. An explicit `form` id wins when it names a `<form>`.
+ * first slot. A named form is local to the root.
  */
 export function requestOTPFormSubmit(options: {
   root: HTMLElement | null
@@ -77,15 +78,10 @@ export function requestOTPFormSubmit(options: {
   firstInput: HTMLInputElement | null
   formId: string | undefined
 }) {
-  let formElement = options.hiddenInput?.form ?? options.firstInput?.form ?? null
-
-  if (options.formId) {
-    const root = options.root?.getRootNode() ?? ownerDocument(options.root)
-    const associatedElement = (root as Document | ShadowRoot).getElementById?.(options.formId)
-    if (associatedElement?.tagName === 'FORM') {
-      formElement = associatedElement as HTMLFormElement
-    }
-  }
+  const formElement =
+    options.formId && options.root
+      ? formOwner(options.root, options.formId)
+      : (options.hiddenInput?.form ?? options.firstInput?.form)
 
   if (formElement && typeof formElement.requestSubmit === 'function') {
     formElement.requestSubmit()

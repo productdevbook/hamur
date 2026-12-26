@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
@@ -296,6 +297,7 @@ describe('<EmojiPicker />', () => {
 
       await user.type(search(), 'pizza')
       await settle()
+      expect(composingKey(search(), 'Escape')).toBe(true)
       await user.keyboard('{Escape}')
       expect(search()).toHaveValue('')
       const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })

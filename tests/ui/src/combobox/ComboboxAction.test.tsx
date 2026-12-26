@@ -2,6 +2,7 @@ import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { Combobox } from '@base-ui/react/combobox'
+import { shadowContainer } from '../neutral/shadow'
 import { createRenderer } from '#test-utils'
 
 /** `valueChangeAction` (decision 210): the Combobox's tests, run on every framework. */
@@ -339,5 +340,27 @@ describe('<Combobox.Root /> prop: valueChangeAction', () => {
     expect(action).toHaveBeenCalledTimes(1)
     expect(submitted(container)).toBe('b')
     expect([...pending, ...observer.takeRecords().map((record) => record.oldValue)]).toEqual([])
+  })
+})
+
+describe('<Combobox.Label />', () => {
+  const { render } = createRenderer()
+
+  it('finds the trigger in an intermediate shadow root', async () => {
+    const { shadow, container: host } = shadowContainer()
+    const container = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).append(container)
+    await render(
+      <Combobox.Root>
+        <Combobox.Label data-testid="caption">Letter</Combobox.Label>
+        <Combobox.Trigger data-testid="control">Open</Combobox.Trigger>
+      </Combobox.Root>,
+      { container },
+    )
+    const control = container.querySelector<HTMLElement>('[data-testid="control"]')!
+    shadow.append(control)
+    await act(async () => container.querySelector<HTMLElement>('[data-testid="caption"]')!.click())
+    expect(shadow.activeElement).toBe(control)
+    container.append(control)
   })
 })

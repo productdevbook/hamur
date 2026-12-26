@@ -1,16 +1,17 @@
+import { composingKey } from './popups/event'
 import {
   compareItemEquality,
   getListboxRangeValue,
   getListboxTargetIndex,
   getListboxToggleAllValue,
-  getListboxValueAfterPress,
 } from '@hamur/ui-core'
 import type { ItemEqualityComparer, ListboxMove, ListboxOrientation } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
 import type { Behavior, KeyedInit, PartContext } from '@hamur/ui-core/primitive/index'
-import { ownerWindow } from '@hamur/ui-utils/owner'
+import { RegistrationOrder } from './document-order'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { enqueueFocus } from './popups/enqueueFocus'
+import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
 import { Typeahead } from './popups/typeahead'
 import { Timeout } from './popups/timeout'
 
@@ -180,13 +181,6 @@ interface PendingFocus {
   restore: boolean
 }
 
-const byDocumentOrder = (a: RegisteredItem, b: RegisteredItem) =>
-  a.element === b.element
-    ? 0
-    : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
-      ? -1
-      : 1
-
 /**
  * The listbox engine (BN-451): highlight, typeahead, selection and real or virtual focus over a
  * collection that is data (`items`) or registered parts, shared by Listbox, Select, Combobox,
@@ -208,7 +202,7 @@ export class ListboxEngine {
   private focusedIndex = -1
   private selectedIndex: number | null = null
   private view: ListboxView | null = null
-  private anchor: Anchor | null = null
+  private effects = new SelectionEffects<Anchor>((next) => selectionMatches(this.getParams(), next))
   private highlighted: HTMLElement | null = null
   private highlightedAt = -1
   private pending: PendingFocus | null = null
@@ -216,8 +210,7 @@ export class ListboxEngine {
   /** Why the next real focus of an item happens: the move that focused it. */
   private cause: ListboxHighlightCause | null = null
   /** The items in document order, kept until a registration or a move in their subtree. */
-  private ordered: RegisteredItem[] | null = null
-  private orderObserver: MutationObserver | null = null
+  private order = new RegistrationOrder(this.items)
 
   constructor(private readonly getParams: () => ListboxEngineParams) {
     this.typeahead = new Typeahead(
@@ -257,7 +250,7 @@ export class ListboxEngine {
   registerItem = (element: HTMLElement, getMeta: () => ListboxItemMeta) => {
     const entry = { element, getMeta }
     this.items.set(element, entry)
-    this.invalidateOrder()
+    this.order.invalidate()
     this.getParams().onItemsChange?.(this.items.size)
     if (this.pending) {
       // The inputs of an item are set, and the composite has indexed it, a tick after it exists.
@@ -268,11 +261,11 @@ export class ListboxEngine {
         return
       }
       this.items.delete(element)
-      this.invalidateOrder()
+      this.order.invalidate()
       const data = this.isData()
       // A virtualized row can unmount while a range is anchored on it, or while it holds focus.
-      if (this.anchor?.element === element && !data) {
-        this.anchor = null
+      if (this.effects.anchor?.element === element && !data) {
+        this.effects.anchor = null
       }
       if (this.highlighted === element) {
         this.highlighted = null
@@ -315,57 +308,14 @@ export class ListboxEngine {
   dispose() {
     this.typeahead.dispose()
     this.pendingTimeout.clear()
-    this.anchor = null
+    this.effects.anchor = null
     this.pending = null
-    this.invalidateOrder()
+    this.order.invalidate()
   }
 
   /** The registered, connected items in document order. */
   getOrderedItems() {
-    const ordered = this.ordered
-    if (
-      ordered &&
-      !this.orderObserver?.takeRecords().length &&
-      ordered.every((item) => item.element.isConnected)
-    ) {
-      return ordered.slice()
-    }
-    this.invalidateOrder()
-    const list = Array.from(this.items.values()).filter((item) => item.element.isConnected)
-    list.sort(byDocumentOrder)
-    if (list.length === this.items.size) {
-      this.keepOrder(list)
-    }
-    return list
-  }
-
-  private invalidateOrder() {
-    this.ordered = null
-    this.orderObserver?.disconnect()
-  }
-
-  /**
-   * Keeps the sorted items while no node is added, removed or moved under their common ancestor:
-   * a keyed list reorder moves the elements of mounted items without registering them again.
-   */
-  private keepOrder(list: RegisteredItem[]) {
-    if (list.length === 0) {
-      return
-    }
-    // The tree's own `contains`: a MutationObserver's subtree stops at a shadow root.
-    let root: Node | null = list[0].element.parentNode
-    for (const item of list) {
-      while (root && !root.contains(item.element)) {
-        root = root.parentNode
-      }
-    }
-    if (!root) {
-      return
-    }
-    const Observer = ownerWindow(list[0].element).MutationObserver
-    this.orderObserver ??= new Observer(() => this.invalidateOrder())
-    this.orderObserver.observe(root, { childList: true, subtree: true })
-    this.ordered = list.slice()
+    return this.order.read().slice()
   }
 
   /** The position of an item in `items`: its `index`, else found by value. */
@@ -454,11 +404,16 @@ export class ListboxEngine {
   }
 
   private setAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
-    this.anchor = { element: view.element(index), index, value: view.value(index), baseValue }
+    this.effects.anchor = {
+      element: view.element(index),
+      index,
+      value: view.value(index),
+      baseValue,
+    }
   }
 
   private anchorIndex(view: ListboxView) {
-    const anchor = this.anchor
+    const anchor = this.effects.anchor
     if (!anchor) {
       return -1
     }
@@ -495,35 +450,22 @@ export class ListboxEngine {
       params.ranges !== false &&
       event.type === 'click' &&
       (event as MouseEvent).shiftKey &&
-      this.anchor
+      this.effects.anchor
     ) {
       this.selectRange(index, reason, event, view)
       return
     }
 
-    const result = getListboxValueAfterPress({
-      multiple: params.multiple,
-      value: params.getValue(),
-      itemValue: view.value(index),
-      comparer: params.isItemEqualToValue,
-    })
-    if (
-      result &&
-      params.multiple &&
-      params.disallowEmptySelection &&
-      Array.isArray(result.value) &&
-      result.value.length === 0
-    ) {
-      return
-    }
-    // The pressed item starts a new range, from the selection after the press.
-    this.setAnchor(
-      view,
-      index,
-      Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
-    )
+    const value = view.value(index)
+    const result = selectionPress(params, value, params.isItemEqualToValue)
     if (result) {
       params.commit(result.value, reason, event)
+      this.effects.stage(result.value, {
+        value,
+        index,
+        element: view.element(index),
+        baseValue: toArray(result.value),
+      })
     }
   }
 
@@ -541,18 +483,16 @@ export class ListboxEngine {
       this.setAnchor(view, from, toArray(params.getValue()))
       anchorIndex = from
     }
-    params.commit(
-      getListboxRangeValue({
-        baseValue: this.anchor?.baseValue ?? toArray(params.getValue()),
-        itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
-        disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
-        anchorIndex,
-        targetIndex,
-        comparer: params.isItemEqualToValue,
-      }),
-      reason,
-      event,
-    )
+    const next = getListboxRangeValue({
+      baseValue: this.effects.anchor?.baseValue ?? toArray(params.getValue()),
+      itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
+      disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
+      anchorIndex,
+      targetIndex,
+      comparer: params.isItemEqualToValue,
+    })
+    params.commit(next, reason, event)
+    this.effects.stage(next, this.effects.anchor)
   }
 
   /** The index the keys start from: the item the event is in (real focus), else the highlight. */
@@ -578,6 +518,7 @@ export class ListboxEngine {
 
   /** The keys of the list (its root, or a virtual-focus owner): selection, moves and typeahead. */
   onKeyDown = (event: ListboxKeyboardEvent) => {
+    if (composingKey(event)) return
     // Space continues a typing session even when an item's press prevented its default, as
     // upstream's typeahead reads every key.
     const continues = event.key === ' ' && this.typeahead.isTyping
@@ -614,7 +555,7 @@ export class ListboxEngine {
     if (key === ' ' && event.shiftKey && params.multiple && ranges && from !== -1) {
       event.preventDefault()
       if (!params.readOnly && !view.disabled(from)) {
-        if (!this.anchor) {
+        if (!this.effects.anchor) {
           this.setAnchor(view, from, toArray(params.getValue()))
         }
         this.selectRange(from, 'keyboard', native, view)
@@ -735,8 +676,8 @@ export class ListboxEngine {
     if (params.disallowEmptySelection && next.length === 0) {
       return
     }
-    this.anchor = null
     params.commit(next, 'keyboard', event)
+    this.effects.stage(next, null)
   }
 
   /** The index a move from `from` lands on, `null` when it goes nowhere. */
@@ -912,7 +853,7 @@ export class ListboxEngine {
   /** Clears the highlight, the typing session and the range. */
   leave(cause: ListboxHighlightCause = NO_CAUSE) {
     this.typeahead.sync()
-    this.anchor = null
+    this.effects.anchor = null
     this.pending = null
     if (this.highlighted || this.highlightedAt !== -1) {
       this.highlighted = null

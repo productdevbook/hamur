@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   EMOJI_PICKER_DEFAULT_COLUMNS,
   EMOJI_PICKER_FLAGS_GROUP,
   EMOJI_PICKER_FULL_SUPPORT,
@@ -866,9 +867,10 @@ export class EmojiPickerController {
     const input = this.box.search
     const keep = Boolean(this.options.keepSearchFocus)
     const view = this.getView()
+    if (isComposingKeyEvent(event)) return
     const action = getEmojiPickerSearchKeyAction({
       key: event.key,
-      composing: event.isComposing,
+      composing: false,
       value: input?.value ?? '',
       readOnly: Boolean(this.options.readOnly),
       disabled: this.inert,
@@ -877,9 +879,6 @@ export class EmojiPickerController {
       event.preventDefault()
       event.stopPropagation()
       this.clearSearch(REASONS.escapeKey, event)
-      return
-    }
-    if (event.isComposing) {
       return
     }
     const highlighted = view.highlightedCell

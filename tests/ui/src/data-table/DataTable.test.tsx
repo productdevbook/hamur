@@ -1474,6 +1474,20 @@ describe('<DataTable />', () => {
       expect(cell('ada', 'role')).toHaveFocus()
     })
 
+    it('does not sort the same rows on each arrow', async () => {
+      const { user } = await render(<Members rootProps={GRID} />)
+      await user.tab()
+      await user.keyboard('{ArrowDown}')
+      const compare = vi.spyOn(row('grace'), 'compareDocumentPosition')
+      try {
+        await user.keyboard('{ArrowDown}')
+        expect(cell('alan', 'name')).toHaveFocus()
+        expect(compare).not.toHaveBeenCalled()
+      } finally {
+        compare.mockRestore()
+      }
+    })
+
     it('Down and Up move between rows in the same column and stop at the edges', async () => {
       const { user } = await render(<Members rootProps={GRID} />)
 
@@ -2194,6 +2208,19 @@ describe('<DataTable />', () => {
       expect(selected()).toEqual(['grace'])
       expect(cell('grace', 'role')).toHaveFocus()
       expect(onValueChange.mock.calls[0][1].reason).toBe('pointer')
+    })
+
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-data-table')) details.cancel()
+      })
+      const rootProps = { grid: true, ...MULTIPLE, selectOnPress: true, value: [], onValueChange }
+      const { user } = await render(<Members rootProps={rootProps} />)
+      await user.click(cell('ada', 'role'))
+      await user.keyboard('{Shift>}')
+      await user.click(cell('alan', 'role'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['alan'])
     })
 
     it('Shift+press selects the range from the anchor', async () => {

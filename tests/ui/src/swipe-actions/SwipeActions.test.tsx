@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import * as GridListModule from '@base-ui/react/grid-list'
 import { describe, expect, it, vi } from 'vitest'
@@ -417,6 +418,13 @@ describe.skipIf(!ported)('<SwipeActions />', () => {
       await focus(remove())
       expect(root()).toHaveAttribute('data-open', 'end')
       expect(reasons(onOpenSideChange)).toEqual(['focus-in', 'focus-in'])
+    })
+
+    it('leaves a composing Escape to the input', async () => {
+      await render(<Page />)
+      await focus(archive())
+      expect(composingKey(archive(), 'Escape')).toBe(true)
+      expect(root()).toHaveAttribute('data-open')
     })
 
     it('closes on Escape inside, keeps the key, and moves focus to the Trigger', async () => {

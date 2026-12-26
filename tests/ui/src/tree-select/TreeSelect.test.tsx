@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { describe, expect, it, vi } from 'vitest'
 import { TreeSelect } from '@base-ui/react/tree-select'
 import { Field } from '@base-ui/react/field'
@@ -519,6 +520,7 @@ describe('<TreeSelect />', () => {
       await waitFor(() => expect(input()).toHaveFocus())
       await user.keyboard('api')
       await fireEvent.keyDown(input(), { key: 'Escape', isComposing: true })
+      expect(composingKey(input(), 'Escape')).toBe(true)
       expect(input().value).toBe('api')
       expect(input()).toHaveFocus()
     })

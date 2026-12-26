@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { createChangeEventDetails, createGenericEventDetails, REASONS } from '@hamur/ui-core'
 import { dispatchClickWithModifiers } from '@hamur/ui-core'
@@ -1693,6 +1694,7 @@ export function createMenuRuntime(
 
   /** A trigger's native event, after the author's handler (rule 9). */
   function triggerEvent(type: string, event: Event, element: HTMLElement, props: Props) {
+    if (type === 'keydown' && composingKey(event as KeyboardEvent)) return
     const disabled = Boolean(props.disabled) || Boolean(store.select('disabled'))
     if (disabled) {
       if (type === 'click' || type === 'pointerdown') event.preventDefault()
@@ -1907,6 +1909,7 @@ export function createMenuRuntime(
       if (type === 'focus') filterProps.onFocus(wrapped)
       if (stopped) return
     }
+    if (type === 'keydown' && composingKey(event as KeyboardEvent)) return
     if (type === 'keydown' && submenuFilter) {
       let stopped = false
       submenuFilter.handleTriggerKeyDown(
@@ -2388,7 +2391,10 @@ export function createMenuRuntime(
     bindPositioner: keep(bindPositioner),
     bindPopup: keep(bindPopup),
     popupEvent(type: string, event: Event) {
-      if (type === 'keydown' && isNativeInputArrow(event as KeyboardEvent)) {
+      if (
+        type === 'keydown' &&
+        (composingKey(event as KeyboardEvent) || isNativeInputArrow(event as KeyboardEvent))
+      ) {
         event.stopPropagation()
         return
       }

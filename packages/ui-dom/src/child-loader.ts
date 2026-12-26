@@ -62,6 +62,14 @@ export function checkRange(items: unknown[], base: unknown[]): SelectionAction {
   }
 }
 
+export function countChecked({ checked }: { checked: ReadonlyMap<TreeNode, string> | null }) {
+  let count = 0
+  checked?.forEach((state) => {
+    if (state === 'checked') count++
+  })
+  return count
+}
+
 export const selectAllBranches: SelectionAction = (current, loaded) => {
   if (!loaded) return toggleTreeCheckedAll(current)
   const roots = current.model.roots.map((root) => root.value)
@@ -153,7 +161,15 @@ export class ChildLoader {
             setTimeout(() => {
               if (lifetime !== this.lifetime) return
               const latest = this.getParams().getSelection().model
-              if (pending.some((node) => latest.find(node.value)?.children === null)) return
+              if (
+                pending.some((node) => {
+                  const parent = latest.find(node.value)
+                  return (
+                    !parent || parent.disabled || !parent.selectable || parent.children === null
+                  )
+                })
+              )
+                return
               apply(true)
             }, 0)
           })

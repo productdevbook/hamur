@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from './hotkeys'
 import type { Props, StateAttributesMapping } from './props'
 import { mergeTagListLabels } from './tag-list'
 
@@ -346,7 +347,7 @@ export function getFloatingPanelKeyAction(
     event.defaultPrevented ||
     event.ctrlKey ||
     event.metaKey ||
-    event.isComposing
+    isComposingKeyEvent(event as KeyboardEvent)
   ) {
     return null
   }

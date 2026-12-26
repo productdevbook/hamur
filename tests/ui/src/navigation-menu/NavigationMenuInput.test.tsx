@@ -5,6 +5,23 @@ import { createRenderer } from '#test-utils'
 
 const { render } = createRenderer()
 
+it('ignores a composing arrow on the trigger', async () => {
+  await render(
+    <NavigationMenu.Root>
+      <NavigationMenu.List>
+        <NavigationMenu.Item value="one">
+          <NavigationMenu.Trigger>Open</NavigationMenu.Trigger>
+          <NavigationMenu.Content>One</NavigationMenu.Content>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+    </NavigationMenu.Root>,
+  )
+  const trigger = screen.getByText('Open')
+  await act(async () => trigger.focus())
+  expect(await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })).toBe(true)
+  expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
+})
+
 it.each(['radio', 'range'])('leaves ArrowDown to a %s in the popup', async (type) => {
   const { user } = await render(
     <NavigationMenu.Root>

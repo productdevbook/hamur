@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
-import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import { setReducedMotion, stubReducedMotion } from '../neutral/media'
 import { realWait } from '../neutral/timing'
 import { setPageHidden } from '../neutral/visibility'
@@ -31,6 +31,13 @@ describe('Lightbox', () => {
       expect(byId('value')).toHaveTextContent('3 of 4')
       expect(byId('trigger-2')).toHaveAttribute('data-current')
       expect(byId('trigger-2')).toHaveAttribute('aria-haspopup', 'dialog')
+    })
+
+    it('ignores composing arrows on the popup', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-1'))
+      await fireEvent.keyDown(byId('popup'), { key: 'ArrowRight', isComposing: true })
+      expect(byId('value')).toHaveTextContent('2 of 4')
     })
 
     it('opens again at the index of another Trigger after closing', async () => {
@@ -380,6 +387,8 @@ describe('Lightbox', () => {
       await act(async () => {
         byId('thumbnail-0').focus()
       })
+      await fireEvent.keyDown(byId('thumbnail-0'), { key: 'ArrowRight', isComposing: true })
+      expect(document.activeElement).toBe(byId('thumbnail-0'))
       await key(byId('thumbnail-0'), 'ArrowRight')
       expect(document.activeElement).toBe(byId('thumbnail-1'))
       expect(byId('value')).toHaveTextContent('1 of 4')

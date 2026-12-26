@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   DRILL_DOWN_MENU_DEFAULTS,
   DRILL_DOWN_MENU_HEIGHT,
   REASONS,
@@ -505,7 +506,7 @@ function createRootApi({ instance, state, options, set, change }: RootContext): 
       const action = getDrillDownMenuKeyAction({
         key: event.key,
         modified: event.altKey || event.ctrlKey || event.metaKey || event.shiftKey,
-        composing: event.isComposing || event.keyCode === 229,
+        composing: isComposingKeyEvent(event),
         editable: isEditableTarget(target, element as HTMLElement, {
           allowInputTypes: NON_EDITABLE_INPUT_TYPES,
         }),

@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   REASONS,
   VOICE_RECORDER_DEFAULTS,
   VOICE_RECORDER_IDLE,
@@ -1031,7 +1032,7 @@ export class VoiceRecorderController {
   }
 
   handleKeyDown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    if (event.key !== 'Escape' || event.defaultPrevented || isComposingKeyEvent(event)) return
     if (this.phase !== 'requesting' && !isVoiceRecorderCapturing(this.phase)) return
     if (!this.hold.end('escape', event)) this.stop(REASONS.escapeKey, event)
     event.preventDefault()

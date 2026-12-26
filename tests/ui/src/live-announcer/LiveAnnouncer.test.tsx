@@ -642,6 +642,22 @@ describe.skipIf(!ported)('<LiveAnnouncer />', () => {
         expect(messages(region('polite'))).toEqual([])
       })
 
+      it('speaks beside a focused frame that has no announcer', async () => {
+        await render(
+          <section>
+            <Basic />
+            <iframe title="Editor" data-testid="frame" />
+          </section>,
+        )
+        const doc = (byTestId('frame') as HTMLIFrameElement).contentDocument!
+        const button = doc.body.appendChild(doc.createElement('button'))
+        await tick(1000)
+        button.focus()
+        expect(doc.activeElement).toBe(button)
+        await say('Saved')
+        expect(messages(region('polite'))).toEqual(['Saved'])
+      })
+
       it('sends the message to the root part when focus is outside the section', async () => {
         await render(<Scene />)
         await tick(1000)

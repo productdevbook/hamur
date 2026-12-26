@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   PAN_ZOOM_DIRECTIONS,
   REASONS,
   ZOOMABLE_VIEW_DEFAULTS,
@@ -380,7 +381,7 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
       if (
         options.disabled ||
         event.defaultPrevented ||
-        event.isComposing ||
+        isComposingKeyEvent(event) ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||

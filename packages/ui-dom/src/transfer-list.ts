@@ -37,12 +37,12 @@ import type {
   TransferListSide,
 } from '@hamur/ui-core'
 import { ownerDocument } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import { isEditableTarget } from './editable-target'
 import { getFilter } from './filter'
-import { FormReset } from './form-reset'
+import { RootFormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { Timeout } from './popups/timeout'
 
@@ -182,7 +182,7 @@ export class TransferListController {
   }
   private readonly sideCounts: Record<TransferListSide, number> = { source: 0, target: 0 }
   private readonly warned = new Set<string>()
-  private readonly formReset = new FormReset((event) => this.handleReset(event))
+  private readonly formReset = new RootFormReset((event) => this.handleReset(event))
   private readonly warningTimeout = new Timeout()
   private readonly filterStatusTimeout = new Timeout()
   private readonly pendingTimeout = new Timeout()
@@ -1090,24 +1090,8 @@ export class TransferListController {
   }
 
   private attachForm() {
-    const params = this.getParams()
-    this.formId = params.form
-    const root = this.root
-    if (!root) {
-      this.formReset.watch(null)
-      return
-    }
-    let form: Element | null
-    if (params.form) {
-      const scope = root.getRootNode() as Document | ShadowRoot
-      form =
-        typeof scope.getElementById === 'function'
-          ? scope.getElementById(params.form)
-          : ownerDocument(root).getElementById(params.form)
-    } else {
-      form = closest(root, 'form')
-    }
-    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
+    this.formId = this.getParams().form
+    this.formReset.bind(this.root, this.formId)
   }
 
   private handleReset(event: Event) {

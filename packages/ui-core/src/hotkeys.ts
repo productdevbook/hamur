@@ -199,7 +199,12 @@ export function resolveHotkeyChord(chord: HotkeyChord, apple: boolean) {
 
 /** Whether a `keydown` belongs to an IME composition and so matches no hotkey. */
 export function isComposingKeyEvent(event: HotkeyKeyEvent) {
-  return event.isComposing || event.keyCode === 229 || event.key === 'Process'
+  return (
+    event.isComposing ||
+    event.keyCode === 229 ||
+    (event as KeyboardEvent).which === 229 ||
+    event.key === 'Process'
+  )
 }
 
 /** Whether a `keydown` matches one alternative (decision 85 rows 9 to 15). */

@@ -645,6 +645,24 @@ describe('ImageCropperController', () => {
       expect(reasons(onValueChange).at(-1)).toBe('pinch')
     })
 
+    it('ignores a foreign cancel and drops the pending commit on disable', () => {
+      vi.useFakeTimers()
+      const { viewport, controller, rerender, onValueCommitted } = setup()
+      const first = { clientX: 150, clientY: 150, pointerId: 1 }
+      const second = { ...first, clientX: 250, pointerId: 2 }
+      pointer('pointerdown', viewport, first)
+      pointer('pointerdown', viewport, second)
+      pointer('pointercancel', viewport, { ...first, pointerId: 3 })
+      expect(controller.getSnapshot().model.state.gesture).toBe('pinch')
+      pointer('pointermove', viewport, { ...second, clientX: 300 })
+      rerender({ disabled: true })
+      rerender({ disabled: false })
+      expect(controller.getSnapshot().model.state.gesture).toBeNull()
+      pointer('pointerup', viewport, second)
+      vi.advanceTimersByTime(301)
+      expect(onValueCommitted).not.toHaveBeenCalled()
+    })
+
     it('commits 300 ms after the pinch ends', () => {
       vi.useFakeTimers()
       const { viewport, onValueCommitted } = setup({ fixedArea: true })

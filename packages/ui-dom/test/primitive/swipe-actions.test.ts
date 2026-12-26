@@ -226,6 +226,14 @@ describe.skipIf(!isJSDOM)('swipeActionsPrimitive', () => {
       expect(capture).toHaveBeenCalledTimes(1)
     })
 
+    it('cancels a claimed swipe when the content loses capture', () => {
+      const row = render()
+      const gesture = drag(row.link, [-100])
+      pointer(row.content, 'lostpointercapture')
+      gesture.release()
+      expect(row.openSide()).toBe(null)
+    })
+
     it('goes back to where it was when the browser takes the pointer', () => {
       const onOpenSideChange = vi.fn()
       const row = render({ options: { onOpenSideChange, defaultOpenSide: 'end' } })

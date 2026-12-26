@@ -45,6 +45,8 @@ const click = (target: EventTarget, detail: number, pointerType?: string) => {
 }
 const keydown = (key: string, init: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  // A browser ignores `which` in the init.
+  if (init.which) Object.defineProperty(event, 'which', { value: init.which })
   document.body.dispatchEvent(event)
   return event
 }
@@ -238,6 +240,10 @@ describe('LongPressController', () => {
           document.body.append(other)
           fire(other, 'scroll', { bubbles: false })
         },
+      },
+      {
+        name: 'Escape with legacy composition',
+        act: () => keydown('Escape', { which: 229 }),
       },
       {
         name: 'Escape in a composition',

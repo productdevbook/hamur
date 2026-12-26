@@ -16,7 +16,7 @@ import {
   ref,
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Linked, ResolvedOptions } from '@hamur/ui-core/primitive/index'
-import { FormReset } from './form-reset'
+import { FormReset, onFormSubmit } from './form-reset'
 import { getOrCreate, registerInputIdFromApi, registerInputIdFromPart } from './root-input'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest } from '@hamur/ui-utils/shadowDom'
@@ -131,11 +131,7 @@ export class PasswordInputController {
       toggle.addEventListener('keydown', this.handleKeyDown, { signal })
       toggle.addEventListener('click', this.handleClick, { signal })
     }
-    if (input?.hasAttribute('form')) {
-      input.getRootNode().addEventListener('submit', this.handleSubmit, { signal, capture: true })
-    } else {
-      this.form?.addEventListener('submit', this.handleSubmit, { signal })
-    }
+    if (input) signal.onabort = onFormSubmit(input, () => input.form, this.handleSubmit)
     this.formReset.sync(input)
     if (input) {
       ownerWindow(input).addEventListener('pageshow', this.handlePageShow, { signal })
@@ -217,7 +213,6 @@ export class PasswordInputController {
   }
 
   private handleSubmit = (event: Event) => {
-    if (event.target !== this.input?.form) return
     if (this.hide(REASONS.formSubmit, event)) {
       this.applyVisible(false)
     }

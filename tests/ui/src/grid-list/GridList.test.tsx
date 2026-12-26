@@ -598,6 +598,20 @@ describe('<GridList />', () => {
       expect(row('report')).toHaveFocus()
     })
 
+    it('reads moved siblings before the observer runs', async () => {
+      const { user } = await render(<Files />)
+      await user.tab()
+      const current = row('report')
+      expect(current).toHaveFocus()
+      await act(async () => {
+        row('notes').before(row('photo'))
+        current.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+        )
+      })
+      expect(row('photo')).toHaveFocus()
+    })
+
     it('follows keyed rows reordered below focus', async () => {
       const { user, setProps } = await render(<Files />)
 
@@ -1469,6 +1483,19 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['report', 'photo'])
       await user.click(indicator('report'))
       expect(selected()).toEqual(['photo'])
+    })
+
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-grid-list')) details.cancel()
+      })
+      const rootProps = { ...multiple, value: [], onValueChange }
+      const { user } = await render(<Files rootProps={rootProps} />)
+      await user.click(content('report'))
+      await user.keyboard('{Shift>}')
+      await user.click(content('photo'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['photo'])
     })
 
     it('keeps the range anchor after a canceled toggle', async () => {

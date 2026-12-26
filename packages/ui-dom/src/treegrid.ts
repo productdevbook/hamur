@@ -1,3 +1,4 @@
+import { RegistrationOrder, sectionOf } from './document-order'
 import {
   REASONS,
   compareItemEquality,
@@ -50,7 +51,13 @@ import {
   isCellElement,
 } from './cell-controls'
 import { hasTextSelectionIn, isInsideControl } from './surface-press'
-import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
+import {
+  ChildLoader,
+  checkRange,
+  countChecked,
+  selectAllBranches,
+  toggleBranch,
+} from './child-loader'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'
@@ -240,8 +247,6 @@ interface Snapshot {
   isExpanded(node: TreeNode): boolean
 }
 
-const SECTION_ORDER: Record<TreegridSection, number> = { header: 0, body: 1, footer: 2 }
-
 const SELECTION_MOVES = new Set<TreegridKeyMove>([
   'up',
   'down',
@@ -264,12 +269,10 @@ export class TreegridController {
   private cellTargets = new Map<HTMLElement, boolean>()
   private listeners = new Set<() => void>()
   private changeCount = 0
-  private registryRevision = 0
+  private order = new RegistrationOrder(this.registrations, () => this.scheduleNotify(), sectionOf)
   private modelRevision = 0
   private focusRevision = 0
   private notifyScheduled = false
-  private ordered: RowRegistration[] = []
-  private orderedRevision = -1
   private snapshot: Snapshot | null = null
   private snapshotKey: unknown[] = []
   private tabStopNode: { key: unknown[]; node: TreeNode | null } | null = null
@@ -282,7 +285,6 @@ export class TreegridController {
   private status = new LiveStatus()
   private root: HTMLElement | null = null
   private lastSort: DataTableSort | undefined = undefined
-  private cascadeAnchor: { value: unknown; baseValue: unknown[] } | null = null
   private typeahead: Typeahead
   private labelsList: Array<string | null> = []
   private typeaheadIndex = -1
@@ -400,7 +402,7 @@ export class TreegridController {
   /** Registers a mounted row; returns the cleanup for when it unmounts. */
   registerRow = (element: HTMLElement, getMeta: () => TreegridRowMeta) => {
     this.registrations.set(element, { element, getMeta })
-    this.registryRevision += 1
+    this.order.invalidate()
     if (this.pending) {
       this.pendingTimeout.start(0, () => this.flushPending())
     }
@@ -410,7 +412,7 @@ export class TreegridController {
       const wasFocused = contains(element, activeElement(doc)) || this.focusedRow === element
       const meta = getMeta()
       this.registrations.delete(element)
-      this.registryRevision += 1
+      this.order.invalidate()
       if (wasFocused) {
         const column = this.remembered?.column ?? null
         this.focusedRow = null
@@ -427,13 +429,13 @@ export class TreegridController {
 
   /** A mounted row's meta changed: read it again. */
   rowChanged() {
-    this.registryRevision += 1
+    this.order.invalidate()
     this.scheduleNotify()
   }
 
   /** Rows may have moved in the DOM: the order is read again when next needed. */
   invalidateOrder() {
-    this.orderedRevision = -1
+    this.order.invalidate()
   }
 
   /** Registers a ColumnHeader, for the column name the sort announcement reads. */
@@ -473,31 +475,8 @@ export class TreegridController {
     )
   }
 
-  private getOrdered() {
-    if (this.orderedRevision === this.registryRevision) {
-      return this.ordered
-    }
-    const list = Array.from(this.registrations.values()).filter(
-      (entry) => entry.element.isConnected,
-    )
-    list.sort((a, b) => {
-      const section = SECTION_ORDER[a.getMeta().section] - SECTION_ORDER[b.getMeta().section]
-      if (section !== 0) {
-        return section
-      }
-      return a.element === b.element
-        ? 0
-        : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
-          ? -1
-          : 1
-    })
-    this.ordered = list
-    this.orderedRevision = this.registryRevision
-    return list
-  }
-
   private getSection(section: TreegridSection) {
-    return this.getOrdered().filter((entry) => entry.getMeta().section === section)
+    return this.order.read().filter((entry) => entry.getMeta().section === section)
   }
 
   private findRow(target: EventTarget | null): RowRegistration | undefined {
@@ -647,7 +626,7 @@ export class TreegridController {
 
   /** The mounted body rows, by node. */
   private getBodyElements(snapshot: Snapshot) {
-    const key = [this.registryRevision, snapshot]
+    const key = [this.order.revision, snapshot]
     if (this.elements && key.every((entry, index) => entry === this.elements!.key[index])) {
       return this.elements.map
     }
@@ -904,6 +883,7 @@ export class TreegridController {
       this.root.removeEventListener('focusout', this.handleFocusOut)
       this.tabEntry.setRoot(null)
     }
+    this.order.invalidate()
     this.root = element
     if (element) {
       element.addEventListener('focusin', this.handleFocusIn)
@@ -923,7 +903,6 @@ export class TreegridController {
   }
 
   private handleFocusIn = (event: FocusEvent) => {
-    this.invalidateOrder()
     const target = getTarget(event) as Element | null
     if (this.tabEntry.isRedirected(target) || !target || this.isInNested(target)) {
       return
@@ -1259,24 +1238,24 @@ export class TreegridController {
     this.loader.select(toggleBranch(node.value, options.force), (next) => {
       const params = this.getParams()
       if (params.disallowEmptySelection && !next.length) return
-      this.cascadeAnchor = { value: node.value, baseValue: next }
-      if (params.commit(next, reason, event) && options.announce) {
-        this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
-      }
+      if (!params.commit(next, reason, event)) return
+      this.selection.effects.stage(next, { value: node.value, baseValue: next }, () => {
+        if (options.announce)
+          this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
+      })
     })
   }
 
   /** Selects the rows from the anchor to the visible row at `target`. */
   private selectRange(target: number, reason: TreegridCommitReason, event: Event) {
-    const params = this.getParams()
     const view = this.createBodyView()
     if (!this.isCascade()) {
       this.selection.selectRange(view, target, reason, event)
       return
     }
     const rows = this.getSnapshot().rows
-    this.cascadeAnchor ??= { value: rows[target].value, baseValue: toArray(params.getValue()) }
-    const anchor = this.cascadeAnchor
+    this.selection.ensureAnchor(rows[target].value)
+    const anchor = this.selection.effects.anchor!
     const anchorIndex = view.indexOf(anchor.value)
     const from = Math.min(anchorIndex === -1 ? target : anchorIndex, target)
     const to = Math.max(anchorIndex === -1 ? target : anchorIndex, target)
@@ -1286,27 +1265,11 @@ export class TreegridController {
       .map((row) => row.value)
     this.loader.select(checkRange(items, anchor.baseValue), (value) => {
       if (this.getParams().commit(value, reason, event)) {
-        this.announce({ type: 'selectedCount', count: this.countChecked(value) })
+        this.selection.effects.stage(value, anchor, () =>
+          this.announce({ type: 'selectedCount', count: countChecked(this.getSnapshot()) }),
+        )
       }
     })
-  }
-
-  private ensureAnchor(value: unknown) {
-    if (this.isCascade()) {
-      this.cascadeAnchor ??= { value, baseValue: toArray(this.getParams().getValue()) }
-    } else {
-      this.selection.ensureAnchor(value)
-    }
-  }
-
-  private hasAnchor() {
-    return this.isCascade() ? this.cascadeAnchor != null : this.selection.hasAnchor
-  }
-
-  private countChecked(value: readonly unknown[]) {
-    const model = this.getSnapshot().model
-    const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, value))
-    return model.nodes.filter((node) => states.get(node) === 'checked').length
   }
 
   private selectAll(reason: TreegridCommitReason, event: Event) {
@@ -1321,12 +1284,11 @@ export class TreegridController {
     this.loader.select(selectAllBranches, (next) => {
       const latest = this.getParams()
       if (latest.disallowEmptySelection && !next.length) return
-      this.cascadeAnchor = null
-      if (!latest.commit(next, reason, event)) {
-        return
-      }
-      const count = this.countChecked(next)
-      this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+      if (!latest.commit(next, reason, event)) return
+      this.selection.effects.stage(next, null, () => {
+        const count = countChecked(this.getSnapshot())
+        this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+      })
     })
   }
 
@@ -1338,7 +1300,7 @@ export class TreegridController {
     options: { extend: boolean; announce: boolean },
   ) {
     const params = this.getParams()
-    if (options.extend && params.multiple && this.hasAnchor()) {
+    if (options.extend && params.multiple && this.selection.hasAnchor) {
       const index = this.getSnapshot().rowIndex.get(node)
       if (index !== undefined) {
         this.selectRange(index, reason, event)
@@ -1354,7 +1316,6 @@ export class TreegridController {
 
   /** A click on a row: focus it, toggle it with `expandOnPress`, then select or run `onAction`. */
   onRowClick(element: HTMLElement, rawEvent: any) {
-    this.invalidateOrder()
     const event = toNativeEvent(rawEvent) as MouseEvent
     const entry = this.registrations.get(element)
     const target = (getTarget(event) ?? rawEvent.target) as Element | null
@@ -1549,7 +1510,6 @@ export class TreegridController {
 
   /** The grid's keyboard, for a key on a row, a cell or a control inside one. */
   onKeyDown = (event: TreegridKeyboardEvent) => {
-    this.invalidateOrder()
     const root = this.root
     const target = event.target as Element | null
     if (event.defaultPrevented || !root || !target || !contains(root, target)) {
@@ -1757,7 +1717,7 @@ export class TreegridController {
     event.preventDefault()
     if (event.shiftKey) {
       if (params.multiple) {
-        this.ensureAnchor(node.value)
+        this.selection.ensureAnchor(node.value)
         this.selectRange(this.getSnapshot().rowIndex.get(node) ?? 0, 'keyboard', native)
       } else if (!this.isNodeSelected(node)) {
         this.toggleRow(node, 'keyboard', native, { announce: true })
@@ -1873,7 +1833,7 @@ export class TreegridController {
     if (to === from && (move === 'up' || move === 'down')) {
       return
     }
-    this.ensureAnchor(meta.value)
+    this.selection.ensureAnchor(meta.value)
     this.selectRange(to, 'keyboard', event)
     const row = this.getGridRows().find(
       (entry) => entry.section === 'body' && entry.position === to,
@@ -1912,7 +1872,7 @@ export class TreegridController {
     if (process.env.NODE_ENV === 'production' || !this.root) {
       return
     }
-    const ordered = this.getOrdered()
+    const ordered = this.order.read()
     const counts = new Set(ordered.map((entry) => getRowCells(entry.element).length))
     if (counts.size > 1 && this.getParams().getColumnCount?.() == null) {
       warn(

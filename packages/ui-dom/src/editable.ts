@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   EditSession,
   REASONS,
   createEditableChangeDetails,
@@ -626,7 +627,7 @@ export class EditableController {
     const event = toNativeEvent(rawEvent) as KeyboardEvent
     const target = rawEvent.currentTarget as EditableInputElement
     const multiline = target.tagName === 'TEXTAREA'
-    const composing = event.isComposing || event.keyCode === 229
+    const composing = isComposingKeyEvent(event)
     if (rawEvent.key === 'Enter' && !multiline && !composing) {
       rawEvent.preventDefault()
     }

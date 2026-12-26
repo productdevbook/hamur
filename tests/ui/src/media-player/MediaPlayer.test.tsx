@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import { createRenderer, isJSDOM } from '#test-utils'
@@ -1548,6 +1549,7 @@ describe.skipIf(!ported)('<MediaPlayer />', () => {
       await renderLoaded(<Basic />)
       await focusRoot()
 
+      expect(composingKey(root(), 'm')).toBe(true)
       const notPrevented = await pressKey(root(), 'm', { isComposing: true })
 
       expect(notPrevented).toBe(true)

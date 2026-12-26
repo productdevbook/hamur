@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { FloatingPanel } from '@base-ui/react/floating-panel'
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
@@ -1106,6 +1107,7 @@ describe('<FloatingPanel />', () => {
       const onPositionChange = vi.fn()
       await openFocused(<Basic rootProps={{ ...openDefault, onPositionChange }} />)
 
+      expect(composingKey(popup(), 'ArrowRight')).toBe(true)
       expect(await keyDown(popup(), 'ArrowRight', { isComposing: true })).toBe(true)
       expect(onPositionChange).not.toHaveBeenCalled()
     })

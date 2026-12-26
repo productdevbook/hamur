@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
@@ -1173,6 +1174,7 @@ describe.skipIf(!ported)('<Scheduler />', () => {
       await render(<Week />)
       await focus(slot(TUE('09:00')))
 
+      expect(composingKey(slot(TUE('09:00')), 'ArrowRight')).toBe(true)
       await pressKey('ArrowRight', { isComposing: true })
 
       expect(slot(TUE('09:00'))).toHaveFocus()
@@ -2416,6 +2418,18 @@ describe.skipIf(!ported)('<Scheduler />', () => {
   })
 
   describe('click-to-place', () => {
+    it('keeps the placing pointer when another pointer releases', async () => {
+      const onEventChange = vi.fn()
+      await render(<Week rootProps={{ onEventChange }} />)
+      await pickUp(screen.getByRole('button', { name: `Move event ${eventName(LUNCH)}` }))
+      const target = screen.getByRole('gridcell', { name: slotName('2026-11-12T10:00') })
+      await fireEvent.pointerDown(target, { pointerId: 7, button: 0 })
+      await fireEvent.pointerUp(target, { pointerId: 8 })
+      expect(onEventChange).not.toHaveBeenCalled()
+      await fireEvent.pointerUp(target, { pointerId: 7 })
+      expect(reasons(onEventChange)).toEqual(['pointer'])
+    })
+
     it.skipIf(isJSDOM)('drops a grabbed event on a clicked Slot, with pointer', async () => {
       const onEventChange = vi.fn()
       const { user } = await render(<Week rootProps={{ onEventChange }} />)
