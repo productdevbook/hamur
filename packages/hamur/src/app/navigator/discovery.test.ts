@@ -269,9 +269,15 @@ test("a prefetch reads the file, so the navigation after it makes no request; a 
   const { navigator, painted } = await lazyNavigator()
   try {
     expect(navigator.hasRoute("blog-slug")).toBe(true)
+    const target = { name: "blog-slug", params: { slug: "a" } }
+    const before = navigator.resolve(target)
+    expect(before).toMatchObject(target)
+    expect(navigator.resolve("/blog").name).toBe("blog")
+    expect(served.asked).toEqual([])
     expect(await navigator.prefetch("/blog/a", { data: false })).toEqual({ type: "chunks" })
     expect(served.asked).toHaveLength(1)
-    await navigator.navigate({ name: "blog-slug", params: { slug: "a" } })
+    expect(navigator.resolve(target)).toEqual(before)
+    await navigator.navigate(target)
     expect(served.asked).toHaveLength(1)
     expect(painted).toEqual(["blog-slug /blog/a"])
   } finally {

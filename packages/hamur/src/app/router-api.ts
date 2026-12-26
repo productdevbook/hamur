@@ -14,7 +14,7 @@ import {
 } from "./location.ts"
 import { queryTarget, retainTarget } from "./search-query.ts"
 import { islandNavigateError } from "./island-target.ts"
-import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
+import { createRouteTable, queryOf, type LazyRoute } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -66,10 +66,16 @@ function flatten(routes: NamedRoute[], into: RouteListEntry[] = []): RouteListEn
   return into
 }
 
+interface LocationMatch {
+  path: string
+  params: Record<string, string | string[]>
+  chain: { name: string }[]
+}
+
 export function createRouteLookup(
   routes: NamedRoute[],
   baseURL: string,
-  match?: (pathname: string) => TableMatch | undefined,
+  match?: (pathname: string) => LocationMatch | undefined,
 ): RouteLookup {
   let table: ReturnType<typeof createRouteTable> | undefined
   const find =
@@ -100,7 +106,7 @@ export function createRouteLookup(
   }
 }
 
-function locationOf(url: URL, origin: string, baseURL: string, match: TableMatch | undefined): ResolvedLocation {
+function locationOf(url: URL, origin: string, baseURL: string, match: LocationMatch | undefined): ResolvedLocation {
   const local = url.origin === origin
   return {
     href: local ? `${url.pathname}${url.search}${url.hash}` : url.href,
