@@ -325,7 +325,10 @@
               "name": "onAccept",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onAccept",
+              "via": "input"
+            },
             "solid": {
               "name": "onAccept",
               "via": "prop"
@@ -356,7 +359,10 @@
               "name": "onDismiss",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onDismiss",
+              "via": "input"
+            },
             "solid": {
               "name": "onDismiss",
               "via": "prop"
@@ -1438,30 +1444,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onAccept:missing",
-      "message": "angular Root lacks `onAccept` (expected `accept`)",
-      "allowed": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onDismiss:missing",
-      "message": "angular Root lacks `onDismiss` (expected `dismiss`)",
-      "allowed": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onAccept:extra",
-      "message": "angular Root declares `onAccept`, which React does not",
-      "allowed": "`onAccept` is a function input in Angular, not an `accept` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onDismiss:extra",
-      "message": "angular Root declares `onDismiss`, which React does not",
-      "allowed": "`onDismiss` is a function input in Angular, not an `dismiss` output: it runs before the change, so that `eventDetails.cancel()` can still stop it.",
-      "tracked": null
-    },
     {
       "id": "svelte:Input:autofocus:extra",
       "message": "svelte Input declares `autofocus`, which React does not",

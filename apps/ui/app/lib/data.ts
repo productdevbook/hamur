@@ -44,6 +44,7 @@ export interface PartData {
   frameworkOnly: Partial<Record<ApiFw, { name: string; reason: string }[]>>
   /** The custom element the part is on Web: `hamur-dialog-backdrop`. */
   element?: string
+  angularSelector?: string
   dataAttributes: Attr[]
   cssVariables: Attr[]
 }
@@ -202,8 +203,9 @@ export function propName(prop: PropData, fw: ApiFw) {
 export const hasProp = (prop: PropData, fw: ApiFw) => fw === 'react' || !!prop.frameworks[fw]
 
 /** `Dialog.Root`, or `hamurDialogRoot` for Angular; a one-part component is its own name. */
-export function partTitle(component: string, part: string, fw: ApiFw, element?: string) {
-  if (fw === 'web' && element) return `<${element}>`
+export function partTitle(component: string, part: string, fw: ApiFw, info?: PartData) {
+  if (fw === 'web' && info?.element) return `<${info.element}>`
+  if (fw === 'angular' && info?.angularSelector) return info.angularSelector
   if (fw === 'angular') return part === component ? `hamur${component}` : `hamur${component}${part}`
   return part === component ? component : `${component}.${part}`
 }

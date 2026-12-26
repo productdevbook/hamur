@@ -195,6 +195,40 @@ test("a client entry evaluated again reloads the page once while that reload is 
   }
 })
 
+test("the client entry of app.scripts: false runs with nothing but what it imports", async () => {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";` })
+  apps.push(app)
+  const devDir = await mkdtemp(join(tmpdir(), "hamur-dev-scriptless-"))
+  dirs.push(devDir)
+  const overrides = { app: { scripts: false } }
+  const virtual = createDevVirtual(await createContext({ rootDir: app.root, dev: true, overrides }), devDir)
+  await virtual.write()
+  const imported: string[] = []
+  const body = (await Bun.file(join(virtual.dir, "client-entry.ts")).text())
+    .replace(/^import (?:(?:\{ ([^}]*) \}|(\w+)) from )?"[^"]*";$/gm, (_line, named, single) => {
+      imported.push(...(named?.split(", ") ?? []), ...(single ? [single] : []))
+      return ""
+    })
+    .replaceAll("import.meta.hot", "undefined")
+  let sockets = 0
+  class Socket {
+    constructor() {
+      sockets++
+    }
+    addEventListener() {}
+  }
+  const run = new Function(...imported, "document", "location", "WebSocket", "addEventListener", "globalThis", body)
+  run(
+    ...imported.map(() => () => ({ flush() {}, status() {} })),
+    { getElementById: () => null },
+    { protocol: "http:", host: "localhost" },
+    Socket,
+    () => {},
+    {},
+  )
+  expect(sockets).toBe(1)
+})
+
 test("a hydration message of at most 64 KiB goes to onHydration; none with devServer.hydrationMismatch false", async () => {
   const { hamur, devDir, socket } = await setup()
   const seen: unknown[] = []

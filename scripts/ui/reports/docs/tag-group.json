@@ -576,7 +576,10 @@
               "name": "onRemove",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onRemove",
+              "via": "input"
+            },
             "solid": {
               "name": "onRemove",
               "via": "prop"
@@ -811,12 +814,6 @@
           {
             "name": "ref",
             "reason": "bindable element ref"
-          }
-        ],
-        "angular": [
-          {
-            "name": "onRemove",
-            "reason": "inherited from @types/react, undocumented upstream"
           }
         ],
         "solid": [
@@ -1194,7 +1191,10 @@
               "name": "onAction",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onAction",
+              "via": "input"
+            },
             "solid": {
               "name": "onAction",
               "via": "prop"
@@ -1220,10 +1220,6 @@
         "angular": [
           {
             "name": "id",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
-          {
-            "name": "onAction",
             "reason": "inherited from @types/react, undocumented upstream"
           }
         ],
@@ -1777,18 +1773,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onRemove:missing",
-      "message": "angular Root lacks `onRemove` (expected `remove`)",
-      "allowed": "`onRemove` is a function input in Angular, not a `remove` output: whether it is given decides whether Delete, Backspace and TagRemove remove a tag, and an output cannot tell whether anything listens.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Tag:onAction:missing",
-      "message": "angular Tag lacks `onAction` (expected `action`)",
-      "allowed": "A Tag's `onAction` is a function input in Angular, not an `action` output: whether a tag has an action decides what Enter does, and an output cannot tell whether anything listens.",
-      "tracked": null
-    },
     {
       "id": "web:Status:extra",
       "message": "web has a Status part, React does not",

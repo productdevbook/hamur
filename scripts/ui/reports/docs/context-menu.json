@@ -169,6 +169,7 @@
         ]
       },
       "element": "hamur-context-menu-arrow",
+      "angularSelector": "hamurMenuArrow",
       "dataAttributes": [
         {
           "name": "data-open",
@@ -336,6 +337,7 @@
         ]
       },
       "element": "hamur-context-menu-backdrop",
+      "angularSelector": "hamurMenuBackdrop",
       "dataAttributes": [
         {
           "name": "data-open",
@@ -791,6 +793,7 @@
         ]
       },
       "element": "hamur-context-menu-checkbox-item",
+      "angularSelector": "hamurMenuCheckboxItem",
       "dataAttributes": [
         {
           "name": "data-checked",
@@ -988,6 +991,7 @@
         ]
       },
       "element": "hamur-context-menu-checkbox-item-indicator",
+      "angularSelector": "hamurMenuCheckboxItemIndicator",
       "dataAttributes": [
         {
           "name": "data-checked",
@@ -1181,6 +1185,7 @@
         ]
       },
       "element": "hamur-context-menu-group",
+      "angularSelector": "hamurMenuGroup",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1342,6 +1347,7 @@
         ]
       },
       "element": "hamur-context-menu-group-label",
+      "angularSelector": "hamurMenuGroupLabel",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -1673,6 +1679,7 @@
         ]
       },
       "element": "hamur-context-menu-item",
+      "angularSelector": "hamurMenuItem",
       "dataAttributes": [
         {
           "name": "data-highlighted",
@@ -1910,6 +1917,7 @@
         ]
       },
       "element": "hamur-context-menu-link-item",
+      "angularSelector": "hamurMenuLinkItem",
       "dataAttributes": [
         {
           "name": "data-highlighted",
@@ -2135,6 +2143,7 @@
         ]
       },
       "element": "hamur-context-menu-popup",
+      "angularSelector": "hamurMenuPopup",
       "dataAttributes": [
         {
           "name": "data-open",
@@ -2384,6 +2393,7 @@
         ]
       },
       "element": "hamur-context-menu-portal",
+      "angularSelector": "hamurMenuPortal",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -2931,6 +2941,7 @@
         ]
       },
       "element": "hamur-context-menu-positioner",
+      "angularSelector": "hamurMenuPositioner",
       "dataAttributes": [
         {
           "name": "data-open",
@@ -3302,6 +3313,7 @@
         ]
       },
       "element": "hamur-context-menu-radio-group",
+      "angularSelector": "hamurMenuRadioGroup",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -3667,6 +3679,7 @@
         ]
       },
       "element": "hamur-context-menu-radio-item",
+      "angularSelector": "hamurMenuRadioItem",
       "dataAttributes": [
         {
           "name": "data-checked",
@@ -3864,6 +3877,7 @@
         ]
       },
       "element": "hamur-context-menu-radio-item-indicator",
+      "angularSelector": "hamurMenuRadioItemIndicator",
       "dataAttributes": [
         {
           "name": "data-checked",
@@ -4457,6 +4471,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurMenuSeparator",
       "dataAttributes": [
         {
           "name": "data-orientation",
@@ -4856,6 +4871,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurMenuSubmenuRoot",
       "dataAttributes": [],
       "cssVariables": []
     },
@@ -5262,6 +5278,7 @@
         ]
       },
       "element": "hamur-context-menu-submenu-trigger",
+      "angularSelector": "hamurMenuSubmenuTrigger",
       "dataAttributes": [
         {
           "name": "data-popup-open",

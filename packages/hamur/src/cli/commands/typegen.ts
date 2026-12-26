@@ -1,6 +1,12 @@
 import { join } from "node:path"
 import { createContext } from "../../build/context.ts"
-import { fetchOpenApi, isRemote, openApiCache, parseOpenApiFlag } from "../../build/typegen-openapi.ts"
+import {
+  fetchOpenApi,
+  isRemote,
+  openApiCache,
+  parseOpenApiFlag,
+  writeOpenApiCache,
+} from "../../build/typegen-openapi.ts"
 import { loadConfig } from "../../config/load.ts"
 import { buildLogger } from "../../log/index.ts"
 import { ScanError } from "../../scan/pages.ts"
@@ -33,9 +39,8 @@ export const typegen = defineCommand({
     const loaded = await loadConfig({ rootDir: root, mode, ...flagged })
     for (const [name, { source }] of Object.entries(loaded.typescript.openapi)) {
       if (!isRemote(source)) continue
-      const file = openApiCache(loaded.buildDir, name)
-      await Bun.write(file, JSON.stringify(await fetchOpenApi(name, source)))
-      out.line(`Fetched ${source} to ${file}`)
+      await writeOpenApiCache(loaded.buildDir, name, source, await fetchOpenApi(name, source))
+      out.line(`Fetched ${source} to ${openApiCache(loaded.buildDir, name)}`)
     }
     const hamur = await createContext({ rootDir: root, mode, debug, ...flagged }).catch((error: unknown) => {
       if (!waitsForFix(error)) throw error

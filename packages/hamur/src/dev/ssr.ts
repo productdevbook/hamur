@@ -999,10 +999,24 @@ export function createSsrWorkers(
         build: [...buildWarnings()],
         ...(address === undefined ? {} : { address }),
       }
-      const [response, answer] = await new Promise<[WorkerResponse, BodyInit | null]>((done) => {
-        generation.pending.set(id, (...answered) => done(answered))
+      const answered = await new Promise<[WorkerResponse, BodyInit | null] | undefined>((done) => {
+        const leave = () => {
+          if (!generation.pending.delete(id)) return
+          if (!generation.exited) generation.process.send({ cancelResponse: id } satisfies RunnerMessage)
+          if (generation.retired && idle(generation)) void end(generation)
+          done(undefined)
+        }
+        generation.pending.set(id, (...args) => {
+          request.signal.removeEventListener("abort", leave)
+          done(args)
+        })
         generation.process.send(message)
+        if (request.signal.aborted) leave()
+        else request.signal.addEventListener("abort", leave, { once: true })
       })
+      // nobody is left to read it
+      if (!answered) return text("The client went away", 499)
+      const [response, answer] = answered
       if (response.upgrade) {
         const { socket, headers } = response.upgrade
         if (upgrade?.({ generation, socket }, headers)) return undefined

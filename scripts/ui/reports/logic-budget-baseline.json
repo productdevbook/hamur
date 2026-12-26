@@ -193,7 +193,7 @@
   },
   "angle-slider": {
     "core": 210,
-    "dom": 941,
+    "dom": 943,
     "packages": {
       "react-next": {
         "lines": 520,
@@ -354,7 +354,7 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 194,
+        "lines": 196,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -951,7 +951,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 8,
+        "lines": 11,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -1009,7 +1009,7 @@
   },
   "clipboard": {
     "core": 113,
-    "dom": 546,
+    "dom": 552,
     "packages": {
       "react-next": {
         "lines": 231,
@@ -1191,7 +1191,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 567,
+        "lines": 570,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -1297,7 +1297,7 @@
   },
   "combobox": {
     "core": 803,
-    "dom": 1156,
+    "dom": 1164,
     "packages": {
       "react-next": {
         "lines": 2726,
@@ -1383,7 +1383,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 48,
+        "lines": 45,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -1575,7 +1575,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 170,
+        "lines": 180,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -1993,7 +1993,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 90,
+        "lines": 148,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -2151,7 +2151,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 22,
+        "lines": 29,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -2257,7 +2257,7 @@
   },
   "filter-dropdown": {
     "core": 0,
-    "dom": 1559,
+    "dom": 1567,
     "packages": {
       "react-next": {
         "lines": 638,
@@ -2439,7 +2439,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 7,
+        "lines": 9,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -2593,7 +2593,7 @@
   },
   "image-compare": {
     "core": 169,
-    "dom": 755,
+    "dom": 758,
     "packages": {
       "react-next": {
         "lines": 325,
@@ -2881,7 +2881,7 @@
   },
   "lightbox": {
     "core": 472,
-    "dom": 1823,
+    "dom": 1874,
     "packages": {
       "react-next": {
         "lines": 734,
@@ -3264,7 +3264,7 @@
     }
   },
   "masked-input": {
-    "core": 1009,
+    "core": 1022,
     "dom": 857,
     "packages": {
       "react-next": {
@@ -3409,7 +3409,7 @@
   },
   "menu": {
     "core": 0,
-    "dom": 4788,
+    "dom": 4790,
     "packages": {
       "react-next": {
         "lines": 2128,
@@ -3495,7 +3495,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 17,
+        "lines": 16,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -4033,7 +4033,7 @@
   },
   "otp-field": {
     "core": 323,
-    "dom": 972,
+    "dom": 980,
     "packages": {
       "react-next": {
         "lines": 384,
@@ -4167,7 +4167,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 88,
+        "lines": 87,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -4791,7 +4791,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 18,
+        "lines": 20,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -5137,7 +5137,7 @@
   },
   "scheduler": {
     "core": 2083,
-    "dom": 1477,
+    "dom": 1480,
     "packages": {
       "react-next": {
         "lines": 1194,
@@ -5233,7 +5233,7 @@
   },
   "search-field": {
     "core": 202,
-    "dom": 710,
+    "dom": 718,
     "packages": {
       "react-next": {
         "lines": 386,
@@ -5761,7 +5761,7 @@
   },
   "splitter": {
     "core": 908,
-    "dom": 1616,
+    "dom": 1637,
     "packages": {
       "react-next": {
         "lines": 358,
@@ -5799,7 +5799,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 59,
+        "lines": 58,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -5857,7 +5857,7 @@
   },
   "stepper": {
     "core": 394,
-    "dom": 2187,
+    "dom": 2233,
     "packages": {
       "react-next": {
         "lines": 769,
@@ -5895,7 +5895,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 151,
+        "lines": 150,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6183,7 +6183,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 30,
+        "lines": 29,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6241,7 +6241,7 @@
   },
   "tags-input": {
     "core": 421,
-    "dom": 1738,
+    "dom": 1742,
     "packages": {
       "react-next": {
         "lines": 705,
@@ -6529,7 +6529,7 @@
   },
   "toast": {
     "core": 341,
-    "dom": 1702,
+    "dom": 1703,
     "packages": {
       "react-next": {
         "lines": 913,
@@ -6759,7 +6759,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 41,
+        "lines": 45,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6817,7 +6817,7 @@
   },
   "tour": {
     "core": 555,
-    "dom": 960,
+    "dom": 973,
     "packages": {
       "react-next": {
         "lines": 1083,
@@ -7815,7 +7815,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 1177,
+        "lines": 1179,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -7824,8 +7824,8 @@
     }
   },
   "internals": {
-    "core": 8525,
-    "dom": 48654,
+    "core": 8539,
+    "dom": 48667,
     "packages": {
       "react-next": {
         "lines": 5175,
@@ -7863,7 +7863,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 4542,
+        "lines": 4607,
         "addEventListener": 15,
         "setTimeout": 1,
         "requestAnimationFrame": 0,

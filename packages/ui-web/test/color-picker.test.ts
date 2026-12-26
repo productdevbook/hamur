@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/color-picker/index'
@@ -93,4 +93,24 @@ describe('ColorPicker value attribute', () => {
     await tick()
     expect(submitted(container.querySelector('form')!)).toEqual([['color', '#6699cc']])
   })
+})
+
+it('exposes popup actions and reports completed transitions', async () => {
+  const picker = document.createElement('hamur-color-picker')
+  const actionsRef: { current: { close(): void; unmount(): void } | null } = { current: null }
+  const done = vi.fn()
+  Object.assign(picker, { actionsRef, onOpenChangeComplete: done })
+  picker.innerHTML = `<hamur-color-picker-trigger><button>Open</button></hamur-color-picker-trigger>
+    <hamur-color-picker-portal><hamur-color-picker-positioner>
+      <hamur-color-picker-popup aria-label="Color"></hamur-color-picker-popup>
+    </hamur-color-picker-positioner></hamur-color-picker-portal>`
+  document.body.append(picker)
+  await tick()
+  picker.querySelector('button')!.click()
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(true))
+  expect(actionsRef.current!.close()).toBeUndefined()
+  await vi.waitFor(() => expect(done).toHaveBeenCalledWith(false))
+  expect(actionsRef.current!.unmount()).toBeUndefined()
+  picker.remove()
+  await vi.waitFor(() => expect(actionsRef.current).toBeNull())
 })

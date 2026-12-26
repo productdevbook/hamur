@@ -8,6 +8,7 @@ import { createAppHandler } from "../runtime/handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { emitAppEvent } from "../server/app-events.ts"
 import { readEventNames, readListener } from "../scan/events.ts"
+import { readTaskDescription } from "../scan/tasks.ts"
 import { createContext } from "./context.ts"
 import { tasksModule } from "./tasks.ts"
 
@@ -127,6 +128,10 @@ test("event names and listener options are read beside comments", () => {
   ).toEqual(["user.registered", "user.left", "ping"])
   const listener = `export default defineListener({ /* a */ on /* b */: "user.left", queue /* c */: true, run() {} })`
   expect(readListener(listener, "server/listeners/a.ts")).toEqual({ on: "user.left", queue: true })
+  const before = `export default defineListener({ on: /* note */ "user.left" /* after */, run() {} })`
+  expect(readListener(before, "server/listeners/a.ts").on).toBe("user.left")
+  const task = `export default defineTask({ description: /* note */ "Prunes", run() {} })`
+  expect(readTaskDescription(task, "server/tasks/a.ts")).toBe("Prunes")
 })
 
 test("every app events file error has its message", async () => {

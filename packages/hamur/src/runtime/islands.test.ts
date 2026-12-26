@@ -814,6 +814,29 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
 })
 
+test("an island put back while it waits on its directive starts once", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    const directives: Array<() => Promise<void>> = []
+    startIslands(
+      { libraries: ["react"] },
+      withApp(async (specifier) => {
+        if (specifier.includes("island-libraries/")) return entry as never
+        if (specifier.includes("island-directives/"))
+          return { default: (load: () => Promise<void>) => void directives.push(load) }
+        return { default: () => {} }
+      }),
+    )
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    const el = make({ component: "#hamur-chunk/islands/Toggle", library: "react", on: "time:1" })
+    await settle()
+    await putBack(el, settle)
+    for (const load of directives) await load()
+    await settle()
+    expect(calls).toEqual(["hydrate #hamur-chunk/islands/Counter", "hydrate #hamur-chunk/islands/Toggle"])
+  }))
+
 /** The page's `MutationObserver` and the `<hamur-island>` elements it holds; each call reports one change to every observer. */
 function observeMade(present: IslandElement[]) {
   const callbacks: MutationCallback[] = []
@@ -1720,6 +1743,31 @@ test("a swap's page:start and page:finish say how the page was reached", () =>
     host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0, "replace")
     await settle()
     expect(seen).toEqual(["start /a pop", "finish /a pop", "start /b replace", "finish /b replace"])
+  }))
+
+test("an island page runs a dependency of a dependency when both have names other than their files", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, plugins: ["a.ts"] })
+    const ran: string[] = []
+    const record = (file: string, plugin: unknown) => ({
+      name: file,
+      file: `${file}.ts`,
+      load: async () => ({ default: plugin }),
+    })
+    startIslands(
+      {
+        libraries: ["react"],
+        plugins: [
+          record("c", { name: "base", setup: () => void ran.push("base") }),
+          record("b", { name: "middle", dependsOn: ["base"], setup: () => void ran.push("middle") }),
+          record("a", { dependsOn: ["middle"], setup: () => void ran.push("top") }),
+        ],
+      },
+      withEntry(quietEntry),
+    )
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    expect(ran).toEqual(["base", "middle", "top"])
   }))
 
 test("a page that lists no plugin loads none and makes no islands' app for an island that does not read it", () =>

@@ -126,17 +126,14 @@ function expectedChannel(framework: Framework, prop: string, native: boolean): C
   return { name: prop, via: framework === 'angular' ? 'input' : 'prop', declared: true }
 }
 
-/**
- * A declared adapter name that serves the React prop: the expected channel, or for Vue an `onX`
- * callback prop in place of the `x` emit (Vue binds `@x` to a declared `onX` prop).
- */
 function findName(framework: Framework, names: AdapterName[], prop: string, channel: Channel) {
   const kind = channel.via === 'emit' || channel.via === 'output' ? 'event' : 'prop'
   const found = names.find((n) => n.name === channel.name && n.kind === kind)
-  if (found || framework !== 'vue' || !/^on[A-Z]/.test(prop))
+  if (found || (framework !== 'vue' && framework !== 'angular') || !/^on[A-Z]/.test(prop))
     return found ? { found, channel } : null
   const callback = names.find((n) => n.name === prop && n.kind === 'prop')
-  return callback ? { found: callback, channel: { name: prop, via: 'prop', declared: true } } : null
+  const via = framework === 'angular' ? 'input' : 'prop'
+  return callback ? { found: callback, channel: { name: prop, via, declared: true } } : null
 }
 
 /**
@@ -627,6 +624,8 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
     const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length)
     const props = part.props.toSorted((a, b) => rank(a.name) - rank(b.name))
     const { perProp, frameworkOnly } = frameworkNames({ ...part, props })
+    const angularSelector = adapters.angular.selectors?.get(part.name)
+    const conventional = `hamur${next.namespace}${part.name === next.namespace ? '' : part.name}`
     return {
       name: part.name,
       export: part.export,
@@ -646,6 +645,7 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
       })),
       frameworkOnly,
       element: webPartOf(part.name)?.tag ?? null,
+      ...(angularSelector && angularSelector !== conventional && { angularSelector }),
       dataAttributes:
         onPrimitive && props.some((prop) => prop.name === 'render')
           ? [...part.dataAttributes, { name: DATA_SLOT, description: SLOT_TEXT }]

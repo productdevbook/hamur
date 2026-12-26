@@ -442,7 +442,9 @@ export function startIslands(
       ),
     )
   globals[appGlobal("_islands")] = contextOf
-  const started = new WeakSet<Element>()
+  // The mark of each element's start: one that left the document loses it, and what that start still waits for does nothing.
+  const started = new WeakMap<Element, object>()
+  const taken = new WeakSet<Element>()
   // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
   const emptied = new WeakSet<Element>()
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
@@ -490,20 +492,34 @@ export function startIslands(
     connectedCallback(): void {
       const name = libraryOf(this)
       if (name === undefined || started.has(this)) return
-      started.add(this)
-      const report = (error: unknown) => reportThrough(contextOf, this, error)
+      const mark = {}
+      started.set(this, mark)
+      const stale = () => started.get(this) !== mark
+      const report = (error: unknown) => {
+        if (!stale()) reportThrough(contextOf, this, error)
+      }
       const context = appLibraries.includes(name)
         ? contextOf
         : () => contextWithoutApp(name, islandRoute(payload), base)
-      hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
+      hydrateElement(this, entryOf(name), context, load, {
+        fresh: emptied.has(this),
+        taking: () => taken.add(this),
+        failed: report,
+        stale,
+      }).catch(report)
     }
     disconnectedCallback(): void {
-      const name = libraryOf(this)
-      const entry = name === undefined ? undefined : loadedEntries.get(name)
+      if (!started.has(this)) return
+      const entry = taken.has(this) ? loadedEntries.get(this.getAttribute("library")!) : undefined
       if (entry)
         releaseElement(this, entry, () => {
           started.delete(this)
+          taken.delete(this)
           emptied.add(this)
+        })
+      else
+        queueMicrotask(() => {
+          if (!this.isConnected) started.delete(this)
         })
     }
   }

@@ -1122,7 +1122,7 @@ export function createNavigate(context: NavigateState) {
         const waiting = onNavigateHooks(record.nav)
         if (waiting) {
           await waiting
-          if (stale()) return
+          if (stale()) return dropStyles(id, await cssLoad)
         }
       }
       if (caught.failure) {
@@ -1162,7 +1162,7 @@ export function createNavigate(context: NavigateState) {
         dropStyles(id, await cssLoad)
         return fail(error)
       }
-      if (stale()) return
+      if (stale()) return dropStyles(id, await cssLoad)
       const ends = slotData.find(({ result }) => result.type !== "data")?.result
       if (rounds?.again(ends)) continue
       for (const { slot, result } of slotData) {
@@ -1201,7 +1201,7 @@ export function createNavigate(context: NavigateState) {
           dropStyles(id, await cssLoad)
           return fail(error)
         }
-        if (stale()) return
+        if (stale()) return dropStyles(id, await cssLoad)
         if (markup === undefined) {
           dropStyles(id, await cssLoad)
           return fullLoad()
@@ -1212,7 +1212,7 @@ export function createNavigate(context: NavigateState) {
       if (!minimum) holdDecided = true
       if (minimum) {
         await minimum
-        if (stale()) return
+        if (stale()) return dropStyles(id, await cssLoad)
       }
       // The last check of what the page shows: nothing waits between here and its commit.
       if (!rounds?.again()) break

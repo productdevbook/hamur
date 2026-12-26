@@ -356,6 +356,17 @@ test("useAnnouncer({ politeness }) is the default of its set", () => {
   expect(store.get().politeness).toBe("polite")
 })
 
+test("a message on its way when the only Announcer goes away is written into a region made before it", () => {
+  const store = createAnnouncer(app())
+  const unmount = store.mount()
+  store.set("Saved")
+  unmount()
+  const polite = regionOf("__hamur_announcer_polite")!
+  expect(polite.textContent).toBe("")
+  jest.advanceTimersByTime(50)
+  expect(polite.textContent).toBe("Saved")
+})
+
 test("a mounted Announcer removes the regions the store made, and the store makes none while it is mounted", () => {
   const store = createAnnouncer(app())
   store.polite("x")

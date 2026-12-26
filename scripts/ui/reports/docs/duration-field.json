@@ -1385,39 +1385,9 @@
   "otherExports": [],
   "parity": [
     {
-      "id": "angular:Root:forceLeadingZeros:extra",
-      "message": "angular Root declares `forceLeadingZeros`, which React does not",
-      "allowed": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:placeholderValue:extra",
-      "message": "angular Root declares `placeholderValue`, which React does not",
-      "allowed": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:today:extra",
-      "message": "angular Root declares `today`, which React does not",
-      "allowed": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:timeZone:extra",
-      "message": "angular Root declares `timeZone`, which React does not",
-      "allowed": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
-      "tracked": null
-    },
-    {
       "id": "angular:Root:isFocusInside:extra",
       "message": "angular Root declares `isFocusInside`, which React does not",
       "allowed": "An input of the Angular base class the segment field Roots share, which a picker sets.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:incompleteChange:extra",
-      "message": "angular Root declares `incompleteChange`, which React does not",
-      "allowed": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
       "tracked": null
     },
     {

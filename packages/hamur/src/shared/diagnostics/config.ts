@@ -1948,4 +1948,11 @@ export const DIAGNOSTICS = {
     cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads.",
     fix: "Write the key the message names, or remove it.",
   },
+  HAMUR_E0290: {
+    title: "hamur dev stop does not signal process 1",
+    message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container",
+    cause:
+      "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container.",
+    fix: "Stop the container, or press Ctrl+C where `hamur dev` runs.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -109,6 +109,7 @@ import {
   isFullPayload,
   isFullRender,
   isPrerender,
+  prerenderFields,
   markMiddlewareRedirect,
   shellBuildOf,
 } from "../../shared/prerender.ts"
@@ -832,7 +833,7 @@ export async function pageResponse(
       config: configsOf(event).config,
       serverRendered,
       ...(Object.keys(readData).length ? { loadedAt } : {}),
-      ...(isPrerender(inputOf(event)) ? { prerendered: true } : {}),
+      ...prerenderFields(inputOf(event)),
       ...(isDraftRequest(event) ? { draft: true } : {}),
       ...(await buildIdField()),
       ...deploymentField,

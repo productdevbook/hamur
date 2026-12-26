@@ -53,6 +53,7 @@ import {
   unknownHookWarnings,
   validateConfig,
 } from "./validate.ts"
+import { EXPERIMENTAL_CONFIG, sectionProblems } from "./schema.ts"
 import { readImportSources } from "./imports.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -340,14 +341,15 @@ export async function openConfig(options: Omit<LoadConfigOptions, "onResolved"> 
         problems.push(`devServer.handlers[${index}].handler ${JSON.stringify(entry.handler)} does not exist`)
     }
   }
-  if (problems.length)
-    throw new ConfigError(
+  const invalid = (lines: string[]) =>
+    new ConfigError(
       "HAMUR_E0018",
       diagnostic("HAMUR_E0018", {
         file: file ? basename(file) : "overrides",
-        problems: problems.map((line) => `  ${line}`).join("\n"),
+        problems: lines.map((line) => `  ${line}`).join("\n"),
       }),
     )
+  if (problems.length) throw invalid(problems)
   const keyLevel =
     !options.debug &&
     readLogEnv(process.env).level === undefined &&
@@ -448,6 +450,12 @@ export async function openConfig(options: Omit<LoadConfigOptions, "onResolved"> 
   const absolute = (value: string | undefined, fallback: string) => resolve(root, value ?? fallback)
 
   const framework = merged.framework ?? (await detectFramework(root))
+  // the validation above had no framework to compare experimental.islandLibraries with
+  if (merged.framework === undefined) {
+    const late: string[] = []
+    sectionProblems("experimental", EXPERIMENTAL_CONFIG, merged.experimental, { framework }, late)
+    if (late.length) throw invalid(late.map((line) => withSource(line, sets, rcFiles, aboveRc)))
+  }
   const libraries: unknown[] = Array.isArray(merged.experimental?.islandLibraries)
     ? merged.experimental.islandLibraries
     : []

@@ -1363,3 +1363,54 @@ test("on cloudflare a queue binding the worker's env lacks rejects at the call w
     ),
   )
 })
+
+test("close also waits for the work a run adds while closing", async () => {
+  let first!: () => void
+  let second!: () => void
+  let done = false
+  const handler = app([
+    entry(
+      "bg",
+      defineTask({
+        run(_: undefined, given) {
+          given.waitUntil(
+            new Promise<void>((resolve) => (first = resolve)).then(() =>
+              given.waitUntil(new Promise<void>((resolve) => (second = resolve)).then(() => void (done = true))),
+            ),
+          )
+        },
+      }),
+    ),
+  ])
+  await runScheduled("0 9 * * *", ["bg"], Date.now())
+  let closed = false
+  const closing = handler.close().then(() => void (closed = true))
+  await tick()
+  first()
+  await tick()
+  expect(closed).toBe(false)
+  second()
+  await closing
+  expect(done).toBe(true)
+})
+
+test("a task started by a task hands its work to the platform's waitUntil", async () => {
+  const waited: Promise<unknown>[] = []
+  const waitUntil = (promise: Promise<unknown>) => void waited.push(promise)
+  const handler = app(
+    [
+      entry("inner", defineTask({ run: (_: undefined, given) => given.waitUntil(Promise.resolve("inner")) })),
+      entry("outer", defineTask({ run: () => runTask("inner") })),
+    ],
+    {
+      serverRoutes: rawRoutes([
+        { name: "r", path: "/r", handler: async () => ({ default: async () => (await runTask("outer"), "ok") }) },
+      ]),
+    },
+  )
+  await runScheduled("0 9 * * *", ["outer"], Date.now(), waitUntil)
+  expect(await Promise.all(waited)).toContain("inner")
+  waited.length = 0
+  await (await handler.fetch(new Request("http://localhost/r"), { waitUntil })).text()
+  expect(await Promise.all(waited)).toContain("inner")
+})

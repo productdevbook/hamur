@@ -10,6 +10,8 @@ export interface PrecacheManifest {
   staticOutput?: boolean
   /** The URL of the manifest a server preset answers per request, which no list can hold. */
   webManifest?: string
+  /** `<baseURL><app.buildAssetsDir>`, which tells an unscoped cache of this app from another app's; absent when the directory is the root. */
+  assets?: string
   /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
   fallback?: {
     url: string
@@ -44,10 +46,31 @@ export interface PrecacheScope {
 export const DEFAULT_MAX_FILE_SIZE = 2_097_152
 export const DEFAULT_MAX_ANSWERS = 50
 
-const PREFIX = "hamur-"
 const VERSION_FILE = "_version.json"
 const BUILD_HEADER = "x-hamur-build"
 const NAMED_BUILD = /"buildId":"[0-9a-f]{16}"/
+
+/** What the name of every cache of the app at `baseURL` starts with. */
+export const cachePrefix = (baseURL: string): string => `hamur:${baseURL.replace(/\/+$/, "")}/:`
+
+// The unregistering worker holds the text of this function, so it reads nothing outside of it.
+/** Deletes the caches named with `prefix` but those in `keep`, and each unscoped `hamur-<revision>` pair that holds a file below `assets`. */
+export async function deleteCaches(
+  caches: CacheStorage,
+  prefix: string,
+  assets: string | undefined,
+  keep: readonly string[],
+): Promise<void> {
+  const own: string[] = []
+  for (const name of await caches.keys()) {
+    if (name.startsWith(prefix)) own.push(name)
+    else if (assets !== undefined && /^hamur-[0-9a-f]{16}$/.test(name)) {
+      const files = await (await caches.open(name)).keys()
+      if (files.some((file) => file.url.startsWith(assets))) own.push(name, `${name}-answers`)
+    }
+  }
+  await Promise.all(own.filter((name) => !keep.includes(name)).map((name) => caches.delete(name)))
+}
 
 /** The listeners of `precache()`; `revision` `"dev"` adds only `message` and `activate`. */
 export function createPrecache(
@@ -59,9 +82,11 @@ export function createPrecache(
       throw new TypeError(`precache() maxAnswers must be an integer of 0 or more (got ${JSON.stringify(maxAnswers)})`)
     const { origin } = scope.location
     const base = `${manifest.baseURL.replace(/\/+$/, "")}/`
-    const cacheName = `${PREFIX}${manifest.revision}`
-    const answersName = `${cacheName}-answers`
+    const prefix = cachePrefix(manifest.baseURL)
+    const cacheName = `${prefix}${manifest.revision}`
+    const answersName = `${cacheName}:answers`
     const absolute = (url: string): string => new URL(url, origin).href
+    const assets = manifest.assets === undefined ? undefined : absolute(manifest.assets)
     const files = [...manifest.immutable, ...manifest.publicFiles]
       .filter((file) => file.size <= maxFileSize)
       .map((file) => absolute(file.url))
@@ -87,15 +112,7 @@ export function createPrecache(
 
     scope.addEventListener("activate", (event: ExtendableEvent) => {
       event.waitUntil(
-        scope.caches
-          .keys()
-          .then((names) =>
-            Promise.all(
-              names
-                .filter((name) => name.startsWith(PREFIX) && name !== cacheName && name !== answersName)
-                .map((name) => scope.caches.delete(name)),
-            ),
-          )
+        deleteCaches(scope.caches, prefix, assets, [cacheName, answersName])
           .then(() => scope.clients.claim())
           .then(() => enablePreload()),
       )
