@@ -1,6 +1,6 @@
 import { type RequestInput } from "../../shared/request-input.ts"
 import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
-import { expandOptional, MalformedPathError, parsePattern } from "../../router/index.ts"
+import { expandOptional, MalformedPathError, parsePattern, type RequestPath } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
@@ -228,8 +228,8 @@ export function createFinder({
     return entry
   }
 
-  const routeAt = (path: string) => refused(() => serverRouter.at(path))
-  const pageAt = (path: string) => refused(() => table.match(path))
+  const routeAt = (path: string, shared: RequestPath) => refused(() => serverRouter.at(path, shared))
+  const pageAt = (path: string, shared?: RequestPath) => refused(() => table.match(path, shared))
   const lowerCasedOf = (page: TableMatch | undefined) => page?.canonical && `${base}${page.canonical}`
 
   const slashedOf = (path: string): string | undefined => {
@@ -238,8 +238,9 @@ export function createFinder({
   }
 
   const resolve = (path: string): PathFacts => {
-    const routed = routeAt(path)
-    const paged = pageAt(path)
+    const shared = {}
+    const routed = routeAt(path, shared)
+    const paged = pageAt(path, shared)
     return {
       entry: entryOf(routed, paged),
       params: routed.value?.params ?? {},
@@ -251,7 +252,8 @@ export function createFinder({
   }
 
   const matchedWhenRead = (path: string, method: string): Found => {
-    const routed = routeAt(path)
+    const shared = {}
+    const routed = routeAt(path, shared)
     const own = terminalOf(entryOf(routed, { value: undefined, malformed: false }), method)
     const asksPage = own.kind === "handler" ? reads(method) : own.kind === "options" || own.kind === "not allowed"
     return {
@@ -259,16 +261,16 @@ export function createFinder({
       params: routed.value?.params ?? {},
       file: servesFile(path),
       get terminal() {
-        return asksPage ? terminalOf(entryOf(routed, pageAt(path)), method) : own
+        return asksPage ? terminalOf(entryOf(routed, pageAt(path, shared)), method) : own
       },
       get entry() {
-        return entryOf(routed, pageAt(path))
+        return entryOf(routed, pageAt(path, shared))
       },
       get page() {
-        return pageAt(path).value
+        return pageAt(path, shared).value
       },
       get lowerCased() {
-        return lowerCasedOf(pageAt(path).value)
+        return lowerCasedOf(pageAt(path, shared).value)
       },
       get slashed() {
         return slashedOf(path)
