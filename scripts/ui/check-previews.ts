@@ -16,6 +16,61 @@ try {
   }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  if (!process.argv[2] || process.argv[2] === 'narrow') {
+    const { registry } = await import('../../packages/ui/registry.ts')
+    const failures: string[] = []
+    await Promise.all(['react', 'vue', 'svelte', 'solid', 'angular'].map(async (fw) => {
+      const narrow = await browser.newPage({ viewport: { width: 320, height: 900 }, reducedMotion: 'reduce' })
+      const seen = new Set<string>()
+      for (const { name, type } of registry) {
+        if (type !== 'registry:ui') continue
+        await narrow.goto(site.url + '/ui/components/' + name + '?framework=' + fw, { waitUntil: 'domcontentloaded' })
+        await narrow.waitForFunction(() => {
+          const stages = Array.from(document.querySelectorAll('[data-ui-example] .cp-stage'))
+          return stages.length && stages.every(stage => stage.querySelector('.cp-status')?.textContent?.includes('mounted in'))
+        }, null, { timeout: 15000 })
+        if (name === 'chart') {
+          await narrow.locator('.cp-mount [data-slot=chart] svg text').first().waitFor()
+          await narrow.waitForLoadState('networkidle')
+        }
+        const sizes = await narrow.locator('[data-ui-example] .cp-stage').evaluateAll(async stages => {
+          await document.fonts.ready
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+          return stages.map(stage => {
+            const id = stage.closest('[data-ui-example]')!.getAttribute('data-ui-example')!
+            const bounds = stage.getBoundingClientRect()
+            const mount = stage.querySelector('.cp-mount')!
+            const clipped: string[] = []
+            function inspect(node: Element) {
+              const box = node.getBoundingClientRect()
+              const style = getComputedStyle(node)
+              if (style.visibility === 'hidden' || style.display === 'none' || style.position === 'fixed' || style.clipPath !== 'none') return
+              if (box.width > 1 && (box.left < bounds.left - 1 || box.right > bounds.right + 1)) {
+                clipped.push((node.getAttribute('data-slot') || node.tagName) + ' ' + Math.round(box.left) + '..' + Math.round(box.right))
+                return
+              }
+              if (style.overflowX === 'visible' || style.display === 'contents') {
+                for (const child of Array.from(node.children)) inspect(child)
+              }
+            }
+            inspect(mount)
+            return { id, clipped }
+          })
+        })
+        for (const { id, clipped } of sizes) {
+          seen.add(id)
+          if (clipped.length) failures.push(fw + ' ' + id + ' ' + clipped.slice(0, 3).join(', '))
+        }
+      }
+      const expected = readdirSync('apps/ui/app/ui-previews')
+        .filter(file => file.endsWith('.tsx'))
+        .map(file => file.slice(0, -4))
+      assert.deepEqual([...seen].sort(), expected.sort(), fw)
+      console.log(fw, seen.size, 'previews checked at 320px')
+      await narrow.close()
+    }))
+    assert.deepEqual(failures.sort(), [])
+  }
   if (!process.argv[2] || process.argv[2] === 'chart') {
     await page.goto(site.url + '/ui/components/chart?framework=vue', { waitUntil: 'networkidle' })
     const plot = page.locator('.cp-stage-main')
