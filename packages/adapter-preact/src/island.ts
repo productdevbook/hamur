@@ -12,7 +12,7 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
-import { AppContextContext } from "./contexts.ts"
+import { RootContext } from "./contexts.ts"
 import { settledIsland } from "./island-html.ts"
 import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
 
@@ -48,7 +48,7 @@ export function Island<P extends object>({
   persist,
   persistProps,
 }: IslandProps<P>): ComponentChild {
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   if (!app) throw new DiagnosticError(HAMUR_E4401, { name: "Island" })
   const id = useId()
   const foreign = isIslandReference(component)

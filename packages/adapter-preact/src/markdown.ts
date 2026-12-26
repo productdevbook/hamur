@@ -2,7 +2,7 @@ import { createElement, type ComponentType, type VNode } from "preact"
 import { useContext, useEffect, useRef, useState } from "preact/hooks"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { AppContextContext } from "./contexts.ts"
+import { RootContext } from "./contexts.ts"
 import { renderAgainAfter } from "./island-html.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
@@ -16,7 +16,7 @@ const isServer = typeof document === "undefined"
 
 /** Renders the Markdown AST with the component files its names have, loaded before it renders; a new `value` keeps the document on screen until its files are loaded. */
 export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): VNode<any> | null {
-  const app = useContext(AppContextContext) ?? undefined
+  const app = useContext(RootContext).app ?? undefined
   const shown = useRef<Pick<MarkdownTreeProps, "value" | "components"> | undefined>(undefined)
   const [, repaint] = useState(0)
   const { components, loading } = documentComponents(app, value, files, given)

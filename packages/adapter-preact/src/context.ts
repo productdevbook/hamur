@@ -9,6 +9,8 @@ import type { KeptOutlet } from "./keepalive.ts"
 import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
 import {
   RouteContext,
+  RootContext,
+  type RootValues,
   EntryContext,
   LevelsContext,
   ErrorContext,
@@ -153,3 +155,19 @@ export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app
       : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
   )
 }
+
+/** A standalone provider can supply one part of a root and inherit the others. */
+function rootPart<K extends keyof RootValues>(key: K) {
+  function Provider({ value, children }: { value: RootValues[K]; children?: ComponentChildren }) {
+    const parent = useContext(RootContext)
+    const root = useMemo(() => ({ ...parent, [key]: value }), [parent, value])
+    return createElement(RootContext.Provider, { value: root }, children)
+  }
+  return { Provider }
+}
+
+export const AppContextContext = /* @__PURE__ */ rootPart("app")
+export const HeadContext = /* @__PURE__ */ rootPart("head")
+export const StateContext = /* @__PURE__ */ rootPart("state")
+export const NavigationContext = /* @__PURE__ */ rootPart("navigation")
+export const BaseURLContext = /* @__PURE__ */ rootPart("baseURL")
