@@ -128,6 +128,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'overflow-list',
       'alphabet-index',
       'announcement-banner',
+      'bottom-navigation',
       'infinite-scroll',
     ],
   },

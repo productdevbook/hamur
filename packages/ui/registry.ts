@@ -2038,6 +2038,12 @@ export const registry: RegistryEntry[] = [
     parts: ['region', 'item', 'close', 'status'],
   }),
   styleItem({
+    name: 'bottom-navigation',
+    title: 'Bottom Navigation',
+    base: true,
+    parts: ['list', 'item', 'link', 'icon', 'label', 'badge'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
