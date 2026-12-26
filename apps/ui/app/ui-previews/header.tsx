@@ -2,7 +2,7 @@ import { Header, HeaderRow } from '@hamur/ui/react/header'
 
 export default function HeaderDemo() {
   return (
-    <div className="h-52 w-full max-w-sm overflow-y-auto rounded-xl border">
+    <div className="h-52 w-sm max-w-full overflow-y-auto rounded-xl border border-border">
       <Header>
         <HeaderRow scrollPolicy="static" className="min-h-9 bg-muted py-1 text-xs">
           Autumn collection

@@ -8,7 +8,7 @@
   } from '@hamur/ui/svelte/announcement-banner/index.js'
 </script>
 
-<AnnouncementBanner class="max-w-md" items={[{ value: 'hours' }, { value: 'sale' }]}>
+<AnnouncementBanner class="max-w-md" storageKey={null} items={[{ value: 'hours' }, { value: 'sale' }]}>
   <AnnouncementBannerRegion>
     <AnnouncementBannerItem value="hours">
       <span>Our studio now opens at 9 am on Saturdays.</span>

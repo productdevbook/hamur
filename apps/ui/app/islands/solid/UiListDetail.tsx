@@ -11,7 +11,7 @@ import {
 export default function ListDetailDemo() {
   const [topic, setTopic] = createSignal<string | null>('Drawing')
   return (
-    <ListDetail class="max-w-lg" value={topic()} onValueChange={(value) => setTopic(value)}>
+    <ListDetail class="w-lg max-w-full" value={topic()} onValueChange={(value) => setTopic(value)}>
       <ListDetailList>
         <ListDetailItem value="Drawing">Drawing</ListDetailItem>
         <ListDetailItem value="Pottery">Pottery</ListDetailItem>

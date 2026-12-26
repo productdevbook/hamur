@@ -5,7 +5,7 @@ import { Header, HeaderRow } from '@hamur/ui/angular/header/header'
   selector: 'ui-header-demo',
   imports: [Header, HeaderRow],
   template: `
-    <div class="h-52 w-full max-w-sm overflow-y-auto rounded-xl border">
+    <div class="h-52 w-sm max-w-full overflow-y-auto rounded-xl border border-border">
       <header uiHeader>
         <div uiHeaderRow scrollPolicy="static" class="min-h-9 bg-muted py-1 text-xs">
           Autumn collection

@@ -7,7 +7,7 @@
   } from '@hamur/ui/svelte/table-of-contents/index.js'
 </script>
 
-<TableOfContents class="max-w-xs" aria-label="On this page" defaultValue="installation">
+<TableOfContents class="w-xs max-w-full" aria-label="On this page" defaultValue="installation">
   <TableOfContentsList>
     <TableOfContentsItem>
       <TableOfContentsLink href="#installation">Installation</TableOfContentsLink>

@@ -12,7 +12,7 @@ const topic = ref<string | null>('Drawing')
 </script>
 
 <template>
-  <ListDetail class="max-w-lg" v-model:value="topic">
+  <ListDetail class="w-lg max-w-full" v-model:value="topic">
     <ListDetailList>
       <ListDetailItem value="Drawing">Drawing</ListDetailItem>
       <ListDetailItem value="Pottery">Pottery</ListDetailItem>

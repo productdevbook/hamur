@@ -2,7 +2,7 @@
   import { Header, HeaderRow } from '@hamur/ui/svelte/header/index.js'
 </script>
 
-<div class="h-52 w-full max-w-sm overflow-y-auto rounded-xl border">
+<div class="h-52 w-sm max-w-full overflow-y-auto rounded-xl border border-border">
   <Header>
     <HeaderRow scrollPolicy="static" class="min-h-9 bg-muted py-1 text-xs">Autumn collection</HeaderRow>
     <HeaderRow>

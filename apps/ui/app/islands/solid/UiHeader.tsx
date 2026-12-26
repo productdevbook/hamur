@@ -2,7 +2,7 @@ import { Header, HeaderRow } from '@hamur/ui/solid/header'
 
 export default function HeaderDemo() {
   return (
-    <div class="h-52 w-full max-w-sm overflow-y-auto rounded-xl border">
+    <div class="h-52 w-sm max-w-full overflow-y-auto rounded-xl border border-border">
       <Header>
         <HeaderRow scrollPolicy="static" class="min-h-9 bg-muted py-1 text-xs">
           Autumn collection

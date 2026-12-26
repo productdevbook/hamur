@@ -10,7 +10,7 @@ import {
 
 export default function BottomNavigationDemo() {
   return (
-    <BottomNavigation aria-label="Workspace" class="max-w-sm">
+    <BottomNavigation aria-label="Workspace" class="w-sm max-w-full">
       <BottomNavigationList>
         <BottomNavigationItem>
           <BottomNavigationLink href="/" active>
@@ -29,7 +29,7 @@ export default function BottomNavigationDemo() {
           </BottomNavigationLink>
         </BottomNavigationItem>
         <BottomNavigationItem>
-          <BottomNavigationLink href="/docs/introduction">
+          <BottomNavigationLink href="/docs">
             <BottomNavigationIcon>
               <svg
                 viewBox="0 0 24 24"
@@ -42,7 +42,7 @@ export default function BottomNavigationDemo() {
               </svg>
             </BottomNavigationIcon>
             <BottomNavigationBadge>3</BottomNavigationBadge>
-            <BottomNavigationLabel>Inbox</BottomNavigationLabel>
+            <BottomNavigationLabel>Docs</BottomNavigationLabel>
           </BottomNavigationLink>
         </BottomNavigationItem>
         <BottomNavigationItem>
@@ -58,7 +58,7 @@ export default function BottomNavigationDemo() {
                 <path d="M16 16l5 5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0"></path>
               </svg>
             </BottomNavigationIcon>
-            <BottomNavigationLabel>Search</BottomNavigationLabel>
+            <BottomNavigationLabel>Browse</BottomNavigationLabel>
           </BottomNavigationLink>
         </BottomNavigationItem>
       </BottomNavigationList>

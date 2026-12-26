@@ -12,7 +12,7 @@
   } from '@hamur/ui/svelte/drill-down-menu/index.js'
 </script>
 
-<DrillDownMenu class="max-w-xs" aria-label="Browse">
+<DrillDownMenu class="w-xs max-w-full" aria-label="Browse">
   <DrillDownMenuViewport>
     <DrillDownMenuLevel>
       <DrillDownMenuTitle>Library</DrillDownMenuTitle>

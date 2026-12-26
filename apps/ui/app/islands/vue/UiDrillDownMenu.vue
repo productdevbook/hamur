@@ -13,7 +13,7 @@ import {
 </script>
 
 <template>
-  <DrillDownMenu class="max-w-xs" aria-label="Browse">
+  <DrillDownMenu class="w-xs max-w-full" aria-label="Browse">
     <DrillDownMenuViewport>
       <DrillDownMenuLevel>
         <DrillDownMenuTitle>Library</DrillDownMenuTitle>

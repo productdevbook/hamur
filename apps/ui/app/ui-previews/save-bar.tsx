@@ -16,7 +16,7 @@ export default function SaveBarDemo() {
     <div className="flex w-full max-w-md flex-col gap-3">
       <button
         type="button"
-        className="min-h-9 self-start rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:ring-foreground"
+        className="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
         onClick={() => setDirty(true)}
       >
         Make a change

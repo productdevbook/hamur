@@ -11,7 +11,7 @@ import {
 export default function ListDetailDemo() {
   const [topic, setTopic] = useState<string | null>('Drawing')
   return (
-    <ListDetail className="max-w-lg" value={topic} onValueChange={setTopic}>
+    <ListDetail className="w-lg max-w-full" value={topic} onValueChange={setTopic}>
       <ListDetailList>
         <ListDetailItem value="Drawing">Drawing</ListDetailItem>
         <ListDetailItem value="Pottery">Pottery</ListDetailItem>

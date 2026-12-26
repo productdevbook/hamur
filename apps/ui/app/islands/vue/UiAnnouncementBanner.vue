@@ -9,7 +9,11 @@ import {
 </script>
 
 <template>
-  <AnnouncementBanner class="max-w-md" :items="[{ value: 'hours' }, { value: 'sale' }]">
+  <AnnouncementBanner
+    class="max-w-md"
+    :storage-key="null"
+    :items="[{ value: 'hours' }, { value: 'sale' }]"
+  >
     <AnnouncementBannerRegion>
       <AnnouncementBannerItem value="hours">
         <span>Our studio now opens at 9 am on Saturdays.</span>

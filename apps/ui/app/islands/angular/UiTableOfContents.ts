@@ -10,7 +10,12 @@ import {
   selector: 'ui-table-of-contents-demo',
   imports: [TableOfContents, TableOfContentsList, TableOfContentsItem, TableOfContentsLink],
   template: `
-    <nav uiTableOfContents class="max-w-xs" aria-label="On this page" defaultValue="installation">
+    <nav
+      uiTableOfContents
+      class="w-xs max-w-full"
+      aria-label="On this page"
+      defaultValue="installation"
+    >
       <ul uiTableOfContentsList>
         <li uiTableOfContentsItem>
           <a uiTableOfContentsLink href="#installation">Installation</a>

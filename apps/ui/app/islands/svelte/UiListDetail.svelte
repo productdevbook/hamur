@@ -10,7 +10,7 @@
   let topic = $state<string | null>('Drawing')
 </script>
 
-<ListDetail class="max-w-lg" value={topic} onValueChange={value => topic = value}>
+<ListDetail class="w-lg max-w-full" value={topic} onValueChange={value => topic = value}>
   <ListDetailList>
     <ListDetailItem value="Drawing">Drawing</ListDetailItem>
     <ListDetailItem value="Pottery">Pottery</ListDetailItem>

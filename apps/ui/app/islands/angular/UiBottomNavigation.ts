@@ -21,7 +21,7 @@ import {
     BottomNavigationBadge,
   ],
   template: `
-    <nav uiBottomNavigation aria-label="Workspace" class="max-w-sm">
+    <nav uiBottomNavigation aria-label="Workspace" class="w-sm max-w-full">
       <ul uiBottomNavigationList>
         <li uiBottomNavigationItem>
           <a uiBottomNavigationLink href="/" active>
@@ -40,7 +40,7 @@ import {
           </a>
         </li>
         <li uiBottomNavigationItem>
-          <a uiBottomNavigationLink href="/docs/introduction">
+          <a uiBottomNavigationLink href="/docs">
             <span uiBottomNavigationIcon>
               <svg
                 viewBox="0 0 24 24"
@@ -53,7 +53,7 @@ import {
               </svg>
             </span>
             <span uiBottomNavigationBadge>3</span>
-            <span uiBottomNavigationLabel>Inbox</span>
+            <span uiBottomNavigationLabel>Docs</span>
           </a>
         </li>
         <li uiBottomNavigationItem>
@@ -69,7 +69,7 @@ import {
                 <path d="M16 16l5 5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0"></path>
               </svg>
             </span>
-            <span uiBottomNavigationLabel>Search</span>
+            <span uiBottomNavigationLabel>Browse</span>
           </a>
         </li>
       </ul>

@@ -12,7 +12,7 @@ import {
 
 export default function DrillDownMenuDemo() {
   return (
-    <DrillDownMenu className="max-w-xs" aria-label="Browse">
+    <DrillDownMenu className="w-xs max-w-full" aria-label="Browse">
       <DrillDownMenuViewport>
         <DrillDownMenuLevel>
           <DrillDownMenuTitle>Library</DrillDownMenuTitle>

@@ -14,7 +14,7 @@ import {
     <div class="flex w-full max-w-md flex-col gap-3">
       <button
         type="button"
-        class="min-h-9 self-start rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:ring-foreground"
+        class="min-h-9 self-start rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground"
         (click)="dirty = true"
       >
         Make a change

@@ -19,7 +19,7 @@ import {
     ListDetailBack,
   ],
   template: `
-    <div uiListDetail class="max-w-lg" [value]="topic" (valueChange)="topic = $event.value">
+    <div uiListDetail class="w-lg max-w-full" [value]="topic" (valueChange)="topic = $event.value">
       <div uiListDetailList>
         <button uiListDetailItem value="Drawing">Drawing</button>
         <button uiListDetailItem value="Pottery">Pottery</button>

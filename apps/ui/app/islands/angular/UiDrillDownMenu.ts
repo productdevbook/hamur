@@ -25,7 +25,7 @@ import {
     DrillDownMenuTrigger,
   ],
   template: `
-    <nav uiDrillDownMenu class="max-w-xs" aria-label="Browse">
+    <nav uiDrillDownMenu class="w-xs max-w-full" aria-label="Browse">
       <div uiDrillDownMenuViewport>
         <div uiDrillDownMenuLevel>
           <h2 uiDrillDownMenuTitle>Library</h2>

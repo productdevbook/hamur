@@ -10,7 +10,7 @@
   } from '@hamur/ui/svelte/bottom-navigation/index.js'
 </script>
 
-<BottomNavigation aria-label="Workspace" class="max-w-sm">
+<BottomNavigation aria-label="Workspace" class="w-sm max-w-full">
   <BottomNavigationList>
     <BottomNavigationItem>
       <BottomNavigationLink href="/" active>
@@ -24,7 +24,7 @@
       </BottomNavigationLink>
     </BottomNavigationItem>
     <BottomNavigationItem>
-      <BottomNavigationLink href="/docs/introduction">
+      <BottomNavigationLink href="/docs">
         <BottomNavigationIcon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M3 5h18v14H3Z M3 6l9 7 9-7">
@@ -32,7 +32,7 @@
           </svg>
         </BottomNavigationIcon>
         <BottomNavigationBadge>3</BottomNavigationBadge>
-        <BottomNavigationLabel>Inbox</BottomNavigationLabel>
+        <BottomNavigationLabel>Docs</BottomNavigationLabel>
       </BottomNavigationLink>
     </BottomNavigationItem>
     <BottomNavigationItem>
@@ -43,7 +43,7 @@
             </path>
           </svg>
         </BottomNavigationIcon>
-        <BottomNavigationLabel>Search</BottomNavigationLabel>
+        <BottomNavigationLabel>Browse</BottomNavigationLabel>
       </BottomNavigationLink>
     </BottomNavigationItem>
   </BottomNavigationList>

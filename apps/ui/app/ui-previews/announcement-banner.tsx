@@ -8,7 +8,11 @@ import {
 
 export default function AnnouncementBannerDemo() {
   return (
-    <AnnouncementBanner className="max-w-md" items={[{ value: 'hours' }, { value: 'sale' }]}>
+    <AnnouncementBanner
+      className="max-w-md"
+      storageKey={null}
+      items={[{ value: 'hours' }, { value: 'sale' }]}
+    >
       <AnnouncementBannerRegion>
         <AnnouncementBannerItem value="hours">
           <span>Our studio now opens at 9 am on Saturdays.</span>

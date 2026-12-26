@@ -7,7 +7,11 @@ import {
 
 export default function TableOfContentsDemo() {
   return (
-    <TableOfContents className="max-w-xs" aria-label="On this page" defaultValue="installation">
+    <TableOfContents
+      className="w-xs max-w-full"
+      aria-label="On this page"
+      defaultValue="installation"
+    >
       <TableOfContentsList>
         <TableOfContentsItem>
           <TableOfContentsLink href="#installation">Installation</TableOfContentsLink>

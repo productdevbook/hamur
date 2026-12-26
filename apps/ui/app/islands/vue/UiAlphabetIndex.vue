@@ -9,25 +9,25 @@ import {
 </script>
 
 <template>
-  <AlphabetIndex class="max-w-sm">
+  <AlphabetIndex class="w-sm max-w-full">
     <div class="h-52 min-w-0 flex-1 overflow-y-auto pb-36">
       <AlphabetIndexSection value="A">
-        <strong class="me-4">A</strong>Ada Bell</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">A</strong>Ada Bell</AlphabetIndexSection
       >
       <AlphabetIndexSection value="B">
-        <strong class="me-4">B</strong>Ben Ortiz</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">B</strong>Ben Ortiz</AlphabetIndexSection
       >
       <AlphabetIndexSection value="C">
-        <strong class="me-4">C</strong>Cora Lee</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">C</strong>Cora Lee</AlphabetIndexSection
       >
       <AlphabetIndexSection value="D">
-        <strong class="me-4">D</strong>Dara West</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">D</strong>Dara West</AlphabetIndexSection
       >
       <AlphabetIndexSection value="E">
-        <strong class="me-4">E</strong>Eli Shaw</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">E</strong>Eli Shaw</AlphabetIndexSection
       >
       <AlphabetIndexSection value="F">
-        <strong class="me-4">F</strong>Fern Hall</AlphabetIndexSection
+        <strong dir="auto" class="inline-block w-8">F</strong>Fern Hall</AlphabetIndexSection
       >
     </div>
     <AlphabetIndexList>

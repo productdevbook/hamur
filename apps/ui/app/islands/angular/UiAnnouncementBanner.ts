@@ -17,7 +17,12 @@ import {
     AnnouncementBannerStatus,
   ],
   template: `
-    <div uiAnnouncementBanner class="max-w-md" [items]="[{ value: 'hours' }, { value: 'sale' }]">
+    <div
+      uiAnnouncementBanner
+      class="max-w-md"
+      [storageKey]="null"
+      [items]="[{ value: 'hours' }, { value: 'sale' }]"
+    >
       <section uiAnnouncementBannerRegion>
         <div uiAnnouncementBannerItem value="hours">
           <span>Our studio now opens at 9 am on Saturdays.</span>
