@@ -795,9 +795,12 @@ test(
   "compiled GETs keep request data, query conflicts, async errors and response checks",
   async () => {
     const { app } = await built({
-      "server/index.ts": 'export { count, item, search, tick, failure, invalid, contextual } from "./routes.ts"',
+      "server/index.ts":
+        'export { count, item, search, tick, failure, invalid, contextual, custom, markup } from "./routes.ts"',
       "server/routes.ts": `import { defineHandler } from "hamur/server"
 let version = 0
+export const custom = defineHandler({method:"GET", route:"/api/custom/:id", raw:true, handler: async input => new Response(JSON.stringify(input), {status:202,headers:{"x-route":"custom"}})})
+export const markup = defineHandler({method:"GET", route:"/api/markup", raw:true, handler: () => "<b>hello</b>"})
 export const search = defineHandler({method:"GET", route:"/api/search", handler: input => input})
 export const tick = defineHandler({method:"GET", route:"/api/tick", handler: () => ({ version: ++version })})
 export const count = defineHandler({method:"GET", route:"/api/count/:id", handler: () => ({ version: ++version })})
@@ -808,6 +811,14 @@ export const contextual = defineHandler({method:"GET", route:"/api/context", han
     })
     const base = await listen(app)
     const get = (path: string) => fetch(base + "/api/" + path)
+    const custom = await get("custom/7?q=one&q=two")
+    expect(custom.status).toBe(202)
+    expect(custom.headers.get("x-route")).toBe("custom")
+    expect(await custom.json()).toEqual({ id: "7", q: ["one", "two"] })
+    expect((await get("custom/7?id=8")).status).toBe(400)
+    const markup = await get("markup?unused=1")
+    expect(markup.headers.get("content-type")).toContain("text/html")
+    expect(await markup.text()).toBe("<b>hello</b>")
     const first = await get("count/1")
     expect(first.headers.get("x-content-type-options")).toBe("nosniff")
     expect(await first.json()).toEqual({ version: 1 })

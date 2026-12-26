@@ -522,7 +522,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     !dev &&
     meta?.bindGet &&
     !meta.shared &&
-    !raw &&
+    (!raw || ("raw" in options && options.raw === true)) &&
     !route.fn.middleware &&
     !route.fn.authorize &&
     options.method === "GET" &&

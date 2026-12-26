@@ -61,3 +61,20 @@ test("uncertain calls and handlers that need additional steps use the full pipel
   }
   expect(compileServerRoutes(shared, source("() => rows")).size).toBe(0)
 })
+
+test("raw GETs require an explicit literal raw option and a matching route definition", () => {
+  const raw = { ...file, exports: file.exports.map((fn) => ({ ...fn, raw: true as const })) }
+  const code = source("input => input", ", raw: true")
+  expect(compileServerRoutes(raw, code).has("posts")).toBe(true)
+  expect(compileServerRoutes(file, code).size).toBe(0)
+  for (const field of [
+    "",
+    ", raw: false",
+    ", raw: enabled",
+    ", raw: true, authorize: auth",
+    ", raw: true, ...options",
+  ]) {
+    expect(compileServerRoutes(raw, source("() => rows", field)).size).toBe(0)
+  }
+  expect(compileServerRoutes(raw, source("(_, ctx) => ctx.event", ", raw: true")).size).toBe(0)
+})
