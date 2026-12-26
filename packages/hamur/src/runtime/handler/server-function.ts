@@ -97,11 +97,16 @@ const isValueResult = (value: unknown) =>
   !isStreamResult(value) &&
   !(value instanceof Blob)
 
+export interface FunctionInstallers {
+  composeEndpoint?: typeof composeEndpoint | undefined
+  createRoute?: typeof createRoute | undefined
+}
+
 /**
  * What the server-function step reads: the id table, the error reporting and the timing of the handler; it adds to
  * `shownErrors`, `reportedErrors`, the terminals, the handlers of `route` records and the function caches.
  */
-export interface ServerFunctionContext {
+export interface ServerFunctionContext extends FunctionInstallers {
   serverFunctions: Map<string, ServerFunctionEntry>
   hooks: Hooks<ServerHooks & AppHooks>
   dev: boolean
@@ -286,10 +291,14 @@ export function routeHandler(context: ServerFunctionContext, route: LazyServerRo
   const { routeHandlers } = context
   const known = routeHandlers.get(route)
   if (known) return known
-  const record = new RouteRecord(context, route)
-  const handler = eventHandler<Response>((event) => new RouteCall(record, event).start())
+  const handler = context.createRoute!(context, route)
   routeHandlers.set(route, handler)
   return handler
+}
+
+export function createRoute(context: ServerFunctionContext, route: LazyServerRoute): EventHandler<Response> {
+  const record = new RouteRecord(context, route)
+  return eventHandler<Response>((event) => new RouteCall(record, event).start())
 }
 
 /** What a route's definition settles for all of its requests. */
@@ -535,7 +544,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       event.response.headers.set("allow", methods.join(", "))
       throw createError({ status: 405 })
     }
-    const terminal = await terminalOf(context, entry, () => composeEndpoint(context, id, entry))
+    const terminal = await terminalOf(context, entry, () => context.composeEndpoint!(context, id, entry))
     return await answerInTime(terminal, { event, request, failed })
   } catch (raw) {
     if (isDeadlineError(event, raw)) throw raw
@@ -555,7 +564,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
   }
 }
 
-async function composeEndpoint(
+export async function composeEndpoint(
   context: ServerFunctionContext,
   id: string,
   entry: ServerFunctionEntry,

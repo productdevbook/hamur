@@ -72,7 +72,6 @@ import { buildEntriesContext, entriesStep } from "./entries.ts"
 import { buildErrorMarkContext, errorMarkStep } from "./error-mark.ts"
 import { FALL_THROUGH, rendered, failed, defaultMiss } from "./errors.ts"
 import { MODES, type Mode, type PlanFacts, type PlanRoute } from "./facts.ts"
-import { post } from "./form.ts"
 import type { Found, PlanEntry, Terminal } from "./find.ts"
 import { actionCallOf, functionIdOf, pageMayAnswer } from "./match.ts"
 import { buildMcpMetadataContext, mcpMetadataStep } from "./mcp-metadata.ts"
@@ -991,9 +990,9 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: (_facts, route) => mayRender(route) && route.method !== "GET" && route.method !== "HEAD",
       marks: IN_PAGES,
     },
-    ({ formContext }) =>
+    ({ pages }) =>
       (ctx) =>
-        ctx.input.method !== "GET" && ctx.input.method !== "HEAD" ? post(formContext, ctx.event, ctx.rule) : undefined,
+        ctx.input.method !== "GET" && ctx.input.method !== "HEAD" ? pages?.post(ctx.event, ctx.rule) : undefined,
   ),
   before("pages", "page", { needed: (_facts, route) => mayRender(route), marks: IN_PAGES }, () => pageAnswer),
 

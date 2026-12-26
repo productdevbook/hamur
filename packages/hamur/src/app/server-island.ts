@@ -2,16 +2,19 @@ import { runtimeConfigOf, type AppContext } from "./app.ts"
 import { buildHeaders } from "./app-update.ts"
 import { logClient } from "./client-log.ts"
 import { headOf, type HeadEntry, type HeadInput } from "./head.ts"
-import { PROPS_URL_LIMIT, readablePropsText, serverViewOf, type ServerComponentView } from "./server-component.ts"
+import {
+  SERVER_ISLANDS_PATH,
+  PROPS_URL_LIMIT,
+  readablePropsText,
+  serverViewOf,
+  type ServerComponentView,
+} from "./server-component.ts"
 import { setServerHTML } from "./server-html.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3069 } from "../shared/diagnostics/client/HAMUR_E3069.ts"
 
 /** The element around a server island's fallback, whose children the core replaces with the island's HTML. */
 export const SERVER_ISLAND_ELEMENT = "hamur-server-island"
-
-/** The endpoint of the server islands, below `app.baseURL`. */
-export const SERVER_ISLANDS_PATH = "_hamur/islands/"
 
 /** One server island of a render: its `uid` and the attributes of its element (`name`, `uid`, and `p`, the sealed props, when it has props). */
 export interface ServerIslandRender {
