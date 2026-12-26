@@ -242,8 +242,6 @@ export class TimerController {
     if (timingChanged) {
       const target = parseTimerTarget(params.target)
       this.targetReference = target === null ? 0 : Math.max(0, target - params.now())
-      this.targetPaused = false
-      this.targetFrozen = null
     }
     if (changed) {
       this.guardRaw = null
@@ -659,7 +657,12 @@ export class TimerController {
 
   private recordKeys(params: TimerControllerParams) {
     this.valueKey = getValueKey(params.value)
-    this.timingKey = getTimingKey(params)
+    const timing = getTimingKey(params)
+    if (timing !== this.timingKey) {
+      this.targetPaused = false
+      this.targetFrozen = null
+      this.timingKey = timing
+    }
     this.formatKey = getFormatKey(params)
   }
 
