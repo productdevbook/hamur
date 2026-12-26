@@ -211,6 +211,7 @@ interface RouteTags {
   preloads: string
   entry: string
   register: string
+  islandEntry: string
 }
 
 /** What a handler's form post leaves for the render of the page. */
@@ -369,30 +370,32 @@ function routeAssetTags(
   selected: ReturnType<typeof routeAssets>,
   nonce: string | undefined,
   bare: boolean,
-  islandCss: string[] = [],
+  islands?: ReturnType<typeof islandAssets>,
   islandPage = false,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const tagsOf = (): RouteTags => {
     const assets = {
       ...selected,
-      islandCss,
+      islandCss: islands?.css ?? [],
       ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
     }
     const modules = bare ? [] : [assets.entry, ...assets.js]
+    if (islands) modules.push(islands.entry, ...islands.js)
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
       assets: assetTags(assets, nonce, subresources),
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
       entry: entryScript(manifest.entry, nonce, subresources),
+      islandEntry: islands?.entry ? entryScript(islands.entry, nonce, subresources) : "",
       register: entryScript(manifest.registerSW ?? "", nonce, subresources),
     }
   }
   if (nonce) return tagsOf()
   let variants = assetTagCache.get(selected)
   if (!variants) assetTagCache.set(selected, (variants = new Map()))
-  const key = JSON.stringify([bare, islandPage, islandCss])
+  const key = JSON.stringify([bare, islandPage, islands])
   let tags = variants.get(key)
   if (!tags) variants.set(key, (tags = tagsOf()))
   return tags
@@ -1229,16 +1232,17 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        foreignAssets?.entry ? { entry: sources.entry, js: [...sources.js, foreignAssets.entry] } : sources,
+        sources,
         !bare,
         fixedScripts,
+        foreignAssets?.entry,
       ))
     const routeTags = routeAssetTags(
       pageContext,
       selected,
       nonce,
       bare || islandPage !== undefined || triggered !== "",
-      (shipped ?? foreignAssets)?.css,
+      shipped ?? foreignAssets,
       islandPage !== undefined,
     )
     const registration = bare ? undefined : registrationOf(manifest)
@@ -1259,9 +1263,7 @@ export async function pageResponse(
     if (result.head) headTags.push(result.head)
     for (const tag of islands?.head ?? foreignRendered?.head ?? []) headTags.push(tag)
     for (const tag of routeTags.assets) headTags.push(tag)
-    const islandScripts = [foreignAssets, shipped].flatMap((assets) => (assets ? [assets.entry, ...assets.js] : []))
-    const preloadURLs = islandScripts.length ? [...routeTags.modules, ...islandScripts] : routeTags.modules
-    const preloads = islandScripts.length ? modulePreloads(preloadURLs, nonce, subresources) : routeTags.preloads
+    const { modules: preloadURLs, preloads } = routeTags
     const written: DeferredWrite | undefined = deferred && {
       ids: deferred.ids,
       pending: [],
@@ -1316,7 +1318,7 @@ export async function pageResponse(
               ),
               envScript(env, nonce, taintCheck(event, dev), appId),
               ...(preloads ? [preloads] : []),
-              entryScript(shipped.entry, nonce, subresources),
+              routeTags.islandEntry,
               routeTags.register,
               ...documentHead.bodyClose,
             ]
@@ -1342,7 +1344,7 @@ export async function pageResponse(
                       : undefined,
                   )
                 : routeTags.entry,
-              ...(foreignAssets?.entry ? [entryScript(foreignAssets.entry, nonce, subresources)] : []),
+              ...(foreignAssets?.entry ? [routeTags.islandEntry] : []),
               routeTags.register,
               ...documentHead.bodyClose,
             ],

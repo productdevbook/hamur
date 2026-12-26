@@ -364,3 +364,15 @@ test("a chain shares its selected files only within the same manifest and chunk 
   expect(routeAssets(manifest, chain, undefined, false, ["side"]).js).not.toContain("/_hamur/layout.js")
   expect(routeAssets(manifest, chain, "guide", false, ["side"], files("other"))).not.toBe(selected)
 })
+
+test("island files depend on the eager keys, runtime and startup mode", () => {
+  const keys = ["islands/vue/Card", "island-libraries/vue"]
+  const files = islandAssets(manifest, manifest.islands!, keys, [])
+  expect(islandAssets(manifest, manifest.islands!, [...keys], [])).toBe(files)
+  expect(islandAssets(manifest, manifest.islands!, keys, keys)).not.toBe(files)
+  const foreign = foreignIslandAssets(manifest, manifest.islands!, keys, [])
+  expect(foreign).not.toBe(files)
+  expect(foreignIslandAssets(manifest, manifest.islands!, keys, [], true)).not.toBe(foreign)
+  const unknown = () => islandAssets(manifest, manifest.islands!, ["missing"], [])
+  expect(unknown()).not.toBe(unknown())
+})

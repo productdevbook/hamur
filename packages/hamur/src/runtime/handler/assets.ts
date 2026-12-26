@@ -200,6 +200,32 @@ export function islandPayloadKeys(islands: NonNullable<Manifest["islands"]>, plu
 export const islandPluginJs = (islands: NonNullable<Manifest["islands"]>, plugins: readonly string[]): string[] =>
   (islands.plugins ?? []).filter(({ file }) => plugins.includes(file)).flatMap(({ js }) => js)
 
+interface IslandFiles {
+  entry: string
+  js: string[]
+  css: string[]
+}
+
+const islandSets = new WeakMap<Manifest, Map<string, IslandFiles>>()
+
+function islandFiles(
+  manifest: Manifest,
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  lazy: string[],
+  mode: boolean | readonly string[],
+  collect: () => IslandFiles,
+): IslandFiles {
+  // Rendered keys are distinct. An unknown component or directive must never grow a build's table.
+  if (manifest.islands !== islands || keys.some((key) => !Object.hasOwn(islands.chunks, key))) return collect()
+  let sets = islandSets.get(manifest)
+  if (!sets) islandSets.set(manifest, (sets = new Map()))
+  const key = JSON.stringify([mode, keys, lazy])
+  let files = sets.get(key)
+  if (!files) sets.set(key, (files = collect()))
+  return files
+}
+
 /**
  * The islands runtime, the chunks of the page's island plugins (`plugins`), and the chunks an island page rendered, by chunk
  * key; the JS of a `lazy` key waits for its directive, with what preloads its imports then (`island-waiting`) ahead, and the islands' app (`island-app`) is preloaded when the page lists an
@@ -212,30 +238,32 @@ export function islandAssets(
   lazy: string[],
   plugins: readonly string[] = [],
 ) {
-  const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
-  const eagerKeys = keys.filter((key) => !lazy.includes(key))
-  const readsApp =
-    plugins.length > 0 ||
-    eagerKeys.some(
-      (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
-    )
-  const eager = [
-    ...eagerKeys,
-    ...(readsApp ? [ISLAND_APP_CHUNK] : []),
-    ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
-    ...(lazy.length ? [WAITING_CHUNK] : []),
-  ].flatMap((key) => islands.chunks[key] ?? [])
-  const { runtime = "" } = islands
-  return {
-    entry: runtime,
-    js: chunkClosure(manifest, [
-      runtime,
-      ...islands.js,
-      ...islandPluginJs(islands, plugins),
-      ...eager.flatMap((chunk) => chunk.js),
-    ]).filter((url) => url !== runtime),
-    css: chunks.flatMap((chunk) => chunk.css),
-  }
+  return islandFiles(manifest, islands, keys, lazy, plugins, () => {
+    const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
+    const eagerKeys = keys.filter((key) => !lazy.includes(key))
+    const readsApp =
+      plugins.length > 0 ||
+      eagerKeys.some(
+        (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
+      )
+    const eager = [
+      ...eagerKeys,
+      ...(readsApp ? [ISLAND_APP_CHUNK] : []),
+      ...(plugins.length ? [ISLAND_PLUGINS_CHUNK] : []),
+      ...(lazy.length ? [WAITING_CHUNK] : []),
+    ].flatMap((key) => islands.chunks[key] ?? [])
+    const { runtime = "" } = islands
+    return {
+      entry: runtime,
+      js: chunkClosure(manifest, [
+        runtime,
+        ...islands.js,
+        ...islandPluginJs(islands, plugins),
+        ...eager.flatMap((chunk) => chunk.js),
+      ]).filter((url) => url !== runtime),
+      css: chunks.flatMap((chunk) => chunk.css),
+    }
+  })
 }
 
 /**
@@ -369,14 +397,16 @@ export function foreignIslandAssets(
   lazy: string[],
   waits = false,
 ) {
-  const runtime = islands.chunks[FOREIGN_RUNTIME]
-  const start = waits ? (islands.chunks[ISLANDS_START_CHUNK]?.js ?? []) : []
-  const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
-  return {
-    entry: start[0] ?? "",
-    js: chunkClosure(manifest, [...start, ...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
-    css: keys.flatMap((key) => islands.chunks[key]?.css ?? []),
-  }
+  return islandFiles(manifest, islands, keys, lazy, waits, () => {
+    const runtime = islands.chunks[FOREIGN_RUNTIME]
+    const start = waits ? (islands.chunks[ISLANDS_START_CHUNK]?.js ?? []) : []
+    const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+    return {
+      entry: start[0] ?? "",
+      js: chunkClosure(manifest, [...start, ...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
+      css: keys.flatMap((key) => islands.chunks[key]?.css ?? []),
+    }
+  })
 }
 
 const FOREIGN_RUNTIME = "islands-runtime"

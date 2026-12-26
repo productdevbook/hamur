@@ -96,25 +96,29 @@ interface PolicyAssets {
 }
 
 // A document context owns one manifest and policy. Only build scripts can key a policy variant.
-const selections = new WeakMap<DocumentContext, WeakMap<object, Map<number, PolicyAssets>>>()
+const selections = new WeakMap<DocumentContext, WeakMap<object, Map<string, PolicyAssets>>>()
 
 function sourcesFor(
   context: DocumentContext,
   assets: { entry: string; js: string[] },
   bare: boolean,
   registered: boolean,
+  foreign: string,
 ) {
   let routes = selections.get(context)
   if (!routes) selections.set(context, (routes = new WeakMap()))
   let variants = routes.get(assets)
   if (!variants) routes.set(assets, (variants = new Map()))
-  const key = Number(bare) + 2 * Number(registered)
+  const key = String(Number(bare) + 2 * Number(registered)) + foreign
   let found = variants.get(key)
   if (!found) {
     const { manifest } = context
     const registration = registered ? registrationOf(manifest) : undefined
     const integrity: string[] = []
-    for (const url of [...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])]) {
+    for (const url of [
+      ...(bare ? [] : [assets.entry, ...assets.js, ...(foreign ? [foreign] : [])]),
+      ...(registration?.files ?? []),
+    ]) {
       const digest = manifest.integrity?.[url]
       if (digest) integrity.push("'" + digest + "'")
     }
@@ -139,11 +143,12 @@ export async function documentPolicy(
   assets: { entry: string; js: string[] },
   registered = false,
   fixedScripts?: string[],
+  foreign = "",
 ): Promise<DocumentPolicy> {
   const { dev, csp, cspHeader, manifest, importMapSource, earlyText, devScripts } = context
   if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
   const registration = registered ? registrationOf(manifest) : undefined
-  const selected = sourcesFor(context, assets, bare, registered)
+  const selected = sourcesFor(context, assets, bare, registered, foreign)
   const digests = scriptDigestsOf(head)
   const integrity = digests.length ? [...selected.integrity, ...digests] : selected.integrity
   const hashes: string[] = []
