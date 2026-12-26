@@ -942,9 +942,7 @@ describe('<AvailabilityGrid />', () => {
         { container },
       )
       await user.click(container.querySelector<HTMLElement>('[data-testid="label"]')!)
-      expect(shadow.activeElement).toBe(
-        container.querySelector('[role="gridcell"][tabindex="0"]'),
-      )
+      expect(shadow.activeElement).toBe(container.querySelector('[role="gridcell"][tabindex="0"]'))
     })
 
     it('focuses the tab stop on a press of the Field label', async () => {
