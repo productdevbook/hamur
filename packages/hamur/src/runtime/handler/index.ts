@@ -20,6 +20,7 @@ import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { isRefusedMethod, notImplemented } from "../../shared/refused-method.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
+import { nativeHandlers } from "./literal.ts"
 import { buildContexts } from "./contexts.ts"
 import { throughPlatform, inputFetch } from "./platform-steps.ts"
 import type { Platform } from "./response.ts"
@@ -69,6 +70,7 @@ export function createAppHandler(options: AppHandlerOptions) {
 
   const appRequest = async (input: RequestInput, platform?: Platform): Promise<Response> => answer(input, platform)
   inputFetch.set(appRequest, appRequest)
+  nativeHandlers.set(answer, { serving, steps: start.platformSteps })
   return {
     fetch: appRequest,
     /** `fetch` that gives an answer which is ready as it is, with no promise around it. */

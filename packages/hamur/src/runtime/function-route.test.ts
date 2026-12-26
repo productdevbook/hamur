@@ -270,3 +270,19 @@ test("JSON cycles name the edge back to the first or a deeper ancestor", () => {
   const shared = { items: [1, 2] }
   validate([shared, shared, { toJSON: () => [shared] }])
 })
+
+test("deep JSON checks reject ancestor cycles and allow shared sibling records", () => {
+  const root: unknown[] = []
+  let current = root
+  for (let i = 0; i < 24; i++) {
+    const child: unknown[] = []
+    current.push(child)
+    current = child
+  }
+  const row = { title: "shared" }
+  current.push(row, row)
+  root.push(row)
+  expect(() => checkJsonValue(root, "output", "nested")).not.toThrow()
+  current.push(root)
+  expect(() => checkJsonValue(root, "output", "nested")).toThrow("a cycle")
+})

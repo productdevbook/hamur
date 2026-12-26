@@ -1357,3 +1357,63 @@ test("only JSON reaches a JSON route and cross-origin forms still stop at the or
     expect((await send(type)).status).toBe(403)
   }
 })
+
+test("a JSON literal installs a direct GET answer until hooks change the plan", async () => {
+  const { serving, fetch, setupContext } = await served({
+    serverRoutes: [
+      {
+        name: "value",
+        path: "/api/value",
+        method: "GET",
+        fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw: false },
+        handler: async () => ({
+          default: defineHandler({
+            method: "GET",
+            route: "/api/value",
+            handler: () => ({ item: 1 }),
+          }),
+        }),
+      },
+    ],
+  })
+  const first = await fetch(get("/api/value"))
+  expect(await first.text()).toBe('{"item":1}')
+  expect(serving.facts!.literals.has("http://localhost/api/value")).toBe(true)
+  first.headers.set("x-mutated", "yes")
+  const second = await fetch(get("/api/value"))
+  expect(second.headers.has("x-mutated")).toBe(false)
+  expect(second.headers.get("x-content-type-options")).toBe("nosniff")
+  expect(await second.text()).toBe('{"item":1}')
+  expect(await (await fetch(get("/api/value", { method: "HEAD" }))).text()).toBe("")
+  setupContext.hooks.hook("beforeResponse", (_event, response) => {
+    response.headers.set("x-hook", "yes")
+  })
+  expect(serving.facts!.literals.size).toBe(0)
+  expect((await fetch(get("/api/value"))).headers.get("x-hook")).toBe("yes")
+})
+
+test("protected and changing GET answers never populate the literal table", async () => {
+  let counter = 0
+  const { serving, fetch } = await served({
+    routeRules: { "/secret": { basicAuth: { username: "admin", password: "pass" } } },
+    serverRoutes: ["/secret", "/count"].map((path) => ({
+      name: path.slice(1),
+      path,
+      method: "GET",
+      fn: { id: path, name: path.slice(1), file: "server/value.ts", export: "value", raw: false },
+      handler: async () => ({
+        default: defineHandler({
+          method: "GET",
+          route: path,
+          handler: path === "/secret" ? () => ({ value: 42 }) : () => ({ value: ++counter }),
+        }),
+      }),
+    })),
+  })
+  const authenticated = get("/secret", { headers: { authorization: "Basic " + btoa("admin:pass") } })
+  expect((await fetch(authenticated)).status).toBe(200)
+  expect((await fetch(get("/secret"))).status).toBe(401)
+  expect(await (await fetch(get("/count"))).json()).toEqual({ value: 1 })
+  expect(await (await fetch(get("/count"))).json()).toEqual({ value: 2 })
+  expect(serving.facts!.literals.size).toBe(0)
+})

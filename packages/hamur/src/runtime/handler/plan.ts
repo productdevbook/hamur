@@ -139,6 +139,8 @@ export interface StepRow {
 }
 
 export interface RoutePlan {
+  /** The handler is the entire request half, with no route rules. */
+  handlerOnly: boolean
   route: PlanRoute
   /** The names of its steps in order, those of the answer half after those of the request half. */
   steps: readonly string[]
@@ -1149,22 +1151,52 @@ const composeStages = (
   return refuses ? closing(stages) : stages
 }
 
+/** Bind a single terminal once. A handler that passes still runs the remaining stages through the normal tail. */
+function directHandler(facts: PlanFacts, route: PlanRoute, rows: StepRow[]): Composed<PlanContext> | undefined {
+  const { terminal } = route
+  if (
+    facts.custom ||
+    rows.length !== 1 ||
+    rows[0]!.name !== "handler route" ||
+    terminal?.kind !== "handler" ||
+    terminal.negotiates ||
+    route.rules.constant?.matches.length !== 0
+  )
+    return
+  const handle = composeHandler(facts, terminal.route, route)
+  return compose<PlanContext>([
+    {
+      name: "handler route",
+      kind: "before",
+      run(ctx) {
+        ctx.api = true
+        facts.at(ctx.event, IN_ROUTES.phase)
+        return handle(ctx)
+      },
+    },
+  ])
+}
+
 function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan {
   const taken = rowsOf(facts, route, mode)
   const rows = facts.startError ? taken.filter(({ group }) => group === "rules" || group === "open") : taken
   const needs = new Map(ANSWER_STEPS.map((row) => [row, facts.everything || row.needed(facts, route)]))
   const apart = rows.some(({ group }) => group === "pipeline")
-  const stages = apart ? undefined : composeStages(stagesOf(facts, mode), rows, facts, mode)
+  const direct = directHandler(facts, route, rows)
+  const stages = apart || direct ? undefined : composeStages(stagesOf(facts, mode), rows, facts, mode)
   return {
     route,
+    handlerOnly: !!direct,
     steps: [...rows, ...ANSWER_STEPS.filter((row) => needs.get(row))].map(({ name }) => name),
-    request: composeGroup(
-      (group) => !isStage(group),
-      rows,
-      facts,
-      mode,
-      stages && composedByApp(facts, mode) ? releasing(stages) : stages,
-    ),
+    request:
+      direct ??
+      composeGroup(
+        (group) => !isStage(group),
+        rows,
+        facts,
+        mode,
+        stages && composedByApp(facts, mode) ? releasing(stages) : stages,
+      ),
     stages: apart
       ? (Object.fromEntries(
           STAGE_NAMES.map((name) => [name, composeGroup((group) => group === name, rows, facts, mode)]),

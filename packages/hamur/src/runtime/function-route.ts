@@ -251,8 +251,8 @@ function refusal(label: string, what: string, path: string): TypeError {
 /** What `JSON.stringify` would lose or throw on, refused before it runs; the type check sees only the declared type. */
 export function checkJsonValue(value: unknown, root: string, label: string, taint?: TaintCheck): void {
   const keys: Array<string | number> = []
-  // A flat answer has just one ancestor. Allocate the set only for nested objects and arrays.
-  let first: object | undefined
+  // Shallow lists of records reuse one stack. Deep trees switch to constant-time cycle checks.
+  const stack: object[] = []
   let parents: Set<object> | undefined
   const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
   const check = (item: unknown): void => {
@@ -269,12 +269,13 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
       if (json !== item && json !== undefined) check(json)
       return
     }
-    if (item === first || parents?.has(item)) throw refusal(label, "a cycle", path())
+    if (parents ? parents.has(item) : stack.includes(item)) throw refusal(label, "a cycle", path())
     const prototype = Object.getPrototypeOf(item)
     if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
       throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
-    if (first === undefined) first = item
-    else (parents ??= new Set()).add(item)
+    if (!parents && stack.length === 16) parents = new Set(stack)
+    if (parents) parents.add(item)
+    else stack.push(item)
     if (Array.isArray(item)) item.forEach((one, index) => checkAt(one, index))
     else {
       for (const key of Object.keys(item)) {
@@ -284,10 +285,11 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
         checkAt(one, key)
       }
     }
-    if (item === first) first = undefined
-    else parents!.delete(item)
+    if (parents) parents.delete(item)
+    else stack.pop()
   }
   const checkAt = (item: unknown, key: string | number): void => {
+    if (item === null || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item))) return
     keys.push(key)
     check(item)
     keys.pop()

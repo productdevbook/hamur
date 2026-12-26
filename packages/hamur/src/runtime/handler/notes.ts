@@ -43,6 +43,7 @@ export interface RequestNotes {
   prepared?: Headers | undefined
   /** The answer made with `prepared`, which the steps that read an answer's own headers have nothing to find in. */
   made?: Response
+  literal?: string
 }
 
 export const notesOf = (event: HamurEvent): RequestNotes => (eventInternals(event).notes ??= {})
