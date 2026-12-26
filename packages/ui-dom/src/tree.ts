@@ -14,7 +14,6 @@ import {
   createTreeValueMatcher,
   getListboxRangeValue,
   getListboxToggleAllValue,
-  getListboxValueAfterPress,
   getTreeAnnouncement,
   getTreeAriaProps,
   getTreeCascadeChanges,
@@ -64,6 +63,7 @@ import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
 import { watchItemMoves } from './document-order'
+import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
 import { LiveStatus } from './live-status'
 import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
@@ -314,7 +314,7 @@ export class TreeController {
   private hasFocus = false
   /** The highlighted item: the focused one, or TreeSelect.Input's active descendant. */
   private highlightedValue: unknown = undefined
-  private anchor: { value: unknown; baseValue: unknown[] } | null = null
+  private effects = new SelectionEffects((next) => selectionMatches(this.getParams(), next))
   private loader: ChildLoader
   private moving: unknown[] | null = null
   private dropTarget: { value: unknown; position: TreeDropPosition } | null = null
@@ -852,7 +852,7 @@ export class TreeController {
 
   private leave() {
     this.typeahead.sync()
-    this.anchor = null
+    this.effects.anchor = null
     this.pending = null
     this.hasFocus = false
     if (this.getParams().focusMode !== 'virtual') {
@@ -1244,43 +1244,29 @@ export class TreeController {
     if (!this.canChangeValue(node)) {
       return false
     }
-    const snapshot = this.getSnapshot()
-    if (params.multiple && params.cascade) {
+    const cascade = params.multiple && params.cascade
+    const apply = (next: unknown) => {
+      const snapshot = this.getSnapshot()
+      const was = cascade
+        ? snapshot.checked?.get(node) === 'checked'
+        : snapshot.selected(node.value)
+      if (this.commitValue(next, node, reason, event)) {
+        this.effects.stage(next, { value: node.value, baseValue: toArray(next) }, () =>
+          this.announceSelection(node, was),
+        )
+      }
+    }
+    if (cascade) {
       return this.loader.select(
         toggleBranch(node.value),
         (selected) => {
-          if (this.getParams().disallowEmptySelection && !selected.length) return
-          this.anchor = { value: node.value, baseValue: selected }
-          this.commitValue(selected, node, reason, event)
-          this.announceSelection(node, snapshot.checked?.get(node) === 'checked')
+          if (!this.getParams().disallowEmptySelection || selected.length) apply(selected)
         },
         (entry) => this.needsLoad(entry),
       )
     }
-    const result = getListboxValueAfterPress({
-      multiple: params.multiple,
-      value: params.getValue(),
-      itemValue: node.value,
-      comparer: params.isItemEqualToValue,
-    })
-    if (
-      result &&
-      params.multiple &&
-      params.disallowEmptySelection &&
-      Array.isArray(result.value) &&
-      result.value.length === 0
-    ) {
-      return true
-    }
-    this.anchor = {
-      value: node.value,
-      baseValue: Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
-    }
-    if (result) {
-      const wasSelected = snapshot.selected(node.value)
-      this.commitValue(result.value, node, reason, event)
-      this.announceSelection(node, wasSelected)
-    }
+    const result = selectionPress(params, node.value, params.isItemEqualToValue)
+    if (result) apply(result.value)
     return true
   }
 
@@ -1300,36 +1286,33 @@ export class TreeController {
     if (!target || params.readOnly || params.disabled) {
       return
     }
-    if (!this.anchor) {
-      this.anchor = { value: target.value, baseValue: toArray(params.getValue()) }
+    if (!this.effects.anchor) {
+      this.effects.anchor = { value: target.value, baseValue: toArray(params.getValue()) }
     }
-    const anchorIndex = rows.findIndex((row) => this.matches(row.value, this.anchor!.value))
+    const anchorIndex = rows.findIndex((row) => this.matches(row.value, this.effects.anchor!.value))
+    const commit = (next: unknown[]) => {
+      const anchor = this.effects.anchor
+      if (this.commitValue(next, target.node, reason, event)) this.effects.stage(next, anchor)
+    }
     const data = getTreeRowSelectionData(rows)
     if (params.cascade) {
       const from = Math.min(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
       const to = Math.max(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
       const items = data.itemValues.slice(from, to + 1).filter((_, i) => !data.disabled[from + i])
-      this.loader.select(
-        checkRange(items, this.anchor.baseValue),
-        (selected) => {
-          this.commitValue(selected, target.node, reason, event)
-        },
-        (entry) => this.needsLoad(entry),
+      this.loader.select(checkRange(items, this.effects.anchor.baseValue), commit, (entry) =>
+        this.needsLoad(entry),
       )
       return
     }
-    this.commitValue(
+    commit(
       getListboxRangeValue({
-        baseValue: this.anchor.baseValue,
+        baseValue: this.effects.anchor.baseValue,
         itemValues: data.itemValues,
         disabled: data.disabled,
         anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
         targetIndex,
         comparer: params.isItemEqualToValue,
       }),
-      target.node,
-      reason,
-      event,
     )
   }
 
@@ -1341,18 +1324,19 @@ export class TreeController {
     const snapshot = this.getSnapshot()
     const commit = (next: unknown[]) => {
       if (this.getParams().disallowEmptySelection && !next.length) return
-      this.anchor = null
       if (!this.commitValue(next, undefined, 'keyboard', event)) return
-      const count = params.cascade
-        ? (() => {
-            const model = this.getSnapshot().model
-            const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
-            return model.nodes.filter((node) => states.get(node) === 'checked').length
-          })()
-        : snapshot.rows.filter((row) =>
-            createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
-          ).length
-      this.announceEvent(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+      this.effects.stage(next, null, () => {
+        const count = params.cascade
+          ? (() => {
+              const model = this.getSnapshot().model
+              const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
+              return model.nodes.filter((node) => states.get(node) === 'checked').length
+            })()
+          : snapshot.rows.filter((row) =>
+              createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
+            ).length
+        this.announceEvent(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+      })
     }
     if (params.cascade) {
       this.loader.select(selectAllBranches, commit, (entry) => this.needsLoad(entry))
@@ -1405,7 +1389,7 @@ export class TreeController {
       return
     }
     const modifier = event.shiftKey || event.ctrlKey || event.metaKey
-    if (params.multiple && event.shiftKey && this.anchor && !params.readOnly) {
+    if (params.multiple && event.shiftKey && this.effects.anchor && !params.readOnly) {
       const index = this.getSnapshot().rowIndex.get(node)
       if (index != null) {
         this.selectRange(index, event, 'pointer')
@@ -1597,8 +1581,8 @@ export class TreeController {
     if (key === ' ' && event.shiftKey && params.multiple && !fromInput) {
       event.preventDefault()
       if (from !== -1) {
-        if (!this.anchor) {
-          this.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
+        if (!this.effects.anchor) {
+          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
         }
         this.selectRange(from, native, 'keyboard')
       }
@@ -1649,8 +1633,8 @@ export class TreeController {
       }
       const action = getTreeKeyTarget({ move, rows, from, loop: params.loopFocus })
       if (event.shiftKey && params.multiple && !params.readOnly && action?.type === 'focus') {
-        if (!this.anchor) {
-          this.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
+        if (!this.effects.anchor) {
+          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
         }
         this.selectRange(action.index, native, 'keyboard')
       }
@@ -1973,7 +1957,7 @@ export class TreeController {
     if (Object.is(current, defaultValue)) {
       return
     }
-    this.anchor = null
+    this.effects.anchor = null
     params.commit(defaultValue, 'none', event, { item: undefined })
   }
 }
