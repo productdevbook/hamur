@@ -1,0 +1,23 @@
+import * as React from 'react'
+import {describe,it,expect} from 'vitest'
+import {createRenderer} from '#test-utils'
+import {Toggle} from '#controls/toggle'
+import {Collapsible} from '#controls/collapsible'
+import {createAgent} from '../../../../packages/ui-dom/src/agent/index'
+
+describe('agent actions',()=>{
+ const {render}=createRenderer()
+ async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
+ await render(node)
+ const agent=createAgent({allow:()=>true})
+ try{
+ const entry=agent.query({kind}).entries[0]
+ expect(entry,kind).toBeDefined()
+ const result=await agent.act({steps:[{ref:entry.ref,action:'set'+key[0].toUpperCase()+key.slice(1),args:{[key]:value}}]})
+ expect(result.steps[0]).toMatchObject({ok:true,changed:{[key]:value}})
+ expect(agent.query({kind}).entries[0].state[key]).toEqual(value)
+ }finally{agent.destroy()}
+ }
+ it('toggles',()=>change(<Toggle>Pin</Toggle>,'toggle','pressed',true))
+ it('discloses',()=>change(<Collapsible.Root><Collapsible.Trigger>More</Collapsible.Trigger><Collapsible.Panel>Content</Collapsible.Panel></Collapsible.Root>,'collapsible','open',true))
+})

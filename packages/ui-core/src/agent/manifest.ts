@@ -1,10 +1,11 @@
-const none = { reason: 'none yet', actions: [], press: [] } as const
-const checked = { actions: ['checked'], press: ['root'] } as const
-
+import {allow,bool,open,set,type Policy} from './actions'
+const none:Policy={reason:'none yet',actions:[],press:[]}
+const checked:Policy={...allow(set('checked',bool)),press:['root']}
+const disclosure=allow(open)
 export const manifest = {
   switch: checked,
   checkbox: checked,
-  popover: { actions: [{ call: 'setOpen', args: ['open'] }], press: ['trigger', 'close'] },
+  popover: {...disclosure,press:['trigger','close']},
   accordion: none,
   'agent-avatar': none,
   'alert-dialog': none,
@@ -26,7 +27,7 @@ export const manifest = {
   'checkbox-group': none,
   citation: none,
   clipboard: none,
-  collapsible: none,
+  collapsible: disclosure,
   'color-mode': none,
   'color-picker': none,
   'color-swatch': none,
@@ -104,7 +105,7 @@ export const manifest = {
   'range-calendar': none,
   rating: none,
   'rating-display': none,
-  'reasoning-disclosure': none,
+  'reasoning-disclosure': disclosure,
   repeater: none,
   'rolling-number': none,
   'save-bar': none,
@@ -137,7 +138,7 @@ export const manifest = {
   'time-range-picker': none,
   timer: none,
   toast: none,
-  toggle: none,
+  toggle: allow(set('pressed',bool)),
   'toggle-group': none,
   'token-field': none,
   toolbar: none,
@@ -187,8 +188,8 @@ export const children = {
   'search-field-input': none,
   'section-nav-item': none,
   'segment-group-item': none,
-  'sidebar-group': none,
-  'sidebar-menu-item': none,
+  'sidebar-group': disclosure,
+  'sidebar-menu-item': disclosure,
   'spotlight-command': none,
   'table-of-contents-item': none,
   'tooltip-provider': none,
@@ -198,7 +199,7 @@ export const children = {
   'wheel-picker-column': none,
 } as const
 
-export function policy(name: string) {
+export function policy(name: string):Policy|undefined {
   if (Object.hasOwn(manifest, name)) return manifest[name as keyof typeof manifest]
   if (name === 'overflowList') return manifest['overflow-list']
   if (Object.hasOwn(children, name)) return children[name as keyof typeof children]

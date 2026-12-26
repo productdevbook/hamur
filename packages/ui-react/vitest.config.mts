@@ -474,7 +474,7 @@ export default mergeConfig(
     plugins: [portalRemoved(), redirectToMirror],
     // The neutral layer's own tests sit outside `tests/ui-upstream/react`, which owns this import.
     resolve: {
-      alias: { '#test-utils': resolve(DIR, '../../tests/ui-upstream/react/test/index.ts') },
+      alias: { '#controls': resolve(DIR, 'src'), '#test-utils': resolve(DIR, '../../tests/ui-upstream/react/test/index.ts') },
     },
     define: { 'process.env.NODE_ENV': JSON.stringify('test') },
     test: {

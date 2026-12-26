@@ -1,4 +1,4 @@
-import { createChangeEventDetails, REASONS } from '../events'
+import {prepare,same} from './actions'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
 import { policy } from './manifest'
@@ -60,6 +60,7 @@ export interface AgentEntry {
   readonly label: string
   readonly state: AgentState
   /** The actions it takes now, from the agent manifest. */
+  readonly person?:string
   readonly actions: readonly string[]
   /** The parts a `press` step may name now. */
   readonly press: readonly string[]
@@ -263,8 +264,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     return restricted || options.disabled || options.readOnly || reader.held(main)
   }
   const actionsOf = (item: Found) =>
-    disabled(item) ||
-    item.main.slot !== (item.instance.primitive.name === 'popover' ? 'trigger' : 'root')
+    disabled(item) || (['switch','checkbox'].includes(item.instance.primitive.name)&&item.main.slot!=='root') || (item.instance.primitive.name==='popover'&&item.main.slot!=='trigger')
       ? []
       : actionSpecs(item.instance.primitive)
   const pressesOf = (item: Found) => {
@@ -376,6 +376,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         kind: name,
         label,
         state: stateOf(item),
+        ...(!item.marks.secret&&policy(name)?.person?{person:policy(name)?.person}:{}),
         actions: actionsOf(item).map((a) => a.name),
         press: pressesOf(item).map((p) => p.slot),
         parts,
@@ -456,10 +457,11 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     const partOf = (candidate: Found) =>
       'press' in step ? pressesOf(candidate).find((p) => p.slot === step.press) : candidate.main
     const part = partOf(item)
-    const key = name === 'popover' ? 'open' : 'checked'
-    const before = stateOf(item)[key]
+    let key = name === 'popover' ? 'open' : 'checked'
+    let before = stateOf(item)[key]
+ let plan:ReturnType<typeof prepare>|undefined
     let expected: unknown
-    let run: () => void
+    let run: () => unknown
     if ('press' in step) {
       if (!part)
         return fail(
@@ -477,15 +479,13 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
       if (error) return fail(spec.name + ': ' + pageText(error))
-      expected = args[key]
-      if (typeof expected !== 'boolean') return fail('Invalid arguments')
+      plan=prepare(item,spec,args)
+      if(!plan)return fail('Invalid or unavailable value')
+      key=plan.key??''
+      expected=plan.next
+      before=plan.before
       Object.freeze(args)
-      run = () => {
-        const api = instance.as('agent') as Record<string, (...values: unknown[]) => unknown>
-        if (spec.call)
-          api[spec.call](expected, createChangeEventDetails(REASONS.none, undefined, part!.el))
-        else api['~change'](key, expected, { reason: 'none' })
-      }
+      run=plan.execute
     }
     const text = reader.marks(part!).confirm ?? item.marks.confirm
     const label = labelOf(item)
@@ -510,7 +510,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
           (!after && next !== part) ||
           next.slot !== part!.slot ||
           (reader.marks(next).confirm ?? target.marks.confirm) !== text ||
-          (!after && stateOf(target)[key] !== before)
+          (!after && (plan?!plan.valid():stateOf(target)[key]!==before))
         )
           return undefined
       }
@@ -543,11 +543,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       }
       const previous = realm.source
       realm.source = 'agent'
+      let outcome:unknown
       try {
-        run()
+        outcome=run()
       } finally {
         realm.source = previous
       }
+      if(outcome instanceof Promise)outcome=await Promise.race([outcome,cancelled])
+      if(outcome===false)return fail('Refused by the application')
       await waitForIdle(instance, controller.signal)
       if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
       if (!current(true)) return fail('Target changed')
@@ -555,8 +558,8 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
       const final = current(true)
       if (!final) return fail('Target changed')
-      if (stateOf(final)[key] !== expected) return fail('Refused by the application')
-      return { ok: true, ref, changed: expected === before ? {} : { [key]: expected } }
+      if (plan?!plan.accepted():stateOf(final)[key] !== expected) return fail('Refused by the application')
+      return { ok: true, ref, changed: !key||same(expected,before) ? {} : { [key]: expected } }
     } catch {
       return fail('Refused by the application')
     } finally {

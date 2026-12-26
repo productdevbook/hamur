@@ -301,6 +301,7 @@ export function neutralProject(options: NeutralProjectOptions) {
     resolve: {
       conditions: options.conditions,
       alias: [
+        { find: '#controls', replacement: options.sourceDir },
         { find: exact('react'), replacement: resolve(NEUTRAL, 'react.ts') },
         {
           find: exact('@mui/internal-test-utils'),

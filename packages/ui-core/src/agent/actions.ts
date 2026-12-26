@@ -1,0 +1,51 @@
+import { createChangeEventDetails,REASONS } from '../events'
+import type {AnyInstance,BoundPart,JsonSchema} from '../primitive'
+
+export type Schema=JsonSchema & {anyOf?:readonly Schema[],additionalProperties?:boolean|Schema,maxLength?:number,maxItems?:number,pattern?:string}
+export interface Action {
+ name:string
+ key?:string
+ params:Record<string,Schema>
+ optional?:string[]
+}
+export interface Policy {
+ actions:Action[]
+ press:readonly string[]
+ reason?:string
+ person?:string
+}
+export const set=(key:string,type:Schema):Action=>({name:'set'+key[0].toUpperCase()+key.slice(1),key,params:{[key]:type}})
+export const command=(name:string,params:Record<string,Schema>={},optional?:string[]):Action=>({name,params,optional})
+export const allow=(...actions:Action[]):Policy=>({actions,press:[]})
+export const bool:Schema={type:'boolean'}
+export const open=set('open',bool)
+export const text:Schema={type:'string',maxLength:200}
+export const number:Schema={type:'number'}
+export const integer:Schema={type:'integer'}
+export const array=(items:Schema):Schema=>({type:'array',items,maxItems:100})
+export const one=(...anyOf:Schema[]):Schema=>({anyOf})
+export const nullable=(schema:Schema)=>one(schema,{type:'null'})
+export const record=(properties:Record<string,Schema>):Schema=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
+export const choice=(...values:string[]):Schema=>({type:'string',enum:values})
+export const value=(schema:Schema)=>set('value',schema)
+export const same=(a:unknown,b:unknown):boolean=>Object.is(a,b)||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i])))
+export type Target={instance:AnyInstance,main:BoundPart,parts:BoundPart[]}
+
+export function prepare(target:Target,action:Action,args:Record<string,any>){
+ const {instance,main,parts}=target
+ const kind=instance.primitive.name
+ const state=instance.state as Record<string,any>
+ const options=instance.options as Record<string,any>
+ const key=action.key
+ const next=key?args[key]:undefined
+ const before=key?state[key]:undefined
+ const details=createChangeEventDetails(REASONS.none,undefined,main.el)
+ const execute=()=>{
+ const api=instance.api as Record<string,any>
+ if(key==='pressed')return before===next||api.toggle(details.event)
+ if(key==='open')return api.setOpen(next,details)
+ if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)
+ return false
+ }
+ return {key,before,next,execute,valid:()=>!key||same(state[key],before),accepted:()=>!key||same(state[key],next)}
+}
