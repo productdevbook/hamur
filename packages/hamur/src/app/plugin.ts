@@ -162,7 +162,10 @@ export function dependsOnOf(plugin: unknown): string[] {
 
 export async function withoutPlugins(app: AppContext, created = true): Promise<void> {
   if (!ran.has(app)) ran.set(app, [])
-  if (created) await app.hooks.callHook("app:created", app)
+  if (created && !announced.has(app)) {
+    announced.add(app)
+    await app.hooks.callHook("app:created", app)
+  }
 }
 
 /**
@@ -172,6 +175,10 @@ export async function withoutPlugins(app: AppContext, created = true): Promise<v
 export function runAppPlugins(records: AppPluginRecord[], app: AppContext, created = true): Promise<void> {
   return records.length ? runConfiguredPlugins(records, app, created) : withoutPlugins(app, created)
 }
+
+const running = new WeakMap<AppContext, Map<string, Promise<void>>>()
+const announced = new WeakSet<AppContext>()
+const registered = new WeakMap<AppContext, Set<string>>()
 
 async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext, created: boolean): Promise<void> {
   const here = records.filter((record) => record.load)
@@ -183,9 +190,12 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   )
   const ranOn = ran.get(app) ?? []
   ran.set(app, ranOn)
-  for (const { name, file, dependsOn } of entries) ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
-  for (const { hooks } of entries) {
-    for (const [name, fn] of Object.entries(hooks ?? {}) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
+  const hooked = registered.get(app) ?? new Set<string>()
+  registered.set(app, hooked)
+  for (const { hooks, file } of entries) {
+    if (!hooks || (file && hooked.has(file))) continue
+    if (file) hooked.add(file)
+    for (const [name, fn] of Object.entries(hooks) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
       if (typeof fn === "function") app.hooks.hook(name, fn)
   }
   const rank = new Map(entries.map((entry, index) => [entry, index]))
@@ -206,18 +216,31 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
       ;(app as unknown as Record<string, unknown>)[key] = value
     }
   }
+  const pending = running.get(app) ?? new Map<string, Promise<void>>()
+  running.set(app, pending)
   const start = async (entry: Entry, dependencies: Promise<void>[]): Promise<void> => {
     if (dependencies.length) await Promise.all(dependencies)
-    const setup = entry.setup
-    if (errors.length || !setup) return
+    const { name, file, dependsOn, setup } = entry
+    if (errors.length || (file && ranOn.some((prior) => prior.file === file))) return
+    const prior = file && pending.get(file)
+    if (prior) return prior.catch(fail)
+    const run = async () => {
+      if (setup)
+        provide(
+          entry,
+          (await watchSlow("plugin", name, undefined, () => timed("plugin", name, () => setup(app)))) as
+            AppPluginResult | undefined,
+        )
+      ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
+    }
+    const task = run()
+    if (file) pending.set(file, task)
     try {
-      provide(
-        entry,
-        (await watchSlow("plugin", entry.name, undefined, () => timed("plugin", entry.name, () => setup(app)))) as
-          AppPluginResult | undefined,
-      )
+      await task
     } catch (error) {
       fail(error)
+    } finally {
+      if (file) pending.delete(file)
     }
   }
   const runs = new Map<Entry, Promise<void>>()
@@ -241,5 +264,8 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   if (!errors.length) await Promise.race([Promise.all(parallel), failure])
   if (errors.length > 1) throw new AggregateError([...errors], `${errors.length} app plugins failed`)
   if (errors.length) throw errors[0]
-  if (created) await app.hooks.callHook("app:created", app)
+  if (created && !announced.has(app)) {
+    announced.add(app)
+    await app.hooks.callHook("app:created", app)
+  }
 }

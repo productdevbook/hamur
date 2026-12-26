@@ -213,3 +213,80 @@ test("navigateTo on an island page keeps the rules for another origin, a scheme,
   expect(opened).toEqual([["/docs/b", "_blank", "noopener=yes,noreferrer=yes"]])
   expect(loaded).toEqual([])
 })
+
+test("an island retries failed dependencies and skipped setups without duplicating hooks", async () => {
+  const logged = spyOn(console, "error").mockImplementation(() => {})
+  restores.push(() => logged.mockRestore())
+  const { app } = islandContext('{"route":"index","state":{}}', { baseURL: "/" })
+  const calls: string[] = []
+  const plugins = [
+    {
+      name: "session",
+      file: "session.ts",
+      load: async () => ({
+        default: {
+          setup() {
+            calls.push("session")
+            if (calls.length === 1) throw new Error("offline")
+          },
+          hooks: { "app:created": () => calls.push("created") },
+        },
+      }),
+    },
+    {
+      name: "cart",
+      file: "cart.ts",
+      load: async () => ({
+        default: {
+          dependsOn: ["session"],
+          setup: () => void calls.push("cart"),
+        },
+      }),
+    },
+  ]
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  expect(calls).toEqual(["session", "session", "cart", "created"])
+})
+
+test("a swap shares unfinished island setup and waits for its dependencies", async () => {
+  const { app } = islandContext('{"route":"index","state":{}}', { baseURL: "/" })
+  const calls: string[] = []
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const plugins = [
+    {
+      name: "session",
+      file: "session.ts",
+      load: async () => ({
+        default: {
+          async setup() {
+            calls.push("session")
+            started.resolve()
+            await gate.promise
+            return { provide: { session: true } }
+          },
+          hooks: { "app:created": () => calls.push("created") },
+        },
+      }),
+    },
+    {
+      name: "cart",
+      file: "cart.ts",
+      load: async () => ({
+        default: {
+          dependsOn: ["session"],
+          setup: () => void calls.push("session" in app ? "cart" : "missing"),
+        },
+      }),
+    },
+  ]
+  const first = runIslandPlugins(plugins, app, ["session.ts"])
+  await started.promise
+  const swap = runIslandPlugins(plugins, app, ["session.ts", "cart.ts"])
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  gate.resolve()
+  await Promise.all([first, swap])
+  expect(calls).toEqual(["session", "created", "cart"])
+})
