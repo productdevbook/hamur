@@ -207,6 +207,7 @@ export function prepare(
     const max = options.max ?? Infinity
     const step = Number(options.step ?? 0)
     if (
+      Array.isArray(next) !== Array.isArray(before) ||
       values.length !== (Array.isArray(before) ? before.length : 1) ||
       values.some(
         (v, i) =>

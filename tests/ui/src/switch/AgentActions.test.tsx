@@ -32,6 +32,28 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('rejects a scalar for a single-thumb array slider', async () => {
+    await render(
+      <Slider.Root defaultValue={[10]}>
+        <Slider.Control>
+          <Slider.Thumb aria-label="Volume" />
+        </Slider.Control>
+      </Slider.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'slider' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setValue', args: { value: 30 } }],
+        })
+        expect(result.ok).toBe(false)
+      })
+      expect(agent.query({ kind: 'slider' }).entries[0].state.value).toEqual([10])
+    } finally {
+      agent.destroy()
+    }
+  })
   it('writes only to the search field’s own input', async () => {
     await render(
       <SearchField.Root>
