@@ -270,3 +270,47 @@ test("JSON cycles name the edge back to the first or a deeper ancestor", () => {
   const shared = { items: [1, 2] }
   validate([shared, shared, { toJSON: () => [shared] }])
 })
+
+test("validation restores a record's path after deeper siblings and toJSON", () => {
+  const values: string[] = []
+  const shared = { label: "shared" }
+  const rows = [
+    { deep: [{ toJSON: () => ({ nested: shared }) }], empty: undefined, end: "first" },
+    { shallow: shared, end: "second" },
+  ]
+  checkJsonValue(rows, "result", "list", (value, path) => {
+    if (typeof value === "string") values.push(`${path()} ${value}`)
+  })
+  expect(values).toEqual([
+    "result[0] deep",
+    "result[0].deep[0] nested",
+    "result[0].deep[0].nested label",
+    "result[0].deep[0].nested.label shared",
+    "result[0] end",
+    "result[0].end first",
+    "result[1] shallow",
+    "result[1].shallow label",
+    "result[1].shallow.label shared",
+    "result[1] end",
+    "result[1].end second",
+  ])
+})
+
+test("a cycle through a late object child is detected at every ancestor depth", () => {
+  for (const target of [0, 1, 2, 12, 31]) {
+    const nodes = Array.from({ length: 32 }, () => ({ id: 1, title: "ok", next: [] as unknown[] }))
+    for (let i = 0; i < nodes.length; i++) nodes[i]!.next.push(null, nodes[i + 1] ?? nodes[target])
+    expect(() => checkJsonValue(nodes[0], "result", "list")).toThrow(
+      "a cycle at result" + ".next[1]".repeat(nodes.length),
+    )
+  }
+})
+
+test("array validation reads present elements in order even when the array supplies its own iterator methods", () => {
+  const list = new Array<number>(4)
+  list[2] = 4
+  list.forEach = () => {}
+  expect(() => checkJsonValue(list, "result", "list")).not.toThrow()
+  list[3] = NaN
+  expect(() => checkJsonValue(list, "result", "list")).toThrow("NaN at result[3]")
+})

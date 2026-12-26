@@ -250,14 +250,26 @@ function refusal(label: string, what: string, path: string): TypeError {
 
 /** What `JSON.stringify` would lose or throw on, refused before it runs; the type check sees only the declared type. */
 export function checkJsonValue(value: unknown, root: string, label: string, taint?: TaintCheck): void {
+  // Reuse a path slot per depth. Only a diagnostic reads the active prefix.
   const keys: Array<string | number> = []
-  // A flat answer has just one ancestor. Allocate the set only for nested objects and arrays.
-  let first: object | undefined
-  let parents: Set<object> | undefined
-  const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
-  const check = (item: unknown): void => {
-    if (typeof item === "string") taint?.(item, path)
-    if (item === null || typeof item === "boolean" || typeof item === "string") return
+  let depth = 0
+  const path = () => {
+    let text = root
+    for (let i = 0; i < depth; i++) {
+      const key = keys[i]!
+      text += typeof key === "number" ? `[${key}]` : `.${key}`
+    }
+    return text
+  }
+  // The direct parent travels with the call. A list of flat records needs no set.
+  let ancestors: Set<object> | undefined
+  const check = (item: unknown, level: number, parent?: object): void => {
+    depth = level
+    if (item === null || typeof item === "boolean") return
+    if (typeof item === "string") {
+      taint?.(item, path)
+      return
+    }
     if (typeof item === "number") {
       if (!Number.isFinite(item)) throw refusal(label, String(item), path())
       return
@@ -266,33 +278,41 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     taint?.(item, path)
     if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
       const json = (item as { toJSON(): unknown }).toJSON()
-      if (json !== item && json !== undefined) check(json)
+      if (json !== item && json !== undefined) check(json, level, parent)
       return
     }
-    if (item === first || parents?.has(item)) throw refusal(label, "a cycle", path())
+    if (item === parent || ancestors?.has(item)) throw refusal(label, "a cycle", path())
+    const array = Array.isArray(item)
     const prototype = Object.getPrototypeOf(item)
-    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
+    if (!array && prototype !== Object.prototype && prototype !== null)
       throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
-    if (first === undefined) first = item
-    else (parents ??= new Set()).add(item)
-    if (Array.isArray(item)) item.forEach((one, index) => checkAt(one, index))
-    else {
+    // When descending into another object, the caller's parent must remain visible as an ancestor.
+    let saved: object | undefined
+    const visit = (one: unknown, key: string | number) => {
+      if (parent && !saved && typeof one === "object" && one !== null) {
+        ancestors ??= new Set()
+        ancestors.add(parent)
+        saved = parent
+      }
+      keys[level] = key
+      check(one, level + 1, item)
+    }
+    if (array) {
+      for (let i = 0, length = item.length; i < length; i++) {
+        if (i in item) visit(item[i], i)
+      }
+    } else {
       for (const key of Object.keys(item)) {
         const one = (item as Record<string, unknown>)[key]
         if (one === undefined) continue
+        depth = level
         taint?.(key, path)
-        checkAt(one, key)
+        visit(one, key)
       }
     }
-    if (item === first) first = undefined
-    else parents!.delete(item)
+    if (saved) ancestors!.delete(saved)
   }
-  const checkAt = (item: unknown, key: string | number): void => {
-    keys.push(key)
-    check(item)
-    keys.pop()
-  }
-  check(value)
+  check(value, 0)
 }
 
 /** The text of a route's JSON answer. */
