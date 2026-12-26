@@ -23,6 +23,13 @@ export function defineSafetySuite(
       host?.remove()
     })
     const change = { label: 'Control', action: 'setChecked', args: { checked: true } }
+    it('stops at a setter that would change nothing', async () => {
+      await setup('control')
+      const result = await agent.act({ steps: [{ ...change, args: { checked: false } }, change] })
+      expect(result.ok).toBe(false)
+      expect(result.steps).toHaveLength(1)
+      expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+    })
     it('requires an app policy', () => {
       expect(() => createAgent({} as never)).toThrow(/allow/)
     })
