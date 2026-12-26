@@ -434,7 +434,7 @@ export const registry: RegistryEntry[] = [
   // Group 2a, form controls (BN-320). Input and Textarea came with group 1. `checkbox-group` and
   // `number-field` have no shadcn item and take Base UI's IDs (BN-331).
   styleItem({ name: 'label', title: 'Label' }),
-  styleItem({ name: 'checkbox', version: '0.1.5', title: 'Checkbox', base: true }),
+  styleItem({ name: 'checkbox', version: '0.1.6', title: 'Checkbox', base: true }),
   styleItem({ name: 'checkbox-group', version: '0.1.3', title: 'Checkbox Group', base: true }),
   styleItem({
     name: 'radio-group',

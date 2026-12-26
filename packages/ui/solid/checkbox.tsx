@@ -1,7 +1,12 @@
 import { omit } from 'solid-js'
 import { Checkbox as CheckboxPrimitive } from '@hamur/ui-solid/checkbox'
 import type { CheckboxRootProps } from '@hamur/ui-solid/checkbox'
-import { checkboxClassName, checkboxIndicatorClassName } from '../styles/checkbox.ts'
+import {
+  checkboxCheckClassName,
+  checkboxClassName,
+  checkboxDashClassName,
+  checkboxIndicatorClassName,
+} from '../styles/checkbox.ts'
 import { cn } from '../styles/utils.ts'
 
 function CheckIcon() {
@@ -16,8 +21,8 @@ function CheckIcon() {
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      <path class="in-data-indeterminate:hidden" d="M20 6 9 17l-5-5" />
-      <path class="hidden in-data-indeterminate:block" d="M5 12h14" />
+      <path class={checkboxCheckClassName} d="M20 6 9 17l-5-5" />
+      <path class={checkboxDashClassName} d="M5 12h14" />
     </svg>
   )
 }

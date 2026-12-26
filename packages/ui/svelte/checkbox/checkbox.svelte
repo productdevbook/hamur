@@ -1,5 +1,10 @@
 <script lang="ts" module>
-  import { checkboxClassName, checkboxIndicatorClassName } from '../../styles/checkbox.ts'
+  import {
+    checkboxCheckClassName,
+    checkboxClassName,
+    checkboxDashClassName,
+    checkboxIndicatorClassName,
+  } from '../../styles/checkbox.ts'
 </script>
 
 <script lang="ts">
@@ -31,8 +36,8 @@
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      <path class="in-data-indeterminate:hidden" d="M20 6 9 17l-5-5" />
-      <path class="hidden in-data-indeterminate:block" d="M5 12h14" />
+      <path class={checkboxCheckClassName} d="M20 6 9 17l-5-5" />
+      <path class={checkboxDashClassName} d="M5 12h14" />
     </svg>
   </CheckboxPrimitive.Indicator>
 </CheckboxPrimitive.Root>
