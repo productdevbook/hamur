@@ -368,10 +368,8 @@ export function folderMetasOf(module: PageModule): ResolvedRoute["meta"][] {
 
 /** The folder configs' `meta` then the page's own, the page's key winning. */
 export function metaOf(module: PageModule): ResolvedRoute["meta"] {
-  const meta: ResolvedRoute["meta"] = {}
-  const configs = folderConfigs.get(module)
-  if (configs) for (const config of configs) Object.assign(meta, config.meta)
-  return Object.assign(meta, module.meta)
+  if (!folderConfigs.has(module)) return Object.assign({}, module.meta)
+  return Object.assign({}, ...folderMetasOf(module), module.meta)
 }
 
 /** How `loadModules` named the page of a module it loaded. */
