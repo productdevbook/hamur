@@ -68,10 +68,9 @@ async function migrateConfig(
     out.diagnostic({ severity: "warning", message: item.reason, file: item.file, line: item.line })
   }
   for (const file of stale) out.line(`${relative(real, file)} changed while hamur migrate ran; left as it was`)
-  const created = plan.changes.filter((change) => change.before === undefined).length
-  const rewrite = plan.changes.length - created
-  const rewritten = rewrite - stale.length
-  const line = `${writing ? "Rewrote" : "Would rewrite"} ${writing ? rewritten : rewrite} of ${plan.files} configs${created ? `, ${writing ? "created" : "create"} ${created}` : ""}${plan.rows.length ? `; ${plan.rows.length} to rewrite by hand` : ""}`
+  const done = plan.changes.filter((change) => !stale.includes(change.file))
+  const created = done.filter((change) => change.before === undefined).length
+  const line = `${writing ? "Rewrote" : "Would rewrite"} ${done.length - created} of ${plan.files} configs${created ? `, ${writing ? "created" : "create"} ${created}` : ""}${plan.rows.length ? `; ${plan.rows.length} to rewrite by hand` : ""}`
   out.detail(line)
   out.summary(line)
   return stale.length ? 1 : 0
