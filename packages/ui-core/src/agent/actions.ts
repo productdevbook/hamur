@@ -116,7 +116,7 @@ export function applicable(target: Target, action: Action, reader: PageReader) {
   if (kind === 'color-picker' && action.key === 'open') return !!popupTrigger(target, reader)
   if (kind === 'masked-input' && reader.marks(target.main).confirm === undefined) return false
   if (kind === 'phone-input' && reader.marks(target.main).confirm === undefined) return false
-  if (nativeText.has(kind) && action.key === 'value') return !!reader.control(target.main)
+  if (nativeText.has(kind) && action.key === 'value') return !!reader.control?.(target.main)
   return true
 }
 
@@ -181,7 +181,7 @@ export function prepare(
     return
   const before = key ? readKey(instance, key) : undefined
   const details = createChangeEventDetails(REASONS.none, undefined, main.el)
-  const control = key === 'value' && nativeText.has(kind) ? reader.control(main) : undefined
+  const control = key === 'value' && nativeText.has(kind) ? reader.control?.(main) : undefined
   if (
     [
       'slider',
@@ -440,7 +440,7 @@ export function prepare(
         return false
       if (key && !same(readKey(instance, key), before)) return false
       if (control) {
-        const live = reader.control(current.main)
+        const live = reader.control?.(current.main)
         if (live?.element !== control.element || live?.value !== control.value) return false
       }
       if (keyed || moveKey) {
@@ -456,6 +456,6 @@ export function prepare(
       (same(readKey(instance, key), next) &&
         (!control ||
           ['masked-input', 'phone-input'].includes(kind) ||
-          reader.control(main)?.value === next)),
+          reader.control?.(main)?.value === next)),
   }
 }

@@ -3,9 +3,8 @@ import { manifest, children, policy } from './manifest'
 import type { Action, Schema } from './actions'
 
 /** One action in the manifest, as the bridge runs and describes it. */
-export interface ActionSpec extends Action {
+export interface ActionSpec {
   readonly name: string
-  /** The api member it calls on `instance.as('agent')`; none for a controlled key's `set<Key>`. */
   readonly call: string | undefined
   /** The option keys of its arguments, in the call's order. */
   readonly keys: readonly string[]
@@ -30,12 +29,12 @@ export function descriptorSchema(descriptor: OptionDescriptor): JsonSchema {
   }
 }
 
-function specs(kind: string): ActionSpec[] {
+function specs(kind: string): (ActionSpec & Action)[] {
   return (policy(kind)?.actions ?? []).map((action) => {
     const keys = Object.keys(action.params)
     return {
       ...action,
-      call: action.name,
+      call: action.key === 'checked' ? undefined : action.name,
       keys,
       args: {
         type: 'object',

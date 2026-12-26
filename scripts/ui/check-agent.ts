@@ -105,7 +105,11 @@ export function checkAgent() {
     ),
   )
   for (const [id, p] of Object.entries({ ...manifest, ...children })) {
-    if (!p.actions.length && !p.press.length && (!('reason' in p) || !hasReason(p.reason)))
+    if (
+      'reason' in p && p.reason !== undefined
+        ? !hasReason(p.reason)
+        : !p.actions.length && !p.press.length
+    )
       problems.push('missing reason: ' + id)
   }
   return problems

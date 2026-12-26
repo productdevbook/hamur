@@ -35,7 +35,7 @@ export interface PageReader {
   /** Negative when `a`'s element comes before `b`'s in the document. */
   compare(a: BoundPart, b: BoundPart): number
   available?(el: Element): boolean
-  control(
+  control?(
     part: BoundPart,
   ): { element: Element; value: string; write(value: string): boolean } | undefined
   held(part: BoundPart): boolean
@@ -64,9 +64,9 @@ export interface AgentEntry {
   /** Its accessible name, cut to 200 characters. */
   readonly label: string
   readonly state: AgentState
-  readonly choices?: AgentChoice[]
+  readonly choices?: readonly AgentChoice[]
   readonly name?: string
-  readonly errors?: string[]
+  readonly errors?: readonly string[]
   readonly person?: string
   /** The actions it takes now, from the agent manifest. */
   readonly actions: readonly string[]
@@ -314,16 +314,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       ].includes(instance.primitive.name)
     )
       return state
+    const choices = catalog(item, reader)
     const keys = Object.keys(instance.primitive.options).filter(
       (k) => instance.primitive.options[k].controlled,
     )
     for (const spec of actionSpecs(instance.primitive)) if (spec.key) keys.push(spec.key)
     for (const key of new Set(keys)) {
       const raw = readKey(instance, key)
-      const choices = ['value', 'expanded', 'selection', 'dismissed'].includes(key)
-        ? catalog(item, reader)
-        : undefined
-      if (choices && raw != null) {
+      if (choices && raw != null && ['value', 'expanded', 'selection', 'dismissed'].includes(key)) {
         if (Array.isArray(raw))
           state[key] = raw
             .slice(0, 100)
