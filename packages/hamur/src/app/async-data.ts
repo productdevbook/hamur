@@ -708,9 +708,9 @@ export function createAsyncData({
     },
     async settled() {
       for (;;) {
-        const pending = [...slots.values()].flatMap((slot) =>
-          slot.entry.status === "pending" && slot.entry.promise ? [slot.entry.promise] : [],
-        )
+        const pending: Promise<unknown>[] = []
+        for (const { entry } of slots.values())
+          if (entry.status === "pending" && entry.promise) pending.push(entry.promise)
         if (!pending.length) return
         await Promise.all(pending)
       }
