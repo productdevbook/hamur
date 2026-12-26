@@ -61,14 +61,12 @@ function beforeLink<C>(step: BeforeStep<C>, rest: Composed<C>, end: Composed<C>)
   }
 }
 
-export const goOn = (
-  answer: MaybePromise<Response>,
-  next: (response: Response) => MaybePromise<Response>,
-): MaybePromise<Response> => (isPromise(answer) ? answer.then(next) : next(answer))
+export const goOn = <C>(ctx: C, answer: MaybePromise<Response>, next: AnswerHalf<C>): MaybePromise<Response> =>
+  isPromise(answer) ? answer.then((value) => next(ctx, value)) : next(ctx, answer)
 
 export function composeAnswer<C>(steps: readonly AnswerStep<C>[]): AnswerHalf<C> {
   return steps.reduceRight<AnswerHalf<C>>(
-    (rest, step) => (ctx, response) => goOn(step.run(ctx, response), (value) => rest(ctx, value)),
+    (rest, step) => (ctx, response) => goOn(ctx, step.run(ctx, response), rest),
     (_ctx, response) => response,
   )
 }
