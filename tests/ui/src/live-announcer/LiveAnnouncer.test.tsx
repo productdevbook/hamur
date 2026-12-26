@@ -622,6 +622,26 @@ describe.skipIf(!ported)('<LiveAnnouncer />', () => {
         },
       )
 
+      it('prefers the focused frame over the part beside the frame', async () => {
+        await render(
+          <section>
+            <Basic />
+            <iframe title="Editor" data-testid="frame" />
+          </section>,
+        )
+        const frame = byTestId('frame') as HTMLIFrameElement
+        const doc = frame.contentDocument!
+        const { container } = await render(<LiveAnnouncer data-testid="inside-announcer" />)
+        doc.body.append(container)
+        const button = doc.body.appendChild(doc.createElement('button'))
+        await tick(1000)
+        button.focus()
+        expect(doc.activeElement).toBe(button)
+        await say('Inside')
+        expect(doc.querySelector('[role="status"]')!.textContent).toBe('Inside')
+        expect(messages(region('polite'))).toEqual([])
+      })
+
       it('sends the message to the root part when focus is outside the section', async () => {
         await render(<Scene />)
         await tick(1000)

@@ -14,3 +14,20 @@ export function mergeInDocumentOrder<T extends Element>(list: T[], added: T[]): 
   all.sort((a, b) => (follows(a, b) ? -1 : 1))
   return all
 }
+
+export function watchItemMoves(root: HTMLElement, onMove: () => void) {
+  const Observer = root.ownerDocument.defaultView?.MutationObserver
+  if (!Observer) return
+  const observer = new Observer((records) => {
+    for (const record of records) {
+      for (const node of record.removedNodes) {
+        if (node.nodeType === 1 && root.contains(node)) {
+          onMove()
+          return
+        }
+      }
+    }
+  })
+  observer.observe(root, { childList: true, subtree: true })
+  return () => observer.disconnect()
+}
