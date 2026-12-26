@@ -192,7 +192,12 @@ export function composeHandler(
     : measured
   const ended = (event: HamurEvent, chosen: EventHandler, response: Response): HandlerStepAnswer => {
     if (eventInternals(event).passedOn) return NEXT_STAGE
-    return chosen === handler ? withWrittenHeaders(response, writtenHeaders(event)) : response
+    if (chosen !== handler) return response
+    const headers = writtenHeaders(event)
+    const copied = eventInternals(event).notes?.copied
+    return copied?.response === response && copied.headers === headers
+      ? response
+      : withWrittenHeaders(response, headers)
   }
   function answered(event: HamurEvent, chosen: EventHandler): MaybePromise<HandlerStepAnswer> {
     const response = run(event, chosen)

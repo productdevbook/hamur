@@ -329,19 +329,48 @@ class EventResponse {
   status = 200
   statusText: string | undefined = undefined
   #headers: Headers | undefined = undefined
+  #shared = false
+  #exposed = false
+
+  /** Writes detach from the last mark. Once a caller holds the native Headers it can write through any alias. */
+  static writable(response: HamurEvent["response"]): Headers {
+    if (!(#headers in response)) return response.headers
+    if (response.#shared) {
+      response.#shared = false
+      response.#headers = new Headers(response.#headers)
+    }
+    return (response.#headers ??= new Headers())
+  }
+
+  static mark({ response }: HamurEvent, retain: boolean): Headers | undefined {
+    if (#headers in response && !response.#exposed) {
+      if (response.#headers) response.#shared = true
+      return response.#headers
+    }
+    return retain ? new Headers(response.headers) : undefined
+  }
 
   static written(response: HamurEvent["response"]): Headers | undefined {
     return #headers in response ? response.#headers : response.headers
   }
 
   get headers(): Headers {
-    return (this.#headers ??= new Headers())
+    this.#exposed = true
+    return EventResponse.writable(this)
   }
 
   set headers(headers: Headers) {
+    this.#shared = false
+    this.#exposed = true
     this.#headers = headers
   }
 }
+
+/** For an immediate internal write only. Never hand this reference to user code. */
+export const writableHeaders = (event: HamurEvent): Headers => EventResponse.writable(event.response)
+
+/** The identity of the last write. For middleware, keep the old values even when app code holds the headers. */
+export const markHeaders = EventResponse.mark
 
 type WaitUntil = (promise: Promise<unknown>) => void
 
