@@ -196,31 +196,33 @@ function bothVary(first: string | null, second: string): string {
 /** The event's headers on a handler's own `Response`, whose own win but for `Vary`, which both add to; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
 export function withWrittenHeaders(response: Response, extra: Headers | undefined): Response {
   if (!extra) return response
+  const headers = response.headers
   let written = false
-  const added: [string, string][] = []
+  let added: [string, string][] | undefined
+  let hasCookies = false
   extra.forEach((value, name) => {
     written = true
-    if (name !== "set-cookie" && !response.headers.has(name)) added.push([name, value])
+    if (name === "set-cookie") hasCookies = true
+    else if (!headers.has(name)) (added ??= []).push([name, value])
   })
   if (!written) return response
-  const headers = response.headers
   const vary = headers.get("vary")
   if (vary !== null) {
     const combined = bothVary(extra.get("vary"), vary)
-    if (combined !== vary) added.push(["vary", combined])
+    if (combined !== vary) (added ??= []).push(["vary", combined])
   }
-  const cookies = extra.getSetCookie()
-  let replaceCookies = false
-  if (cookies.length) {
-    const own = new Set(cookies)
+  let cookies: string[] | undefined
+  if (hasCookies) {
+    const merged = extra.getSetCookie()
+    const own = new Set(merged)
     const have = headers.getSetCookie()
-    for (const cookie of have) if (!own.has(cookie)) cookies.push(cookie)
-    replaceCookies = cookies.length !== have.length || cookies.some((cookie, at) => cookie !== have[at])
+    for (const cookie of have) if (!own.has(cookie)) merged.push(cookie)
+    if (merged.length !== have.length || merged.some((cookie, at) => cookie !== have[at])) cookies = merged
   }
-  if (!added.length && !replaceCookies) return response
+  if (!added && !cookies) return response
   const apply = (target: Headers) => {
-    for (const [name, value] of added) target.set(name, value)
-    if (replaceCookies) {
+    if (added) for (const [name, value] of added) target.set(name, value)
+    if (cookies) {
       target.delete("set-cookie")
       for (const cookie of cookies) target.append("set-cookie", cookie)
     }
