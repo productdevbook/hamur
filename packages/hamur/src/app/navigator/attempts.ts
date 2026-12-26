@@ -4,6 +4,7 @@ import type { RouteAnnouncerStore } from "../announcer.ts"
 import { callAppError } from "../client-error.ts"
 import { logClient } from "../client-log.ts"
 import { hasHook } from "../../hooks/index.ts"
+import { onceScope } from "../once.ts"
 import { deciding } from "../deciding.ts"
 import { toPageError } from "../error.ts"
 import type { createLinkMarks } from "../link-pending.ts"
@@ -190,6 +191,7 @@ export function createAttempts(context: AttemptsContext) {
       resolve,
       reject,
       parent,
+      once: parent?.once ?? onceScope(),
       fromPath: parent?.fromPath ?? new URL(appLocation()).pathname,
       started: parent?.started ?? now(),
       dataMs: 0,

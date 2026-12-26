@@ -59,6 +59,16 @@ test("on an island page a redirect of a handler's answer loads its document, and
   expect(logged).not.toHaveBeenCalled()
 })
 
+test("an island handler started before a swap plugin follows its redirect during setup", async () => {
+  const loaded = islandPage()
+  answers({ redirect: "/docs/next" })
+  const pending = go().catch((error) => error)
+  await inMiddleware(async () => {
+    await pending
+  })
+  expect(loaded).toEqual([["assign", "/docs/next"]])
+})
+
 test("a redirect with replace replaces the history entry of the island page", async () => {
   const loaded = islandPage()
   answers({ redirect: "/docs/next", replace: true })

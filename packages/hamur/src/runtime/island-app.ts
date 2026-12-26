@@ -11,6 +11,7 @@ import { setIslandTarget } from "../app/island-target.ts"
 import { setFetchBaseURL, setRouteBase } from "../app/page-base.ts"
 import { partOf } from "../app/parts.ts"
 import { createPathHref } from "../app/path-href.ts"
+import { commitOnceNavigation } from "../app/once.ts"
 import { pluginsRan } from "../app/plugins-ran.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
@@ -160,6 +161,7 @@ export function callIslandHook(
   route: ResolvedRoute,
   action?: SwapKind,
 ): Promise<void> {
+  if (name === "page:start") commitOnceNavigation(app)
   const called =
     name === "app:mounted"
       ? app.hooks.callHook(name, app)

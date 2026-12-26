@@ -1,3 +1,4 @@
+import { commitOnceNavigation } from "../once.ts"
 import type { RenderTree } from "../../adapter/types.ts"
 import type { RedirectFlags } from "../redirect.ts"
 import type { DataResult } from "../data.ts"
@@ -117,11 +118,19 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (stale()) return
       if (!pop && (beforeNavigate(record) || (await blocked(record, stale, undefined))))
         return void (stale() || settle(record, { failure: { type: "cancelled" } }))
-      let redirect = await runMiddleware(middleware, modules, route, state.currentRoute, {
-        state: app.state,
-        app,
-        context,
-      })
+      let redirect = await runMiddleware(
+        middleware,
+        modules,
+        route,
+        state.currentRoute,
+        {
+          state: app.state,
+          app,
+          context,
+        },
+        undefined,
+        record.once,
+      )
       for (const { fn } of redirect === undefined ? [...guards] : []) {
         if (stale()) return
         const answer = await deciding(() => fn(route, record.from))
@@ -203,6 +212,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     state.currentRoute = withEntry(state.currentRoute!)
     let shows = false
     const show = ({ reads: values, failure }: Taken) => {
+      commitOnceNavigation(app, record.once)
       shows = true
       const onScreen = { reads: { ...(state.shownPayload.reads as Record<string, unknown> | undefined), ...values } }
       if (reads) pageReads()?.show([reads], onScreen, record.to!.meta)
