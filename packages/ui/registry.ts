@@ -2098,6 +2098,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'voice-recorder',
+    title: 'Voice Recorder',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['audio', 'cancel', 'error', 'pause', 'status', 'time', 'trigger', 'waveform'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

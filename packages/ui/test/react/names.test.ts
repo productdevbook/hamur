@@ -100,6 +100,7 @@ const baseUiOnly = [
   'message-thread',
   'reasoning-disclosure',
   'stories',
+  'voice-recorder',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

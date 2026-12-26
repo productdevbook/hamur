@@ -1297,6 +1297,13 @@
         "0.1.0": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57"
       }
     },
+    "voice-recorder": {
+      "version": "0.1.0",
+      "hash": "5c880e9dc43222778097b4a44540f27a020a7847dfc47a8c6afde77185a62a60",
+      "versions": {
+        "0.1.0": "5c880e9dc43222778097b4a44540f27a020a7847dfc47a8c6afde77185a62a60"
+      }
+    },
     "week-calendar": {
       "version": "0.1.2",
       "hash": "691fe210982efebd3496bd014bc439611ed2f7d80a7eb8ec7b9b2745ccdd7a32",
@@ -2662,6 +2669,13 @@
       "hash": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57",
       "versions": {
         "0.1.0": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57"
+      }
+    },
+    "voice-recorder": {
+      "version": "0.1.0",
+      "hash": "cd4a4c07054621ea5af26e473d7426b44422ea90258b13fc7c201043ff3aa373",
+      "versions": {
+        "0.1.0": "cd4a4c07054621ea5af26e473d7426b44422ea90258b13fc7c201043ff3aa373"
       }
     },
     "week-calendar": {
@@ -4031,6 +4045,13 @@
         "0.1.0": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57"
       }
     },
+    "voice-recorder": {
+      "version": "0.1.0",
+      "hash": "05528dfa4b68bdce371b0bd844b1adf141d0b6402e5594b361a43e358321b217",
+      "versions": {
+        "0.1.0": "05528dfa4b68bdce371b0bd844b1adf141d0b6402e5594b361a43e358321b217"
+      }
+    },
     "week-calendar": {
       "version": "0.1.2",
       "hash": "9db9d8f5f3202a01813bd244e721bf5103edde480977bd5f434dbc3b08fecaef",
@@ -5398,6 +5419,13 @@
         "0.1.0": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57"
       }
     },
+    "voice-recorder": {
+      "version": "0.1.0",
+      "hash": "a552402271a7b6050357fd16dbb9da9c2deb36ba35d093480259a28b0456c63f",
+      "versions": {
+        "0.1.0": "a552402271a7b6050357fd16dbb9da9c2deb36ba35d093480259a28b0456c63f"
+      }
+    },
     "week-calendar": {
       "version": "0.1.2",
       "hash": "9d71da7f855197f475e2b41aac7970b601417508a881b74d51703451ce5c846e",
@@ -6763,6 +6791,13 @@
       "hash": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57",
       "versions": {
         "0.1.0": "9cfbff645b9ba0194354ceecb8575ce5a392aa61b0a1fe1655a151e5c042df57"
+      }
+    },
+    "voice-recorder": {
+      "version": "0.1.0",
+      "hash": "7681fb31256780a03c108574ead487726cc056ae5c44367c39977821b7abd29c",
+      "versions": {
+        "0.1.0": "7681fb31256780a03c108574ead487726cc056ae5c44367c39977821b7abd29c"
       }
     },
     "week-calendar": {

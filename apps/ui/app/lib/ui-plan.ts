@@ -53,6 +53,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'masked-input',
       'currency-input',
       'rating',
+      'voice-recorder',
       'file-upload',
       'prompt-input',
       'color-picker',

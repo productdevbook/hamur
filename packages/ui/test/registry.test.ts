@@ -242,6 +242,7 @@ describe('build-registry', () => {
       'message-thread',
       'reasoning-disclosure',
       'stories',
+      'voice-recorder',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',
