@@ -25,6 +25,9 @@ import { Tree } from '#controls/tree/index'
 import { TimeField } from '#controls/time-field'
 import { NumberField } from '#controls/number-field'
 import { TagsInput } from '#controls/tags-input'
+import { DataTable } from '#controls/data-table'
+import { ZoomableView } from '#controls/zoomable-view'
+import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
@@ -116,6 +119,46 @@ describe('agent actions', () => {
       'date-field',
       'value',
       '2028-02-29',
+    ))
+  it('sorts a column', () =>
+    change(
+      <DataTable.Root aria-label="Members">
+        <DataTable.Header>
+          <DataTable.Row>
+            <DataTable.ColumnHeader column="name">
+              <DataTable.SortTrigger>Name</DataTable.SortTrigger>
+            </DataTable.ColumnHeader>
+          </DataTable.Row>
+        </DataTable.Header>
+        <DataTable.Body>
+          <DataTable.Row value="a">
+            <DataTable.Cell>June</DataTable.Cell>
+          </DataTable.Row>
+        </DataTable.Body>
+      </DataTable.Root>,
+      'data-table',
+      'sort',
+      { column: 'name', direction: 'ascending' },
+    ))
+  it('changes zoom', () =>
+    change(
+      <ZoomableView.Root>
+        <ZoomableView.Viewport>
+          <ZoomableView.Content>Map</ZoomableView.Content>
+        </ZoomableView.Viewport>
+      </ZoomableView.Root>,
+      'zoomable-view',
+      'zoom',
+      2,
+    ))
+  it('sets an exact decimal', () =>
+    change(
+      <CurrencyInput.Root currency="USD" locale="en-US">
+        <CurrencyInput.Input aria-label="Amount" />
+      </CurrencyInput.Root>,
+      'currency-input',
+      'value',
+      '12.34',
     ))
   it('changes page', () =>
     change(
