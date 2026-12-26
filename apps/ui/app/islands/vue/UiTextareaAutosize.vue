@@ -4,7 +4,7 @@ import { TextareaAutosize } from '@hamur/ui/vue/textarea-autosize'
 </script>
 
 <template>
-  <Field class="w-80">
+  <Field class="w-80 max-w-full">
     <FieldLabel>Message</FieldLabel>
     <TextareaAutosize
       name="message"

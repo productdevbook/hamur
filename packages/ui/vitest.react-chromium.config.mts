@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compile } from '@tailwindcss/node'
 import { playwright } from '@vitest/browser-playwright'
@@ -38,13 +38,15 @@ function tailwind(styles: string[]): Plugin {
 export default defineProject({
   root: import.meta.dirname,
   cacheDir: process.env.BASE_UI_VITE_CACHE_DIR,
-  plugins: [tailwind(['styles/chart.ts'])],
+  plugins: [
+    tailwind(readdirSync(join(import.meta.dirname, 'styles')).map((file) => 'styles/' + file)),
+  ],
   define: { 'process.env.NODE_ENV': JSON.stringify('test') },
   resolve: { dedupe: ['react', 'react-dom'] },
   optimizeDeps: { include: ['@unovis/ts', '@unovis/react', 'react', 'react-dom/client'] },
   test: {
     name: 'ui-react-chromium',
-    include: ['test/react/chart.test.tsx'],
+    include: ['test/react/chart.test.tsx', 'test/chromium/*.test.tsx'],
     setupFiles: ['test/react/chromium-setup.ts'],
     browser: {
       enabled: true,

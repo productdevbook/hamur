@@ -10,7 +10,7 @@ import { Button } from '@hamur/ui/react/button'
 
 export default function CardDemo() {
   return (
-    <Card className="w-80">
+    <Card className="w-80 max-w-full">
       <CardHeader>
         <CardTitle>Weekly report</CardTitle>
         <CardDescription>Sent every Monday at 9:00.</CardDescription>

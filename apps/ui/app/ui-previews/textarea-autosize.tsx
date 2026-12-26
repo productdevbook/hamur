@@ -3,7 +3,7 @@ import { TextareaAutosize } from '@hamur/ui/react/textarea-autosize'
 
 export default function TextareaAutosizeDemo() {
   return (
-    <Field className="w-80">
+    <Field className="w-80 max-w-full">
       <FieldLabel>Message</FieldLabel>
       <TextareaAutosize
         name="message"

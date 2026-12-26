@@ -112,6 +112,7 @@ function ComboboxClear(props: ComboboxClearProps) {
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
+      aria-label="Clear selection"
       render={(clearProps) => <InputGroupButton variant="ghost" size="icon-xs" {...clearProps} />}
       class={cn(props.class)}
       {...rest}
@@ -327,6 +328,7 @@ function ComboboxChip(
           render={(removeProps) => <Button variant="ghost" size="icon-xs" {...removeProps} />}
           class={comboboxChipRemoveClassName}
           data-slot="combobox-chip-remove"
+          aria-label="Remove item"
         >
           <XIcon class={comboboxIconClassName} />
         </ComboboxPrimitive.ChipRemove>

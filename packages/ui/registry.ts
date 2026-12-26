@@ -320,7 +320,7 @@ export const registry: RegistryEntry[] = [
     title: 'Dialog',
     type: 'registry:ui',
     // 0.1.2: DialogFooter's close button keeps the Button's `data-slot` over Base UI's (decision 90).
-    version: '0.1.5',
+    version: '0.1.6',
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue'],
@@ -438,14 +438,14 @@ export const registry: RegistryEntry[] = [
   styleItem({ name: 'checkbox-group', version: '0.1.3', title: 'Checkbox Group', base: true }),
   styleItem({
     name: 'radio-group',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Radio Group',
     base: true,
     parts: ['item'],
   }),
-  styleItem({ name: 'switch', version: '0.1.5', title: 'Switch', base: true }),
+  styleItem({ name: 'switch', version: '0.1.6', title: 'Switch', base: true }),
   // 0.1.1: Angular's Slider defaults thumbAlignment to edge through provideDefaultInputs.
-  styleItem({ name: 'slider', title: 'Slider', version: '0.1.7', base: true }),
+  styleItem({ name: 'slider', title: 'Slider', version: '0.1.8', base: true }),
   styleItem({ name: 'toggle', version: '0.1.3', title: 'Toggle', base: true, cva: true }),
   styleItem({
     name: 'toggle-group',
@@ -492,7 +492,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.14',
+    version: '0.1.16',
     base: true,
     parts: [
       'row',
@@ -550,7 +550,7 @@ export const registry: RegistryEntry[] = [
   // its Menu; Sheet is a Dialog, and Menubar is built from `dropdown-menu`'s parts.
   styleItem({
     name: 'alert-dialog',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Alert Dialog',
     base: true,
     parts: [
@@ -573,14 +573,14 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'sheet',
     title: 'Sheet',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['close', 'content', 'description', 'footer', 'header', 'title', 'trigger'],
     registryDependencies: ['button'],
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.7',
+    version: '0.1.8',
     title: 'Popover',
     base: true,
     registryDependencies: ['button'],
@@ -603,7 +603,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'dropdown-menu',
     title: 'Dropdown Menu',
-    version: '0.1.7',
+    version: '0.1.8',
     base: true,
     parts: [...menuParts, 'input', 'list', 'clear', 'empty'].toSorted(),
   }),
@@ -650,7 +650,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tabs',
     title: 'Tabs',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     cva: true,
     parts: ['content', 'list', 'trigger'],
@@ -664,21 +664,21 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'progress',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Progress',
     base: true,
     parts: ['indicator', 'label', 'track', 'value'],
   }),
   styleItem({
     name: 'meter',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Meter',
     base: true,
     parts: ['indicator', 'label', 'track', 'value'],
   }),
   styleItem({
     name: 'scroll-area',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Scroll Area',
     base: true,
     parts: ['scrollbar'],
@@ -699,7 +699,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'toast',
     title: 'Toast',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     // `toaster`: the Toaster that React's file exports, its own file in Vue and Svelte as in
     // shadcn-vue and shadcn-svelte (`Toaster.vue`, `toaster.svelte`).
@@ -722,7 +722,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'drawer',
     title: 'Drawer',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     parts: [
       'swipe-area',
@@ -827,7 +827,7 @@ export const registry: RegistryEntry[] = [
     name: 'carousel',
     title: 'Carousel',
     // 0.1.1: the headless Carousel replaces Embla; `CarouselAutoplayControl` is new.
-    version: '0.1.7',
+    version: '0.1.8',
     parts: ['tab', 'tab-list', 'autoplay-control', 'content', 'item', 'next', 'previous'],
     dependencies: {
       react: ['@hamur/ui-react'],
@@ -1944,6 +1944,7 @@ export const registry: RegistryEntry[] = [
   // `@hamur/phone-data`, listed here so it is installed with the item.
   styleItem({
     name: 'phone-input',
+    version: '0.1.1',
     title: 'Phone Input',
     base: true,
     parts: [

@@ -68,6 +68,8 @@ const nonceAttr = (nonce: string | undefined) => (nonce ? ` nonce="${escapeHtml(
 
 /** The digests of the client manifest by URL and `app.crossOrigin`; absent, the tags carry neither attribute. */
 export interface Subresources {
+  /** Nonced links bypass these slots, one per URL in the build's chunk graph. */
+  preloads?: Map<string, string>
   integrity?: Record<string, string>
   crossOrigin?: CrossOrigin | false
   /** The text of the stylesheets written as `<style data-hamur-href>` instead of a link, by URL. */
@@ -113,6 +115,7 @@ export function assetTags(
   nonce?: string,
   subresources: Subresources = {},
 ): string[] {
+  if (!css.length && !routeCss.length && !componentCss.length && !islandCss.length) return []
   const seen = new Set<string>()
   const once = (urls: string[]) => urls.filter((url) => url && !seen.has(url) && seen.add(url))
   const link = (rel: string, url: string, extra = "") =>
@@ -139,13 +142,18 @@ export function assetTags(
 
 /** The `modulepreload` links of `urls`. They go behind the page's content, since a server or proxy may send every file at one priority, whatever `fetchpriority` says. */
 export function modulePreloads(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
-  return [...new Set(urls)]
-    .filter(Boolean)
-    .map(
-      (url) =>
-        `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`,
-    )
-    .join("")
+  const links = nonce ? undefined : subresources.preloads
+  const tags: string[] = []
+  for (const url of new Set(urls)) {
+    if (!url) continue
+    let link = links?.get(url)
+    if (!link) {
+      link = `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`
+      if (links?.has(url)) links.set(url, link)
+    }
+    tags.push(link)
+  }
+  return tags.join("")
 }
 
 /** `modulePreloads` as a script that adds the links to the head and removes itself: between two parts of a streamed body a link would stay among the nodes the client hydrates. */
@@ -169,6 +177,7 @@ export function stylePreloads(
   nonce?: string,
   subresources: Subresources = {},
 ): string[] {
+  if (!css.length && !routeCss.length && !islandCss?.length) return []
   return [...new Set([...css, ...linkedIslandCss({ css, islandCss, routeCss, held }), ...routeCss])]
     .filter((url) => url && subresources.inline?.[url] === undefined)
     .map(

@@ -83,6 +83,7 @@ describe('Combobox', () => {
   it('renders the clear button, an InputGroupButton, with showClear and a value', async () => {
     await render(() => example({ showClear: true, value: 'Apple' }))
     const clear = slot('combobox-clear')!
+    expect(clear.getAttribute('aria-label')).toBe('Clear selection')
     expect(clear.tagName).toBe('BUTTON')
     expect(clear.classList).toContain('size-6')
     expect(clear.querySelector('svg')!.getAttribute('class')).toBe(styles.comboboxIconClassName)
@@ -178,6 +179,7 @@ describe('Combobox', () => {
     expect(chip.getAttribute('class')).toBe(styles.comboboxChipClassName)
     expect(chip.textContent).toBe('Apple')
     const remove = slot('combobox-chip-remove')!
+    expect(remove.getAttribute('aria-label')).toBe('Remove item')
     expect(remove.classList).toContain('size-6')
     expect(remove.classList).toContain('-ml-1')
     expect(slot('combobox-chip-input')!.getAttribute('class')).toBe(

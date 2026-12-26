@@ -7761,6 +7761,26 @@ describe("the chunk table of an island page's payload", () => {
     (
       await tableHandler(options).fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
     ).text()
+  test("the island style digest stays separate from the styles of each request", async () => {
+    const handler = tableHandler({
+      server: { csp: resolveCsp({ mode: "hash", directives: { "style-src": ["'self'"] } }) },
+      adapter: {
+        renderComponent: async () => ({ html: "" }),
+        render: async (ctx: RenderContext) => {
+          renderIsland(ctx.app, "i", Counter)
+          ctx.head.push({ style: [{ innerHTML: "body{color:" + ctx.route.query.color + "}" }] })
+          return { body: "" }
+        },
+      },
+    })
+    for (const color of ["red", "green", "blue"]) {
+      const answer = await handler.fetch(new Request("http://localhost/post?color=" + color))
+      const styles = [...(await answer.text()).matchAll(/<style[^>]*>(.*?)<\/style>/g)].map((match) => match[1]!)
+      expect(styles).toEqual(["hamur-island,hamur-slot{display:contents}", "body{color:" + color + "}"])
+      const hashes = await Promise.all(styles.map(cspHash))
+      expect(answer.headers.get("content-security-policy")).toContain("style-src 'self' " + hashes.join(" ") + ";")
+    }
+  })
   const payloadOf = (text: string) => {
     const found = text.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)
     return found ? (parse(found[1]!) as { islands?: boolean; chunks?: Record<string, string> }) : undefined

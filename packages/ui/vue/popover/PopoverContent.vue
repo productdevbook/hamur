@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 import { Popover as PopoverPrimitive } from '@hamur/ui-vue/popover'
-import { popoverContentClassName, popoverContentPositionerClassName } from '../../styles/popover.ts'
+import {
+  popoverContentClassName,
+  popoverScrollClassName,
+  popoverContentPositionerClassName,
+} from '../../styles/popover.ts'
 import { cn } from '../../styles/utils.ts'
 
 // The positioning props go to the positioner; every other attribute to the popup.
@@ -43,7 +47,7 @@ const props = withDefaults(
       <PopoverPrimitive.Popup
         v-slot="slotProps"
         data-slot="popover-content"
-        :class="cn(popoverContentClassName, props.class)"
+        :class="cn(popoverContentClassName, popoverScrollClassName, props.class)"
         v-bind="$attrs"
       >
         <slot v-bind="slotProps" />

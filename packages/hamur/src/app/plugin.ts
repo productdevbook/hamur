@@ -207,8 +207,7 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   const { entries, dependencies, rank } = await pluginOrder(records)
   const ranOn = ran.get(app) ?? []
   ran.set(app, ranOn)
-  const hooked = registered.get(app) ?? new Set<string>()
-  registered.set(app, hooked)
+  let hooked = registered.get(app)
   const execution = entries.map(({ plugin }) =>
     typeof plugin === "function"
       ? { parallel: false, setup: plugin }
@@ -221,12 +220,15 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   for (let i = 0; i < entries.length; i++) {
     const { file } = entries[i]!
     const { hooks } = execution[i]!
-    if (!hooks || (file && hooked.has(file))) continue
-    if (file) hooked.add(file)
+    if (!hooks || (file && hooked?.has(file))) continue
+    if (file) {
+      if (!hooked) registered.set(app, (hooked = new Set()))
+      hooked.add(file)
+    }
     for (const [name, fn] of Object.entries(hooks) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
       if (typeof fn === "function") app.hooks.hook(name, fn)
   }
-  const provided = new Map<string, Entry>()
+  let provided: Map<string, Entry> | undefined
   const errors: unknown[] = []
   let failed!: () => void
   const failure = new Promise<void>((resolve) => (failed = resolve))
@@ -235,18 +237,22 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
     failed()
   }
   const provide = (entry: Entry, result: AppPluginResult | undefined) => {
-    for (const [key, value] of Object.entries(result?.provide ?? {})) {
-      const other = provided.get(key)
+    const values = result?.provide
+    if (values == null) return
+    for (const [key, value] of Object.entries(values)) {
+      const other = provided?.get(key)
       const blamed = other && rank.get(other)! > rank.get(entry)! ? other : entry
       if (key in app) throw new DiagnosticError(HAMUR_E3053, { name: blamed.name, key })
-      provided.set(key, entry)
+      ;(provided ??= new Map()).set(key, entry)
       ;(app as unknown as Record<string, unknown>)[key] = value
     }
   }
   const pending = running.get(app) ?? new Map<string, Promise<void>>()
   running.set(app, pending)
-  const start = async (index: number, dependencies: Promise<void>[]): Promise<void> => {
-    if (dependencies.length) await Promise.all(dependencies)
+  const runs: Promise<void>[] = []
+  const start = async (index: number): Promise<void> => {
+    const required = dependencies[index]!
+    if (required.length) await Promise.all(required.map((other) => runs[other]!))
     const entry = entries[index]!
     const { name, file, dependsOn } = entry
     const { setup } = execution[index]!
@@ -272,14 +278,10 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
       if (file) pending.delete(file)
     }
   }
-  const runs: Promise<void>[] = []
   const parallel: Promise<void>[] = []
   for (let i = 0; i < entries.length; i++) {
     if (errors.length) break
-    const run = start(
-      i,
-      dependencies[i]!.map((index) => runs[index]!),
-    )
+    const run = start(i)
     runs.push(run)
     if (!execution[i]!.parallel) await Promise.race([run, failure])
     else {

@@ -787,9 +787,12 @@ export function createMenuRuntime(
     // would not hear of.
     const observer =
       filterable() && typeof MutationObserver === 'function'
-        ? new MutationObserver(() => filtering?.filterItemsChanged())
+        ? new MutationObserver((changes) => {
+            if (changes.some((change) => change.target !== element)) filtering?.runFilter()
+            filtering?.filterItemsChanged()
+          })
         : null
-    observer?.observe(element, { childList: true, subtree: true })
+    observer?.observe(element, { childList: true, characterData: true, subtree: true })
     return () => {
       observer?.disconnect()
       if (listElement !== element) return

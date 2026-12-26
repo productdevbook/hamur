@@ -28,6 +28,7 @@
     <ComboboxPrimitive.ChipRemove
       class={comboboxChipRemoveClassName}
       data-slot="combobox-chip-remove"
+      aria-label="Remove item"
     >
       {#snippet render(props)}
         <Button {...props} variant="ghost" size="icon-xs" />

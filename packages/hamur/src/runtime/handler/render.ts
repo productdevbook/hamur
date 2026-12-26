@@ -387,7 +387,7 @@ function routeAssetTags(
       assets: assetTags(assets, nonce, subresources),
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
-      entry: entryScript(manifest.entry, nonce, subresources),
+      entry: bare ? "" : entryScript(manifest.entry, nonce, subresources),
       islandEntry: islands?.entry ? entryScript(islands.entry, nonce, subresources) : "",
       register: entryScript(manifest.registerSW ?? "", nonce, subresources),
     }
@@ -689,14 +689,15 @@ export async function pageResponse(
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
   const runs: ReadRuns = new Map()
-  const heldReads = new Map<string, Record<string, unknown>>()
+  let heldReads: Map<string, Record<string, unknown>> | undefined
   // A shell's lazy reads are each request's own: at the build none runs, so nothing one writes is in the shell.
   const readsNow = (all: ReadOwner[]): ReadOwner[] => {
     if (!building || building.settlesReads) return all
     const holding = pickReads(all, (_owner, _name, { lazy }) => !lazy)
     all.forEach(({ name, calls }, index) => {
       const held = Object.keys(calls).filter((read) => !Object.hasOwn(holding[index]!.calls, read))
-      if (held.length) heldReads.set(name, Object.fromEntries(held.map((read) => [read, heldPromise()])))
+      if (held.length)
+        (heldReads ??= new Map()).set(name, Object.fromEntries(held.map((read) => [read, heldPromise()])))
     })
     return holding
   }
@@ -719,12 +720,15 @@ export async function pageResponse(
       : []
     return { slot, outcomes }
   })
-  const slotRuns = Promise.all(eachSlot)
-  slotRuns.catch(() => {})
+  const slotRuns = eachSlot.length ? Promise.all(eachSlot) : undefined
+  slotRuns?.catch(() => {})
   const ran = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
+  // Keep the same await points on a page without slots.
   const slotsEnded =
-    reading || slotPages.some(({ slotOwners }) => slotOwners.length) ? await Promise.allSettled(eachSlot) : []
+    reading || slotPages.some(({ slotOwners }) => slotOwners.length)
+      ? await (slotRuns ? Promise.allSettled(eachSlot) : [])
+      : []
   if (readClock) {
     const ended = slotsEnded.flatMap((slot) => (slot.status === "fulfilled" ? slot.value.outcomes : []))
     // The page a rewrite leads to is rendered on the same event, and its reads are those of the document.
@@ -732,7 +736,7 @@ export async function pageResponse(
       readClock.add(event, [...owners, ...slotPages.flatMap((page) => page.slotOwners)])
   }
   const keep = ({ name, data: values }: Extract<ReadOutcome, { type: "reads" }>) => {
-    readData[name] = { ...values, ...heldReads.get(name) }
+    readData[name] = { ...values, ...heldReads?.get(name) }
   }
   for (const outcome of ran) {
     if (outcome.type === "redirect")
@@ -751,7 +755,7 @@ export async function pageResponse(
     keep(outcome)
   }
   const failedSlots: Array<{ slot: SlotPage; failure: RouteFailure }> = []
-  for (const { slot, outcomes: slotOutcomes } of await slotRuns) {
+  for (const { slot, outcomes: slotOutcomes } of await (slotRuns ?? [])) {
     if (caught?.failure && slot.owner >= caught.failure.index) continue
     const slotCaught = boundaryCatch(slot.match.chain, normalizeError)
     for (const outcome of slotOutcomes) {
@@ -771,10 +775,12 @@ export async function pageResponse(
     }
   }
   const readEntries = deferredEntries(readData)
-  const runningReads = new Set(readEntries.map(({ promise }) => promise))
-  for (const promise of runningReads) {
-    const done = () => void runningReads.delete(promise)
-    promise.then(done, done)
+  const runningReads = readEntries.length ? new Set(readEntries.map(({ promise }) => promise)) : undefined
+  if (runningReads) {
+    for (const promise of runningReads) {
+      const done = () => void runningReads.delete(promise)
+      promise.then(done, done)
+    }
   }
   const deferred =
     loading && readEntries.length
@@ -898,7 +904,7 @@ export async function pageResponse(
       await deferred.all()
       inputOf(event).signal.throwIfAborted()
       // A read cut off at `app.streamTimeout` never said whether its answer may be kept, so no cache keeps it.
-      if (runningReads.size && !isPrerender(inputOf(event))) refuseReadPage(event)
+      if (runningReads?.size && !isPrerender(inputOf(event))) refuseReadPage(event)
     }
     if (deferred && building?.settlesReads) await Promise.allSettled(deferred.promises)
     if (app && serverRendered) {

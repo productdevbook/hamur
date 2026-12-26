@@ -801,6 +801,15 @@ describe('<Calendar />', () => {
   })
 
   describe('prop: min / max', () => {
+    it('moves focus to the tab stop when a refreshed minimum excludes the active day', async () => {
+      const { setProps } = await render(<Dates rootProps={{ min: '2026-11-01' }} />)
+      await focusCell('2026-11-07')
+      await setProps({ rootProps: { min: '2026-11-10' } })
+      expect(cell('2026-11-07')).toHaveAttribute('aria-disabled', 'true')
+      expect(tabStops()).toHaveLength(1)
+      expect(tabStops()[0]).toHaveFocus()
+    })
+
     it('C-KBD-3: keeps keyboard targets inside min and max', async () => {
       const { user } = await render(<Dates rootProps={{ min: '2026-11-05', max: '2026-11-25' }} />)
 

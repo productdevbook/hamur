@@ -1081,10 +1081,13 @@ export function createComboboxRuntime(kernel: PopupKernel, host: ComboboxRuntime
     const candidates = hasDerived ? d.flatFilteredValues : values()
     // The highlight is a position: a list that changed under it highlights the item now there.
     const index = activeIndex()
-    if (hasDerived && index != null && index < candidates.length) {
+    if (index != null && index < candidates.length) {
       const highlighted = (kernel.instance.state as { highlighted?: { value: unknown } })
         .highlighted
-      if (!Object.is(highlighted?.value, candidates[index])) setActive(index)
+      if (!Object.is(highlighted?.value, candidates[index])) {
+        if (hasDerived) setActive(index)
+        kernel.set('highlighted', candidates[index] ?? undefined)
+      }
     }
     const action = resolveHighlightSync({
       activeIndex: activeIndex(),
