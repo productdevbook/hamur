@@ -323,6 +323,32 @@ describe('<SearchField.Input />', () => {
       })
     })
 
+    it('dismisses the hovered popover first with focus in the parent dialog', async () => {
+      const onDialogOpenChange = vi.fn()
+      const onPopoverOpenChange = vi.fn()
+      const { user } = await render(
+        <InPopup
+          kind="popover in dialog"
+          hover
+          onDialogOpenChange={onDialogOpenChange}
+          onPopoverOpenChange={onPopoverOpenChange}
+        />,
+      )
+      await settle()
+      const other = screen.getByText('Other')
+      await focus(other)
+      await user.hover(screen.getByTestId('popover-trigger'))
+      await waitFor(() => expect(screen.getByTestId('popover')).toBeInTheDocument())
+      await settle()
+      expect(other).toHaveFocus()
+      onPopoverOpenChange.mockClear()
+      await user.keyboard('{Escape}')
+      await settle()
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+      expect(onPopoverOpenChange).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('popover')).toBe(null)
+    })
+
     it('closes a Popover inside a Dialog, then the Dialog, one per Escape after the clear', async () => {
       const onDialogOpenChange = vi.fn()
       const onPopoverOpenChange = vi.fn()
