@@ -38,3 +38,16 @@ test('matches public input parts to the elements that wrap their controls', () =
   assert.equal(readWeb(ROOT, 'phone-input')!.parts.get('Search')?.tag, 'hamur-phone-input-input')
   assert.equal(readWeb(ROOT, 'otp-field')!.parts.get('Input')?.tag, 'hamur-otp-field-slot')
 })
+
+test('the manifest includes properties installed by element hooks', () => {
+  for (const id of ['field', 'form', 'save-bar', 'color-picker', 'date-picker', 'date-range-picker', 'month-picker', 'month-range-picker', 'year-picker', 'year-range-picker', 'time-picker', 'time-range-picker', 'week-picker', 'tree-select', 'cascader']) {
+    const parts = readWeb(ROOT, id)!.parts
+    const names = parts.get('Root')!.names
+    assert.ok(names.some(n => n.kind === 'property' && n.name === 'actionsRef'), id)
+    if (['field', 'form', 'save-bar'].includes(id)) continue
+    for (const name of ['onOpenChange', 'onOpenChangeComplete', 'openchange', 'default-open', 'modal'])
+      assert.ok(names.some(n => n.name === name), id + '.' + name)
+  }
+  for (const part of ['AreaThumb', 'ChannelSliderThumb'])
+    assert.ok(readWeb(ROOT, 'color-picker')!.parts.get(part)!.names.some(n => n.name === 'getAriaValueText'))
+})
