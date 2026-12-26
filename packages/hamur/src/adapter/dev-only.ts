@@ -65,10 +65,11 @@ export function dropDevOnly(source: string, adapter: string, syntax: "markup" | 
   const edits: Edit[] = []
   const removed: string[] = []
   if (syntax === "markup") {
+    const masked = mask(source, { jsx: true })
     let at = 0
-    for (const found of source.matchAll(new RegExp(`<(?:${names.map(escape).join("|")})(?![\\w$.:-])`, "g"))) {
+    for (const found of masked.matchAll(new RegExp(`<(?:${names.map(escape).join("|")})(?![\\w$.:-])`, "g"))) {
       if (found.index < at) continue
-      const body = bodyOf(source, found[0].slice(1), found.index)
+      const body = bodyOf(masked, found[0].slice(1), found.index)
       if (!body || !source.slice(body.start, body.end).trim()) continue
       const text = source.slice(body.start, body.end)
       edits.push({ start: body.start, end: body.end, text: lines(text) })

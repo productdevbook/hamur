@@ -5,7 +5,7 @@ import { readFileSync, realpathSync } from "node:fs"
 import { dirname, join, posix, relative, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
-import { slashPath } from "hamur/kit"
+import { mask, slashPath } from "hamur/kit"
 import { locateJsx } from "./jsx-locator.ts"
 import { mdxDynamicTags } from "./mdx-tags.ts"
 
@@ -45,6 +45,16 @@ function declaration(source: string, start: number): string {
   if (line === -1) return source.slice(start)
   const next = source.slice(line + 1).search(TOP_LEVEL)
   return source.slice(start, next === -1 ? source.length : line + 1 + next)
+}
+
+function hasSibling(source: string): boolean {
+  let depth = 0
+  for (const char of mask(source.slice(source.indexOf("=") + 1), { jsx: true })) {
+    if ("([{".includes(char)) depth++
+    else if (")]}".includes(char)) depth--
+    else if (depth === 0 && (char === "," || char === ";")) return char === ","
+  }
+  return false
 }
 
 /** The text inside the parentheses opening at `open`, strings skipped. */
@@ -114,7 +124,7 @@ export function refreshTransform(source: string, { id, route, runtime = HMR_RUNT
     renders(text, at) ? (components.set(name, name), `function ${name}`) : match,
   )
   body = body.replace(NAMED_CONST, (match, name: string, at: number, text: string) =>
-    renders(text, at) ? (components.set(name, name), `let ${name}`) : match,
+    renders(text, at) && !hasSibling(declaration(text, at)) ? (components.set(name, name), `let ${name}`) : match,
   )
   const fn = body.match(DEFAULT_FUNCTION)
   const named = body.match(DEFAULT_NAME)?.[1]
@@ -325,13 +335,15 @@ export function solidDevBuild({ rootDir }: AdapterBuildContext): AdapterTransfor
   return {
     name: "hamur-solid-development",
     filter: { id: /\.(?:[cm]?[jt]sx?|mdx)$/ },
-    transform(code) {
+    transform(code, { id }) {
       if (!code.includes("solid-js") && !code.includes("@solidjs/")) return undefined
       files ??= solidDevFiles(rootDir)
       const found = files
+      const visible = mask(code, { jsx: /\.(?:[jt]sx|mdx)$/.test(id) })
       const contents = code.replace(
         SOLID_IMPORT,
-        (_, head: string, quote: string, specifier: string) => `${head}${quote}${found[specifier]}${quote}`,
+        (match, head: string, quote: string, specifier: string, at: number) =>
+          visible.startsWith(head + quote, at) ? `${head}${quote}${found[specifier]}${quote}` : match,
       )
       return contents === code ? undefined : contents
     },
