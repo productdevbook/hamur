@@ -43,8 +43,9 @@ export interface ReadOwner {
   reads: Readonly<Record<string, ReadRecord>>
   /** What each read calls, by its name. */
   calls: Readonly<Record<string, () => Promise<unknown>>>
-  /** The name of the layout, when it is one. */
+  names: string[]
   bindings: Record<string, ReturnType<typeof bindReadInput>>
+  /** The name of the layout, when it is one. */
   layout?: string
 }
 
@@ -108,18 +109,20 @@ export function readOwners(chain: LazyRoute[], layout: string | undefined, layou
     if (!owner || owner.name !== name) {
       const calls = callsOf(entry.reads, entry.readHandlers, component)
       const bindings: ReadOwner["bindings"] = Object.create(null)
-      for (const key of Object.keys(calls)) bindings[key] = bindReadInput(entry.reads[key]!.i)
+      const names = Object.keys(calls)
+      for (const key of names) bindings[key] = bindReadInput(entry.reads[key]!.i)
       owner = {
         name,
         file: layout === undefined ? pageFileOf(entry as LazyRoute) : "layout " + JSON.stringify(layout),
         reads: entry.reads,
         calls,
+        names,
         bindings,
         layout,
       }
       if (keepsImports()) prepared.set(entry, owner)
     }
-    if (Object.keys(owner.calls).length) found.push(owner)
+    if (owner.names.length) found.push(owner)
   }
   const shown = layout === undefined ? undefined : layouts[layout]
   if (shown) add(shown, "layout:" + layout, shown, layout)
@@ -132,14 +135,14 @@ export const pickReads = (
   owners: ReadOwner[],
   picks: (owner: ReadOwner, name: string, record: ReadRecord) => boolean,
 ): ReadOwner[] =>
-  owners.map((owner) => ({
-    ...owner,
-    calls: Object.fromEntries(Object.entries(owner.calls).filter(([name]) => picks(owner, name, owner.reads[name]!))),
-  }))
+  owners.map((owner) => {
+    const names = owner.names.filter((name) => picks(owner, name, owner.reads[name]!))
+    return { ...owner, names, calls: Object.fromEntries(names.map((name) => [name, owner.calls[name]!])) }
+  })
 
 /** The names of the reads of `owners` a page waits for. */
 const holdingNames = (owners: ReadOwner[]): string[] =>
-  owners.flatMap(({ calls, reads }) => Object.keys(calls).filter((name) => !reads[name]!.lazy))
+  owners.flatMap(({ names, reads }) => names.filter((name) => !reads[name]!.lazy))
 
 /** With `server.serverTiming`: how long one document waits for its reads, those of its slots too. */
 export function createReadClock() {
@@ -222,9 +225,6 @@ export async function readsOf(
     watch?.(cache, pending)
     return pending
   }
-  const calls: { owner: ReadOwner; name: string; record: ReadRecord; value?: Promise<unknown> }[] = []
-  for (const owner of owners)
-    for (const name of Object.keys(owner.calls)) calls.push({ owner, name, record: owner.reads[name]! })
   const release = guardStatic(context, event, () => owners.map(({ file }) => file))
   guardReadHeaders(event)
   const reading = startRun(event, true)
@@ -232,18 +232,20 @@ export async function readsOf(
   const lazy: Promise<unknown>[] = []
   let results: PromiseSettledResult<unknown>[]
   try {
-    for (const call of calls) {
-      if (call.record.lazy) continue
-      call.value = withinPageRead(reading, false, async () => run(call.owner, call.name, call.record))
-      eager.push(call.value)
-    }
-    for (const call of calls) {
-      if (!call.record.lazy) continue
-      const done = guardLazyRead(context, event, () => call.owner.file)
-      call.value = withinPageRead(reading, true, async () => run(call.owner, call.name, call.record))
-      call.value.then(done, done)
-      lazy.push(call.value)
-    }
+    for (const owner of owners)
+      for (const name of owner.names) {
+        const record = owner.reads[name]!
+        if (!record.lazy) eager.push(withinPageRead(reading, false, async () => run(owner, name, record)))
+      }
+    for (const owner of owners)
+      for (const name of owner.names) {
+        const record = owner.reads[name]!
+        if (!record.lazy) continue
+        const done = guardLazyRead(context, event, () => owner.file)
+        const value = withinPageRead(reading, true, async () => run(owner, name, record))
+        value.then(done, done)
+        lazy.push(value)
+      }
     const holding = Promise.allSettled(eager)
     if (lazy.length) void Promise.allSettled([...eager, ...lazy]).then(() => endRun(reading))
     else void holding.then(() => endRun(reading))
@@ -251,26 +253,26 @@ export async function readsOf(
   } finally {
     release()
   }
-  let index = 0
+  let deferred = 0
   let next = 0
   const outcomes: ReadOutcome[] = []
   for (const owner of owners) {
     const { name } = owner
     const data: Record<string, unknown> = {}
     let outcome: ReadOutcome | undefined
-    while (index < calls.length && calls[index]!.owner === owner) {
-      const call = calls[index++]!
-      const result = call.record.lazy ? undefined : results[next++]!
-      if (outcome) continue
-      if (!result) {
-        data[call.name] = call.value
+    for (const key of owner.names) {
+      if (owner.reads[key]!.lazy) {
+        const promise = lazy[deferred++]!
+        if (!outcome) data[key] = promise
         continue
       }
+      const result = results[next++]!
+      if (outcome) continue
       const value = result.status === "rejected" ? result.reason : result.value
       if (isRedirect(value)) outcome = { name, type: "redirect", redirect: value }
       else if (isRewrite(value)) outcome = { name, type: "rewrite", rewrite: value }
       else if (result.status === "rejected") outcome = { name, type: "error", error: value }
-      else data[call.name] = value
+      else data[key] = value
     }
     outcomes.push(outcome ?? { name, type: "reads", data })
   }
