@@ -64,7 +64,6 @@ import {
 import { transformOrigin as TRANSFORM_ORIGIN_VAR } from './popups/CommonPositionerCssVars'
 import { Frame, Timeout } from './popups/timeout'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
-import * as optionDocs from '@hamur/ui-utils/optionDocs'
 
 type Scale = { x: number; y: number }
 
@@ -786,12 +785,12 @@ const selectOptions = /* @__PURE__ */ defineOptions({
     ChangeAction<any, ChangeDetails<typeof REASONS.itemPress | typeof REASONS.none>>
   >({
     action: true,
-    doc: optionDocs.selectChange,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the select shows the new value and its parts have `data-pending`; when it rejects, the select shows the last confirmed value again.',
   }),
   onActionError: /* @__PURE__ */ opt.value<
     (error: unknown, details: ChangeDetails<typeof REASONS.itemPress | typeof REASONS.none>) => void
   >({
-    doc: optionDocs.changeError,
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   open: /* @__PURE__ */ opt.value<boolean | undefined>(),
   defaultOpen: /* @__PURE__ */ opt.boolean({ default: false }),

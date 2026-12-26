@@ -21,7 +21,6 @@ import type { GroupFieldKind } from './primitive/groupField'
 import { RadioGroupInputs } from './radioGroup'
 import { rovingFocusRoot } from './roving-focus'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
-import * as optionDocs from '@hamur/ui-utils/optionDocs'
 
 /** A ref the group forwards the chosen radio's hidden input to: a callback or an object. */
 export type InputRef =
@@ -41,12 +40,12 @@ const radioGroupOptions = /* @__PURE__ */ defineOptions({
     ChangeAction<unknown, ChangeDetails<typeof REASONS.none>>
   >({
     action: true,
-    doc: optionDocs.groupChange,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again.',
   }),
   onActionError: /* @__PURE__ */ opt.value<
     (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
   >({
-    doc: optionDocs.changeError,
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,

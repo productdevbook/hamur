@@ -50,7 +50,6 @@ import type {
 import { PressAndHoldController, isTouchLikePointerType } from './press-and-hold'
 import type { FieldLike, FieldControlInput } from './primitive/fieldControl'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
-import * as optionDocs from '@hamur/ui-utils/optionDocs'
 
 /** Calculates the bounds the virtual cursor wraps within, as absolute edge coordinates. */
 export function getViewportRect(teleportDistance: number | undefined, scrubAreaEl: HTMLElement) {
@@ -501,12 +500,12 @@ const numberFieldOptions = /* @__PURE__ */ defineOptions({
     ChangeAction<number | null, NumberFieldCommitDetails>
   >({
     action: true,
-    doc: optionDocs.numberCommit,
+    doc: 'An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the field have `data-pending`; when it rejects, the field shows the last confirmed value again.',
   }),
   onActionError: /* @__PURE__ */ opt.value<
     (error: unknown, details: NumberFieldCommitDetails) => void
   >({
-    doc: optionDocs.committedError,
+    doc: 'Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`.',
   }),
   allowWheelScrub: /* @__PURE__ */ opt.boolean({
     default: false,
