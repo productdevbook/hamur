@@ -286,3 +286,27 @@ test("deep JSON checks reject ancestor cycles and allow shared sibling records",
   current.push(root)
   expect(() => checkJsonValue(root, "output", "nested")).toThrow("a cycle")
 })
+
+test("sparse arrays keep indices and string paths do not leak into adjacent fields", () => {
+  const values = new Array<unknown>(3)
+  values[1] = { title: "first", child: { name: "second" } }
+  values[2] = "last"
+  const seen: string[] = []
+  checkJsonValue(values, "output", "GET /x", (value, path) => {
+    if (typeof value === "string") seen.push(`${value} ${path()}`)
+  })
+  expect(seen).toEqual([
+    "title output[1]",
+    "first output[1].title",
+    "child output[1]",
+    "name output[1].child",
+    "second output[1].child.name",
+    "last output[2]",
+  ])
+})
+
+test("an array cannot skip JSON checks by overriding forEach", () => {
+  const values = [1, Infinity]
+  values.forEach = () => {}
+  expect(() => checkJsonValue(values, "output", "GET /x")).toThrow("Infinity at output[1]")
+})
