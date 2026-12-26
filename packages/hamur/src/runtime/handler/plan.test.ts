@@ -1,3 +1,5 @@
+import { runInNewContext } from "node:vm"
+import { spanResult, type TraceState, type ReadonlySpan } from "../../server/telemetry/trace.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { useEvent, type RequestStore } from "../../server/context.ts"
@@ -554,6 +556,111 @@ describe("a plan", () => {
 
 const root = (server: ServerDefinition): Partial<AppHandlerOptions> => ({
   serverRoot: [{ door: "server/index.ts", server }],
+})
+
+test("request next can retry when setting context throws", async () => {
+  const middleware = defineMiddleware(({ next }) => {
+    const context = {
+      get x() {
+        throw new Error("context")
+      },
+    }
+    expect(() => next({ context })).toThrow("context")
+    return next()
+  })
+  const handler = createAppHandler({ ...OPTIONS(), ...root({ middleware: [middleware] }) })
+  expect(await (await handler.fetch(get("/api/item"))).json()).toEqual({ item: 1 })
+})
+
+describe("callback order inside next", () => {
+  for (const outer of ["function", "request"])
+    for (const kind of ["plain", "validated", "empty POST", "rewrite"])
+      for (const fallsThrough of [true, false]) {
+        test(`${outer} middleware around ${kind} with synchronous fallthrough ${fallsThrough}`, async () => {
+          const order: string[] = []
+          const outside = defineMiddleware(({ event, next }) => {
+            try {
+              const answer = next()
+              event.context.x = 1
+              return answer
+            } finally {
+              order.push("finally")
+            }
+          })
+          const fall = defineMiddleware(() => {
+            order.push("fall")
+          })
+          const method = kind === "empty POST" ? "POST" : "GET"
+          const fn = defineHandler({
+            route: "/target",
+            method,
+            middleware: [...(outer === "function" ? [outside] : []), ...(fallsThrough ? [fall] : [])],
+            ...(kind === "validated"
+              ? {
+                  input: {
+                    "~standard": {
+                      version: 1 as const,
+                      vendor: "test",
+                      validate(value: unknown) {
+                        order.push("validate")
+                        return { value }
+                      },
+                    },
+                  },
+                }
+              : {}),
+            handler: (_input: unknown, { event }: HandlerContext) => {
+              order.push("handler")
+              return { x: event.context.x }
+            },
+          })
+          const handler = createAppHandler({
+            ...OPTIONS(),
+            ...root({ middleware: outer === "request" ? [outside] : [] }),
+            routeRules: { "/source": { rewrite: "/target" } },
+            serverRoutes: [
+              {
+                name: "target",
+                path: "/target",
+                method,
+                fn: { id: "0123456789abcdef", name: "target", file: "server/target.ts", export: "target", raw: false },
+                handler: async () => ({ default: fn }),
+              },
+            ],
+          })
+          const run = () => handler.fetch(get(kind === "rewrite" ? "/source" : "/target", { method }))
+          await (await run()).text()
+          order.length = 0
+          const response = await run()
+          const checked = kind === "validated"
+          if (fallsThrough) expect(order).toEqual(["fall", "finally", ...(checked ? ["validate"] : []), "handler"])
+          else expect(order).toEqual(checked ? ["validate", "finally", "handler"] : ["handler", "finally"])
+          expect(await response.json()).toEqual(fallsThrough || checked ? { x: 1 } : {})
+        })
+      }
+
+  for (const rewritePage of [false, true])
+    test(`request next reaches a page after its caller returns with rewrite ${rewritePage}`, async () => {
+      const order: string[] = []
+      const outside = defineMiddleware(({ next }) => {
+        const answer = next()
+        order.push("return")
+        return answer
+      })
+      const handler = createAppHandler({
+        ...OPTIONS(),
+        ...root({ middleware: rewritePage ? [outside, defineMiddleware(() => rewrite("/about"))] : [outside] }),
+        adapter: {
+          render: async () => {
+            order.push("render")
+            return { body: "<p>about</p>" }
+          },
+        },
+      })
+      const response = await handler.fetch(get(rewritePage ? "/source" : "/about"))
+      expect(response.status).toBe(200)
+      expect(order).toEqual(["return", "render"])
+    })
 })
 
 describe("app code that goes on after the answer", () => {
@@ -1584,4 +1691,185 @@ describe("an unmatched request", () => {
       )
     }
   })
+})
+
+test("a step reads a thenable once and waits for promises of another realm", async () => {
+  const calls: string[] = []
+  const foreign = runInNewContext("Promise.resolve(undefined)") as Promise<undefined>
+  expect(foreign instanceof Promise).toBe(false)
+  const result = {
+    get then() {
+      calls.push("get")
+      return function (this: unknown, resolve: (value: undefined) => void) {
+        expect(this).toBe(result)
+        calls.push("resolve")
+        resolve(undefined)
+      }
+    },
+  }
+  const ctx = trail()
+  const program = compose([
+    before("thenable", () => result as unknown as Promise<undefined>),
+    before("foreign", () => foreign),
+    before("ready", named("ok")),
+  ])
+  const answer = run(program, ctx, () => new Response("failed"))
+  expect(ctx.seen).toEqual(["thenable"])
+  expect(await textOf(answer)).toBe("ok")
+  expect(ctx.seen).toEqual(["thenable", "foreign", "ready"])
+  expect(calls).toEqual(["get", "resolve"])
+})
+
+test("a synchronous failure and a rejection reach one catch, including a throwing then getter", async () => {
+  const error = new Error("failed")
+  for (const work of [
+    () => {
+      throw error
+    },
+    () => Promise.reject(error),
+    () =>
+      ({
+        get then() {
+          throw error
+        },
+      }) as unknown as Promise<undefined>,
+  ]) {
+    const seen: unknown[] = []
+    const answer = run(compose([before("first", work), before("later", named("bad"))]), trail(), (_, raw) => {
+      seen.push(raw)
+      return new Response("caught")
+    })
+    expect(await textOf(answer)).toBe("caught")
+    expect(seen).toEqual([error])
+  }
+})
+
+test("synchronous spans end once, including empty work and a throw", () => {
+  const spans: ReadonlySpan[] = []
+  const trace = {
+    tracer: { processor: { onEnd: (span: ReadonlySpan) => spans.push(span) } },
+    span: { spanId: "parent" },
+    traceId: "trace",
+  } as unknown as TraceState
+  expect(spanResult(trace, "empty", undefined, () => undefined)).toBeUndefined()
+  expect(() =>
+    spanResult(trace, "failed", undefined, () => {
+      throw new Error("failed")
+    }),
+  ).toThrow("failed")
+  expect(spans.map((span) => [span.name, span.endTime >= span.startTime, span.status.code])).toEqual([
+    ["empty", true, "unset"],
+    ["failed", true, "error"],
+  ])
+})
+
+test("a thousand request middleware keep their unwind order and the caller's finally precedes the next middleware", async () => {
+  const calls: number[] = []
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    ...root({
+      middleware: Array.from({ length: 1000 }, (_, i) =>
+        defineMiddleware(({ next }) => {
+          try {
+            return next().then((answer) => {
+              calls.push(1000 + i)
+              return answer
+            })
+          } finally {
+            calls.push(i)
+          }
+        }),
+      ),
+    }),
+  })
+  expect((await handler.fetch(get("/api/item"))).status).toBe(200)
+  expect(calls).toEqual([
+    ...Array.from({ length: 1000 }, (_, i) => i),
+    ...Array.from({ length: 1000 }, (_, i) => 1999 - i),
+  ])
+})
+
+test("a local request started in a hook or middleware restores both stores before and after awaiting it", async () => {
+  for (const site of ["request", "middleware"]) {
+    const own = new AsyncLocalStorage<string>()
+    const seen: string[] = []
+    const check = (event: HamurEvent, phase: string) => {
+      seen.push([phase, event === useEvent(), own.getStore()].join("/"))
+    }
+    function enter(event: HamurEvent) {
+      if (event.url.search) {
+        check(event, "inner")
+        return
+      }
+      check(event, "start")
+      const other = own.run("nested", () => handler.fetch(get("/api/item?inner")))
+      check(event, "returned")
+      return Promise.resolve(other).then(() => check(event, "resumed"))
+    }
+    const handler: ReturnType<typeof createAppHandler> = createAppHandler({
+      ...OPTIONS(),
+      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+      ...root(
+        site === "request"
+          ? {
+              plugins: [
+                (server) => {
+                  server.hooks.hook("request", enter)
+                },
+              ],
+            }
+          : { middleware: [defineMiddleware(({ event }) => enter(event))] },
+      ),
+    })
+    await own.run("outer", () => handler.fetch(get("/api/item")))
+    expect(seen).toEqual(["start/true/outer", "inner/true/nested", "returned/true/outer", "resumed/true/outer"])
+    expect(own.getStore()).toBeUndefined()
+  }
+})
+
+test("the handoff precedes afterResponse and after, even for an abort in a synchronous hook", async () => {
+  const handler = createAppHandler(OPTIONS())
+  const done = Promise.withResolvers<void>()
+  const seen: string[] = []
+  const controller = new AbortController()
+  handler.hooks.hook("request", (event) => {
+    after(event, () => {
+      seen.push("after/" + eventInternals(event).handedOver)
+      done.resolve()
+    })
+    controller.abort()
+  })
+  handler.hooks.hook("beforeResponse", (event) => {
+    seen.push("before/" + event.request.signal.aborted)
+  })
+  handler.hooks.hook("afterResponse", (event) => {
+    seen.push("hook/" + eventInternals(event).handedOver)
+  })
+  await handler.fetch(get("/api/item", { signal: controller.signal }))
+  await done.promise
+  expect(seen).toEqual(["before/true", "hook/true", "after/true"])
+})
+
+test("a request middleware can drop the promise of a throwing next and still return its answer", async () => {
+  for (const fail of [
+    () => {
+      throw new Error("sync")
+    },
+    () => Promise.reject(new Error("async")),
+  ]) {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      ...root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            void next()
+            return new Response("own")
+          }),
+          defineMiddleware(fail),
+        ],
+      }),
+    })
+    expect(await (await handler.fetch(get("/api/item"))).text()).toBe("own")
+    await Bun.sleep(0)
+  }
 })
