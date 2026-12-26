@@ -76,7 +76,7 @@ import {
 } from "../server/json-rpc.ts"
 import type { RawReceived, RawSent } from "../app/websocket.ts"
 import type { McpEndpoint, McpPromptHandler } from "../server/mcp/protocol.ts"
-import type { InputSource, RouteChecked, SourcedInput } from "./function-route.ts"
+import type { RouteChecked, SourcedInput } from "./function-route.ts"
 
 const BRAND = Symbol.for("hamur.function")
 
@@ -876,15 +876,13 @@ async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: st
 }
 
 /** The input a form post's refusal carries: the `{ issues, values }`. */
-async function validatedForm(
+function validatedForm(
   input: unknown,
   schema: StandardSchemaV1,
   event: HamurEvent,
   values: Record<string, unknown>,
 ): Promise<unknown> {
-  try {
-    return await validated(input, schema, event)
-  } catch (error) {
+  return validated(input, schema, event).catch((error: unknown) => {
     if (!isHamurError(error) || error.status !== 400) throw error
     const issues = (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
     if (!issues && !error.cause) throw error
@@ -898,29 +896,28 @@ async function validatedForm(
         values,
       },
     })
-  }
+  })
 }
 
 /** A route's refused `input` lists `{ in, path, message }`, as a schema route does. */
-async function validatedRoute(
+function validatedRoute(
   input: unknown,
   schema: StandardSchemaV1,
   event: HamurEvent,
-  source: InputSource,
+  sent: SourcedInput,
 ): Promise<unknown> {
-  try {
-    return await validated(input, schema, event)
-  } catch (error) {
+  return validated(input, schema, event).catch((error: unknown) => {
     const issues = isHamurError(error)
       ? (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
       : undefined
     if (!issues) throw error
+    const { source } = sent
     const sourced = ({ path, message }: StandardSchemaV1.Issue) => {
       const at = issuePath(path)
       return { in: source(at[0]), path: at, message }
     }
     throw createError({ status: 400, message: (error as HamurError).message, data: { issues: issues.map(sourced) } })
-  }
+  })
 }
 
 /**
@@ -1088,13 +1085,9 @@ function identityStream(value: unknown): unknown {
 }
 
 /** The validation of an `input`, its 400 kept so a JSON-RPC call can answer `-32602`. */
-async function refusable(check: Promise<unknown>): Promise<unknown> {
-  try {
-    return await check
-  } catch (error) {
-    if (isHamurError(error) && error.status === 400) refusedInputs.add(error)
-    throw error
-  }
+function refusedInput(error: unknown): never {
+  if (isHamurError(error) && error.status === 400) refusedInputs.add(error)
+  throw error
 }
 
 /** What one call brings to the composed function: `values` are the posted fields of a form, `sent` says where a route's input key came from, `handle` gets the checked input. */
@@ -1212,7 +1205,7 @@ function deadlineAhead(event: HamurEvent): Deadline | undefined {
 function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
   if (!input && !authorize) return (call, context) => handled(call, call.input, context)
   return async (call, context) => {
-    const value = input ? await refusable(checkedInput(call, input)) : call.input
+    const value = input ? await checkedInput(call, input).catch(refusedInput) : call.input
     if (authorize) await authorizeHandler(call.event, authorize, value, label)
     return await handled(call, value, context)
   }
@@ -1228,7 +1221,7 @@ function handled(call: FunctionCall, value: unknown, context: Record<string, unk
 
 function checkedInput({ input, event, values, sent }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {
   if (values) return validatedForm(input, schema, event, values)
-  return sent ? validatedRoute(input, schema, event, sent.source) : validated(input, schema, event)
+  return sent ? validatedRoute(input, schema, event, sent) : validated(input, schema, event)
 }
 
 /** The `ctx` of a handler. */
