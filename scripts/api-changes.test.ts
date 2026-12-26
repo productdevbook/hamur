@@ -110,6 +110,10 @@ describe("apiChanges", () => {
       ),
     ).toEqual([])
     expect(between('export const a: import("./src/a.ts").A', 'export const a: import("./src/b/a.ts").A')).toEqual([])
+    expect(between('export const a: import("lib/core").A', 'export const a: import("lib/core.js").A')).toEqual([])
+    expect(between('export const a: import("lib/core").A', 'export const a: import("lib/other.js").A')).toEqual([
+      "stable changed a",
+    ])
   })
 
   test("an entry's tier and a name's tag make the change experimental", () => {

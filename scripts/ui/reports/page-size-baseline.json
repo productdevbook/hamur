@@ -31,8 +31,8 @@
           "gzip": 83979
         },
         "ceiling": {
-          "min": 384488,
-          "gzip": 110878
+          "min": 393066,
+          "gzip": 112392
         }
       },
       "page": {
@@ -63,8 +63,8 @@
           "gzip": 80646
         },
         "ceiling": {
-          "min": 393216,
-          "gzip": 114509
+          "min": 402190,
+          "gzip": 116208
         }
       },
       "page": {
@@ -95,8 +95,8 @@
           "gzip": 86529
         },
         "ceiling": {
-          "min": 411120,
-          "gzip": 114548
+          "min": 419865,
+          "gzip": 115875
         }
       },
       "page": {
@@ -127,8 +127,8 @@
           "gzip": 88963
         },
         "ceiling": {
-          "min": 459333,
-          "gzip": 122604
+          "min": 463486,
+          "gzip": 123980
         }
       },
       "page": {
@@ -159,8 +159,8 @@
           "gzip": 83178
         },
         "ceiling": {
-          "min": 388322,
-          "gzip": 112433
+          "min": 397413,
+          "gzip": 114227
         }
       },
       "page": {
@@ -294,6 +294,41 @@
       "set": "page",
       "from": 230719,
       "to": 233143
+    },
+    {
+      "decision": "819",
+      "column": "next-react",
+      "set": "form",
+      "from": 110878,
+      "to": 112392
+    },
+    {
+      "decision": "819",
+      "column": "vue",
+      "set": "form",
+      "from": 114509,
+      "to": 116208
+    },
+    {
+      "decision": "819",
+      "column": "svelte",
+      "set": "form",
+      "from": 114548,
+      "to": 115875
+    },
+    {
+      "decision": "819",
+      "column": "angular",
+      "set": "form",
+      "from": 122604,
+      "to": 123980
+    },
+    {
+      "decision": "819",
+      "column": "solid",
+      "set": "form",
+      "from": 112433,
+      "to": 114227
     }
   ]
 }

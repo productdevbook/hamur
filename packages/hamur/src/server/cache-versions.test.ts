@@ -4,7 +4,7 @@ import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import {
   createStorage,
-  memoryCounters,
+  memoryValues,
   mountConfigured,
   mountStorage,
   setStorage,
@@ -29,15 +29,15 @@ test("private counter batches normalize keys and see increments, removals and ex
   await storage.setItem("a:b", 4, { ttl: 1 })
   await storage.increment("a/b:stale")
   const keys = ["a/b", "a\\b:stale", "missing"]
-  expect(memoryCounters("cache", keys)).toEqual([4, 1, undefined])
+  expect(memoryValues("cache", keys)).toEqual([4, 1, undefined])
   await storage.increment("a:b")
   await storage.removeItem("a:b:stale")
-  expect(memoryCounters("cache", keys)).toEqual([5, undefined, undefined])
+  expect(memoryValues("cache", keys)).toEqual([5, undefined, undefined])
   setSystemTime(new Date(start + 1000))
-  expect(memoryCounters("cache", keys)).toEqual([undefined, undefined, undefined])
-  expect(() => memoryCounters("cache", ["a$"])).toThrow()
-  expect(() => memoryCounters("cache", ["a/../b"])).toThrow()
-  expect(memoryCounters("cache", Array(17).fill("a"))).toBeUndefined()
+  expect(memoryValues("cache", keys)).toEqual([undefined, undefined, undefined])
+  expect(() => memoryValues("cache", ["a$"])).toThrow()
+  expect(() => memoryValues("cache", ["a/../b"])).toThrow()
+  expect(memoryValues("cache", Array(17).fill("a"))).toBeUndefined()
 })
 
 test("noncanonical and corrupt counters still go through the storage parser", async () => {
@@ -48,10 +48,10 @@ test("noncanonical and corrupt counters still go through the storage parser", as
   expect(await read()).toBe(1)
   const version = await storage.getItem(key)
   await storage.setItemRaw(key, new TextEncoder().encode(String(version) + ".0"))
-  expect(memoryCounters("cache", [key])).toBeUndefined()
+  expect(memoryValues("cache", [key])).toBeUndefined()
   expect(await read()).toBe(1)
   await storage.setItemRaw(key, new TextEncoder().encode("{"))
-  expect(memoryCounters("cache", [key])).toBeUndefined()
+  expect(memoryValues("cache", [key])).toBeUndefined()
   await expect(storage.getItems([key])).rejects.toThrow(SyntaxError)
   const errors = spyOn(console, "error").mockImplementation(() => {})
   try {
@@ -117,7 +117,7 @@ test("a replaced batch method, a driver override and a replacement mount keep co
   const supplied = memoryDriver()
   mountStorage("cache", supplied)
   expect(await read()).toBe(2)
-  expect(memoryCounters("cache", ["posts"])).toBeUndefined()
+  expect(memoryValues("cache", ["posts"])).toBeUndefined()
   const custom = createStorage(memoryDriver())
   setStorage("cache", custom, supplied)
   expect(await read()).toBe(3)
@@ -129,7 +129,7 @@ test("encrypted versions are read through the configured storage", async () => {
   try {
     const storage = mountConfigured("cache", { encrypt: { "~env": "TEST_KEY" } }, () => memoryDriver())
     await storage.setItem("a", 9)
-    expect(memoryCounters("cache", ["a"])).toBeUndefined()
+    expect(memoryValues("cache", ["a"])).toBeUndefined()
     expect(await storage.getItems(["a"])).toEqual([{ key: "a", value: 9 }])
   } finally {
     setEnvValues({})

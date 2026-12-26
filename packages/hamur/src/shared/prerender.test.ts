@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { taint } from "../server/taint.ts"
 import {
   addStaticRead,
+  cacheTagsOf,
+  carryMarks,
+  collectCacheTags,
   collectStaticReads,
   createSharedData,
   entriesAsk,
@@ -267,4 +270,12 @@ describe("sharedPrerenderRun", () => {
     )
     expect(calls.runs()).toBe(4)
   })
+})
+
+test("a rewrite collects the target's cache tags on the original ISR seed", () => {
+  const request = markPrerender(new Request("http://localhost/sale"))
+  const tags = collectCacheTags(request)
+  const target = carryMarks(request, new Request("http://localhost/catalog"))
+  cacheTagsOf(target)?.push("stock")
+  expect(tags).toEqual(["stock"])
 })
