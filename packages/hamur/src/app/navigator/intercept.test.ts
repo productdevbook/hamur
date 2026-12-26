@@ -481,6 +481,25 @@ describe("intercepting routes and route masks", () => {
     }
   })
 
+  test("a superseded slot stops before the next guard", async () => {
+    const { navigator } = open("/feed", at("feed", "/feed"))
+    const started = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+    const seen: string[] = []
+    navigator.beforeEach(async (to) => {
+      if (to.path !== "/photo/1") return
+      started.resolve()
+      await gate.promise
+    })
+    navigator.beforeEach((to) => void seen.push(to.path))
+    const old = navigator.navigate("/photo/1")
+    await started.promise
+    await navigator.navigate("/photos")
+    gate.resolve()
+    await old
+    expect(seen).toEqual(["/photos"])
+  })
+
   test("a failing read of the intercepting route shows its boundary in the slot and keeps the page", async () => {
     const broken: LazyRoute = {
       ...readPage("feed@modal-photo-id", "/photo/:id", () =>

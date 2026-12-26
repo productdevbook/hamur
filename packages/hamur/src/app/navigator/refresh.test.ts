@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { stringify } from "../../shared/serialize.ts"
+import { rewrite } from "../redirect.ts"
 import { automatically } from "../online.ts"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator } from "./index.ts"
@@ -34,6 +35,7 @@ import {
   stubFetch,
   testApp,
   uninstall,
+  windowListeners,
 } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
@@ -763,4 +765,47 @@ test("the refresh after a mutation takes the primed values for a read of the pag
   calls.length = 0
   expect(await getPost({ id: "3" })).toBe("server")
   expect(calls).toHaveLength(1)
+})
+
+test("reconnecting during confirmation lets the blocker decide the navigation", async () => {
+  const { navigator } = setup(async () => routesAnswer({}), { data: { refreshOnReconnect: true } })
+  const asked = Promise.withResolvers<void>()
+  const answer = Promise.withResolvers<boolean>()
+  navigator.block(() => {
+    asked.resolve()
+    return answer.promise
+  })
+  const going = navigator.navigate("/plain")
+  await asked.promise
+  for (const listener of windowListeners.get("online") ?? []) listener({} as never)
+  answer.resolve(false)
+  expect(await going).toBeUndefined()
+  expect(navigator.currentRoute.path).toBe("/plain")
+})
+
+test("a rewrite from an obsolete refresh cannot reload the new page", async () => {
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const { navigator } = setup(async () => routesAnswer({ slow: {} }), {
+    middleware: [
+      {
+        name: "rewrite",
+        load: async () => ({
+          default: async (to: unknown, from: unknown) => {
+            if (to !== from) return
+            started.resolve()
+            await gate.promise
+            return rewrite("/login")
+          },
+        }),
+      },
+    ],
+  })
+  await navigator.navigate("/slow")
+  const refreshing = navigator.refresh()
+  await started.promise
+  await navigator.navigate("/plain")
+  gate.resolve()
+  await refreshing
+  expect(assigned).toEqual([])
 })
