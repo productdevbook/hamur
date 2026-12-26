@@ -17,6 +17,7 @@ import {
   ComboboxEmpty as ComboboxEmptyPrimitive,
   ComboboxGroup as ComboboxGroupPrimitive,
   ComboboxGroupLabel as ComboboxGroupLabelPrimitive,
+  ComboboxLabel as ComboboxLabelPrimitive,
   ComboboxInput as ComboboxInputPrimitive,
   ComboboxItem as ComboboxItemPrimitive,
   ComboboxItemIndicator as ComboboxItemIndicatorPrimitive,
@@ -43,6 +44,7 @@ import {
   comboboxItemClassName,
   comboboxItemIndicatorClassName,
   comboboxLabelClassName,
+  comboboxTriggerLabelClassName,
   comboboxListClassName,
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
@@ -385,6 +387,19 @@ class ComboboxLabel {
   protected readonly computedClass = computed(() => cn(comboboxLabelClassName, this.userClass()))
 }
 
+@Directive({
+  selector: '[uiComboboxTriggerLabel]',
+  hostDirectives: [{ directive: ComboboxLabelPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-trigger-label', '[class]': 'computedClass()' },
+})
+class ComboboxTriggerLabel {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(comboboxTriggerLabelClassName, this.userClass()),
+  )
+}
+
 /**
  * `<ng-template uiComboboxCollection let-item>`: the Base UI collection, which renders the
  * template for each filtered item (or each item of the enclosing group). A template has no element,
@@ -526,6 +541,7 @@ export {
   ComboboxItem,
   ComboboxGroup,
   ComboboxLabel,
+  ComboboxTriggerLabel,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxSeparator,

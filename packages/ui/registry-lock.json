@@ -254,8 +254,8 @@
       }
     },
     "combobox": {
-      "version": "0.1.11",
-      "hash": "72aaa10ea9f90f53a439650a81b4b2d87c0f8d5e1afd1dabaf47496f0f3079ae",
+      "version": "0.1.12",
+      "hash": "594986e463b8e9e12d1495e0ea7407bf524939f107c328b53a4e830c1f0334fa",
       "versions": {
         "0.1.0": "b05ba179074185964d99019fa13f3341b4df1dac5aeddfbd6a50548d8ba55039",
         "0.1.1": "b05ba179074185964d99019fa13f3341b4df1dac5aeddfbd6a50548d8ba55039",
@@ -268,7 +268,8 @@
         "0.1.8": "ff48c4440de8c3455fb0130b8e97957a3e6e1d5bfc0616ce9edc42869d02840a",
         "0.1.9": "ff48c4440de8c3455fb0130b8e97957a3e6e1d5bfc0616ce9edc42869d02840a",
         "0.1.10": "ff48c4440de8c3455fb0130b8e97957a3e6e1d5bfc0616ce9edc42869d02840a",
-        "0.1.11": "72aaa10ea9f90f53a439650a81b4b2d87c0f8d5e1afd1dabaf47496f0f3079ae"
+        "0.1.11": "72aaa10ea9f90f53a439650a81b4b2d87c0f8d5e1afd1dabaf47496f0f3079ae",
+        "0.1.12": "594986e463b8e9e12d1495e0ea7407bf524939f107c328b53a4e830c1f0334fa"
       }
     },
     "command": {
@@ -929,8 +930,8 @@
       }
     },
     "select": {
-      "version": "0.1.8",
-      "hash": "eeedd11c806a5c3dea0232d291ba40345335707485d7b7a20fb7ddbb967cd13b",
+      "version": "0.1.9",
+      "hash": "d5ee32241b4a170caf83544d0bb58344ef52d01efce327ac78c5da40cdd008a8",
       "versions": {
         "0.1.0": "9f4177343a9c9b35356a1341ad255b4f4c13ae0f3e9934ac9f4aaae68667266e",
         "0.1.1": "9f4177343a9c9b35356a1341ad255b4f4c13ae0f3e9934ac9f4aaae68667266e",
@@ -940,7 +941,8 @@
         "0.1.5": "419c414a9604ed26cdeee6b0298386fde7dcfc8925edfb77bd2dee58002364a8",
         "0.1.6": "419c414a9604ed26cdeee6b0298386fde7dcfc8925edfb77bd2dee58002364a8",
         "0.1.7": "419c414a9604ed26cdeee6b0298386fde7dcfc8925edfb77bd2dee58002364a8",
-        "0.1.8": "eeedd11c806a5c3dea0232d291ba40345335707485d7b7a20fb7ddbb967cd13b"
+        "0.1.8": "eeedd11c806a5c3dea0232d291ba40345335707485d7b7a20fb7ddbb967cd13b",
+        "0.1.9": "d5ee32241b4a170caf83544d0bb58344ef52d01efce327ac78c5da40cdd008a8"
       }
     },
     "separator": {
@@ -1623,8 +1625,8 @@
       }
     },
     "combobox": {
-      "version": "0.1.11",
-      "hash": "894ee9a61c2c44f480691d7e5cb949a6430b445edb4c039034eef490de034158",
+      "version": "0.1.12",
+      "hash": "0d4cae66456d3e67c74216584884bec2c1bfc52001514a8747f9ebd7ec85c8e7",
       "versions": {
         "0.1.0": "ad7a975d6df56332fe48063cc58b47d674f6f17dc29843fec1fe2af37540a05f",
         "0.1.1": "706cdbb4b127ea6f39241ed84579fa6e76c11163994b3415b1fb102f7a2e27e7",
@@ -1637,7 +1639,8 @@
         "0.1.8": "bec4140deeb58c762dd76959417acdfc17fa32d41c91870755564adb70d1c213",
         "0.1.9": "bec4140deeb58c762dd76959417acdfc17fa32d41c91870755564adb70d1c213",
         "0.1.10": "bec4140deeb58c762dd76959417acdfc17fa32d41c91870755564adb70d1c213",
-        "0.1.11": "894ee9a61c2c44f480691d7e5cb949a6430b445edb4c039034eef490de034158"
+        "0.1.11": "894ee9a61c2c44f480691d7e5cb949a6430b445edb4c039034eef490de034158",
+        "0.1.12": "0d4cae66456d3e67c74216584884bec2c1bfc52001514a8747f9ebd7ec85c8e7"
       }
     },
     "command": {
@@ -2298,8 +2301,8 @@
       }
     },
     "select": {
-      "version": "0.1.8",
-      "hash": "e607a07315888065ecd29ed32727540c0100a3bc7f95c98b4556ce707a83ec0c",
+      "version": "0.1.9",
+      "hash": "13e035e3415d42097195d0efa159be5121cb3494d820836cddc9680a5fc4a73d",
       "versions": {
         "0.1.0": "b02d47ee8f79decd200c29ffc0cf9c3fa0c01f6e09324e9394a9ead4984cd7e6",
         "0.1.1": "b02d47ee8f79decd200c29ffc0cf9c3fa0c01f6e09324e9394a9ead4984cd7e6",
@@ -2309,7 +2312,8 @@
         "0.1.5": "7534b01cb9b9d360e0e8233ca7b504b96cd39fe3f7a24fe47a5addc84a3f1614",
         "0.1.6": "7534b01cb9b9d360e0e8233ca7b504b96cd39fe3f7a24fe47a5addc84a3f1614",
         "0.1.7": "7534b01cb9b9d360e0e8233ca7b504b96cd39fe3f7a24fe47a5addc84a3f1614",
-        "0.1.8": "e607a07315888065ecd29ed32727540c0100a3bc7f95c98b4556ce707a83ec0c"
+        "0.1.8": "e607a07315888065ecd29ed32727540c0100a3bc7f95c98b4556ce707a83ec0c",
+        "0.1.9": "13e035e3415d42097195d0efa159be5121cb3494d820836cddc9680a5fc4a73d"
       }
     },
     "separator": {
@@ -2992,8 +2996,8 @@
       }
     },
     "combobox": {
-      "version": "0.1.11",
-      "hash": "721565b149958987bc940c451b83f98f2d3108b59a314cbdd6d939cc43a98898",
+      "version": "0.1.12",
+      "hash": "bc93439dd31130e3bb7e2c028472ff7887a62ecc891f8e55d7ebb73b32b5a252",
       "versions": {
         "0.1.0": "96ef21bf383f75d71abe8f7e0742d832135d41ff9943efe4478aa093d839c3b6",
         "0.1.1": "96ef21bf383f75d71abe8f7e0742d832135d41ff9943efe4478aa093d839c3b6",
@@ -3006,7 +3010,8 @@
         "0.1.8": "163725d5cea59f5ece876108f65be347d8eabdeedc649f8196bb7a40d5c6b1c8",
         "0.1.9": "163725d5cea59f5ece876108f65be347d8eabdeedc649f8196bb7a40d5c6b1c8",
         "0.1.10": "163725d5cea59f5ece876108f65be347d8eabdeedc649f8196bb7a40d5c6b1c8",
-        "0.1.11": "721565b149958987bc940c451b83f98f2d3108b59a314cbdd6d939cc43a98898"
+        "0.1.11": "721565b149958987bc940c451b83f98f2d3108b59a314cbdd6d939cc43a98898",
+        "0.1.12": "bc93439dd31130e3bb7e2c028472ff7887a62ecc891f8e55d7ebb73b32b5a252"
       }
     },
     "command": {
@@ -3667,8 +3672,8 @@
       }
     },
     "select": {
-      "version": "0.1.8",
-      "hash": "523f9d35c60d44c27e094f111f73be6afa7f260505e14f611d7efa19420ffb27",
+      "version": "0.1.9",
+      "hash": "ea89fa850408c7aacdda36c600b090a0623a3fe03c0b3d2ce4027d1dce663ee6",
       "versions": {
         "0.1.0": "ad402b51e9130b45684067de00549ae77deb9c69f49fd6ca8b4d74fdb336e62c",
         "0.1.1": "ad402b51e9130b45684067de00549ae77deb9c69f49fd6ca8b4d74fdb336e62c",
@@ -3678,7 +3683,8 @@
         "0.1.5": "a8862a2aefbe7041bd34fc034d685ffbcaaeaf7b16c263558fa5e126ac246381",
         "0.1.6": "a8862a2aefbe7041bd34fc034d685ffbcaaeaf7b16c263558fa5e126ac246381",
         "0.1.7": "a8862a2aefbe7041bd34fc034d685ffbcaaeaf7b16c263558fa5e126ac246381",
-        "0.1.8": "523f9d35c60d44c27e094f111f73be6afa7f260505e14f611d7efa19420ffb27"
+        "0.1.8": "523f9d35c60d44c27e094f111f73be6afa7f260505e14f611d7efa19420ffb27",
+        "0.1.9": "ea89fa850408c7aacdda36c600b090a0623a3fe03c0b3d2ce4027d1dce663ee6"
       }
     },
     "separator": {
@@ -4361,8 +4367,8 @@
       }
     },
     "combobox": {
-      "version": "0.1.11",
-      "hash": "b04b4689f04f31211f0b9a315e9a610b80939aa5014b5ba1fa3f3e418953b331",
+      "version": "0.1.12",
+      "hash": "d22dc1ae914b17bf8be23abe5b3039e220b7cc22d6d518f5a51f7994236a525e",
       "versions": {
         "0.1.0": "af42ea5c7760d0ff8f2aacc3543769646d37057c8f43510ab1bf22d6428ceb44",
         "0.1.1": "af42ea5c7760d0ff8f2aacc3543769646d37057c8f43510ab1bf22d6428ceb44",
@@ -4375,7 +4381,8 @@
         "0.1.8": "d2808dd4f0fc9f287eadda30636716b2c75bb3baa19270582cbf84eb09f6d6b5",
         "0.1.9": "85e27306db1c829cb9ba7c4c1d7561499cfbe4ee1984266ef77d821f7227ab06",
         "0.1.10": "cffdbfb420432402fab7927606d1103ac7163b735ea30890d6ee0ea2228aad82",
-        "0.1.11": "b04b4689f04f31211f0b9a315e9a610b80939aa5014b5ba1fa3f3e418953b331"
+        "0.1.11": "b04b4689f04f31211f0b9a315e9a610b80939aa5014b5ba1fa3f3e418953b331",
+        "0.1.12": "d22dc1ae914b17bf8be23abe5b3039e220b7cc22d6d518f5a51f7994236a525e"
       }
     },
     "command": {
@@ -5036,8 +5043,8 @@
       }
     },
     "select": {
-      "version": "0.1.8",
-      "hash": "8ca2b55c349b5b21d56b70fdf73505341fa29bcb1c5bf5c5a18cb1061b748d55",
+      "version": "0.1.9",
+      "hash": "0bb151fabc2d6bfc25a5559ba1afe1ef197dac652071d10caf1ab26f39c52ae5",
       "versions": {
         "0.1.0": "514405fe87d26bea1ec0021ef4e5fe733c0b3a01d8c15313fdf858d0dbafc851",
         "0.1.1": "45c22e24114ad25e9c3b9c8dd92e0220516f7271c90c6148bedab8701c6acecb",
@@ -5047,7 +5054,8 @@
         "0.1.5": "029859d4d0193b49c8f2ab665da14db583ec4b42f1ab6d8486cf8437e2a149eb",
         "0.1.6": "57dff8c6c4f50ea48747805b66ca86684a0150437d238f00b1684b9a4f10f80e",
         "0.1.7": "bf31d0851cada304b9815d27d531d5b2d5f44043c417c170ffb599d768186627",
-        "0.1.8": "8ca2b55c349b5b21d56b70fdf73505341fa29bcb1c5bf5c5a18cb1061b748d55"
+        "0.1.8": "8ca2b55c349b5b21d56b70fdf73505341fa29bcb1c5bf5c5a18cb1061b748d55",
+        "0.1.9": "0bb151fabc2d6bfc25a5559ba1afe1ef197dac652071d10caf1ab26f39c52ae5"
       }
     },
     "separator": {
@@ -5730,8 +5738,8 @@
       }
     },
     "combobox": {
-      "version": "0.1.11",
-      "hash": "23118e97df3aa3c12a777d080306b8b8710a5923f915226b272e9065906b8d4e",
+      "version": "0.1.12",
+      "hash": "501b650e7384a896b19246fded0f07cf0b8be265d275f13b010d924c3627ed7c",
       "versions": {
         "0.1.0": "e112c579553bb829e957fdc28e59f6e5bc5b9495c453e23e9a5017b0fba077e6",
         "0.1.1": "e112c579553bb829e957fdc28e59f6e5bc5b9495c453e23e9a5017b0fba077e6",
@@ -5744,7 +5752,8 @@
         "0.1.8": "8db69b9c12bc99cec2389120f3aceb9bf6828588adee9fa09d6e44a5d720d196",
         "0.1.9": "8db69b9c12bc99cec2389120f3aceb9bf6828588adee9fa09d6e44a5d720d196",
         "0.1.10": "8db69b9c12bc99cec2389120f3aceb9bf6828588adee9fa09d6e44a5d720d196",
-        "0.1.11": "23118e97df3aa3c12a777d080306b8b8710a5923f915226b272e9065906b8d4e"
+        "0.1.11": "23118e97df3aa3c12a777d080306b8b8710a5923f915226b272e9065906b8d4e",
+        "0.1.12": "501b650e7384a896b19246fded0f07cf0b8be265d275f13b010d924c3627ed7c"
       }
     },
     "command": {
@@ -6405,8 +6414,8 @@
       }
     },
     "select": {
-      "version": "0.1.8",
-      "hash": "2c8e54c7b7842baf39d1efa896a2bca8831ba35f01f6606d6480aad7fd8ba66b",
+      "version": "0.1.9",
+      "hash": "9fd1b5ee6059deb59ae9678eb4faa703ccef6666d51952224d765ea3b50dd680",
       "versions": {
         "0.1.0": "da566b04960e1c4dd73c21874fce20b744d860b77a63215c2acf155fc8d729ab",
         "0.1.1": "da566b04960e1c4dd73c21874fce20b744d860b77a63215c2acf155fc8d729ab",
@@ -6416,7 +6425,8 @@
         "0.1.5": "76c0c02f327258ddd7d1ac651d8245ca45372b131eead0e90a49d9f37327e6f9",
         "0.1.6": "76c0c02f327258ddd7d1ac651d8245ca45372b131eead0e90a49d9f37327e6f9",
         "0.1.7": "76c0c02f327258ddd7d1ac651d8245ca45372b131eead0e90a49d9f37327e6f9",
-        "0.1.8": "2c8e54c7b7842baf39d1efa896a2bca8831ba35f01f6606d6480aad7fd8ba66b"
+        "0.1.8": "2c8e54c7b7842baf39d1efa896a2bca8831ba35f01f6606d6480aad7fd8ba66b",
+        "0.1.9": "9fd1b5ee6059deb59ae9678eb4faa703ccef6666d51952224d765ea3b50dd680"
       }
     },
     "separator": {

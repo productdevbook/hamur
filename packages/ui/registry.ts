@@ -467,13 +467,14 @@ export const registry: RegistryEntry[] = [
     title: 'Select',
     // 0.1.1: Angular's SelectContent gives the positioner React's sideOffset of 4 through
     // provideDefaultInputs.
-    version: '0.1.8',
+    version: '0.1.9',
     base: true,
     parts: [
       'content',
       'group',
       'item',
       'label',
+      'trigger-label',
       'scroll-down-button',
       'scroll-up-button',
       'separator',
@@ -490,7 +491,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.11',
+    version: '0.1.12',
     base: true,
     parts: [
       'chip',
@@ -504,6 +505,7 @@ export const registry: RegistryEntry[] = [
       'input',
       'item',
       'label',
+      'trigger-label',
       'list',
       'separator',
       'trigger',

@@ -2,6 +2,7 @@ import { Component, Directive, computed, inject, input } from '@angular/core'
 import {
   SelectGroup as SelectGroupPrimitive,
   SelectGroupLabel as SelectGroupLabelPrimitive,
+  SelectLabel as SelectLabelPrimitive,
   SelectIcon as SelectIconPrimitive,
   SelectItem as SelectItemPrimitive,
   SelectItemIndicator as SelectItemIndicatorPrimitive,
@@ -26,6 +27,7 @@ import {
   selectItemIndicatorClassName,
   selectItemTextClassName,
   selectLabelClassName,
+  selectTriggerLabelClassName,
   selectScrollDownButtonClassName,
   selectScrollUpButtonClassName,
   selectSeparatorClassName,
@@ -267,6 +269,19 @@ class SelectLabel {
   protected readonly computedClass = computed(() => cn(selectLabelClassName, this.userClass()))
 }
 
+@Directive({
+  selector: '[uiSelectTriggerLabel]',
+  hostDirectives: [{ directive: SelectLabelPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'select-trigger-label', '[class]': 'computedClass()' },
+})
+class SelectTriggerLabel {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(selectTriggerLabelClassName, this.userClass()),
+  )
+}
+
 /**
  * `<div uiSelectItem value="apple">Apple</div>`: the content goes into the Base UI item text, and
  * lucide's check into its indicator. Keep the text next to the tags: typeahead matches the text
@@ -326,6 +341,7 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectTriggerLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
   SelectSeparator,

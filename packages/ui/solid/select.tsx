@@ -3,6 +3,7 @@ import type { ComponentProps, JSX } from '@solidjs/web'
 import { Select as SelectPrimitive } from '@hamur/ui-solid/select'
 import type {
   SelectGroupLabelProps,
+  SelectLabelProps,
   SelectGroupProps,
   SelectItemProps,
   SelectPopupProps,
@@ -22,6 +23,7 @@ import {
   selectItemIndicatorClassName,
   selectItemTextClassName,
   selectLabelClassName,
+  selectTriggerLabelClassName,
   selectScrollDownButtonClassName,
   selectScrollUpButtonClassName,
   selectSeparatorClassName,
@@ -189,6 +191,17 @@ function SelectLabel(props: SelectGroupLabelProps) {
   )
 }
 
+function SelectTriggerLabel(props: SelectLabelProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SelectPrimitive.Label
+      data-slot="select-trigger-label"
+      class={cn(selectTriggerLabelClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 function SelectItem(props: Omit<SelectItemProps, 'children'> & { children?: JSX.Element }) {
   const rest = omit(props, 'class', 'children')
   return (
@@ -254,6 +267,7 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectTriggerLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
   SelectSeparator,

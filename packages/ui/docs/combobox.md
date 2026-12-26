@@ -10,6 +10,8 @@ Set `triggerLabel` on `ComboboxInput` to translate the “Show options” button
 
 Pass `positionerProps` to `ComboboxContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Inside `Combobox`, put `<ComboboxTriggerLabel>Fruit</ComboboxTriggerLabel>` before `ComboboxTrigger` to name the button. Use `ComboboxLabel` for option groups. For an editable input, use a native label or `FieldLabel` on the input itself.
+
 ## Examples
 
 | Example | Shows               |

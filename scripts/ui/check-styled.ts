@@ -147,3 +147,16 @@ if (!check || check === 'positioners') {
   }
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'labels') {
+  const missing: string[] = []
+  for (const fw of libraries) {
+    for (const name of ['Select', 'Combobox']) {
+      const names = exportedNames(item(fw, name.toLowerCase()).files)
+      for (const suffix of ['Label', 'TriggerLabel']) {
+        if (!names.includes(name + suffix)) missing.push(fw + ' ' + name + suffix)
+      }
+    }
+  }
+  assert.deepEqual(missing, [])
+}

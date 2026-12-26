@@ -8,6 +8,8 @@ A button that opens a list to pick one value from.
 
 Pass `positionerProps` to `SelectContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Inside `Select`, put `<SelectTriggerLabel>Fruit</SelectTriggerLabel>` before `SelectTrigger` to name the button. Use `SelectLabel` for option groups.
+
 ## Examples
 
 | Example | Shows             |

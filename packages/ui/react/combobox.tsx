@@ -16,6 +16,7 @@ import {
   comboboxItemClassName,
   comboboxItemIndicatorClassName,
   comboboxLabelClassName,
+  comboboxTriggerLabelClassName,
   comboboxListClassName,
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
@@ -227,6 +228,16 @@ function ComboboxLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Pro
   )
 }
 
+function ComboboxTriggerLabel({ className, ...props }: ComboboxPrimitive.Label.Props) {
+  return (
+    <ComboboxPrimitive.Label
+      data-slot="combobox-trigger-label"
+      className={cn(comboboxTriggerLabelClassName, className)}
+      {...props}
+    />
+  )
+}
+
 function ComboboxCollection({ ...props }: ComboboxPrimitive.Collection.Props) {
   return <ComboboxPrimitive.Collection data-slot="combobox-collection" {...props} />
 }
@@ -315,6 +326,7 @@ export {
   ComboboxItem,
   ComboboxGroup,
   ComboboxLabel,
+  ComboboxTriggerLabel,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxSeparator,
