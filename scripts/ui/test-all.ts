@@ -1076,6 +1076,7 @@ function narrowSuite(suite: (typeof SUITES)[number]) {
     ),
   )
   const own = selection.suiteComponents.get(suite.name) ?? new Set<string>()
+  if (wanted.has('calendar') || own.has('calendar')) folders.add('calendar-views')
   if (wanted.has('date-picker') || own.has('date-picker')) folders.add('date-picker-views')
   const vars: Record<string, string> = {}
   for (const [key, list] of Object.entries(suite.env ?? {}))
