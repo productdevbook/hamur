@@ -5,10 +5,6 @@ import { platform } from '@hamur/ui-utils/platform'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { Frame, Timeout } from './timeout'
 
-let originalHtmlStyles: Partial<CSSStyleDeclaration> = {}
-let originalBodyStyles: Partial<CSSStyleDeclaration> = {}
-let originalHtmlScrollBehavior = ''
-
 // The viewport's overflow comes from <html> when it establishes its own scroll container, and
 // propagates from <body> otherwise. An `overflow` style on the other element doesn't lock the page.
 function getViewportScroller(html: HTMLElement, body: HTMLElement) {
@@ -90,6 +86,9 @@ function preventScrollInsetScrollbars(referenceElement: Element | null) {
   const body = doc.body
   const win = ownerWindow(html)
 
+  let originalHtmlStyles: Partial<CSSStyleDeclaration> = {}
+  let originalBodyStyles: Partial<CSSStyleDeclaration> = {}
+  let originalHtmlScrollBehavior = ''
   let scrollTop = 0
   let scrollLeft = 0
   let updateGutterOnly = false
@@ -299,4 +298,16 @@ class ScrollLocker {
   }
 }
 
-export const SCROLL_LOCKER = new ScrollLocker()
+const lockers = new WeakMap<Document, ScrollLocker>()
+
+export const SCROLL_LOCKER = {
+  acquire(referenceElement: Element | null) {
+    const doc = ownerDocument(referenceElement)
+    let locker = lockers.get(doc)
+    if (!locker) {
+      locker = new ScrollLocker()
+      lockers.set(doc, locker)
+    }
+    return locker.acquire(referenceElement)
+  },
+}

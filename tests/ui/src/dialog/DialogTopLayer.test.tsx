@@ -1,5 +1,38 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { createRenderer } from '#test-utils'
+import { expect, it, onTestFinished } from 'vitest'
+import { waitFor } from '@mui/internal-test-utils'
+import { createRenderer, isScrollLocked } from '#test-utils'
 import { topLayerConformanceTests } from '../top-layer/topLayerConformanceTests'
 
-topLayerConformanceTests({ render: createRenderer().render, parts: Dialog, name: 'Dialog' })
+const { render } = createRenderer()
+
+topLayerConformanceTests({ render, parts: Dialog, name: 'Dialog' })
+
+function Modal() {
+  return (
+    <Dialog.Root defaultOpen>
+      <Dialog.Popup initialFocus={false}>
+        <Dialog.Title>Settings</Dialog.Title>
+        <Dialog.Close>Close</Dialog.Close>
+      </Dialog.Popup>
+    </Dialog.Root>
+  )
+}
+
+it('locks each document independently when a second modal opens in a frame', async () => {
+  const frame = document.createElement('iframe')
+  document.body.append(frame)
+  onTestFinished(() => frame.remove())
+  const doc = frame.contentDocument!
+  const container = doc.body.appendChild(doc.createElement('div'))
+  const outer = await render(<Modal />)
+  await waitFor(() => expect(isScrollLocked()).toBe(true))
+  const inner = await render(<Modal />, { container })
+  await waitFor(() => expect(isScrollLocked(doc)).toBe(true))
+
+  outer.unmount()
+  await waitFor(() => expect(isScrollLocked()).toBe(false))
+  expect(isScrollLocked(doc)).toBe(true)
+  inner.unmount()
+  await waitFor(() => expect(isScrollLocked(doc)).toBe(false))
+})
