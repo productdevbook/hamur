@@ -10,7 +10,7 @@ import { Button } from '@hamur/ui/solid/button'
 
 export default function CardDemo() {
   return (
-    <Card class="w-80">
+    <Card class="w-80 max-w-full">
       <CardHeader>
         <CardTitle>Weekly report</CardTitle>
         <CardDescription>Sent every Monday at 9:00.</CardDescription>
