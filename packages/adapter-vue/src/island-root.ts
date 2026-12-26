@@ -1,10 +1,11 @@
-import { h } from "vue"
+import { h, provide, shallowRef } from "vue"
 import type { Component, FunctionalComponent } from "vue"
 import type { AppContext } from "hamur/app"
 import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, SLOT_ELEMENT, islandHref, setServerHTML } from "hamur/adapter"
 import { HAMUR_E4105 } from "./diagnostics/HAMUR_E4105.ts"
-import { Entry, PageLevel } from "./page-level.ts"
+import { EntryKey, OutletKey, SlotsKey, SlotTreesKey } from "./keys.ts"
+import { usePageSuspense } from "./suspense.ts"
 import { rootOf, type HamurRoot, type Source } from "./root.ts"
 
 const ISLAND_ENTRY = "island"
@@ -35,10 +36,15 @@ export function createIslandRoot(
     slots?: { default?: string }
     navigator?: IslandContext["navigator"]
   },
+  server = false,
 ): HamurRoot & { setProps(props: Record<string, unknown>): Promise<void> } {
   const href = islandHref(ctx, (name) => new DiagnosticError(HAMUR_E4105, { name }))
   const slot = ctx.slots?.default
   const entry = slot === undefined ? component : slotted(component, `s${ctx.idPrefix}`, slot)
+  // A new `key` in the props remounts below the boundary: as its own child, the old island would leave only after the new one's setup.
+  const keyed: FunctionalComponent<{ own: Record<string, unknown> | null }> = ({ own }) =>
+    h(entry as Component, own, {})
+  keyed.props = ["own"]
   const { app, route, baseURL, navigator } = ctx
   const source = (own: Record<string, unknown>) =>
     ({
@@ -54,16 +60,18 @@ export function createIslandRoot(
     layout: () => ({ name: false, props: {} }),
     markdownPage: () => undefined,
     readsStore: () => true,
-    render: ({ components: [item] }, painting) =>
-      h(PageLevel, {
-        painting,
-        entry: h(Entry, {
-          key: ISLAND_ENTRY,
-          component: item!.component as never,
-          entryProps: item!.props ?? null,
-          dataKey: ISLAND_ENTRY,
-        }),
-      }),
+    setup(painting) {
+      provide(EntryKey, () => ISLAND_ENTRY)
+      provide(SlotsKey, () => null)
+      provide(SlotTreesKey, () => undefined)
+      provide(OutletKey, shallowRef(undefined))
+      const suspense = usePageSuspense(painting)
+      // Like Entry during hot updates, keep the mounted type. Only the props change within this root.
+      return ({ components: [item] }) => {
+        const own = item!.props ?? null
+        return suspense(server ? h(entry as Component, own, {}) : h(keyed, { own }))
+      }
+    },
   })
   return { ...root, setProps: (own) => root.update(source(own)) }
 }

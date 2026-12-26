@@ -1,18 +1,9 @@
-import {
-  Suspense,
-  defineComponent,
-  h,
-  onBeforeUpdate,
-  onUnmounted,
-  provide,
-  shallowReactive,
-  shallowRef,
-  watchEffect,
-} from "vue"
+import { defineComponent, h, onBeforeUpdate, provide, shallowReactive, shallowRef, watchEffect } from "vue"
 import type { Component, PropType, VNode } from "vue"
 import type { ErrorPageProps } from "hamur/app"
 import type { RenderEntry, RouteValue } from "hamur/adapter"
 import { EntryKey, ErrorKey, OutletKey, RouteKey, SlotTreesKey, SlotsKey } from "./keys.ts"
+import { usePageSuspense, type Painting } from "./suspense.ts"
 
 export const Entry: Component = defineComponent({
   name: "HamurEntry",
@@ -52,25 +43,6 @@ export const Entry: Component = defineComponent({
   },
 })
 
-export interface Painting {
-  pending(boundary: object): void
-  done(boundary: object): void
-  settled(): Promise<void>
-}
-
-export function createPainting(): Painting {
-  const pending = new Set<object>()
-  const waiting: Array<() => void> = []
-  return {
-    pending: (boundary) => void pending.add(boundary),
-    done(boundary) {
-      pending.delete(boundary)
-      if (pending.size === 0) for (const resolve of waiting.splice(0)) resolve()
-    },
-    settled: () => (pending.size === 0 ? Promise.resolve() : new Promise((resolve) => void waiting.push(resolve))),
-  }
-}
-
 /** One `Suspense` per page level: an async `setup` renders once it resolves, and a new page replaces the slot only then. */
 export const PageLevel = defineComponent({
   name: "HamurPage",
@@ -79,13 +51,7 @@ export const PageLevel = defineComponent({
     entry: { type: Object as PropType<VNode>, required: true },
   },
   setup(props) {
-    const boundary = {}
-    onUnmounted(() => props.painting.done(boundary))
-    return () =>
-      h(
-        Suspense,
-        { onPending: () => props.painting.pending(boundary), onResolve: () => props.painting.done(boundary) },
-        { default: () => props.entry },
-      )
+    const suspense = usePageSuspense(props.painting)
+    return () => suspense(props.entry)
   },
 })
