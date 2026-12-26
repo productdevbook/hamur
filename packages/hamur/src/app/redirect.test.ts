@@ -274,6 +274,50 @@ describe("navigateTo", () => {
     expect(calls).toEqual([])
   })
 
+  test("a click during suspended middleware navigates independently of its later redirect", async () => {
+    setNavigateTarget(target)
+    const started = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+    const step = async () => {
+      started.resolve()
+      await gate.promise
+      return navigateTo("/login")
+    }
+    const result = runMiddleware(
+      [{ name: "auth", load: async () => ({ default: step }) }],
+      [],
+      { path: "/", matched: [], meta: {} } as never,
+      undefined,
+      { app: {} } as never,
+    )
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "event")
+    await started.promise
+    try {
+      Object.defineProperty(globalThis, "event", { value: new Event("click"), configurable: true })
+      await navigateTo("/b")
+    } finally {
+      if (saved) Object.defineProperty(globalThis, "event", saved)
+      else Reflect.deleteProperty(globalThis, "event")
+      gate.resolve()
+    }
+    expect(await result).toMatchObject({ to: "/login" })
+    expect(calls).toEqual([["navigate", "/base/b", { external: false }]])
+  })
+
+  test("a middleware navigateTo keeps its document and replace instructions", async () => {
+    setNavigateTarget(target)
+    const step = () => navigateTo("/login", { document: true, replace: true })
+    const result = await runMiddleware(
+      [{ name: "auth", load: async () => ({ default: step }) }],
+      [],
+      { path: "/", matched: [], meta: {} } as never,
+      undefined,
+      { app: {} } as never,
+    )
+    expect(result).toMatchObject({ to: "/login", document: true, replace: true })
+    expect(calls).toEqual([])
+  })
+
   test("navigateToHref follows an href that already carries the base, and throws it unchanged where nothing navigates", async () => {
     let thrown: unknown
     try {

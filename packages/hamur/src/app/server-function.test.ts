@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { stringify } from "../shared/serialize.ts"
 import { setFunctionPage } from "./function-page.ts"
-import { isRedirect, setNavigateTarget } from "./redirect.ts"
+import { inMiddleware, isRedirect, setNavigateTarget } from "./redirect.ts"
 import { asyncDataArguments, type StubOptions } from "./server-function.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
 import { serverLiveStub } from "./server-function-live.ts"
@@ -89,6 +89,26 @@ describe("the redirect of an answer", () => {
   }
   const call = (options: Partial<StubOptions> = {}): Promise<any> =>
     serverFunctionStub("fn", { method: "POST", url: "/_hamur/fn/fn", ...options })("x").catch((error) => error)
+
+  test("only a handler called by middleware leaves its redirect to the step", async () => {
+    const { calls } = page("redirect", { redirect: "/posts" })
+    const outside = call()
+    await inMiddleware(async () => {
+      await outside
+      await call()
+    })
+    expect(calls).toEqual([["openRedirect", "/posts", { external: false, replace: false }]])
+  })
+
+  test("a batch redirect claimed by middleware leaves the next one to the browser", async () => {
+    const { calls } = page("batch", { results: [{ redirect: "/a" }, { redirect: "/b" }] })
+    let first!: Promise<unknown>
+    await inMiddleware(async () => {
+      first = call({ batch: true })
+    })
+    await Promise.all([first, call({ batch: true })])
+    expect(calls).toEqual([["openRedirect", "/b", { external: false, replace: false }]])
+  })
 
   test("opens the page for a call that may write, and navigates for a GET call", async () => {
     const { calls } = page("redirect", { redirect: "/posts", replace: true })

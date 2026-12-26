@@ -249,8 +249,17 @@ export interface NavigateTarget {
 }
 
 let navigateTarget: NavigateTarget | undefined
-let middlewareRuns = 0
 let pageCalls = 0
+const middlewareRuns = new Set<{ event: Event | undefined }>()
+
+/** A browser event dispatched while middleware is suspended has its own navigation. */
+export function inMiddlewareRun(): boolean {
+  if (!middlewareRuns.size) return false
+  const event = globalThis.event
+  if (!event) return true
+  for (const run of middlewareRuns) if (run.event === event) return true
+  return false
+}
 
 /** Set by the client entry before a navigator is used; `undefined` where nothing navigates (the server). */
 export function setNavigateTarget(target: NavigateTarget | undefined): void {
@@ -263,7 +272,7 @@ export function clearNavigateTarget(navigator: Navigator): void {
 
 /** The start trigger's `__<appId>_start()` of a resumed document while no navigator exists. */
 function triggeredStart(): Promise<void> | undefined {
-  if (navigateTarget || middlewareRuns > 0) return undefined
+  if (navigateTarget || inMiddlewareRun()) return undefined
   const start = (globalThis as Record<string, unknown>)[appGlobal("_start")]
   return typeof start === "function" ? (start as () => Promise<void>)() : undefined
 }
@@ -294,17 +303,18 @@ const islandTarget = (href: IslandHref): NavigateTarget => ({
 
 /** Makes the islands' app of an island page, outside a route middleware; `startIslands` sets it. */
 const islandApp = () =>
-  middlewareRuns > 0
+  inMiddlewareRun()
     ? undefined
     : ((globalThis as Record<string, unknown>)[appGlobal("_islands")] as (() => unknown) | undefined)
 
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
-  middlewareRuns++
+  const step = { event: globalThis.event }
+  middlewareRuns.add(step)
   try {
     return await run()
   } finally {
-    middlewareRuns--
+    middlewareRuns.delete(step)
   }
 }
 
@@ -364,7 +374,9 @@ export function navigateTo(
   if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
-  if (middlewareRuns > 0 || !current) throw redirect(to, { status: redirectCode, external })
+  if (!current) throw redirect(to, { status: redirectCode, external })
+  if (inMiddlewareRun())
+    throw redirect(to, { status: redirectCode, external, document, ...(replace ? { replace: true } : {}) })
   const { navigator, href, origin } = current
   if (typeof to === "string") assertLinkProtocol(to)
   const target = isQueryLocation(to) ? to : href(to)
@@ -405,7 +417,7 @@ export function navigateToHref(to: string, options: HrefOptions = {}): Promise<u
   const { replace = false, external = false, document, written, ...how } = options
   const starting = triggeredStart()
   if (starting) return starting.then(() => (navigateTarget ? navigateToHref(to, options) : undefined))
-  if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
+  if (!navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
   const flags = { ...how, external, ...(document ? { document } : {}) }

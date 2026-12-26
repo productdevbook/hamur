@@ -22,7 +22,7 @@ import {
 } from "./function-page.ts"
 import type { FormNavigation } from "./forms.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
-import { followHref, hrefRedirect, isRedirect, madeByPage, type AnswerFlags } from "./redirect.ts"
+import { followHref, hrefRedirect, inMiddlewareRun, isRedirect, madeByPage, type AnswerFlags } from "./redirect.ts"
 import {
   BATCH_HEADER,
   BRAND,
@@ -95,6 +95,7 @@ const reportNavigation = (error: unknown): void => {
 interface Follow extends FormNavigation {
   /** The call may write: its method is not `GET`. */
   written: boolean
+  middleware: boolean
   navigations: number
 }
 
@@ -106,8 +107,9 @@ const startedNavigations = (): number => getFunctionPage()?.navigations?.() ?? 0
  * other failure is logged.
  */
 function follow(to: string, { document, replace, external }: AnswerFlags, call: Follow): void {
-  const { written, navigations, ...how } = call
+  const { written, navigations, middleware, ...how } = call
   if (written) dropCachedData()
+  if (middleware) return
   if (startedNavigations() !== navigations) {
     if (written) void getFunctionPage()?.refreshAfterNavigation?.().catch(reportNavigation)
     return
@@ -256,7 +258,12 @@ export function clientChain(
   const parts = (options.middleware ?? []).flatMap((middleware) =>
     middleware.client ? [middleware.client.bind(middleware)] : [],
   )
-  const call: Follow = { ...how, written: options.method !== "GET", navigations: startedNavigations() }
+  const call: Follow = {
+    ...how,
+    middleware: inMiddlewareRun(),
+    written: options.method !== "GET",
+    navigations: startedNavigations(),
+  }
   const headers = new Headers(init.headers)
   let sendContext: Record<string, unknown> | undefined
   const step = async (index: number): Promise<unknown> => {
@@ -404,7 +411,7 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
       if ("error" in result) return call.reject(toHamurError(result.error))
       if (result.status !== undefined) return call.resolve(fail(result.status, result.failure))
       if (typeof result.redirect === "string") {
-        if (!call.hold?.(result.redirect) && !navigated) {
+        if (!call.hold?.(result.redirect) && !call.follow.middleware && !navigated) {
           navigated = true
           follow(result.redirect, result, call.follow)
         }
