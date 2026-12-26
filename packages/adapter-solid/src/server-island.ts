@@ -42,11 +42,14 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   }
   // While hydrating, the server's element keeps its attributes and nodes: an element with no props and no children is left as it is.
   if (asyncDataOf(app).hydrating) return createComponent(ServerIslandElement, {})
-  const given =
-    props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
   return createComponent(ServerIslandElement, {
-    name: props.name,
-    ...given,
+    get name() {
+      return props.name
+    },
+    get props() {
+      const given = props.props
+      return given && Object.keys(given).length ? serverIslandProps(props.name, given) : undefined
+    },
     get children() {
       return props.fallback
     },
