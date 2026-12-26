@@ -96,13 +96,16 @@ export function sameShape(a: string, b: string): boolean {
   return shape(a) === shape(b)
 }
 
-const loaded = new WeakMap<LazyServerMiddleware, Promise<EventHandler>>()
+const loaded = new WeakMap<LazyServerMiddleware, EventHandler | Promise<EventHandler>>()
 
-export function loadHandler(entry: LazyServerMiddleware): Promise<EventHandler> {
+export function loadHandler(entry: LazyServerMiddleware): EventHandler | Promise<EventHandler> {
   let handler = loaded.get(entry)
   if (!handler) {
     handler = entry.handler().then((mod) => toEventHandler(mod.default, `server middleware "${entry.name}"`))
-    handler.catch(() => loaded.delete(entry))
+    handler.then(
+      (ready) => loaded.set(entry, ready),
+      () => loaded.delete(entry),
+    )
     loaded.set(entry, handler)
   }
   return handler

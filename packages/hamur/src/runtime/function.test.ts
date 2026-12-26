@@ -10,8 +10,8 @@ import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
 import { bypassCache, noStore } from "../server/cache.ts"
-import { armDeadline } from "../server/deadline.ts"
-import { createEvent, type HamurEvent } from "../server/event.ts"
+import { armDeadline, clearDeadline } from "../server/deadline.ts"
+import { createEvent, eventInternals, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
@@ -30,6 +30,7 @@ import {
   lazyFunction,
   nameServerFunction,
   runServerFunction,
+  serverFunctionValue,
 } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
@@ -3112,4 +3113,112 @@ test("one loaded route handles synchronous errors, thenables, redirects and fail
   expect((await reader.read()).done).toBe(false)
   await reader.cancel()
   await cancelled.promise
+})
+
+test("a thousand function middleware may call next and unwind", async () => {
+  let count = 0
+  const fn = defineHandler({
+    method: "GET",
+    middleware: Array.from({ length: 1000 }, () =>
+      defineMiddleware(({ next }) =>
+        next().then((value) => {
+          count++
+          return value
+        }),
+      ),
+    ),
+    handler: () => "ok",
+  })
+  expect(await runServerFunction(fn, undefined, createEvent(new Request("http://localhost/")))).toBe("ok")
+  expect(count).toBe(1000)
+})
+
+test("validation starts inside next and the handler follows its caller's finally", async () => {
+  const order: string[] = []
+  const fn = defineHandler({
+    method: "GET",
+    input: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate(value: unknown) {
+          order.push("validate")
+          return { value }
+        },
+      },
+    },
+    middleware: [
+      defineMiddleware(({ next }) => {
+        try {
+          return next()
+        } finally {
+          order.push("finally")
+        }
+      }),
+    ],
+    handler: () => {
+      order.push("handler")
+      return true
+    },
+  })
+  await runServerFunction(fn, "ok", createEvent(new Request("http://localhost/")))
+  expect(order).toEqual(["validate", "finally", "handler"])
+})
+
+test("a ready function returns its checked value immediately and a dropped next cannot leak a rejection", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  const ready = defineHandler({ method: "GET", input: text, output: text, handler: (value) => value }) as Handler<
+    unknown,
+    unknown
+  >
+  await runServerFunction(ready, "ok", event)
+  expect(serverFunctionValue(ready, "ok", event)).toBe("ok")
+  for (const handler of [
+    () => {
+      throw new Error("sync")
+    },
+    () => Promise.reject(new Error("async")),
+  ]) {
+    const fn = defineHandler({
+      method: "GET",
+      middleware: [
+        defineMiddleware(({ next }) => {
+          void next()
+          return "own"
+        }),
+      ],
+      handler,
+    })
+    expect(await runServerFunction(fn, undefined, event)).toBe("own")
+  }
+  await Bun.sleep(0)
+})
+
+test("a deadline marked passed during a synchronous check prevents handler entry", async () => {
+  const event = createEvent(new Request("http://localhost/"))
+  armDeadline(event, 60)
+  const deadline = eventInternals(event).deadline!
+  let ran = false
+  const fn = defineHandler({
+    method: "GET",
+    input: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate(value: unknown) {
+          deadline.passed = true
+          return { value }
+        },
+      },
+    },
+    handler: () => {
+      ran = true
+    },
+  })
+  try {
+    await expect(runServerFunction(fn, "ok", event)).rejects.toBe(deadline.error)
+    expect(ran).toBe(false)
+  } finally {
+    clearDeadline(event)
+  }
 })
