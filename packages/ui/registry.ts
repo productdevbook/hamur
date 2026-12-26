@@ -2136,4 +2136,10 @@ export const registry: RegistryEntry[] = [
     parts: ['content', 'count', 'next', 'previous', 'search'],
     registryDependencies: ['button'],
   }),
+  styleItem({
+    name: 'truncated-text',
+    title: 'Truncated Text',
+    base: true,
+    parts: ['arrow', 'popup', 'portal', 'positioner', 'text'],
+  }),
 ]

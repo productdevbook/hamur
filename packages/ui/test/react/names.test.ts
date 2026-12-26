@@ -101,6 +101,7 @@ const baseUiOnly = [
   'payment-card',
   'swipe-actions',
   'search-highlight',
+  'truncated-text',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no
