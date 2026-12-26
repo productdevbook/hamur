@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { cacheDrops } from "./data.ts"
 import { stringify } from "../shared/serialize.ts"
 import { setFunctionPage } from "./function-page.ts"
-import { isRedirect, setNavigateTarget } from "./redirect.ts"
+import { inMiddleware, isRedirect, setNavigateTarget } from "./redirect.ts"
 import { asyncDataArguments, type StubOptions } from "./server-function.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
 import { serverLiveStub } from "./server-function-live.ts"
@@ -90,6 +90,52 @@ describe("the redirect of an answer", () => {
   }
   const call = (options: Partial<StubOptions> = {}): Promise<any> =>
     serverFunctionStub("fn", { method: "POST", url: "/_hamur/fn/fn", ...options })("x").catch((error) => error)
+
+  test("only a handler called by middleware leaves its redirect to the step", async () => {
+    const { calls } = page("redirect", { redirect: "/posts" })
+    const outside = call()
+    await inMiddleware(async () => {
+      await outside
+      await call()
+    })
+    expect(calls).toEqual([["openRedirect", "/posts", { external: false, replace: false }]])
+  })
+
+  for (const batch of [false, true]) {
+    test("a page call follows a redirect after the suspended step ends, batch " + batch, async () => {
+      const { calls } = batch
+        ? page("batch", { results: [{ redirect: "/posts" }] })
+        : page("redirect", { redirect: "/posts" })
+      const gate = Promise.withResolvers<void>()
+      const step = inMiddleware(() => gate.promise)
+      const pending = call({ batch })
+      gate.resolve()
+      await step
+      await inMiddleware(async () => {
+        await pending
+      })
+      expect(calls).toEqual([["openRedirect", "/posts", { external: false, replace: false }]])
+    })
+  }
+
+  test("a batched middleware write invalidates reads without following its redirect", async () => {
+    const { calls } = page("batch", { results: [{ redirect: "/login" }] })
+    const before = cacheDrops()
+    await inMiddleware(() => call({ batch: true }))
+    expect(calls).toEqual([])
+    expect(cacheDrops()).toBe(before + 1)
+  })
+
+  test("a batch redirect claimed by middleware leaves the next one to the browser", async () => {
+    const { calls } = page("batch", { results: [{ redirect: "/a" }, { redirect: "/b" }] })
+    const first = inMiddleware(() => call({ batch: true }))
+    let second!: Promise<unknown>
+    await inMiddleware(async () => {
+      second = call({ batch: true })
+    })
+    await Promise.all([first, second])
+    expect(calls).toEqual([["openRedirect", "/b", { external: false, replace: false }]])
+  })
 
   test("opens the page for a call that may write, and navigates for a GET call", async () => {
     const { calls } = page("redirect", { redirect: "/posts", replace: true })

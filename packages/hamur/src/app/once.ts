@@ -1,13 +1,18 @@
 import type { AppContext } from "./app.ts"
+import { providePart } from "./parts.ts"
+import { restored, visiting } from "./once-context.ts"
 
 export type CallOnceMode = "render" | "navigation"
 
+const onceScope = () => ({ done: new Set<string>(), running: new Map<string, Promise<void>>() })
+
+export interface OnceNavigation {
+  scope?: ReturnType<typeof onceScope>
+}
+
 interface Once {
-  done: Set<string>
-  navigation: Set<string>
-  running: Map<string, Promise<void>>
-  fromServer: Set<string>
-  hydrated: boolean
+  render: ReturnType<typeof onceScope>
+  navigation: ReturnType<typeof onceScope>
 }
 
 const stores = new WeakMap<object, Once>()
@@ -15,30 +20,22 @@ const stores = new WeakMap<object, Once>()
 function storeOf(app: AppContext): Once {
   let once = stores.get(app)
   if (!once) {
-    once = { done: new Set(), navigation: new Set(), running: new Map(), fromServer: new Set(), hydrated: true }
+    once = { render: onceScope(), navigation: onceScope() }
     stores.set(app, once)
-    const store = once
-    app.hooks.hook("app:mounted", () => {
-      store.hydrated = false
-    })
-    app.hooks.hook("page:start", (_route, info) => {
-      if (!info?.refresh) store.navigation.clear()
-    })
+    providePart("commitOnceNavigation", commitOnceNavigation)
   }
   return once
+}
+
+function commitOnceNavigation(app: AppContext, scope?: OnceNavigation): void {
+  const once = stores.get(app)
+  if (once) once.navigation = scope?.scope ?? onceScope()
 }
 
 /** The keys the server ran, for `payload.once`. */
 export function onceKeys(app: AppContext): string[] {
   const once = stores.get(app)
-  return once ? [...once.done, ...once.navigation] : []
-}
-
-/** Client start: `payload.once` is the set of keys the server already ran. */
-export function restoreOnce(app: AppContext, keys: unknown): void {
-  if (!Array.isArray(keys)) return
-  const once = storeOf(app)
-  for (const key of keys) if (typeof key === "string") once.fromServer.add(key)
+  return once ? [...once.render.done, ...once.navigation.done] : []
 }
 
 /**
@@ -53,21 +50,27 @@ export function callOnce(
   { mode = "render" }: { mode?: CallOnceMode } = {},
 ): Promise<void> {
   const once = storeOf(app)
-  const skipped =
-    mode === "render"
-      ? once.done.has(key) || once.fromServer.has(key)
-      : once.navigation.has(key) || (once.hydrated && once.fromServer.has(key))
-  if (skipped) return Promise.resolve()
-  const running = once.running.get(key)
-  if (running) return running
-  const promise = (async () => {
+  const visit = visiting.get(app)
+  const navigation = visit ? (visit.scope ??= onceScope()) : once.navigation
+  const { done, running } = mode === "navigation" ? navigation : once.render
+  const server = restored.get(app)
+  if (done.has(key) || (server && (mode === "render" || server.hydrating) && server.keys.has(key)))
+    return Promise.resolve()
+  const active = once.render.running.get(key) ?? navigation.running.get(key)
+  if (active) return active
+  const { promise, resolve, reject } = Promise.withResolvers<void>()
+  running.set(key, promise)
+  const run = async () => {
     try {
       await fn()
-      ;(mode === "render" ? once.done : once.navigation).add(key)
+      done.add(key)
+      resolve()
+    } catch (error) {
+      reject(error)
     } finally {
-      once.running.delete(key)
+      running.delete(key)
     }
-  })()
-  once.running.set(key, promise)
+  }
+  void run()
   return promise
 }
