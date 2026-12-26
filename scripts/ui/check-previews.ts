@@ -328,6 +328,31 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'assets') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['image-cropper', 'media-player']) {
+        await visit(fw, id, 768)
+        const code = page.locator('.ui-preview-code pre').first()
+        await code.waitFor()
+        const text = await code.textContent()
+        const files = id === 'image-cropper' ? ['image-cropper-photo.jpg'] : ['media-player-captions.vtt', 'media-player-test-pattern.webm']
+        for (const file of files) {
+          const link = page.locator('a[href$="/' + file + '"]').first()
+          if (!text?.includes("'./" + file + "'") || !(await link.count())) failures.push(fw + ' ' + file)
+          else assert.ok((await page.request.get(new URL((await link.getAttribute('href'))!, site.url).href)).ok())
+        }
+        const usage = page.locator('[data-section-id=usage] p').first()
+        if (id === 'image-cropper' && !(await page.locator('body').innerText()).includes('install @hamur/ui-core')) failures.push(fw + ' core')
+        if (process.env.PICTURES) {
+          await usage.scrollIntoViewIfNeeded()
+          const {x,y,width} = (await usage.boundingBox())!
+          console.log('PIC ' + (await page.screenshot({clip:{x,y,width:Math.min(width,470),height:118},type:'jpeg'})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
