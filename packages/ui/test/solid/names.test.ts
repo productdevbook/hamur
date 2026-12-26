@@ -106,6 +106,7 @@ const baseUiOnly = [
   'wheel-picker',
   'repeater',
   'availability-grid',
+  'token-field',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in

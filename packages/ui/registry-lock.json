@@ -1215,6 +1215,13 @@
         "0.1.2": "962ebdae341b22874fe773f475b4d0a17dd0aea03fd37a1e4aab8026e7a9eec7"
       }
     },
+    "token-field": {
+      "version": "0.1.0",
+      "hash": "f31c17adac7d58eca97c781cf3b82180f03548bf66c9ed85791d5dbf0e7f519f",
+      "versions": {
+        "0.1.0": "f31c17adac7d58eca97c781cf3b82180f03548bf66c9ed85791d5dbf0e7f519f"
+      }
+    },
     "toolbar": {
       "version": "0.1.2",
       "hash": "dd68836420497c57f25d3bcde21bb3618803718f5bb898641e1a88549f3e2145",
@@ -2587,6 +2594,13 @@
         "0.1.0": "9528a32ead6065e4a2bed8da6d16ed9d6d9e2cccc91afc646b134b1986a4fdbc",
         "0.1.1": "29a192ad674978c8bf4f415acd1aabebb54f98fadce8a58f2f37f4e0c2f901b8",
         "0.1.2": "e44f934045b35f91cabee0a55f94d8538c979c6495ffbcf6d35faacbc5f330a6"
+      }
+    },
+    "token-field": {
+      "version": "0.1.0",
+      "hash": "7d7817a3af39fc1840954228d8b3fc90f6f582a832380d70c578ee5760c530f2",
+      "versions": {
+        "0.1.0": "7d7817a3af39fc1840954228d8b3fc90f6f582a832380d70c578ee5760c530f2"
       }
     },
     "toolbar": {
@@ -3963,6 +3977,13 @@
         "0.1.2": "d7c76d862ed6623983046340e87a61e3e5edf79b75492877d6d7b71abe9a9fb2"
       }
     },
+    "token-field": {
+      "version": "0.1.0",
+      "hash": "47f0bd41cb4d96bb9b29622326e3be106215d58b9038ee5574fe777f09f27dc6",
+      "versions": {
+        "0.1.0": "47f0bd41cb4d96bb9b29622326e3be106215d58b9038ee5574fe777f09f27dc6"
+      }
+    },
     "toolbar": {
       "version": "0.1.2",
       "hash": "8437f17a20906ab570197489b43bbddf0c653a6110515ea75baa519735a6ee4c",
@@ -5337,6 +5358,13 @@
         "0.1.2": "c76c182f3d666fcaa19596e7ce6108a588eee68c2a149bfcaef4430cc428b7bb"
       }
     },
+    "token-field": {
+      "version": "0.1.0",
+      "hash": "412a86e6c8a3e89a52a7b650e982a8ecee428e0991f10efe767911dbd1a84b0a",
+      "versions": {
+        "0.1.0": "412a86e6c8a3e89a52a7b650e982a8ecee428e0991f10efe767911dbd1a84b0a"
+      }
+    },
     "toolbar": {
       "version": "0.1.2",
       "hash": "bf17ad23788be54b36e91440bf0c33f6ad785993383d301a16c82e3a4d7c39c8",
@@ -6709,6 +6737,13 @@
         "0.1.0": "4417a67a0134fe9b5ae37a20200f67fe124cbd260cc8f323e5397dc4161b8801",
         "0.1.1": "cb59ceb51d6b89a07177c5864e5fdae554876e5c95652ec9626147cdba70531a",
         "0.1.2": "a91fd383eccd3e7c56af08971a764308ad1542dc606d9b9389a4ce31ed2d4a27"
+      }
+    },
+    "token-field": {
+      "version": "0.1.0",
+      "hash": "9e7c1e0e1eae775583f600028e51f74d56d453d0a3065948dde20fe5e3760cba",
+      "versions": {
+        "0.1.0": "9e7c1e0e1eae775583f600028e51f74d56d453d0a3065948dde20fe5e3760cba"
       }
     },
     "toolbar": {

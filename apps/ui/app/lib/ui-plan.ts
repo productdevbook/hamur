@@ -68,6 +68,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'listbox',
       'transfer-list',
       'tags-input',
+      'token-field',
       'mention-input',
       'emoji-picker',
       'phone-input',
