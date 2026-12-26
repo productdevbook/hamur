@@ -81,6 +81,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
     name: 'Overlays and menus',
     items: [
       'alert-dialog',
+      'loading-overlay',
       'sheet',
       'popover',
       'popconfirm',

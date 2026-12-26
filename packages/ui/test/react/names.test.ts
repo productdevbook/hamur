@@ -96,6 +96,7 @@ const baseUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'loading-overlay',
   'duration-field',
 ]
 

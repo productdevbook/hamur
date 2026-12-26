@@ -577,6 +577,13 @@
         "0.1.2": "4916f6be108904b3ce4a85d8d2cc31a98d685f2de9cfaabe39e5d9277df2f362"
       }
     },
+    "loading-overlay": {
+      "version": "0.1.0",
+      "hash": "5733c6a9ab807b54420c93418b8afc9515002b4f46b0e12145a5900ffefaded2",
+      "versions": {
+        "0.1.0": "5733c6a9ab807b54420c93418b8afc9515002b4f46b0e12145a5900ffefaded2"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "b49c2ecf53a11e11dc7218a286b769655fd29dbdef3f8e4639b668b6a453b8c2",
@@ -1893,6 +1900,13 @@
         "0.1.0": "656b8fe28ee88dfe86513a0eb074bb9703af91816d06a044199a1e5f2eb7d808",
         "0.1.1": "0c0d918316666ddd4eb5e6d7d4bed4f4e0e828a2f3cca819b8945d225dbaefce",
         "0.1.2": "05ea3e0c7d41053e1a36e866343a6bd4b9846e4dce9b85bd89ed73e6ed0606f6"
+      }
+    },
+    "loading-overlay": {
+      "version": "0.1.0",
+      "hash": "b90ccbcfe6b702c202c745f18fa69137ef8f55123a268eb0b743561c04b2e706",
+      "versions": {
+        "0.1.0": "b90ccbcfe6b702c202c745f18fa69137ef8f55123a268eb0b743561c04b2e706"
       }
     },
     "marquee": {
@@ -3213,6 +3227,13 @@
         "0.1.2": "09db76d29806b7003851e1da348f6054dce0b2cea61477cbc1b48e60c0afcda4"
       }
     },
+    "loading-overlay": {
+      "version": "0.1.0",
+      "hash": "9007a598979437b8d7fd962001e7c4d3ddc2b0e237b5ca3e71b15d9d18e3b83f",
+      "versions": {
+        "0.1.0": "9007a598979437b8d7fd962001e7c4d3ddc2b0e237b5ca3e71b15d9d18e3b83f"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "9b97dc45a7273f1ea6c9dbf7baccff607141e4258917e196c9ea5cf87bd1feca",
@@ -4531,6 +4552,13 @@
         "0.1.2": "e6dc33522600ed50722b3290ee8e94141e223783aaee68893b26d25b65f885cc"
       }
     },
+    "loading-overlay": {
+      "version": "0.1.0",
+      "hash": "3ea043374d3eb597a2d30ece90fe0d8346bd156a635eb6eda5adee482a3f4b3f",
+      "versions": {
+        "0.1.0": "3ea043374d3eb597a2d30ece90fe0d8346bd156a635eb6eda5adee482a3f4b3f"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "f9a6f7ec708e9312da2c96b8c0ea0b57a1aed0dfc653b8643cdcef1b3bddfee9",
@@ -5847,6 +5875,13 @@
         "0.1.0": "632584a6668b10e86356a6f7493f11b9728b06c8fef57be656238464aec4c83a",
         "0.1.1": "def5fdb65d00483a1c5638d30c0953b0f1fb451c422a891d6abb901953f2192e",
         "0.1.2": "8ecf315067d9f49a704519a77b2e9ad9a8b4ed07ba1a7fff5a669baeb4a50c85"
+      }
+    },
+    "loading-overlay": {
+      "version": "0.1.0",
+      "hash": "16ecf551cdeafbcda073f98442bf1bc11e4b3609168ec593541da329dca0b28b",
+      "versions": {
+        "0.1.0": "16ecf551cdeafbcda073f98442bf1bc11e4b3609168ec593541da329dca0b28b"
       }
     },
     "marquee": {

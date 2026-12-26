@@ -91,6 +91,7 @@ const hamurUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'loading-overlay',
   'duration-field',
 ]
 

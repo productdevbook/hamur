@@ -2108,4 +2108,10 @@ export const registry: RegistryEntry[] = [
     parts: ['clear', 'input', 'segment'],
     registryDependencies: ['button'],
   }),
+  styleItem({
+    name: 'loading-overlay',
+    title: 'Loading Overlay',
+    base: true,
+    parts: ['content', 'overlay'],
+  }),
 ]
