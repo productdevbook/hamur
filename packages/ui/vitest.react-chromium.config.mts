@@ -38,13 +38,13 @@ function tailwind(styles: string[]): Plugin {
 export default defineProject({
   root: import.meta.dirname,
   cacheDir: process.env.BASE_UI_VITE_CACHE_DIR,
-  plugins: [tailwind(['styles/chart.ts'])],
+  plugins: [tailwind(['styles/chart.ts', 'styles/dropdown-menu.ts'])],
   define: { 'process.env.NODE_ENV': JSON.stringify('test') },
   resolve: { dedupe: ['react', 'react-dom'] },
   optimizeDeps: { include: ['@unovis/ts', '@unovis/react', 'react', 'react-dom/client'] },
   test: {
     name: 'ui-react-chromium',
-    include: ['test/react/chart.test.tsx'],
+    include: ['test/react/chart.test.tsx', 'test/browser/*.test.tsx'],
     setupFiles: ['test/react/chromium-setup.ts'],
     browser: {
       enabled: true,

@@ -603,7 +603,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'dropdown-menu',
     title: 'Dropdown Menu',
-    version: '0.1.7',
+    version: '0.1.8',
     base: true,
     parts: [...menuParts, 'input', 'list', 'clear', 'empty'].toSorted(),
   }),
