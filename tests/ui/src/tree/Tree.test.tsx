@@ -283,6 +283,7 @@ function Windowed(props: {
   const { first, onHighlighted, rootProps = {} } = props
   const [requested, setRequested] = React.useState<number | null>(null)
   const start = requested ?? first
+  const data: typeof MANY = rootProps.items ?? MANY
   return (
     <Tree.Root
       aria-label="Rows"
@@ -296,7 +297,7 @@ function Windowed(props: {
       }}
       {...rootProps}
     >
-      {MANY.slice(start, start + WINDOW).map((value, offset) => (
+      {data.slice(start, start + WINDOW).map((value, offset) => (
         <Tree.Item key={value} value={value} index={start + offset} data-testid={`item-${value}`}>
           <Tree.ItemContent>
             <Tree.ItemText>{`Row ${start + offset + 1}`}</Tree.ItemText>
@@ -793,6 +794,16 @@ describe('<Tree />', () => {
       expect(item('row-1')).toHaveFocus()
       await user.keyboard('{ArrowDown}{ArrowDown}')
       expect(item('row-3')).toHaveFocus()
+    })
+
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(item('row-1')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { items: data } })
+      await waitFor(() => expect(item('row-1')).toHaveFocus())
     })
 
     it('in the flat shape, returns focus to a row that unmounted and mounted again', async () => {
@@ -1392,6 +1403,30 @@ describe('<Tree />', () => {
   })
 
   describe('selection', () => {
+    it('starts at focus after removing the range anchor', async () => {
+      const roots = ['reports', 'readme', 'a', 'notes']
+      const { user, setProps } = await render(
+        <Files roots={roots} rootProps={{ multiple: true }} />,
+      )
+      await user.click(content('notes'))
+      await user.keyboard(' {Home}')
+      expect(item('reports')).toHaveFocus()
+      await setProps({ roots: roots.slice(0, -1) })
+      expect(item('reports')).toHaveFocus()
+      await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['reports', 'readme', 'a'])
+    })
+
+    it('does not keep the anchor of a canceled first range', async () => {
+      const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
+      const { user } = await render(<Files rootProps={{ multiple: true, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual([])
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['reports', 'readme'])
+    })
+
     it('discards the anchor of a refused controlled press', async () => {
       const onValueChange = vi.fn((_value, details) => {
         if (customElements.get('hamur-tree')) details.cancel()

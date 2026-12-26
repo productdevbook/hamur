@@ -20,6 +20,14 @@ export class DragOwner {
 
   capture(element: Element, cancel: (event: PointerEvent) => void) {
     const { pointerId, signal } = this
+    const doc = ownerDocument(element)
+    doc.addEventListener(
+      'lostpointercapture',
+      (event) => {
+        if (event.target === doc && !element.isConnected && this.owns(event)) cancel(event)
+      },
+      { signal },
+    )
     element.addEventListener(
       'lostpointercapture',
       (event) => {
@@ -198,7 +206,7 @@ export class HoldDrag<Data extends object = object> {
 
   private isHoldingTouch() {
     const { gesture } = this
-    return Boolean(gesture?.touch && (gesture.held || gesture.started))
+    return Boolean(gesture?.touch && !gesture.canceled && (gesture.held || gesture.started))
   }
 
   private begin(gesture: HoldDragGesture<Data>) {
@@ -253,10 +261,15 @@ export class HoldDrag<Data extends object = object> {
   }
 
   private readonly handleSelectStart = (event: Event) => {
-    if (this.gesture?.started) event.preventDefault()
+    if (this.gesture?.started && !this.gesture.canceled) event.preventDefault()
   }
 
   private readonly handleTouchMove = (event: TouchEvent) => {
-    if (this.isHoldingTouch() && event.cancelable) event.preventDefault()
+    if (
+      event.cancelable &&
+      this.isHoldingTouch() &&
+      event.composedPath().includes(this.gesture!.capture)
+    )
+      event.preventDefault()
   }
 }

@@ -619,6 +619,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const targets = find(after ? { ref, action: '' } : step)
       const target = targets[0]
       if (
+        after &&
+        key === 'open' &&
+        target?.instance === instance &&
+        !target.restricted &&
+        target.marks.confirm === item.marks.confirm
+      )
+        return target
+      if (
         targets.length !== 1 ||
         target.instance !== instance ||
         refs.get(instance) !== ref ||

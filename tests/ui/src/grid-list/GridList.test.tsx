@@ -799,6 +799,16 @@ describe('<GridList />', () => {
       expect(row('photo')).toHaveFocus()
     })
 
+    it('leaves Escape to the composing text field', async () => {
+      const { user } = await render(
+        <Files options={{ extra: { photo: <input aria-label="Rename" /> } }} />,
+      )
+      const input = screen.getByRole('textbox', { name: 'Rename' })
+      await user.click(input)
+      await fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+      expect(input).toHaveFocus()
+    })
+
     it('Escape from a text field focuses its row', async () => {
       const { user } = await render(
         <Files options={{ extra: { photo: <input aria-label="Rename" /> } }} />,
@@ -1485,6 +1495,28 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['photo'])
     })
 
+    it('starts at focus after removing the range anchor', async () => {
+      const files = ['notes', 'photo', 'budget', 'report']
+      const { user, setProps } = await render(<Files rows={files} rootProps={multiple} />)
+      await user.click(content('report'))
+      await user.keyboard(' {Home}')
+      expect(row('notes')).toHaveFocus()
+      await setProps({ rows: files.slice(0, -1) })
+      expect(row('notes')).toHaveFocus()
+      await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo', 'budget'])
+    })
+
+    it('does not keep the anchor of a canceled first range', async () => {
+      const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
+      const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual([])
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo'])
+    })
+
     it('discards the anchor of a refused controlled press', async () => {
       const onValueChange = vi.fn((_value, details) => {
         if (customElements.get('hamur-grid-list')) details.cancel()
@@ -1996,6 +2028,16 @@ describe('<GridList />', () => {
       expect(row('r47')).toHaveAttribute('aria-rowindex', '48')
       expect(row('r40')).not.toHaveAttribute('aria-posinset')
       expect(row('r40')).not.toHaveAttribute('aria-setsize')
+    })
+
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(row('r0')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { items: data } })
+      await waitFor(() => expect(row('r0')).toHaveFocus())
     })
 
     it('calls onItemHighlighted for an unmounted target and focuses it once mounted', async () => {

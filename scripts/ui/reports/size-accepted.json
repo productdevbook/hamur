@@ -90,9 +90,9 @@
     "to": 113378
   },
   "vue/popover": {
-    "decision": "183",
-    "from": 58068,
-    "to": 64665
+    "decision": "819",
+    "from": 63927,
+    "to": 64569
   },
   "vue/switch": {
     "decision": "210",
@@ -161,8 +161,8 @@
   },
   "svelte/tree-select": {
     "decision": "819",
-    "from": 96338,
-    "to": 97303
+    "from": 97303,
+    "to": 98380
   },
   "svelte/week-picker": {
     "decision": "819",
@@ -1046,8 +1046,8 @@
   },
   "vue/combobox": {
     "decision": "819",
-    "from": 96601,
-    "to": 97664
+    "from": 97664,
+    "to": 98646
   },
   "vue/composite": {
     "decision": "819",
@@ -1295,9 +1295,9 @@
     "to": 40826
   },
   "vue/scroll-area": {
-    "decision": "183",
-    "from": 10509,
-    "to": 20491
+    "decision": "819",
+    "from": 20405,
+    "to": 20634
   },
   "vue/search-field": {
     "decision": "819",
@@ -2281,8 +2281,8 @@
   },
   "solid/combobox": {
     "decision": "819",
-    "from": 91916,
-    "to": 92920
+    "from": 92920,
+    "to": 93871
   },
   "solid/composite": {
     "decision": "183",
@@ -2760,9 +2760,9 @@
     "to": 22719
   },
   "web/combobox": {
-    "decision": "210",
-    "from": 89722,
-    "to": 91520
+    "decision": "819",
+    "from": 91920,
+    "to": 92909
   },
   "web/select": {
     "decision": "210",
@@ -2860,9 +2860,9 @@
     "to": 33179
   },
   "angular/sortable-list": {
-    "decision": "210",
-    "from": 39585,
-    "to": 41420
+    "decision": "819",
+    "from": 41746,
+    "to": 42201
   },
   "angular/stepper": {
     "decision": "257",
@@ -3643,5 +3643,65 @@
     "decision": "819",
     "from": 23383,
     "to": 23629
+  },
+  "next-react/repeater": {
+    "decision": "819",
+    "from": 32782,
+    "to": 33145
+  },
+  "vue/inline-completion": {
+    "decision": "819",
+    "from": 29529,
+    "to": 29831
+  },
+  "svelte/repeater": {
+    "decision": "819",
+    "from": 34256,
+    "to": 34640
+  },
+  "angular/availability-grid": {
+    "decision": "819",
+    "from": 40021,
+    "to": 40453
+  },
+  "angular/repeater": {
+    "decision": "819",
+    "from": 36757,
+    "to": 37133
+  },
+  "web/repeater": {
+    "decision": "819",
+    "from": 35961,
+    "to": 36332
+  },
+  "web/scheduler": {
+    "decision": "819",
+    "from": 49178,
+    "to": 49675
+  },
+  "web/wheel-picker": {
+    "decision": "819",
+    "from": 24985,
+    "to": 25235
+  },
+  "next-react/wheel-picker": {
+    "decision": "819",
+    "from": 22970,
+    "to": 23203
+  },
+  "vue/phone-input": {
+    "decision": "819",
+    "from": 110620,
+    "to": 111783
+  },
+  "vue/voice-recorder": {
+    "decision": "819",
+    "from": 31353,
+    "to": 31670
+  },
+  "web/autocomplete": {
+    "decision": "819",
+    "from": 90044,
+    "to": 90977
   }
 }

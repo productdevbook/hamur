@@ -1627,6 +1627,19 @@ describe('<FocusTrap />', () => {
       expect(focused).toBe(get('name'))
     })
 
+    it('marks shadow siblings of a slotted modal', async () => {
+      const shadow = createShadowHost()
+      onTestFinished(shadow.remove)
+      const slot = shadow.shadowRoot.appendChild(document.createElement('slot'))
+      shadow.host.append(shadow.container)
+      const modal = await render(<ShadowTrap />, { container: shadow.container })
+      await waitFor(() => expect(isMarked(shadow.sibling)).toBe(true))
+      expect(isUnmarked(slot)).toBe(true)
+      expect(isUnmarked(shadow.host)).toBe(true)
+      modal.unmount()
+      expect(isUnmarked(shadow.sibling)).toBe(true)
+    })
+
     it('marks the shadow root’s other children and the page outside the host', async () => {
       const outside = addToBody('outside')
       const shadow = createShadowHost()

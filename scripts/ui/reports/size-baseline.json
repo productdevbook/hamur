@@ -578,11 +578,11 @@
     },
     "wheel-picker": {
       "min": 71588,
-      "gzip": 22970
+      "gzip": 23203
     },
     "repeater": {
       "min": 109836,
-      "gzip": 32782
+      "gzip": 33145
     },
     "availability-grid": {
       "min": 99871,
@@ -740,7 +740,7 @@
     },
     "combobox": {
       "min": 337687,
-      "gzip": 97664
+      "gzip": 98646
     },
     "composite": {
       "min": 73380,
@@ -960,7 +960,7 @@
     },
     "phone-input": {
       "min": 388035,
-      "gzip": 110620
+      "gzip": 111783
     },
     "popconfirm": {
       "min": 224341,
@@ -968,7 +968,7 @@
     },
     "popover": {
       "min": 219818,
-      "gzip": 63927
+      "gzip": 64569
     },
     "presence": {
       "min": 32539,
@@ -1020,7 +1020,7 @@
     },
     "scroll-area": {
       "min": 65759,
-      "gzip": 20405
+      "gzip": 20634
     },
     "search-field": {
       "min": 73059,
@@ -1236,7 +1236,7 @@
     },
     "inline-completion": {
       "min": 94151,
-      "gzip": 29529
+      "gzip": 29831
     },
     "reasoning-disclosure": {
       "min": 82112,
@@ -1248,7 +1248,7 @@
     },
     "voice-recorder": {
       "min": 98684,
-      "gzip": 31353
+      "gzip": 31670
     },
     "announcement-banner": {
       "min": 59443,
@@ -1798,7 +1798,7 @@
     },
     "tree-select": {
       "min": 345448,
-      "gzip": 97303
+      "gzip": 98380
     },
     "treegrid": {
       "min": 150501,
@@ -1874,7 +1874,7 @@
     },
     "repeater": {
       "min": 118784,
-      "gzip": 34256
+      "gzip": 34640
     },
     "availability-grid": {
       "min": 111159,
@@ -2352,7 +2352,7 @@
     },
     "sortable-list": {
       "min": 148389,
-      "gzip": 41746
+      "gzip": 42201
     },
     "splitter": {
       "min": 82976,
@@ -2524,11 +2524,11 @@
     },
     "repeater": {
       "min": 130309,
-      "gzip": 36757
+      "gzip": 37133
     },
     "availability-grid": {
       "min": 139301,
-      "gzip": 40021
+      "gzip": 40453
     },
     "inline-completion": {
       "min": 110348,
@@ -2682,7 +2682,7 @@
     },
     "combobox": {
       "min": 322344,
-      "gzip": 92920
+      "gzip": 93871
     },
     "composite": {
       "min": 73943,
@@ -3264,7 +3264,7 @@
     },
     "autocomplete": {
       "min": 317244,
-      "gzip": 90044
+      "gzip": 90977
     },
     "avatar": {
       "min": 47583,
@@ -3332,7 +3332,7 @@
     },
     "combobox": {
       "min": 323908,
-      "gzip": 91920
+      "gzip": 92909
     },
     "composite": {
       "min": 77946,
@@ -3608,7 +3608,7 @@
     },
     "scheduler": {
       "min": 172130,
-      "gzip": 49178
+      "gzip": 49675
     },
     "scroll-area": {
       "min": 68954,
@@ -3804,11 +3804,11 @@
     },
     "wheel-picker": {
       "min": 79893,
-      "gzip": 24985
+      "gzip": 25235
     },
     "repeater": {
       "min": 121787,
-      "gzip": 35961
+      "gzip": 36332
     },
     "availability-grid": {
       "min": 133220,

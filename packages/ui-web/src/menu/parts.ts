@@ -9,7 +9,7 @@ import { awakeApi } from '@hamur/ui-core/primitive/index'
 import { afterAnimations } from '@hamur/ui-dom/popups/animations'
 import type { MenubarApi } from '@hamur/ui-dom/menubar'
 import { keyOf } from '../internals/composite'
-import { instanceOf, parentOf } from '../internals/primitive'
+import { instanceOf, parentOf, stashes } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 
@@ -61,6 +61,7 @@ function linkOf(host: Element): MenuParentLink | null {
 /** What the root's renderer carries: its id, the menu or menubar it is nested in. */
 export const menuRenderer = (kind: 'menu' | 'context-menu') => (host: Element) => ({
   rootId: host.id || keyOf(host),
+  stashedText: (element: Element) => stashes.get(element)?.textContent,
   get parent() {
     return kind === 'menu' || host.localName === SUBMENU_ROOT ? linkOf(host) : null
   },
@@ -76,30 +77,29 @@ const parentMenu = (host: Element) => {
 }
 
 const modalWarned = new WeakSet<Element>()
-const providers = new WeakMap<Element, { key: string; value: Props }>()
-/** The options of the filter provider directly around a root, one object while they hold. */
+const providers = new WeakMap<Element, Props>()
 function filterOf(host: Element) {
   const provider = parentOf(host) as (Element & Props) | null
   if (provider?.localName !== FILTER_PROVIDER) return undefined
-  const { filter, value, defaultValue, autoHighlight, locale } = provider
-  const key = JSON.stringify([value, defaultValue, autoHighlight, String(locale)])
-  const kept = providers.get(provider)
-  if (kept && kept.key === key && kept.value.filter === filter) return kept.value
-  const next = withMenuFilter({
-    filter,
-    value,
-    defaultValue,
-    autoHighlight: autoHighlight ?? false,
-    locale,
-    onValueChange: (text: string, details: unknown) => {
-      provider.onValueChange?.(text, details)
-      provider.dispatchEvent(
-        new CustomEvent('valuechange', { detail: { value: text, details }, composed: true }),
-      )
-    },
-  })
-  providers.set(provider, { key, value: next })
-  return next
+  if (!providers.has(provider)) {
+    const options = withMenuFilter(provider as Props)
+    options.onValueChange = change(provider, 'onValueChange', 'valuechange')
+    providers.set(provider, options)
+    for (const key of ['filter', 'value', 'defaultValue', 'autoHighlight', 'locale']) {
+      let current = provider[key]
+      Object.defineProperty(provider, key, {
+        configurable: true,
+        get: () => current,
+        set(value) {
+          if (Object.is(current, value)) return
+          current = value
+          providers.set(provider, { ...providers.get(provider), [key]: value })
+          for (const child of provider.children) refreshers.get(child)?.()
+        },
+      })
+    }
+  }
+  return providers.get(provider)
 }
 
 const handlers = new WeakMap<Element, Map<string, (value: unknown, details: unknown) => void>>()
@@ -127,15 +127,9 @@ const item = (control?: boolean): PartHooks => ({
     key: keyed(host, control ? host.firstElementChild : null),
     filterGroup: groupKey(host),
   }),
-  bind(element, instance, { host }) {
-    const key = keyed(host, control ? host.firstElementChild : null)
-    const api = instance.api as unknown as { itemChildrenText?(key: string, text: string): void }
-    api?.itemChildrenText?.(key, host.textContent?.trim() ?? '')
-  },
 })
 
 const checkbox: PartHooks = {
-  ...item(),
   options: (host) => ({
     ...item().options!(host),
     onCheckedChange: change(host as never, 'onCheckedChange', 'checkedchange'),
@@ -152,7 +146,6 @@ const radioItem: PartHooks = {
       group: group ? keyed(group) : undefined,
     }
   },
-  bind: item().bind,
 }
 
 const group = (radio: boolean): PartHooks => ({
@@ -286,10 +279,10 @@ export const menuHooks: Record<string, PartHooks> = {
       return { filter: filterOf(host) }
     },
     // The five unmount a submenu with the popup it is in: its element stays here, so it unmounts with it.
-    bind(_element, instance, { host }) {
+    bind(_element, instance, { host, refresh }) {
       const parent = host.localName === SUBMENU_ROOT ? parentMenu(host) : undefined
-      if (!parent) return
-      return parent.watch((tracker) => {
+      if (parentOf(host)?.localName === FILTER_PROVIDER) refreshers.set(host, refresh)
+      return parent?.watch((tracker) => {
         if (!(parent.view(tracker).state as Props).mounted)
           (awakeApi(instance) as Props | undefined)?.actions.unmount()
       })

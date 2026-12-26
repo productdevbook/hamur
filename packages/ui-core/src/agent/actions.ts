@@ -174,6 +174,8 @@ export function prepare(
     if (!options.multiple && ['accordion', 'toggle-group'].includes(kind) && selected.length > 1)
       return
     if ((options.required || options.disallowEmptySelection) && !selected.length) return
+    const current = readKey(instance, key!)
+    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item))) return
     next = many
       ? selected.map((k) => keyed.byKey.get(k))
       : requested === null
@@ -205,6 +207,7 @@ export function prepare(
     const max = options.max ?? Infinity
     const step = Number(options.step ?? 0)
     if (
+      Array.isArray(next) !== Array.isArray(before) ||
       values.length !== (Array.isArray(before) ? before.length : 1) ||
       values.some(
         (v, i) =>
@@ -257,7 +260,13 @@ export function prepare(
   if (
     key === 'sort' &&
     next &&
-    !parts.some((p) => (p.props as any).column === next.column && !reader.held(p))
+    !parts.some(
+      (p) =>
+        p.slot === 'sortTrigger' &&
+        (p.props as any).header?.column === next.column &&
+        !reader.held(p) &&
+        reader.marks(p).confirm === reader.marks(main).confirm,
+    )
   )
     return
   if (
@@ -374,9 +383,14 @@ export function prepare(
       )
       if (
         !matching.length ||
-        matching.some(
-          (field) => !field.controlRef.current || !reader.available?.(field.controlRef.current),
-        )
+        matching.some((field) => {
+          const el = field.controlRef.current
+          return (
+            !el ||
+            !reader.available?.(el) ||
+            reader.marks({ ...main, el }).confirm !== reader.marks(main).confirm
+          )
+        })
       )
         return false
       return Promise.all(matching.map((field) => field.validate()))

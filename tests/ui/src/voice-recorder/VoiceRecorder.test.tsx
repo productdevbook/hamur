@@ -836,6 +836,17 @@ describe('<VoiceRecorder />', () => {
   })
 
   describe('in a Field and a Form', () => {
+    it('leaves focus on a help link inside the label', async () => {
+      await render(<Recorder options={{ field: true }} />)
+      const link = document.createElement('a')
+      link.href = '#help'
+      link.textContent = 'Help'
+      screen.getByTestId('label').append(link)
+      link.focus()
+      await click(link)
+      expect(link).toHaveFocus()
+    })
+
     it('focuses the control from a Field label inside a shadow root', async () => {
       const { shadow, container } = shadowContainer()
       const { user } = await render(<Recorder options={{ field: true }} />, { container })

@@ -84,7 +84,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { linkFileUpload } from './file-upload-link'
 import { FormReset } from './form-reset'
-import { getControlById } from './label'
+import { getControlById, isLabelPress } from './label'
 import { HoldOrLatchController } from './hold-or-latch'
 import { writeInputFiles } from './input-files'
 import { LiveStatus } from './live-status'
@@ -497,7 +497,9 @@ export class VoiceRecorderController {
     label?.addEventListener('click', this.handleLabelClick)
   }
 
-  private readonly handleLabelClick = () => this.focusTrigger()
+  private readonly handleLabelClick = (event: MouseEvent) => {
+    if (isLabelPress(event)) this.focusTrigger()
+  }
 
   // The form
 

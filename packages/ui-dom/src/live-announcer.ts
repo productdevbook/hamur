@@ -179,7 +179,12 @@ function findAnnouncer() {
 
 function parent(node: Node) {
   if (isShadowRoot(node)) return node.host
-  return node.parentNode ?? (node as Document).defaultView?.frameElement ?? null
+  return (
+    (node as Element).assignedSlot ??
+    node.parentNode ??
+    (node as Document).defaultView?.frameElement ??
+    null
+  )
 }
 
 type LiveAnnouncerSlot = 'root' | LiveAnnouncerPoliteness

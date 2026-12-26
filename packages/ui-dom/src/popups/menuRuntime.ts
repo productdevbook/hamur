@@ -1642,7 +1642,9 @@ export function createMenuRuntime(
       event.preventDefault()
       event.stopPropagation()
       const trigger = local.submenuTrigger
-      store.setOpen(false, createChangeEventDetails(REASONS.listNavigation, event))
+      const details = createChangeEventDetails(REASONS.listNavigation, event)
+      store.setOpen(false, details)
+      if (details.isCanceled) return
       // A filterable parent keeps focus on its input: the trigger is highlighted there instead.
       const parentFilterable = parentRuntime.filterable()
       const parentInput = parentFilterable
@@ -1865,7 +1867,7 @@ function createMenuFiltering({
   store: MenuRuntimeStore
   effects: Effects
   options(): Props
-  renderer(): MenuRenderer
+  renderer(): MenuRenderer & { stashedText?(element: Element): string | undefined }
   parent: MenuParentState
   parentRuntime: MenuParentRuntime | null
   local: { pointerModality: boolean; openToLast: boolean; virtualPress: boolean }
@@ -2147,7 +2149,8 @@ function createMenuFiltering({
         getText: () => {
           const label = part.props.label as string | undefined
           if (label != null) return label
-          if (created.element) created.text = created.element.textContent ?? ''
+          if (!created.element) return renderer().stashedText?.(element) ?? created.text
+          created.text = created.element.textContent ?? ''
           return created.text
         },
       })

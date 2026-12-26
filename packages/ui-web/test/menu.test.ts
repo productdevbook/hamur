@@ -38,6 +38,30 @@ describe('Menu', () => {
     expect(item).toHaveTextContent('Open')
   })
 
+  it('matches a renamed hidden item when the controlled query changes', async () => {
+    const items = `<hamur-menu-input><input aria-label="Filter"></hamur-menu-input>
+      <hamur-menu-list>
+        <hamur-menu-item>Rename</hamur-menu-item>
+        <hamur-menu-item>Delete</hamur-menu-item>
+      </hamur-menu-list>`
+    await mount(`<hamur-menu-filter-provider>${menu('file', items)}</hamur-menu-filter-provider>`)
+    const provider = document.querySelector('hamur-menu-filter-provider')!
+    await userEvent.click(document.querySelector('button')!)
+    await tick()
+    const [rename, remove] = document.querySelectorAll('hamur-menu-item')
+    const label = rename.firstChild!
+    provider.value = 'del'
+    await tick()
+    expect(rename).not.toBeVisible()
+    expect(remove).toBeVisible()
+    label.textContent = 'Duplicate'
+    provider.value = 'dup'
+    await tick()
+    expect(rename).toHaveTextContent('Duplicate')
+    expect(rename).toBeVisible()
+    expect(remove).not.toBeVisible()
+  })
+
   it('opens a submenu written inside the popup', async () => {
     await mount(
       menu(

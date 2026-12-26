@@ -260,7 +260,7 @@ function writtenTo(element: Element) {
 export const writtenOf = (element: Element) => writtenBy.get(element)
 
 /** The children of each absent part, out of the document until it is present. */
-const stashes = new WeakMap<Element, DocumentFragment>()
+export const stashes = new WeakMap<Element, DocumentFragment>()
 const restore = (target: Element) => {
   const stash = stashes.get(target)
   stashes.delete(target)

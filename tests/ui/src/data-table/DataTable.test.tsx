@@ -1791,6 +1791,19 @@ describe('<DataTable />', () => {
       expect(cell('alan', 'actions')).toHaveFocus()
     })
 
+    it('leaves Escape to the composing text field', async () => {
+      const { user } = await render(
+        <Members
+          rootProps={GRID}
+          options={{ actions: true, extra: { 'alan-actions': <input aria-label="Note" /> } }}
+        />,
+      )
+      const input = screen.getByRole('textbox', { name: 'Note' })
+      await user.click(input)
+      await fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+      expect(input).toHaveFocus()
+    })
+
     it('Escape from a text field focuses its cell', async () => {
       const { user } = await render(
         <Members
@@ -2551,6 +2564,16 @@ describe('<DataTable />', () => {
       screen.getAllByRole('row').forEach((element) => {
         expect(element).not.toHaveAttribute('aria-rowindex')
       })
+    })
+
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(cell('r0', 'name')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { rows: data } })
+      await waitFor(() => expect(cell('r0', 'name')).toHaveFocus())
     })
 
     it('calls onRowHighlighted for an unmounted row and focuses the same column once it mounts', async () => {

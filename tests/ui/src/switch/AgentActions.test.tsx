@@ -7,6 +7,8 @@ import { Collapsible } from '#controls/collapsible'
 import { createAgent } from '../../../../packages/ui-dom/src/agent/index'
 
 import { Input } from '#controls/input'
+import { Dialog } from '#controls/dialog'
+import { SearchField } from '#controls/search-field'
 import { Slider } from '#controls/slider'
 import { Popover } from '#controls/popover'
 import { Listbox } from '#controls/listbox'
@@ -31,6 +33,243 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('keeps a private search input out of its parent state', async () => {
+    await render(
+      <SearchField.Root defaultValue="canary">
+        <SearchField.Input aria-label="Search" data-agent-secret="" />
+      </SearchField.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      expect(JSON.stringify(agent.snapshot())).not.toContain('canary')
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('reports a successful open when a modal hides its trigger', async () => {
+    await render(
+      <Dialog.Root>
+        <Dialog.Trigger>Settings</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup>
+            <Dialog.Title>Settings</Dialog.Title>
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'dialog' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setOpen', args: { open: true } }],
+        })
+        expect(document.querySelector('[role=dialog]')).not.toBeNull()
+        expect(result.ok, JSON.stringify(result)).toBe(true)
+      })
+    } finally {
+      agent.destroy()
+    }
+  })
+  it.each(['disabled', 'confirm', 'missing', 'enabled'])(
+    'checks a %s sort trigger',
+    async (mode) => {
+      let calls = 0
+      await render(
+        <DataTable.Root aria-label="Members" onSortChange={() => calls++}>
+          <DataTable.Header>
+            <DataTable.Row>
+              <DataTable.ColumnHeader column="name">
+                {mode === 'missing' ? (
+                  'Name'
+                ) : (
+                  <DataTable.SortTrigger
+                    disabled={mode === 'disabled'}
+                    data-agent-confirm={mode === 'confirm' ? 'Sort' : undefined}
+                  >
+                    Name
+                  </DataTable.SortTrigger>
+                )}
+              </DataTable.ColumnHeader>
+            </DataTable.Row>
+          </DataTable.Header>
+          <DataTable.Body>
+            <DataTable.Row value="a">
+              <DataTable.Cell>June</DataTable.Cell>
+            </DataTable.Row>
+          </DataTable.Body>
+        </DataTable.Root>,
+      )
+      const agent = createAgent({ allow: ({ text }) => text === undefined })
+      try {
+        const { ref } = agent.query({ kind: 'data-table' }).entries[0]
+        await act(async () => {
+          const sort = { column: 'name', direction: 'ascending' }
+          const result = await agent.act({ steps: [{ ref, action: 'setSort', args: { sort } }] })
+          expect(calls, JSON.stringify(result)).toBe(mode === 'enabled' ? 1 : 0)
+          expect(result.ok).toBe(mode === 'enabled')
+        })
+      } finally {
+        agent.destroy()
+      }
+    },
+  )
+  it('rejects a scalar for a single-thumb array slider', async () => {
+    await render(
+      <Slider.Root defaultValue={[10]}>
+        <Slider.Control>
+          <Slider.Thumb aria-label="Volume" />
+        </Slider.Control>
+      </Slider.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'slider' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setValue', args: { value: 30 } }],
+        })
+        expect(result.ok).toBe(false)
+      })
+      expect(agent.query({ kind: 'slider' }).entries[0].state.value).toEqual([10])
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('writes only to the search field’s own input', async () => {
+    await render(
+      <SearchField.Root>
+        <Input aria-label="Other" />
+        <SearchField.Input aria-label="Search" />
+      </SearchField.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'search-field' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setValue', args: { value: 'Oslo' } }],
+        })
+        expect(document.querySelector('[aria-label=Other]')).toHaveValue('')
+        expect(result.ok).toBe(true)
+        expect(document.querySelector('[aria-label=Search]')).toHaveValue('Oslo')
+      })
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('omits ambiguous choices with the same value', async () => {
+    await render(
+      <Select.Root
+        items={[
+          { value: 'a', label: 'Oslo' },
+          { value: 'a', label: 'Paris' },
+          { value: 'b', label: 'Rome' },
+        ]}
+      >
+        <Select.Trigger aria-label="City" />
+      </Select.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'select' }).entries[0]
+      expect(entry.choices?.map((choice) => choice.label)).toEqual(['Rome'])
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('respects field confirmation when validating through the form', async () => {
+    let calls = 0
+    await render(
+      <Form>
+        <Field.Root
+          name="city"
+          data-agent-confirm="Check online"
+          validate={() => {
+            calls++
+            return null
+          }}
+        >
+          <Input aria-label="City" />
+        </Field.Root>
+      </Form>,
+    )
+    const agent = createAgent({ allow: ({ text }) => text === undefined })
+    try {
+      const { ref } = agent.query({ kind: 'form' }).entries[0]
+      await act(async () => {
+        expect((await agent.act({ steps: [{ ref, action: 'validate' }] })).ok).toBe(false)
+      })
+      expect(calls).toBe(0)
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('does not clear a disabled selection when setting a multiple listbox', async () => {
+    await render(
+      <Listbox.Root aria-label="City" multiple defaultValue={['a']}>
+        <Listbox.Item value="a" disabled>
+          Oslo
+        </Listbox.Item>
+        <Listbox.Item value="b">Paris</Listbox.Item>
+      </Listbox.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'listbox' }).entries[0]
+      const value = [entry.choices!.find((choice) => choice.label === 'Paris')!.key]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref: entry.ref, action: 'setValue', args: { value } }],
+        })
+        expect(result.ok).toBe(false)
+      })
+      expect(document.querySelector('[role=option]')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('expires a choice key when its value is reused for a different label', async () => {
+    await render(
+      <Listbox.Root aria-label="City">
+        <Listbox.Item value="a">Oslo</Listbox.Item>
+      </Listbox.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'listbox' }).entries[0]
+      const value = entry.choices![0].key
+      document.querySelector('[role=option]')!.textContent = 'Paris'
+      const result = await agent.act({
+        steps: [{ ref: entry.ref, action: 'setValue', args: { value } }],
+      })
+      expect(result.ok).toBe(false)
+      expect(agent.query({ kind: 'listbox' }).entries[0].state.value).toBe(entry.state.value)
+    } finally {
+      agent.destroy()
+    }
+  })
+  it('keeps nested radio choices in their own group', async () => {
+    await render(
+      <RadioGroup aria-label="Outer">
+        <Radio.Root value="a" aria-label="Oslo" />
+        <RadioGroup aria-label="Inner">
+          <Radio.Root value="b" aria-label="Paris" />
+        </RadioGroup>
+      </RadioGroup>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const groups = agent.query({ kind: 'radio-group' }).entries
+      expect(groups.map((group) => group.choices?.map((choice) => choice.label))).toEqual([
+        ['Oslo'],
+        ['Paris'],
+      ])
+    } finally {
+      agent.destroy()
+    }
+  })
   async function change(node: React.ReactElement, kind: string, key: string, value: unknown) {
     await render(node)
     const agent = createAgent({ allow: () => true })
