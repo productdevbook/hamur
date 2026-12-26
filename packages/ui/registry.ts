@@ -438,7 +438,7 @@ export const registry: RegistryEntry[] = [
   styleItem({ name: 'checkbox-group', version: '0.1.3', title: 'Checkbox Group', base: true }),
   styleItem({
     name: 'radio-group',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Radio Group',
     base: true,
     parts: ['item'],
