@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { WheelPicker } from '@base-ui/react/wheel-picker'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { shadowContainer } from '../neutral/shadow'
 import { reasons, tick, useWarningClock, values } from '../neutral/timing'
 import {
   Column,
@@ -752,6 +753,24 @@ describe('<WheelPicker />', () => {
       expect(reasons(onValueChange)).toEqual(['keyboard', 'none'])
       expect(selected(hours())).toBe('09')
       expect(read('hour')).toBe('09')
+    })
+
+    it('resets an unnamed column linked to a local shadow form', async () => {
+      const { container } = shadowContainer()
+      await render(
+        <div>
+          <form id="outside" />
+          <Picker hour={{ form: 'outside' }} />
+        </div>,
+        { container },
+      )
+      await flush()
+      const column = container.querySelector('[data-testid="hour"]')!
+      await click(option(column, '12'))
+      expect(selected(column)).toBe('12')
+      await act(async () => container.querySelector('form')!.reset())
+      await flush()
+      expect(selected(column)).toBe('09')
     })
 
     it('submits a column outside the form through the form prop', async () => {

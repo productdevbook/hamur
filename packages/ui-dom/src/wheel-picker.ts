@@ -651,7 +651,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     if (input) return input.form
     if (!column) return null
     const form = options.form
-      ? ownerDocument(column).getElementById(options.form)
+      ? (column.getRootNode() as Document | ShadowRoot).getElementById?.(options.form)
       : closest(column, 'form')
     return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
   }
