@@ -94,6 +94,16 @@ const baseUiOnly = [
   'popconfirm',
   'skip-nav-link',
   'overflow-list',
+  'alphabet-index',
+  'announcement-banner',
+  'bottom-navigation',
+  'drill-down-menu',
+  'header',
+  'link-card',
+  'list-detail',
+  'save-bar',
+  'section-nav',
+  'table-of-contents',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -165,7 +175,7 @@ describe('Vue names', () => {
         'chart',
       ]),
     )
-    expect(all).toHaveLength(134)
+    expect(all).toHaveLength(144)
     expect(ownItems.map((item) => item.name)).toEqual(baseUiOnly)
     expect(unmatched.map((item) => item.name)).toEqual(noFixture)
     for (const { name, vue } of all) expect(vue).toBe(`vue/${name}/index.ts`)
