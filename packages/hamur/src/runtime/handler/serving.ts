@@ -11,7 +11,6 @@ import { startTrace, type TraceState } from "../../server/telemetry/trace.ts"
 import { clientOf } from "../../server/tenant-source.ts"
 import { isFullRender, isMarkedNotFound, isPrerender, markFullRender } from "../../shared/prerender.ts"
 import { isWarmup } from "../../shared/warmup.ts"
-import { setFunctionFailure } from "../function.ts"
 import { FALL_THROUGH } from "./errors.ts"
 import { actionCallOf } from "./match.ts"
 import type { PageAsk } from "./notes.ts"
@@ -22,7 +21,6 @@ import { goOn, type MaybePromise } from "./compose.ts"
 import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
 import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
 import { afterSent, type Platform } from "./response.ts"
-import { failInProcess } from "./server-function.ts"
 import { ready, setup } from "./setup.ts"
 
 /** A request as it came, with the mode its plan is for. */
@@ -198,7 +196,7 @@ function eventOf(
   if (mode.from !== "prerender") internals.draftBuild = facts.draftBuild
   internals.actionCall = () => actionCallOf(matchContext, request)
   internals.client = clientOf(request)
-  setFunctionFailure(event, failInProcess(serverFunctionContext, event))
+  internals.functionFailure = serverFunctionContext.failInProcess
   if (setupContext.serverTiming) startServerTiming(event)
   return event
 }
