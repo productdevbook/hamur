@@ -1,7 +1,7 @@
 import { ask } from "./answer-mask.ts"
 import { useEvent } from "./context.ts"
 import { cookieSecrets, parseSignedCookie, signCookieValue, verifyCookieValue } from "./crypto/signed-cookie.ts"
-import { inputOf, type HamurEvent } from "./event.ts"
+import { inputOf, writableHeaders, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 
@@ -87,7 +87,7 @@ export async function flushSignedCookies(event: HamurEvent): Promise<Array<reado
         ] as const,
     ),
   )
-  for (const [, line] of lines) replaceSetCookie(event.response.headers, line)
+  for (const [, line] of lines) replaceSetCookie(writableHeaders(event), line)
   return lines
 }
 
@@ -116,7 +116,7 @@ export function appendSetCookie(event: HamurEvent, line: string): void {
       pending.filter((entry) => entry.key !== key),
     )
   }
-  replaceSetCookie(event.response.headers, line)
+  replaceSetCookie(writableHeaders(event), line)
 }
 
 /** Adds `line` to `headers`, replacing an earlier `set-cookie` with the same name, `Domain` and `Path`. */

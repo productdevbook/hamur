@@ -9,7 +9,7 @@ import { withOrigin } from "../shared/public-url.ts"
 import { inputTextHash } from "../shared/function-hash.ts"
 import { BASE_TENANT, tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
-import { inputOf, eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, writableHeaders, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 
@@ -47,7 +47,7 @@ export function getRequestHeaders(event: HamurEvent): Record<string, string> {
 
 /** Response headers; values with CR, LF or NUL throw (Fetch `Headers` validation). */
 export function setHeader(event: HamurEvent, name: string, value: string | number): void {
-  event.response.headers.set(name, String(value))
+  writableHeaders(event).set(name, String(value))
 }
 
 export function setHeaders(event: HamurEvent, headers: Record<string, string | number>): void {
@@ -55,7 +55,7 @@ export function setHeaders(event: HamurEvent, headers: Record<string, string | n
 }
 
 export function appendHeader(event: HamurEvent, name: string, value: string | number): void {
-  event.response.headers.append(name, String(value))
+  writableHeaders(event).append(name, String(value))
 }
 
 export function setResponseStatus(event: HamurEvent, code: number, text?: string): void {
