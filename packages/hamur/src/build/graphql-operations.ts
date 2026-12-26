@@ -16,8 +16,9 @@ import { inputTypesOf, loadSchema, type CompactSchema } from "../server/graphql/
 import { validate } from "../server/graphql/validate.ts"
 import { coerceVariableValues } from "../server/graphql/values.ts"
 
+// with what a module cannot declare and the name the generated module imports
 const RESERVED_WORDS = new Set(
-  "await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield".split(
+  "arguments eval setGraphQLEndpoint await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield".split(
     " ",
   ),
 )

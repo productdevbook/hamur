@@ -468,17 +468,17 @@ export function devIslandModulesFile(hamur: HamurContext): string {
 export function islandServerFile(hamur: HamurContext, entry: IslandEntry): string {
   const library = islandLibraries(hamur).find(({ name }) => name === entry.library)
   const second = library ? `, ${q(library.name)}, library` : ""
-  const path = join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-server.js`)
+  const path = join(islandServerDir(hamur), `${entry.name}-server.js`)
   const contents = `import component from ${q(importPath(path, entry.file))};\n${library ? `import * as library from ${q(importPath(path, Bun.resolveSync(library.serverEntry, hamur.options.rootDir)))};\n` : ""}import { markIsland } from ${q(importPath(path, ISLAND))};\nexport default markIsland(component, ${q(entry.key)}${second});\n`
   return writeGenerated(path, contents)
 }
 
 /**
- * The island's reference module of the server build, `<buildDir>/islands/<name with / as __>-reference.js`: its key and library,
+ * The island's reference module of the server build, `<buildDir>/islands/<name>-reference.js`: its key and library,
  * no code, for an import whose every use is `on="only"`.
  */
 export function islandReferenceServerFile(hamur: HamurContext, entry: IslandEntry): string {
-  const path = join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-reference.js`)
+  const path = join(islandServerDir(hamur), `${entry.name}-reference.js`)
   const marked = [q(entry.key), ...(entry.library ? [q(entry.library)] : [])].join(", ")
   return writeGenerated(
     path,
