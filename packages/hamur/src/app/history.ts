@@ -97,8 +97,9 @@ export function memoryHistory(initial: string): History {
       const next = at + delta
       if (delta === 0 || next < 0 || next >= entries.length) return
       at = next
+      const { state } = entries[at]!
       queueMicrotask(() => {
-        for (const listener of [...listeners]) listener(entries[at]!.state, false)
+        for (const listener of [...listeners]) listener(state, false)
       })
     },
     listen(listener) {

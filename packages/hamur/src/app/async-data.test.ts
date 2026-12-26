@@ -788,6 +788,18 @@ describe("keys from the handler", () => {
 })
 
 describe("a thrown redirect", () => {
+  test("clear() drops the target with the result", async () => {
+    const store = createAsyncData()
+    store.fetch("k", async () => {
+      throw redirect("/login")
+    })
+    await store.settled()
+    store.subscribe("k", () => {})
+    store.clear("k")
+    expect(store.get("k")).toMatchObject({ status: "idle", redirect: undefined })
+    expect(store.redirected()).toBeUndefined()
+  })
+
   test("is no error: the entry holds the target, data stays, and redirected() reads it", async () => {
     const store = createAsyncData()
     let fail = false
