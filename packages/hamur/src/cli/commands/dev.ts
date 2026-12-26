@@ -134,6 +134,7 @@ async function subcommand(
     out.line("not running")
     return 0
   }
+  if (lock.pid === 1) throw new CliError("HAMUR_E0290", diagnostic("HAMUR_E0290", {}))
   try {
     process.kill(lock.pid, "SIGTERM")
   } catch {}
