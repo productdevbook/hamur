@@ -288,6 +288,22 @@ export function createPageReader(
       if (a.el === b.el) return 0
       return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
     },
+    control(part){
+ const el=part.el
+ const input=el.matches('input,textarea')?el:el.querySelector('input:not([type=hidden]),textarea')
+ if(!input||!input.isConnected||!input.matches('textarea,input:not([type]),input:is([type=text i],[type=search i],[type=email i],[type=url i],[type=tel i])'))return
+ const marks=inspect(input)
+ if(marks.hidden||marks.secret||input.matches(':disabled,[readonly],[inert]'))return
+ const field=input as HTMLInputElement
+ return {element:field,value:field.value,write(value:string){
+ if(field.maxLength>=0&&value.length>field.maxLength)return false
+ const view=field.ownerDocument.defaultView!
+ const proto=field.tagName==='TEXTAREA'?view.HTMLTextAreaElement.prototype:view.HTMLInputElement.prototype
+ Object.getOwnPropertyDescriptor(proto,'value')!.set!.call(field,value)
+ field.dispatchEvent(new view.Event('input',{bubbles:true,composed:true}))
+ return true
+ }}
+ },
     held({ instance, slot, props, el }) {
       const state = instance.part(slot as never, props).evaluate(props).state as {
         readOnly?: boolean

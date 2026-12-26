@@ -1,4 +1,4 @@
-import {prepare,same} from './actions'
+import {prepare,same,applicable} from './actions'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
 import { policy } from './manifest'
@@ -33,6 +33,7 @@ export interface PageReader {
   /** Negative when `a`'s element comes before `b`'s in the document. */
   compare(a: BoundPart, b: BoundPart): number
   /** Whether the part takes no press now (its state is disabled). */
+  control(part:BoundPart):{element:Element,value:string,write(value:string):boolean}|undefined
   held(part: BoundPart): boolean
   /** Runs the part's declared `press` through the binding runtime. */
   press(part: BoundPart): void
@@ -60,6 +61,7 @@ export interface AgentEntry {
   readonly label: string
   readonly state: AgentState
   /** The actions it takes now, from the agent manifest. */
+  readonly errors?:string[]
   readonly person?:string
   readonly actions: readonly string[]
   /** The parts a `press` step may name now. */
@@ -266,7 +268,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
   const actionsOf = (item: Found) =>
     disabled(item) || (['switch','checkbox'].includes(item.instance.primitive.name)&&item.main.slot!=='root') || (item.instance.primitive.name==='popover'&&item.main.slot!=='trigger')
       ? []
-      : actionSpecs(item.instance.primitive)
+      : actionSpecs(item.instance.primitive).filter(spec=>applicable(item,spec,reader))
   const pressesOf = (item: Found) => {
     const slots: readonly string[] = policy(item.instance.primitive.name)?.press ?? []
     if (!slots.length || disabled(item)) return []
@@ -359,7 +361,15 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       if (item === outer || (outer && !outer.parts.some((p) => reader.contains(p, item.main))))
         continue
       const label = labelOf(item)
-      const items = hasWords(label, wanted)
+      const errors:string[]=[]
+      if(name==='field'&&!item.restricted){
+        const messages=(item.instance.state as any).validityData?.errors??[]
+        for(const message of [...item.parts.filter(p=>p.slot==='error').map(p=>reader.text(p)),...messages]){
+          if(typeof message==='string'&&message&&!errors.includes(pageText(message)))errors.push(pageText(message))
+          if(errors.length===2)break
+        }
+      }
+      const items = hasWords(label, wanted)||errors.some(t=>hasWords(t,wanted))
         ? undefined
         : item.parts
             .filter((p) => p.slot === 'item')
@@ -374,7 +384,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const entry = {
         ref,
         kind: name,
-        label,
+        label,...(errors.length?{errors}:{}),
         state: stateOf(item),
         ...(!item.marks.secret&&policy(name)?.person?{person:policy(name)?.person}:{}),
         actions: actionsOf(item).map((a) => a.name),
@@ -479,7 +489,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
       if (error) return fail(spec.name + ': ' + pageText(error))
-      plan=prepare(item,spec,args)
+      plan=prepare(item,spec,args,reader)
       if(!plan)return fail('Invalid or unavailable value')
       key=plan.key??''
       expected=plan.next

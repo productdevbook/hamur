@@ -204,7 +204,7 @@ export function defineSafetySuite(
     it('keeps dates readable without writing, validation or virtual list side effects', async () => {
       await setup('form')
       expect(agent.query({ kind: 'date-field' }).entries[0].state.value).toBe('2024-02-29')
-      expect(agent.query({ kind: 'form' }).entries[0].actions).toEqual([])
+      expect(agent.query({ kind: 'form' }).entries[0].actions).toEqual(['validate'])
       expect(agent.query({ text: 'City 9999' }).entries).toEqual([])
       expect(agent.query({ kind: 'virtualizer' }).entries[0].actions).toEqual([])
     })

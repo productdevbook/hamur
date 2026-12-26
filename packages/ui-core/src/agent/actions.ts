@@ -1,4 +1,5 @@
 import { createChangeEventDetails,REASONS } from '../events'
+import type {PageReader} from './bridge'
 import type {AnyInstance,BoundPart,JsonSchema} from '../primitive'
 
 export type Schema=JsonSchema & {anyOf?:readonly Schema[],additionalProperties?:boolean|Schema,maxLength?:number,maxItems?:number,pattern?:string}
@@ -31,7 +32,16 @@ export const value=(schema:Schema)=>set('value',schema)
 export const same=(a:unknown,b:unknown):boolean=>Object.is(a,b)||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i])))
 export type Target={instance:AnyInstance,main:BoundPart,parts:BoundPart[]}
 
-export function prepare(target:Target,action:Action,args:Record<string,any>){
+const nativeText=new Set(['input','textarea-autosize','inline-completion-input','prompt-input-input','search-field','masked-input','mention-input','phone-input'])
+export function applicable(target:Target,action:Action,reader:PageReader){
+ const kind=target.instance.primitive.name
+ if(kind==='masked-input'&&!target.main.el.hasAttribute('data-public-format'))return false
+ if(kind==='phone-input'&&reader.marks(target.main).confirm===undefined)return false
+ if(nativeText.has(kind)&&action.key==='value')return !!reader.control(target.main)
+ return true
+}
+
+export function prepare(target:Target,action:Action,args:Record<string,any>,reader:PageReader){
  const {instance,main,parts}=target
  const kind=instance.primitive.name
  const state=instance.state as Record<string,any>
@@ -40,12 +50,17 @@ export function prepare(target:Target,action:Action,args:Record<string,any>){
  const next=key?args[key]:undefined
  const before=key?state[key]:undefined
  const details=createChangeEventDetails(REASONS.none,undefined,main.el)
+ const control=key==='value'&&nativeText.has(kind)?reader.control(main):undefined
  const execute=()=>{
  const api=instance.api as Record<string,any>
+ if(control)return control.write(next)
+ if(action.name==='validate')return api.validate(args.fieldName)
+ if(kind==='editable')return key?api.change(key,next,details):api.controller[action.name](details.event)
+ if(kind==='search-highlight'&&key==='query')return api.changeQuery(next,details)
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open')return api.setOpen(next,details)
  if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)
  return false
  }
- return {key,before,next,execute,valid:()=>!key||same(state[key],before),accepted:()=>!key||same(state[key],next)}
+ return {key,before,next,execute,valid:()=>!key||same(state[key],before)&&(!control||reader.control(main)?.element===control.element&&reader.control(main)?.value===control.value),accepted:()=>!key||same(state[key],next)&&(!control||reader.control(main)?.value===next)}
 }

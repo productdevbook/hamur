@@ -129,7 +129,7 @@ const pageSchema = {
           kind: string,
           label: string,
           state,
-          actions: strings,
+          actions: strings,errors:strings,person:string,
           press: strings,
           items: strings,
           parts: {

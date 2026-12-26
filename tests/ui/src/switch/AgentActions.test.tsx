@@ -5,6 +5,7 @@ import {Toggle} from '#controls/toggle'
 import {Collapsible} from '#controls/collapsible'
 import {createAgent} from '../../../../packages/ui-dom/src/agent/index'
 
+import {Input} from '#controls/input'
 describe('agent actions',()=>{
  const {render}=createRenderer()
  async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
@@ -13,11 +14,13 @@ describe('agent actions',()=>{
  try{
  const entry=agent.query({kind}).entries[0]
  expect(entry,kind).toBeDefined()
- const result=await agent.act({steps:[{ref:entry.ref,action:'set'+key[0].toUpperCase()+key.slice(1),args:{[key]:value}}]})
+ let result:any
+ await React.act(async()=>{result=await agent.act({steps:[{ref:entry.ref,action:'set'+key[0].toUpperCase()+key.slice(1),args:{[key]:value}}]})})
  expect(result.steps[0]).toMatchObject({ok:true,changed:{[key]:value}})
  expect(agent.query({kind}).entries[0].state[key]).toEqual(value)
  }finally{agent.destroy()}
  }
  it('toggles',()=>change(<Toggle>Pin</Toggle>,'toggle','pressed',true))
  it('discloses',()=>change(<Collapsible.Root><Collapsible.Trigger>More</Collapsible.Trigger><Collapsible.Panel>Content</Collapsible.Panel></Collapsible.Root>,'collapsible','open',true))
+ it('changes an input',()=>change(<Input aria-label="Name"/>,'input','value','June'))
 })
