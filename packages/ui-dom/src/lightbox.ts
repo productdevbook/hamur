@@ -47,7 +47,7 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
-import { prefersCarouselReducedMotion } from './carousel'
+import { createMediaQuerySource } from './media-query'
 import { DialogHandle, dialogPrimitive, dialogSlots, dialogState } from './dialog'
 import type { DialogRuntime } from './dialog'
 import { LiveStatus } from './live-status'
@@ -663,9 +663,19 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     if (!target.disabled) goTo(target.value, reason, event, trigger)
   }
 
+  function requestZoom(next: number, reason: string, event?: Event) {
+    const before = zoom()
+    const slide = index()
+    if (!changeZoom(next, reason, event)) return
+    context.timeout(() => {
+      if (isOpen() && index() === slide && zoom() !== before) {
+        liveStatus.announce(getLightboxZoomText(labels(), zoom()))
+      }
+    }, 0)
+  }
+
   function zoomStep(direction: 1 | -1, reason: string, event?: Event) {
-    const next = zoom() + direction * options().zoomStep
-    if (changeZoom(next, reason, event)) liveStatus.announce(getLightboxZoomText(labels(), zoom()))
+    requestZoom(zoom() + direction * options().zoomStep, reason, event)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -869,6 +879,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       describe()
       startOnReducedMotion()
     } else {
+      checkedMotion = false
       pan = { x: 0, y: 0 }
       if (zoom() !== 1)
         context.change('zoom' as never, 1 as never, { reason: REASONS.none } as never)
@@ -940,9 +951,13 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   // -------------------------------------------------------------------------------------------
 
   let hidden = false
+  let checkedMotion = false
+  let reducedMotion: ReturnType<typeof createMediaQuerySource> | undefined
 
   function startOnReducedMotion() {
-    if (state().playing && prefersCarouselReducedMotion(popup)) {
+    if (!popup || !isOpen() || checkedMotion) return
+    checkedMotion = true
+    if (state().playing && reducedMotion?.getSnapshot()) {
       changePlaying(false, REASONS.reducedMotion)
     }
   }
@@ -991,9 +1006,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       case 'zoom': {
         event.preventDefault()
         if (action.to === 'fit') {
-          if (changeZoom(1, REASONS.keyboard, event)) {
-            liveStatus.announce(getLightboxZoomText(labels(), 1))
-          }
+          requestZoom(1, REASONS.keyboard, event)
         } else if (currentIsLoadedImage(state(), options())) {
           zoomStep(action.to === 'in' ? 1 : -1, REASONS.keyboard, event)
         }
@@ -1632,7 +1645,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     Object.assign(twin.style, visuallyHidden)
     element.append(twin, status)
     describer = twin
-    describe()
+    const stopDescription = context.instance.watch((tracker) => {
+      const tracked = context.instance.view(tracker).options as Options
+      void [tracked.items, tracked.labels]
+      describe()
+    })
     element.setAttribute('aria-describedby', twin.id)
     liveStatus.setStatusElement(status)
     const release = runtime.bindPopup(element, {
@@ -1652,21 +1669,30 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       () => set('fullscreen', doc.fullscreenElement != null && doc.fullscreenElement === popup),
       { signal: listeners.signal },
     )
-    doc.addEventListener(
-      'visibilitychange',
-      () => {
-        hidden = doc.visibilityState === 'hidden'
-        armTimer()
-      },
-      { signal: listeners.signal },
-    )
+    const syncVisibility = () => {
+      hidden = doc.visibilityState === 'hidden'
+      armTimer()
+    }
+    syncVisibility()
+    doc.addEventListener('visibilitychange', syncVisibility, { signal: listeners.signal })
     const stopWatcher = watchClose(element)
+    const win = ownerWindow(element)
+    const motion = createMediaQuerySource('(prefers-reduced-motion: reduce)', {
+      matchMedia: win.matchMedia?.bind(win),
+    })
+    reducedMotion = motion
+    const stopMotion = motion.subscribe(() => {
+      if (isOpen() && motion.getSnapshot()) stopPlaying(REASONS.reducedMotion)
+    })
     startOnReducedMotion()
     if (process.env.NODE_ENV !== 'production' && hasLightboxMissingAlt(items())) {
       warnOnce(LIGHTBOX_MISSING_ALT_WARNING)
     }
     return () => {
       stopWatcher()
+      stopDescription()
+      stopMotion()
+      if (reducedMotion === motion) reducedMotion = undefined
       listeners.abort()
       liveStatus.setStatusElement(null)
       release?.()

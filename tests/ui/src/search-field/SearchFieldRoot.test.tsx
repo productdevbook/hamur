@@ -274,6 +274,32 @@ describe('<SearchField.Root />', () => {
       },
     )
 
+    it('resets after the named form is replaced', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <div>
+          <form id="filters" />
+          <Search
+            rootProps={{ defaultValue: 'cat', onValueChange }}
+            inputProps={{ form: 'filters' }}
+          />
+        </div>,
+      )
+      await user.click(input())
+      await user.keyboard('s')
+      onValueChange.mockClear()
+      const replacement = document.createElement('form')
+      replacement.id = 'filters'
+      input().form!.replaceWith(replacement)
+      expect(input().form).toBe(replacement)
+      replacement.reset()
+      await afterReset()
+
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange.mock.calls[0][1].reason).toBe('form-reset')
+      expect(input().value).toBe('cat')
+    })
+
     it('resets on the reset of the form the Input names with the form attribute', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(

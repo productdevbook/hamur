@@ -598,6 +598,17 @@ describe('<GridList />', () => {
       expect(row('report')).toHaveFocus()
     })
 
+    it('follows keyed rows reordered below focus', async () => {
+      const { user, setProps } = await render(<Files />)
+
+      await user.tab()
+      await user.keyboard('{ArrowDown}{ArrowUp}')
+      expect(row('report')).toHaveFocus()
+      await setProps({ rows: ['report', 'photo', 'notes', 'budget', 'slides'] })
+      await user.keyboard('{ArrowDown}')
+      expect(row('photo')).toHaveFocus()
+    })
+
     it('lands on disabled rows', async () => {
       const { user } = await render(<Files options={{ disabled: ['notes'] }} />)
 
@@ -1458,6 +1469,46 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['report', 'photo'])
       await user.click(indicator('report'))
       expect(selected()).toEqual(['photo'])
+    })
+
+    it('keeps the range anchor after a canceled toggle', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
+
+      await user.click(content('notes'))
+      onValueChange.mockImplementationOnce((_value, details) => details.cancel())
+      await user.click(content('slides'))
+      expect(selected()).toEqual(['notes'])
+      await user.keyboard('{Shift>}')
+      await user.click(content('photo'))
+      await user.keyboard('{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo'])
+    })
+
+    it('keeps the range anchor after a canceled select all', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
+
+      await user.click(content('notes'))
+      onValueChange.mockImplementationOnce((_value, details) => details.cancel())
+      await user.keyboard('{Control>}a{/Control}')
+      expect(selected()).toEqual(['notes'])
+      await user.keyboard('{Shift>}')
+      await user.click(content('budget'))
+      await user.keyboard('{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo', 'budget'])
+    })
+
+    it('starts a new range from the replacement controlled selection', async () => {
+      const onValueChange = vi.fn()
+      const { user, setProps } = await render(
+        <Files rootProps={{ ...multiple, value: ['report'], onValueChange }} />,
+      )
+
+      await user.click(content('notes'))
+      await setProps({ rootProps: { ...multiple, value: ['slides'], onValueChange } })
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(sorted(onValueChange.mock.calls.at(-1)![0])).toEqual(['notes', 'photo', 'slides'])
     })
 
     it('Shift+press selects the range from the anchor', async () => {
@@ -2338,6 +2389,36 @@ describe('<GridList />', () => {
   })
 
   describe('announcements', () => {
+    it('stays silent when the app refuses a controlled selection', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-grid-list')) details.cancel()
+      })
+      const { user } = await render(
+        <Files rootProps={{ selectable: true, value: 'report', onValueChange }} />,
+      )
+
+      await user.click(content('notes'))
+      await settle()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(selected()).toEqual(['report'])
+      expect(announced()).toBe('')
+    })
+
+    it('announces the remaining selection when a disabled row stays selected', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Files
+          rootProps={{ selectable: true, multiple: true, defaultValue: ['budget'], onValueChange }}
+          options={{ disabled: ['budget'] }}
+        />,
+      )
+
+      await focus(row('report'))
+      await user.keyboard('{Control>}aa{/Control}')
+      expect(onValueChange.mock.calls.at(-1)?.[0]).toEqual(['budget'])
+      await waitFor(() => expect(announced()).toBe('1 item selected'))
+    })
+
     it('announces a row selected and not selected', async () => {
       const { user } = await render(<Files rootProps={{ selectable: true, multiple: true }} />)
 

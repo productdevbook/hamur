@@ -104,7 +104,7 @@ function registerOne(
     if (
       document.dispatchEvent?.(new CustomEvent("hamur:webmcp-register", { cancelable: true, detail: name })) === false
     ) {
-      throw new Error("name conflicts with the UI bridge. All three UI tools were withdrawn")
+      return report("name conflicts with the UI bridge. All three UI tools were withdrawn")
     }
     Promise.resolve(
       modelContext.registerTool!.call(

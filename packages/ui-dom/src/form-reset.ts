@@ -21,6 +21,7 @@ export function flushFormReset(control: object) {
 export class FormReset {
   private form: HTMLFormElement | null = null
   private control: object | null = null
+  private ownerRoot: Node | null = null
   private readonly timeouts = new Set<Timeout>()
 
   constructor(private readonly onReset: (event: Event) => void) {}
@@ -32,15 +33,21 @@ export class FormReset {
 
   /** Watches the form that owns `input`; `null` lets go. */
   sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
-    this.watch(input?.form ?? null, input)
+    this.watch(input?.form ?? null, input, input as HTMLInputElement | null | undefined)
   }
 
   /** Watches `form`; another form, or `null`, drops the reset that waits. */
-  watch(form: HTMLFormElement | null, control?: object | null) {
+  watch(form: HTMLFormElement | null, control?: object | null, owned?: HTMLInputElement | null) {
     if (this.control && (control !== this.control || form !== this.form)) {
       pendingByControl.delete(this.control)
     }
-    this.control = form ? (control ?? null) : null
+    const root = owned?.hasAttribute?.('form') ? owned.getRootNode() : null
+    if (root !== this.ownerRoot) {
+      this.ownerRoot?.removeEventListener('reset', this.refreshOwner, true)
+      this.ownerRoot = root
+      root?.addEventListener('reset', this.refreshOwner, true)
+    }
+    this.control = form || root ? (control ?? null) : null
     if (form === this.form) return
     for (const timeout of this.timeouts) timeout.clear()
     this.timeouts.clear()
@@ -51,6 +58,12 @@ export class FormReset {
 
   dispose() {
     this.watch(null)
+  }
+
+  // A named form can be replaced without rendering its controls.
+  private refreshOwner = () => {
+    const input = this.control as HTMLInputElement
+    if (input.form !== this.form) this.sync(input)
   }
 
   private handleReset = (event: Event) => {

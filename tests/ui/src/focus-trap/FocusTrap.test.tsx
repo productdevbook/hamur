@@ -693,6 +693,28 @@ describe('<FocusTrap />', () => {
       expect(isUnmarked(byId('name'))).toBe(true)
     })
 
+    it('marks a background carousel with announcements switched off', async () => {
+      const carousel = addToBody('carousel')
+      carousel.setAttribute('aria-live', 'off')
+      carousel.appendChild(document.createElement('button'))
+      await render(<Page />)
+      await waitFor(() => expect(isMarked(byId('before'))).toBe(true))
+
+      expect(isMarked(carousel)).toBe(true)
+    })
+
+    it.each(['status', 'alert', 'log'])(
+      'keeps an implicit live region with role %s',
+      async (role) => {
+        const region = addToBody('messages')
+        region.setAttribute('role', role)
+        await render(<Page />)
+        await waitFor(() => expect(isMarked(byId('before'))).toBe(true))
+
+        expect(isUnmarked(region)).toBe(true)
+      },
+    )
+
     it('leaves a live region alone', async () => {
       await render(<Page />)
       await waitFor(() => {
@@ -1301,6 +1323,55 @@ describe('<FocusTrap />', () => {
         expect(byId('open')).toHaveFocus()
       })
       expect(byId('open').matches(':focus-visible')).toBe(true)
+    })
+
+    it('returns to earlier focus when the opener becomes disabled', async () => {
+      const { activate, deactivate } = await renderInactive(render)
+      await focus(byId('before'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      await deactivate()
+      await waitFor(() => expect(byId('before')).toHaveFocus())
+
+      await focus(byId('open'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      byId('open').setAttribute('disabled', '')
+      await deactivate()
+      await settle()
+      expect(byId('before')).toHaveFocus()
+    })
+
+    it('ignores focus history from another document when the opener disappears', async () => {
+      const { activate, deactivate, setProps } = await renderInactive(render)
+      await focus(byId('before'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      await deactivate()
+      await waitFor(() => expect(byId('before')).toHaveFocus())
+
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      onTestFinished(() => frame.remove())
+      const doc = frame.contentDocument!
+      const container = doc.body.appendChild(doc.createElement('div'))
+      const other = await render(<Controlled active={false} />, { container })
+      const button = doc.querySelector<HTMLElement>('[data-testid="open"]')!
+      await focus(button)
+      await other.setProps({ active: true })
+      await waitFor(() => {
+        expect(doc.activeElement).toBe(doc.querySelector('[data-testid="name"]'))
+      })
+      await other.setProps({ active: false })
+      await settle()
+
+      await focus(byId('open'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      await setProps({ active: true, showOpen: false })
+      await setProps({ active: false, showOpen: false })
+      await settle()
+      expect(byId('before')).toHaveFocus()
     })
 
     it('falls back to the focus history when the return target was removed', async () => {

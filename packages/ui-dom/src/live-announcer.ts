@@ -141,12 +141,16 @@ function write(announcer: Announcer, region: Region) {
 function findAnnouncer() {
   let best: Announcer | undefined
   let bestDepth = -1
+  let bestFocused = false
   for (const announcer of announcers) {
     if (!announcer.element.isConnected || closest(announcer.element, HIDDEN_SELECTOR)) {
       continue
     }
+    const doc = ownerDocument(announcer.element)
+    const focused = doc.hasFocus() && activeElement(doc)?.localName !== 'iframe'
     const depth = getSharedDepth(announcer.element)
-    if (depth >= bestDepth) {
+    if (focused === bestFocused ? depth >= bestDepth : focused) {
+      bestFocused = focused
       best = announcer
       bestDepth = depth
     }
