@@ -173,6 +173,8 @@ export function runAppPlugins(records: AppPluginRecord[], app: AppContext, creat
   return records.length ? runConfiguredPlugins(records, app, created) : withoutPlugins(app, created)
 }
 
+const registered = new WeakMap<AppContext, Set<string>>()
+
 async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext, created: boolean): Promise<void> {
   const here = records.filter((record) => record.load)
   const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
@@ -183,9 +185,12 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   )
   const ranOn = ran.get(app) ?? []
   ran.set(app, ranOn)
-  for (const { name, file, dependsOn } of entries) ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
-  for (const { hooks } of entries) {
-    for (const [name, fn] of Object.entries(hooks ?? {}) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
+  const hooked = registered.get(app) ?? new Set<string>()
+  registered.set(app, hooked)
+  for (const { hooks, file } of entries) {
+    if (!hooks || (file && hooked.has(file))) continue
+    if (file) hooked.add(file)
+    for (const [name, fn] of Object.entries(hooks) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
       if (typeof fn === "function") app.hooks.hook(name, fn)
   }
   const rank = new Map(entries.map((entry, index) => [entry, index]))
@@ -209,13 +214,16 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
   const start = async (entry: Entry, dependencies: Promise<void>[]): Promise<void> => {
     if (dependencies.length) await Promise.all(dependencies)
     const setup = entry.setup
-    if (errors.length || !setup) return
+    if (errors.length) return
     try {
-      provide(
-        entry,
-        (await watchSlow("plugin", entry.name, undefined, () => timed("plugin", entry.name, () => setup(app)))) as
-          AppPluginResult | undefined,
-      )
+      if (setup)
+        provide(
+          entry,
+          (await watchSlow("plugin", entry.name, undefined, () => timed("plugin", entry.name, () => setup(app)))) as
+            AppPluginResult | undefined,
+        )
+      const { name, file, dependsOn } = entry
+      ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
     } catch (error) {
       fail(error)
     }

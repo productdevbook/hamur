@@ -213,3 +213,39 @@ test("navigateTo on an island page keeps the rules for another origin, a scheme,
   expect(opened).toEqual([["/docs/b", "_blank", "noopener=yes,noreferrer=yes"]])
   expect(loaded).toEqual([])
 })
+
+test("an island retries failed dependencies and skipped setups without duplicating hooks", async () => {
+  const logged = spyOn(console, "error").mockImplementation(() => {})
+  restores.push(() => logged.mockRestore())
+  const { app } = islandContext('{"route":"index","state":{}}', { baseURL: "/" })
+  const calls: string[] = []
+  const plugins = [
+    {
+      name: "session",
+      file: "session.ts",
+      load: async () => ({
+        default: {
+          setup() {
+            calls.push("session")
+            if (calls.length === 1) throw new Error("offline")
+          },
+          hooks: { "app:created": () => calls.push("created") },
+        },
+      }),
+    },
+    {
+      name: "cart",
+      file: "cart.ts",
+      load: async () => ({
+        default: {
+          dependsOn: ["session"],
+          setup: () => void calls.push("cart"),
+        },
+      }),
+    },
+  ]
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  await runIslandPlugins(plugins, app, ["cart.ts"])
+  expect(calls).toEqual(["session", "session", "cart", "created"])
+})
