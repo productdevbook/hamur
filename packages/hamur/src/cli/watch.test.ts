@@ -178,6 +178,26 @@ export default defineConfig(() => ({ framework: "fake", use: [module()] }));`,
   }
 }, 60_000)
 
+test("build --watch does not build again for its own output after the first config failed", async () => {
+  const app = await createApp({ "app/pages/index.ts": page("one") }, "export default (")
+  apps.push(app)
+  const run = watching("build", app.root)
+  try {
+    await run.until(() => run.output().includes("Watching for changes"), "the watcher")
+    await app.write(
+      "hamur.config.ts",
+      `import { defineConfig } from "hamur";
+export default defineConfig(() => ({ framework: "fake", outputDir: "dist" }));`,
+    )
+    await run.until(() => run.output().includes("Rebuilt in"), "the build after the fix")
+    await Bun.sleep(2_000)
+    expect(count(run.output(), "Rebuilt in")).toBe(1)
+  } finally {
+    run.child.kill("SIGTERM")
+    await run.child.exited
+  }
+}, 60_000)
+
 test("generate --watch reprerenders on a change", async () => {
   const app = await createApp({ "app/pages/index.ts": page("one") })
   apps.push(app)

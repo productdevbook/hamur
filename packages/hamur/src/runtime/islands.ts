@@ -84,6 +84,8 @@ export function serverMarked(root: {
   ]
 }
 
+export type SwapKind = "push" | "replace" | "pop"
+
 /** What the islands runtime gives the swap module. */
 export interface SwapHost {
   /** The prefix of the build's files, from which a swap takes the next page's scripts; `undefined` when `app.buildAssetsDir` is the root, where any file could be. */
@@ -94,8 +96,8 @@ export interface SwapHost {
   /** `payload.path` of the document. */
   path?: string | undefined
   viewTransition?: ViewTransitionOption | undefined
-  /** Islands that connect after this call read the route of the payload's text and the state keys the store does not hold yet; `sent` is the number its request was sent with (`noteCall`). */
-  adopt(payload: string | null | undefined, sent: number): void
+  /** Islands that connect after this call read the route of the payload's text and the state keys the store does not hold yet; `sent` is the number its request was sent with (`noteCall`), `action` what the swap's `page:start` and `page:finish` say. */
+  adopt(payload: string | null | undefined, sent: number, action: SwapKind): void
   /** Begins the announcement of a swap that is on screen; the function it returns announces the text. Without it, as under `app.routeAnnouncer: false`, the swap says nothing. */
   announce?(): ((message: () => string) => void) | undefined
   /** Gives a kept island's live root new props, through the `updateIsland` of the adapter entry that hydrated it; a no-op for an entry without it. */
@@ -440,7 +442,9 @@ export function startIslands(
       ),
     )
   globals[appGlobal("_islands")] = contextOf
-  const started = new WeakSet<Element>()
+  // The mark of each element's start: one that left the document loses it, and what that start still waits for does nothing.
+  const started = new WeakMap<Element, object>()
+  const taken = new WeakSet<Element>()
   // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
   const emptied = new WeakSet<Element>()
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
@@ -488,20 +492,34 @@ export function startIslands(
     connectedCallback(): void {
       const name = libraryOf(this)
       if (name === undefined || started.has(this)) return
-      started.add(this)
-      const report = (error: unknown) => reportThrough(contextOf, this, error)
+      const mark = {}
+      started.set(this, mark)
+      const stale = () => started.get(this) !== mark
+      const report = (error: unknown) => {
+        if (!stale()) reportThrough(contextOf, this, error)
+      }
       const context = appLibraries.includes(name)
         ? contextOf
         : () => contextWithoutApp(name, islandRoute(payload), base)
-      hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
+      hydrateElement(this, entryOf(name), context, load, {
+        fresh: emptied.has(this),
+        taking: () => taken.add(this),
+        failed: report,
+        stale,
+      }).catch(report)
     }
     disconnectedCallback(): void {
-      const name = libraryOf(this)
-      const entry = name === undefined ? undefined : loadedEntries.get(name)
+      if (!started.has(this)) return
+      const entry = taken.has(this) ? loadedEntries.get(this.getAttribute("library")!) : undefined
       if (entry)
         releaseElement(this, entry, () => {
           started.delete(this)
+          taken.delete(this)
           emptied.add(this)
+        })
+      else
+        queueMicrotask(() => {
+          if (!this.isConnected) started.delete(this)
         })
     }
   }

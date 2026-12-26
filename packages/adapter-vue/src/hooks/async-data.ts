@@ -19,6 +19,7 @@ import {
   asyncDataKey,
   fetchKey,
   isHandlerReference,
+  isOpaqueBody,
   isPending,
   resolveCallOptions,
   requireApp,
@@ -392,10 +393,16 @@ function fetchWith<T, R, K extends keyof T & string, D>(
   }
   if (getCurrentScope()) onScopeDispose(() => requests.clear())
   const key = fixed ? (fixedKey ?? fetchKey(toValue(url), request())) : keyOf
-  const watched =
-    fixedKey !== undefined && sources !== false
-      ? [...(sources ?? []), () => fetchKey(toValue(url), request())]
-      : sources
+  // Under a fixed key the watch only has to notice a change: a body that cannot be read counts by identity.
+  const readable = () => {
+    const resolved = request()
+    return fetchKey(toValue(url), isOpaqueBody(resolved.body) ? { ...resolved, body: undefined } : resolved)
+  }
+  const opaque = () => {
+    const sent = deepToValue(body)
+    return isOpaqueBody(sent) ? sent : undefined
+  }
+  const watched = fixedKey !== undefined && sources !== false ? [...(sources ?? []), readable, opaque] : sources
   return keyedAsyncData<T, R, K, D>(
     key,
     handlerFor,

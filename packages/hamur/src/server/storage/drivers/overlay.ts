@@ -48,6 +48,8 @@ export function overlayDriver(
   })
   const serial = keyedLock()
   const [first, ...lower] = layers as [StorageDriver, ...StorageDriver[]]
+  // `clear` of a `noClear` mount does nothing to its own values.
+  const keepsOwn = configs[0]!.noClear === true
 
   async function fallThrough<T>(
     key: string,
@@ -100,12 +102,19 @@ export function overlayDriver(
       for (const key of await keysBelow(prefix)) if (!hidden.has(key)) keys.add(key)
       return [...keys, ...marks].sort()
     },
+    // `first.clear` would take the marks with it, so each key is removed as `removeItem` removes it.
     async clear(prefix) {
-      const below = [...new Set(await keysBelow(prefix))]
-      await first.clear(prefix)
-      for (let i = 0; i < below.length; i += WRITE_CONCURRENCY) {
+      const below = new Set(await keysBelow(prefix))
+      const own = keepsOwn ? [] : (await first.getKeys(prefix)).filter((key) => !isTombstone(key))
+      const keys = [...new Set([...below, ...own])]
+      for (let i = 0; i < keys.length; i += WRITE_CONCURRENCY) {
         await Promise.all(
-          below.slice(i, i + WRITE_CONCURRENCY).map((key) => serial(key, () => first.setItem(tombstone(key), MARK))),
+          keys.slice(i, i + WRITE_CONCURRENCY).map((key) =>
+            serial(key, async () => {
+              if (below.has(key)) await first.setItem(tombstone(key), MARK)
+              if (!keepsOwn) await first.removeItem(key)
+            }),
+          ),
         )
       }
     },

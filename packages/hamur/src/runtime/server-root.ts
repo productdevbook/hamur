@@ -152,13 +152,13 @@ function quiet<T>(promise: Promise<T>): Promise<T> {
 const refused = (message: string) => quiet(Promise.reject(new Error(message)))
 
 /** The inner answer a handler did not return: its body is never read, so its render stops. */
-function discard(inner: Promise<Response> | undefined, kept: Response): void {
+function discard(inner: Promise<Response> | undefined, kept: Response | undefined): void {
   void inner?.then(
     (response) => {
       if (
         response !== kept &&
         response.body &&
-        response.body !== kept.body &&
+        response.body !== kept?.body &&
         !response.bodyUsed &&
         !response.body.locked
       )
@@ -342,14 +342,23 @@ export function runRequestList(
         return (passed = response)
       }))
     }
+    const instead = async (value: unknown): Promise<Response> => {
+      let kept: Response | undefined
+      try {
+        return (kept = await answer(value))
+      } finally {
+        discard(called, kept)
+      }
+    }
     let value: unknown
     try {
       value = await run(step, () => step.server!({ event, input: undefined, context: event.context, next }))
     } catch (error) {
-      if (!isRedirect(error) && !isRewrite(error)) throw error
-      return answer(error)
+      if (isRedirect(error) || isRewrite(error)) return instead(error)
+      discard(called, undefined)
+      throw error
     }
-    if (value !== undefined && value !== passed) return answer(value)
+    if (value !== undefined && value !== passed) return instead(value)
     return called ? after(await called, before) : from(index + 1)
   }
   return from(0)

@@ -37,6 +37,8 @@ interface ListState {
   loads: Map<string, DocumentLoad>
   /** The browser's failed names, with the documents that show them as unknown; none yet when the payload named the file. */
   failed: Map<string, Set<string>>
+  /** The browser's names whose stylesheet did not load. */
+  unstyled: Set<string>
   watching: boolean
 }
 
@@ -47,7 +49,14 @@ function stateOf(list: DocumentFiles): ListState {
   if (!state)
     states.set(
       list,
-      (state = { loaded: new Map(), files: new Map(), loads: new Map(), failed: new Map(), watching: false }),
+      (state = {
+        loaded: new Map(),
+        files: new Map(),
+        loads: new Map(),
+        failed: new Map(),
+        unstyled: new Set(),
+        watching: false,
+      }),
     )
   return state
 }
@@ -126,6 +135,7 @@ export function documentComponents<Component>(
     } else if (loaded.has(name)) {
       components[name] = loaded.get(name) as Component
       if (app && !inBrowser()) noteDocumentComponent(app, name)
+      if (state.unstyled.has(name)) void loadStyled(state.unstyled, name, () => {})
     } else if (failedHere?.has(name)) throw failedHere.get(name)
     else if (failed.has(name) && gaveUp(state, name, value)) watchPages(state, app)
     else missing.push(name)
@@ -227,11 +237,11 @@ function report(error: unknown): void {
 }
 
 function loadFile(list: DocumentFiles, name: string, linked = false): Promise<void> {
-  const { loaded, files, failed } = stateOf(list)
+  const { loaded, files, failed, unstyled } = stateOf(list)
   let file = files.get(name)
   if (!file) {
     const load = list[name]!
-    const module = linked || !inBrowser() ? load() : loadStyled(name, load)
+    const module = linked || !inBrowser() ? load() : loadStyled(unstyled, name, load)
     const own = module.then(
       (exports) => {
         if (files.get(name) === own) files.delete(name)
@@ -255,13 +265,16 @@ function loadFile(list: DocumentFiles, name: string, linked = false): Promise<vo
 const SHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const PAGE_KEY = /^(?:route|error|not-found|outlet-not-found|template|pending)\//
 const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
-const styles = /* @__PURE__ */ new WeakMap<Element, Promise<void>>()
+/** Of each link made here, whether its stylesheet failed. */
+const styles = /* @__PURE__ */ new WeakMap<Element, Promise<boolean>>()
 
-/** The component's stylesheet linked, then its module imported; settles once both loaded. */
-async function loadStyled(name: string, load: () => Promise<{ default: unknown }>): Promise<{ default: unknown }> {
+/** The component's stylesheet linked and `load` run beside it; settles once both did. A stylesheet that failed is linked again by the next use. */
+async function loadStyled<T>(unstyled: Set<string>, name: string, load: () => T | Promise<T>): Promise<T> {
+  unstyled.delete(name)
   // Without the chunk graph the import fails with its error.
-  const link = await linkStyle(name).catch(() => undefined)
-  const [module] = await Promise.all([load(), link && styles.get(link)])
+  const link = await linkStyle(name).catch((): undefined => void unstyled.add(name))
+  const [module, failed] = await Promise.all([load(), link && styles.get(link)])
+  if (failed) unstyled.add(name)
   return module
 }
 
@@ -299,12 +312,13 @@ async function linkStyle(name: string): Promise<Element | undefined> {
   styles.set(
     link,
     new Promise((resolve) => {
-      link.addEventListener("load", () => resolve(), { once: true })
+      link.addEventListener("load", () => resolve(false), { once: true })
       link.addEventListener(
         "error",
         () => {
           logClient("error", `[hamur] The stylesheet ${url} did not load.`)
-          resolve()
+          link.remove()
+          resolve(true)
         },
         { once: true },
       )

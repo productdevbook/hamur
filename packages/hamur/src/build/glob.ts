@@ -1,8 +1,9 @@
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { formatPosition } from "../config/errors.ts"
 import { importsMatch } from "./imports.ts"
 import { position, parseFirst } from "./asset-url.ts"
 import { sha256Hex } from "./asset-name.ts"
+import { matchFiles } from "./build-reads.ts"
 import type { HamurContext } from "./context.ts"
 import { libraryGlobFiles } from "./island-imports.ts"
 import { islandOfFile, islandReferenceServerFile } from "./islands.ts"
@@ -105,33 +106,21 @@ export async function globFiles(
   const { buildDir, outputDir } = hamur.options
   const form = (text: string) => resolveForm(hamur, importer, text.replace(/^!/, ""))!
   const positive = spec.patterns.filter((pattern) => !pattern.startsWith("!"))
-  const negative = spec.patterns
-    .filter((pattern) => pattern.startsWith("!"))
-    .map((pattern) => new Bun.Glob(slashes(form(pattern).absolute)))
+  const negative = spec.patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => form(pattern).absolute)
   const keyed = spec.base === undefined ? undefined : resolveForm(hamur, importer, spec.base)!
   const inPackages = positive.some((pattern) => pattern.includes("node_modules"))
-  const found = new Map<string, string>()
-  for (const pattern of positive) {
-    const resolved = form(pattern)
-    const { cwd, glob } = split(resolved.absolute)
-    try {
-      for await (const name of new Bun.Glob(glob).scan({ cwd, dot: spec.exhaustive, onlyFiles: true })) {
-        const file = join(cwd, name)
-        const segments = slashes(name).split("/")
-        if (
-          !spec.exhaustive &&
-          (segments.includes(".git") ||
-            (!inPackages && segments.includes("node_modules")) ||
-            file.startsWith(buildDir + sep) ||
-            file.startsWith(outputDir + sep))
-        )
-          continue
-        if (file === importer || found.has(file) || negative.some((glob) => glob.match(slashes(file)))) continue
-        found.set(file, keyed ? relativeKey(keyed.absolute, file) : resolved.key(file))
-      }
-    } catch {}
-  }
-  const listed = [...found].sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+  const forms = positive.map(form)
+  const found = await matchFiles(hamur, {
+    parts: forms.map(({ absolute }) => split(absolute)),
+    without: negative,
+    dot: spec.exhaustive,
+    skipNames: spec.exhaustive ? [] : [".git", ...(inPackages ? [] : ["node_modules"])],
+    skipDirs: spec.exhaustive ? [] : [buildDir, outputDir],
+  })
+  const listed = [...found]
+    .filter(([file]) => file !== importer)
+    .map(([file, part]): [string, string] => [file, keyed ? relativeKey(keyed.absolute, file) : forms[part]!.key(file)])
+    .sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
   // A query asks for something made from the file, such as its text or its URL, not for the module.
   return spec.query === "" ? libraryGlobFiles(hamur, importer, listed) : listed
 }

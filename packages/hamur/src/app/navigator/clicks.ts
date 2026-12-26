@@ -213,19 +213,20 @@ export function createClicks(parent: ClicksState) {
       return true
     }
     const click = ++clickCounter
+    const seen = state.navigations
+    const stillWanted = () => !state.destroyed && click === clickCounter && seen === state.navigations
     if (
       options.mask === undefined &&
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
-      const seen = state.navigations
       nextTask(() => {
-        if (!state.destroyed && click === clickCounter && seen === state.navigations) begin()
+        if (stillWanted()) begin()
       })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (!state.destroyed && click === clickCounter) begin()
+      if (stillWanted()) begin()
     })
     return true
   }

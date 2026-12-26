@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join, sep } from "node:path"
 import type { IslandEntry } from "../scan/islands.ts"
 import type { HamurContext } from "./context.ts"
-import { SPECIFIERS } from "./island-imports.ts"
+import { islandSpecifiers } from "./island-imports.ts"
 import { islandOfFile } from "./islands.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
@@ -18,10 +18,10 @@ function importedIslands(hamur: HamurContext, island: IslandEntry, path: string,
   const keys = new Set<string>()
   const seen = new Set<string>()
   const read = (from: string, text: string): void => {
-    for (const [, , specifier] of text.matchAll(SPECIFIERS)) {
-      if (!/^[.#/]/.test(specifier!)) continue
+    for (const specifier of islandSpecifiers(text, from === path ? undefined : from)) {
+      if (!/^[.#/]/.test(specifier)) continue
       try {
-        const file = Bun.resolveSync(specifier!, dirname(from))
+        const file = Bun.resolveSync(specifier, dirname(from))
         if (seen.has(file) || !MODULE.test(file) || file.includes(`${sep}node_modules${sep}`)) continue
         seen.add(file)
         const found = islandOfFile(hamur, file)

@@ -7,11 +7,24 @@ import type { HamurContext } from "./context.ts"
 import { fileLibraries, type FileLibraries, type LibraryFolder } from "./island-plugins.ts"
 import { foreignIslands, islandOfFile } from "./islands.ts"
 import { sourceDirs } from "./layers.ts"
+import { jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
-// The specifier is only looked at: taken, the end of a string such as "An import" would hide the import after it.
-export const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(?=(["'])([^"'\n]+)\1)/g
+const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
+
+export function* islandSpecifiers(source: string, file?: string): Generator<string> {
+  const blocks =
+    file && /\.(?:vue|svelte)$/.test(file) ? scriptBlocks(source) : [{ start: 0, end: source.length, lang: undefined }]
+  for (const { start, end, lang } of blocks) {
+    const code = mask(source.slice(start, end), { jsx: lang === undefined ? jsxOf(file ?? "") : lang.endsWith("x") })
+    for (const match of code.matchAll(SPECIFIERS)) {
+      const close = start + match.index + match[0].length - 1
+      yield source.slice(close - match[2]!.length, close)
+    }
+  }
+}
+
 const COMPONENT = /\.(?:[jt]sx|vue|svelte)$/
 const EXTENSION = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/
 
@@ -106,8 +119,7 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
       srcDirs.some((dir) => path.startsWith(`${dir}${sep}`)),
     transform(code, { path, source }) {
       const from = libraries.folderOf(path)
-      for (const found of (source ?? code).matchAll(SPECIFIERS)) {
-        const specifier = found[2]!
+      for (const specifier of islandSpecifiers(source ?? code, path)) {
         if (!/^[.#/]/.test(specifier)) continue
         let file: string
         try {

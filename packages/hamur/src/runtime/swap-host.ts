@@ -25,7 +25,7 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
     baseURL,
     path: runtime.path,
     viewTransition,
-    adopt(text, sent) {
+    adopt(text, sent, action) {
       const payload = runtime.adopt(text, sent)
       const documents = (globalThis as Record<string, unknown>)[appGlobal("_documents")] as
         { names?: readonly string[] } | undefined
@@ -47,13 +47,13 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
         bounded(
           Promise.all([waited, swapped]).then(async ([, [{ app, route }, { callIslandHook, runIslandPlugins }]]) => {
             if (listed.length) await runIslandPlugins(runtime.plugins, app, listed)
-            return callIslandHook(app, "page:start", route)
+            return callIslandHook(app, "page:start", route, action)
           }),
           pluginWait,
         )
           .then(() => swapped)
           .then(
-            ([{ app, route }, { callIslandHook }]) => void callIslandHook(app, "page:finish", route),
+            ([{ app, route }, { callIslandHook }]) => void callIslandHook(app, "page:finish", route, action),
             (error: unknown) => logClient("error", error),
           ),
       )

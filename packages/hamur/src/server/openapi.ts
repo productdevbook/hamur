@@ -366,7 +366,7 @@ function operationIds(
   meta: HandlerMeta,
   methods: string[],
   routeVariants: Variant[],
-  used: Map<string, number>,
+  used: Set<string>,
 ): Operation[] {
   const fullest = routeVariants[routeVariants.length - 1]!
   const operations: Operation[] = []
@@ -375,16 +375,16 @@ function operationIds(
       const suffix =
         variant === fullest ? "" : `Without${variant.absent.map((name) => capitalize(camelCase([name]))).join("")}`
       let id = `${meta.operationId ?? camelCase([method, ...withoutParts(route.name, variant.absent)])}${suffix}`
-      const count = (used.get(id) ?? 0) + 1
-      used.set(id, count)
-      if (count > 1) {
+      if (used.has(id)) {
+        let count = 2
+        while (used.has(`${id}_${count}`)) count++
         warnOnce(
           `operationId ${id} ${route.path} ${method}`,
           diagnostic(HAMUR_W2030, { id, method, path: variant.path, count }),
         )
         id = `${id}_${count}`
-        used.set(id, (used.get(id) ?? 0) + 1)
       }
+      used.add(id)
       operations.push({ method, variant, id })
     }
   }
@@ -533,7 +533,7 @@ export async function getOpenAPIDocument({
   const components = new Components()
   const paths: Record<string, Record<string, unknown>> = {}
   const usedTags = new Set<string>()
-  const usedIds = new Map<string, number>()
+  const usedIds = new Set<string>()
   let validates = false
   let authorizes = false
   const resources = new Map<string, string[]>()

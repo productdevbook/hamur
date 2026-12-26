@@ -18,7 +18,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
+import { prerenderFields, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { renderedDocumentComponents } from "../../app/document-names.ts"
 import {
@@ -238,7 +238,7 @@ export async function standaloneResponse(
     config: configsOf(event).config,
     serverRendered: true,
     ...(page.props ? { error: page.props } : {}),
-    ...(isPrerender(inputOf(event)) ? { prerendered: true } : {}),
+    ...prerenderFields(inputOf(event)),
     ...(isDraftRequest(event) ? { draft: true } : {}),
     ...(await buildIdField()),
     ...deploymentField,
@@ -297,6 +297,7 @@ export async function standaloneResponse(
   })
   const result = bare ? rendered : await placePrehydrate(rendered, app, nonce, scriptHashes)
   sealResponse(app, ignoredWrite(url))
+  if (!bare) payload.state = app.state.dump()
   const documentNames = renderedDocumentComponents(app)
   const clientNames = context.resumes ? [] : clientDocumentComponents(manifest, documentNames)
   if (clientNames.length) payload.documentComponents = clientNames

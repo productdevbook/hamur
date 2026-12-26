@@ -125,6 +125,7 @@ export const ISLAND_ELEMENTS_RULE = `${ISLAND_ELEMENT},${SLOT_ELEMENT}{display:c
 const ISLAND_ELEMENTS_STYLE = { style: [{ key: "hamur-elements", innerHTML: ISLAND_ELEMENTS_RULE }] }
 
 const connected = new WeakSet<object>()
+const styled = new WeakSet<object>()
 const serverIslands = new WeakMap<AppContext, Element[]>()
 
 /** The client entry, before the page hydrates: the island elements the server wrote under `root`, for the islands runtime. */
@@ -137,23 +138,31 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
  * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts. It imports the
  * runtime through `__<appId>_import`, which the chunk graph installs, or `hamur dev`'s client entry, else by its specifier. A page
  * whose client entry waits for an event gives a function that starts it, called when the first island hydrates; its server wrote
- * the style.
+ * the style. After a failed import the next call loads it again.
  */
 export function connectIslands(app: AppContext | (() => Promise<AppContext>)): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
   // An island page's app may hold no head; the server wrote the style with the page's islands.
-  if (typeof app !== "function" && peekPart("head")) app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
+  if (typeof app !== "function" && !styled.has(app) && peekPart("head")) {
+    styled.add(app)
+    app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
+  }
   const specifier = `${chunkPrefix()}islands-runtime`
   const load = (globalThis as Record<string, unknown>)[appGlobal("_import")] as
     ((specifier: string) => Promise<unknown>) | undefined
   const loading = load ? load(specifier) : import(/* @hamur-ignore */ specifier)
   loading
-    .then((runtime) =>
-      (runtime as { defineIslands(options: { app: typeof app; server: readonly Element[] }): void }).defineIslands({
-        app,
-        server: (typeof app !== "function" && serverIslands.get(app)) || [],
-      }),
+    .then(
+      (runtime) =>
+        (runtime as { defineIslands(options: { app: typeof app; server: readonly Element[] }): void }).defineIslands({
+          app,
+          server: (typeof app !== "function" && serverIslands.get(app)) || [],
+        }),
+      (error: unknown) => {
+        connected.delete(app)
+        throw error
+      },
     )
     .catch((error: unknown) => logClient("error", error))
 }

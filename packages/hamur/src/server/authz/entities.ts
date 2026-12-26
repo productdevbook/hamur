@@ -150,6 +150,11 @@ export function toRecord(
   return record
 }
 
+/** The ids one check added to the calls of the sources; an id another check had asked for is that check's. */
+export interface Tally {
+  entities: number
+}
+
 /** The entities of one request: each read once, the ids requested in one microtask turn in one call per type. */
 export class RequestEntities {
   readonly set: AuthzSet
@@ -176,14 +181,9 @@ export class RequestEntities {
       this.#actions.set(uidKey({ type, id }), { uid: { type, id }, attrs: EMPTY, parents: groups })
   }
 
-  /** The ids given to sources so far. */
-  get requested(): number {
-    return this.#requested
-  }
-
   /** The entity, or `undefined` when it does not exist. */
-  async find(uid: EntityRef): Promise<Entity | undefined> {
-    await this.#load([uid])
+  async find(uid: EntityRef, tally?: Tally): Promise<Entity | undefined> {
+    await this.#load([uid], tally)
     return this.#known.get(uidKey(uid))
   }
 
@@ -191,21 +191,21 @@ export class RequestEntities {
    * The decision. The policies run on what is loaded; a run that read something not loaded yet is discarded, what
    * it read is loaded, and the policies run again. A principal or resource that does not exist is a deny.
    */
-  async evaluate(request: AuthzRequest, policies: readonly PolicyEntry[]): Promise<AuthzResult> {
+  async evaluate(request: AuthzRequest, policies: readonly PolicyEntry[], tally?: Tally): Promise<AuthzResult> {
     const subjects = [request.principal, request.resource]
-    await this.#load(subjects)
+    await this.#load(subjects, tally)
     if (subjects.some((uid) => !this.#known.get(uidKey(uid)))) return { decision: "deny", determining: [], errors: [] }
-    return this.settle((entities) => evaluate(request, policies, entities))
+    return this.settle((entities) => evaluate(request, policies, entities), tally)
   }
 
   /** Runs `read` until it reads nothing that is not loaded; what it returned before that is discarded. */
-  async settle<T>(read: (entities: EntityStore) => T): Promise<T> {
+  async settle<T>(read: (entities: EntityStore) => T, tally?: Tally): Promise<T> {
     for (;;) {
       const unread = new Map<string, EntityRef>()
       const unwalked = new Map<string, EntityRef>()
       const result = read({ get: (uid) => this.#view(uid, unread, unwalked) })
       if (!unread.size && !unwalked.size) return result
-      await Promise.all([this.#load(unread.values()), this.#walk([...unwalked.values()])])
+      await Promise.all([this.#load(unread.values(), tally), this.#walk([...unwalked.values()], tally)])
     }
   }
 
@@ -238,16 +238,16 @@ export class RequestEntities {
     return (this.#types.get(uid.type)?.ancestors.size ?? 0) > 0
   }
 
-  async #load(uids: Iterable<EntityRef>): Promise<void> {
+  async #load(uids: Iterable<EntityRef>, tally?: Tally): Promise<void> {
     const pending = new Set<Promise<void>>()
     for (const uid of uids) {
-      const loading = this.#request(uid)
+      const loading = this.#request(uid, tally)
       if (loading) pending.add(loading)
     }
     await Promise.all(pending)
   }
 
-  #request(uid: EntityRef): Promise<void> | undefined {
+  #request(uid: EntityRef, tally?: Tally): Promise<void> | undefined {
     const key = uidKey(uid)
     if (this.#known.has(key)) return undefined
     const held = this.#loading.get(key)
@@ -272,6 +272,7 @@ export class RequestEntities {
       this.#batches.set(uid.type, (batch = { ids, done }))
     }
     batch.ids.add(uid.id)
+    if (tally) tally.entities++
     this.#loading.set(key, batch.done)
     return batch.done
   }
@@ -381,10 +382,13 @@ export class RequestEntities {
   }
 
   /** Loads the parent chains of `roots` together, one round per level. */
-  async #walk(roots: readonly EntityRef[]): Promise<void> {
+  async #walk(roots: readonly EntityRef[], tally?: Tally): Promise<void> {
     let walks = roots.map((root) => ({ root, seen: new Set([uidKey(root)]), level: [root] }))
     for (let depth = 1; walks.length; depth++) {
-      await this.#load(walks.flatMap((walk) => walk.level))
+      await this.#load(
+        walks.flatMap((walk) => walk.level),
+        tally,
+      )
       walks = walks.filter((walk) => {
         const next: EntityRef[] = []
         for (const uid of walk.level)
