@@ -41,6 +41,7 @@ export class ValueList {
 }
 
 interface Selection {
+  enabled: boolean
   model: TreeModel
   value: unknown[]
   cascadeValue: TreeCascadeValue
@@ -133,6 +134,7 @@ export class ChildLoader {
     const lifetime = this.lifetime
     const apply = (loaded: boolean): boolean => {
       const current = this.getParams().getSelection()
+      if (!current.enabled) return false
       const next = compute(current, loaded)
       if (!next) return false
       if (current.cascadeValue === 'leaves' && this.getParams().loadChildren) {

@@ -505,6 +505,7 @@ describe('<Treegrid />', () => {
         parent: () => user.click(check('docs')),
         leaf: () => user.click(check('readme')),
         update: () => setProps({ rootProps: { ...rootProps, value: ['readme'] } }),
+        disable: () => setProps({ rootProps: { ...rootProps, disabled: true } }),
         finish: async () => {
           await act(async () => {
             gate.resolve(['guide'])
@@ -523,6 +524,15 @@ describe('<Treegrid />', () => {
       await pending.finish()
       await waitFor(() => expect(pending.onValueChange).toHaveBeenCalledTimes(2))
       expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['guide', 'readme'])
+    })
+
+    it('does not select leaves when disabled during loading', async () => {
+      const pending = await lazySelection()
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.disable()
+      await pending.finish()
+      expect(pending.onValueChange).not.toHaveBeenCalled()
     })
 
     it('adds loaded leaves to the latest controlled selection', async () => {
