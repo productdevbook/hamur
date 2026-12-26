@@ -69,11 +69,12 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
   read() {
     this.watch?.drain()
     if (this.cached && this.cached[0].element.isConnected) return this.cached
-    this.invalidate()
+    if (this.cached) this.invalidate()
     const list = Array.from(this.items.values()).filter((item) => item.element.isConnected)
     const { rank } = this
-    list.sort((a, b) =>
-      (rank && rank(a) - rank(b)) || (a === b ? 0 : follows(a.element, b.element) ? -1 : 1),
+    list.sort(
+      (a, b) =>
+        (rank && rank(a) - rank(b)) || (a === b ? 0 : follows(a.element, b.element) ? -1 : 1),
     )
     if (list.length && list.length === this.items.size) {
       let root = list[0].element.parentNode
@@ -81,10 +82,14 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
         while (root && !root.contains(item.element)) root = root.parentNode
       }
       if (root) {
-        this.watch = observe(root, (node) => list.some((item) => node.contains(item.element)), () => {
-          this.invalidate()
-          if (this.notify) queueMicrotask(this.notify)
-        })
+        this.watch = observe(
+          root,
+          (node) => list.some((item) => node.contains(item.element)),
+          () => {
+            this.invalidate()
+            if (this.notify) queueMicrotask(this.notify)
+          },
+        )
         if (this.watch) this.cached = list
       }
     }
