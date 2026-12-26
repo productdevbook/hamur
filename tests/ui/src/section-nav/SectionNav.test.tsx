@@ -354,6 +354,20 @@ describe('<SectionNav />', () => {
       expectOver(indicator(), link('code'), expect)
     })
 
+    it('follows direction above a mounted Suspense boundary', async () => {
+      await render(
+        <div data-testid="direction" dir="ltr">
+          <React.Suspense fallback={null}>
+            <Nav active="code" />
+          </React.Suspense>
+        </div>,
+      )
+      await layout()
+      byTestId('direction').dir = 'rtl'
+      await layout()
+      expectOver(indicator(), link('code'), expect)
+    })
+
     it('moves to another active Link with no hidden step and no resize mark', async () => {
       const { setProps } = await render(<Nav active="code" />)
       await layout()
