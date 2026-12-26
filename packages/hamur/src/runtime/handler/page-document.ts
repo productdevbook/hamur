@@ -89,6 +89,43 @@ export function documentMode(
   return mode
 }
 
+interface PolicyAssets {
+  integrity: string[]
+  policies: Map<string, string>
+}
+
+// A document context owns one manifest and policy. Only build scripts can key a policy variant.
+const selections = new WeakMap<DocumentContext, WeakMap<object, Map<number, PolicyAssets>>>()
+
+function sourcesFor(
+  context: DocumentContext,
+  assets: { entry: string; js: string[]; fixed?: boolean },
+  bare: boolean,
+  registered: boolean,
+) {
+  let variants: Map<number, PolicyAssets> | undefined
+  if (assets.fixed) {
+    let routes = selections.get(context)
+    if (!routes) selections.set(context, (routes = new WeakMap()))
+    variants = routes.get(assets)
+    if (!variants) routes.set(assets, (variants = new Map()))
+  }
+  const key = Number(bare) + 2 * Number(registered)
+  let found = variants?.get(key)
+  if (!found) {
+    const { manifest } = context
+    const registration = registered ? registrationOf(manifest) : undefined
+    const integrity: string[] = []
+    for (const url of [...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])]) {
+      const digest = manifest.integrity?.[url]
+      if (digest) integrity.push("'" + digest + "'")
+    }
+    found = { integrity, policies: new Map() }
+    variants?.set(key, found)
+  }
+  return found
+}
+
 /**
  * A hash document lists the import map, the `useHead` scripts and the adapter's, each recorded where it is written; a
  * prerendered one carries a `<meta>`. With `build.sri` the digests of the entry and its `modulepreload` links join them.
@@ -102,25 +139,30 @@ export async function documentPolicy(
   adapterHashes: readonly string[],
   bare: boolean,
   path: string,
-  assets: { entry: string; js: string[] },
+  assets: { entry: string; js: string[]; fixed?: boolean },
   registered = false,
+  fixedScripts?: string[],
 ): Promise<DocumentPolicy> {
   const { dev, csp, cspHeader, manifest, importMapSource, earlyText, devScripts } = context
   if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
   const registration = registered ? registrationOf(manifest) : undefined
-  const integrity: string[] = []
-  for (const url of [...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])]) {
-    if (manifest.integrity?.[url]) integrity.push(`'${manifest.integrity[url]}'`)
-  }
-  for (const digest of scriptDigestsOf(head)) integrity.push(digest)
+  const selected = sourcesFor(context, assets, bare, registered)
+  const digests = scriptDigestsOf(head)
+  const integrity = digests.length ? [...selected.integrity, ...digests] : selected.integrity
   const hashes: string[] = []
   if (importMapSource && !bare) hashes.push(await (context.importMapHash ??= cspHash(importMapSource)))
   if (registration?.importMapSource && bare)
     hashes.push(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
   if (earlyText && !bare) hashes.push(await (context.earlyHash ??= cspHash(earlyText)))
-  for (const text of inlineScriptsOf(head)) hashes.push(await cspHash(text))
+  const inline = inlineScriptsOf(head)
+  for (const text of inline) hashes.push(await cspHash(text))
+  const fixed =
+    fixedScripts &&
+    fixedScripts.length === adapterHashes.length &&
+    fixedScripts.every((hash, i) => hash === adapterHashes[i])
   for (const hash of adapterHashes) hashes.push(hash)
-  const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
+  const styles = inlineStylesOf(head)
+  const styleHashes = styles.length ? await Promise.all([...new Set(styles)].map((text) => cspHash(text))) : []
   if (isPrerender(inputOf(event)))
     return csp!.reportOnly
       ? { path }
@@ -128,8 +170,14 @@ export async function documentPolicy(
   const recorded = dev
     ? new Set([...hashes, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
     : undefined
+  const key = fixed && !dev && !digests.length && !inline.length && !styles.length ? hashes.join(" ") : undefined
+  let policy = key === undefined ? undefined : selected.policies.get(key)
+  if (policy === undefined) {
+    policy = cspPolicy(csp!, { hashes, styleHashes, integrity })
+    if (key !== undefined) selected.policies.set(key, policy)
+  }
   return {
-    header: [cspHeader!, cspPolicy(csp!, { hashes, styleHashes, integrity })],
+    header: [cspHeader!, policy],
     ...(recorded ? { recorded } : {}),
     path,
   }
