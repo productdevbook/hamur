@@ -7,11 +7,12 @@ import { HAMUR_E4706 } from "./diagnostics/HAMUR_E4706.ts"
 import type { RouteRecord } from "hamur/kit"
 import {
   builtClient,
-  builtClients,
+  type BuildState,
   builtPublicPath,
   clientComponentsOf,
   freshState,
   mappingOf,
+  releaseBuild,
   setClientComponents,
   setMapping,
   setPageFiles,
@@ -78,10 +79,10 @@ export function symbolMapping(
 
 export { RENDER_CONTEXTS } from "./render-edges.ts"
 
-/** `Adapter.renderImports`: `renderEdges` of the production client build whose segments are in the metafile. */
+const clients = new WeakMap<Bun.BuildMetafile, BuildState>()
+
 export function renderImports({ metafile, cwd }: RenderImportsInput): Record<string, string[]> {
-  const inputs = new Set(Object.keys(metafile.inputs).map((key) => resolve(cwd, key)))
-  const state = builtClients().find((candidate) => [...candidate.segments.keys()].some((path) => inputs.has(path)))
+  const state = clients.get(metafile)
   return state ? renderEdges(state.segments, state.files, metafile, cwd) : {}
 }
 
@@ -140,6 +141,9 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
       if (!server && ctx.dev)
         build.onResolve({ filter: /^@hamur\/adapter-qwik\/dev$/ }, () => ({ path: DEV_MODULE, namespace: "file" }))
       if (server || ctx.dev) return
+      build.onEnd(({ metafile }) => {
+        if (metafile) clients.set(metafile, state)
+      })
       build.onResolve({ filter: SEGMENT }, ({ path, importer }) => {
         if (!importer) return undefined
         const absolute = segmentPath(resolve(dirname(importer), path))
@@ -174,6 +178,7 @@ export const qwikHooks: NonNullable<Adapter["hooks"]> = {
     const { buildDir, srcDir, layers, dev, app } = useHamur().options
     setSourceDirs(buildDir, [srcDir, ...layers.map((layer) => layer.srcDir)])
     const hamur = useHamur()
+    hamur.hooks.hook("close", () => releaseBuild(buildDir))
     setClientComponents(buildDir, () => hamur.clientComponents ?? [])
     if (!dev) return
     addDevServerHandler({
@@ -193,9 +198,12 @@ export const qwikHooks: NonNullable<Adapter["hooks"]> = {
   },
   "build:manifest": (manifest, client) => {
     const { buildDir } = useHamur().options
+    const state = builtClient(buildDir)
+    // Stable chunk names can give the manifest a different metafile from Bun's.
+    if (state) clients.set(client.metafile, state)
     setMapping(
       buildDir,
-      symbolMapping(builtClient(buildDir)?.segments ?? new Map(), client.metafile, process.cwd()),
+      symbolMapping(state?.segments ?? new Map(), client.metafile, process.cwd()),
       manifest.publicPath ?? "",
     )
   },

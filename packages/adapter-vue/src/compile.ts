@@ -246,8 +246,11 @@ export function compileComponent({ path, source, ssr, dev, hot, located, imports
   if (scoped) parts.push({ text: `_sfc_main.__scopeId = ${JSON.stringify(scopeId)};` })
 
   if (imports)
-    for (const index of descriptor.styles.keys())
-      parts.unshift({ text: `import ${JSON.stringify(`${STYLE_NAMESPACE}:${path}.${index}.css`)};` })
+    parts.unshift(
+      ...descriptor.styles.map((_, index) => ({
+        text: `import ${JSON.stringify(`${STYLE_NAMESPACE}:${path}.${index}.css`)};`,
+      })),
+    )
   const pieces: MapPiece[] = []
   let line = 0
   for (const { text, map, sourceLine, sourceColumn } of parts) {

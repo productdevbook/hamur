@@ -59,16 +59,26 @@ function dropImports(source: string, names: ReadonlySet<string>): string {
  * that only the removed code used go with it. Returns `source` itself when nothing changes.
  */
 export function dropDevOnly(source: string, adapter: string, syntax: "markup" | "call"): string {
+  return stripChildren(source, adapter, syntax)
+}
+
+/** The MDX caller already hides fenced examples. Markdown prose is not JavaScript around a JSX expression. */
+export function dropMdxChildren(source: string, adapter: string): string {
+  return stripChildren(source, adapter, "mdx")
+}
+
+function stripChildren(source: string, adapter: string, syntax: "markup" | "call" | "mdx"): string {
   if (!source.includes("DevOnly")) return source
   const names = localNames(source, adapter)
   if (!names.length) return source
   const edits: Edit[] = []
   const removed: string[] = []
-  if (syntax === "markup") {
+  if (syntax !== "call") {
+    const masked = syntax === "mdx" ? source : mask(source, { jsx: true })
     let at = 0
-    for (const found of source.matchAll(new RegExp(`<(?:${names.map(escape).join("|")})(?![\\w$.:-])`, "g"))) {
+    for (const found of masked.matchAll(new RegExp(`<(?:${names.map(escape).join("|")})(?![\\w$.:-])`, "g"))) {
       if (found.index < at) continue
-      const body = bodyOf(source, found[0].slice(1), found.index)
+      const body = bodyOf(masked, found[0].slice(1), found.index)
       if (!body || !source.slice(body.start, body.end).trim()) continue
       const text = source.slice(body.start, body.end)
       edits.push({ start: body.start, end: body.end, text: lines(text) })

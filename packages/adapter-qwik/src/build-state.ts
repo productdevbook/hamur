@@ -45,10 +45,6 @@ export function stateOf(ctx: Side): BuildState {
 export const builtClient = (buildDir: string): BuildState | undefined =>
   states.get(keyOf({ buildDir, target: "client", dev: false }))
 
-/** The tables of every production client build of the process. */
-export const builtClients = (): BuildState[] =>
-  [...states].flatMap(([key, state]) => (key.endsWith("\0client\0false") ? [state] : []))
-
 export const setMapping = (buildDir: string, manifest: QwikSymbolManifest, publicPath: string): void =>
   void mappings.set(buildDir, { manifest, publicPath })
 
@@ -78,3 +74,12 @@ export const setPageFiles = (buildDir: string, files: ReadonlySet<string>): void
 
 export const pageFilesOf = (ctx: Pick<AdapterBuildContext, "buildDir">): ReadonlySet<string> | undefined =>
   pageFiles.get(ctx.buildDir)
+
+/** The client and server share the directory through the last build step, or until the dev server closes. */
+export function releaseBuild(buildDir: string): void {
+  for (const key of states.keys()) if (key.startsWith(buildDir + "\0")) states.delete(key)
+  mappings.delete(buildDir)
+  sourceDirs.delete(buildDir)
+  clientComponents.delete(buildDir)
+  pageFiles.delete(buildDir)
+}
