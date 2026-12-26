@@ -350,7 +350,7 @@ describe('Tour navigation', () => {
   describe('arrow keys', () => {
     it('ignores a composing arrow with keyCode 229', async () => {
       const onStepChange = vi.fn()
-      const { user } = await render(<TourDemo rootProps={{ onStepChange }} />)
+      const { user } = await render(<NavigationTour steps={steps()} rootProps={{ onStepChange }} />)
       await openTour(user)
       await waitFor(() => expect(popup()).toHaveFocus())
       await fireEvent.keyDown(popup(), { key: 'ArrowRight', keyCode: 229 })
