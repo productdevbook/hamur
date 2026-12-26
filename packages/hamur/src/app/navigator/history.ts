@@ -109,6 +109,7 @@ export interface HistoryContext {
   readonly state: NavigatorState
   /** An intercepting page closes. */
   uncovered(): void
+  closeStyles(id: number): void
   readonly scrolls: ScrollFocus["scrolls"]
   readonly scrollSlot: ScrollFocus["scrollSlot"]
   readonly saveScroll: ScrollFocus["saveScroll"]
@@ -225,11 +226,12 @@ export function createHistory(context: HistoryContext) {
     void showEntryState().catch((error) => logClient("error", error))
   }
 
-  async function showEntryState(): Promise<void> {
+  async function showEntryState(closing = false): Promise<void> {
     if (!state.currentRoute || state.errorPageRendered) return
     state.currentRoute = withEntry(state.currentRoute)
     const id = state.counter
-    await repaint(() => id !== state.counter || state.destroyed, state.shownPayload)
+    const painted = await repaint(() => id !== state.counter || state.destroyed, state.shownPayload)
+    if (closing && painted) context.closeStyles(id)
   }
 
   /** Gives an entry the navigator did not write (a native `#hash` link) a history key; the scroll listener already kept the previous entry's position. */
@@ -269,9 +271,10 @@ export function createHistory(context: HistoryContext) {
       state.key = popped.hamurKey!
       state.index = popped.hamurIndex ?? state.index
       state.entryType = "pop"
-      if (state.interception) context.uncovered()
+      const closing = !!state.interception
+      if (closing) context.uncovered()
       state.interception = undefined
-      return void showEntryState()
+      return void showEntryState(closing)
     }
     const mask = popped.hamurMask && new URL(popped.hamurMask.to, appLocation())
     if (mask && (pageOf(mask.href) !== state.rendered || state.errorPageRendered))

@@ -90,7 +90,15 @@ export function createAttemptSteps(context: AttemptStepsContext) {
       if (wait <= 0) fire()
       else timer = setTimeout(fire, wait)
     }
-    for (const signal of signals) signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
+    for (const signal of signals)
+      signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer)
+          turn()
+        },
+        { once: true },
+      )
     arm()
     return {
       turned,
