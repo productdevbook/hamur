@@ -96,7 +96,13 @@ function outside(root: ParentNode, targets: Element[], keepLive: boolean) {
 
 export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
   const body = ownerDocument(avoidElements[0]).body
-  const unhide = options.ariaHidden && hide(outside(body, avoidElements, true))
+  const unhide =
+    options.ariaHidden &&
+    hide(
+      [body, ...getOpenShadowRoots(avoidElements)].flatMap((root) =>
+        outside(root, avoidElements, true),
+      ),
+    )
   const unmark = options.mark !== false && mark(outside(body, avoidElements, false))
   return once(() => {
     if (unhide) unhide()

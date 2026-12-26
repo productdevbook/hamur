@@ -49,3 +49,16 @@ it('locks each document independently when a second modal opens in a frame', asy
   inner.unmount()
   await waitFor(() => expect(isScrollLocked(doc)).toBe(false))
 })
+
+it('hides siblings of a modal inside a shadow root', async () => {
+  const host = document.body.appendChild(document.createElement('div'))
+  onTestFinished(() => host.remove())
+  const shadow = host.attachShadow({ mode: 'open' })
+  const sibling = shadow.appendChild(document.createElement('button'))
+  const container = shadow.appendChild(document.createElement('div'))
+  const modal = await render(<Modal />, { container })
+  await waitFor(() => expect(sibling).toHaveAttribute('aria-hidden', 'true'))
+  expect(host).not.toHaveAttribute('aria-hidden')
+  modal.unmount()
+  await waitFor(() => expect(sibling).not.toHaveAttribute('aria-hidden'))
+})
