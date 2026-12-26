@@ -1637,7 +1637,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     Object.assign(twin.style, visuallyHidden)
     element.append(twin, status)
     describer = twin
-    describe()
+    const stopDescription = context.instance.watch((tracker) => {
+      const current = context.instance.view(tracker).options as Options
+      void [current.items, current.labels]
+      describe()
+    })
     element.setAttribute('aria-describedby', twin.id)
     liveStatus.setStatusElement(status)
     const release = runtime.bindPopup(element, {
@@ -1678,6 +1682,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     }
     return () => {
       stopWatcher()
+      stopDescription()
       stopMotion()
       if (reducedMotion === motion) reducedMotion = undefined
       listeners.abort()

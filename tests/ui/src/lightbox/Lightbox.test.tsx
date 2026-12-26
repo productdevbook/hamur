@@ -48,6 +48,19 @@ describe('Lightbox', () => {
       })
     })
 
+    it('refreshes the description when the current item is replaced in place', async () => {
+      const rootProps = { defaultOpen: true, value: 1 }
+      const { setProps } = await render(<Gallery rootProps={rootProps} />)
+      const description = () =>
+        document.getElementById(byId('popup').getAttribute('aria-describedby')!)
+      expect(description()).toHaveTextContent('Image 2 of 4: A hill')
+
+      const items = ITEMS.map((item, index) => (index === 1 ? { ...item, alt: 'A valley' } : item))
+      await setProps({ rootProps: { ...rootProps, items } })
+      expect(byId('image-1')).toHaveAttribute('alt', 'A valley')
+      expect(description()).toHaveTextContent('Image 2 of 4: A valley')
+    })
+
     it('describes the Popup by the position of the item shown', async () => {
       const { user } = await render(<Gallery />)
       await user.click(byId('trigger-1'))
