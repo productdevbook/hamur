@@ -6,6 +6,7 @@ import { dirname, join, relative, resolve, sep } from "node:path"
 export interface StoredPage {
   cacheKey: string
   status: number
+  html?: boolean
   files: string[]
   links: string[]
   /** The paths `prerenderRoutes` named while the page rendered. */
@@ -54,6 +55,7 @@ function isStoredPage(value: unknown): value is StoredPage {
   return (
     typeof page.cacheKey === "string" &&
     Number.isInteger(page.status) &&
+    (page.html === undefined || typeof page.html === "boolean") &&
     isStrings(page.files) &&
     isStrings(page.links) &&
     (page.handed === undefined || isStrings(page.handed))

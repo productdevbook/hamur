@@ -54,14 +54,12 @@ const router = heldRouter && routerFrom(heldRouter)
 let stop: (() => void) | undefined
 onMounted(() => {
   stop = enhance(element.value!, {
-    onSubmit: (args) => {
-      status.submitted(args.formData)
-      props.onSubmit?.(args)
-    },
+    onSubmit: (args) => props.onSubmit?.(args),
     ...(typeof props.action === "function" && app
       ? {
-          call: (input: Record<string, unknown>, formData: FormData) =>
-            runFunctionForm(
+          call: (input: Record<string, unknown>, formData: FormData) => {
+            status.submitted(formData)
+            return runFunctionForm(
               app,
               props.action as never,
               input,
@@ -69,7 +67,8 @@ onMounted(() => {
               () => router?.refresh() ?? Promise.resolve(),
               status,
               { refresh: props.refresh, instance: props.instance },
-            ),
+            )
+          },
         }
       : {}),
   })

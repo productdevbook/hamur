@@ -319,6 +319,7 @@ export interface AppHandlerOptions {
   redirects?: ReadonlyMap<string, ListedRedirect>
   /** `#hamur/fixed-params`, the param sets of the pages with `dynamicParams = false` by route name; any other value of such a page answers 404. `hamur dev` passes a function that runs the entries. */
   fixedParams?: FixedParamsTable | FixedSource
+  paramsId?: string
   /** `#hamur/shells`, the shells of the `prerender: "shell"` pages by app path; a request of one gets its shell, then its holes. */
   shells?: ShellTable
   /** Extra header that repeats the CDN `Cache-Control` value (`netlify-cdn-cache-control` on Netlify). */
@@ -437,6 +438,7 @@ export function handlerOptions({
   routeRules = {},
   redirects,
   fixedParams,
+  paramsId,
   shells = {},
   cdnCacheHeader,
   cdnTagHeader,
@@ -555,6 +557,7 @@ export function handlerOptions({
     routeRules,
     redirects,
     fixedParams,
+    paramsId,
     shells,
     cdnCacheHeader,
     cdnTagHeader,
@@ -629,6 +632,7 @@ export function derivedOptions(options: HandlerOptions) {
     paths,
     routeRules,
     fixedParams,
+    paramsId,
     dev,
     startTrigger,
     entryImports,
@@ -771,7 +775,7 @@ export function derivedOptions(options: HandlerOptions) {
   /** `server.fallbackProxy` without its query, hash and trailing slash; the request path and query follow it. */
   const fallbackPrefix = server.fallbackProxy === undefined ? undefined : fallbackTarget(server.fallbackProxy)
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
-  const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
+  const buildIdField = async () => (dev ? {} : { buildId: await buildId, ...(paramsId ? { paramsId } : {}) })
   const deploymentField = deploymentId ? { deploymentId } : {}
   /** Under `app.routeDiscovery: "lazy"`, the route manifest records of the URL's first segment. */
   const routesField = (url: URL): { routes?: unknown[] } => {

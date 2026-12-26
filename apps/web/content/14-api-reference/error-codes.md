@@ -295,6 +295,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0287](/errors/HAMUR_E0287) | Access to a path was denied |  |
 | [HAMUR_E0288](/errors/HAMUR_E0288) | A filesystem ran out of space |  |
 | [HAMUR_E0289](/errors/HAMUR_E0289) | A redirects JSON entry has an unknown key |  |
+| [HAMUR_E0290](/errors/HAMUR_E0290) | hamur dev stop does not signal process 1 |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -809,6 +810,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1507](/errors/HAMUR_E1507) | A page or a layout has a load file |  |
 | [HAMUR_W1508](/errors/HAMUR_W1508) | A stylesheet holds a Tailwind directive nothing compiled |  |
 | [HAMUR_W1509](/errors/HAMUR_W1509) | A file of public/ hides a page |  |
+| [HAMUR_E1510](/errors/HAMUR_E1510) | Two package sources share an output |  |
 
 ## Server (2001 – 2999)
 
@@ -1396,6 +1398,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3084](/errors/HAMUR_E3084) | A layout picked at run time reads a param the page does not have |  |
 | [HAMUR_E3085](/errors/HAMUR_E3085) | Code calls the handler that lists the paths of a page |  |
 | [HAMUR_W3086](/errors/HAMUR_W3086) | useSeoMeta ignores an unknown key |  |
+| [HAMUR_E3087](/errors/HAMUR_E3087) | A fetch key cannot be made from the request body |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

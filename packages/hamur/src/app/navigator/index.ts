@@ -1499,6 +1499,7 @@ export function createNavigator({
     baseURL,
     paths,
     matchPage,
+    hashed,
     pageURL,
     startNavigation,
   })

@@ -212,6 +212,19 @@ test("a page beside a folder of pages, or of a layout, becomes the folder's inde
   ).toMatchObject({ hamur: "`app/pages/item/index.svelte`", rewrite: true })
 })
 
+test("a folder named index keeps its own segment, and a page whose index.svelte would wrap it is left", async () => {
+  const alone = await planApp(await tree(route("src/routes/docs/index/+page.svelte")), sveltekit)
+  expect(alone.changes.map((change) => change.to)).toEqual(["app/pages/docs/index/index.svelte"])
+  const both = await planApp(
+    await tree(route("src/routes/docs/+page.svelte", "src/routes/docs/index/+page.svelte")),
+    sveltekit,
+  )
+  expect(both.changes.map((change) => change.to)).toEqual(["app/pages/docs/index/index.svelte"])
+  expect(both.migration.uses.find((use) => use.path === "src/routes/docs/+page.svelte")).toMatchObject({
+    rewrite: false,
+  })
+})
+
 test("an import of $lib, and of an adapter in svelte.config.js, is a row of the table and not unknown", async () => {
   const dir = await tree({
     "svelte.config.js":
@@ -362,7 +375,7 @@ test("a load that reads more than params, or uses a name of @sveltejs/kit, is le
     "src/routes/a/+page.server.ts":
       "export const load = async ({ params, cookies }) => {\n  return { id: params.id, c: cookies.get('x') };\n};\n",
     "src/routes/b/+page.server.ts":
-      'import { error } from "@sveltejs/kit";\n\nexport const load = ({ params }) => {\n  if (!params.id) error(404);\n  return {};\n};\n',
+      'import { error, json } from "@sveltejs/kit";\n\nexport const load = ({ params }) => {\n  if (!params.id) error(404);\n  return {};\n};\n',
     "src/routes/c/+page.server.ts": "export const actions = {};\n",
   })
   const { migration, changes } = await planApp(dir, sveltekit)

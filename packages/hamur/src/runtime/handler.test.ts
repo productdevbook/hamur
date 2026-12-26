@@ -29,6 +29,7 @@ import type { HamurEvent } from "../server/event.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import { createEventStream } from "../server/stream.ts"
 import { captureError, createEvent } from "../server/event.ts"
+import { after, onDispose } from "../server/after.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
@@ -1610,6 +1611,22 @@ test("a redirect to a named route answers its URL from middleware and a read, un
     expect([moved.status, moved.headers.get("location")]).toEqual([301, `${prefix}/blog/from%20read?a=1`])
     expect((await get("/thrown")).headers.get("location")).toBe(`${prefix}/blog/t`)
   }
+})
+
+test("a prerendered rewrite keeps the params hash in its document", async () => {
+  const handler = createAppHandler({
+    routes: [route("list", "/list")],
+    routeRules: { "/shown": { rewrite: "/list" } },
+    adapter: stringAdapter,
+    rootId: "r",
+    manifest: { entry: "/_hamur/e.js", css: [], routes: {} },
+  })
+  const request = markPrerender(new Request("http://localhost/shown", { headers: { accept: "text/html" } }), "p1")
+  const html = await (await handler.fetch(request)).text()
+  expect(parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).toMatchObject({
+    prerendered: true,
+    paramsId: "p1",
+  })
 })
 
 test("a redirect to a { query } location stays on the URL asked for, under baseURL and after a rewrite", async () => {
@@ -8203,4 +8220,23 @@ test("the payload of an error page holds the state its server render wrote, scri
     expect(page.status).toBe(404)
     expect((page.payload as { state: unknown }).state).toEqual({ locale: "fr" })
   }
+})
+
+test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
+  const seen: string[] = []
+  let sent: (() => void) | undefined
+  const handler = createAppHandler({ routes: [route("home", "/")], adapter: stringAdapter, rootId: "r" })
+  handler.hooks.hook("request", (event) => {
+    onDispose(event, () => void seen.push("disposed"))
+    after(event, () => void seen.push("after"))
+  })
+  const response = await handler.fetch(new Request("http://localhost/nope"), {
+    fallthrough: true,
+    afterSend: (end) => (sent = end),
+  })
+  expect(response).toBeUndefined()
+  expect(seen).toEqual([])
+  sent!()
+  await Bun.sleep(0)
+  expect(seen).toEqual(["disposed", "after"])
 })

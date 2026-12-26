@@ -939,7 +939,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -1212,10 +1215,6 @@
         ],
         "angular": [
           {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
-          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           }
@@ -1291,12 +1290,6 @@
       "id": "web:Item:inputRef:missing",
       "message": "web Item lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
       "tracked": null
     }
   ],

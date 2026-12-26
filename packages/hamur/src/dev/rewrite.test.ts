@@ -25,6 +25,12 @@ test("rewriteInPlace keeps the bytes and moves the mtime", async () => {
   expect((await stat(path)).mtimeMs).toBeGreaterThan(1_000_000)
 })
 
+test("rewriteInPlace leaves an empty file empty", async () => {
+  const path = await file("")
+  expect(await rewriteInPlace(path)).toBe(true)
+  expect(await readFile(path, "utf8")).toBe("")
+})
+
 test("a save made while the file was read is not overwritten with the older bytes", async () => {
   const path = await file("export const a = 1;\n")
   expect(await rewriteInPlace(path, () => writeFile(path, "export const a = 22222;\n"))).toBe(false)

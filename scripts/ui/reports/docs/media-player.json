@@ -3359,7 +3359,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -3392,10 +3395,6 @@
           }
         ],
         "angular": [
-          {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
           {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
@@ -5465,7 +5464,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -5498,10 +5500,6 @@
           }
         ],
         "angular": [
-          {
-            "name": "onActionError",
-            "reason": "inherited from @types/react, undocumented upstream"
-          },
           {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
@@ -6645,12 +6643,6 @@
       "tracked": null
     },
     {
-      "id": "angular:Seek:onActionError:missing",
-      "message": "angular Seek lacks `onActionError` (expected `actionError`)",
-      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
-      "tracked": null
-    },
-    {
       "id": "angular:Seek:value:extra",
       "message": "angular Seek declares `value`, which React does not",
       "allowed": "The Angular Seek subclasses `SliderRoot` (log/media-player.md, As built: Angular) and an Angular subclass cannot remove an inherited input. `value` has no effect: `createSource()` gives Slider the media's value, not the input.",
@@ -6798,12 +6790,6 @@
       "id": "vue:Volume:format:extra",
       "message": "vue Volume declares `format`, which React does not",
       "allowed": "Row 24 of docs/design/log/media-player.md: Seek and Volume do not take `format`. The Vue part declares it only to keep it out of the fallthrough attributes, which it passes to Slider's Root, and never reads it (log/media-player.md, As built: Vue); React's type omits it and its mirror drops it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Volume:onActionError:missing",
-      "message": "angular Volume lacks `onActionError` (expected `actionError`)",
-      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
       "tracked": null
     },
     {

@@ -21,8 +21,8 @@ function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: n
   return worker
 }
 
-const CACHE = "hamur-r1r1r1r1r1r1r1r1"
-const ANSWERS = `${CACHE}-answers`
+const CACHE = "hamur:/:r1r1r1r1r1r1r1r1"
+const ANSWERS = `${CACHE}:answers`
 const text = async (response: Response | undefined) => (await response?.text()) ?? "(no answer)"
 
 describe("install and activate", () => {
@@ -51,15 +51,52 @@ describe("install and activate", () => {
   test("under a base URL the home page is <baseURL>", async () => {
     const worker = start({ baseURL: "/app/", prerendered: [{ url: "/app/" }] })
     await worker.dispatch("install")
-    expect(worker.stores.get(CACHE)!.has("http://localhost/app/")).toBe(true)
+    expect(worker.stores.get("hamur:/app/:r1r1r1r1r1r1r1r1")!.has("http://localhost/app/")).toBe(true)
   })
 
-  test("activate deletes every other hamur-* cache, keeps foreign caches, and claims clients", async () => {
+  test("activate deletes the other caches of its base URL, keeps foreign caches, and claims clients", async () => {
     const worker = start()
-    for (const name of ["hamur-old", CACHE, "workbox-precache", "hamur"]) worker.stores.set(name, new Map())
+    for (const name of ["hamur:/:old", "hamur:/shop/:old", CACHE, "workbox-precache", "hamur"])
+      worker.stores.set(name, new Map())
     await worker.dispatch("activate")
-    expect([...worker.stores.keys()].toSorted()).toEqual(["hamur", CACHE, "workbox-precache"])
+    expect([...worker.stores.keys()].toSorted()).toEqual(["hamur", CACHE, "hamur:/shop/:old", "workbox-precache"])
     expect(worker.claimed).toBe(true)
+  })
+
+  test("apps under / and /shop/ of one origin keep each other's caches, scoped and unscoped", async () => {
+    const root = start({ assets: "/_hamur/" })
+    const shop = createPrecacheScope()
+    shop.scope.caches = root.scope.caches
+    createPrecache(
+      shop.scope,
+      manifest({
+        baseURL: "/shop/",
+        assets: "/shop/_hamur/",
+        revision: "s1s1s1s1s1s1s1s1",
+        immutable: [{ url: "/shop/_hamur/app.abc.js", size: 100 }],
+        publicFiles: [],
+        prerendered: [],
+      }),
+    )()
+    const old = (revision: string, file: string) => {
+      root.stores.set(`hamur-${revision}`, new Map([[file, new Response("old")]]))
+      root.stores.set(`hamur-${revision}-answers`, new Map())
+    }
+    old("1111111111111111", "http://localhost/_hamur/old.js")
+    old("2222222222222222", "http://localhost/shop/_hamur/old.js")
+    old("3333333333333333", "https://cdn.test/_hamur/old.js")
+    await root.dispatch("install")
+    await shop.dispatch("install")
+    const unscoped = () => [...root.stores.keys()].filter((name) => name.startsWith("hamur-")).toSorted()
+    const cdn = ["hamur-3333333333333333", "hamur-3333333333333333-answers"]
+
+    await shop.dispatch("activate")
+    expect(unscoped()).toEqual(["hamur-1111111111111111", "hamur-1111111111111111-answers", ...cdn])
+    expect(root.stores.has(CACHE)).toBe(true)
+
+    await root.dispatch("activate")
+    expect(unscoped()).toEqual(cdn)
+    expect(root.stores.has("hamur:/shop/:s1s1s1s1s1s1s1s1")).toBe(true)
   })
 
   test("SKIP_WAITING skips waiting and other messages do not", async () => {
@@ -483,17 +520,17 @@ describe("a newer release while this worker is active", () => {
     await active.request({ url: "/_payloads.json" })
     await active.request({ url: "/about", mode: "navigate" })
 
-    expect([...active.stores.keys()].filter((name) => !name.endsWith("-answers"))).toEqual([
+    expect([...active.stores.keys()].filter((name) => !name.endsWith(":answers"))).toEqual([
       CACHE,
-      "hamur-r2",
-      "hamur-r3",
+      "hamur:/:r2",
+      "hamur:/:r3",
     ])
     active.offline = true
     expect(await text(await active.request({ url: "/_payloads.json" }))).toBe(first["/_payloads.json"]!)
     expect(await text(await active.request({ url: "/about", mode: "navigate" }))).toBe(first["/200.html"]!)
 
     await last.dispatch("activate")
-    expect([...active.stores.keys()]).toEqual(["hamur-r3"])
+    expect([...active.stores.keys()]).toEqual(["hamur:/:r3"])
     last.offline = true
     expect(await text(await last.request({ url: "/_payloads.json" }))).toBe(network["/_payloads.json"]!)
   })
@@ -531,7 +568,7 @@ describe("the answers cache", () => {
 
   test("activate keeps both caches of its revision and deletes the answers cache of another", async () => {
     const worker = start()
-    for (const name of [CACHE, ANSWERS, "hamur-old", "hamur-old-answers"]) worker.stores.set(name, new Map())
+    for (const name of [CACHE, ANSWERS, "hamur:/:old", "hamur:/:old:answers"]) worker.stores.set(name, new Map())
     await worker.dispatch("activate")
     expect([...worker.stores.keys()].toSorted()).toEqual([CACHE, ANSWERS])
   })

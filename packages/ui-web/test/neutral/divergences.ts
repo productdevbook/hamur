@@ -705,22 +705,13 @@ export const reactContext = [
   '<Toolbar.Root /> > context > allows optional consumers both outside and inside a toolbar',
 ]
 
-/**
- * `actionsRef` is a React ref the component fills with its imperative actions; an element has no
- * ref prop to fill, and the Form and Field elements have no `validate()` method yet.
- */
-export const noActionsRef = [
-  '<Form /> > prop: actionsRef > targets only the current Strict Mode registration after name, id, and control replacement',
+// These cases expect absent errors to unmount or a ref to the native input.
+export const validationElements = [
   '<Form /> > prop: actionsRef > validates a field when the `validate` method is called with the field name',
   '<Form /> > prop: actionsRef > validates the form when the `validate` method is called',
-  '<CheckboxGroup /> > Form > validates an initially empty group through the imperative action',
-  '<Field.Root /> > prop: actionsRef > validates a logical field without a mounted control',
   '<Field.Root /> > prop: actionsRef > validates the current control value when the `validate` method is called',
-  // They validate through `actionsRef.current.validate()`, which stays `null`.
   '<Field.Root /> > prop: actionsRef > validates the field when the `validate` method is called',
-  '<Field.Root /> > custom validity ownership > clears its own message on an input that became disabled',
   '<Field.Root /> > custom validity ownership > keeps a message set outside the field on another input of the same field',
-  '<Field.Root /> with the React 17 id fallback > allows mount-time imperative validation before the fallback id is assigned',
 ]
 
 /**
@@ -1014,7 +1005,7 @@ export const knownDivergences = [
   ...disabledIsOption,
   ...partOwnsRole,
   ...reactContext,
-  ...noActionsRef,
+  ...validationElements,
   ...asyncFireEvent,
   ...syntheticPrevent,
   ...noStateCallback,

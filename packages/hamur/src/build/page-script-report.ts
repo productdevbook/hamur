@@ -22,7 +22,8 @@ async function chainsOf(
 ) {
   for (const route of routes) {
     const files = [...parents, route.file]
-    const own = (await literalMetaLayout(route.file)) ?? layout
+    let own = layout
+    for (const file of [...(route.folderConfig ?? []), route.file]) own = (await literalMetaLayout(file)) ?? own
     found.set(route.name, { files, layout: own })
     await chainsOf(route.children, files, own, found)
   }

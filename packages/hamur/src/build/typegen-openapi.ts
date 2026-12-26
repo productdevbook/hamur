@@ -27,6 +27,8 @@ const RESERVED_TYPES = new Set([
   "Schemas",
   "Static",
   "Dynamic",
+  "Array",
+  "Record",
 ])
 /** Keywords that describe a value without changing its type. */
 const ANNOTATIONS = new Set([
@@ -101,6 +103,16 @@ export function openApiCache(buildDir: string, name: string): string {
   return join(buildDir, "openapi", `${name}.json`)
 }
 
+/** Keeps the fetched document with its `source`, so a changed `source` does not read the old one. */
+export async function writeOpenApiCache(
+  buildDir: string,
+  name: string,
+  source: string,
+  document: unknown,
+): Promise<void> {
+  await Bun.write(openApiCache(buildDir, name), JSON.stringify({ source, document }))
+}
+
 function parseDocument(name: string, text: string, yaml: boolean, shown: string): unknown {
   const fail = (message: string): never => {
     throw new DiagnosticError(
@@ -119,7 +131,7 @@ function parseDocument(name: string, text: string, yaml: boolean, shown: string)
   return fail(`${read.line === undefined ? "" : `line ${read.line}: `}it has ${read.flaw}`)
 }
 
-/** The one request of a type run; `hamur typegen` writes the result to `.hamur/openapi/<name>.json`. */
+/** The one request of a type run; `hamur typegen` keeps the result in `.hamur/openapi/<name>.json`. */
 export async function fetchOpenApi(
   name: string,
   source: string,
@@ -149,13 +161,10 @@ export async function readOpenApiDocuments(options: {
   const documents: [string, unknown, OpenApiSource][] = []
   for (const [name, entry] of Object.entries(options.typescript.openapi)) {
     if (isRemote(entry.source)) {
-      const cached = Bun.file(openApiCache(options.buildDir, name))
-      if (await cached.exists())
-        documents.push([
-          name,
-          parseDocument(name, await cached.text(), false, openApiCache(options.buildDir, name)),
-          entry,
-        ])
+      const file = openApiCache(options.buildDir, name)
+      const cached = Bun.file(file)
+      const kept = (await cached.exists()) ? parseDocument(name, await cached.text(), false, file) : undefined
+      if (isObject(kept) && kept.source === entry.source) documents.push([name, kept.document, entry])
       else warnOnce(diagnostic("HAMUR_W1219", diagnostic("HAMUR_W1219", { name, source: entry.source })))
       continue
     }
@@ -299,19 +308,22 @@ class Converter {
   private object(node: Json, pointer: string): string {
     const required = new Set(Array.isArray(node.required) ? node.required : [])
     const properties = isObject(node.properties) ? node.properties : {}
-    const fields = Object.entries(properties).map(
-      ([name, value]) =>
-        `${key(name)}${required.has(name) ? "" : "?"}: ${this.schema(value, `${pointer}/properties/${escapePointer(name)}`)}`,
-    )
+    const fields = Object.entries(properties).map(([name, value]) => ({
+      name,
+      optional: !required.has(name),
+      type: this.schema(value, `${pointer}/properties/${escapePointer(name)}`),
+    }))
     const extra = node.additionalProperties
-    const indexed =
-      extra === undefined || extra === false
-        ? undefined
-        : `{ [key: string]: ${extra === true ? "unknown" : this.schema(extra, `${pointer}/additionalProperties`)} }`
-    const listed = fields.length ? `{ ${fields.join("; ")} }` : undefined
-    if (listed && indexed) return `${listed} & ${indexed}`
-    if (listed) return listed
-    return indexed ?? (extra === false ? "{}" : "Record<string, unknown>")
+    const listed = fields.length
+      ? `{ ${fields.map(({ name, optional, type }) => `${key(name)}${optional ? "?" : ""}: ${type}`).join("; ")} }`
+      : undefined
+    if (extra === undefined || extra === false) return listed ?? (extra === false ? "{}" : "Record<string, unknown>")
+    const rest = extra === true ? "unknown" : this.schema(extra, `${pointer}/additionalProperties`)
+    if (!listed) return `{ [key: string]: ${rest} }`
+    // TypeScript gives a named field no value its index signature does not hold.
+    const held = new Set([rest, ...fields.map(({ type }) => type)])
+    if (fields.some(({ optional }) => optional)) held.add("undefined")
+    return `${listed} & { [key: string]: ${held.has("unknown") ? "unknown" : [...held].join(" | ")} }`
   }
 }
 

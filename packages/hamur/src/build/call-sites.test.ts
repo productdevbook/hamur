@@ -114,6 +114,11 @@ test("strings, comments and templates inside the call do not end it", () => {
   expect(rewriteCallSites(source, "client", false)).toBe(`\n\nexport const a = ${THROW_BROWSER};\nexport const b = 1;`)
 })
 
+test("comments in an import leave the isomorphic binding and edit offsets intact", () => {
+  const source = `import { /* platform */ isomorphic as side } from "hamur/app";\nexport const url = side({ server: "home", client: window.location.href });`
+  expect(rewriteCallSites(source, "server", false)).toBe(`\nexport const url = ("home");`)
+})
+
 test("isomorphic keeps the value of the build's side, for every member shape", () => {
   const head = `import { isomorphic } from "hamur/app";\nimport { a } from "./a.ts";\nimport { b } from "./b.ts";\n`
   const value = rewriteCallSites(

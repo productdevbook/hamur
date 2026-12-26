@@ -180,6 +180,45 @@ const keyOf = (host: Element) => {
   return key
 }
 
+type ValidationActions = Pick<FormApi, 'validate'>
+type ValidationRef = { current: ValidationActions | null }
+const refs = new WeakMap<Element, ValidationRef | undefined>()
+const actions = new WeakMap<Element, ValidationActions>()
+
+export function validationRoot<T extends HTMLElement>(Root: { new (): T; prototype: T }) {
+  Object.defineProperty(Root.prototype, 'actionsRef', {
+    configurable: true,
+    get(this: Element) {
+      return refs.get(this)
+    },
+    set(this: Element, ref: ValidationRef | undefined) {
+      const previous = refs.get(this)
+      if (previous && previous.current === actions.get(this)) previous.current = null
+      refs.set(this, ref)
+      if (ref) ref.current = actions.get(this) ?? null
+    },
+  })
+  type Actions = Pick<'validate' extends keyof T ? FieldApi : FormApi, 'validate'>
+  type RootWithActions = T & { actionsRef?: { current: Actions | null } }
+  return Root as { new (): RootWithActions; prototype: RootWithActions }
+}
+
+function bindValidation(
+  host: HTMLElement & { actionsRef?: ValidationRef },
+  api: FieldApi | FormApi,
+) {
+  const ref = host.actionsRef
+  if (Object.hasOwn(host, 'actionsRef')) delete host.actionsRef
+  const current = { validate: api.validate }
+  actions.set(host, current)
+  host.actionsRef = ref
+  return () => {
+    const active = refs.get(host)
+    if (active?.current === current) active.current = null
+    actions.delete(host)
+  }
+}
+
 /** The Field's root: its Form, its Fieldset's `disabled` and its scope; provides the Field. */
 export const fieldRoot: PartHooks = {
   options: (host) => ({
@@ -195,6 +234,7 @@ export const fieldRoot: PartHooks = {
       get: (_target, key) => (field.provided.value as Props)[key as string],
     })
     const cleanups = [
+      bindValidation(host, api),
       field.stop,
       provide(host, FIELD, { value, subscribe: field.provided.subscribe }),
       provideLabelable(host),
@@ -341,7 +381,7 @@ export const formRoot: PartHooks = {
     const finish = (event: Event) => api.finish(event)
     host.addEventListener('submit', arm, true)
     target.addEventListener('submit', finish)
-    const cleanups = [form.stop, provide(host, FORM, form.provided)]
+    const cleanups = [bindValidation(host, api), form.stop, provide(host, FORM, form.provided)]
     return () => {
       host.removeEventListener('submit', arm, true)
       target.removeEventListener('submit', begin, true)

@@ -2055,7 +2055,10 @@
               "name": "onConfirm",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onConfirm",
+              "via": "input"
+            },
             "solid": {
               "name": "onConfirm",
               "via": "prop"
@@ -2276,12 +2279,6 @@
           {
             "name": "update:open",
             "reason": "v-model of `open`"
-          }
-        ],
-        "angular": [
-          {
-            "name": "onConfirm",
-            "reason": "inherited from @types/react, undocumented upstream"
           }
         ]
       },
@@ -2794,12 +2791,6 @@
       "id": "web:Positioner:parentId:extra",
       "message": "web Positioner declares `parentId`, which React does not",
       "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onConfirm:missing",
-      "message": "angular Root lacks `onConfirm` (expected `confirm`)",
-      "allowed": "`onConfirm` is a function input in Angular, not a `confirm` output: its return value (a promise keeps the popup pending) is read by the runtime, which an output cannot return (docs/design/log/popconfirm.md, As built: Angular).",
       "tracked": null
     },
     {
