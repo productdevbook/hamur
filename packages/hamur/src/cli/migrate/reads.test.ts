@@ -1231,6 +1231,18 @@ describe("the hook line of each library", () => {
     expect(parts.after[path] ?? null).toBe(split)
     expect(parts.left).toHaveLength(split === null ? 1 : 0)
   })
+
+  test("a declarator after the hook's cast stays", async () => {
+    const page = `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const user = useData() as { user: Array<string> }, count = 2
+  return <p>{count}</p>
+}
+`
+    const { after } = await planned({ ...SERVER, "app/pages/me.tsx": page, "app/pages/me.load.ts": LOAD })
+    expect(after["app/pages/me.tsx"]).toContain("useData(reads).user as { user: Array<string> }, count = 2\n")
+  })
 })
 
 const LEFT: Array<{ name: string; files: Files; places?: Partial<AppPlaces>; left: string[] }> = [
