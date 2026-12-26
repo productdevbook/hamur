@@ -6,6 +6,7 @@ import type { HamurContext } from "./context.ts"
 import {
   metadataImageMeta,
   metadataImageWarnings,
+  pageImageMeta,
   pageKeyOf,
   scanMetadataImages,
   type MetadataImage,
@@ -96,6 +97,25 @@ test("scan: a file that is not its extension's type names the file", async () =>
   expect(() => scanMetadataImages(hamur)).toThrow(
     "app/pages/blog/opengraph-image.png: HAMUR_E1455 not a PNG file (no IHDR chunk)",
   )
+})
+
+test("each pages folder has its own images and falls back to the app independently", async () => {
+  const hamur = await project({
+    "app/opengraph-image.png": png(1200, 630),
+    "app/pages/opengraph-image.png": png(640, 320),
+    "app/pages/twitter-image.png": png(300, 200),
+    "app/store/opengraph-image.png": png(800, 400),
+    "app/twitter-image.png": png(600, 300),
+  })
+  hamur.options.dir.pages.push("store")
+  const images = scanMetadataImages(hamur)
+  const tags = (file: string) => pageImageMeta(hamur, images, join(hamur.options.srcDir, file))
+  expect(tags("pages/home.ts")).toContainEqual({ property: "og:image:width", content: "640" })
+  expect(tags("store/items.ts")).toContainEqual({ property: "og:image:width", content: "800" })
+  expect(tags("store/items.ts")).toContainEqual({
+    name: "twitter:image",
+    content: images.find(({ folder, kind }) => folder === "." && kind === "twitter")!.url,
+  })
 })
 
 test("meta: the nearest folder wins per kind, and app/ is the last resort", async () => {
