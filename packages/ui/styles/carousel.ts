@@ -39,7 +39,7 @@ export const carouselAutoplayControlClassName =
   'absolute top-2 right-2 z-10 touch-manipulation rounded-full'
 
 export const carouselTabListClassName =
-  'flex items-center justify-center gap-1 data-[orientation=vertical]:flex-col'
+  'flex flex-wrap items-center justify-center gap-1 data-[orientation=vertical]:flex-col'
 
 export const carouselTabClassName =
   'inline-flex min-h-7 min-w-7 items-center justify-center rounded-md text-sm aria-selected:bg-primary aria-selected:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring'
