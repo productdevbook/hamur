@@ -376,9 +376,14 @@ export function prepare(
       )
       if (
         !matching.length ||
-        matching.some(
-          (field) => !field.controlRef.current || !reader.available?.(field.controlRef.current),
-        )
+        matching.some((field) => {
+          const el = field.controlRef.current
+          return (
+            !el ||
+            !reader.available?.(el) ||
+            reader.marks({ ...main, el }).confirm !== reader.marks(main).confirm
+          )
+        })
       )
         return false
       return Promise.all(matching.map((field) => field.validate()))

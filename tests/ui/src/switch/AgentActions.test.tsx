@@ -31,6 +31,33 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('respects field confirmation when validating through the form', async () => {
+    let calls = 0
+    await render(
+      <Form>
+        <Field.Root
+          name="city"
+          data-agent-confirm="Check online"
+          validate={() => {
+            calls++
+            return null
+          }}
+        >
+          <Input aria-label="City" />
+        </Field.Root>
+      </Form>,
+    )
+    const agent = createAgent({ allow: ({ text }) => text === undefined })
+    try {
+      const { ref } = agent.query({ kind: 'form' }).entries[0]
+      await act(async () => {
+        expect((await agent.act({ steps: [{ ref, action: 'validate' }] })).ok).toBe(false)
+      })
+      expect(calls).toBe(0)
+    } finally {
+      agent.destroy()
+    }
+  })
   it('does not clear a disabled selection when setting a multiple listbox', async () => {
     await render(
       <Listbox.Root aria-label="City" multiple defaultValue={['a']}>
