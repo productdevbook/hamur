@@ -80,3 +80,13 @@ if (!check || check === 'bindings') {
   }
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'panels') {
+  const missing: string[] = []
+  for (const [id, directive, keys] of [["data-table","DataTableRootPrimitive","grid virtualized columnCount rowHighlighted"],["data-table","PaginationRootPrimitive","focusMode orientation loopFocus"],["sidebar","SidebarGroupContentPrimitive","keepMounted hiddenUntilFound"],["sidebar","SidebarSubmenuPrimitive","keepMounted hiddenUntilFound"]]) {
+    const source: string = item('angular', id).files[0].content
+    const host = source.split('directive: ' + directive + ',')[1]?.split('}')[0] ?? ''
+    for (const key of keys.split(' ')) if (!host.includes("'" + key + "'")) missing.push(id + ' ' + directive + ' ' + key)
+  }
+  assert.deepEqual(missing, [])
+}

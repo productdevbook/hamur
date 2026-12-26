@@ -770,7 +770,7 @@ export const registry: RegistryEntry[] = [
     // `SidebarGroupTrigger`, `SidebarSubmenu` and `SidebarSubmenuTrigger` are new. Angular's file
     // exports the classes behind `Sidebar` and `SidebarMenuButton`, which a consumer's `ngc`
     // imports (NG3004).
-    version: '0.2.0',
+    version: '0.2.1',
     base: true,
     cva: true,
     parts: [
@@ -832,7 +832,7 @@ export const registry: RegistryEntry[] = [
     // 0.2.0: thin styled parts over hamur's Data Table in table mode; TanStack Table is gone
     // (0.1.x). 0.1.1: DataTablePagination is the headless Pagination, so Next keeps focus on
     // the last page. 0.1.2: DataTableRowCheckbox and DataTableSelectAllCheckbox.
-    version: '0.2.0',
+    version: '0.2.1',
     parts: [
       'body',
       'caption',

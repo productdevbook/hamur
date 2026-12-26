@@ -488,7 +488,7 @@ class SidebarGroupTrigger {
 /** `<div uiSidebarGroupContent>`. */
 @Directive({
   selector: '[uiSidebarGroupContent]',
-  hostDirectives: [{ directive: SidebarGroupContentPrimitive, inputs: ['className', 'styleFn'] }],
+  hostDirectives: [{ directive: SidebarGroupContentPrimitive, inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'] }],
   host: {
     'data-slot': 'sidebar-group-content',
     'data-sidebar': 'group-content',
@@ -772,7 +772,7 @@ class SidebarMenuSubButton {
 /** `<div uiSidebarSubmenu>`: the submenu a menu item opens, inline or as the rail's flyout. */
 @Directive({
   selector: '[uiSidebarSubmenu]',
-  hostDirectives: [{ directive: SidebarSubmenuPrimitive, inputs: ['className', 'styleFn'] }],
+  hostDirectives: [{ directive: SidebarSubmenuPrimitive, inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'] }],
   host: { 'data-sidebar': 'submenu', '[class]': 'computedClass()' },
 })
 class SidebarSubmenu {
