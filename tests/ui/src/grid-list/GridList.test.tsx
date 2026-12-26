@@ -2390,7 +2390,9 @@ describe('<GridList />', () => {
 
   describe('announcements', () => {
     it('stays silent when the app refuses a controlled selection', async () => {
-      const onValueChange = vi.fn()
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-grid-list')) details.cancel()
+      })
       const { user } = await render(
         <Files rootProps={{ selectable: true, value: 'report', onValueChange }} />,
       )
@@ -2411,10 +2413,10 @@ describe('<GridList />', () => {
         />,
       )
 
-      await user.tab()
+      await focus(row('report'))
       await user.keyboard('{Control>}aa{/Control}')
       expect(onValueChange.mock.calls.at(-1)?.[0]).toEqual(['budget'])
-      expect(announced()).toBe('1 item selected')
+      await waitFor(() => expect(announced()).toBe('1 item selected'))
     })
 
     it('announces a row selected and not selected', async () => {

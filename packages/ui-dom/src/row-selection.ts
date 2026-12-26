@@ -69,15 +69,13 @@ export class RowSelection<Reason> {
   }
 
   private announceChange(next: unknown, event: RowSelectionEvent) {
-    const announce = () => {
+    // A controlled value can be provisional until the renderer finishes the event.
+    setTimeout(() => {
       const params = this.getParams()
       if (!isSelectedValueDirty(next, params.getValue(), params.comparer)) {
         params.announce(event)
-        return true
       }
-      return false
-    }
-    if (!announce()) queueMicrotask(announce)
+    }, 0)
   }
 
   /**
