@@ -26,7 +26,8 @@ export function createDevAssets(hamur: HamurContext): DevAssets {
   const files = new Map<string, string>()
   const url = async (file: string): Promise<string> => {
     const assetUrl = devAssetUrl(hamur, file)
-    files.set(assetUrl, file)
+    // The path a request for the URL has, which also encodes what the base URL leaves to the browser.
+    files.set(new URL(assetUrl, "http://dev").pathname, file)
     return assetUrl
   }
   return {
@@ -38,13 +39,7 @@ export function createDevAssets(hamur: HamurContext): DevAssets {
     plugin: assetPlugin(hamur, "hamur-dev-assets", url, cssAssetUrl(hamur, url)),
     async serve(request) {
       if (request.method !== "GET" && request.method !== "HEAD") return undefined
-      let pathname: string
-      try {
-        pathname = decodeURI(new URL(request.url).pathname)
-      } catch {
-        return undefined
-      }
-      const path = files.get(pathname)
+      const path = files.get(new URL(request.url).pathname)
       if (!path) return undefined
       const file = Bun.file(path)
       const info = await file.stat().catch(() => undefined)

@@ -269,7 +269,7 @@ export function buildAssetPlugin(hamur: HamurContext): Bun.BunPlugin {
 
 /** Dev: `<baseURL><buildAssetsDir><name>-<hash of the path below rootDir>.<ext>`, stable across edits of the file. */
 export function devAssetUrl(hamur: HamurContext, file: string): string {
-  return `${publicPath(hamur)}${assetName(file, sha256Hex(relative(hamur.options.rootDir, file)))}`
+  return `${publicPath(hamur)}${encodeURIComponent(assetName(file, sha256Hex(relative(hamur.options.rootDir, file))))}`
 }
 
 const PREPROCESSORS: Record<string, [language: string, library: string]> = {
