@@ -165,7 +165,7 @@ export class TimerController {
   private completedToken: string | null = null
   private targetPaused = false
   private targetFrozen: number | null = null
-  private targetReference = 0
+  private targetReference?: number
   private valueKey = ''
   private timingKey = ''
   private formatKey = ''
@@ -210,8 +210,6 @@ export class TimerController {
     this.hidden = this.doc?.visibilityState === 'hidden'
     this.guardRaw = null
     this.recordKeys(params)
-    const target = parseTimerTarget(params.target)
-    this.targetReference = target === null ? 0 : Math.max(0, target - params.now())
     this.update('change')
     if (params.autoStart && !this.autoStarted) {
       this.autoStarted = true
@@ -238,10 +236,6 @@ export class TimerController {
     if (!this.mounted) {
       this.publish(this.compute(params).snapshot)
       return
-    }
-    if (timingChanged) {
-      const target = parseTimerTarget(params.target)
-      this.targetReference = target === null ? 0 : Math.max(0, target - params.now())
     }
     if (changed) {
       this.guardRaw = null
@@ -446,7 +440,7 @@ export class TimerController {
     const time = getTimerUnits(shown, params.largestUnit)
     const smallest = getTimerSmallestUnit(interval)
     const fractionDigits = getTimerFractionDigits(interval)
-    const reference = options.duration ?? (target !== null ? this.targetReference : 0)
+    const reference = options.duration ?? this.targetReference ?? 0
     const units = getTimerShownUnits(
       Math.max(reference, Math.abs(shown)),
       smallest,
@@ -662,6 +656,11 @@ export class TimerController {
       this.targetPaused = false
       this.targetFrozen = null
       this.timingKey = timing
+      this.targetReference = undefined
+    }
+    if (this.mounted && this.targetReference === undefined) {
+      const target = parseTimerTarget(params.target)
+      this.targetReference = target === null ? 0 : Math.max(0, target - params.now())
     }
     this.formatKey = getFormatKey(params)
   }

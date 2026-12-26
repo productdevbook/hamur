@@ -1337,6 +1337,15 @@ describe.skipIf(!ported)('<Timer />', () => {
       }
     }
 
+    it('keeps the original target units when the root changes element', async () => {
+      const timer = mountTarget(HOUR)
+      await tick(SECOND)
+      const expected = digital({ hours: 0, minutes: 59, seconds: 59 })
+      expect(timer.snapshot().formatted).toBe(expected)
+      timer.replace(HOUR)
+      expect(timer.snapshot().formatted).toBe(expected)
+    })
+
     it('starts the replacement target even when the paused root changes element', async () => {
       const timer = mountTarget(10 * SECOND)
       timer.pause()
