@@ -92,10 +92,6 @@ export class RowSelection<Reason> {
     ) {
       return
     }
-    this.anchor = {
-      value,
-      baseValue: Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
-    }
     const next =
       result ??
       (options.clearSingle && !params.multiple && !params.disallowEmptySelection
@@ -105,7 +101,11 @@ export class RowSelection<Reason> {
       return
     }
     const wasSelected = this.isSelected(value)
-    if (params.commit(next.value, reason, event) && !options.silent) {
+    if (!params.commit(next.value, reason, event)) {
+      return
+    }
+    this.anchor = { value, baseValue: toArray(next.value) }
+    if (!options.silent) {
       params.announce(wasSelected ? { type: 'deselected', value } : { type: 'selected', value })
     }
   }
@@ -142,10 +142,10 @@ export class RowSelection<Reason> {
     if (params.disallowEmptySelection && next.length === 0) {
       return
     }
-    this.anchor = null
     if (!params.commit(next, reason, event)) {
       return
     }
+    this.anchor = null
     if (next.length === 0) {
       params.announce({ type: 'clearedAll' })
     } else if (next.length < value.length) {

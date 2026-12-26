@@ -1460,6 +1460,34 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['photo'])
     })
 
+    it('keeps the range anchor after a canceled toggle', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
+
+      await user.click(content('notes'))
+      onValueChange.mockImplementationOnce((_value, details) => details.cancel())
+      await user.click(content('slides'))
+      expect(selected()).toEqual(['notes'])
+      await user.keyboard('{Shift>}')
+      await user.click(content('photo'))
+      await user.keyboard('{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo'])
+    })
+
+    it('keeps the range anchor after a canceled select all', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
+
+      await user.click(content('notes'))
+      onValueChange.mockImplementationOnce((_value, details) => details.cancel())
+      await user.keyboard('{Control>}a{/Control}')
+      expect(selected()).toEqual(['notes'])
+      await user.keyboard('{Shift>}')
+      await user.click(content('budget'))
+      await user.keyboard('{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo', 'budget'])
+    })
+
     it('Shift+press selects the range from the anchor', async () => {
       const { user } = await render(<Files rootProps={multiple} />)
 
