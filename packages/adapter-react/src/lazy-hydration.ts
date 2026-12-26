@@ -11,7 +11,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react"
-import { AppContextContext, LazyPartContext, NeverHydratedContext } from "./contexts.ts"
+import { RootContext, LazyPartContext, NeverHydratedContext } from "./contexts.ts"
 import {
   asyncDataOf,
   lazyModule,
@@ -67,7 +67,7 @@ export function defineLazyHydrationComponent<P extends object>(
   const attribute = hydrateOnAttribute(on)
   const read = lazyModule(loader)
   function ServerPart({ props }: { props: P }): ReactNode {
-    const app = useContext(AppContextContext)
+    const app = useContext(RootContext).app
     const loaded = read((loading) => {
       if (app?.asyncData) renderAgainAfter(asyncDataOf(app), loading)
       throw loading

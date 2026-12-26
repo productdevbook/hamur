@@ -2,7 +2,7 @@ import { useContext, useId, useLayoutEffect, useRef } from "react"
 import { requireApp, sanitizeHead, seoMetaToHead, headOf } from "hamur/adapter"
 import type { Head, HeadEntry, HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
 import { HAMUR_E4001 } from "../diagnostics/HAMUR_E4001.ts"
-import { AppContextContext, HeadContext } from "../contexts.ts"
+import { RootContext } from "../contexts.ts"
 import { mountHead, nextRank } from "../head.ts"
 
 const isServer = typeof window === "undefined"
@@ -52,8 +52,8 @@ function useClientHead(head: Head, input: HeadInput): void {
 
 /** An island's root gives no head: it reads the page's one from the app. */
 function useHeldHead(): Head | null | undefined {
-  const app = useContext(AppContextContext)
-  return useContext(HeadContext) ?? (app && headOf(app))
+  const { app, head } = useContext(RootContext)
+  return head ?? (app && headOf(app))
 }
 
 export function useHead(input: HeadInput): void {
