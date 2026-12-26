@@ -60,6 +60,8 @@ const moveIcons: Record<SortableListMoveTarget, { vertical: string[]; horizontal
         'id',
         'className',
         'styleFn',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: ['valueChange'],
     },

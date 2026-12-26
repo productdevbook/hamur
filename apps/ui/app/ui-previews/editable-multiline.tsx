@@ -9,7 +9,7 @@ export default function EditableMultilineDemo() {
       autoResize
       className="w-md max-w-full"
     >
-      <EditablePreview aria-label="Bio" />
+      <EditablePreview />
       <EditableInput aria-label="Bio" render={<textarea />} />
     </Editable>
   )

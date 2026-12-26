@@ -8,9 +8,9 @@ const toggle = h(Button, { variant: 'ghost', size: 'icon', class: 'size-8' })
 </script>
 
 <template>
-  <Collapsible v-model:open="isOpen" class="flex w-[350px] flex-col gap-2">
+  <Collapsible v-model:open="isOpen" class="flex w-[350px] max-w-full flex-col gap-2">
     <div class="flex items-center justify-between gap-4 px-4">
-      <h4 class="text-sm font-semibold">@peduarte starred 3 repositories</h4>
+      <p class="text-sm font-semibold">@peduarte starred 3 repositories</p>
       <CollapsibleTrigger :render="toggle">
         <svg
           xmlns="http://www.w3.org/2000/svg"

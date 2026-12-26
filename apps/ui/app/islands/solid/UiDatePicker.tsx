@@ -12,7 +12,7 @@ import {
 
 export default function DatePickerDemo() {
   return (
-    <DatePicker>
+    <DatePicker views={['day', 'month', 'year']}>
       <DatePickerControl aria-label="Date of birth" class="w-[212px]">
         <DatePickerInput />
         <DatePickerClear />
@@ -21,7 +21,7 @@ export default function DatePickerDemo() {
       <DatePickerPortal>
         <DatePickerPositioner>
           <DatePickerPopup>
-            <DatePickerCalendar />
+            <DatePickerCalendar views />
           </DatePickerPopup>
         </DatePickerPositioner>
       </DatePickerPortal>

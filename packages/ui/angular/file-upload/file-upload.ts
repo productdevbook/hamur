@@ -67,6 +67,7 @@ type ClassValue = Parameters<typeof cn>[number]
         'inputRef',
         'className',
         'styleFn',
+        'actionsRef',
       ],
       outputs: ['valueChange', 'fileReject'],
     },

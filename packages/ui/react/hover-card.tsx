@@ -16,6 +16,7 @@ function HoverCardTrigger({ ...props }: PreviewCardPrimitive.Trigger.Props) {
 }
 
 function HoverCardContent({
+  positionerProps,
   className,
   side = 'bottom',
   sideOffset = 4,
@@ -23,7 +24,19 @@ function HoverCardContent({
   alignOffset = 4,
   ...props
 }: PreviewCardPrimitive.Popup.Props &
-  Pick<PreviewCardPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+  Pick<PreviewCardPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+    positionerProps?: Pick<
+      PreviewCardPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <PreviewCardPrimitive.Portal data-slot="hover-card-portal">
       <PreviewCardPrimitive.Positioner
@@ -32,6 +45,7 @@ function HoverCardContent({
         side={side}
         sideOffset={sideOffset}
         className={hoverCardContentPositionerClassName}
+        {...positionerProps}
       >
         <PreviewCardPrimitive.Popup
           data-slot="hover-card-content"

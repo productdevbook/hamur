@@ -10,7 +10,7 @@ import {
 
 <!-- shadcn has no Toolbar; the content follows the headless Toolbar's demo. -->
 <template>
-  <Toolbar aria-label="Formatting">
+  <Toolbar aria-label="Formatting" class="max-w-full overflow-x-auto">
     <ToolbarGroup aria-label="Text style">
       <ToolbarButton>Bold</ToolbarButton>
       <ToolbarButton>Italic</ToolbarButton>

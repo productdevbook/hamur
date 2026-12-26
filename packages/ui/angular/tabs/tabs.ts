@@ -27,7 +27,15 @@ type ClassValue = Parameters<typeof cn>[number]
   hostDirectives: [
     {
       directive: TabsRootPrimitive,
-      inputs: ['value', 'defaultValue', 'orientation', 'className', 'styleFn'],
+      inputs: [
+        'value',
+        'defaultValue',
+        'orientation',
+        'className',
+        'styleFn',
+        'valueChangeAction',
+        'onActionError',
+      ],
       outputs: ['valueChange'],
     },
   ],

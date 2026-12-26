@@ -51,7 +51,7 @@ export const calendarCaptionHeadingClassName = 'text-sm font-medium select-none'
 
 /** The ViewTrigger: `buttonVariants` ghost `icon-sm` plus these. */
 export const calendarViewTriggerClassName =
-  'size-(--cell-size) [&_svg]:transition-transform not-data-[view=day]:[&_svg]:rotate-180'
+  'relative size-(--cell-size) [&_svg]:transition-transform not-data-[view=day]:[&_svg]:rotate-180'
 
 export const calendarPeriodRowClassName = 'mt-2 flex w-full first:mt-0'
 

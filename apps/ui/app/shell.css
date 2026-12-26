@@ -668,7 +668,7 @@ body {
     gap: 3px;
   }
 }
-@media (max-width: 1279px) {
+@media (max-width: 1320px) {
   .ds-main-nav :is([data-area='changelog'], [data-area='benchmarks'], [data-area='blog']) {
     display: none;
   }

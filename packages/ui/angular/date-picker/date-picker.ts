@@ -63,6 +63,11 @@ type ClassValue = Parameters<typeof cn>[number]
         'visibleMonths',
         'pageBehavior',
         'fixedWeeks',
+        'view',
+        'defaultView',
+        'views',
+        'columns',
+        'yearsPerPage',
         'today',
         'timeZone',
         'labels',
@@ -82,6 +87,7 @@ type ClassValue = Parameters<typeof cn>[number]
       outputs: [
         'valueChange',
         'visibleMonthChange',
+        'viewChange',
         'incompleteChange',
         'openChange',
         'openChangeComplete',
@@ -307,6 +313,7 @@ class DatePickerPopup {
     <ng-content>
       <div
         uiCalendarContent
+        [views]="picker.views() !== undefined"
         [months]="months() ?? picker.visibleMonths()"
         [buttonVariant]="buttonVariant()"
         [showOutsideDays]="showOutsideDays()"

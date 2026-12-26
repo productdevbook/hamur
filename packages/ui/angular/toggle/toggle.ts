@@ -24,6 +24,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'nativeButton',
         'className',
         'styleFn',
+        'pressedChangeAction',
+        'onActionError',
       ],
       outputs: ['pressedChange'],
     },

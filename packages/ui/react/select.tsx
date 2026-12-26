@@ -11,6 +11,7 @@ import {
   selectItemIndicatorClassName,
   selectItemTextClassName,
   selectLabelClassName,
+  selectTriggerLabelClassName,
   selectScrollDownButtonClassName,
   selectScrollUpButtonClassName,
   selectSeparatorClassName,
@@ -108,6 +109,7 @@ function SelectTrigger({
 }
 
 function SelectContent({
+  positionerProps,
   className,
   children,
   side = 'bottom',
@@ -120,7 +122,19 @@ function SelectContent({
   Pick<
     SelectPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
+  > & {
+    positionerProps?: Pick<
+      SelectPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -130,6 +144,7 @@ function SelectContent({
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
         className={selectContentPositionerClassName}
+        {...positionerProps}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
@@ -151,6 +166,16 @@ function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) 
     <SelectPrimitive.GroupLabel
       data-slot="select-label"
       className={cn(selectLabelClassName, className)}
+      {...props}
+    />
+  )
+}
+
+function SelectTriggerLabel({ className, ...props }: SelectPrimitive.Label.Props) {
+  return (
+    <SelectPrimitive.Label
+      data-slot="select-trigger-label"
+      className={cn(selectTriggerLabelClassName, className)}
       {...props}
     />
   )
@@ -219,6 +244,7 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectTriggerLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
   SelectSeparator,

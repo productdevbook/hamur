@@ -134,11 +134,35 @@ const baseUiOnly = [
 // whose `useFormField` reads react-hook-form's state.
 const dropped: Record<string, string[]> = { form: ['useFormField'] }
 
-// Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
-  carousel: ['CarouselAutoplayControl'],
-  // The headless Sidebar's navigation landmark, group disclosure and submenu.
-  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
+  breadcrumb: ['BreadcrumbCollection'],
+  carousel: ['CarouselAutoplayControl', 'CarouselTab', 'CarouselTabList'],
+  combobox: ['ComboboxRow', 'ComboboxStatus', 'ComboboxTriggerLabel'],
+  'context-menu': ['ContextMenuLinkItem'],
+  drawer: ['DrawerSwipeArea'],
+  'dropdown-menu': [
+    'DropdownMenuClear',
+    'DropdownMenuEmpty',
+    'DropdownMenuFilterProvider',
+    'DropdownMenuInput',
+    'DropdownMenuLinkItem',
+    'DropdownMenuList',
+  ],
+  field: ['FieldItem', 'FieldValidity'],
+  menubar: ['MenubarLinkItem'],
+  pagination: ['PaginationController'],
+  popover: ['PopoverClose'],
+  select: ['SelectTriggerLabel'],
+  sidebar: [
+    'SidebarGroupTrigger',
+    'SidebarNav',
+    'SidebarResizeHandle',
+    'SidebarSubmenu',
+    'SidebarSubmenuTrigger',
+    'SidebarSwipeArea',
+  ],
+  slider: ['SliderLabel', 'SliderValue'],
+  toast: ['ToastArrow', 'ToastPositioner'],
   // The header and grids every calendar item draws, which the pickers' calendars reuse.
   calendar: [
     'CalendarContent',

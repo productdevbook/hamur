@@ -30,6 +30,20 @@ import {
 } from '../../styles/navigation-menu.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<NavigationMenuPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 type Align = 'start' | 'center' | 'end'
 
@@ -51,6 +65,7 @@ type Align = 'start' | 'center' | 'end'
   ],
   providers: [
     provideDefaultInputs(NavigationMenuPositionerPrimitive, {
+      positionerProps: () => NavigationMenuPositioner,
       side: 'bottom',
       sideOffset: 8,
       align: 'start',
@@ -65,6 +80,7 @@ type Align = 'start' | 'center' | 'end'
   `,
 })
 class NavigationMenuPositioner {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly popupClassName = navigationMenuPopupClassName
@@ -101,11 +117,12 @@ class NavigationMenuPositioner {
   template: `
     <ng-content />
     <ng-template hamurNavigationMenuPortal>
-      <div uiNavigationMenuPositioner [align]="align()"></div>
+      <div uiNavigationMenuPositioner [positionerProps]="positionerProps()" [align]="align()"></div>
     </ng-template>
   `,
 })
 class NavigationMenu {
+  readonly positionerProps = input<PositionerProps>()
   readonly align = input<Align>('start')
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 

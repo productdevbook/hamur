@@ -5,6 +5,8 @@ import {
   CarouselPrevious as CarouselPreviousPrimitive,
   CarouselRoot as CarouselRootPrimitive,
   CarouselSlide as CarouselSlidePrimitive,
+  CarouselTab as CarouselTabPrimitive,
+  CarouselTabList as CarouselTabListPrimitive,
   CarouselValue as CarouselValuePrimitive,
   CarouselViewport as CarouselViewportPrimitive,
   provideDefaultInputs,
@@ -25,6 +27,8 @@ import {
   carouselPreviousHorizontalClassName,
   carouselPreviousVerticalClassName,
   carouselViewportClassName,
+  carouselTabListClassName,
+  carouselTabClassName,
 } from '../../styles/carousel.ts'
 import { cn } from '../../styles/utils.ts'
 import { Button, buttonVariants } from '../button/button.ts'
@@ -378,7 +382,39 @@ class CarouselAutoplayControl extends Button {
   )
 }
 
+@Directive({
+  selector: '[uiCarouselTabList]',
+  hostDirectives: [
+    {
+      directive: CarouselTabListPrimitive,
+      inputs: ['activateOnFocus', 'loopFocus', 'children', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'carousel-tab-list', '[class]': 'computedClass()' },
+})
+class CarouselTabList {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(carouselTabListClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiCarouselTab]',
+  hostDirectives: [
+    {
+      directive: CarouselTabPrimitive,
+      inputs: ['page', 'disabled', 'nativeButton', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'carousel-tab', '[class]': 'computedClass()' },
+})
+class CarouselTab {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(carouselTabClassName, this.userClass()))
+}
+
 export {
+  CarouselTab,
+  CarouselTabList,
   type CarouselApi,
   Carousel,
   CarouselAutoplayControl,

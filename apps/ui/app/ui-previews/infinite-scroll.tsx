@@ -53,9 +53,9 @@ export default function InfiniteScrollDemo() {
               index={index}
               aria-labelledby={`release-${post.id}`}
             >
-              <h3 id={`release-${post.id}`} className="font-medium">
+              <h2 id={`release-${post.id}`} className="font-medium">
                 {post.title}
-              </h3>
+              </h2>
               <p className="text-muted-foreground">{post.body}</p>
             </InfiniteScrollArticle>
           ))}

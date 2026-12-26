@@ -156,6 +156,7 @@ function DatePickerCalendar({
   children,
   months,
   buttonVariant,
+  views,
   showOutsideDays,
   ...props
 }: DatePickerPrimitive.Calendar.Props & React.ComponentProps<typeof CalendarContent>) {
@@ -167,6 +168,7 @@ function DatePickerCalendar({
     >
       {children ?? (
         <CalendarContent
+          views={views}
           months={months}
           buttonVariant={buttonVariant}
           showOutsideDays={showOutsideDays}

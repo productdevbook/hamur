@@ -28,6 +28,7 @@ import {
   exportedNames,
   importCode,
   looksOf,
+  styledOptions,
   type Look,
   type ProofTools,
   type ShownItem,
@@ -41,6 +42,9 @@ export const reads = { page: read(getUiItem, { name: param('name') }) }
 type Page = DataOf<typeof reads>['page']
 
 /** A paragraph of the prose file as HTML (code spans, bold, links). */
+const docsLinks = (text: string, fw: string) =>
+  text.replace(/\]\((\/docs\/[^)]+)\)/g, (_, href) => '](' + withFramework(href, fw) + ')')
+
 const html = (text: string) =>
   text
     .split(/\n\s*\n/)
@@ -65,7 +69,9 @@ export default function UiComponentPage() {
     <UiLayout counterpart={headless && `/docs/${headless.id}`}>
       {(fw, setFramework) => {
         const item = page.item[fw.id]
-        const looks = item ? looksOf(item.files) : []
+        const options = styledOptions(page.name, fw.id)
+        const looks = item ? [...looksOf(item.files), ...options] : []
+        const looksTitle = options.length ? 'Styled props' : 'Variants and sizes'
         // A component with many looks has a preview of all of them, which stands on the wall.
         const all = `${page.name}-looks`
         const main = hasUiExample(fw.id, all) ? all : page.name
@@ -73,7 +79,7 @@ export default function UiComponentPage() {
           { id: 'installation', label: 'Installation' },
           { id: 'usage', label: 'Usage' },
           ...(item ? [{ id: 'files', label: filesTitle(item) }] : []),
-          ...(looks.length ? [{ id: 'looks', label: 'Variants and sizes' }] : []),
+          ...(looks.length ? [{ id: 'looks', label: looksTitle }] : []),
           { id: 'examples', label: 'Examples' },
           ...examples.map((e): TocItem => ({ id: `ex-${e.id}`, label: e.title, depth: 1 })),
           { id: 'api', label: 'API reference' },
@@ -100,10 +106,10 @@ export default function UiComponentPage() {
             </div>
             {hasUiExample(fw.id, main) && (
               <div className="ds-wide">
-                <UiPreviewCode fw={fw} id={main} onFramework={setFramework} />
+                <UiPreviewCode fw={fw} id={main} install={{ item, tools: page.tools }} onFramework={setFramework} />
               </div>
             )}
-            <Article toc={toc} links={railLinks(page)}>
+            <Article toc={toc} links={railLinks(page, fw.id)}>
  <AgentLine id={page.headless??page.name}/>
               {!page.ready.includes(fw.id) && (
                 <div role="note" className="u-callout" data-ui-not-ready="">
@@ -128,7 +134,7 @@ export default function UiComponentPage() {
                   />
                 )}
                 {page.prose?.usage && (
-                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.usage)) }} />
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.usage, fw.id))) }} />
                 )}
               </Section>
               {item && (
@@ -143,12 +149,12 @@ export default function UiComponentPage() {
                   ))}
                 </Section>
               )}
-              {looks.length > 0 && <Looks looks={looks} />}
+              {looks.length > 0 && <Looks looks={looks} title={looksTitle} />}
               <Section id="examples" title="Examples">
                 {examples.map((e) => (
                   <div key={e.id}>
                     <h3 id={`ex-${e.id}`}>{e.title}</h3>
-                    {e.how && <p dangerouslySetInnerHTML={{ __html: named(inline(e.how)) }} />}
+                    {e.how && <p dangerouslySetInnerHTML={{ __html: named(inline(docsLinks(e.how, fw.id))) }} />}
                     {/* Mounting the preview at the top again would run it twice: Toast's two
                         Toasters share one manager, so a click showed two toasts. */}
                     {e.id === main ? (
@@ -157,6 +163,7 @@ export default function UiComponentPage() {
                       </p>
                     ) : (
                       <UiExample
+                        install={{ item, tools: page.tools }}
                         fw={fw}
                         id={e.id}
                         shape={page.shapes[e.id]}
@@ -166,15 +173,24 @@ export default function UiComponentPage() {
                   </div>
                 ))}
                 {page.prose?.notes && (
-                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.notes)) }} />
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.notes, fw.id))) }} />
                 )}
               </Section>
               <Section id="api" title="API reference">
-                {page.headless ? (
+                {page.prose?.api ? (
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.api, fw.id))) }} />
+                ) : options.length ? (
+                  <p>
+                    See <a href="#looks">styled props</a> for {options[0].part} and its defaults.
+                    {page.headless && (
+                      <> See <a href={withFramework(`/docs/${page.headless}`, fw.id)}>{headless?.label ?? page.title}</a> for behavior and keyboard controls.</>
+                    )}
+                  </p>
+                ) : page.headless ? (
                   <p>
                     The styled parts pass every prop to the headless part they wrap and add classes.
                     The props, data attributes and keyboard are on{' '}
-                    <a href={`/docs/${page.headless}`}>
+                    <a href={withFramework(`/docs/${page.headless}`, fw.id)}>
                       {headless?.label ?? page.title}&apos;s API reference
                     </a>
                     .
@@ -201,11 +217,11 @@ export default function UiComponentPage() {
 const filesTitle = (item: ShownItem) => (item.files.length === 1 ? 'The file' : 'The files')
 
 /** What each look prop takes. */
-function Looks({ looks }: { looks: Look[] }) {
-  const parts = new Set(looks.map((look) => look.part)).size > 1
+function Looks({ looks, title }: { looks: Look[]; title: string }) {
+  const parts = title === 'Styled props' || new Set(looks.map((look) => look.part)).size > 1
   return (
-    <Section id="looks" title="Variants and sizes">
-      <ScrollBox label="Variants and sizes">
+    <Section id="looks" title={title}>
+      <ScrollBox label={title}>
         <table className="u-tbl ui-looks">
           <thead>
             <tr>
@@ -251,13 +267,16 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
         lead,
         command: item ? addCommand(fw.id, item.url, page.tools) : null,
         adds: item?.registryDependencies ?? [],
-        usage: page.prose?.usage ?? '',
+        usage: docsLinks(page.prose?.usage ?? '', fw.id),
+        apiText: docsLinks(page.prose?.api ?? '', fw.id) || styledOptions(page.name, fw.id)
+          .map(({ part, prop, values, initial }) => `${part}.${prop} (${values.join(' | ')}), ${initial}`)
+          .join('\n'),
         importCode: item ? importCode(fw.id, page.name, exportedNames(item.files)) : null,
         example,
         api: headless
           ? {
               label: headless.label,
-              url: new URL(`/docs/${headless.id}`, window.location.href).href,
+              url: new URL(withFramework(`/docs/${headless.id}`, fw.id), window.location.href).href,
             }
           : null,
       }),
@@ -284,9 +303,9 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
   )
 }
 
-function railLinks(page: Page): RailLink[] {
+function railLinks(page: Page, fw: string): RailLink[] {
   return [
-    ...(page.headless ? [{ href: `/docs/${page.headless}`, label: 'Headless docs' }] : []),
+    ...(page.headless ? [{ href: withFramework(`/docs/${page.headless}`, fw), label: 'Headless docs' }] : []),
     {
       href: `${GITHUB_URL}/blob/HEAD/packages/ui/docs/${page.name}.md`,
       label: 'Edit this page',

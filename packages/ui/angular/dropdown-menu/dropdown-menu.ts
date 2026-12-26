@@ -2,9 +2,15 @@ import { Component, Directive, booleanAttribute, computed, input } from '@angula
 import {
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
   MenuCheckboxItemIndicator as MenuCheckboxItemIndicatorPrimitive,
+  MenuClear as MenuClearPrimitive,
+  MenuEmpty as MenuEmptyPrimitive,
+  MenuFilterProvider as MenuFilterProviderPrimitive,
   MenuGroup as MenuGroupPrimitive,
   MenuGroupLabel as MenuGroupLabelPrimitive,
+  MenuInput as MenuInputPrimitive,
   MenuItem as MenuItemPrimitive,
+  MenuLinkItem as MenuLinkItemPrimitive,
+  MenuList as MenuListPrimitive,
   MenuPopup as MenuPopupPrimitive,
   MenuPortal as MenuPortalPrimitive,
   MenuPositioner as MenuPositionerPrimitive,
@@ -31,8 +37,26 @@ import {
   dropdownMenuSubContentClassName,
   dropdownMenuSubTriggerClassName,
   dropdownMenuSubTriggerIconClassName,
+  dropdownMenuInputClassName,
+  dropdownMenuListClassName,
+  dropdownMenuClearClassName,
+  dropdownMenuEmptyClassName,
 } from '../../styles/dropdown-menu.ts'
 import { cn } from '../../styles/utils.ts'
+
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<MenuPositionerPrimitive[K]>
+}
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -119,10 +143,14 @@ class DropdownMenuTrigger {
   selector: '[uiDropdownMenuContent]',
   imports: [MenuPopupPrimitive],
   hostDirectives: [
-    { directive: MenuPositionerPrimitive, inputs: ['side', 'sideOffset', 'align', 'alignOffset'] },
+    {
+      directive: MenuPositionerPrimitive,
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
+    },
   ],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => DropdownMenuContent,
       align: 'start',
       alignOffset: 0,
       side: 'bottom',
@@ -135,6 +163,7 @@ class DropdownMenuTrigger {
   `,
 })
 class DropdownMenuContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly slot: string = 'dropdown-menu-content'
@@ -298,6 +327,7 @@ class DropdownMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => DropdownMenuSubContent,
       align: 'start',
       alignOffset: -3,
       side: 'right',
@@ -470,7 +500,88 @@ class DropdownMenuShortcut {
   )
 }
 
+@Directive({
+  selector: '[uiDropdownMenuLinkItem]',
+  hostDirectives: [
+    {
+      directive: MenuLinkItemPrimitive,
+      inputs: ['label', 'closeOnClick', 'id', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'dropdown-menu-link-item', '[class]': 'computedClass()' },
+})
+class DropdownMenuLinkItem {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(dropdownMenuItemClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDropdownMenuFilterProvider]',
+  hostDirectives: [
+    {
+      directive: MenuFilterProviderPrimitive,
+      inputs: ['filter', 'value', 'defaultValue', 'autoHighlight', 'locale'],
+      outputs: ['valueChange'],
+    },
+  ],
+})
+class DropdownMenuFilterProvider {}
+
+@Directive({
+  selector: '[uiDropdownMenuInput]',
+  hostDirectives: [{ directive: MenuInputPrimitive, inputs: ['disabled', 'className', 'styleFn'] }],
+  host: { 'data-slot': 'dropdown-menu-input', '[class]': 'computedClass()' },
+})
+class DropdownMenuInput {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() =>
+    cn(dropdownMenuInputClassName, this.userClass()),
+  )
+}
+
+@Directive({
+  selector: '[uiDropdownMenuList]',
+  hostDirectives: [{ directive: MenuListPrimitive, inputs: ['id', 'className', 'styleFn'] }],
+  host: { 'data-slot': 'dropdown-menu-list', '[class]': 'computedClass()' },
+})
+class DropdownMenuList {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(dropdownMenuListClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDropdownMenuClear]',
+  hostDirectives: [
+    { directive: MenuClearPrimitive, inputs: ['disabled', 'nativeButton', 'className', 'styleFn'] },
+  ],
+  host: { 'data-slot': 'dropdown-menu-clear', '[class]': 'computedClass()' },
+})
+class DropdownMenuClear {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() =>
+    cn(dropdownMenuClearClassName, this.userClass()),
+  )
+}
+
+@Directive({
+  selector: '[uiDropdownMenuEmpty]',
+  hostDirectives: [{ directive: MenuEmptyPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'dropdown-menu-empty', '[class]': 'computedClass()' },
+})
+class DropdownMenuEmpty {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() =>
+    cn(dropdownMenuEmptyClassName, this.userClass()),
+  )
+}
+
 export {
+  DropdownMenuEmpty,
+  DropdownMenuClear,
+  DropdownMenuList,
+  DropdownMenuInput,
+  DropdownMenuFilterProvider,
+  DropdownMenuLinkItem,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,

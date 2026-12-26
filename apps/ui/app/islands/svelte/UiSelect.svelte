@@ -19,7 +19,7 @@
 </script>
 
 <Select {items}>
-  <SelectTrigger class="w-48">
+  <SelectTrigger aria-label="Fruit" class="w-48">
     <SelectValue placeholder="Select a fruit" />
   </SelectTrigger>
   <SelectContent>

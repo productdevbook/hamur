@@ -29,7 +29,7 @@ const steps = [
           <StepperIndicator />
           <StepperTitle>{{ step.title }}</StepperTitle>
         </StepperTrigger>
-        <StepperSeparator v-if="index < steps.length - 1" />
+        <StepperSeparator class="max-sm:hidden" v-if="index < steps.length - 1" />
       </StepperItem>
     </StepperList>
     <StepperPanel v-for="step in steps" :key="step.value" :value="step.value">

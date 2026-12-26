@@ -4,6 +4,8 @@ Controls for the page's own `<video>` or `<audio>`: play and pause, skip back an
 
 ## Usage
 
+Save [media-player-test-pattern.webm](/ui/assets/media-player-test-pattern.webm) and [media-player-captions.vtt](/ui/assets/media-player-captions.vtt) beside the example file.
+
 Put a `MediaPlayerMedia` and a `MediaPlayerControls` inside `MediaPlayer`, and the controls inside the Controls. `MediaPlayerMedia` is a `<video>` that takes the source, the `<track>` elements and every attribute as written; `render` with an `<audio>` plays audio, and the Controls then stand under it instead of over the picture. The seek bar is `MediaPlayerSeek` with a `MediaPlayerSeekControl` around a `MediaPlayerSeekTrack` (holding `MediaPlayerSeekBuffered` and `MediaPlayerSeekIndicator`) and a `MediaPlayerSeekThumb`; the volume is `MediaPlayerVolume` with the same four parts. `MediaPlayerSeekButton` skips by `amount` seconds, back when it is negative. `MediaPlayerTime` shows the current time, `type="duration"` the duration and `type="remaining"` the time left. `MediaPlayerError` shows only while the media has an error. With focus inside the player, Space and `k` play and pause, the arrow keys seek and change the volume, `m` mutes, `c` toggles captions and `f` fullscreen. `volume`, `muted`, `playbackRate`, `textTrack`, `defaultCurrentTime`, `seekStep`, `volumeStep`, `keyboardShortcuts`, `idleTimeout`, `disabled`, `labels`, `actionsRef` and the change callbacks come from the headless [Media Player](/docs/media-player).
 
 ## Examples

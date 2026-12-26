@@ -34,7 +34,7 @@ const years = ['2024', '2025', '2026', '2027', '2028', '2029'].map((value) => ({
 // needs a Field around it (upstream's does not), so those two are left out here.
 export default function FieldDemo() {
   return (
-    <div class="w-full max-w-md">
+    <div class="w-md max-w-full">
       <form onSubmit={(event) => event.preventDefault()}>
         <FieldGroup>
           <FieldSet>

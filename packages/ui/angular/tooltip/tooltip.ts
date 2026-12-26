@@ -15,6 +15,20 @@ import {
 } from '../../styles/tooltip.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<TooltipPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /**
@@ -93,6 +107,7 @@ class TooltipTrigger {}
   ],
   providers: [
     provideDefaultInputs(TooltipPositionerPrimitive, {
+      positionerProps: () => TooltipContent,
       side: 'top',
       sideOffset: 4,
       align: 'center',
@@ -108,6 +123,7 @@ class TooltipTrigger {}
   `,
 })
 class TooltipContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positionerClassName = tooltipContentPositionerClassName

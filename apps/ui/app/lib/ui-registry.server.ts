@@ -130,7 +130,7 @@ export function sourcePathsOf(name: string) {
   return out
 }
 
-const HEADINGS = ['Usage', 'Examples', 'Notes']
+const HEADINGS = ['Usage', 'Examples', 'Notes', 'API']
 
 /**
  * `# Title`, a paragraph (the one sentence), then `## Usage`, `## Examples` (a table of
@@ -177,6 +177,7 @@ export function proseOf(name: string): UiProse | null {
   return {
     lead: lead.join(' ').replace(/\s+/g, ' ').trim(),
     usage: text('Usage'),
+    api: text('API'),
     examples: rows.map(([title, how], i) => ({
       id: i === 0 ? name : `${name}-${slug(title)}`,
       title,
@@ -205,8 +206,16 @@ export function shownItem(name: string, baseUrl: string) {
   for (const fw of frameworks) {
     const item = build.items[fw]?.[name]
     if (!item) continue
+    const installed = new Set<string>()
+    function collect(id: string) {
+      if (installed.has(id)) return
+      installed.add(id)
+      for (const dep of build.items[fw]?.[id]?.registryDependencies ?? []) collect(nameOf(dep))
+    }
+    collect(name)
     const svelte = fw === 'svelte'
     out[fw] = {
+      installed: [...installed],
       dependencies: item.dependencies ?? [],
       registryDependencies: (item.registryDependencies ?? []).map(nameOf),
       files: (item.files ?? []).map((file) => ({ target: file.target, content: file.content })),

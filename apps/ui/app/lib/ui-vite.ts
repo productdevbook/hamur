@@ -172,10 +172,14 @@ export function uiSection(enabled: boolean): VitePluginLike {
       },
     }),
     // Every file of the registry is a public file `r/<path>`, and `hamur dev` serves it from memory.
-    buildStart(this: {
-      emitFile(file: { type: 'asset'; fileName: string; source: string }): string
+    async buildStart(this: {
+      emitFile(file: { type: 'asset'; fileName: string; source: string | Uint8Array }): string
     }) {
       if (!enabled) return
+      for (const file of ['image-cropper-photo.jpg', 'media-player-captions.vtt', 'media-player-test-pattern.webm']) {
+        const source = await readFile(new URL('../../../ui-examples/app/assets/' + file, import.meta.url))
+        this.emitFile({ type: 'asset', fileName: 'ui/assets/' + file, source })
+      }
       for (const [path, body] of registryFiles(uiOrigin())) {
         this.emitFile({ type: 'asset', fileName: `r/${path}`, source: body })
       }

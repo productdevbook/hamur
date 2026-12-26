@@ -5,3 +5,6 @@ export const checkboxClassName =
 
 export const checkboxIndicatorClassName =
   'grid place-content-center text-current transition-none [&>svg]:size-3.5'
+
+export const checkboxCheckClassName = 'in-data-indeterminate:hidden'
+export const checkboxDashClassName = 'hidden in-data-indeterminate:block'

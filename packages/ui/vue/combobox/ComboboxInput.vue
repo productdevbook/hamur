@@ -15,10 +15,11 @@ const props = withDefaults(
   defineProps<{
     class?: HTMLAttributes['class']
     disabled?: boolean
+    triggerLabel?: string
     showTrigger?: boolean
     showClear?: boolean
   }>(),
-  { disabled: false, showTrigger: true, showClear: false },
+  { disabled: false, showTrigger: true, triggerLabel: 'Show options', showClear: false },
 )
 
 const input = () => h(InputGroupInput, { disabled: props.disabled })
@@ -34,6 +35,7 @@ const trigger = h(ComboboxTrigger)
         size="icon-xs"
         variant="ghost"
         :render="trigger"
+        :aria-label="triggerLabel"
         data-slot="input-group-button"
         :class="comboboxInputTriggerClassName"
         :disabled="disabled"

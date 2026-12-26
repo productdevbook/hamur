@@ -38,3 +38,14 @@ export const dropdownMenuSeparatorClassName = '-mx-1 my-1 h-px bg-border'
 
 export const dropdownMenuShortcutClassName =
   'ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground'
+
+export const dropdownMenuInputClassName =
+  'h-8 w-full rounded-lg bg-input/30 px-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+
+export const dropdownMenuListClassName =
+  'max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+
+export const dropdownMenuClearClassName =
+  'inline-flex min-h-6 min-w-6 items-center justify-center rounded-md text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
+
+export const dropdownMenuEmptyClassName = 'py-6 text-center text-sm empty:py-0'

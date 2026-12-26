@@ -52,6 +52,8 @@ describe('the emitted Vue carousel item in a blank app', () => {
       'src/components/ui/carousel/CarouselItem.vue',
       'src/components/ui/carousel/CarouselNext.vue',
       'src/components/ui/carousel/CarouselPrevious.vue',
+      'src/components/ui/carousel/CarouselTab.vue',
+      'src/components/ui/carousel/CarouselTabList.vue',
       'src/components/ui/carousel/index.ts',
       'src/lib/utils.ts',
     ])

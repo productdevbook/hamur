@@ -1,3 +1,4 @@
+import { buttonVariants } from './button.tsx'
 import { omit } from 'solid-js'
 import type { ComponentProps } from '@solidjs/web'
 import { Popover as PopoverPrimitive } from '@hamur/ui-solid/popover'
@@ -28,9 +29,21 @@ function PopoverTrigger(props: PopoverTriggerProps) {
 
 function PopoverContent(
   props: PopoverPopupProps &
-    Pick<PopoverPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'>,
+    Pick<PopoverPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+      positionerProps?: Pick<
+        PopoverPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'align', 'alignOffset', 'side', 'sideOffset')
+  const rest = omit(props, 'positionerProps', 'class', 'align', 'alignOffset', 'side', 'sideOffset')
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
@@ -39,6 +52,7 @@ function PopoverContent(
         side={props.side ?? 'bottom'}
         sideOffset={props.sideOffset ?? 4}
         class={popoverContentPositionerClassName}
+        {...props.positionerProps}
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
@@ -79,4 +93,23 @@ function PopoverDescription(props: PopoverDescriptionProps) {
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+function PopoverClose(props: ComponentProps<typeof PopoverPrimitive.Close>) {
+  const rest = omit(props, 'class')
+  return (
+    <PopoverPrimitive.Close
+      data-slot="popover-close"
+      class={cn(buttonVariants(), props.class)}
+      {...rest}
+    />
+  )
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

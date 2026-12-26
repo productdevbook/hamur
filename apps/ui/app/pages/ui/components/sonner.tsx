@@ -6,6 +6,7 @@
 import { read, useData, useHead } from '@hamur/adapter-react'
 import { getUiSonner } from '#server'
 import { Command, Section, Wall } from '../../../components/parts'
+import { withFramework } from '../../../components/Sections'
 import { ScrollBox } from '../../../components/ScrollBox'
 import { Article } from '../../../components/Shell'
 import { UiLayout, UiPager, addCommand } from '../../../components/UiLayout'
@@ -55,7 +56,7 @@ export default function UiSonner() {
                   shadcn&apos;s <code>sonner</code> item installs the sonner library. Here the same
                   job is done by the <a href={`/ui/components/${TARGET}`}>Toast</a> item, which adds
                   no library: stacking, timeouts, swiping and the live region come from the headless{' '}
-                  <a href="/docs/toast">Toast</a>.
+                  <a href={withFramework('/docs/toast', fw.id)}>Toast</a>.
                 </p>
                 {toast && (
                   <Command command={addCommand(fw.id, toast.url, tools)} label="Add command" />

@@ -58,7 +58,7 @@ export const mediaPlayerSliderTrackClassName =
 export const mediaPlayerSliderIndicatorClassName = 'h-full bg-white select-none'
 
 export const mediaPlayerSliderThumbClassName =
-  'block size-3 shrink-0 rounded-full bg-white shadow-sm ring-white/40 transition-[box-shadow] select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden'
+  'block size-3 shrink-0 rounded-full bg-white shadow-sm ring-white/40 transition-[box-shadow] select-none hover:ring-4 has-focus-visible:ring-4 has-focus-visible:outline-hidden'
 
 /** Under the Seek's Indicator, as wide as its inline width. */
 export const mediaPlayerSeekBufferedClassName = 'absolute inset-y-0 start-0 bg-white/40'

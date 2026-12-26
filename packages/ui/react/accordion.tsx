@@ -53,9 +53,14 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
   )
 }
 
-function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.Trigger.Props) {
+function AccordionTrigger({
+  className,
+  children,
+  headerRender,
+  ...props
+}: AccordionPrimitive.Trigger.Props & { headerRender?: AccordionPrimitive.Header.Props['render'] }) {
   return (
-    <AccordionPrimitive.Header className={accordionHeaderClassName}>
+    <AccordionPrimitive.Header render={headerRender} className={accordionHeaderClassName}>
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(accordionTriggerClassName, className)}

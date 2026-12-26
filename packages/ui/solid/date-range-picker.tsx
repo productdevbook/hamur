@@ -183,7 +183,7 @@ function DateRangePickerPopup(props: DateRangePickerPopupProps) {
 function DateRangePickerCalendar(
   props: DateRangePickerCalendarProps & Parameters<typeof CalendarContent>[0],
 ) {
-  const rest = omit(props, 'class', 'children', 'months', 'buttonVariant', 'showOutsideDays')
+  const rest = omit(props, 'class', 'children', 'months', 'views', 'buttonVariant', 'showOutsideDays')
   return (
     <DateRangePickerPrimitive.Calendar
       data-slot="date-range-picker-calendar"
@@ -192,6 +192,7 @@ function DateRangePickerCalendar(
     >
       {props.children ?? (
         <CalendarContent
+          views={props.views}
           months={props.months}
           buttonVariant={props.buttonVariant}
           showOutsideDays={props.showOutsideDays}

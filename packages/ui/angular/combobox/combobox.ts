@@ -17,6 +17,7 @@ import {
   ComboboxEmpty as ComboboxEmptyPrimitive,
   ComboboxGroup as ComboboxGroupPrimitive,
   ComboboxGroupLabel as ComboboxGroupLabelPrimitive,
+  ComboboxLabel as ComboboxLabelPrimitive,
   ComboboxInput as ComboboxInputPrimitive,
   ComboboxItem as ComboboxItemPrimitive,
   ComboboxItemIndicator as ComboboxItemIndicatorPrimitive,
@@ -24,7 +25,9 @@ import {
   ComboboxPopup as ComboboxPopupPrimitive,
   ComboboxPositioner as ComboboxPositionerPrimitive,
   ComboboxRoot as ComboboxRootPrimitive,
+  ComboboxRow as ComboboxRowPrimitive,
   ComboboxSeparator as ComboboxSeparatorPrimitive,
+  ComboboxStatus as ComboboxStatusPrimitive,
   ComboboxTrigger as ComboboxTriggerPrimitive,
   ComboboxValue as ComboboxValuePrimitive,
   provideDefaultInputs,
@@ -43,10 +46,13 @@ import {
   comboboxItemClassName,
   comboboxItemIndicatorClassName,
   comboboxLabelClassName,
+  comboboxTriggerLabelClassName,
   comboboxListClassName,
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
   comboboxTriggerIconClassName,
+  comboboxStatusClassName,
+  comboboxRowClassName,
 } from '../../styles/combobox.ts'
 import { cn } from '../../styles/utils.ts'
 import { Button } from '../button/button.ts'
@@ -56,6 +62,20 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '../input-group/input-group.ts'
+
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<ComboboxPositionerPrimitive[K]>
+}
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -106,6 +126,9 @@ interface ComboboxAnchor {
         'limit',
         'locale',
         'autoComplete',
+        'valueChangeAction',
+        'onActionError',
+        'isItemDisabled',
       ],
       outputs: [
         'valueChange',
@@ -195,6 +218,7 @@ class ComboboxTrigger {
       @if (showTrigger()) {
         <button
           hamurComboboxTrigger
+          [attr.aria-label]="triggerLabel()"
           uiInputGroupButton
           data-slot="input-group-button"
           [variant]="'ghost'"
@@ -254,6 +278,7 @@ class ComboboxInput extends InputGroup {
   })
   readonly placeholder = input<string | undefined>(undefined)
   readonly disabled = input(false, { transform: booleanAttribute })
+  readonly triggerLabel = input('Show options')
   readonly showTrigger = input(true, { transform: booleanAttribute })
   readonly showClear = input(false, { transform: booleanAttribute })
 
@@ -282,13 +307,19 @@ class ComboboxInput extends InputGroup {
       inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'anchor'],
     },
   ],
-  providers: [provideDefaultInputs(ComboboxPositionerPrimitive, { align: 'start', sideOffset: 6 })],
+  providers: [
+    provideDefaultInputs(ComboboxPositionerPrimitive, {
+      positionerProps: () => ComboboxContent,
+      align: 'start',
+      sideOffset: 6,
+    }),
+  ],
   host: { '[class]': 'positionerClassName' },
   template: `
     <div
       hamurComboboxPopup
       data-slot="combobox-content"
-      [attr.data-chips]="!!positioner.anchor()"
+      [attr.data-chips]="!!(positionerProps()?.anchor ?? positioner.anchor())"
       [class]="computedClass()"
     >
       <ng-content />
@@ -296,6 +327,7 @@ class ComboboxInput extends InputGroup {
   `,
 })
 class ComboboxContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positioner = inject(ComboboxPositionerPrimitive)
@@ -378,6 +410,19 @@ class ComboboxLabel {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly computedClass = computed(() => cn(comboboxLabelClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiComboboxTriggerLabel]',
+  hostDirectives: [{ directive: ComboboxLabelPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-trigger-label', '[class]': 'computedClass()' },
+})
+class ComboboxTriggerLabel {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(comboboxTriggerLabelClassName, this.userClass()),
+  )
 }
 
 /**
@@ -513,7 +558,29 @@ function useComboboxAnchor(): ComboboxAnchor {
   return { current: null }
 }
 
+@Directive({
+  selector: '[uiComboboxStatus]',
+  hostDirectives: [{ directive: ComboboxStatusPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-status', '[class]': 'computedClass()' },
+})
+class ComboboxStatus {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(comboboxStatusClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiComboboxRow]',
+  hostDirectives: [{ directive: ComboboxRowPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-row', '[class]': 'computedClass()' },
+})
+class ComboboxRow {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(comboboxRowClassName, this.userClass()))
+}
+
 export {
+  ComboboxRow,
+  ComboboxStatus,
   Combobox,
   ComboboxInput,
   ComboboxContent,
@@ -521,6 +588,7 @@ export {
   ComboboxItem,
   ComboboxGroup,
   ComboboxLabel,
+  ComboboxTriggerLabel,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxSeparator,

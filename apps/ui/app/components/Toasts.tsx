@@ -15,7 +15,7 @@ function ToastList() {
   const { toasts } = Toast.useToastManager()
   return (
     <Toast.Portal>
-      <Toast.Viewport className="cp-toasts">
+      <Toast.Viewport aria-label="Site notifications" className="cp-toasts">
         {toasts.map((t) => (
           <Toast.Root key={t.id} toast={t} className="cp-toast">
             <Toast.Title className="cp-toast-title" />

@@ -20,8 +20,8 @@ import {
     EditableSubmitTrigger,
   ],
   template: `
-    <div uiEditable defaultValue="Ada Lovelace" class="w-72 max-w-full">
-      <span uiEditablePreview aria-label="Display name"></span>
+    <div uiEditable defaultValue="Ada Lovelace" placeholder="Add a display name" class="w-72 max-w-full">
+      <span uiEditablePreview></span>
       <input uiEditableInput aria-label="Display name" />
       <button uiEditableEditTrigger></button>
       <button uiEditableSubmitTrigger></button>

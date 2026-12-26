@@ -7,6 +7,7 @@ import { DropdownMenuContent } from '../dropdown-menu'
 // `side` and every other attribute fall through to DropdownMenuContent.
 const props = withDefaults(
   defineProps<{
+    positionerProps?: InstanceType<typeof DropdownMenuContent>['$props']['positionerProps']
     class?: HTMLAttributes['class']
     sideOffset?: number
     align?: 'start' | 'center' | 'end'
@@ -19,6 +20,7 @@ const props = withDefaults(
 <template>
   <DropdownMenuContent
     data-slot="menubar-content"
+    :positioner-props="props.positionerProps"
     :align="align"
     :align-offset="alignOffset"
     :side-offset="sideOffset"

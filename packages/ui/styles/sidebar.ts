@@ -159,3 +159,9 @@ export const sidebarSubmenuClassName =
 /** The chevron of a submenu's trigger; it turns while the submenu shows. */
 export const sidebarSubmenuChevronClassName =
   'ms-auto transition-transform group-aria-expanded/menu-button:rotate-90 group-data-[collapsed=rail]:hidden rtl:rotate-180 rtl:group-aria-expanded/menu-button:rotate-90'
+
+export const sidebarResizeHandleClassName =
+  'absolute inset-y-0 z-20 w-3 cursor-col-resize touch-none data-[side=start]:end-0 data-[side=end]:start-0 focus-visible:ring-2 focus-visible:ring-ring'
+
+export const sidebarSwipeAreaClassName =
+  'fixed inset-y-0 z-20 w-6 touch-pan-y data-[side=start]:start-0 data-[side=end]:end-0'

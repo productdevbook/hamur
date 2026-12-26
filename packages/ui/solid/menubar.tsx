@@ -84,9 +84,10 @@ function MenubarTrigger(props: ComponentProps<typeof DropdownMenuTrigger>) {
 }
 
 function MenubarContent(props: ComponentProps<typeof DropdownMenuContent>) {
-  const rest = omit(props, 'class', 'align', 'alignOffset', 'sideOffset')
+  const rest = omit(props, 'class', 'positionerProps', 'align', 'alignOffset', 'sideOffset')
   return (
     <DropdownMenuContent
+      positionerProps={props.positionerProps}
       data-slot="menubar-content"
       align={props.align ?? 'start'}
       alignOffset={props.alignOffset ?? -4}
@@ -234,7 +235,19 @@ function MenubarSubContent(props: ComponentProps<typeof DropdownMenuSubContent>)
   )
 }
 
+function MenubarLinkItem(props: ComponentProps<typeof MenuPrimitive.LinkItem>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="menubar-link-item"
+      class={cn(menubarItemClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  MenubarLinkItem,
   Menubar,
   MenubarCheckboxItem,
   MenubarContent,

@@ -11,6 +11,17 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
+    positionerProps?: Pick<
+      InstanceType<typeof SelectPrimitive.Positioner>['$props'],
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
     class?: HTMLAttributes['class']
     side?: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
     sideOffset?: number
@@ -31,6 +42,7 @@ const props = withDefaults(
       :align-offset="alignOffset"
       :align-item-with-trigger="alignItemWithTrigger"
       :class="selectContentPositionerClassName"
+      v-bind="props.positionerProps"
     >
       <SelectPrimitive.Popup
         data-slot="select-content"

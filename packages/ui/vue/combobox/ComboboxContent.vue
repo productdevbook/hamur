@@ -12,6 +12,17 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
+    positionerProps?: Pick<
+      InstanceType<typeof ComboboxPrimitive.Positioner>['$props'],
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
     class?: HTMLAttributes['class']
     side?: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
     sideOffset?: number
@@ -41,10 +52,11 @@ const props = withDefaults(
       :align-offset="alignOffset"
       :anchor="anchor"
       :class="comboboxContentPositionerClassName"
+      v-bind="props.positionerProps"
     >
       <ComboboxPrimitive.Popup
         data-slot="combobox-content"
-        :data-chips="!!anchor"
+        :data-chips="!!(positionerProps?.anchor ?? anchor)"
         :class="cn(comboboxContentClassName, props.class)"
         v-bind="$attrs"
       >

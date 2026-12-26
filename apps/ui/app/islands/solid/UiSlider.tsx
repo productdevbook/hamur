@@ -1,5 +1,9 @@
 import { Slider } from '@hamur/ui/solid/slider'
 
 export default function SliderDemo() {
-  return <Slider defaultValue={[75]} max={100} step={1} class="w-[60%]" aria-label="Volume" />
+  return (
+    <div class="w-60 max-w-full">
+      <Slider defaultValue={75} max={100} step={1} aria-label="Volume" />
+    </div>
+  )
 }

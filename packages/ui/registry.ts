@@ -241,6 +241,7 @@ function themeEntry(color: string, title: string, version: string): RegistryEntr
 
 /** The parts beside the root of Dropdown Menu and Context Menu (Menubar adds `menu`). */
 const menuParts = [
+  'link-item',
   'checkbox-item',
   'content',
   'group',
@@ -278,17 +279,17 @@ export const registry: RegistryEntry[] = [
   },
   // 0.1.1: the accordion-down/-up keyframes in `@theme inline`, reading Base UI's
   // `--accordion-panel-height` (BN-322).
-  themeEntry('neutral', 'Neutral', '0.1.1'),
+  themeEntry('neutral', 'Neutral', '0.1.2'),
   // shadcn's other base colors (BN-318), with the same `base.css`.
-  themeEntry('stone', 'Stone', '0.1.0'),
-  themeEntry('zinc', 'Zinc', '0.1.0'),
-  themeEntry('gray', 'Gray', '0.1.0'),
-  themeEntry('slate', 'Slate', '0.1.0'),
+  themeEntry('stone', 'Stone', '0.1.1'),
+  themeEntry('zinc', 'Zinc', '0.1.1'),
+  themeEntry('gray', 'Gray', '0.1.1'),
+  themeEntry('slate', 'Slate', '0.1.1'),
   {
     name: 'button',
     title: 'Button',
     type: 'registry:ui',
-    version: '0.1.3',
+    version: '0.1.5',
     dependencies: {
       react: ['@hamur/ui-react', 'class-variance-authority'],
       vue: ['@hamur/ui-vue', 'class-variance-authority'],
@@ -347,7 +348,7 @@ export const registry: RegistryEntry[] = [
     title: 'Card',
     parts: ['action', 'content', 'description', 'footer', 'header', 'title'],
   }),
-  styleItem({ name: 'badge', version: '0.1.2', title: 'Badge', base: true, cva: true }),
+  styleItem({ name: 'badge', version: '0.1.3', title: 'Badge', base: true, cva: true }),
   styleItem({
     name: 'alert',
     title: 'Alert',
@@ -364,19 +365,18 @@ export const registry: RegistryEntry[] = [
     name: 'breadcrumb',
     title: 'Breadcrumb',
     // 0.1.1: the headless Breadcrumb; `BreadcrumbPage` drops `role` and `aria-disabled`.
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['ellipsis', 'item', 'link', 'list', 'page', 'separator'],
   }),
   styleItem({
     name: 'pagination',
     title: 'Pagination',
-    version: '0.1.3',
+    version: '0.1.4',
     parts: ['content', 'ellipsis', 'item', 'link', 'next', 'previous'],
-    // Vue's and Angular's links type their size with cva's `VariantProps`, and Angular's put the
-    // Base UI Angular Button on the anchor; React, Svelte and Solid only render the Button item.
+    base: true,
     dependencies: {
-      vue: [cva],
+      vue: ['@hamur/ui-vue', cva],
       angular: ['@hamur/ui-angular', cva],
     },
     registryDependencies: ['button'],
@@ -423,7 +423,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'input-group',
     title: 'Input Group',
-    version: '0.1.3',
+    version: '0.1.4',
     cva: true,
     parts: ['addon', 'button', 'input', 'text', 'textarea'],
     // Angular's button puts the Base UI Angular Button on the host element.
@@ -434,22 +434,22 @@ export const registry: RegistryEntry[] = [
   // Group 2a, form controls (BN-320). Input and Textarea came with group 1. `checkbox-group` and
   // `number-field` have no shadcn item and take Base UI's IDs (BN-331).
   styleItem({ name: 'label', title: 'Label' }),
-  styleItem({ name: 'checkbox', version: '0.1.3', title: 'Checkbox', base: true }),
-  styleItem({ name: 'checkbox-group', version: '0.1.2', title: 'Checkbox Group', base: true }),
+  styleItem({ name: 'checkbox', version: '0.1.6', title: 'Checkbox', base: true }),
+  styleItem({ name: 'checkbox-group', version: '0.1.3', title: 'Checkbox Group', base: true }),
   styleItem({
     name: 'radio-group',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Radio Group',
     base: true,
     parts: ['item'],
   }),
-  styleItem({ name: 'switch', version: '0.1.3', title: 'Switch', base: true }),
+  styleItem({ name: 'switch', version: '0.1.5', title: 'Switch', base: true }),
   // 0.1.1: Angular's Slider defaults thumbAlignment to edge through provideDefaultInputs.
-  styleItem({ name: 'slider', title: 'Slider', version: '0.1.5', base: true }),
-  styleItem({ name: 'toggle', version: '0.1.2', title: 'Toggle', base: true, cva: true }),
+  styleItem({ name: 'slider', title: 'Slider', version: '0.1.7', base: true }),
+  styleItem({ name: 'toggle', version: '0.1.3', title: 'Toggle', base: true, cva: true }),
   styleItem({
     name: 'toggle-group',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Toggle Group',
     base: true,
     cva: true,
@@ -459,7 +459,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'segment-group',
     title: 'Segment Group',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['indicator', 'item'],
   }),
@@ -468,13 +468,14 @@ export const registry: RegistryEntry[] = [
     title: 'Select',
     // 0.1.1: Angular's SelectContent gives the positioner React's sideOffset of 4 through
     // provideDefaultInputs.
-    version: '0.1.5',
+    version: '0.1.10',
     base: true,
     parts: [
       'content',
       'group',
       'item',
       'label',
+      'trigger-label',
       'scroll-down-button',
       'scroll-up-button',
       'separator',
@@ -491,9 +492,11 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.7',
+    version: '0.1.14',
     base: true,
     parts: [
+      'row',
+      'status',
       'chip',
       'chips',
       'chips-input',
@@ -505,6 +508,7 @@ export const registry: RegistryEntry[] = [
       'input',
       'item',
       'label',
+      'trigger-label',
       'list',
       'separator',
       'trigger',
@@ -518,10 +522,11 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'field',
     title: 'Field',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     cva: true,
     parts: [
+      'item',
       'content',
       'description',
       'error',
@@ -536,7 +541,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'number-field',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Number Field',
     base: true,
     parts: ['decrement', 'group', 'increment', 'input', 'scrub-area', 'scrub-area-cursor'],
@@ -575,21 +580,22 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.3',
+    version: '0.1.7',
     title: 'Popover',
     base: true,
-    parts: ['content', 'description', 'header', 'title', 'trigger'],
+    registryDependencies: ['button'],
+    parts: ['close', 'content', 'description', 'header', 'title', 'trigger'],
   }),
   styleItem({
     name: 'tooltip',
-    version: '0.1.3',
+    version: '0.1.5',
     title: 'Tooltip',
     base: true,
     parts: ['content', 'provider', 'trigger'],
   }),
   styleItem({
     name: 'hover-card',
-    version: '0.1.3',
+    version: '0.1.5',
     title: 'Hover Card',
     base: true,
     parts: ['content', 'trigger'],
@@ -597,28 +603,28 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'dropdown-menu',
     title: 'Dropdown Menu',
-    version: '0.1.4',
+    version: '0.1.7',
     base: true,
-    parts: menuParts,
+    parts: [...menuParts, 'input', 'list', 'clear', 'empty'].toSorted(),
   }),
   styleItem({
     name: 'context-menu',
     title: 'Context Menu',
-    version: '0.1.4',
+    version: '0.1.7',
     base: true,
     parts: menuParts,
   }),
   styleItem({
     name: 'menubar',
     title: 'Menubar',
-    version: '0.1.4',
+    version: '0.1.7',
     base: true,
     parts: [...menuParts, 'menu'].toSorted(),
     registryDependencies: ['dropdown-menu'],
   }),
   styleItem({
     name: 'navigation-menu',
-    version: '0.1.3',
+    version: '0.1.5',
     title: 'Navigation Menu',
     base: true,
     cva: true,
@@ -629,7 +635,7 @@ export const registry: RegistryEntry[] = [
   // `button`'s variants.
   styleItem({
     name: 'accordion',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Accordion',
     base: true,
     parts: ['content', 'item', 'trigger'],
@@ -644,7 +650,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tabs',
     title: 'Tabs',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: ['content', 'list', 'trigger'],
@@ -693,11 +699,13 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'toast',
     title: 'Toast',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     // `toaster`: the Toaster that React's file exports, its own file in Vue and Svelte as in
     // shadcn-vue and shadcn-svelte (`Toaster.vue`, `toaster.svelte`).
     parts: [
+      'arrow',
+      'positioner',
       'action',
       'close',
       'content',
@@ -714,9 +722,10 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'drawer',
     title: 'Drawer',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: [
+      'swipe-area',
       'close',
       'content',
       'description',
@@ -746,7 +755,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'command',
     title: 'Command',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['dialog', 'empty', 'group', 'input', 'item', 'list', 'separator', 'shortcut'],
     registryDependencies: ['dialog', 'input-group'],
@@ -771,10 +780,12 @@ export const registry: RegistryEntry[] = [
     // `SidebarGroupTrigger`, `SidebarSubmenu` and `SidebarSubmenuTrigger` are new. Angular's file
     // exports the classes behind `Sidebar` and `SidebarMenuButton`, which a consumer's `ngc`
     // imports (NG3004).
-    version: '0.2.0',
+    version: '0.2.2',
     base: true,
     cva: true,
     parts: [
+      'swipe-area',
+      'resize-handle',
       'content',
       // Svelte's internal `sidebar-context.svelte` (not exported from index.ts): the component the
       // provider's `render` snippet renders to provide the sidebar context, and `useSidebar`'s
@@ -816,8 +827,8 @@ export const registry: RegistryEntry[] = [
     name: 'carousel',
     title: 'Carousel',
     // 0.1.1: the headless Carousel replaces Embla; `CarouselAutoplayControl` is new.
-    version: '0.1.5',
-    parts: ['autoplay-control', 'content', 'item', 'next', 'previous'],
+    version: '0.1.7',
+    parts: ['tab', 'tab-list', 'autoplay-control', 'content', 'item', 'next', 'previous'],
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue', cva],
@@ -833,7 +844,7 @@ export const registry: RegistryEntry[] = [
     // 0.2.0: thin styled parts over hamur's Data Table in table mode; TanStack Table is gone
     // (0.1.x). 0.1.1: DataTablePagination is the headless Pagination, so Next keeps focus on
     // the last page. 0.1.2: DataTableRowCheckbox and DataTableSelectAllCheckbox.
-    version: '0.2.0',
+    version: '0.2.1',
     parts: [
       'body',
       'caption',
@@ -861,7 +872,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'chart',
-    version: '0.1.5',
+    version: '0.1.6',
     title: 'Chart',
     parts: ['legend', 'legend-content', 'style', 'tooltip', 'tooltip-content'],
     browserOnly: ['@unovis/ts', '@unovis/react', '@unovis/vue', '@unovis/angular'],
@@ -882,7 +893,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'rating',
     title: 'Rating',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['clear', 'item', 'value'],
   }),
@@ -897,7 +908,7 @@ export const registry: RegistryEntry[] = [
   // File Upload under Base UI's component ID, its items laid out with the attachment's styles.
   styleItem({
     name: 'attachment',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Attachment',
     base: true,
     cva: true,
@@ -907,7 +918,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'file-upload',
     title: 'File Upload',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: [
@@ -1008,7 +1019,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'grid-list',
     title: 'Grid List',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: [
       'empty',
@@ -1038,7 +1049,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'calendar',
     title: 'Calendar',
-    version: '0.2.4',
+    version: '0.2.5',
     base: true,
     cva: true,
     parts: ['content', 'day-button', 'month', 'month-grid', 'view-trigger', 'year', 'year-grid'],
@@ -1060,7 +1071,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'date-picker',
     title: 'Date Picker',
-    version: '0.1.4',
+    version: '0.1.5',
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue', cva],
@@ -1085,7 +1096,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'date-range-picker',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Date Range Picker',
     dependencies: {
       react: ['@hamur/ui-react'],
@@ -1235,7 +1246,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'calendar-heatmap',
     title: 'Calendar Heatmap',
-    version: '0.1.0',
+    version: '0.1.1',
     base: true,
     parts: [
       'active-day',
@@ -1257,7 +1268,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'sortable-list',
     title: 'Sortable List',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['handle', 'item', 'list', 'move-button'],
     registryDependencies: ['button'],
@@ -1573,7 +1584,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tags-input',
     title: 'Tags Input',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: [
@@ -1628,7 +1639,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'editable',
     title: 'Editable',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: ['cancel-trigger', 'edit-trigger', 'input', 'preview', 'submit-trigger'],
@@ -1790,7 +1801,7 @@ export const registry: RegistryEntry[] = [
   // component ID, its six buttons on `buttonVariants`' ghost `icon-sm`.
   styleItem({
     name: 'media-player',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Media Player',
     base: true,
     cva: true,
@@ -1823,7 +1834,7 @@ export const registry: RegistryEntry[] = [
   // UI's component ID, its PrevButton, NextButton and TodayButton on `buttonVariants`' outline.
   styleItem({
     name: 'scheduler',
-    version: '0.1.3',
+    version: '0.1.5',
     title: 'Scheduler',
     base: true,
     cva: true,

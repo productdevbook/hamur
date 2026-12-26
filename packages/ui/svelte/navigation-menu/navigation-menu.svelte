@@ -14,9 +14,10 @@
     class: className,
     align = 'start',
     children,
+    positionerProps,
     ...restProps
   }: NavigationMenuRootProps &
-    Pick<NavigationMenuPositionerProps, 'align'> & { class?: ClassValue } = $props()
+    Pick<NavigationMenuPositionerProps, 'align'> & { positionerProps?: Pick<NavigationMenuPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue } = $props()
 </script>
 
 <NavigationMenuPrimitive.Root
@@ -26,5 +27,5 @@
   {...restProps}
 >
   {@render children?.()}
-  <NavigationMenuPositioner {align} />
+  <NavigationMenuPositioner {align} {...positionerProps} />
 </NavigationMenuPrimitive.Root>

@@ -171,7 +171,7 @@ export default function UiTypography() {
             </Section>
             <Section id="examples" title="Examples">
               {SAMPLES.map((s) => {
-                const Tag = s.tag as 'p'
+                const Tag = (/^h[1-6]$/.test(s.tag) ? 'div' : s.tag) as 'p'
                 return (
                   <div key={s.id}>
                     <h3 id={`ty-${s.id}`}>{s.title}</h3>

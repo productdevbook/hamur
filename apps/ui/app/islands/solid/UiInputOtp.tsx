@@ -2,17 +2,18 @@ import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '@hamur
 
 export default function InputOTPDemo() {
   return (
-    <InputOTP length={6} aria-label="One-time code">
+    <InputOTP length={6} id="otp-first" aria-label="One-time code">
       <InputOTPGroup>
+        <label for="otp-first" class="sr-only">Digit 1 of 6</label>
         <InputOTPSlot />
-        <InputOTPSlot />
-        <InputOTPSlot />
+        <InputOTPSlot aria-label="Digit 2 of 6" />
+        <InputOTPSlot aria-label="Digit 3 of 6" />
       </InputOTPGroup>
       <InputOTPSeparator />
       <InputOTPGroup>
-        <InputOTPSlot />
-        <InputOTPSlot />
-        <InputOTPSlot />
+        <InputOTPSlot aria-label="Digit 4 of 6" />
+        <InputOTPSlot aria-label="Digit 5 of 6" />
+        <InputOTPSlot aria-label="Digit 6 of 6" />
       </InputOTPGroup>
     </InputOTP>
   )

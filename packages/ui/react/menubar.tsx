@@ -81,6 +81,7 @@ function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof Dro
 }
 
 function MenubarContent({
+  positionerProps,
   className,
   align = 'start',
   alignOffset = -4,
@@ -89,6 +90,7 @@ function MenubarContent({
 }: React.ComponentProps<typeof DropdownMenuContent>) {
   return (
     <DropdownMenuContent
+      positionerProps={positionerProps}
       data-slot="menubar-content"
       align={align}
       alignOffset={alignOffset}
@@ -249,7 +251,21 @@ function MenubarSubContent({
   )
 }
 
+function MenubarLinkItem({
+  className,
+  ...props
+}: React.ComponentProps<typeof MenuPrimitive.LinkItem>) {
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="menubar-link-item"
+      className={cn(menubarItemClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  MenubarLinkItem,
   Menubar,
   MenubarCheckboxItem,
   MenubarContent,

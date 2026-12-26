@@ -23,10 +23,11 @@
     align = 'center',
     alignOffset = 0,
     children,
+    positionerProps,
     ...restProps
   }: TooltipPopupProps &
     Pick<TooltipPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
-      class?: ClassValue
+      positionerProps?: Pick<TooltipPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue
     } = $props()
 </script>
 
@@ -37,6 +38,7 @@
     {side}
     {sideOffset}
     class={tooltipContentPositionerClassName}
+    {...positionerProps}
   >
     <TooltipPrimitive.Popup
       bind:ref

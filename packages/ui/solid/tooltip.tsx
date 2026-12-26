@@ -36,9 +36,30 @@ function TooltipContent(
   props: Omit<TooltipPopupProps, 'children'> & { children?: JSX.Element } & Pick<
       TooltipPositionerProps,
       'align' | 'alignOffset' | 'side' | 'sideOffset'
-    >,
+    > & {
+      positionerProps?: Pick<
+        TooltipPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
-  const rest = omit(props, 'class', 'side', 'sideOffset', 'align', 'alignOffset', 'children')
+  const rest = omit(
+    props,
+    'positionerProps',
+    'class',
+    'side',
+    'sideOffset',
+    'align',
+    'alignOffset',
+    'children',
+  )
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
@@ -47,6 +68,7 @@ function TooltipContent(
         side={props.side ?? 'top'}
         sideOffset={props.sideOffset ?? 4}
         class={tooltipContentPositionerClassName}
+        {...props.positionerProps}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

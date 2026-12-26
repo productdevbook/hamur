@@ -50,9 +50,9 @@ export default function InfiniteScrollDemo() {
           <For each={posts()} keyed={(post) => post.id}>
             {(post, index) => (
               <InfiniteScrollArticle index={index()} aria-labelledby={`release-${post().id}`}>
-                <h3 id={`release-${post().id}`} class="font-medium">
+                <h2 id={`release-${post().id}`} class="font-medium">
                   {post().title}
-                </h3>
+                </h2>
                 <p class="text-muted-foreground">{post().body}</p>
               </InfiniteScrollArticle>
             )}

@@ -21,6 +21,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
 }
 
 function TooltipContent({
+  positionerProps,
   className,
   side = 'top',
   sideOffset = 4,
@@ -29,7 +30,19 @@ function TooltipContent({
   children,
   ...props
 }: TooltipPrimitive.Popup.Props &
-  Pick<TooltipPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+  Pick<TooltipPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+    positionerProps?: Pick<
+      TooltipPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
@@ -38,6 +51,7 @@ function TooltipContent({
         side={side}
         sideOffset={sideOffset}
         className={tooltipContentPositionerClassName}
+        {...positionerProps}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

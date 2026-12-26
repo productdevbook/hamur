@@ -63,6 +63,7 @@ export interface ShownItem {
   dependencies: string[]
   /** Registry dependencies by name (`utils`, `button`). */
   registryDependencies: string[]
+  installed: string[]
   files: ShownFile[]
   url: string
 }
@@ -71,6 +72,7 @@ export interface ShownItem {
 export interface UiProse {
   lead: string
   usage: string
+  api?: string
   /** `## Examples` rows: a title and what it shows; the first is the default. */
   examples: { id: string; title: string; how: string }[]
   notes: string
@@ -88,7 +90,8 @@ export const landsAt = (target: string, fw: string) =>
  */
 export function exportedNames(files: ShownFile[]) {
   const index = files.find((f) => f.target.endsWith('/index.ts'))
-  const text = (index ? [index] : files).map((f) => f.content).join('\n')
+  const entry = index ?? files.find((f) => !f.target.includes('.client.'))
+  const text = entry?.content ?? ''
   const names: string[] = []
   for (const m of text.matchAll(/export\s*\{([^}]*)\}/g)) {
     for (const part of m[1].split(',')) {
@@ -143,6 +146,39 @@ const members = (literal: string) =>
     const m = piece.trim().match(/^['"]?([\w-]+)['"]?\s*:\s*([\s\S]+)$/)
     return m ? [[m[1], m[2]]] : []
   })
+
+const sizedParts: Record<string, string> = {
+  card: 'Card',
+  avatar: 'Avatar',
+  switch: 'Switch',
+  select: 'SelectTrigger',
+  'native-select': 'NativeSelect',
+  'alert-dialog': 'AlertDialogContent',
+  'toggle-group': 'ToggleGroup',
+}
+
+export function styledOptions(name: string, fw: string): Look[] {
+  if (name === 'chart') {
+    const part = 'ChartContainer'
+    return [
+      { part, prop: 'config', values: ['ChartConfig'], initial: 'required' },
+      { part, prop: 'data', values: ['ChartDatum[]'], initial: fw === 'angular' ? '[]' : 'required' },
+      { part, prop: 'index', values: ['string'], initial: 'required' },
+    ]
+  }
+  const part = sizedParts[name]
+  if (!part) return []
+  const values = ['default', 'sm']
+  if (name === 'avatar' || name === 'toggle-group') values.push('lg')
+  const rows = [{ part, prop: 'size', values, initial: 'default' }]
+  if (name === 'toggle-group') {
+    rows.push(
+      { part, prop: 'variant', values: ['default', 'outline'], initial: 'default' },
+      { part, prop: 'spacing', values: ['number'], initial: '2' },
+    )
+  }
+  return rows
+}
 
 /** The looks of an item, from the `cva` calls of its files. */
 export function looksOf(files: ShownFile[]): Look[] {

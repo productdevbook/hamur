@@ -2,4 +2,4 @@
   import { Calendar } from '@hamur/ui/svelte/calendar/index.js'
 </script>
 
-<Calendar aria-label="Date" defaultValue="2026-11-12" today="2026-11-07" class="rounded-lg border" />
+<Calendar aria-label="Date" today="2026-11-07" class="rounded-lg border" />

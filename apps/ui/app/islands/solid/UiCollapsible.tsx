@@ -9,10 +9,10 @@ export default function CollapsibleDemo() {
     <Collapsible
       open={isOpen()}
       onOpenChange={(open) => setIsOpen(open)}
-      class="flex w-[350px] flex-col gap-2"
+      class="flex w-[350px] max-w-full flex-col gap-2"
     >
       <div class="flex items-center justify-between gap-4 px-4">
-        <h4 class="text-sm font-semibold">@peduarte starred 3 repositories</h4>
+        <p class="text-sm font-semibold">@peduarte starred 3 repositories</p>
         <CollapsibleTrigger
           render={(props) => <Button variant="ghost" size="icon" class="size-8" {...props} />}
         >

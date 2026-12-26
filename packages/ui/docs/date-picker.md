@@ -6,6 +6,8 @@ A field the reader types a date into, with a button that opens a calendar in a p
 
 `DatePicker` holds a `DatePickerControl`, which is the field's box, and a `DatePickerPortal` with a `DatePickerPositioner`, a `DatePickerPopup` and a `DatePickerCalendar` for the popup. Inside the control, `DatePickerInput` draws the segments (month, day and year in the order of the locale), `DatePickerClear` empties them and `DatePickerTrigger` opens the popup; each has its icon and its name by default. Name the control (`aria-label`, or a `Field` label around the picker). `DatePickerPreset` sets a date from a function of today (`value={(today) => today}`) and `DatePickerClose` closes the popup. The value is an ISO date string; `min`, `max`, `isDateDisabled`, `isDateUnavailable`, `locale`, `visibleMonths`, `closeOnSelect` and the rest are the headless [Date Picker](/docs/date-picker)'s Root props. A `DatePickerCalendar` that shows more than one month needs `months` as well as the Root's `visibleMonths`.
 
+To switch between days, months and years, set `views` on `DatePicker` to `['day', 'month', 'year']` and enable `views` on `DatePickerCalendar`. In Angular the calendar reads the root setting directly.
+
 ## Examples
 
 | Example | Shows                                                   |

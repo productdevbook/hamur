@@ -4,6 +4,8 @@ A crop area over an image that the user moves, resizes, zooms, rotates and flips
 
 ## Usage
 
+Save [image-cropper-photo.jpg](/ui/assets/image-cropper-photo.jpg) beside the example file. Run `npm install @hamur/ui-core` for `getImageCropperScreenFlip`.
+
 Put an `ImageCropperViewport` inside `ImageCropper`, an `ImageCropperImage` inside the Viewport, and an `ImageCropperArea` after the Image with an `ImageCropperGrid` and eight `ImageCropperHandle`s (`top`, `right`, `bottom`, `left`, `top-left`, `top-right`, `bottom-left`, `bottom-right`) inside it. Give the Image an `alt`, and add an `ImageCropperStatus` anywhere in the Root so zoom, rotation and flip changes made elsewhere are announced. The Area appears once the image is loaded and measured. Arrow keys move the crop, Alt with an arrow resizes it, `+` and `-` zoom, and a pointer drag on the Area or a Handle does the same; the value, the form value, the output helpers (`toBlob`, `toCanvas`), the labels and the announcements come from the headless [Image Cropper](/docs/image-cropper).
 
 The zoom and rotation are the Root's `zoom` and `rotation`, so the controls beside the Viewport are the items you already have: a [Slider](/ui/components/slider) with `min`, `max` and `step` of `minZoom`, `maxZoom` and `zoomStep` for the zoom, a Slider from `-180` to `180` for the rotation, and [Button](/ui/components/button)s that turn the image by 90 degrees and flip it on the screen. Name each of them, for example with `aria-label`.
