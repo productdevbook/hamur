@@ -488,6 +488,13 @@
         "0.1.3": "29f82afddefd583323bf72fafeaedc61c9eb41ec1bb5a9a2341578cfc2d0c907"
       }
     },
+    "header": {
+      "version": "0.1.0",
+      "hash": "3eb14a112b3ec77ca92a2131c3d882b6ba026627987f60036bc16338d3f8ab96",
+      "versions": {
+        "0.1.0": "3eb14a112b3ec77ca92a2131c3d882b6ba026627987f60036bc16338d3f8ab96"
+      }
+    },
     "hover-card": {
       "version": "0.1.3",
       "hash": "4e9013a1449a0e2bd36ea24099b4d9dea7c26c9429ba4a5033058ffd71a9ec10",
@@ -1825,6 +1832,13 @@
         "0.1.1": "5dd15917efeb138f752589f0232613bd89111efefdfa035ff537b792f9cf7576",
         "0.1.2": "1daa017a5bca9ac8dbbd7ca3f98927a3c2e03a29ced951a93d3ee2dde7976e1c",
         "0.1.3": "2b7501bd1d5a1c38dbb19b7dd5b08936ac079bd73754e7c190687c05600406fd"
+      }
+    },
+    "header": {
+      "version": "0.1.0",
+      "hash": "6586121b9f82228345c8038fd048af5672d6df7ba1134e1de924beb44a2ea198",
+      "versions": {
+        "0.1.0": "6586121b9f82228345c8038fd048af5672d6df7ba1134e1de924beb44a2ea198"
       }
     },
     "hover-card": {
@@ -3166,6 +3180,13 @@
         "0.1.3": "8c89e03d7b19c5fd85cfccf207a22f59ac26449fbc15073d45856bcbcea15c6f"
       }
     },
+    "header": {
+      "version": "0.1.0",
+      "hash": "98149157b41fa48998ed59cac5384a04c7ba70907a1e4b0a13c5626711abdf77",
+      "versions": {
+        "0.1.0": "98149157b41fa48998ed59cac5384a04c7ba70907a1e4b0a13c5626711abdf77"
+      }
+    },
     "hover-card": {
       "version": "0.1.3",
       "hash": "9c3176e198d8ad1439ad85954f2834adc1db04cc285c1ebb9bb90f79840cb4b5",
@@ -4505,6 +4526,13 @@
         "0.1.3": "c75a10126b4c92e6c0906e677fd04bb9360bee49f09fcf4d8dfd90ff7fb729a3"
       }
     },
+    "header": {
+      "version": "0.1.0",
+      "hash": "52536f26c2965916ebc2e5ae096c7590058f1fb55a7d82c80a0a6c10fef22061",
+      "versions": {
+        "0.1.0": "52536f26c2965916ebc2e5ae096c7590058f1fb55a7d82c80a0a6c10fef22061"
+      }
+    },
     "hover-card": {
       "version": "0.1.3",
       "hash": "ae290f6c62741049de77a50be525348be9ffebde015c13d5cc1210a9c601f270",
@@ -5842,6 +5870,13 @@
         "0.1.1": "60bceef9fd80d0d4d5d1465538033f8d1829df0eef17e8eaa6ae5b99720d65de",
         "0.1.2": "2c6fb67193fbdcede464b5876021da8cb597bdc65ff65c9ed7e510bb01c93411",
         "0.1.3": "b9ef9393494b2c2afb14cbdcc8b723b0173b54e58c4c37a1560f7fdb7e2a62ef"
+      }
+    },
+    "header": {
+      "version": "0.1.0",
+      "hash": "e08288149ca1e7cc433f17422fa718040dc7710a94be131b4a08abd477c9e106",
+      "versions": {
+        "0.1.0": "e08288149ca1e7cc433f17422fa718040dc7710a94be131b4a08abd477c9e106"
       }
     },
     "hover-card": {
