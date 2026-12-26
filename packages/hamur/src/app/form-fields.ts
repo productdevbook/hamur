@@ -37,14 +37,21 @@ export type Fields = Field & { [name: string]: Fields }
 
 type FieldLeaf = string | number | bigint | boolean | Date | Blob
 
-/** The field paths of a handler's `input`; a name of `Field` is the helper, so it is not a field. */
+/** The field paths of a handler's `input`; a name of `Field` is the helper and a name the proxy leaves alone is undefined, so neither is a field. */
 export type FieldsOf<T> = unknown extends T
   ? Fields
   : [NonNullable<T>] extends [FieldLeaf]
     ? Field
     : [NonNullable<T>] extends [ReadonlyArray<infer U>]
       ? Field & { readonly [index: number]: FieldsOf<U> }
-      : Field & { readonly [K in Exclude<keyof NonNullable<T>, keyof Field>]-?: FieldsOf<NonNullable<T>[K]> }
+      : Field & {
+          readonly [
+            K in Exclude<
+              keyof NonNullable<T>,
+              keyof Field | "then" | "toJSON" | "constructor" | `__${string}` | `$$${string}`
+            >
+          ]-?: FieldsOf<NonNullable<T>[K]>
+        }
 
 /** The part of `useForm(fn)` an adapter wraps. */
 export interface HandlerFormInstance<I, O> {

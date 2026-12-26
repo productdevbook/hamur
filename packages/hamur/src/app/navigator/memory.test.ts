@@ -69,3 +69,15 @@ test("the navigator runs under memoryHistory with no window, document or locatio
     navigator.destroy()
   }
 })
+
+test("two go(-1) in one turn of a memory history report each entry they reach", async () => {
+  const history = memoryHistory("/")
+  history.push("/a", { n: 1 })
+  history.push("/b", { n: 2 })
+  const states: unknown[] = []
+  history.listen((state) => states.push(state))
+  history.go(-1)
+  history.go(-1)
+  await Promise.resolve()
+  expect(states).toEqual([{ n: 1 }, null])
+})

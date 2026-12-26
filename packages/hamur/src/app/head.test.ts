@@ -48,6 +48,7 @@ function fakeElement(tagName: string, children?: FakeElement[], meta?: NonceMeta
     },
     children: children ?? [],
     append(child) {
+      ;(child as FakeElement).remove()
       ;(child as FakeElement).parent = el
       el.children.push(child as FakeElement)
     },
@@ -323,6 +324,28 @@ describe("structured properties", () => {
   const meta = (property: string, content: string) => ({ property, content })
   const tag = (property: string, content: string) =>
     `<meta property="${property}" content="${content}" data-hamur-head>`
+
+  test("a changed tag of one image keeps the reused tags of the others after it on apply()", () => {
+    const doc = fakeDocument()
+    const head = createHead({ document: doc })
+    const images = (first: string, width: string) => ({
+      meta: [
+        meta("og:image", first),
+        meta("og:image:width", width),
+        meta("og:image", "b"),
+        meta("og:image:width", "2"),
+      ],
+    })
+    const page = head.push(images("a", "1"))
+    const contents = () => doc.head.children.map((el) => el.getAttribute("content"))
+    head.apply()
+    page.patch(images("a", "3"))
+    head.apply()
+    expect(contents()).toEqual(["a", "3", "b", "2"])
+    page.patch(images("c", "3"))
+    head.apply()
+    expect(contents()).toEqual(["c", "3", "b", "2"])
+  })
 
   test("two images with their sizes stay interleaved in written order", () => {
     const head = createHead()
