@@ -108,16 +108,16 @@ async function evaluated(
   context: CedarRecord,
 ): Promise<Decision> {
   const started = performance.now()
-  const before = entities.requested
+  const asked = { entities: 0 }
   const { set } = entities
   const { type, id } = set.actions[action]!
   const [, found, links] = await Promise.all([
-    entities.find(principal),
-    entities.find(resource),
+    entities.find(principal, asked),
+    entities.find(resource, asked),
     linkedPolicies(event, set, principal, resource.type, resource),
   ])
   const candidates = candidatesOf(set, action, principal, resource.type, links)
-  const result = await entities.evaluate({ principal, action: { type, id }, resource, context }, candidates)
+  const result = await entities.evaluate({ principal, action: { type, id }, resource, context }, candidates, asked)
   const determining = result.determining.map((name): AuthzExplanation["determining"][number] => {
     const { policy } = candidates.find((candidate) => candidate.id === name)!
     return { id: name, effect: policy.effect, file: policy.loc.file, line: policy.loc.line }
@@ -145,7 +145,7 @@ async function evaluated(
       determining,
       errors: result.errors.map(({ policy, message }) => ({ id: policy, message })),
       principal,
-      entities: entities.requested - before,
+      entities: asked.entities,
       ms: performance.now() - started,
     },
   }

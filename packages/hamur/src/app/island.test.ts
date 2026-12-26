@@ -3,6 +3,7 @@ import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
 import {
   beginIslandPage,
+  connectIslands,
   islandAttributes,
   islandReference,
   islandReferenceKey,
@@ -576,5 +577,36 @@ test("a Link an island's own render resolves marks the page linked; one the page
     expect(renderedIslands(only)).toMatchObject({ only: ["react"], linked: false })
   } finally {
     setIslandScope(before)
+  }
+})
+
+test("after a failed import of the islands runtime the next island loads it again, and the style stays one entry", async () => {
+  const app = appContext()
+  let styles = 0
+  const push = app.head.push.bind(app.head)
+  app.head.push = (...args) => (styles++, push(...args))
+  const defined: unknown[] = []
+  let imports = 0
+  const globals = globalThis as Record<string, unknown>
+  const saved = { document: globals.document, __hamur_import: globals.__hamur_import }
+  const error = console.error
+  console.error = () => {}
+  globals.document = {}
+  globals.__hamur_import = async () => {
+    if (++imports === 1) throw new TypeError("Failed to fetch dynamically imported module")
+    return { defineIslands: (options: unknown) => void defined.push(options) }
+  }
+  try {
+    connectIslands(app)
+    await Bun.sleep(0)
+    connectIslands(app)
+    await Bun.sleep(0)
+    connectIslands(app)
+    expect(imports).toBe(2)
+    expect(defined).toHaveLength(1)
+    expect(styles).toBe(1)
+  } finally {
+    Object.assign(globals, saved)
+    console.error = error
   }
 })

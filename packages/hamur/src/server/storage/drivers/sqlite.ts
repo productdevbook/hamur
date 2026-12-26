@@ -34,7 +34,16 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
     const memory = options.path === ":memory:"
     const file = memory ? options.path : resolve(options.path)
     if (!memory) mkdirSync(dirname(file), { recursive: true })
-    db = new Database(file, { create: true, strict: true })
+    const handle = new Database(file, { create: true, strict: true })
+    try {
+      setUp(handle, memory)
+    } catch (error) {
+      handle.close()
+      throw error
+    }
+    return (db = handle)
+  }
+  const setUp = (db: Database, memory: boolean): void => {
     db.run("PRAGMA busy_timeout = 5000")
     // SQLite answers BUSY at once, without the busy timeout, while another connection switches the journal mode
     for (let attempt = 1; !memory; attempt++) {
@@ -58,13 +67,15 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
         if (!/duplicate column name/i.test((error as Error).message)) throw error
       }
     }
-    return db
   }
   const under = `(?1 = '' OR key = ?1 OR substr(key, 1, length(?1) + 1) = ?1 || ':' OR (substr(?1, -1) = ':' AND substr(key, 1, length(?1)) = ?1))`
   const live = `(expires IS NULL OR expires > ?2)`
   const expired = `(expires IS NOT NULL AND expires <= ?4)`
-  const integer = `CAST(CAST(CAST(value AS TEXT) AS INTEGER) AS TEXT) = CAST(value AS TEXT)`
-  const safe = `abs(CAST(CAST(value AS TEXT) AS INTEGER) + CAST(?2 AS INTEGER)) <= ${Number.MAX_SAFE_INTEGER}`
+  const current = `CAST(CAST(value AS TEXT) AS INTEGER)`
+  const integer = `CAST(${current} AS TEXT) = CAST(value AS TEXT)`
+  const limit = Number.MAX_SAFE_INTEGER
+  // BETWEEN, not abs(): abs of the smallest 64-bit integer raises "integer overflow"
+  const safe = `${current} BETWEEN -${limit} AND ${limit} AND ${current} + CAST(?2 AS INTEGER) BETWEEN -${limit} AND ${limit}`
 
   function read(key: string): Uint8Array | undefined {
     const row = open().query<Row, [string]>(`SELECT value, expires FROM "${table}" WHERE key = ?1`).get(key)

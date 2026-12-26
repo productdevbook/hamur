@@ -187,6 +187,17 @@ test("the answer's head is what the component pushed, merged in push order", () 
   expect(mergeHeadInputs([])).toBeUndefined()
 })
 
+test("the answer's head follows a patch and a dispose of a pushed entry", () => {
+  const recorded = recordingHead(createHead())
+  const first = recorded.head.push({ title: "A" })
+  const second = recorded.head.push({ meta: [{ name: "b", content: "2" }] })
+  first.patch({ title: "C" })
+  expect(recorded.input()).toEqual({ title: "C", meta: [{ name: "b", content: "2" }] })
+  second.dispose()
+  second.patch({ title: "D" })
+  expect(recorded.input()).toEqual({ title: "C" })
+})
+
 test("the answer text escapes < so no HTML parser reads a tag in it", () => {
   const text = serverComponentBody("<script>alert(1)</script>", [], undefined)
   expect(text).not.toContain("<")

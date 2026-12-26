@@ -15,6 +15,7 @@ const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/sr
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
+const ONE_PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 let root: string
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe">
 let base: string
@@ -1247,6 +1248,24 @@ test("the SSR HTML of a page rendering an svg imported with type text holds the 
   await rm(join(root, "app/pages/mark.ts"))
 }, 40_000)
 
+test("a page saved together with its opengraph image gets its route", async () => {
+  const dir = join(root, "app/pages/card")
+  await mkdir(dir)
+  await Promise.all([
+    writeFile(join(dir, "opengraph-image.png"), Buffer.from(ONE_PIXEL, "base64")),
+    writeFile(join(dir, "index.ts"), `export default (): string => "<main>card</main>";\n`),
+  ])
+  try {
+    await until(
+      () => fetch(`${base}/card`, { headers: { accept: "text/html" } }).then((response) => response.text()),
+      (text) => text.includes("<main>card</main>"),
+      "the page saved with its image",
+    )
+  } finally {
+    await rm(dir, { recursive: true })
+  }
+}, 40_000)
+
 test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundle, and a .css ?url is served bundled", async () => {
   await writeFile(join(root, "app/q.svg"), `<!-- query --><svg></svg>`)
   await writeFile(join(root, "app/q.png"), PNG)
@@ -1292,6 +1311,9 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
     expect(source.includes(JSON.stringify(value)) || source.includes(`\`${value}\``)).toBe(true)
   }
   expect(new Uint8Array(await (await fetch(`${base}${url}`)).arrayBuffer())).toEqual(PNG)
+  // the page is not saved, so the client loads it again only through the runner's write back of its first byte
+  await writeFile(join(root, "app/q.svg"), `<!-- saved --><svg></svg>`)
+  await clientBundle(base, "<!-- saved -->")
   await rm(join(root, "app/pages/queries.ts"))
 }, 60_000)
 

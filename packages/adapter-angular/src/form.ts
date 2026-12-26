@@ -139,9 +139,7 @@ export class Form {
   }
 
   private enhanceOptions(posts: boolean): EnhanceOptions {
-    const { status } = this
     return {
-      onSubmit: (args) => status.submitted(args.formData),
       ...(posts && this.app
         ? { call: (input: Record<string, unknown>, formData: FormData) => this.post(input, formData) }
         : {}),
@@ -153,6 +151,7 @@ export class Form {
     const action = this.action()
     const { app, router, status } = this
     if (typeof action !== "function" || !app) return Promise.resolve(false)
+    status.submitted(formData)
     return runFunctionForm(app, action, input, formData, () => router?.refresh() ?? Promise.resolve(), status, {
       refresh: this.refresh(),
       instance: this.instance(),

@@ -31,6 +31,7 @@ import { useDraftMode } from "../server/draft-mode.ts"
 import { createFetch } from "../server/fetch.ts"
 import { eventHandler, runHandler } from "../server/handler.ts"
 import { markStreamBody } from "../server/telemetry/trace.ts"
+import { html } from "../server/html.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
@@ -2263,3 +2264,39 @@ test.each([false, true])(
     }
   },
 )
+
+test("a cached GET route keeps the headers its handler wrote when it answers with a Response or HTML", async () => {
+  mountStorage("cache", memoryDriver())
+  const busy = (name: string, body: () => unknown) => ({
+    name,
+    path: `/api/${name}`,
+    handler: async () => ({
+      default: defineHandler({
+        method: "GET",
+        cache: { maxAge: 60 },
+        handler: (_input, { event }) => {
+          event.response.status = 503
+          event.response.headers.set("retry-after", "5")
+          return body()
+        },
+      }),
+    }),
+  })
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    server: { logLevel: "silent" },
+    serverRoutes: rawRoutes([
+      busy("response", () => new Response("busy", { status: 503 })),
+      busy("html", () => html`<p>busy</p>`),
+    ]),
+  })
+  for (const [path, text] of [
+    ["/api/response", "busy"],
+    ["/api/html", "<p>busy</p>"],
+  ] as const) {
+    const answer = await handler.fetch(new Request(`http://localhost${path}`))
+    expect([answer.status, answer.headers.get("retry-after"), await answer.text()]).toEqual([503, "5", text])
+  }
+})

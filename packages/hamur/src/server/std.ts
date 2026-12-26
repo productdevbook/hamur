@@ -88,6 +88,29 @@ function jsonOf(schema: Member, side: "input" | "output", options: StandardJSONS
   return converter ? converter[side](options) : {}
 }
 
+/**
+ * The schema `build` makes around member schemas. A member with a `$ref` into its own root moves to a definition in the
+ * root of the result, under a free name made of `key`, where its references are rewritten to still resolve.
+ */
+function nesting(build: (embed: (key: string, member: Json) => Json) => Json): Json {
+  const definitions = new Map<string, unknown>()
+  const json = build((key, member) => {
+    const base = key.replace(/[^\w.-]/g, "_")
+    let name = base
+    for (let n = 2; definitions.has(name); n++) name = `${base}_${n}`
+    let refers = false
+    const text = JSON.stringify(member, (field, value: unknown) => {
+      if (field !== "$ref" || typeof value !== "string" || !/^#(\/|$)/.test(value)) return value
+      refers = true
+      return `#/$defs/${name}${value.slice(1)}`
+    })
+    if (!refers) return member
+    definitions.set(name, JSON.parse(text))
+    return { $ref: `#/$defs/${name}` }
+  })
+  return definitions.size ? { ...json, $defs: Object.fromEntries(definitions) } : json
+}
+
 function whole(name: string, key: string, value: number | undefined): void {
   if (value !== undefined && !(Number.isInteger(value) && value >= 0))
     throw new DiagnosticError(HAMUR_E2125, {
@@ -133,7 +156,9 @@ function string(options: StringOptions = {}): Schema<string, string> {
     if (!(pattern instanceof RegExp)) throw new DiagnosticError(HAMUR_E2126, { rule: "be a RegExp" })
     if (pattern.global || pattern.sticky) throw new DiagnosticError(HAMUR_E2126, { rule: "not use the g or y flag" })
   }
-  const json = () => pick({ type: "string", minLength: min, maxLength: max, pattern: pattern?.source })
+  // JSON Schema has no flags: with one that widens what matches, the source alone would refuse accepted strings.
+  const source = pattern && !/[ims]/.test(pattern.flags) ? pattern.source : undefined
+  const json = () => pick({ type: "string", minLength: min, maxLength: max, pattern: source })
   return make<string, string>((value) => {
     if (value === undefined) return REQUIRED
     if (typeof value !== "string") return fail("Expected a string")
@@ -244,8 +269,7 @@ function array(item: Member, options: LengthOptions & CoerceOptions = {}) {
   whole("array", "min", min)
   whole("array", "max", max)
   const coerce = options.coerce === true
-  const list = (side: "input" | "output", target: StandardJSONSchemaV1.Options) =>
-    pick({ type: "array", items: jsonOf(item, side, target), minItems: min, maxItems: max })
+  const list = (items: Json) => pick({ type: "array", items, minItems: min, maxItems: max })
   return make<unknown, unknown[]>(
     (value) => {
       if (value === undefined) return REQUIRED
@@ -266,10 +290,12 @@ function array(item: Member, options: LengthOptions & CoerceOptions = {}) {
         },
       )
     },
-    coerce
-      ? (target) => ({ anyOf: [list("input", target), jsonOf(item, "input", target)] })
-      : (target) => list("input", target),
-    (target) => list("output", target),
+    (target) =>
+      nesting((embed) => {
+        const items = embed("item", jsonOf(item, "input", target))
+        return coerce ? { anyOf: [list(items), items] } : list(items)
+      }),
+    (target) => nesting((embed) => list(embed("item", jsonOf(item, "output", target)))),
   )
 }
 
@@ -286,8 +312,8 @@ function nullable<S extends Member>(schema: S): Schema<In<S> | null, Out<S> | nu
   definition("nullable", "takes a Standard Schema", schema)
   return make<unknown, unknown>(
     (value) => (value === null ? { value: null } : schema["~standard"].validate(value)),
-    (target) => ({ anyOf: [jsonOf(schema, "input", target), { type: "null" }] }),
-    (target) => ({ anyOf: [jsonOf(schema, "output", target), { type: "null" }] }),
+    (target) => nesting((embed) => ({ anyOf: [embed("value", jsonOf(schema, "input", target)), { type: "null" }] })),
+    (target) => nesting((embed) => ({ anyOf: [embed("value", jsonOf(schema, "output", target)), { type: "null" }] })),
   ) as Schema<In<S> | null, Out<S> | null>
 }
 
@@ -303,11 +329,11 @@ function object<S extends Shape>(shape: S): Schema<Built<S, "input">, Built<S, "
     })
     .map(([key]) => key)
   const properties = (side: "input" | "output", target: StandardJSONSchemaV1.Options) =>
-    ({
+    nesting((embed) => ({
       type: "object",
-      properties: Object.fromEntries(entries.map(([key, member]) => [key, jsonOf(member, side, target)])),
+      properties: Object.fromEntries(entries.map(([key, member]) => [key, embed(key, jsonOf(member, side, target))])),
       required: [...required],
-    }) satisfies Json
+    }))
   return make<unknown, Record<string, unknown>>(
     (value) => {
       if (value === undefined) return REQUIRED

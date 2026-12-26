@@ -975,6 +975,36 @@ describe("maxResolveTime", () => {
     expect(await useStorage(base).getKeys()).toEqual([])
   })
 
+  test("a function whose tag versions arrive after the deadline is not called", async () => {
+    const index = memoryDriver()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    mountStorage("cache:tags", {
+      getItem: async (key) => (await held, index.getItem(key)),
+      setItem: (key, value, expires) => index.setItem(key, value, expires),
+      hasItem: (key) => index.hasItem(key),
+      removeItem: (key) => index.removeItem(key),
+      getKeys: (prefix) => index.getKeys(prefix),
+      clear: (prefix) => index.clear(prefix),
+      increment: (key, by, expires) => index.increment!(key, by, expires),
+    })
+    try {
+      let calls = 0
+      const fn = defineCachedFunction(async () => ++calls, {
+        maxAge: 60,
+        tags: ["slow"],
+        maxResolveTime: 0.01,
+        base: freshBase(),
+      })
+      await expect(fn()).rejects.toMatchObject({ status: 504 })
+      release()
+      await Bun.sleep(5)
+      expect(calls).toBe(0)
+    } finally {
+      await unmountStorage("cache:tags")
+    }
+  })
+
   test("the default deadline is 30 seconds; 0 waits indefinitely", async () => {
     jest.useFakeTimers()
     const standard = hanging()
@@ -5095,6 +5125,23 @@ describe("staleIfError", () => {
     at(50)
     expect(await useStorage(kept.base).getKeys()).toEqual([])
     await expect(kept.fn(request("/"))).rejects.toThrow("down")
+  })
+
+  test("with staleIfError 0 an expire()d entry does not answer a failed fill", async () => {
+    at(0)
+    let failing = false
+    const fn = defineCachedFunction(
+      async () => {
+        if (failing) throw new Error("down")
+        return "first"
+      },
+      { maxAge: 10, swr: false, staleIfError: 0, base: freshBase() },
+    )
+    expect(await fn()).toBe("first")
+    await fn.expire()
+    failing = true
+    at(1)
+    await expect(fn()).rejects.toThrow("down")
   })
 
   test("without swr the window starts at maxAge, and an expire()d entry is served on error", async () => {

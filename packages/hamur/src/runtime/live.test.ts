@@ -352,6 +352,51 @@ test("a 503 sets error and reconnects after 1 s; the generator starts again and 
   heard.stop()
 })
 
+test("a reconnect sends the input the key was made from, to the client middleware too, not the object as it is now", async () => {
+  const waits = backoffs()
+  let runs = 0
+  const own = caseId()
+  const fetchSpy = throughHandler({
+    [own]: defineHandler({
+      live: true,
+      async *handler(_: unknown, { signal }) {
+        if (++runs === 1) throw createError({ status: 503, message: "Busy" })
+        yield "back"
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))
+      },
+    }),
+  })
+  const seen: unknown[] = []
+  const stub = serverLiveStub<{ page: number }, string>(own, {
+    method: "GET",
+    url: `/_hamur/fn/${own}`,
+    live: true,
+    middleware: [
+      {
+        client: ({ input, next }) => {
+          seen.push(input)
+          return next()
+        },
+      },
+    ],
+  }) as unknown as LiveHandler<{ page: number }, string>
+  const input = { page: 1 }
+  const query = stub(input)
+  const heard = values(query, 1)
+  await query.then(
+    () => undefined,
+    () => undefined,
+  )
+  await flush()
+  input.page = 2
+  waits.shift()!.run()
+  expect(await heard.done).toEqual(["back"])
+  const sent = fetchSpy.mock.calls.map(([url]) => new URL(String(url), "http://localhost").searchParams.get("input"))
+  expect(sent).toEqual([stringify({ page: 1 }, "input"), stringify({ page: 1 }, "input")])
+  expect(seen).toEqual([{ page: 1 }, { page: 1 }])
+  heard.stop()
+})
+
 test("event: end sets connected to false, keeps current and does not reconnect", async () => {
   const waits = backoffs()
   const own = caseId()

@@ -234,7 +234,7 @@ The entry in `wrangler.jsonc` for a `cloudflare-kv` mount:
 ## Server assets
 
 - Files a server reads and never serves by URL go in `server/assets/` of the app and its layers (the app's file wins by path). They are the read-only mount `useStorage("assets:server")`; a module adds `assets:<name>` with `addServerAssets`.
-- A path becomes a key with `/` turned into `:`, so `server/assets/data/a.json` is `data:a.json`.
+- A path becomes a key with `/` turned into `:`, so `server/assets/data/a.json` is `data:a.json`. Use the literal file name in the key, including characters such as `#` or `%`.
 - `getItem` parses a `.json` file, gives other text files as a string and anything else as bytes, `getItemRaw` gives the bytes, and `getMeta` gives `size` and `mtime`.
 - A write throws `TypeError: assets:server is read-only`, and a `storage` mount named `assets:…` fails at load.
 - On `bun`, `node`, `vercel` and `netlify` a file up to 1 MB is inlined in the bundle and a larger one is copied next to it. On `cloudflare` every file is inlined, because the assets binding serves public files and a server asset there would be public; the build warns when the assets pass 32 MiB, half of the 64 MiB a Worker may be.
@@ -512,7 +512,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 ```
 
 - The old entry is never served when it was removed (`invalidate`, `shouldInvalidateCache`, `invalidateRouteCache`), when one of its tags was revalidated with the default `"expire"` mode, or when its key was written, removed or expired, or one of its tags revalidated, while the fill ran.
-- An entry `expire()` marked is still served on error within the window. On a rule, set it in `cache` (`routeRules: { "/prices": { cache: { maxAge: 60, staleIfError: 3600 } } }`) or in `server.cache.defaults`; a value that is not a non-negative number is an error in code and a config error for a rule: `routeRules["/prices"].cache.staleIfError must be a non-negative number of seconds (got "1h")`.
+- An entry `expire()` marked is still served on error within the window; `staleIfError: 0` is the same as not setting it. On a rule, set it in `cache` (`routeRules: { "/prices": { cache: { maxAge: 60, staleIfError: 3600 } } }`) or in `server.cache.defaults`; a value that is not a non-negative number is an error in code and a config error for a rule: `routeRules["/prices"].cache.staleIfError must be a non-negative number of seconds (got "1h")`.
 
 @include samples/server/cached-function.ts
 

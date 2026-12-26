@@ -554,8 +554,12 @@ const apps: FakeApp[] = []
 afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
 
 /** A package manager that records its working directory and arguments in `FAKE_LOG`. */
-const FAKE_INSTALL = `import { appendFileSync, realpathSync } from "node:fs";
+const FAKE_INSTALL = `import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 appendFileSync(process.env.FAKE_LOG, realpathSync(process.cwd()) + " " + process.argv.slice(2).join(" ") + "\\n");
+if (process.env.FAKE_TYPES) {
+  mkdirSync(".hamur", { recursive: true });
+  writeFileSync(".hamur/tsconfig.json", "{}");
+}
 process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
 `
 
@@ -1818,6 +1822,13 @@ describe("hamur upgrade", () => {
     expect(await Bun.file(log).text()).toBe(realpathSync(root) + " install\n")
   })
 
+  test("what the install writes into .hamur stays, and what was there before it goes", async () => {
+    const { root, env } = await app()
+    const result = await hamur(["upgrade", root], { env: env({ FAKE_TYPES: "1" }) })
+    expect(result.code, result.stderr).toBe(0)
+    expect(await readdir(join(root, ".hamur"))).toEqual(["tsconfig.json"])
+  })
+
   test("it keeps .hamur while a live dev lock names it", async () => {
     const { root, env } = await app()
     await writeFile(
@@ -1859,6 +1870,8 @@ describe("hamur upgrade", () => {
     const dry = await hamur(["upgrade", root, "--dry-run"], { env: env() })
     expect(dry.code, dry.stderr).toBe(0)
     expect(dry.stdout).toContain("would change AGENTS.md\n")
+    const without = await hamur(["upgrade", root, "--dry-run", "--no-install"], { env: env() })
+    expect(without.stdout).not.toContain("AGENTS.md")
     const full = await hamur(["upgrade", root], { env: env() })
     expect(full.code, full.stderr).toBe(0)
     expect(full.stdout).toContain("Wrote AGENTS.md\n")
@@ -2483,7 +2496,7 @@ describe("hamur module add and hamur module search", () => {
       fakes,
       "bun",
       FAKE_INSTALL +
-        `const { readFileSync, writeFileSync } = await import("node:fs");
+        `const { readFileSync } = await import("node:fs");
 const manifest = readFileSync("package.json", "utf8");
 writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) => line + '    "@hamur/i18n": "${core}",\\n'));
 `,

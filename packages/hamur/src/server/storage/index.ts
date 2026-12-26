@@ -797,7 +797,14 @@ function mountOf(name: string, open: () => Opened, driver?: StorageDriver): Moun
     })() as Promise<T>
   mount.storage = {
     ...Object.fromEntries(methods),
-    watch: (callback: StorageListener) => watchDriver(mount.watched, callback),
+    watch: (callback: StorageListener) => {
+      // a mount that has not opened has no driver that could report other processes; one that cannot open yet, as in a
+      // module read before the config is there, takes the listener along when a call opens it
+      try {
+        if (!mount.retired) opened()
+      } catch {}
+      return watchDriver(mount.watched, callback)
+    },
   } as unknown as Storage
   onClearBelow(
     mount.storage,

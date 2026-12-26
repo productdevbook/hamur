@@ -493,6 +493,7 @@ describe("hamur dev", () => {
       immutable: [],
       publicFiles: [],
       prerendered: [],
+      assets: "/base/_hamur/",
     })
     const entry = serviceWorkerOf(hamur)!
     const worker = await runServiceWorkerBuild(
@@ -500,7 +501,8 @@ describe("hamur dev", () => {
       serviceWorkerConfig(hamur, entry, { entrypoints: [entry] }, false, devServiceWorkerManifest(hamur)),
       entry,
     )
-    expect(evaluate(worker.code)).toEqual(devServiceWorkerManifest(hamur))
+    const { assets, ...exported } = devServiceWorkerManifest(hamur)
+    expect(evaluate(worker.code)).toEqual(exported)
   }, 60_000)
 })
 

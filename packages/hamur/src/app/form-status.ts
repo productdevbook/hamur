@@ -11,7 +11,7 @@ export interface FormStatusStore extends FunctionForm {
   /** The same object until the status changed, so it can be a store snapshot. */
   get(): FormStatus
   subscribe(listener: () => void): () => void
-  /** The `FormData` of the submission the form started (`onSubmit` of `enhance`). */
+  /** The `FormData` of a submission that was accepted (`call` of `enhance`); held until the last running post settles. */
   submitted(formData: FormData): void
 }
 
@@ -51,7 +51,10 @@ export function createFormStatus(): FormStatusStore {
           () => undefined,
         )
         .then(() => {
-          posting--
+          if (--posting === 0) {
+            mine = undefined
+            last = IDLE_FORM_STATUS
+          }
           notify()
         })
     },

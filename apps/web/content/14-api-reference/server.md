@@ -2032,6 +2032,10 @@ function defineAppEvents<E extends Record<string, StandardSchemaV1>>(events: E):
 
 Typegen fills `HamurAppEvents` (`.hamur/types/app-events.d.ts`) with each event's payload type, the output type of its schema. `AppEventName` is its keys, or `string` while it is empty; `AppEventPayload<N>` reads it (`unknown` while empty). `AppEventPayloads<A>` is the map of one `defineAppEvents` result.
 
+### `AppEventInputs`, `HamurAppEventInputs`, `AppEventInput`
+
+Typegen also fills `HamurAppEventInputs` with the input type of each event's schema, which `emitAppEvent` takes. `AppEventInputs<A>` is that map of one `defineAppEvents` result. `AppEventInput<N>` reads it, and is `AppEventPayload<N>` for an event with no entry or with a schema whose input is `unknown`.
+
 ### `defineListener`, `Listener`, `ListenerContext`
 
 A listener is a file under `server/listeners/` (or a layer's) whose default export is `defineListener({ … })`. Its name is the path below `server/listeners/` without the extension, `/` turned into `:`, with the task name rule for the segments. The build reads `on` and `queue`: `on` is a string literal naming a declared event, `queue` is `true` or `false` (default `false`). Failures: `server/listeners/send-welcome.ts: on "user.registerd" is not an app event (did you mean "user.registered"?)`, `server/listeners/send-welcome.ts: on must be a string literal`, `server/listeners/send-welcome.ts must default-export defineListener({ ... })`. Another key fails at definition: `defineListener has no "x"; it takes on, queue, run`.
@@ -2055,6 +2059,7 @@ A queued listener (`queue: true`) is the task `listener:<name>`: it is in the ta
 
 ```ts
 function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
 ```
 
 Validates the payload with the event's schema, runs the synchronous listeners of the event together and waits for all of them, then enqueues each queued listener with the validated payload. A refusal throws `emitAppEvent("user.registered"): the payload is refused by its schema: <first issue's message> at <path>`; a name that neither `server/events.ts` nor a module's [`addAppEvents`](/api-reference/kit#addappevents) file declares throws `emitAppEvent("x"): not an app event; declare it in server/events.ts or in a module's addAppEvents file`. When a synchronous listener throws, the call rejects after all settled, with that error, or with an `AggregateError` of them (`emitAppEvent("user.registered"): 2 listeners threw`) when more than one threw, and nothing is enqueued. Listeners have no order. Emit after `transaction()` resolves, so a rollback cannot leave a listener run behind.

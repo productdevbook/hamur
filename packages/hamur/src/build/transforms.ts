@@ -34,6 +34,7 @@ import {
   createChainCache,
   createInspectStore,
   matches,
+  onTarget,
   withChain,
   type ChainCache,
   type ChainStep,
@@ -187,9 +188,7 @@ export function withTransforms(
   assetUrl: (file: string) => Promise<string>,
   { guard, warn, readsHot, styleMarks = false }: ChainParts,
 ): BunPlugin[] {
-  const added = kitState(hamur).transforms.filter(
-    (entry) => (entry.target ?? "both") === "both" || entry.target === target,
-  )
+  const added = kitState(hamur).transforms.filter((entry) => onTarget(entry.target, target))
   const { buildDir } = hamur.options
   const internal = hamur.options.dev
     ? [...new Set([buildDir, realPath(buildDir)])].map((dir) => join(dir, "dev", "virtual"))

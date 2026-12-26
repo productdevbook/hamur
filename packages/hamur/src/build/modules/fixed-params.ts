@@ -6,7 +6,7 @@ import { flattenRoutes } from "../module-parts.ts"
 
 const q = JSON.stringify
 
-/** `#hamur/fixed-params` (server): route name to the param sets of a `dynamicParams = false` page; the build replaces the placeholder once the prerender has run the entries. */
+/** `#hamur/fixed-params` (server): the param sets by route and the hash of the public files; the build replaces the placeholder once the prerender has run the entries. */
 function fixedParamsModule(hamur: HamurContext): string {
   if (hamur.options.dev || !flattenRoutes(hamur.routes).some((route) => route.fixedParams))
     return "export default {};\n"

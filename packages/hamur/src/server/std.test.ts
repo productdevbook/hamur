@@ -41,7 +41,7 @@ describe("std.string", () => {
 
   test("JSON Schema", () => {
     expect(json(std.string())).toEqual({ type: "string" })
-    expect(json(std.string({ min: 1, max: 9, pattern: /^a+$/i }))).toEqual({
+    expect(json(std.string({ min: 1, max: 9, pattern: /^a+$/ }))).toEqual({
       type: "string",
       minLength: 1,
       maxLength: 9,
@@ -456,5 +456,69 @@ describe("types", () => {
       string | undefined
     >(true)
     expect(true).toBe(true)
+  })
+})
+
+test("a pattern whose flag changes its meaning is not published", () => {
+  for (const pattern of [/a/i, /^a$/m, /a.b/s]) expect(json(std.string({ pattern }))).toEqual({ type: "string" })
+  for (const pattern of [/^a$/, /^a$/u])
+    expect(json(std.string({ pattern }))).toEqual({ type: "string", pattern: "^a$" })
+})
+
+describe("a member schema that refers to its own root", () => {
+  const vendor = (schema: Record<string, unknown>) =>
+    ({
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) => ({ value }),
+        jsonSchema: { input: () => structuredClone(schema), output: () => structuredClone(schema) },
+      },
+    }) as StandardSchemaV1
+  const node = (type: string) =>
+    vendor({
+      $ref: "#/$defs/node",
+      $defs: { node: { type: "object", properties: { name: { type }, next: { $ref: "#/$defs/node" } } } },
+    })
+  const tree = vendor({ type: "object", properties: { children: { type: "array", items: { $ref: "#" } } } })
+
+  const targets = (root: unknown): unknown[] => {
+    const found: unknown[] = []
+    const walk = (value: unknown): void => {
+      if (typeof value !== "object" || value === null) return
+      for (const [key, child] of Object.entries(value)) {
+        if (key !== "$ref") walk(child)
+        else
+          found.push(
+            (child as string)
+              .split("/")
+              .slice(1)
+              .reduce<any>((at, part) => at?.[part], root),
+          )
+      }
+    }
+    walk(root)
+    return found
+  }
+
+  test("every reference resolves in the outer root: in arrays, nested twice, and with equal definition names", () => {
+    const schema = std.object({
+      a: node("string"),
+      b: node("number"),
+      list: std.array(std.array(tree)),
+      one: std.nullable(std.optional(node("boolean"))),
+      many: std.array(tree, { coerce: true }),
+      plain: std.string(),
+    })
+    for (const side of ["input", "output"] as const) {
+      const built = json(schema as unknown as StandardJSONSchemaV1, side) as any
+      const resolved = targets(built)
+      expect(resolved.length).toBeGreaterThan(0)
+      expect(resolved.every((target) => typeof target === "object" && target !== null)).toBe(true)
+      expect(built.properties.a).toEqual({ $ref: "#/$defs/a" })
+      expect(built.$defs.a.$defs.node.properties.name).toEqual({ type: "string" })
+      expect(built.$defs.b.$defs.node.properties.name).toEqual({ type: "number" })
+      expect(built.properties.plain).toEqual({ type: "string" })
+    }
   })
 })

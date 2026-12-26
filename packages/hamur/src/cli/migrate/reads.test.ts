@@ -1231,6 +1231,18 @@ describe("the hook line of each library", () => {
     expect(parts.after[path] ?? null).toBe(split)
     expect(parts.left).toHaveLength(split === null ? 1 : 0)
   })
+
+  test("a declarator after the hook's cast stays", async () => {
+    const page = `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const user = useData() as { user: Array<string> }, count = 2
+  return <p>{count}</p>
+}
+`
+    const { after } = await planned({ ...SERVER, "app/pages/me.tsx": page, "app/pages/me.load.ts": LOAD })
+    expect(after["app/pages/me.tsx"]).toContain("useData(reads).user as { user: Array<string> }, count = 2\n")
+  })
 })
 
 const LEFT: Array<{ name: string; files: Files; places?: Partial<AppPlaces>; left: string[] }> = [
@@ -2149,6 +2161,27 @@ load()
     },
     left: ["app/pages/me.load.ts:1 handler: test/x.test.ts imports it"],
   },
+  ...["test/x.test.ts", "app/lib/x.ts"].map((importer) => ({
+    name: `an import of it by an alias of package.json in ${importer}`,
+    files: {
+      "package.json": JSON.stringify({ imports: { "#me": "./app/pages/me.load.ts" } }),
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      [importer]: `import { load } from "#me"
+load()
+`,
+    },
+    left: [`app/pages/me.load.ts:1 handler: ${importer} imports it`],
+  })),
   {
     name: "a name an export * of the door has",
     files: {
@@ -3174,6 +3207,21 @@ export const load = async ({ params: { id } }) => ({ name: (await getPost({ id }
       "app/layouts/default.load.ts:1 handler: app/pages/posts/[id].load.ts takes its data with parent()",
     )
   })
+})
+
+test("a value the load only spreads goes to the handler with it", async () => {
+  const { after, left } = await planned(
+    app(`import { api } from "@acme/api"
+
+const defaults = { theme: "dark" }
+
+export const load = async () => {
+  return { name: await api.get({ ...defaults, id: "1" }), posts: 0 }
+}
+`),
+  )
+  expect(left).toEqual([])
+  expect(Object.values(after).join("\n")).toContain('const defaults = { theme: "dark" }')
 })
 
 test("a param only the promise reads is no input of the other handler", async () => {

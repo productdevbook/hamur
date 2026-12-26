@@ -164,7 +164,7 @@ export class PresenceTopics {
     const state = this.#topics.get(topic)
     if (!state) return
     state.remote.get(instance)?.cancel()
-    state.remote.delete(instance)
+    // A kept key keeps its place, which decides whose data an id held by several instances shows.
     if (members.length) {
       const entry: Remote = {
         members,
@@ -175,7 +175,7 @@ export class PresenceTopics {
         }),
       }
       state.remote.set(instance, entry)
-    }
+    } else state.remote.delete(instance)
     if (sync) this.#announce(topic, state, false)
     this.#changed(state)
     state.answers.heard.add(instance)

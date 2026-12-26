@@ -25,6 +25,7 @@ import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
 import { realPath, typeImportPath } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
+import { jsxOf, mask } from "./source-scan.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import { entryParents, paramsOf } from "./entries.ts"
@@ -869,54 +870,71 @@ export function graphqlOperationTypes(compact: CompactSchema, operations: Readon
         return (abstract?.kind === "interface" || abstract?.kind === "union") && schema.isSubType(abstract, type)
       }
 
+      /** A selection set of one node of the field, and whether that node is under `@skip` or `@include`. */
+      interface Branch {
+        set: SelectionSetNode
+        conditional: boolean
+      }
+      /** The nodes of one response key, and the branches that select it without a condition of their own. */
+      interface Selected {
+        nodes: Array<{ node: FieldNode; conditional: boolean }>
+        always: Set<Branch>
+      }
+
       const collect = (
-        sets: ReadonlyArray<SelectionSetNode>,
+        set: SelectionSetNode,
+        branch: Branch,
         type: ObjectType,
         conditional: boolean,
-        into: Map<string, { nodes: FieldNode[]; optional: boolean }>,
+        into: Map<string, Selected>,
         spread: Set<string>,
       ) => {
-        for (const set of sets) {
-          for (const selection of set.selections) {
-            const optional = conditional || isConditional(selection)
-            if (selection.kind === "Field") {
-              const responseKey = selection.alias?.value ?? selection.name.value
-              const entry = into.get(responseKey) ?? { nodes: [], optional: true }
-              entry.nodes.push(selection)
-              entry.optional &&= optional
-              into.set(responseKey, entry)
-            } else if (selection.kind === "InlineFragment") {
-              if (applies(selection.typeCondition?.name.value, type))
-                collect([selection.selectionSet], type, optional, into, spread)
-            } else {
-              const fragment = fragments.get(selection.name.value)
-              if (fragment && !spread.has(fragment.name.value) && applies(fragment.typeCondition.name.value, type)) {
-                collect([fragment.selectionSet], type, optional, into, new Set([...spread, fragment.name.value]))
-              }
+        for (const selection of set.selections) {
+          const optional = conditional || isConditional(selection)
+          if (selection.kind === "Field") {
+            const responseKey = selection.alias?.value ?? selection.name.value
+            const entry = into.get(responseKey) ?? { nodes: [], always: new Set<Branch>() }
+            entry.nodes.push({ node: selection, conditional: branch.conditional || optional })
+            if (!optional) entry.always.add(branch)
+            into.set(responseKey, entry)
+          } else if (selection.kind === "InlineFragment") {
+            if (applies(selection.typeCondition?.name.value, type))
+              collect(selection.selectionSet, branch, type, optional, into, spread)
+          } else {
+            const fragment = fragments.get(selection.name.value)
+            if (fragment && !spread.has(fragment.name.value) && applies(fragment.typeCondition.name.value, type)) {
+              const seen = new Set([...spread, fragment.name.value])
+              collect(fragment.selectionSet, branch, type, optional, into, seen)
             }
           }
         }
       }
 
-      const selectionType = (sets: ReadonlyArray<SelectionSetNode>, parent: NamedType | undefined): string => {
+      const selectionType = (branches: readonly Branch[], parent: NamedType | undefined): string => {
         if (parent?.kind !== "object" && parent?.kind !== "interface" && parent?.kind !== "union") return "unknown"
         const concrete = parent.kind === "object" ? [parent] : schema.possibleTypes(parent)
         const shapes = concrete.map((type) => {
-          const fields = new Map<string, { nodes: FieldNode[]; optional: boolean }>()
-          collect(sets, type, false, fields, new Set())
-          const entries = [...fields].map(([responseKey, { nodes, optional }]) => {
-            const name = nodes[0]!.name.value
+          const fields = new Map<string, Selected>()
+          // the only node of a field is there whenever the field is, whatever its own condition
+          const parts = branches.length === 1 ? [{ set: branches[0]!.set, conditional: false }] : branches
+          for (const branch of parts) collect(branch.set, branch, type, false, fields, new Set())
+          const entries = [...fields].map(([responseKey, { nodes, always }]) => {
+            // present wherever its parent is: a node without a condition selects it, or every node does
+            const required = always.size === branches.length || [...always].some((branch) => !branch.conditional)
+            const name = nodes[0]!.node.name.value
             let value = "unknown"
             if (name === "__typename") value = q(type.name)
             else {
               const field = type.fields.get(name)
-              const children = nodes.flatMap((node) => (node.selectionSet ? [node.selectionSet] : []))
+              const children = nodes.flatMap(({ node, conditional }) =>
+                node.selectionSet ? [{ set: node.selectionSet, conditional }] : [],
+              )
               if (field)
                 value = referenceType(field.type, (named) =>
                   children.length ? selectionType(children, schema.getType(named)) : leaf(schema.getType(named), named),
                 )
             }
-            return `${key(responseKey)}${optional ? "?" : ""}: ${value}`
+            return `${key(responseKey)}${required ? "" : "?"}: ${value}`
           })
           return entries.length ? `{ ${entries.join("; ")} }` : "Record<never, never>"
         })
@@ -924,7 +942,7 @@ export function graphqlOperationTypes(compact: CompactSchema, operations: Readon
       }
 
       const root = schema.roots[definition.operation]
-      const data = selectionType([definition.selectionSet], root)
+      const data = selectionType([{ set: definition.selectionSet, conditional: false }], root)
       const variables = definition.variableDefinitions.map((variable) => {
         const ref = typeRefFromNode(variable.type)
         return `${key(variable.variable.name.value)}${ref.kind !== "nonNull" || variable.defaultValue ? "?" : ""}: ${referenceType(ref, input)}`
@@ -1003,13 +1021,16 @@ const APP_CONTEXT_KEYS = new Set([
 ])
 
 /** The top-level keys of every `provide: { … }` object literal in a plugin's source; a computed or spread entry is not seen. */
-export function providedKeys(source: string): string[] {
-  return literalKeys(source, /\bprovide\s*:\s*\{/g)
+export function providedKeys(source: string, jsx = false): string[] {
+  return literalKeys(mask(source, { jsx, keepStrings: true }), /\bprovide\s*:\s*\{/g)
 }
 
 /** The keys of the `export const transport = { … }` literal of an `app/transport.ts`. */
 export function transportKeys(source: string): string[] {
-  return literalKeys(source, /\bexport\s+const\s+transport\s*(?::[^=]*)?=\s*\{/g)
+  return literalKeys(
+    mask(source, { jsx: false, keepStrings: true }),
+    /\bexport\s+const\s+transport\s*(?::[^=]*)?=\s*\{/g,
+  )
 }
 
 function literalKeys(source: string, pattern: RegExp): string[] {
@@ -1041,7 +1062,8 @@ function literalKeys(source: string, pattern: RegExp): string[] {
 }
 
 /** The `name` string literal of the plugin object a file exports, `undefined` for a function plugin or a computed name. */
-export function declaredPluginName(source: string): string | undefined {
+export function declaredPluginName(code: string, jsx = false): string | undefined {
+  const source = mask(code, { jsx, keepStrings: true })
   const start = /\bexport\s+default\s+(?:definePlugin\s*(?:<[^()]*>)?\s*\(\s*)?\{/.exec(source)
   if (!start) return undefined
   let depth = 1
@@ -1071,9 +1093,9 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
     const file = Bun.file(src)
     const readable = isAbsolute(src) && (await file.exists())
     const text = readable ? await file.text() : ""
-    names.add(declaredPluginName(text) ?? pluginName(src))
+    names.add(declaredPluginName(text, jsxOf(src)) ?? pluginName(src))
     if (!readable) continue
-    for (const key of providedKeys(text)) {
+    for (const key of providedKeys(text, jsxOf(src))) {
       if (APP_CONTEXT_KEYS.has(key))
         throw new DiagnosticError("HAMUR_E3053", diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
     }
@@ -1114,16 +1136,18 @@ function tasksDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
-/** `.hamur/types/app-events.d.ts`: `HamurAppEvents`, event name → payload type, from each `server/events.ts`. */
+/** `.hamur/types/app-events.d.ts`: `HamurAppEvents` and `HamurAppEventInputs`, from each `server/events.ts`. */
 function appEventsDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
-  const imports = hamur.appEvents.files.map(
-    ({ file }) => `AppEventPayloads<typeof import(${q(typeImportPath(dir, file))}).default>`,
-  )
+  const maps = (type: string) =>
+    hamur.appEvents.files
+      .map(({ file }) => `${type}<typeof import(${q(typeImportPath(dir, file))}).default>`)
+      .join(", ")
   return [
-    `import type { AppEventPayloads } from "hamur/server";`,
+    `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
     `declare module "hamur/server" {`,
-    `  interface HamurAppEvents extends ${imports.join(", ")} {}`,
+    `  interface HamurAppEvents extends ${maps("AppEventPayloads")} {}`,
+    `  interface HamurAppEventInputs extends ${maps("AppEventInputs")} {}`,
     "}",
     "",
   ].join("\n")
@@ -1547,8 +1571,11 @@ async function writeServiceWorkerTypes(hamur: HamurContext, present: boolean): P
   await Bun.write(join(dir, "env.d.ts"), envDts(true))
 }
 
-/** Adds `.hamur/tsconfig.sw.json` to the references of the app's solution `tsconfig.json` when it lists the contexts and lacks it. */
-async function referenceServiceWorker(hamur: HamurContext): Promise<void> {
+/**
+ * Keeps the reference to `.hamur/tsconfig.sw.json` in the app's solution `tsconfig.json`: added to a `references` list that
+ * lacks it while the app has a worker, and taken out again without one when it still reads as it was written.
+ */
+async function referenceServiceWorker(hamur: HamurContext, present: boolean): Promise<void> {
   const { rootDir, buildDir } = hamur.options
   const file = join(rootDir, "tsconfig.json")
   const path = `./${relative(rootDir, join(buildDir, "tsconfig.sw.json")).replace(/\\/g, "/")}`
@@ -1558,18 +1585,46 @@ async function referenceServiceWorker(hamur: HamurContext): Promise<void> {
   } catch {
     return
   }
-  if (text.includes("tsconfig.sw.json")) return
-  const references = /("references"\s*:\s*\[)([\s\S]*?)(\n?[ \t]*\])/.exec(text)
-  if (!references) return
-  const [whole, open, inner, close] = references as unknown as [string, string, string, string]
-  const entry = `{ "path": ${JSON.stringify(path)} }`
-  const added =
-    inner.trim() === "" ? `${open}\n    ${entry}${close}` : `${open}${inner.trimEnd()},\n    ${entry}${close}`
-  await Bun.write(
-    file,
-    text.replace(whole, () => added),
+  const changed = present ? withReference(text, path) : withoutReference(text, path)
+  if (changed === undefined) return
+  await Bun.write(file, changed)
+  buildLogger("hamur").info(
+    present
+      ? `added ${path} to the references of tsconfig.json`
+      : `removed ${path} from the references of tsconfig.json`,
   )
-  buildLogger("hamur").info(`added ${path} to the references of tsconfig.json`)
+}
+
+const referenceEntry = (path: string): string => `{ "path": ${JSON.stringify(path)} }`
+
+/** The end of the last thing before `to` that is not a space or a comment. */
+const codeEnd = (code: string, to: number): number => code.slice(0, to).trimEnd().length
+
+function withReference(text: string, path: string): string | undefined {
+  if (text.includes("tsconfig.sw.json")) return undefined
+  const code = mask(text, { jsx: false, keepStrings: true })
+  const list = /"references"\s*:\s*\[/.exec(code)
+  if (!list) return undefined
+  const close = mask(text, { jsx: false }).indexOf("]", list.index + list[0].length)
+  if (close === -1) return undefined
+  const last = codeEnd(code, close)
+  const comma = "[,".includes(code[last - 1]!) ? "" : ","
+  const end = text.slice(0, close).trimEnd().length
+  return `${text.slice(0, last)}${comma}${text.slice(last, end)}\n    ${referenceEntry(path)}${text.slice(end)}`
+}
+
+function withoutReference(text: string, path: string): string | undefined {
+  const entry = referenceEntry(path)
+  const code = mask(text, { jsx: false, keepStrings: true })
+  const at = code.indexOf(entry)
+  if (at === -1) return undefined
+  const before = codeEnd(code, at)
+  const start = text.slice(0, at).trimEnd().length
+  let after = at + entry.length
+  if (code[before - 1] === ",") return `${text.slice(0, before - 1)}${text.slice(before, start)}${text.slice(after)}`
+  const next = after + code.slice(after).search(/\S/)
+  if (code[next] === ",") after = next + 1
+  return `${text.slice(0, start)}${text.slice(after)}`
 }
 
 /** Writes `.hamur/tsconfig.json`, the four context tsconfigs and `.hamur/types/*.d.ts`, `hamur.d.ts` referencing every type file. */
@@ -1634,7 +1689,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   for (const [name, config] of Object.entries(contexts))
     await Bun.write(join(buildDir, `tsconfig.${name}.json`), tsconfigText(config))
   await writeServiceWorkerTypes(hamur, contexts.sw !== undefined)
-  if (contexts.sw) await referenceServiceWorker(hamur)
+  await referenceServiceWorker(hamur, contexts.sw !== undefined)
   await writeDoorTypes(hamur)
   await writeLayerTsconfigs(hamur, root)
   writeIslandReferences(hamur)
@@ -1685,9 +1740,11 @@ async function writeTemplatesOutsideTypes(hamur: HamurContext, templates: TypeTe
     const contents = await template.getContents(hamur)
     if (contents !== undefined) await Bun.write(join(dir, template.filename), contents)
   }
-  const kept = new Set(templates.map(({ filename }) => filename))
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (!kept.has(entry.name)) await rm(join(dir, entry.name), { recursive: true, force: true })
+  const kept = templates.map(({ filename }) => join(dir, filename))
+  for (const name of await readdir(dir, { recursive: true })) {
+    const path = join(dir, name)
+    if (!kept.some((file) => file === path || file.startsWith(`${path}${sep}`)))
+      await rm(path, { recursive: true, force: true })
   }
 }
 

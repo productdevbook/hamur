@@ -15,6 +15,7 @@ import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
 import {
   DEFINE,
+  handlerDeclarations,
   readDoor,
   readFiles,
   readRoot,
@@ -381,10 +382,17 @@ export function unexportedRoutes(hamur: HamurContext): string[] {
       const code = readFileSync(file, "utf8")
       if (!code.includes(DEFINE) || !/(?<![\w$])route(?![\w$])/.test(code)) continue
       const exported = new Set(table.files.get(file)?.exports.map((row) => row.local ?? row.export))
-      for (const local of definedNames(code, jsxOf(file))) {
+      const masked = mask(code, { jsx: jsxOf(file) })
+      for (const [local, call] of definitions(masked)) {
         if (exported.has(local)) continue
-        const route = parseDefinitions(code, shownPath(rootDir, file), [local], hamur.options.experimental.mcp)[0]
-          ?.route
+        const { route } = readDefinition(
+          code,
+          masked,
+          call,
+          local,
+          shownPath(rootDir, file),
+          hamur.options.experimental.mcp,
+        )
         if (route !== undefined)
           warnings.push(
             diagnostic("HAMUR_W1195", {
@@ -428,7 +436,7 @@ export function missingDoorExport(
   )
   const defined = serverFiles(door.base).find((file) => {
     const code = readFileSync(file, "utf8")
-    return code.includes(DEFINE) && definedNames(code, jsxOf(file)).includes(name)
+    return code.includes(DEFINE) && definitions(mask(code, { jsx: jsxOf(file) })).has(name)
   })
   const hint = other?.specifier ?? (defined ? `./${posix(relative(door.base, defined))}` : "./<file>.ts")
   return `${from} imports ${name} from "#server", which ${door.shown} does not export; add it: export { ${name} } from ${q(hint)}`
@@ -468,28 +476,16 @@ export interface AuthorizeLiteral {
   denyStatus?: 403 | 404
 }
 
-const definedNames = (source: string, jsx: boolean) =>
-  [
-    ...mask(source, { jsx }).matchAll(
-      new RegExp(`(?<![\\w$.])const\\s+([\\w$]+)\\s*(?::[^=]+)?=\\s*(?=${DEFINE}(?![\\w$]))`, "g"),
-    ),
-  ].map((match) => match[1]!)
+function definitions(masked: string) {
+  const found = new Map<string, CallSite>()
+  for (const { name, call } of handlerDeclarations(masked)) if (call) found.set(name, call)
+  return found
+}
 
-/** The definitions `names` of a file, read as `parseFunctionExports` reads an export; the rest of the file is ordinary code. `mcp` is `experimental.mcp`. */
 export function parseDefinitions(source: string, shown: string, names: string[], mcp = false): ParsedFunction[] {
   const masked = mask(source, { jsx: jsxOf(shown) })
-  const calls = findCalls(masked, [DEFINE])
-  return names.map((name) =>
-    readDefinition(
-      source,
-      masked,
-      calls,
-      name,
-      new RegExp(`(?<![\\w$.])(?:export\\s+)?const\\s+${escape(name)}\\s*(?::[^=]+)?=\\s*(?=${DEFINE}(?![\\w$]))`),
-      shown,
-      mcp,
-    ),
-  )
+  const calls = definitions(masked)
+  return names.map((name) => readDefinition(source, masked, calls.get(name), name, shown, mcp))
 }
 
 /**
@@ -509,32 +505,28 @@ export function parseFunctionExports(source: string, shown: string): ParsedFunct
     throw new ScanError("HAMUR_E1170", error instanceof Error ? error.message : String(error), { at: shown })
   }
   const calls = findCalls(masked, [DEFINE])
-  return names.map((name) =>
-    readDefinition(
-      source,
-      masked,
-      calls,
-      name,
-      new RegExp(`(?<![\\w$.])export\\s+const\\s+${escape(name)}\\s*=\\s*(?=${DEFINE}(?![\\w$]))`),
-      shown,
-    ),
-  )
+  return names.map((name) => {
+    const declaration = new RegExp(
+      `(?<![\\w$.])export\\s+const\\s+${escape(name)}\\s*=\\s*(?=${DEFINE}(?![\\w$]))`,
+    ).exec(masked)
+    const call = declaration
+      ? calls.find((found) => found.start === declaration.index + declaration[0].length)
+      : undefined
+    return readDefinition(source, masked, call, name, shown)
+  })
 }
 
 function readDefinition(
   source: string,
   masked: string,
-  calls: CallSite[],
+  call: CallSite | undefined,
   name: string,
-  declared: RegExp,
   shown: string,
   mcpOn = false,
 ): ParsedFunction {
   const fail = (problem: string): never => {
     throw new ScanError("HAMUR_E1170", diagnostic("HAMUR_E1170", { name, problem }), { at: shown })
   }
-  const declaration = declared.exec(masked)
-  const call = declaration && calls.find((found) => found.start === declaration.index + declaration[0].length)
   if (!call || !endsDeclaration(masked.slice(call.close + 1))) return fail("it is not defined with defineHandler")
   const inside = masked.slice(call.open + 1, call.close)
   const at = inside.search(/\S/)
@@ -1332,8 +1324,8 @@ export function doorModule(
       ...exported
         .filter(({ handler }) => !handler.raw)
         .map(
-          ({ name, file, exported: bound, handler }) =>
-            `export { ${handler.local ?? bound} as ${name} } from ${q(importPath(door, file))};`,
+          ({ name, file, handler }) =>
+            `export { ${handler.local ?? handler.export} as ${name} } from ${q(importPath(door, file))};`,
         ),
       "export {};",
       "",

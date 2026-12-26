@@ -121,6 +121,21 @@ function parametersOf(
   }
 }
 
+/** Where the block that holds the offset `at` closes. */
+function blockEnd(masked: string, at: number): number {
+  for (let index = at - 1, depth = 0; index >= 0; index--) {
+    if (masked[index] === "}") depth++
+    else if (masked[index] === "{" && depth-- === 0) return closing(masked, index)
+  }
+  return masked.length
+}
+
+/** A declaration or a parameter of the name `word` matches, which would stand for another value than the outer one. */
+const declaredAgain = (word: string): RegExp =>
+  new RegExp(
+    `(?<![\\w$.])(?:const|let|var|function|class)\\s+(?:[{[][^=;]*?)?${word}|catch\\s*\\(\\s*${word}|${word}\\s*=>|\\([^()]*${word}[^()]*\\)\\s*(?::[^=;{]*)?=>|function\\b[^(]*\\([^()]*${word}`,
+  )
+
 const ASSIGNED = /^\s*(?:[-+*/%&|^]|\*\*|&&|\|\||\?\?|<<|>>>?)?=(?!=)/
 
 /** `useCookie(name).value` of a route middleware becomes `useCookie(name, { app }).get()`, with `app` from the middleware's third argument. */
@@ -176,9 +191,13 @@ export function middlewareCookies(file: SourceFile): FixResult {
     if (read && !ASSIGNED.test(after.slice(read[0].length)))
       edits.push({ start: call.close + 1, end: call.close + 1 + read[0].length, text: ".get()" })
     else if (local && !/^\s*[.[(]/.test(after)) {
-      const uses = [...masked.matchAll(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])`, "g"))].filter(
-        (use) => use.index > call.close,
-      )
+      const word = `(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])`
+      const scope = masked.slice(0, blockEnd(masked, call.start))
+      const uses = [...scope.matchAll(new RegExp(word, "g"))].filter((use) => use.index > call.close)
+      if (declaredAgain(word).test(scope.slice(call.close))) {
+        leave(call.start)
+        continue
+      }
       let whole = true
       for (const use of uses) {
         const at = use.index + local.length

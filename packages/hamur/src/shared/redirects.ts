@@ -6,8 +6,13 @@ export interface ListedRedirect {
   status: number
 }
 
-/** A path as the redirects file compares it, as a rule path is: segments decoded, one trailing `/` dropped, lower case unless `caseSensitive`. */
+/** A path as the redirects file compares it, as a rule path is: segments decoded and kept apart, one trailing `/` dropped, lower case unless `caseSensitive`. */
 export function redirectKey(path: string, caseSensitive: boolean): string {
-  const key = `/${pathSegments(path).decoded.join("/")}`
+  const { decoded } = pathSegments(path)
+  // a segment's own "/" (sent as %2F) must not read as a separator, and its "%" must not read as that escape
+  const segments = path.includes("%")
+    ? decoded.map((segment) => segment.replaceAll("%", "%25").replaceAll("/", "%2F"))
+    : decoded
+  const key = `/${segments.join("/")}`
   return caseSensitive ? key : key.toLowerCase()
 }

@@ -7,7 +7,15 @@ import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { addLayout, addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
+import {
+  declaredPluginName,
+  graphqlOperationTypes,
+  isSolutionTsconfig,
+  providedKeys,
+  transportKeys,
+} from "./typegen.ts"
+import { parse } from "../server/graphql/parser.ts"
+import { buildSchema } from "../server/graphql/schema.ts"
 import { writePageTypes } from "./typegen-pages.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
@@ -480,6 +488,20 @@ test("fetch-routes.d.ts splits the dynamic routes into chunks of 500, so a looku
   const chunks = server.split("\n").filter((line) => line === "    [").length
   expect(chunks).toBe(2)
   expect([...server.matchAll(/^ {6}\{ path:/gm)].length).toBe(501)
+})
+
+test("comments do not supply plugin names, provided keys or transport entries", () => {
+  const plugin = `// export default { name: "unused" }
+    export default definePlugin({ /* name: "before", */ name: "shop", setup() {
+      // provide: { state: oldState }
+      return { provide: { /* hooks, */ "cart": cart } }
+    } })`
+  expect(providedKeys(plugin)).toEqual(["cart"])
+  expect(declaredPluginName(plugin)).toBe("shop")
+  expect(
+    transportKeys(`// export const transport = { first }
+    export const transport = { /* old, */ "time": codec }`),
+  ).toEqual(["time"])
 })
 
 test("providedKeys reads the top-level keys of a provide literal: shorthand, quoted and method entries, not nested ones", () => {
@@ -995,6 +1017,31 @@ test("the solution tsconfig.json gets the sw reference once", async () => {
   expect(await Bun.file(join(plain.root, "tsconfig.json")).text()).toBe(`{ "extends": "./.hamur/tsconfig.json" }\n`)
 })
 
+test("the sw reference goes after a trailing comma and comments, and leaves with the worker", async () => {
+  const solution = (last: string) =>
+    `{\n  "files": [],\n  "include": [],\n  // "references": []\n  "references": [\n    // a ] in a comment\n    { "path": "./.hamur/tsconfig.app.json" }${last}\n  ]\n}\n`
+  const added = `    { "path": "./.hamur/tsconfig.sw.json" }`
+  for (const [last, written] of [
+    ["", `,\n${added}`],
+    [",", `,\n${added}`],
+    [" // kept", `, // kept\n${added}`],
+    [", // kept", `, // kept\n${added}`],
+  ] as const) {
+    const app = await typegenApp({ "app/sw.ts": WORKER, "tsconfig.json": solution(last) }, "")
+    const read = () => Bun.file(join(app.root, "tsconfig.json")).text()
+    expect(await read()).toBe(solution(written))
+    await rm(join(app.root, "app/sw.ts"))
+    await createContext({ rootDir: app.root })
+    expect(await read()).toBe(solution(last.replace(/^,/, "")))
+  }
+})
+
+test("a reference to tsconfig.sw.json that is not written as typegen writes it stays", async () => {
+  const solution = `{ "files": [], "references": [{"path":"./.hamur/tsconfig.sw.json"}] }\n`
+  const app = await typegenApp({ "tsconfig.json": solution }, "")
+  expect(await Bun.file(join(app.root, "tsconfig.json")).text()).toBe(solution)
+})
+
 const manifestOf = async (app: FakeApp) => Bun.file(join(app.root, ".hamur/routes.json")).text()
 
 test("routes.json lists pages with reads and layout and the server routes, sorted by path, and is rewritten only when its bytes change", async () => {
@@ -1243,4 +1290,36 @@ test("the server and shared projects map the folder keys of package.json imports
   await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
   expect(await tsc(app, "tsconfig.server.json")).toEqual({ code: 0, errors: [] })
   expect(await tsc(app, "tsconfig.shared.json")).toEqual({ code: 0, errors: [] })
+})
+
+test("a field selected with and without a condition keeps a child required only when it is there wherever the field is", () => {
+  const { compact } = buildSchema([
+    {
+      file: "schema.graphql",
+      document: parse("type Query { user: User! } type User { id: ID! name: String! age: Int! friend: User! }"),
+    },
+  ])
+  const data = (selection: string) =>
+    /TypedDocument<(.*), \{ on: boolean \}>/.exec(
+      graphqlOperationTypes(compact!, [
+        {
+          name: "Q",
+          kind: "query",
+          file: "app/graphql/q.graphql",
+          documentId: "sha256:q",
+          document: parse(`query Q($on: Boolean!) { ${selection} }`),
+          depth: 2,
+          aliases: 0,
+        },
+      ]),
+    )![1]
+  expect(data("user { id } user @include(if: $on) { name }")).toBe("{ user: { id: string; name?: string } }")
+  expect(data("user @include(if: $on) { name }")).toBe("{ user?: { name: string } }")
+  expect(data("user @include(if: $on) { id name } user @skip(if: $on) { id age }")).toBe(
+    "{ user?: { id: string; name?: string; age?: number } }",
+  )
+  expect(data("user { id @include(if: $on) } user @include(if: $on) { id }")).toBe("{ user: { id?: string } }")
+  expect(data("user @include(if: $on) { friend { id } friend @skip(if: $on) { name } }")).toBe(
+    "{ user?: { friend: { id: string; name?: string } } }",
+  )
 })
