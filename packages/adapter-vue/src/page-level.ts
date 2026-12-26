@@ -36,7 +36,7 @@ export const Entry: Component = defineComponent({
     }
     if (props.caught) provide(ErrorKey, { shown: shallowRef((props.entryProps as { error: ErrorPageProps }).error) })
     const outlet = shallowRef(slots.default)
-    if (typeof document !== "undefined") onBeforeUpdate(() => void (outlet.value = slots.default))
+    onBeforeUpdate(() => void (outlet.value = slots.default))
     provide(OutletKey, outlet)
     // Vue patches the mounted type in place. A later refresh imports a different object for
     // the same SFC, which would remount it and lose state on the first data update.

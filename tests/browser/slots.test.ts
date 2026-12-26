@@ -14,6 +14,32 @@ browserDescribe("parallel slots render beside the main page", () => {
       }, SERVER_TIMEOUT)
       afterAll(() => void server?.stop())
 
+      if (library === "vue")
+        browserTest(
+          "outlet class, style and v-show stay off both page roots before and after hydration",
+          target,
+          async (page) => {
+            const html = await (await fetch(server!.origin + "/dash/a")).text()
+            expect(html).toContain("<h2>Main A</h2>")
+            expect(html).toContain("<p>Team A slot a data</p>")
+            await page.goto("/dash/a")
+            await page.waitForLines(["Main A", "Team A slot a data"])
+            await page.waitFor(
+              () => page.evaluate(`document.querySelector('section[data-mounted="true"]') !== null`),
+              Boolean,
+              "Vue mount",
+            )
+            expect(
+              await page.evaluate(
+                `Array.from(document.querySelectorAll("#main > h2, #team > p"), el => [el.className, el.style.cssText])`,
+              ),
+            ).toEqual([
+              ["", ""],
+              ["", ""],
+            ])
+          },
+        )
+
       browserTest(
         "a document renders and hydrates the main page and the slot side by side without a warning",
         target,
