@@ -92,5 +92,11 @@ test('the tree and JSON tree groups have separate tags', () => {
 test('the color channel input exposes its own properties over the number field', () => {
   const part = readWeb(ROOT, 'color-picker')!.parts.get('ChannelInput')
   assert.equal(part?.tag, 'hamur-color-picker-channel-input')
-  assert.deepEqual(part.names.map(n => n.name).sort(), ['channel','format','largeStep','smallStep','step'])
+  assert.deepEqual(part.names.map((n) => n.name).sort(), [
+    'channel',
+    'format',
+    'largeStep',
+    'smallStep',
+    'step',
+  ])
 })

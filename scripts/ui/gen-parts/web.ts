@@ -46,7 +46,7 @@ const picker = new RegExp(
   `^${ELEMENT_PREFIX}-(?:(?:date|month|year|time)-(?:range-)?picker|week-picker|color-picker|tree-select|cascader)$`,
 )
 
-export function webHooks(tag: string): Record<string, string> {
+function webHooks(tag: string): Record<string, string> {
   const name = tag.slice(ELEMENT_PREFIX.length + 1)
   if (name === 'field' || name === 'form') {
     const api =
@@ -55,6 +55,14 @@ export function webHooks(tag: string): Record<string, string> {
         : "import('@hamur/ui-core/form').FormApi"
     return { actionsRef: `{ current: Pick<${api}, 'validate'> | null }` }
   }
+  if (name === 'color-picker-channel-input')
+    return {
+      channel: "import('@hamur/ui-core').ColorChannel",
+      step: 'number',
+      largeStep: 'number',
+      smallStep: 'number',
+      format: 'Intl.NumberFormatOptions',
+    }
   if (name === 'save-bar')
     return { actionsRef: "{ current: import('@hamur/ui-core').SaveBarActions | null }" }
   if (name === 'color-picker-area-thumb' || name === 'color-picker-channel-slider-thumb')
@@ -144,6 +152,9 @@ export function webElements(spec: PartsSpec) {
   const rootSlot = 'root' in tags ? 'root' : spec.web?.rootSlot
   return [
     { slot: rootSlot, name: 'Root', tagName: root },
+    ...(root === `${ELEMENT_PREFIX}-color-picker`
+      ? [{ slot: undefined, name: 'ChannelInput', tagName: root + '-channel-input' }]
+      : []),
     ...partSlots(primitive, tags)
       .filter((slot) => slot !== 'root' && slot !== rootSlot && !inner.has(slot))
       .map((slot) => ({ slot, name: capitalize(slot), tagName: `${parts}-${kebab(slot)}` })),
@@ -156,9 +167,10 @@ export function generateWeb(spec: PartsSpec): Record<string, string> {
   const elements = webElements(spec)
   const imported = spec.primitiveExport ? `${spec.primitiveExport} as primitive` : 'primitive'
   const innerOf = (slot: string | undefined) => (slot ? spec.web?.inner?.[slot] : undefined)
-  const types = elements.map(({ slot, tagName }) => {
+  const types = elements.map(({ slot, tagName, name }) => {
     const fields = Object.entries(webHooks(tagName)).map(([key, text]) => `${key}?: ${text}`)
     const hooks = fields.length ? ` & { ${fields.join('; ')} }` : ''
+    if (name === 'ChannelInput') return `    '${tagName}': HTMLElement${hooks}`
     if (slot === undefined || slot === 'root' || slot === spec.web?.rootSlot)
       return `    '${tagName}': RootElement<typeof primitive>${hooks}`
     const inner = innerOf(slot)
@@ -184,9 +196,7 @@ ${types.join('\n')}
         path: module,
         declarations: elements.map(({ slot, name, tagName }) =>
           declaration(name, tagName, {
-            ...(slot === undefined || slot === 'root' || slot === spec.web?.rootSlot
-              ? primitive.options
-              : {}),
+            ...(name === 'Root' ? primitive.options : {}),
             ...(slot ? primitive.slots[slot].props : {}),
             ...(innerOf(slot) ? primitive.slots[innerOf(slot)!].props : {}),
           }),

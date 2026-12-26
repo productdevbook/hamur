@@ -91,7 +91,6 @@
     "angular:Trigger:openOnHover:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
     "angular:Trigger:delay:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
     "angular:Trigger:closeDelay:extra": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
-    "web:ChannelInput": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Close": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Popup": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Portal": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",

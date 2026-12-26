@@ -630,7 +630,10 @@
               "name": "channel",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "channel",
+              "via": "property"
+            }
           }
         },
         {
@@ -661,7 +664,10 @@
               "name": "step",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "step",
+              "via": "property"
+            }
           }
         },
         {
@@ -692,7 +698,10 @@
               "name": "largeStep",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "largeStep",
+              "via": "property"
+            }
           }
         },
         {
@@ -723,7 +732,10 @@
               "name": "smallStep",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "smallStep",
+              "via": "property"
+            }
           }
         },
         {
@@ -754,7 +766,10 @@
               "name": "format",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "format",
+              "via": "property"
+            }
           }
         },
         {
@@ -785,7 +800,10 @@
               "name": "className",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -816,7 +834,10 @@
               "name": "render",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
           }
         },
         {
@@ -847,7 +868,10 @@
               "name": "style",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -878,7 +902,10 @@
               "name": "aria-roledescription",
               "via": "attribute"
             },
-            "web": null
+            "web": {
+              "name": "aria-roledescription",
+              "via": "attribute"
+            }
           }
         }
       ],
@@ -912,7 +939,7 @@
           }
         ]
       },
-      "element": null,
+      "element": "hamur-color-picker-channel-input",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -5065,12 +5092,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "web:ChannelInput",
-      "message": "web has no ChannelInput part",
-      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
     {
       "id": "web:Close",
       "message": "web has no Close part",

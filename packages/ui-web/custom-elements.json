@@ -29589,6 +29589,51 @@
         {
           "kind": "class",
           "customElement": true,
+          "name": "ChannelInput",
+          "tagName": "hamur-color-picker-channel-input",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "channel",
+              "type": {
+                "text": "import('@hamur/ui-core').ColorChannel"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "smallStep",
+              "type": {
+                "text": "number"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "Intl.NumberFormatOptions"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
           "name": "Value",
           "tagName": "hamur-color-picker-value",
           "attributes": [],
@@ -29662,6 +29707,14 @@
           "name": "hamur-color-picker",
           "declaration": {
             "name": "Root",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-channel-input",
+          "declaration": {
+            "name": "ChannelInput",
             "module": "src/color-picker/index.ts"
           }
         },
