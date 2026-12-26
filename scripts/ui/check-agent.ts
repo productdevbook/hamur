@@ -25,27 +25,38 @@ export function coverage(source: string, actual: Iterable<string>, declared: Ite
 }
 
 const parser = new Bun.Transpiler({ loader: 'ts' })
+const jsx = new Bun.Transpiler({ loader: 'tsx' })
 export function primitiveExports(source: string) {
   return parser
     .scan(source)
     .exports.filter((name) => name.endsWith('Primitive') && name !== 'definePrimitive')
     .map((name) => name.slice(0, -9))
 }
-function hasExports(file: string, seen = new Set<string>()): boolean {
+function hasExport(file: string, expected: string, seen = new Set<string>()): boolean {
   if (seen.has(file) || !existsSync(file)) return false
   seen.add(file)
   const source = readFileSync(file, 'utf8')
-  if (parser.scan(source).exports.length) return true
+  if ((file.endsWith('.tsx') ? jsx : parser).scan(source).exports.includes(expected)) return true
   for (const [, path] of source.matchAll(/export\s+\*\s+from\s+['"](\.[^'"]+)['"]/g)) {
     const base = resolve(dirname(file), path)
-    if (hasExports(base + '.ts', seen) || hasExports(resolve(base, 'index.ts'), seen)) return true
+    if (
+      hasExport(base + '.ts', expected, seen) ||
+      hasExport(base + '.tsx', expected, seen) ||
+      hasExport(resolve(base, 'index.ts'), expected, seen)
+    )
+      return true
   }
   return false
 }
 export function checkAgent() {
   const problems: string[] = []
   const components = Object.keys(manifest)
-  const docs = JSON.parse(readFileSync(resolve(root, 'scripts/ui/reports/docs/index.json'), 'utf8'))
+  const docs: { components: { id: string; component: string }[] } = JSON.parse(
+    readFileSync(resolve(root, 'scripts/ui/reports/docs/index.json'), 'utf8'),
+  )
+  const names = new Map(docs.components.map(({ id, component }) => [id, component]))
+  names.set('hotkeys', 'registerHotkey')
+  names.set('color-mode', 'createColorMode')
   problems.push(
     ...coverage(
       'docs',
@@ -61,7 +72,10 @@ export function checkAgent() {
     problems.push(...coverage(adapter, ids, components))
     for (const id of ids) {
       const file = resolve(dir, id, 'index.ts')
-      if (!hasExports(file)) problems.push(adapter + ' missing export: ' + id)
+      const rootOnly =
+        adapter === 'angular' && ['avatar', 'collapsible', 'meter', 'progress'].includes(id)
+      const name = (names.get(id) ?? id) + (rootOnly ? 'Root' : '')
+      if (!hasExport(file, name)) problems.push(adapter + ' missing export: ' + id + ' ' + name)
     }
   }
   const exports = new Set<string>()
