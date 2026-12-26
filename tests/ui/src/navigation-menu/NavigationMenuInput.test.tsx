@@ -17,6 +17,7 @@ it('ignores a composing arrow on the trigger', async () => {
     </NavigationMenu.Root>,
   )
   const trigger = screen.getByText('Open')
+  await act(async () => trigger.focus())
   expect(await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })).toBe(true)
   expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
 })

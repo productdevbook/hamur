@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { describe, expect, it, vi } from 'vitest'
 import { createInstance } from '../../../../packages/ui-core/src/primitive/index'
 import { searchFieldPrimitive } from '../../../../packages/ui-dom/src/search-field'
@@ -500,7 +501,9 @@ describe('<SearchField.Input />', () => {
         />,
       )
       await focus(input())
-      expect(await fireEvent.keyDown(input(), init)).toBe(true)
+      const unhandled =
+        'which' in init ? composingKey(input(), init.key) : await fireEvent.keyDown(input(), init)
+      expect(unhandled).toBe(true)
       expect(onValueChange).not.toHaveBeenCalled()
       expect(onSearch).not.toHaveBeenCalled()
       expect(input().value).toBe('cats')

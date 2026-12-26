@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils'
@@ -965,7 +966,7 @@ describe.skipIf(!ported)('<TransferList />', () => {
       await render(<Filtered />)
       await focus(filter('source'))
       await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', isComposing: true })
-      await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', which: 229 })
+      expect(composingKey(filter('source'), 'ArrowDown')).toBe(true)
       expect(filter('source')).toHaveFocus()
     })
 
