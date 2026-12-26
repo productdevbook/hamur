@@ -149,13 +149,15 @@ function findAnnouncer() {
     doc = child
     focused = activeElement(doc)
   }
-  const chain = getAncestors(focused)
-  const depths = new Map(chain.map((node, index) => [node, chain.length - index]))
+  const depths = new Map<Node, number>()
+  for (let node: Node | null = focused; node; node = parent(node)) depths.set(node, depths.size)
   for (const announcer of announcers) {
     const { element } = announcer
     if (element.ownerDocument !== doc || !element.isConnected || closest(element, HIDDEN_SELECTOR))
       continue
-    const depth = getSharedDepth(element, depths)
+    let node: Node | null = element
+    while (node && !depths.has(node)) node = parent(node)
+    const depth = node ? depths.size - depths.get(node)! : 0
     if (depth >= bestDepth) {
       best = announcer
       bestDepth = depth
@@ -164,25 +166,8 @@ function findAnnouncer() {
   return best
 }
 
-/** The depth of the deepest ancestor `element` shares with the focused element of its document. */
-function getSharedDepth(element: HTMLElement, depths: Map<Node, number>) {
-  for (const node of getAncestors(element)) {
-    const depth = depths.get(node)
-    if (depth !== undefined) {
-      return depth
-    }
-  }
-  return 0
-}
-
-function getAncestors(node: Node | null) {
-  const ancestors: Node[] = []
-  let current = node
-  while (current) {
-    ancestors.push(current)
-    current = isShadowRoot(current) ? current.host : current.parentNode
-  }
-  return ancestors
+function parent(node: Node) {
+  return isShadowRoot(node) ? node.host : node.parentNode
 }
 
 type LiveAnnouncerSlot = 'root' | LiveAnnouncerPoliteness

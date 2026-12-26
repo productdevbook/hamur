@@ -51,71 +51,6 @@ const hide = /* @__PURE__ */ attribute('aria-hidden', 'true')
 const inert = /* @__PURE__ */ attribute('inert', '')
 const mark = /* @__PURE__ */ attribute(markerName, '')
 
-function unwrapHost(node: Node | null): Element | null {
-  if (!node) {
-    return null
-  }
-
-  return isShadowRoot(node) ? node.host : unwrapHost(node.parentNode)
-}
-
-const buildKeepSet = (targets: Element[]): Set<Node> => {
-  const keep = new Set<Node>()
-
-  targets.forEach((target) => {
-    let node: Node | null = target
-    while (node && !keep.has(node)) {
-      keep.add(node)
-      node = node.parentNode
-    }
-  })
-
-  return keep
-}
-
-const collectOutsideElements = (
-  root: ParentNode,
-  keepElements: Set<Node>,
-  stopElements: Set<Node>,
-): Element[] => {
-  const outside: Element[] = []
-
-  const walk = (parent: ParentNode | null) => {
-    if (!parent || stopElements.has(parent)) {
-      return
-    }
-
-    Array.from(parent.children).forEach((node: Element) => {
-      if (getNodeName(node) === 'script') {
-        return
-      }
-
-      if (keepElements.has(node)) {
-        walk(node)
-      } else {
-        outside.push(node)
-      }
-    })
-  }
-
-  walk(root)
-
-  return outside
-}
-
-/** Each target corrected to `parent`'s tree: itself, or the host of the shadow root it is in. */
-function correctElementsDeep(parent: ParentNode, targets: Element[]): Element[] {
-  return targets
-    .map((target) => {
-      let node: Element | null = target
-      while (node && !parent.contains(node)) {
-        node = unwrapHost(node)
-      }
-      return node
-    })
-    .filter((x): x is Element => x != null)
-}
-
 /** The open shadow roots that hold the targets, through nested hosts. */
 function getOpenShadowRoots(targets: Element[]): ShadowRoot[] {
   const roots = new Set<ShadowRoot>()
@@ -132,9 +67,31 @@ function getOpenShadowRoots(targets: Element[]): ShadowRoot[] {
 }
 
 function outside(root: ParentNode, targets: Element[], keepLive: boolean) {
-  const keep = correctElementsDeep(root, targets)
-  if (keepLive) keep.push(...root.querySelectorAll(liveSelector))
-  return collectOutsideElements(root, buildKeepSet(keep), new Set<Node>(keep))
+  const keep = new Set<Node>()
+  const stop = new Set<Node>()
+  function protect(element: Element) {
+    while (!root.contains(element)) {
+      const tree = element.getRootNode()
+      if (!isShadowRoot(tree)) return
+      element = tree.host
+    }
+    stop.add(element)
+    for (let node: Node | null = element; node && !keep.has(node); node = node.parentNode)
+      keep.add(node)
+  }
+  targets.forEach(protect)
+  if (keepLive) root.querySelectorAll(liveSelector).forEach(protect)
+  const result: Element[] = []
+  function walk(parent: ParentNode) {
+    if (stop.has(parent)) return
+    for (const child of parent.children) {
+      if (getNodeName(child) === 'script') continue
+      if (keep.has(child)) walk(child)
+      else result.push(child)
+    }
+  }
+  walk(root)
+  return result
 }
 
 export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
