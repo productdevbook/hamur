@@ -26,10 +26,11 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
   const resolvedControlId = contextControlId ?? fallbackControlId
 
   function handleInteraction(event: React.MouseEvent) {
-    if (!native && focusControlProp) {
+    if (native) isLabelPress(event.nativeEvent)
+    else if (focusControlProp) {
       if (isLabelPress(event.nativeEvent)) focusControlProp(event, resolvedControlId)
     } else {
-      interactWithLabel(event.nativeEvent, event.currentTarget, native, resolvedControlId)
+      interactWithLabel(event.nativeEvent, event.currentTarget, resolvedControlId)
     }
   }
 

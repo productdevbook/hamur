@@ -646,7 +646,7 @@ export const fieldPrimitive = /* @__PURE__ */ definePrimitive({
           if (isNative(props)) isLabelPress(event)
         },
         click(event, { props, el }) {
-          if (!isNative(props)) interactWithLabel(event, el, false, props.scope?.controlId)
+          if (!isNative(props)) interactWithLabel(event, el, props.scope?.controlId)
         },
         pointerdown(event, { props }) {
           if (!isNative(props)) event.preventDefault()

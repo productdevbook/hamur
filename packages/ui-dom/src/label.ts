@@ -18,7 +18,8 @@ export function handleLabelInteraction(
   event: MouseEvent,
   options: { nativeLabel: boolean; controlId: string | null | undefined },
 ) {
-  interactWithLabel(event, event.currentTarget as Element, options.nativeLabel, options.controlId)
+  if (options.nativeLabel) isLabelPress(event)
+  else interactWithLabel(event, event.currentTarget as Element, options.controlId)
 }
 
 export function isLabelPress(event: MouseEvent) {
@@ -30,13 +31,12 @@ export function isLabelPress(event: MouseEvent) {
 export function interactWithLabel(
   event: MouseEvent,
   label: Element,
-  native: boolean,
   id?: string | null,
   fallback?: () => Element | null | undefined,
 ) {
-  if (!isLabelPress(event) || native) return
+  if (!isLabelPress(event)) return
   const control = (id && getControlById(label, id)) || fallback?.()
-  if (control instanceof (control?.ownerDocument.defaultView?.HTMLElement ?? HTMLElement)) {
+  if (control && control instanceof (label.ownerDocument.defaultView ?? window).HTMLElement) {
     focusElementWithVisible(control)
   }
 }

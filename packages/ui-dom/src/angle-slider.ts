@@ -480,9 +480,7 @@ function createAngleSliderRuntime(context: {
       event.preventDefault()
     },
     labelClick(event, part) {
-      interactWithLabel(event, part.el, false, state.field.controlId, () =>
-        getSingleThumbInput(control),
-      )
+      interactWithLabel(event, part.el, state.field.controlId, () => getSingleThumbInput(control))
     },
     isRestoringFocus: () => restoring,
   }

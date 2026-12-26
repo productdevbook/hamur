@@ -1486,9 +1486,7 @@ function createSliderRuntime(context: {
       })
     },
     labelClick(event, part) {
-      interactWithLabel(event, part.el, false, state.field.controlId, () =>
-        getSingleThumbInput(control),
-      )
+      interactWithLabel(event, part.el, state.field.controlId, () => getSingleThumbInput(control))
     },
     isRestoringFocus: (key) => Boolean(inputs.get(key)?.restoring),
   }
