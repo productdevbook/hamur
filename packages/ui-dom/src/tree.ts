@@ -64,6 +64,7 @@ import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
 import { RegistrationOrder } from './document-order'
 import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
+import type { RangeAnchor } from './row-selection'
 import { LiveStatus } from './live-status'
 import {
   ChildLoader,
@@ -1221,6 +1222,8 @@ export class TreeController {
     node: TreeNode | undefined,
     reason: TreeCommitReason,
     event: Event,
+    anchor: RangeAnchor | null,
+    announce?: () => void,
   ) {
     const params = this.getParams()
     const extra: TreeValueChangeExtra = { item: node?.value }
@@ -1231,7 +1234,8 @@ export class TreeController {
         next as unknown[],
       )
     }
-    return params.commit(next, reason, event, extra) !== false
+    const result = params.commit(next, reason, event, extra)
+    if (result !== false) this.effects.stage(next, anchor, announce, result === undefined)
   }
 
   /** Toggles or selects an item the way a press does; returns whether it acted. */
@@ -1246,11 +1250,14 @@ export class TreeController {
       const was = cascade
         ? snapshot.checked?.get(node) === 'checked'
         : snapshot.selected(node.value)
-      if (this.commitValue(next, node, reason, event)) {
-        this.effects.stage(next, { value: node.value, baseValue: toArray(next) }, () =>
-          this.announceSelection(node, was),
-        )
-      }
+      this.commitValue(
+        next,
+        node,
+        reason,
+        event,
+        { value: node.value, baseValue: toArray(next) },
+        () => this.announceSelection(node, was),
+      )
     }
     if (cascade) {
       return this.loader.select(
@@ -1288,7 +1295,7 @@ export class TreeController {
     })
     const anchorIndex = rows.findIndex((row) => this.matches(row.value, anchor.value))
     const commit = (next: unknown[]) => {
-      if (this.commitValue(next, target.node, reason, event)) this.effects.stage(next, anchor)
+      this.commitValue(next, target.node, reason, event, anchor)
     }
     const data = getTreeRowSelectionData(rows)
     if (params.cascade) {
@@ -1320,8 +1327,7 @@ export class TreeController {
     const snapshot = this.getSnapshot()
     const commit = (next: unknown[]) => {
       if (this.getParams().disallowEmptySelection && !next.length) return
-      if (!this.commitValue(next, undefined, 'keyboard', event)) return
-      this.effects.stage(next, null, () => {
+      this.commitValue(next, undefined, 'keyboard', event, null, () => {
         const current = this.getSnapshot()
         const count = current.checked
           ? countChecked(current)
@@ -2436,7 +2442,11 @@ function treeParamsOf(box: TreeBox): TreeControllerParams {
       return treeValueOf(current.state, current.options)
     },
     getExpanded: () => expandedOf(box.view().state),
-    commit: (next, reason, event, extra) => box.commit?.(next, reason, event, extra),
+    commit: (next, reason, event, extra) => {
+      if (!box.commit?.(next, reason, event, extra)) return false
+      // Only a controlled selection must wait for the renderer to confirm its value.
+      if (options.value !== undefined) return true
+    },
     commitExpanded: (next, reason, event, extra) =>
       box.commitExpanded?.(next, reason, event, extra) ?? false,
     onItemPress: options.onItemPress,

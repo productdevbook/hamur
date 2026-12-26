@@ -86,20 +86,22 @@ export class SelectionEffects<A extends RangeAnchor = RangeAnchor> {
     this.applied = value
   }
 
-  stage(next: unknown, anchor: A | null, announce?: () => void) {
+  stage(next: unknown, anchor: A | null, announce?: () => void, immediate = false) {
     this.applied = this.anchor
     this.candidate = anchor
     const accepted = () => this.matches(next)
     this.pending = accepted
     // A renderer may expose a provisional value until the event settles.
-    setTimeout(() => {
+    const settle = () => {
       if (this.pending !== accepted) return
       this.pending = undefined
       if (accepted()) {
         this.applied = anchor
         announce?.()
       }
-    }, 0)
+    }
+    if (immediate) settle()
+    else setTimeout(settle, 0)
   }
 }
 
