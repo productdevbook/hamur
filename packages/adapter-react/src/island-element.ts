@@ -2,7 +2,7 @@ import { createElement, type ComponentType, type ReactElement } from "react"
 import type { AppContext } from "hamur/app"
 import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, SLOT_ELEMENT, emptyServerHTML, islandHref, routeStateOf, setServerHTML } from "hamur/adapter"
-import { EntryContext, OutletContext, SlotsContext } from "./contexts.ts"
+import { EntryContext } from "./contexts.ts"
 import { HAMUR_E4002 } from "./diagnostics/HAMUR_E4002.ts"
 import { provide, rootElement, type Source } from "./root.ts"
 
@@ -52,6 +52,7 @@ export function islandElement(
   return rootElement(
     source,
     {
+      island: ctx,
       router: { navigator, baseURL, href, route },
       // `useHead` reads the app's, which its own module brings.
       head: null,
@@ -62,15 +63,7 @@ export function islandElement(
     provide(
       EntryContext.Provider,
       ISLAND_ENTRY,
-      provide(
-        SlotsContext.Provider,
-        null,
-        provide(
-          OutletContext.Provider,
-          null,
-          createElement(component as ComponentType<Record<string, unknown>>, entryProps),
-        ),
-      ),
+      createElement(component as ComponentType<Record<string, unknown>>, entryProps),
     ),
   )
 }

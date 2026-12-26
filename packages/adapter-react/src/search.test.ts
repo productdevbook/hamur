@@ -17,11 +17,9 @@ describe("useSearch and Link query", () => {
     expect(err).toBe("")
     expect(code).toBe(0)
     const result = JSON.parse(out)
-    expect(result.first).toEqual({ page: 1, tab: 1 })
-    expect(result.afterTab.page).toBe(1)
-    expect(result.afterTab.tab).toBe(2)
-    expect(result.afterPage.page).toBe(2)
-    expect(result.afterPage.tab).toBe(2)
+    expect(result.first).toEqual({ page: 1, tab: 1, app: 1, route: 1 })
+    expect(result.afterTab).toEqual({ page: 1, tab: 2, app: 1, route: 2 })
+    expect(result.afterPage).toEqual({ page: 2, tab: 2, app: 1, route: 3 })
     expect(result.seen).toEqual({ bad: 0, oldRenders: 1 })
     expect(result.calls).toEqual([
       ["replace", "/posts?page=1"],

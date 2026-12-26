@@ -3,7 +3,7 @@ import { createElement, useContext, useLayoutEffect, useMemo, useRef } from "rea
 import type { FormSubmitArgs, RouteLocation } from "hamur/app"
 import { enhance } from "hamur/app"
 import { assertFormMethod, createFormStatus, functionFormAction, runFunctionForm, formAttributes } from "hamur/adapter"
-import { AppContextContext, FormStatusContext, HrefContext, RouteContext } from "../contexts.ts"
+import { RootContext, FormStatusContext, HrefContext, RouteContext } from "../contexts.ts"
 import { useHeldRouter } from "./held-router.ts"
 
 interface FormBaseProps extends Record<string, unknown> {
@@ -56,7 +56,7 @@ export function Form<N extends string = string>({
   const callback = useRef(onSubmit)
   callback.current = onSubmit
   const status = useMemo(createFormStatus, [])
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   const router = useHeldRouter()
   const fn = typeof action === "function" ? action : undefined
   useLayoutEffect(
