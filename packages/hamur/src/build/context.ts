@@ -521,6 +521,7 @@ async function scanAgain(hamur: HamurContext) {
   const documentComponents = await scanDocumentComponents(options, adapter.extensions)
   const islands = await scanIslandFiles(options, adapter, hamur.islandLibraries)
   const plugins = await scanLayeredPlugins(options)
+  const { tools, pageTools } = await scanTools(hamur, routes)
   const serverRoutes = handlerRouteRecords(hamur)
   await hooks.callHook("server:extend", serverRoutes)
   checkRoutes(hamur, serverRoutes)
@@ -543,6 +544,8 @@ async function scanAgain(hamur: HamurContext) {
     documentComponents,
     islands,
     plugins,
+    tools,
+    pageTools,
     serverRoutes,
     tasks,
     appEvents,
@@ -557,8 +560,24 @@ function scanAppEventsOf(hamur: HamurContext): Promise<AppEventsScan> {
   })
 }
 
+/** The tools of the app, its layers and its modules, and the pages that export tools; none while `experimental.webmcp` is off. */
+export async function scanTools(
+  hamur: HamurContext,
+  routes: HamurContext["routes"],
+): Promise<Pick<HamurContext, "tools" | "pageTools">> {
+  if (!hamur.options.experimental.webmcp) return { tools: [], pageTools: [] }
+  const tools = await mergeModuleTools(hamur, await scanLayeredTools(hamur.options))
+  const pageTools = await scanPageTools({
+    rootDir: hamur.options.rootDir,
+    routes,
+    tools,
+    warn: (line) => buildLogger("hamur").warn(diagnostic("HAMUR_W1484", line)),
+  })
+  return { tools, pageTools }
+}
+
 /**
- * Scans pages, layouts, route middleware, app plugins, server routes and tasks again (hamur dev, files added or removed), keeping what
+ * Scans pages, layouts, route middleware, app plugins, server routes, tasks and tools again (hamur dev, files added or removed), keeping what
  * modules added and rewriting the `write` templates. Nothing is replaced unless the whole scan and the server route check pass.
  */
 export async function rescanSources(hamur: HamurContext): Promise<void> {
@@ -825,17 +844,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       "scan/server",
       async () => {
         const plugins = await scanLayeredPlugins(resolved)
-        const tools = resolved.experimental.webmcp
-          ? await mergeModuleTools(hamur, await scanLayeredTools(resolved))
-          : []
-        const pageTools = resolved.experimental.webmcp
-          ? await scanPageTools({
-              rootDir: resolved.rootDir,
-              routes,
-              tools,
-              warn: (line) => buildLogger("hamur").warn(diagnostic("HAMUR_W1484", line)),
-            })
-          : []
+        const { tools, pageTools } = await scanTools(hamur, routes)
         if (resolved.experimental.webmcp)
           for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))
             buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))

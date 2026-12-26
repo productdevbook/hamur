@@ -149,3 +149,38 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   expect(await read("b.json")).toBe('{"stamp":1}')
   delete (globalThis as Record<string, unknown>).__hamurStamp
 })
+
+const TOOL = (name: string) =>
+  `import { defineTool } from "hamur/app";\nexport default defineTool({ name: "${name}", description: "d", execute: () => 1 });\n`
+
+test("a rescan reads the app's tools and the pages' tools again and keeps a module's", async () => {
+  app = await createApp(
+    {
+      "modules/tools.ts": `import { addTool, createResolver, defineModule } from ${JSON.stringify(KIT)};
+export default defineModule({
+  meta: { name: "tools" },
+  setup() {
+    addTool({ src: createResolver(import.meta.url).resolve("../tools/lookup.ts") });
+  },
+});
+`,
+      "tools/lookup.ts": TOOL("lookup"),
+      "app/pages/index.ts": "export default () => 'home';\n",
+    },
+    `import tools from "./modules/tools.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", experimental: { webmcp: true }, use: [tools()] }));`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  expect(hamur.tools.map((tool) => tool.name)).toEqual(["lookup"])
+  expect(hamur.pageTools).toEqual([])
+  await app.write("app/tools/search.ts", TOOL("search"))
+  await app.write(
+    "app/pages/about.ts",
+    `import { defineTool } from "hamur/app";\nexport default () => 'about';\nexport const tools = [defineTool({ name: "about", description: "d", execute: () => 1 })];\n`,
+  )
+
+  await rescanSources(hamur)
+
+  expect(hamur.tools.map((tool) => tool.name)).toEqual(["search", "lookup"])
+  expect(hamur.pageTools).toEqual([{ route: "about", file: join(app.root, "app/pages/about.ts"), names: ["about"] }])
+})

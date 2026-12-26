@@ -7,7 +7,7 @@ import { pageScriptChanged, queryDependents, queryGuard } from "../build/query.t
 import { isIconName } from "../build/icons.ts"
 import { isMetadataImageName } from "../build/metadata-images.ts"
 import { runDevAnalyze } from "./analyze.ts"
-import { createContext, rescanSources, type DevChange, type HamurContext } from "../build/context.ts"
+import { createContext, rescanSources, scanTools, type DevChange, type HamurContext } from "../build/context.ts"
 import { chainSignatures, doorRoots, doorTable } from "../build/functions.ts"
 import { refreshGraphQL } from "../build/graphql.ts"
 import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
@@ -19,15 +19,7 @@ import { publicPath } from "../build/asset-name.ts"
 import { fileLibraries, libraryPlugins } from "../build/island-plugins.ts"
 import { islandOfFile, standaloneHydrateChanged } from "../build/islands.ts"
 import { peerPlugin } from "../build/peers.ts"
-import {
-  hasNoPages,
-  pagesDirs,
-  pagesLabel,
-  publicDirs,
-  REMOVED_APP_CONFIG_FILES,
-  scanLayeredTools,
-  sourceDirs,
-} from "../build/layers.ts"
+import { hasNoPages, pagesDirs, pagesLabel, publicDirs, REMOVED_APP_CONFIG_FILES, sourceDirs } from "../build/layers.ts"
 import { routeTableFile } from "../build/route-table.ts"
 import { fromRealPath } from "../build/paths.ts"
 import { REROUTE_FILES } from "../build/modules/reroute.ts"
@@ -1218,7 +1210,7 @@ export async function runDev(
 
     if (files.some(inTools)) {
       try {
-        hamur.tools = await scanLayeredTools(hamur.options)
+        Object.assign(hamur, await scanTools(hamur, hamur.routes))
       } catch (error) {
         report(error)
         return
