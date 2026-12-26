@@ -764,9 +764,14 @@ export async function pageResponse(
     const done = () => void runningReads.delete(promise)
     promise.then(done, done)
   }
-  const deferred = loading
-    ? deferValues(readData, { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal })
-    : undefined
+  const deferred =
+    loading && readEntries.length
+      ? deferValues(
+          readData,
+          { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
+          readEntries,
+        )
+      : undefined
   let owned = false
   let unsettled: Set<number> | undefined
   try {
@@ -826,14 +831,15 @@ export async function pageResponse(
     if (formPost && !failure) event.response.status = formPost.status
     at(event, "render")
     const path = pathField(event, cached || cachesAnswers(rule) || undefined)
+    const hasReads = Object.keys(readData).length > 0
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
-      ...(Object.keys(readData).length ? { reads: readData } : {}),
+      ...(hasReads ? { reads: readData } : {}),
       state: {},
       config: configsOf(event).config,
       serverRendered,
-      ...(Object.keys(readData).length ? { loadedAt } : {}),
+      ...(hasReads ? { loadedAt } : {}),
       ...prerenderFields(inputOf(event)),
       ...(isDraftRequest(event) ? { draft: true } : {}),
       ...(await buildIdField()),

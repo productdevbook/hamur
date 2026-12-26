@@ -4,6 +4,9 @@ import { eventInternals, type HamurEvent } from "./event.ts"
 import { identityOf } from "./identity.ts"
 import { joinCall, trackCall } from "./read-headers.ts"
 
+/** A page-owned input's key, carried by its private call init. User-supplied init fields cannot select a memo entry. */
+export const readKeys = new WeakMap<object, { fn: unknown; input: unknown; key: string }>()
+
 const settled = new WeakSet<Promise<unknown>>()
 
 /** One map per owner (a handler id, a `memo` wrapper, the request-bound fetch), each keyed by the call. */
