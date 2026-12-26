@@ -2,9 +2,17 @@ export type PublicPatch = readonly [readonly string[], unknown]
 
 export const EDIT_FAILED = "The server process did not start with the edited runtime config; the terminal says why"
 
+/** The edits in order, and their version. */
+export interface PatchSnapshot {
+  version: number
+  entries: PublicPatch[]
+  /** Set once an edit in it was rolled back: a generation that started with it may not serve. */
+  rolledBack?: true
+}
+
 export interface PublicPatches {
-  /** What a generation spawned now starts with: the edits in order and their version. */
-  snapshot(): { version: number; entries: PublicPatch[] }
+  /** What a generation spawned now starts with; each change of the edits makes a new one. */
+  snapshot(): PatchSnapshot
   /** Sets `value` at `path` below `runtimeConfig.public`; resolves once a generation with it serves, else rolls it back and rejects. */
   edit(path: readonly string[], value: unknown): Promise<void>
   /** Drops every edit, the same way. */
@@ -24,23 +32,26 @@ interface Pending {
  */
 export function createPublicPatches(rebuild: () => Promise<unknown>, served: () => number | undefined): PublicPatches {
   let patches = new Map<string, PublicPatch>()
-  let version = 0
+  let snapshot: PatchSnapshot = { version: 0, entries: [] }
   let batch: Pending[] = []
   let chain = Promise.resolve()
+
+  const changed = () => (snapshot = { version: snapshot.version + 1, entries: [...patches.values()] })
 
   async function flush(): Promise<void> {
     const taken = batch
     batch = []
     const before = new Map(patches)
     for (const pending of taken) pending.apply()
-    const target = ++version
+    const target = changed()
     await rebuild().catch(() => {})
-    if ((served() ?? -1) >= target) {
+    if ((served() ?? -1) >= target.version) {
       for (const pending of taken) pending.resolve()
       return
     }
+    target.rolledBack = true
     patches = before
-    version++
+    changed()
     for (const pending of taken) pending.reject(new Error(EDIT_FAILED))
   }
 
@@ -51,7 +62,7 @@ export function createPublicPatches(rebuild: () => Promise<unknown>, served: () 
     })
 
   return {
-    snapshot: () => ({ version, entries: [...patches.values()] }),
+    snapshot: () => snapshot,
     edit(path, value) {
       return enqueue(() => {
         const key = JSON.stringify(path)
