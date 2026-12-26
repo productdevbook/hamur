@@ -965,6 +965,7 @@ describe.skipIf(!ported)('<TransferList />', () => {
       await render(<Filtered />)
       await focus(filter('source'))
       await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', isComposing: true })
+      await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', which: 229 })
       expect(filter('source')).toHaveFocus()
     })
 
