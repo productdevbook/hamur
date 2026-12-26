@@ -89,6 +89,7 @@ const hamurUiOnly = [
   'overflow-list',
   'animated-image',
   'camera-capture',
+  'citation',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1553,6 +1554,10 @@ describe('Angular names', () => {
     {
       file: 'angular/camera-capture/camera-capture.ts',
       selectors: ['[uiCameraCapture]', '[uiCameraCaptureVideo]', '[uiCameraCapturePreview]', '[uiCameraCaptureStartTrigger]', '[uiCameraCaptureCaptureTrigger]', '[uiCameraCaptureConfirmTrigger]', '[uiCameraCaptureRetakeTrigger]', '[uiCameraCaptureStopTrigger]', '[uiCameraCaptureDeviceSelect]', '[uiCameraCaptureErrorMessage]'],
+    },
+    {
+      file: 'angular/citation/citation.ts',
+      selectors: ['[uiCitation]', '[uiCitationTrigger]', '[uiCitationNoteRef]', '[uiCitationPortal]', '[uiCitationPositioner]', '[uiCitationPopup]', '[uiCitationArrow]', '[uiCitationViewport]', '[uiCitationClose]', '[uiCitationTitle]', '[uiCitationPage]', '[uiCitationPrevious]', '[uiCitationNext]', '[uiCitationStatus]', '[uiCitationListLink]', '[uiCitationList]', '[uiCitationListItem]', '[uiCitationBackLink]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

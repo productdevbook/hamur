@@ -236,6 +236,7 @@ describe('build-registry', () => {
       'image-compare',
       'animated-image',
       'camera-capture',
+      'citation',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

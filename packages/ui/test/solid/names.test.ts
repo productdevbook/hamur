@@ -95,6 +95,7 @@ const baseUiOnly = [
   'overflow-list',
   'animated-image',
   'camera-capture',
+  'citation',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

@@ -85,6 +85,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'popover',
       'popconfirm',
       'tooltip',
+      'citation',
       'hover-card',
       'dropdown-menu',
       'context-menu',

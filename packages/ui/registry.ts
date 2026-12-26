@@ -2044,6 +2044,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'citation',
+    title: 'Citation',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['arrow', 'back-link', 'close', 'list', 'list-item', 'list-link', 'next', 'note-ref', 'page', 'popup', 'portal', 'positioner', 'previous', 'status', 'title', 'trigger', 'viewport'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
