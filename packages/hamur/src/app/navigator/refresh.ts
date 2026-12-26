@@ -43,7 +43,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     pageFailed,
     isPrerenderedData,
     needsNoFile,
-    waitsForCode,
+    navigationUnderway,
     dropAll,
     now,
     pageHook,
@@ -368,6 +368,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           app,
           context: createRouteContextValues(),
         })
+        if (stale()) return false
         if (isRewrite(target)) {
           loadDocument(entries.location)
           return false
@@ -514,12 +515,6 @@ export function createRefresh(host: NavigatorHost): Refresh {
   /** Automatic refreshes that failed, so a focus run that failed lets the next focus try again. */
   let networkFailures = 0
 
-  /** Whether a navigation runs that a refresh asked when `state.navigations` was `asked` must not end: one that loads, waits for its own code, or started since. */
-  const underWay = (asked: number): boolean =>
-    state.navigationState.state !== "idle" ||
-    waitsForCode() ||
-    (state.attempt !== undefined && state.navigations !== asked)
-
   const refreshKeys = (keys: string | readonly string[]): Promise<void> =>
     whenSettled(() => refreshEntries([keys].flat()))
 
@@ -554,7 +549,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return Promise.resolve()
   }
 
-  function refreshRun(target?: RefreshTarget, input?: unknown, asked = state.navigations): Promise<void> {
+  function refreshRun(target?: RefreshTarget, input?: unknown): Promise<void> {
     if (target !== undefined) {
       if (state.destroyed || state.errorPageRendered) return Promise.resolve()
       const functions = functionsOf(target)
@@ -565,7 +560,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       dropAll()
       return Promise.resolve()
     }
-    if (underWay(asked)) {
+    if (navigationUnderway()) {
       dropAll()
       return refreshAfter()
     }
@@ -575,7 +570,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         .catch(() => {})
         .then(() => {
           refreshNext = undefined
-          return refreshRun(undefined, undefined, asked)
+          return refreshRun()
         }))
     }
     if (refreshing) return refreshing
@@ -617,7 +612,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const functions = functionsOf(target)
     if (functions) return refreshFunctions(functions, input)
     if (target !== undefined) return refreshKeys(target as string | readonly string[])
-    return during || navigations !== state.navigations || underWay(navigations)
+    return during || navigations !== state.navigations || navigationUnderway()
       ? refreshAfter()
       : (refreshing ?? runPage())
   }
