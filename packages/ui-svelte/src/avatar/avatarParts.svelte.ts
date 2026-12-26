@@ -1,5 +1,4 @@
 // The Image and Fallback call the primitive's api over their life, after the part was evaluated with its props.
-import { untrack } from 'svelte'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
 import { useEffectOn } from '../internals/effects.svelte'
 import { useInstance } from '../internals/primitive.svelte'
@@ -50,9 +49,9 @@ export function useAvatarImage(slotProps: () => Props, restProps: () => Props) {
 
 export function useAvatarFallback(slotProps: () => Props, restProps: () => Props) {
   const api = apiOf()
-  $effect(() => {
-    void slotProps().delay
-    return untrack(() => api().fallback())
-  })
+  useEffectOn(
+    () => [slotProps().delay ?? 0],
+    () => api().fallback(),
+  )
   return { slot: slotProps, rest: restProps }
 }
