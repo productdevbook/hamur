@@ -72,6 +72,7 @@ export default defineConfig(() => ({
       '/integrations/nuxt',
       '/llms.txt',
       '/ui',
+      '/ui/agents',
       '/ui/cli',
       '/ui/components',
       '/ui/components/sonner',

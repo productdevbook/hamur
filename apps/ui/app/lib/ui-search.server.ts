@@ -12,6 +12,7 @@ const GUIDES: UiSearchEntry[] = [
   ['Installation', '/ui/installation'],
   ['Theming', '/ui/theming'],
   ['Dark mode', '/ui/dark-mode'],
+  ['Agents', '/ui/agents'],
   ['CLI', '/ui/cli'],
   ['Themes', '/ui/themes'],
   ['Create', '/ui/create'],

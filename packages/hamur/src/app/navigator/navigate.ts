@@ -111,6 +111,7 @@ export function createNavigate(context: NavigateState) {
     startPending,
     holdPending,
     showPending,
+    prefetchStyles,
     preloadRender,
     preloadIslands,
     loadDocuments,
@@ -179,6 +180,8 @@ export function createNavigate(context: NavigateState) {
     createError,
     withBase,
     runMiddleware,
+    commitOnceNavigation,
+    visitOnceNavigation,
     setNavigationTiming,
     assertSameOrigin,
     resolveRedirect,
@@ -596,6 +599,7 @@ export function createNavigate(context: NavigateState) {
     current.signal.addEventListener("abort", endUncommitted)
     run.ended.signal.addEventListener("abort", endUncommitted, { once: true })
     const commitHistory = () => {
+      commitOnceNavigation(app, record.once)
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
       pageReads()?.leave(early)
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
@@ -761,8 +765,34 @@ export function createNavigate(context: NavigateState) {
       fresh: options.refreshAll === true,
       signals: [current.signal, run.ended.signal],
     })
+    const redirectFrom =
+      (parent: Attempt, at: URL, how: GoOptions) =>
+      async (next: string, flags: RedirectFlags, entered = false) => {
+        const requested = how.rewrite ? new URL(withBase(how.rewrite[0]!, baseURL), at) : at
+        const loop = redirectLoop(next, at, hops) ?? redirectLoop(next, requested, hops)
+        if (loop) {
+          if (parent === record) return failToErrorPage(loop)
+          throw loop
+        }
+        parent.done = true
+        if (state.attempt === parent) state.attempt = undefined
+        await go(
+          next,
+          {
+            ...(popstate ? { replace: true } : unrewritten(how)),
+            ...(entered || flags.replace ? { replace: true } : {}),
+            ...(flags.document ? { document: true } : {}),
+            type: "goto",
+            parent,
+          },
+          false,
+          undefined,
+          hops + 1,
+        )
+      }
+    const follow = redirectFrom(record, url, options)
     if (intercepted)
-      return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current, early)
+      return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current, follow, early)
     setState({
       state: "loading",
       to: `${url.pathname}${url.search}${url.hash}`,
@@ -806,6 +836,7 @@ export function createNavigate(context: NavigateState) {
     try {
       await refuseUnlisted(match, fixedParams, caught)
       route = target = await resolveSearch(toResolvedRoute(url, match, modules), modules, caught)
+      if (stale()) return
       preloadRender(undefined, layoutOf(route))
       record.nav.to = route
       gate.setMs(route.meta.pendingMs)
@@ -823,6 +854,7 @@ export function createNavigate(context: NavigateState) {
             match,
             modules,
             route,
+            prefetchStyles,
             () => !stale() && !committing && !holdDecided && !state.unloading && !run.ended.signal.aborted,
           )
         redirect = await routeGuardSteps(record, match.chain, route, url.search, stale)
@@ -835,6 +867,7 @@ export function createNavigate(context: NavigateState) {
           state.currentRoute,
           { state: app.state, app, context: navigationContext },
           caught,
+          record.once,
         )
     } catch (error) {
       return failToErrorPage(error)
@@ -856,26 +889,6 @@ export function createNavigate(context: NavigateState) {
       return cancelled()
     }
     if (isRewrite(redirect)) return resolvedRewrite(redirect)
-    const follow = (next: string, flags: RedirectFlags = {}) => {
-      const requested = options.rewrite ? new URL(withBase(options.rewrite[0]!, baseURL), url) : url
-      const loop = redirectLoop(next, url, hops) ?? redirectLoop(next, requested, hops)
-      if (loop) return failToErrorPage(loop)
-      record.done = true
-      if (state.attempt === record) state.attempt = undefined
-      return go(
-        next,
-        {
-          ...(popstate ? { replace: true } : unrewritten(options)),
-          ...(flags.replace ? { replace: true } : {}),
-          ...(flags.document ? { document: true } : {}),
-          type: "goto",
-          parent: record,
-        },
-        false,
-        undefined,
-        hops + 1,
-      )
-    }
     if (redirect) {
       let target
       try {
@@ -895,7 +908,9 @@ export function createNavigate(context: NavigateState) {
     const action = popstate ? "pop" : options.replace ? "replace" : "push"
     const direction = popstate && pop?.hamurIndex !== undefined && pop.hamurIndex < state.index ? "back" : "forward"
     const announcing = !!routeAnnouncer?.enabled && !announceSkipped(options, route, from)
+    const leave = visitOnceNavigation(app, record.once)
     pageHook("page:start", route, { action, startTime: record.started })
+    leave()
     if (announcing) record.announcing = routeAnnouncer!.begin()
 
     const serverPage = match.chain.at(-1)!.serverOnly && !caught.failure ? match.chain.at(-1)! : undefined
@@ -1545,8 +1560,9 @@ export function createNavigate(context: NavigateState) {
     const shown = new URL(options.intercept, appLocation())
     const found = matchPath(shown.pathname)
     const over = found && interceptOf(found)
-    if (over)
-      await showIntercept(id, shown, over, (state.attempt = openAttempt("popstate", pop, undefined)), {}, pop, current)
-    else void go(shown.href, {}, true, pop)
+    if (over) {
+      const slot = (state.attempt = openAttempt("popstate", pop, undefined))
+      await showIntercept(id, shown, over, slot, {}, pop, current, redirectFrom(slot, shown, { replace: true }))
+    } else void go(shown.href, {}, true, pop)
   }
 }

@@ -552,6 +552,7 @@ export function createTourRuntime(kernel: PopupKernel) {
 
   const api = {
     ...base.api,
+    tourActions: actions,
     controller,
     reactTreeProps,
     portalGuards: layer.portalGuards,

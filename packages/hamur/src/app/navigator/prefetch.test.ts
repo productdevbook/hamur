@@ -12,6 +12,7 @@ import {
   guardSetup,
   hoverAnchor,
   install,
+  testApp,
   makeNavigator,
   page,
   pop,
@@ -354,12 +355,17 @@ describe("plain anchors and document targets", () => {
   })
 
   test("useRouter().prefetch of a scripts: false page follows the same rule, adding the document link once", async () => {
+    const app = testApp()
+    const announced: string[] = []
+    app.hooks.hook("link:prefetch", (url) => void announced.push(url))
     const { requests, cleanup } = prefetchSetup(undefined, {
+      app,
       routes: [page("index", "/"), { ...page("bare", "/bare", true), component: bare.component }],
     })
     try {
       const links = documentLinks()
       expect(await navigator!.prefetch("/bare")).toEqual({ type: "chunks" })
+      expect(announced).toEqual(["/bare"])
       await navigator!.prefetch("/bare")
       expect(links.map(({ as, href }) => ({ as, href }))).toEqual([{ as: "document", href: "http://localhost/bare" }])
       expect(requests.length).toBeLessThanOrEqual(1)
@@ -942,4 +948,34 @@ describe("speculated", () => {
       expect(speculated(anchor("/app/about"))).toBe(false)
     }
   })
+})
+
+test("a hover prefetch that finishes after destroy leaves the anchor alone", async () => {
+  const gate = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  const { hoverOn, cleanup } = prefetchSetup(undefined, {
+    routes: [
+      page("index", "/"),
+      {
+        ...page("late", "/late"),
+        component: async () => {
+          started.resolve()
+          await gate.promise
+          return { default: "late" }
+        },
+      },
+    ],
+  })
+  try {
+    const anchor = new ClassedAnchor("/late")
+    anchor.current = "/late"
+    hoverOn(anchor)
+    await started.promise
+    navigator!.destroy()
+    gate.resolve()
+    await Bun.sleep(0)
+    expect([...anchor.classes]).toEqual([])
+  } finally {
+    cleanup()
+  }
 })

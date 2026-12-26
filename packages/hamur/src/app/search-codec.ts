@@ -152,7 +152,7 @@ export function searchCodecFor(schemas: readonly StandardSchemaV1[] = []): Searc
 /** The `?…` part of a path, without the `?` and the hash. */
 export function searchOf(path: string): string {
   const start = path.indexOf("?")
-  if (start === -1) return ""
-  const end = path.indexOf("#", start)
+  const end = path.indexOf("#")
+  if (start === -1 || (end !== -1 && end < start)) return ""
   return path.slice(start + 1, end === -1 ? undefined : end)
 }

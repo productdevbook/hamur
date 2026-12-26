@@ -1,3 +1,4 @@
+import {AgentLine} from '../../../components/AgentLine'
 /**
  * `/ui/components/:name`: one item of `packages/ui/registry.ts`, in the section's
  * framework. On the wall the title, its line, the live preview and its keys; then the preview's code,
@@ -109,6 +110,7 @@ export default function UiComponentPage() {
               </div>
             )}
             <Article toc={toc} links={railLinks(page, fw.id)}>
+ <AgentLine id={page.headless??page.name}/>
               {!page.ready.includes(fw.id) && (
                 <div role="note" className="u-callout" data-ui-not-ready="">
                   <p>

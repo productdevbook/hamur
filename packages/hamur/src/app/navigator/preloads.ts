@@ -104,14 +104,14 @@ export function createPreloads(context: PreloadsContext) {
   }
 
   /** A target the navigator loads as a document is prefetched as one document, once per URL; a link the speculation rules select never gets here (`speculated`). */
-  function prefetchDocument(url: URL): PrefetchResult {
+  function prefetchDocument(url: URL, announced = false): PrefetchResult {
     if (!dom) return { type: "chunks" }
     const href = url.href
     if (
       Array.from(document.querySelectorAll('link[rel="prefetch"]')).some((link) => link.getAttribute("href") === href)
     )
       return { type: "chunks" }
-    announcePrefetch(url)
+    if (!announced) announcePrefetch(url)
     const link = document.createElement("link")
     link.rel = "prefetch"
     link.as = "document"

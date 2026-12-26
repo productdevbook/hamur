@@ -1,3 +1,4 @@
+import { weakValues } from "../shared/weak-values.ts"
 import { createError, isHamurError, type HamurError } from "./error.ts"
 import { isRedirect } from "./redirect.ts"
 import { subscribeOnline } from "./online.ts"
@@ -254,28 +255,17 @@ export function signalledQuery<T>(query: LiveQuery<T>, signal: AbortSignal): Liv
   })
 }
 
-// Weak, so a query nobody holds is collected and its key forgotten; an open query is kept strongly in `open`.
-const shared = new Map<string, { deref(): LiveQuery<unknown> | undefined }>()
+const shared = weakValues<LiveQuery<unknown>>()
 const open = new Set<LiveQuery<unknown>>()
-// Vercel's Edge runtime has neither WeakRef nor FinalizationRegistry; there a query is held strongly.
-const weak = <T extends object>(value: T): { deref(): T | undefined } =>
-  typeof WeakRef === "function" ? new WeakRef(value) : { deref: () => value }
-const forget =
-  typeof FinalizationRegistry === "function"
-    ? new FinalizationRegistry<string>((key) => {
-        if (shared.get(key)?.deref() === undefined) shared.delete(key)
-      })
-    : undefined
 
 /** The query of `key` (`$fn:<id>:<input hash>`), made from `source` when none is alive; a closed one is reused, so one key never has two connections. */
 export function sharedLiveQuery<T>(key: string, source: LiveSource<T>): LiveQuery<T> {
-  const known = shared.get(key)?.deref() as LiveQuery<T> | undefined
+  const known = shared.get(key) as LiveQuery<T> | undefined
   if (known) return known
   const query = createLiveQuery(source, {
     opened: (self) => void open.add(self as LiveQuery<unknown>),
     closed: (self) => void open.delete(self as LiveQuery<unknown>),
   })
-  shared.set(key, weak(query as LiveQuery<unknown>))
-  forget?.register(query, key)
+  shared.set(key, query as LiveQuery<unknown>)
   return query
 }
