@@ -8,7 +8,7 @@
     ref = $bindable(null),
     class: className,
     ...restProps
-  }: SaveBarStatusProps & { class?: ClassValue } = $props()
+  }: SaveBarStatusProps & { ref?: HTMLDivElement | null; class?: ClassValue } = $props()
 </script>
 
 <SaveBarPrimitive.Status

@@ -11,7 +11,7 @@
     ref = $bindable(null),
     class: className,
     ...restProps
-  }: SectionNavIndicatorProps & { class?: ClassValue } = $props()
+  }: SectionNavIndicatorProps & { ref?: HTMLLIElement | null; class?: ClassValue } = $props()
 </script>
 
 <SectionNavPrimitive.Indicator
