@@ -45,9 +45,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "9521f8e36735e4ed5c07fdb0e6d98839fd7b64803c216b7ba54e149ad5f660e4",
+      "hash": "d815f2fe9367dbf1724973e76deb189dba9b0bd6a165c47c34d455204d499202",
       "versions": {
-        "0.1.0": "9521f8e36735e4ed5c07fdb0e6d98839fd7b64803c216b7ba54e149ad5f660e4"
+        "0.1.0": "d815f2fe9367dbf1724973e76deb189dba9b0bd6a165c47c34d455204d499202"
       }
     },
     "aspect-ratio": {
@@ -1055,9 +1055,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "ab53d14729b2c4aa914f9e5a3f1c176698fff7e967988501c506f0ff9d390462",
+      "hash": "5aaee4b0ae84c6566d93c914b99d3e00f229aa3721f97c407582c35c263e996e",
       "versions": {
-        "0.1.0": "ab53d14729b2c4aa914f9e5a3f1c176698fff7e967988501c506f0ff9d390462"
+        "0.1.0": "5aaee4b0ae84c6566d93c914b99d3e00f229aa3721f97c407582c35c263e996e"
       }
     },
     "switch": {
@@ -1426,9 +1426,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "3557ca14348b9d3ef53051381df2c19a3e566520cef830c027d5d6ad1367bd84",
+      "hash": "d9f9c3597c7b7a59738dfe9e9a03933bcabff53306a360168469dd747dfa2133",
       "versions": {
-        "0.1.0": "3557ca14348b9d3ef53051381df2c19a3e566520cef830c027d5d6ad1367bd84"
+        "0.1.0": "d9f9c3597c7b7a59738dfe9e9a03933bcabff53306a360168469dd747dfa2133"
       }
     },
     "aspect-ratio": {
@@ -2436,9 +2436,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "06cd193b552775a8d71101f353d824c0abaf03a78e53c7ad95c984e2e91f11f8",
+      "hash": "b43c2694eea454ac2a765647f20ad4d4916ca64a9fa7c38fe6811276dedb0ae0",
       "versions": {
-        "0.1.0": "06cd193b552775a8d71101f353d824c0abaf03a78e53c7ad95c984e2e91f11f8"
+        "0.1.0": "b43c2694eea454ac2a765647f20ad4d4916ca64a9fa7c38fe6811276dedb0ae0"
       }
     },
     "switch": {
@@ -2807,9 +2807,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "ead1ab7915821407bddb971095a66b0399d489cd64887cf369ced0f44859e325",
+      "hash": "8b7c6a1d96109e8a601ee5ee86b1004aef525416913cdcc6c9c683913d11d20d",
       "versions": {
-        "0.1.0": "ead1ab7915821407bddb971095a66b0399d489cd64887cf369ced0f44859e325"
+        "0.1.0": "8b7c6a1d96109e8a601ee5ee86b1004aef525416913cdcc6c9c683913d11d20d"
       }
     },
     "aspect-ratio": {
@@ -3817,9 +3817,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "4b48815ca1839d1832eaa4894dd0ecd07174ba66206c6e5479d3167c95d0b6c7",
+      "hash": "a4371eaf3eafddc8c48f07dc02bbb3bbcb2d33e540dbc4d63e311fa04975b0f3",
       "versions": {
-        "0.1.0": "4b48815ca1839d1832eaa4894dd0ecd07174ba66206c6e5479d3167c95d0b6c7"
+        "0.1.0": "a4371eaf3eafddc8c48f07dc02bbb3bbcb2d33e540dbc4d63e311fa04975b0f3"
       }
     },
     "switch": {
@@ -4188,9 +4188,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "728d7ded500024ee4b61957bc6f45a8ea4fb5c13a322988a6d8bb8a1a2414560",
+      "hash": "550991eb2494bcff1167d35ff7b7f8f266eacccaec8ccba8eaedcdc094659c33",
       "versions": {
-        "0.1.0": "728d7ded500024ee4b61957bc6f45a8ea4fb5c13a322988a6d8bb8a1a2414560"
+        "0.1.0": "550991eb2494bcff1167d35ff7b7f8f266eacccaec8ccba8eaedcdc094659c33"
       }
     },
     "aspect-ratio": {
@@ -5198,9 +5198,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "2da12ea2cff11dc09926a25adbaa07d874276b36bcc6f8c7719dbb3dc8616362",
+      "hash": "3061dadafd792c7c2f3354062678ccd250bebcc9efcf52ad882fec6a99349f5f",
       "versions": {
-        "0.1.0": "2da12ea2cff11dc09926a25adbaa07d874276b36bcc6f8c7719dbb3dc8616362"
+        "0.1.0": "3061dadafd792c7c2f3354062678ccd250bebcc9efcf52ad882fec6a99349f5f"
       }
     },
     "switch": {
@@ -5569,9 +5569,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "1ee6b217f43d1442104603000302d22bee1454ed44fd19360a58a1993e465485",
+      "hash": "844ac673bb06e36a8d9a3651d52ad0afbaf5c82a511b82187346156506f927e7",
       "versions": {
-        "0.1.0": "1ee6b217f43d1442104603000302d22bee1454ed44fd19360a58a1993e465485"
+        "0.1.0": "844ac673bb06e36a8d9a3651d52ad0afbaf5c82a511b82187346156506f927e7"
       }
     },
     "aspect-ratio": {
@@ -6579,9 +6579,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "689ccf67832d2a73374690e20ecd9dcdaa8232001c5e9fe815f21927df89abc7",
+      "hash": "35857a1a9e98eaab42cd30c314de74ed1c592cc0d7dd89afe4d0ff613b3390b0",
       "versions": {
-        "0.1.0": "689ccf67832d2a73374690e20ecd9dcdaa8232001c5e9fe815f21927df89abc7"
+        "0.1.0": "35857a1a9e98eaab42cd30c314de74ed1c592cc0d7dd89afe4d0ff613b3390b0"
       }
     },
     "switch": {
