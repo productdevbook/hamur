@@ -370,7 +370,7 @@ test("with the async context, storage and cached functions make spans; without o
     async function traceValue() {
       return 1
     },
-    { maxAge: 60, getKey: () => key },
+    { maxAge: 60, getKey: () => key, tags: [key] },
   )
   const options = {
     serverRoutes: rawRoutes([
@@ -404,6 +404,7 @@ test("with the async context, storage and cached functions make spans; without o
       },
     ],
   ])
+  expect(withContext.named("storage.getItems cache").length).toBeGreaterThanOrEqual(2)
   const reads = withContext.named("storage.getItem cache")
   expect(reads.length).toBeGreaterThanOrEqual(3)
   expect(reads[0]!.attributes).toEqual({ "hamur.storage.mount": "cache", "hamur.storage.operation": "getItem" })

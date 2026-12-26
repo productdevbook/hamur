@@ -59,7 +59,7 @@ import {
   withSessionHeaders,
   type SessionHeader,
 } from "./session.ts"
-import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
+import { memoryCounters, memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
 import { askerOf, callerChain, callerOf, linkRequest, runningFor } from "./telemetry/request-id.ts"
@@ -349,8 +349,17 @@ const encoder = new TextEncoder()
 
 const hex = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"))
 
+let shortDigest: ((bytes: Uint8Array) => string) | undefined
+
+export function setShortCacheDigest(digest: typeof shortDigest): void {
+  shortDigest = digest
+}
+
 export async function sha256(text: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))
+  const bytes = encoder.encode(text)
+  // Bound synchronous work by encoded bytes, including for keys supplied by the request.
+  if (shortDigest && bytes.byteLength <= 1024) return shortDigest(bytes)
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
   let result = ""
   for (const byte of digest) result += hex[byte]
   return result
@@ -563,10 +572,13 @@ async function tagVersions(tags: string[]): Promise<TagVersions[]> {
     else (pending ??= []).push(tagKey(tag).then((key) => add(i, key)))
   })
   if (pending) await Promise.all(pending)
-  const items = await tagIndex().getItems(keys)
+  const base = providerMount("cache:tags")
+  const local = memoryCounters(base, keys)
+  const items = local ? undefined : await useStorage(base).getItems(keys)
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
-  return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])
+  const version = (i: number) => count(local ? local[i] : items![i]?.value)
+  return tags.map((_, i): TagVersions => [version(2 * i), version(2 * i + 1)])
 }
 
 let sequence = 0

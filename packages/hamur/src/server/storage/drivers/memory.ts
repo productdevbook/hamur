@@ -38,6 +38,11 @@ const decoder = new TextDecoder()
  * first.
  */
 export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
+  return memoryStore(options).driver
+}
+
+/** Only the implicit mount keeps the private reader. Driver calls always copy bytes out. */
+export function memoryStore(options: MemoryDriverOptions) {
   const max = options?.max
   if (max !== undefined && (!Number.isInteger(max) || max < 1))
     throw new DiagnosticError(HAMUR_E2173, { driver: "memory", option: "max", kind: "a positive integer" })
@@ -132,9 +137,20 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
       return next
     },
   })
-  return max === undefined && maxBytes === undefined
-    ? leasedDriver(driver, inProcessLease(driver))
-    : evictsEntries(driver)
+  return {
+    driver:
+      max === undefined && maxBytes === undefined
+        ? leasedDriver(driver, inProcessLease(driver))
+        : evictsEntries(driver),
+    counter(key: string) {
+      const entry = live(key)
+      if (!entry) return undefined
+      // Only canonical integers can skip the payload decoder. A raw write may contain any payload.
+      if (entry.value.byteLength > 17) return null
+      const text = decoder.decode(entry.value)
+      return INTEGER.test(text) ? Number(text) : null
+    },
+  }
 }
 
 export default memoryDriver

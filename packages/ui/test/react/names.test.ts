@@ -92,10 +92,40 @@ const baseUiOnly = [
   'popconfirm',
   'skip-nav-link',
   'overflow-list',
+  'alphabet-index',
+  'announcement-banner',
+  'bottom-navigation',
+  'drill-down-menu',
+  'header',
+  'link-card',
+  'list-detail',
+  'save-bar',
+  'section-nav',
+  'table-of-contents',
+  'animated-image',
+  'camera-capture',
+  'citation',
+  'inline-completion',
+  'log',
+  'message-thread',
+  'reasoning-disclosure',
+  'stories',
+  'voice-recorder',
+  'zoomable-view',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'duration-field',
+  'loading-overlay',
+  'payment-card',
+  'swipe-actions',
+  'search-highlight',
+  'truncated-text',
+  'wheel-picker',
+  'repeater',
+  'availability-grid',
+  'token-field',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no
@@ -203,6 +233,7 @@ describe('React names against shadcn base-vega', () => {
                 (part !== 'Handle' ||
                   component === 'ImageCropper' ||
                   component === 'ImageCompare' ||
+                  component === 'Repeater' ||
                   component === 'SortableList'),
             )
           : ['Root']

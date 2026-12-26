@@ -44,8 +44,8 @@ import {
   isHeld,
   slotEventTypes as typesOf,
   targetsOf,
+  textareaContent,
 } from '@hamur/ui-dom/primitive/index'
-import { textareaContent } from '@hamur/ui-dom/primitive/attributes'
 import type { Unbind } from '@hamur/ui-dom/primitive/index'
 
 import { keydownDeferral } from './keydownDeferral'
