@@ -146,6 +146,31 @@ test("a noindex page listed in sitemap.xml is a finding; redirect pages are skip
   ])
 })
 
+test("what a <template> holds is no heading, image or meta of the page", async () => {
+  const template = '<template><h1>x</h1><img src="/t.png"><meta name="robots" content="noindex"></template>'
+  const root = await site({
+    "index.html": page({ body: `<h1>Hi</h1>${template}` }),
+    "sitemap.xml": "<urlset><url><loc>https://x.test/</loc></url></urlset>",
+  })
+  expect((await audit(root)).out).toBe("hamur audit: 1 page, 0 findings")
+})
+
+test("with app.baseURL a sitemap path below it names the page without it", async () => {
+  const hidden = (title: string) =>
+    page({ title, description: `${LONG} ${title}`, head: '<meta name="robots" content="noindex">' })
+  const root = await built(
+    {
+      "index.html": page({ title: "Home" }),
+      "hidden.html": hidden("Hidden"),
+      "other.html": hidden("Other"),
+      "sitemap.xml":
+        "<urlset><url><loc>https://x.test/shop/</loc></url><url><loc>https://x.test/shop/hidden</loc></url><url><loc>https://x.test/other</loc></url></urlset>",
+    },
+    { baseURL: "/shop/" },
+  )
+  expect(await found(root, "noindex-in-sitemap")).toEqual(["/hidden is noindex and listed in sitemap.xml"])
+})
+
 test("a finding names the source file of the page whose pattern matches its path, from .hamur/routes.json", async () => {
   const root = await site({
     "index.html": page({ title: "Home", description: `${LONG} home` }),
@@ -319,6 +344,16 @@ describe("the perf rules", () => {
       '/a: <img src="https://y.test/r.png"> has no width; the page shifts when it loads',
       '/a: <img src="/auto.png"> has no width and height; the page shifts when it loads',
     ])
+  })
+
+  test("a third-party image named only in a srcset is asked too", async () => {
+    const root = await built({
+      "a.html": body(
+        '<img src="data:image/gif;base64,AAAA" srcset="https://y.test/a.png 2x"><picture><source srcset="https://y.test/b.webp"><img src="/x.png"></picture>',
+      ),
+    })
+    const r = await hamur("audit", root, "--rules", "third-party-cache")
+    expect(r.out).toEndWith("\n2 third-party URLs not read; --network reads their cache lifetimes")
   })
 
   test("img-oversized: a file wider than its declared width at the largest density, without a srcset", async () => {
