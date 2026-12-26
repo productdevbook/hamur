@@ -67,12 +67,20 @@ function target(caller: string): { app: AppContext; id: string } {
   return { app, id: scope ? `${scope.prefix}.${scope.next++}` : pageId(state!.ids) }
 }
 
-const attributesOf = (attributes: Record<string, string>): string =>
-  Object.entries(attributes)
-    .map(([name, value]) =>
-      value === "" ? ` ${name}` : ` ${name}="${value.replace(/[&<>"]/g, (char) => ESCAPES[char]!)}"`,
-    )
-    .join("")
+function attributesOf(attributes: Record<string, string>): string {
+  let text = ""
+  for (const name of Object.keys(attributes)) {
+    const value = attributes[name]!
+    text += " " + name
+    if (value !== "") {
+      const escaped = /[&<>]/.test(value)
+        ? value.replace(/[&<>"]/g, (char) => ESCAPES[char]!)
+        : value.replaceAll('"', "&quot;")
+      text += `="${escaped}"`
+    }
+  }
+  return text
+}
 
 /** An island of another library, imported from `app/islands/<library>/` by its `imports` specifier (`#app/islands/<library>/<name>`). */
 export type LibraryComponent = object
