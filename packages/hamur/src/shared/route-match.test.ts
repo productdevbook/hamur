@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test"
 import { parsePattern } from "../router/index.ts"
-import { appliesToRequest, appliesWithin, assertRoutePattern } from "./route-match.ts"
+import { appliesWithin, assertRoutePattern, requestMatcher, type RoutedEntry } from "./route-match.ts"
+
+const appliesToRequest = (entry: RoutedEntry, path: string, method: string, base: string, sensitive: boolean) =>
+  requestMatcher(path, base, sensitive)(entry, method)
 
 test("an entry without route and method applies to every request", () => {
   expect(appliesToRequest({}, "/anything", "DELETE", "/", true)).toBe(true)
@@ -51,4 +54,14 @@ test("an entry applies to every request of a route, to none, or as the request t
   expect(appliesWithin({ route: "/API/**" }, scope, true)).toBe(false)
   expect(appliesWithin({ route: "/API/**" }, scope, false)).toBe(true)
   expect(appliesWithin({ route: "/**" }, { method: "POST", shapes: [] }, true)).toBeUndefined()
+})
+
+test("one middleware pass checks the current method against the same decoded path", () => {
+  const matches = requestMatcher("/app/Books/%34%32", "/app/", false)
+  const entry = { method: "GET", route: "/books/:id([0-9]+)" }
+  expect(matches(entry, "HEAD")).toBe(true)
+  expect(matches(entry, "POST")).toBe(false)
+  expect(matches({ route: "/books/42" }, "POST")).toBe(true)
+  expect(matches({ route: "POST /books/**" }, "POST")).toBe(false)
+  expect(requestMatcher("/app/books/new", "/app/", false)(entry, "GET")).toBe(false)
 })
