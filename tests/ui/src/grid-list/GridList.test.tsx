@@ -1496,12 +1496,13 @@ describe('<GridList />', () => {
     })
 
     it('starts at focus after removing the range anchor', async () => {
-      const files = ['report', 'notes', 'photo', 'budget']
+      const files = ['notes', 'photo', 'budget', 'report']
       const { user, setProps } = await render(<Files rows={files} rootProps={multiple} />)
       await user.click(content('report'))
-      await user.keyboard(' {ArrowDown}')
+      await user.keyboard(' {Home}')
       expect(row('notes')).toHaveFocus()
-      await setProps({ rows: files.slice(1) })
+      await setProps({ rows: files.slice(0, -1) })
+      expect(row('notes')).toHaveFocus()
       await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
       expect(selected()).toEqual(['notes', 'photo', 'budget'])
     })

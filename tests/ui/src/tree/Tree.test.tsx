@@ -1404,12 +1404,13 @@ describe('<Tree />', () => {
 
   describe('selection', () => {
     it('starts at focus after removing the range anchor', async () => {
-      const roots = ['notes', 'reports', 'readme', 'a']
+      const roots = ['reports', 'readme', 'a', 'notes']
       const { user, setProps } = await render(<Files roots={roots} rootProps={{ multiple: true }} />)
       await user.click(content('notes'))
-      await user.keyboard(' {ArrowDown}')
+      await user.keyboard(' {Home}')
       expect(item('reports')).toHaveFocus()
-      await setProps({ roots: roots.slice(1) })
+      await setProps({ roots: roots.slice(0, -1) })
+      expect(item('reports')).toHaveFocus()
       await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
       expect(selected()).toEqual(['reports', 'readme', 'a'])
     })
