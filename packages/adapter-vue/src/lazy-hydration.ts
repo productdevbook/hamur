@@ -1,11 +1,17 @@
-import { defineAsyncComponent, defineComponent, h, onBeforeUnmount, onMounted, provide, shallowRef } from "vue"
+import {
+  defineAsyncComponent,
+  defineComponent,
+  getCurrentInstance,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  shallowRef,
+} from "vue"
 import type { Component, PropType } from "vue"
 import { NeverHydratedKey } from "./keys.ts"
 import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
-
-/** Hydration keeps the server markup in the element; a client render has put at most a comment there yet. */
-const served = (element: Element) => element.firstElementChild !== null || (element.textContent ?? "") !== ""
 
 /**
  * Renders the component on the server and, after hydration, keeps its server DOM until `on` fires; after a client
@@ -24,6 +30,7 @@ export function defineLazyHydrationComponent<T extends Component>(
     props: { onHydrated: Function as PropType<() => void> },
     setup(props, { attrs, slots }) {
       if (on === "never") provide(NeverHydratedKey, true)
+      const hydrating = getCurrentInstance()!.vnode.el != null
       const wrapper = shallowRef<Element>()
       let release: (() => void) | undefined
       const gate = typeof window === "undefined" ? undefined : new Promise<void>((resolve) => (release = resolve))
@@ -45,7 +52,7 @@ export function defineLazyHydrationComponent<T extends Component>(
       onMounted(() => {
         const element = wrapper.value
         if (!release || !element) return
-        if (served(element)) void whenTriggered(element, on, { ...options, signal: controller.signal }).then(release)
+        if (hydrating) void whenTriggered(element, on, { ...options, signal: controller.signal }).then(release)
         else release()
       })
       onBeforeUnmount(() => controller.abort())

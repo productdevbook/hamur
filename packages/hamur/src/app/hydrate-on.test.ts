@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import { hydrateOnAttribute, hydrateWrapper, parseHydrateOn, whenTriggered } from "./hydrate-on.ts"
+import {
+  failHydration,
+  lazyModule,
+  hydrateOnAttribute,
+  hydrateWrapper,
+  parseHydrateOn,
+  whenTriggered,
+} from "./hydrate-on.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -473,4 +480,48 @@ test("hydrateWrapper escapes the serialized trigger", () => {
   const html = hydrateWrapper({ media: '"><script>alert(1)</script>' }, "")
   expect(html).toBe('<hamur-hydrate on="media:&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></hamur-hydrate>')
   expect(parseHydrateOn('media:"><script>alert(1)</script>')).toEqual({ media: '"><script>alert(1)</script>' })
+})
+
+test("only renders that read a pending lazy module wait for it", async () => {
+  const { promise, resolve } = Promise.withResolvers<string>()
+  let calls = 0
+  const chart = lazyModule(() => {
+    calls++
+    return promise
+  })
+  const title = lazyModule(async () => "title")
+  const first: Promise<void>[] = []
+  const second: Promise<void>[] = []
+  expect(calls).toBe(0)
+  expect(chart((loading) => first.push(loading))).toBeUndefined()
+  expect(chart((loading) => first.push(loading))).toBeUndefined()
+  expect(calls).toBe(1)
+  expect(first[0]).toBe(first[1])
+  title((loading) => second.push(loading))
+  await Promise.all(second)
+  expect(title(() => {})).toBe("title")
+  resolve("chart")
+  await Promise.all(first)
+  expect(chart((loading) => first.push(loading))).toBe("chart")
+  expect(first).toHaveLength(2)
+})
+
+test("a failed lazy import throws on the next render and a failed hydration releases taps", async () => {
+  const read = lazyModule(async () => {
+    throw new Error("offline")
+  })
+  const pending: Promise<void>[] = []
+  read((loading) => pending.push(loading))
+  await Promise.all(pending)
+  expect(() => read(() => {})).toThrow("offline")
+  const globals = globalThis as { __hamur_taps?: unknown }
+  const el = new FakeElement() as unknown as Element
+  const calls: unknown[][] = []
+  globals.__hamur_taps = (...args: unknown[]) => calls.push(args)
+  try {
+    failHydration(el)
+    expect(calls).toEqual([[el, true]])
+  } finally {
+    delete globals.__hamur_taps
+  }
 })

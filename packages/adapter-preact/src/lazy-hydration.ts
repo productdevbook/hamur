@@ -1,17 +1,18 @@
 import { createElement } from "preact"
 import type { ComponentChildren, ComponentType } from "preact"
 import { Suspense } from "preact/compat"
-import { useContext, useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 import {
   HYDRATE_ELEMENT,
   documentReady,
   hydrateOnAttribute,
-  markWaiting,
+  lazyModule,
   replayInteraction,
   whenTriggered,
 } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
-import { AppContextContext, NeverHydratedContext } from "./contexts.ts"
+import { renderAgainAfter } from "./island-html.ts"
+import { NeverHydratedContext } from "./contexts.ts"
 
 type Module<P> = { default: ComponentType<P> }
 
@@ -23,9 +24,8 @@ interface Loading<P> {
 
 const isServer = typeof window === "undefined"
 
-/** Hydration keeps the server markup in the element; a client render has put nothing there yet. */
-const served = (element: Element) => element.firstElementChild !== null || (element.textContent ?? "") !== ""
-const pending = new Set<Promise<void>>()
+/** Preact reads an `on` prop as an event listener. Only server markup has the attribute, and hydration keeps it. */
+const served = (element: Element) => element.hasAttribute("on")
 
 function track<P>(promise: Promise<Module<P>>): Loading<P> {
   const loading: Loading<P> = { promise: Promise.resolve() }
@@ -34,11 +34,6 @@ function track<P>(promise: Promise<Module<P>>): Loading<P> {
     (error: unknown) => void (loading.failed = { error }),
   )
   return loading
-}
-
-/** The server renders synchronously, so `render` awaits the lazy modules still loading before each pass. */
-export function lazyModules(): Promise<unknown> | undefined {
-  return pending.size ? Promise.all(pending) : undefined
 }
 
 function Hydrated<P>({ loading, props, done }: { loading: Loading<P>; props: P; done: () => void }): ComponentChildren {
@@ -55,19 +50,26 @@ export function defineLazyHydrationComponent<P extends object>(
   options: Omit<HydrateOnOptions, "signal"> = {},
 ): ComponentType<P & { onHydrated?: () => void }> {
   const attribute = hydrateOnAttribute(on)
-  let server: Loading<P> | undefined
   if (isServer) {
-    server = track(loader())
-    pending.add(server.promise)
-    void server.promise.then(() => pending.delete(server!.promise))
+    const read = lazyModule(loader)
+    return function ServerPart({ onHydrated: _, ...props }: P & { onHydrated?: () => void }) {
+      const loaded = read((loading) => {
+        if (!renderAgainAfter(loading)) throw loading
+      })
+      const part = loaded ? createElement(loaded.default as ComponentType<object>, props as object) : null
+      const inner = createElement(Suspense, { fallback: null }, part)
+      return createElement(
+        HYDRATE_ELEMENT,
+        { on: attribute },
+        on === "never" ? createElement(NeverHydratedContext.Provider, { value: true }, inner) : inner,
+      )
+    }
   }
   return function LazyHydration({ onHydrated, ...props }: P & { onHydrated?: () => void }): ComponentChildren {
-    const app = useContext(AppContextContext)
     const wrapper = useRef<HTMLElement>(null)
     const hydrated = useRef(onHydrated)
     hydrated.current = onHydrated
     const [gate] = useState(() => {
-      if (server) return { loading: server }
       let release!: () => void
       const triggered = new Promise<void>((resolve) => (release = resolve))
       const loaded = triggered.then(loader).then((module) => documentReady()?.then(() => module) ?? module)
@@ -84,25 +86,20 @@ export function defineLazyHydrationComponent<P extends object>(
     })
     useEffect(() => {
       const element = wrapper.current
-      if (!gate.release || !element) return
+      if (!element) return
       if (!served(element)) return void gate.release()
       const controller = new AbortController()
       void whenTriggered(element, on, { ...options, signal: controller.signal }).then(gate.release)
       return () => controller.abort()
     }, [gate])
-    const waiting = isServer && !gate.loading.module && !gate.loading.failed
-    if (waiting && app) markWaiting(app.asyncData)
-    // Preact reads an `on` prop as an event listener; the attribute is only written by the server, and hydration keeps it.
-    const inner = waiting
-      ? null
-      : createElement(
-          Suspense,
-          { fallback: null },
-          createElement(Hydrated<P>, { loading: gate.loading, props: props as P, done }),
-        )
+    const inner = createElement(
+      Suspense,
+      { fallback: null },
+      createElement(Hydrated<P>, { loading: gate.loading, props: props as P, done }),
+    )
     return createElement(
       HYDRATE_ELEMENT,
-      isServer ? { on: attribute } : { ref: wrapper },
+      { ref: wrapper },
       on === "never" ? createElement(NeverHydratedContext.Provider, { value: true }, inner) : inner,
     )
   }
