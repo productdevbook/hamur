@@ -2,7 +2,8 @@ import type { RequestInput } from "../shared/request-input.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
-import { heldHeaders, type HamurEvent } from "./event.ts"
+import type { RequestNotes } from "../runtime/handler/notes.ts"
+import { heldHeaders, writtenHeaders, type HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"
 import { whenReady, type MaybePromise } from "../shared/ready.ts"
 import { isStreamBody, markStreamBody } from "./telemetry/trace.ts"
@@ -63,7 +64,7 @@ export function toEventHandler(value: unknown, file: string): EventHandler {
   throw new DiagnosticError(HAMUR_E2434, { file })
 }
 
-const JSON_TYPE = "application/json; charset=utf-8"
+export const JSON_TYPE = "application/json; charset=utf-8"
 export const HTML_TYPE = "text/html; charset=utf-8"
 const BYTES_TYPE = "application/octet-stream"
 export const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
@@ -247,8 +248,29 @@ export function answerHeaders(written: Headers | undefined, type: string | undef
   return headers
 }
 
+/** Only a final route answer may start with app defaults. Serialization itself can write headers. */
+export function jsonAnswer(
+  text: string,
+  event: HamurEvent,
+  status: number,
+  written: Headers | undefined,
+  route?: RequestNotes,
+  statusText?: string,
+  preserveType = false,
+): Response {
+  const prepared = !written && route?.prepared && !writtenHeaders(event) ? route.prepared : undefined
+  const headers =
+    prepared ?? answerHeaders(written, preserveType && written?.has("content-type") ? undefined : JSON_TYPE)
+  const answer = markJsonText(
+    new Response(text, statusText === undefined ? { status, headers } : { status, statusText, headers }),
+    text,
+  )
+  if (route && prepared) route.made = answer
+  return answer
+}
+
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
-export function toResponse(value: unknown, event: HamurEvent): Response {
+export function toResponse(value: unknown, event: HamurEvent, route?: RequestNotes): Response {
   if (value instanceof Response) return withWrittenHeaders(value, heldHeaders(event))
   const { status, statusText } = event.response
   const written = heldHeaders(event)
@@ -273,6 +295,7 @@ export function toResponse(value: unknown, event: HamurEvent): Response {
     json = true
   }
   if (!NULL_BODY_STATUS.has(status) && event.method !== "HEAD") {
+    if (json && typeof body === "string") return jsonAnswer(body, event, status, written, route, statusText, true)
     if (body instanceof ReadableStream) return markStreamBody(new Response(body, init(type)))
     const answer = markBufferedBody(new Response(body, init(type)))
     if (typeof body === "string") holdBody(answer, body)

@@ -43,7 +43,8 @@ import {
   HTML_TYPE,
   holdBody,
   markBufferedBody,
-  markJsonText,
+  JSON_TYPE,
+  jsonAnswer,
   markReadyBody,
   markSerializedJson,
   NULL_BODY_STATUS,
@@ -87,7 +88,7 @@ import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../../app
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 
-export const JSON_TYPE = "application/json; charset=utf-8"
+export { JSON_TYPE }
 const DEFAULT_PRERENDER_CACHE: HandlerCache = { maxAge: 31536000 }
 /** The handler results that answer as `x-hamur-fn: value`. */
 const isValueResult = (value: unknown) =>
@@ -468,12 +469,8 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     if (inputOf(event).method === "HEAD")
       return markSerializedJson(new Response(null, { status, headers: answerHeaders(init, JSON_TYPE) }))
     const notes = notesOf(event)
-    const prepared = init ? undefined : notes.prepared
-    const text = encode(value, event)
-    const headers = prepared ?? answerHeaders(init, JSON_TYPE)
-    const answer = markJsonText(new Response(text, { status, headers }), text)
-    if (prepared) notes.made = answer
-    else if (init && init === markHeaders(event, false) && !init.has("vary"))
+    const answer = jsonAnswer(encode(value, event), event, status, init, notes)
+    if (init && init === markHeaders(event, false) && !init.has("vary"))
       notes.copied = { response: answer, headers: init }
     return answer
   }
@@ -482,7 +479,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     if (!raw) return answerOf(call, value, statusOf(event.response.status), heldHeaders(event))
     if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, heldHeaders(event))
     event.response.status = statusOf(event.response.status)
-    return toResponse(value, event)
+    return toResponse(value, event, notesOf(event))
   }
   const kept = async (
     call: FunctionRequest,
