@@ -105,7 +105,7 @@ const sensitiveToken = /(?:^|\s)(?:current-password|new-password|one-time-code|c
 const sensitive = (el: Element) =>
   el.matches('input[type=password i]') || sensitiveToken.test(el.getAttribute('autocomplete') ?? '')
 
-function ancestors(el: Element, owners: Map<Element, Element[]>) {
+function ancestors(el: Element, owners: Map<Element, Element[]>, slots = true) {
   const seen = new Set<Element>()
   const pending = [el]
   while (pending.length) {
@@ -114,7 +114,7 @@ function ancestors(el: Element, owners: Map<Element, Element[]>) {
     seen.add(node)
     const parent = parentOf(node) ?? node.ownerDocument.defaultView?.frameElement
     if (parent) pending.push(parent)
-    if (node.assignedSlot) pending.push(node.assignedSlot)
+    if (slots && node.assignedSlot) pending.push(node.assignedSlot)
     const extra = owners.get(node)
     if (extra) pending.push(...extra)
   }
@@ -158,12 +158,15 @@ export function createPageReader(
     }
   }
   const path = (el: Element) => ancestors(el, owners)
+  const inScope = (el: Element) =>
+    root &&
+    el.ownerDocument === doc &&
+    (root === doc ||
+      root.contains(el) ||
+      Array.from(ancestors(el, owners, false)).some((node) => root.contains(node)))
   function inspect(el: Element) {
     const nodes = path(el)
-    let hidden =
-      !root ||
-      el.ownerDocument !== doc ||
-      !(root === doc || root.contains(el) || Array.from(nodes).some((node) => root.contains(node)))
+    let hidden = !inScope(el)
     let secret = false
     let confirm: string | undefined
     for (const node of nodes) {
@@ -286,9 +289,7 @@ export function createPageReader(
         return flags
       const nodes = Array.from(path(el))
       if (
-        !root ||
-        el.ownerDocument !== doc ||
-        !nodes.some((node) => root.contains(node)) ||
+        !inScope(el) ||
         nodes.some((node) => node.hasAttribute(HIDDEN) || node.hasAttribute(SECRET))
       )
         return flags

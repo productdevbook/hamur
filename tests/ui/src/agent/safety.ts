@@ -23,6 +23,19 @@ export function defineSafetySuite(
       host?.remove()
     })
     const change = { label: 'Control', action: 'setChecked', args: { checked: true } }
+    it('does not grant a shadow root control of the host’s light DOM', async () => {
+      await setup('control')
+      const shadow = host.attachShadow({ mode: 'open' })
+      shadow.append(document.createElement('slot'))
+      const scoped = createAgent({ root: shadow, allow: () => true })
+      try {
+        expect((await scoped.act({ steps: [change] })).ok).toBe(false)
+        expect(scoped.snapshot().entries).toEqual([])
+        expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+      } finally {
+        scoped.destroy()
+      }
+    })
     it('stops at a setter that would change nothing', async () => {
       await setup('control')
       const result = await agent.act({ steps: [{ ...change, args: { checked: false } }, change] })
