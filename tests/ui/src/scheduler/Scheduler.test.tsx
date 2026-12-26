@@ -1597,6 +1597,19 @@ describe.skipIf(!ported)('<Scheduler />', () => {
       expect(event('standup').parentElement).toBe(slot(TUE('09:30')))
     })
 
+    it.each([
+      { key: 'ArrowLeft', start: WED('09:30') },
+      { key: 'ArrowRight', start: '2026-11-09T09:30' },
+    ])('moves the grabbed event in the direction of $key in rtl', async ({ key, start }) => {
+      const onEventChange = vi.fn()
+      await render(<Rtl rootProps={{ onEventChange }} />)
+      await pickUp(moveHandle('standup'))
+      await pressKey(key)
+      expect(placeholderSlot()).toBe(`slot-${start}`)
+      await pressKey('Enter')
+      expect(values(onEventChange)).toMatchObject([{ id: 'standup', start }])
+    })
+
     it('picks up on Space', async () => {
       await render(<Week />)
       await focus(moveHandle('standup'))
