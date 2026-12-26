@@ -50,7 +50,7 @@ export function whenAnimationsFinished(
 }
 
 export * from './button'
-export * from './label'
+export { getControlById, handleLabelInteraction, warnOnLabelMismatch } from './label'
 export * from './filter'
 export * from './avatar'
 export * from './checkbox'

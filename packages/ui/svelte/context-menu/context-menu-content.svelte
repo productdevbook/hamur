@@ -15,10 +15,11 @@
     alignOffset = 4,
     side = 'right',
     sideOffset = 0,
+    positionerProps,
     ...restProps
   }: MenuPopupProps &
     Pick<MenuPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
-      class?: ClassValue
+      positionerProps?: Pick<MenuPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue
     } = $props()
 </script>
 
@@ -29,6 +30,7 @@
     {alignOffset}
     {side}
     {sideOffset}
+    {...positionerProps}
   >
     <ContextMenuPrimitive.Popup
       bind:ref

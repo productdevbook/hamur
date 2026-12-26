@@ -56,7 +56,7 @@ import type {
   TextDirection,
 } from '@hamur/ui-core'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import {
   defineOptions,
@@ -74,7 +74,7 @@ import { HELD } from './primitive/bind'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
 import type { GroupFieldKind } from './primitive/groupField'
-import { FormReset } from './form-reset'
+import { RootFormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { eventAt } from './event-at'
 import { Frame, Timeout } from './popups/timeout'
@@ -222,7 +222,7 @@ export class SortableListController {
   private readonly previewElements = new Set<HTMLElement>()
   private readonly warned = new Set<string>()
   private readonly stepTimeout = new Timeout()
-  private readonly formReset = new FormReset((event) => this.handleReset(event))
+  private readonly formReset = new RootFormReset((event) => this.handleReset(event))
   private readonly checkTimeout = new Timeout()
   private readonly drag = new HoldDrag<GestureData>({
     holdDelay: () => this.getParams().longPressDelay,
@@ -1372,24 +1372,8 @@ export class SortableListController {
   // Form reset
 
   private attachForm() {
-    const params = this.getParams()
-    this.formId = params.form
-    const root = this.root
-    if (!root) {
-      this.formReset.watch(null)
-      return
-    }
-    let form: Element | null
-    if (params.form) {
-      const scope = root.getRootNode() as Document | ShadowRoot
-      form =
-        typeof scope.getElementById === 'function'
-          ? scope.getElementById(params.form)
-          : ownerDocument(root).getElementById(params.form)
-    } else {
-      form = closest(root, 'form')
-    }
-    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
+    this.formId = this.getParams().form
+    this.formReset.bind(this.root, this.formId)
   }
 
   private handleReset(event: Event) {

@@ -18,6 +18,8 @@ import {
   carouselPreviousHorizontalClassName,
   carouselPreviousVerticalClassName,
   carouselViewportClassName,
+  carouselTabListClassName,
+  carouselTabClassName,
 } from '../styles/carousel.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -341,7 +343,31 @@ function CarouselAutoplayControl(
   )
 }
 
+function CarouselTabList(props: ComponentProps<typeof CarouselPrimitive.TabList>) {
+  const rest = omit(props, 'class')
+  return (
+    <CarouselPrimitive.TabList
+      data-slot="carousel-tab-list"
+      class={cn(carouselTabListClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function CarouselTab(props: ComponentProps<typeof CarouselPrimitive.Tab>) {
+  const rest = omit(props, 'class')
+  return (
+    <CarouselPrimitive.Tab
+      data-slot="carousel-tab"
+      class={cn(carouselTabClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  CarouselTab,
+  CarouselTabList,
   type CarouselApi,
   Carousel,
   CarouselAutoplayControl,

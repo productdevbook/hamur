@@ -27,3 +27,5 @@ export { default as SidebarSubmenuTrigger } from './sidebar-submenu-trigger.svel
 export { default as SidebarTrigger } from './sidebar-trigger.svelte'
 // `useSidebar` lives in the internal `sidebar-context.svelte`, whose component is not exported.
 export { useSidebar } from './sidebar-context.svelte'
+export { default as SidebarResizeHandle } from './sidebar-resize-handle.svelte'
+export { default as SidebarSwipeArea } from './sidebar-swipe-area.svelte'

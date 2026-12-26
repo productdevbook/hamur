@@ -105,6 +105,13 @@ describe('HoldDrag', () => {
   it('ignores moves after Escape and tells the release', () => {
     create(0)
     press('mouse')
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      keyCode: 229,
+      bubbles: true,
+      cancelable: true,
+    })
+    expect(surface.dispatchEvent(composing)).toBe(true)
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     surface.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
@@ -120,6 +127,15 @@ describe('HoldDrag', () => {
     surface.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(false)
     expect(log).toEqual([])
+  })
+
+  it('drops a pending hold on lost capture', () => {
+    create(0)
+    press('touch')
+    surface.dispatchEvent(pointer('lostpointercapture', 0))
+    vi.advanceTimersByTime(HOLD)
+    send('pointerup', 0)
+    expect(log).toEqual(['end', 'cancel'])
   })
 
   it('cancels when the browser takes the pointer, and ignores other pointers', () => {

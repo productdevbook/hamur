@@ -10,12 +10,14 @@
     align = 'start',
     alignOffset = -4,
     sideOffset = 8,
+    positionerProps,
     ...restProps
   }: ComponentProps<typeof DropdownMenuContent> = $props()
 </script>
 
 <DropdownMenuContent
   bind:ref
+  {positionerProps}
   data-slot="menubar-content"
   {align}
   {alignOffset}

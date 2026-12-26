@@ -10,4 +10,4 @@ Each `ToggleGroupItem` has a `value`; the group's `variant` and `size` reach eve
 
 | Example | Shows                     |
 | ------- | ------------------------- |
-| Default | Three formatting toggles. |
+| Default | Star, Heart and Bookmark toggles. |

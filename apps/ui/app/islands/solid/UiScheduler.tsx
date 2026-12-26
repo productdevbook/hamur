@@ -50,7 +50,7 @@ export default function SchedulerDemo() {
       scrollToTime="09:00"
       events={events()}
       onEventChange={move}
-      class="w-full max-w-3xl"
+      class="w-4xl max-w-full [--scheduler-gutter:5rem]"
     >
       <div class="flex items-center gap-2">
         <SchedulerHeading class="me-auto" />
@@ -61,9 +61,9 @@ export default function SchedulerDemo() {
       <SchedulerGrid class="max-h-96">
         {(grid) => (
           <>
-            <SchedulerGridHeader>
+            <SchedulerGridHeader class="min-w-4xl">
               <SchedulerGridRow>
-                <SchedulerHeaderCell />
+                <SchedulerHeaderCell aria-label="Time" />
                 <For each={grid.days} keyed={false}>
                   {(day) => <SchedulerHeaderCell date={day().date} />}
                 </For>
@@ -88,7 +88,7 @@ export default function SchedulerDemo() {
                 </For>
               </SchedulerGridRow>
             </SchedulerGridHeader>
-            <SchedulerGridBody>
+            <SchedulerGridBody class="min-w-4xl">
               <For each={grid.rows} keyed={false}>
                 {(row, rowIndex) => (
                   <SchedulerGridRow>

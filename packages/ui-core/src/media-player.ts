@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from './hotkeys'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
 import { formatTimerDigital, formatTimerLong, getTimerUnits, toTimerDurationString } from './timer'
@@ -462,7 +463,7 @@ export function getMediaPlayerKeyAction(
     event.ctrlKey ||
     event.metaKey ||
     event.altKey ||
-    event.isComposing ||
+    isComposingKeyEvent(event as KeyboardEvent) ||
     event.defaultPrevented
   ) {
     return null

@@ -21,10 +21,11 @@
     sideOffset = 4,
     align = 'center',
     alignOffset = 4,
+    positionerProps,
     ...restProps
   }: PreviewCardPopupProps &
     Pick<PreviewCardPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
-      class?: ClassValue
+      positionerProps?: Pick<PreviewCardPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue
     } = $props()
 </script>
 
@@ -35,6 +36,7 @@
     {side}
     {sideOffset}
     class={hoverCardContentPositionerClassName}
+    {...positionerProps}
   >
     <PreviewCardPrimitive.Popup
       bind:ref

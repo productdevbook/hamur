@@ -10,4 +10,4 @@ It is the headless Toggle: `pressed` or `defaultPressed`. `variant="outline"` gi
 
 | Example | Shows          |
 | ------- | -------------- |
-| Default | A bold toggle. |
+| Default | A bookmark toggle. |

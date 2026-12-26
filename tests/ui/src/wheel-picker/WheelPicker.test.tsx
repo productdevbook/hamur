@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { WheelPicker } from '@base-ui/react/wheel-picker'
@@ -541,6 +542,7 @@ describe('<WheelPicker />', () => {
       await focusSelected(hours())
 
       expect((await keydown('Enter')).defaultPrevented).toBe(false)
+      expect(composingKey(document.activeElement!, 'ArrowDown')).toBe(true)
       expect((await keydown('ArrowDown', { ctrlKey: true })).defaultPrevented).toBe(false)
       expect((await keydown(' ')).defaultPrevented).toBe(true)
       expect(onValueChange).not.toHaveBeenCalled()
@@ -753,6 +755,27 @@ describe('<WheelPicker />', () => {
       expect(reasons(onValueChange)).toEqual(['keyboard', 'none'])
       expect(selected(hours())).toBe('09')
       expect(read('hour')).toBe('09')
+    })
+
+    it('resets through the replacement owner in the same task', async () => {
+      const { container } = shadowContainer()
+      await render(
+        <div>
+          <form id="owner" />
+          <Picker hour={{ form: 'owner' }} />
+        </div>,
+        { container },
+      )
+      await flush()
+      const column = container.querySelector('[data-testid="hour"]')!
+      await click(option(column, '12'))
+      expect(selected(column)).toBe('12')
+      const replacement = document.createElement('form')
+      replacement.id = 'owner'
+      container.querySelector('#owner')!.replaceWith(replacement)
+      await act(async () => replacement.reset())
+      await flush()
+      expect(selected(column)).toBe('09')
     })
 
     it('resets an unnamed column linked to a local shadow form', async () => {

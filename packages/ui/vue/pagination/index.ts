@@ -5,3 +5,5 @@ export { default as PaginationItem } from './PaginationItem.vue'
 export { default as PaginationLink } from './PaginationLink.vue'
 export { default as PaginationNext } from './PaginationNext.vue'
 export { default as PaginationPrevious } from './PaginationPrevious.vue'
+
+export { Pagination as PaginationController } from '@hamur/ui-vue/pagination'

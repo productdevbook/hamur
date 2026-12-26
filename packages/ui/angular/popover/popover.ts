@@ -1,5 +1,7 @@
+import { buttonVariants } from '../button/button.ts'
 import { Component, Directive, computed, input } from '@angular/core'
 import {
+  PopoverClose as PopoverClosePrimitive,
   PopoverDescription as PopoverDescriptionPrimitive,
   PopoverPopup as PopoverPopupPrimitive,
   PopoverPositioner as PopoverPositionerPrimitive,
@@ -17,6 +19,20 @@ import {
 } from '../../styles/popover.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<PopoverPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** On an `ng-container`, as `Popover.Root` has no element: `<ng-container uiPopover>`. */
@@ -33,6 +49,7 @@ type ClassValue = Parameters<typeof cn>[number]
         'handle',
         'triggerId',
         'defaultTriggerId',
+        'announce',
       ],
       outputs: ['openChange', 'openChangeComplete'],
     },
@@ -81,6 +98,7 @@ class PopoverTrigger {}
   ],
   providers: [
     provideDefaultInputs(PopoverPositionerPrimitive, {
+      positionerProps: () => PopoverContent,
       align: 'center',
       alignOffset: 0,
       side: 'bottom',
@@ -101,6 +119,7 @@ class PopoverTrigger {}
   `,
 })
 class PopoverContent {
+  readonly positionerProps = input<PositionerProps>()
   /** The Base UI popup's `initialFocus` and `finalFocus`. */
   readonly initialFocus = input<unknown>(undefined)
   readonly finalFocus = input<unknown>(undefined)
@@ -146,4 +165,27 @@ class PopoverDescription {
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+@Directive({
+  selector: '[uiPopoverClose]',
+  hostDirectives: [
+    {
+      directive: PopoverClosePrimitive,
+      inputs: ['disabled', 'nativeButton', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'popover-close', '[class]': 'computedClass()' },
+})
+class PopoverClose {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(buttonVariants(), this.userClass()))
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

@@ -3,7 +3,12 @@ import {
   CheckboxIndicator as CheckboxIndicatorPrimitive,
   CheckboxRoot as CheckboxRootPrimitive,
 } from '@hamur/ui-angular/checkbox'
-import { checkboxClassName, checkboxIndicatorClassName } from '../../styles/checkbox.ts'
+import {
+  checkboxCheckClassName,
+  checkboxClassName,
+  checkboxDashClassName,
+  checkboxIndicatorClassName,
+} from '../../styles/checkbox.ts'
 import { cn } from '../../styles/utils.ts'
 
 type ClassValue = Parameters<typeof cn>[number]
@@ -35,6 +40,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'inputRef',
         'className',
         'styleFn',
+        'checkedChangeAction',
+        'onActionError',
       ],
       outputs: ['checkedChange'],
     },
@@ -52,7 +59,8 @@ type ClassValue = Parameters<typeof cn>[number]
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M20 6 9 17l-5-5" />
+        <path [class]="checkClassName" d="M20 6 9 17l-5-5" />
+        <path [class]="dashClassName" d="M5 12h14" />
       </svg>
     </span>
   `,
@@ -61,6 +69,8 @@ class Checkbox {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly indicatorClassName = checkboxIndicatorClassName
+  protected readonly checkClassName = checkboxCheckClassName
+  protected readonly dashClassName = checkboxDashClassName
   protected readonly computedClass = computed(() => cn(checkboxClassName, this.userClass()))
 }
 

@@ -18,10 +18,11 @@
     alignOffset = 0,
     side = 'bottom',
     sideOffset = 4,
+    positionerProps,
     ...restProps
   }: PopoverPopupProps &
     Pick<PopoverPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
-      class?: ClassValue
+      positionerProps?: Pick<PopoverPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue
     } = $props()
 </script>
 
@@ -32,6 +33,7 @@
     {side}
     {sideOffset}
     class={popoverContentPositionerClassName}
+    {...positionerProps}
   >
     <PopoverPrimitive.Popup
       bind:ref

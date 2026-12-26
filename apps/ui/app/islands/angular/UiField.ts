@@ -57,7 +57,7 @@ const years = ['2024', '2025', '2026', '2027', '2028', '2029'].map((value) => ({
     Textarea,
   ],
   template: `
-    <div class="w-full max-w-md">
+    <div class="w-md max-w-full">
       <form (submit)="$event.preventDefault()">
         <div uiFieldGroup>
           <fieldset uiFieldSet>

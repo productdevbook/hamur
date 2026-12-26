@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { AvailabilityGrid } from '@base-ui/react/availability-grid'
@@ -516,6 +517,7 @@ describe('<AvailabilityGrid />', () => {
       )
       await focus(cell(2, '09:00'))
 
+      expect(composingKey(cell(2, '09:00'), 'ArrowRight')).toBe(true)
       await key('ArrowRight')
       expect(cell(1, '09:00')).toHaveFocus()
       await key('ArrowLeft')

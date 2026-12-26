@@ -20,7 +20,7 @@ import {
   getFirstTabbableElement,
   getInitialFocusTarget,
   getInteractionType,
-  getReturnFocusTarget,
+  returnFocusIn,
   getTrapEdgeTarget,
   getTrapEntryTarget,
   getTrapTabbables,
@@ -332,7 +332,7 @@ export class FocusTrapController {
     const resolved = resolveFocusOption(params.finalFocus, closeType)
     let target: Element | null = null
     if (resolved === true) {
-      target = getReturnFocusTarget(session.returnTarget, null, false)
+      target = session.returnTarget
     } else if (resolved !== false) {
       target = resolved
     }
@@ -348,8 +348,10 @@ export class FocusTrapController {
       if (job.cancelled || !shouldReturn) {
         return
       }
-      const element = getFirstTabbableElement(target)
-      if (isHTMLElement(element)) {
+      const element = getFirstTabbableElement(
+        resolved === true ? returnFocusIn(doc, target, null, false) : target,
+      )
+      if (isHTMLElement(element) && element.ownerDocument === doc) {
         focusReturnTarget(element, closeType)
       }
     })

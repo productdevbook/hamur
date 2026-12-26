@@ -13,6 +13,7 @@
     children,
     months,
     buttonVariant,
+    views,
     showOutsideDays,
     ...restProps
   }: DatePickerCalendarProps &
@@ -30,6 +31,6 @@
   {#if children}
     {@render children()}
   {:else}
-    <CalendarContent {months} {buttonVariant} {showOutsideDays} />
+    <CalendarContent {views} {months} {buttonVariant} {showOutsideDays} />
   {/if}
 </DateRangePickerPrimitive.Calendar>

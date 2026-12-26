@@ -6,6 +6,8 @@ The path from the top of the site to the current page.
 
 `BreadcrumbList` holds `BreadcrumbItem`s with a `BreadcrumbLink` or, for the current page, `BreadcrumbPage`; put a `BreadcrumbSeparator` between items and `BreadcrumbEllipsis` where levels are left out.
 
+Inside `BreadcrumbList`, give `BreadcrumbCollection` the route `items` and `maxItems`. Render each entry in a `BreadcrumbItem`, using `BreadcrumbEllipsis` for `type === "ellipsis"` and the route link or current page otherwise.
+
 ## Examples
 
 | Example | Shows                              |

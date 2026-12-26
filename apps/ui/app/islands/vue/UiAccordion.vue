@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { h } from 'vue'
 import {
   Accordion,
   AccordionContent,
@@ -10,7 +11,7 @@ import {
 <template>
   <Accordion class="w-full max-w-md" :default-value="['item-1']">
     <AccordionItem value="item-1">
-      <AccordionTrigger>Product Information</AccordionTrigger>
+      <AccordionTrigger :header-render="h('h2')">Product Information</AccordionTrigger>
       <AccordionContent class="flex flex-col gap-4 text-balance">
         <p>
           Our flagship product combines cutting-edge technology with sleek design. Built with
@@ -23,7 +24,7 @@ import {
       </AccordionContent>
     </AccordionItem>
     <AccordionItem value="item-2">
-      <AccordionTrigger>Shipping Details</AccordionTrigger>
+      <AccordionTrigger :header-render="h('h2')">Shipping Details</AccordionTrigger>
       <AccordionContent class="flex flex-col gap-4 text-balance">
         <p>
           We offer worldwide shipping through trusted courier partners. Standard delivery takes 3-5
@@ -36,7 +37,7 @@ import {
       </AccordionContent>
     </AccordionItem>
     <AccordionItem value="item-3">
-      <AccordionTrigger>Return Policy</AccordionTrigger>
+      <AccordionTrigger :header-render="h('h2')">Return Policy</AccordionTrigger>
       <AccordionContent class="flex flex-col gap-4 text-balance">
         <p>
           We stand behind our products with a comprehensive 30-day return policy. If you're not

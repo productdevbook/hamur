@@ -12,6 +12,17 @@ defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
+    positionerProps?: Pick<
+      InstanceType<typeof PreviewCardPrimitive.Positioner>['$props'],
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
     class?: HTMLAttributes['class']
     side?: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
     sideOffset?: number
@@ -30,6 +41,7 @@ const props = withDefaults(
       :side="side"
       :side-offset="sideOffset"
       :class="hoverCardContentPositionerClassName"
+      v-bind="props.positionerProps"
     >
       <PreviewCardPrimitive.Popup
         v-slot="slotProps"

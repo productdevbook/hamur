@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   PAYMENT_CARD_BRANDS,
   PAYMENT_CARD_CONTROLLED_WARNING,
   PAYMENT_CARD_DEFAULTS,
@@ -655,7 +656,7 @@ function createInputApi(
         input.value === '' &&
         !event.defaultPrevented &&
         !event.repeat &&
-        !event.isComposing &&
+        !isComposingKeyEvent(event) &&
         !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       ) {
         if (rootApi()?.move(input, -1)) event.preventDefault()

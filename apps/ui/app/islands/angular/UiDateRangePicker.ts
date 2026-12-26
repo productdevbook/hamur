@@ -27,7 +27,7 @@ import {
     DateRangePickerTrigger,
   ],
   template: `
-    <ng-container uiDateRangePicker [visibleMonths]="2">
+    <ng-container uiDateRangePicker [views]="['day', 'month', 'year']" [visibleMonths]="2">
       <div uiDateRangePickerControl aria-label="Date range">
         <div uiDateRangePickerInput type="start"></div>
         <span uiDateRangePickerSeparator></span>

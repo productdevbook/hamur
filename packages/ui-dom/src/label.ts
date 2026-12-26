@@ -1,18 +1,13 @@
-function focusElementWithVisible(element: HTMLElement) {
+import { getTarget } from '@hamur/ui-utils/shadowDom'
+
+export function focusElementWithVisible(element: HTMLElement) {
   element.focus({ focusVisible: true } as FocusOptions)
 }
 
 /** Finds an element by id from a label, walking out through shadow roots. */
-export function getControlById(label: Element, id: string) {
-  let root = label.getRootNode() as Document | ShadowRoot
-  while ('host' in root) {
-    const element = root.getElementById(id)
-    if (element) {
-      return element
-    }
-    root = root.host.getRootNode() as Document | ShadowRoot
-  }
-  return label.ownerDocument.getElementById(id)
+export function getControlById(label: Element, id: string): HTMLElement | null {
+  const root = label.getRootNode() as Document | ShadowRoot
+  return root.getElementById?.(id) ?? ('host' in root ? getControlById(root.host, id) : null)
 }
 
 /**
@@ -23,19 +18,25 @@ export function handleLabelInteraction(
   event: MouseEvent,
   options: { nativeLabel: boolean; controlId: string | null | undefined },
 ) {
-  const target = event.composedPath()[0] as HTMLElement | null
-  if (target?.closest?.('button,input,select,textarea')) {
-    return
-  }
-  // Prevent text selection when double clicking label.
-  if (!event.defaultPrevented && event.detail > 1) {
-    event.preventDefault()
-  }
-  if (options.nativeLabel || !options.controlId) {
-    return
-  }
-  const control = getControlById(event.currentTarget as Element, options.controlId)
-  if (control instanceof HTMLElement) {
+  if (options.nativeLabel) isLabelPress(event)
+  else interactWithLabel(event, event.currentTarget as Element, options.controlId)
+}
+
+export function isLabelPress(event: MouseEvent) {
+  if ((getTarget(event) as Element | null)?.closest?.('button,input,select,textarea')) return false
+  if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
+  return true
+}
+
+export function interactWithLabel(
+  event: MouseEvent,
+  label: Element,
+  id?: string | null,
+  fallback?: () => Element | null | undefined,
+) {
+  if (!isLabelPress(event)) return
+  const control = (id && getControlById(label, id)) || fallback?.()
+  if (control && control instanceof (label.ownerDocument.defaultView ?? window).HTMLElement) {
     focusElementWithVisible(control)
   }
 }

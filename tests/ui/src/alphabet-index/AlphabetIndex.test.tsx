@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
@@ -431,6 +432,7 @@ describe.skipIf(!ported)('<AlphabetIndex />', () => {
       await down('A')
       await move(middle('C'))
 
+      expect(composingKey(list(), 'Escape')).toBe(true)
       expect((await escape({ isComposing: true })).defaultPrevented).toBe(false)
 
       expect(scroller().scrollTop).toBe(400)

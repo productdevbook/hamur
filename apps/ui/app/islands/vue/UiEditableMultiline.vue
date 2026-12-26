@@ -9,7 +9,7 @@ const textarea = h('textarea')
 <!-- Enter types a line break; Ctrl+Enter or Cmd+Enter saves, and the textarea grows with its text. -->
 <template>
   <Editable :default-value="bio" placeholder="Add a bio" auto-resize class="w-md max-w-full">
-    <EditablePreview aria-label="Bio" />
+    <EditablePreview />
     <EditableInput aria-label="Bio" :render="textarea" />
   </Editable>
 </template>

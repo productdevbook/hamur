@@ -33,6 +33,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'inputRef',
         'className',
         'styleFn',
+        'checkedChangeAction',
+        'onActionError',
       ],
       outputs: ['checkedChange'],
     },

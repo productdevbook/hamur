@@ -55,6 +55,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'form',
         'className',
         'styleFn',
+        'valueCommittedAction',
+        'onActionError',
       ],
       outputs: ['valueChange', 'valueCommitted'],
     },
@@ -62,17 +64,27 @@ type ClassValue = Parameters<typeof cn>[number]
   providers: [provideDefaultInputs(SliderRootPrimitive, { thumbAlignment: 'edge' })],
   host: { 'data-slot': 'slider', '[class]': 'computedClass()' },
   template: `
+    <ng-content />
     <div hamurSliderControl [class]="controlClassName">
       <div hamurSliderTrack data-slot="slider-track" [class]="trackClassName">
         <div hamurSliderIndicator data-slot="slider-range" [class]="rangeClassName"></div>
       </div>
       @for (thumb of thumbs(); track $index) {
-        <div hamurSliderThumb [index]="$index" data-slot="slider-thumb" [class]="thumbClassName"></div>
+        <div
+          hamurSliderThumb
+          [index]="$index"
+          data-slot="slider-thumb"
+          [aria-label]="ariaLabel()"
+          [getAriaLabel]="getAriaLabel()"
+          [class]="thumbClassName"
+        ></div>
       }
     </div>
   `,
 })
 class Slider {
+  readonly ariaLabel = input<string | undefined>(undefined, { alias: 'aria-label' })
+  readonly getAriaLabel = input<((index: number) => string) | undefined>(undefined)
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   private readonly root = inject(SliderRootPrimitive)
@@ -89,3 +101,4 @@ class Slider {
 }
 
 export { Slider }
+export { SliderLabel, SliderValue } from '@hamur/ui-angular/slider'

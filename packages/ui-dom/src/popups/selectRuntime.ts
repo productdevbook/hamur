@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   createChangeEventDetails,
@@ -243,7 +244,7 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
 
   /** The highlight an open by key starts from: Arrow Down the first item, Arrow Up the last. */
   function triggerKeyDown(event: KeyboardEvent) {
-    if (event.keyCode === 229) return
+    if (composingKey(event)) return
     const listbox = host.listbox()
     if (!open()) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -549,7 +550,7 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
 
   /** The popup's keys before the engine's: a close by Shift+Tab, a key while composing. */
   function popupKeyDown(event: KeyboardEvent & { preventBaseUIHandler(): void }) {
-    if (event.keyCode === 229 || store.select('transitionStatus') === 'ending') {
+    if (composingKey(event) || store.select('transitionStatus') === 'ending') {
       event.preventBaseUIHandler()
       return
     }

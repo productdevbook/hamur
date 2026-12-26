@@ -2,6 +2,7 @@ import { omit } from 'solid-js'
 import type { ComponentProps, JSX } from '@solidjs/web'
 import { Accordion as AccordionPrimitive } from '@hamur/ui-solid/accordion'
 import type {
+  AccordionHeaderProps,
   AccordionItemProps,
   AccordionPanelProps,
   AccordionRootProps,
@@ -77,11 +78,14 @@ function AccordionItem(props: AccordionItemProps) {
 // The trigger's children go in before the chevrons, so they are elements, not a function of the
 // trigger's state.
 function AccordionTrigger(
-  props: Omit<AccordionTriggerProps, 'children'> & { children?: JSX.Element },
+  props: Omit<AccordionTriggerProps, 'children'> & {
+    children?: JSX.Element
+    headerRender?: AccordionHeaderProps['render']
+  },
 ) {
-  const rest = omit(props, 'class', 'children')
+  const rest = omit(props, 'class', 'children', 'headerRender')
   return (
-    <AccordionPrimitive.Header class={accordionHeaderClassName}>
+    <AccordionPrimitive.Header render={props.headerRender} class={accordionHeaderClassName}>
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         class={cn(accordionTriggerClassName, props.class)}

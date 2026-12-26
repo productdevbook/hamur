@@ -2,6 +2,7 @@ import { Component, Directive, computed, inject, input } from '@angular/core'
 import {
   SelectGroup as SelectGroupPrimitive,
   SelectGroupLabel as SelectGroupLabelPrimitive,
+  SelectLabel as SelectLabelPrimitive,
   SelectIcon as SelectIconPrimitive,
   SelectItem as SelectItemPrimitive,
   SelectItemIndicator as SelectItemIndicatorPrimitive,
@@ -26,6 +27,7 @@ import {
   selectItemIndicatorClassName,
   selectItemTextClassName,
   selectLabelClassName,
+  selectTriggerLabelClassName,
   selectScrollDownButtonClassName,
   selectScrollUpButtonClassName,
   selectSeparatorClassName,
@@ -34,6 +36,20 @@ import {
   selectValueClassName,
 } from '../../styles/select.ts'
 import { cn } from '../../styles/utils.ts'
+
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<SelectPositionerPrimitive[K]>
+}
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -64,6 +80,9 @@ type ClassValue = Parameters<typeof cn>[number]
         'itemToStringLabel',
         'itemToStringValue',
         'isItemEqualToValue',
+        'valueChangeAction',
+        'onActionError',
+        'isItemDisabled',
       ],
       outputs: ['valueChange', 'openChange', 'openChangeComplete'],
     },
@@ -221,7 +240,12 @@ class SelectScrollDownButton {
       inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'alignItemWithTrigger'],
     },
   ],
-  providers: [provideDefaultInputs(SelectPositionerPrimitive, { sideOffset: 4 })],
+  providers: [
+    provideDefaultInputs(SelectPositionerPrimitive, {
+      positionerProps: () => SelectContent,
+      sideOffset: 4,
+    }),
+  ],
   host: { '[class]': 'positionerClassName' },
   template: `
     <div
@@ -237,6 +261,7 @@ class SelectScrollDownButton {
   `,
 })
 class SelectContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positioner = inject(SelectPositionerPrimitive)
@@ -255,6 +280,19 @@ class SelectLabel {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly computedClass = computed(() => cn(selectLabelClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiSelectTriggerLabel]',
+  hostDirectives: [{ directive: SelectLabelPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'select-trigger-label', '[class]': 'computedClass()' },
+})
+class SelectTriggerLabel {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(selectTriggerLabelClassName, this.userClass()),
+  )
 }
 
 /**
@@ -316,6 +354,7 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectTriggerLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
   SelectSeparator,

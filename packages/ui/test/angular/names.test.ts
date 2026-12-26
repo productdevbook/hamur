@@ -145,11 +145,35 @@ const angularOnly: Record<string, string[]> = {
 const shared = (name: string, parts: string[]) =>
   parts.filter((part) => !angularOnly[name]?.includes(part))
 
-// Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
-  carousel: ['CarouselAutoplayControl'],
-  // The headless Sidebar's navigation landmark, group disclosure and submenu.
-  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
+  breadcrumb: ['BreadcrumbCollection'],
+  carousel: ['CarouselAutoplayControl', 'CarouselTab', 'CarouselTabList'],
+  combobox: ['ComboboxRow', 'ComboboxStatus', 'ComboboxTriggerLabel'],
+  'context-menu': ['ContextMenuLinkItem'],
+  drawer: ['DrawerSwipeArea'],
+  'dropdown-menu': [
+    'DropdownMenuClear',
+    'DropdownMenuEmpty',
+    'DropdownMenuFilterProvider',
+    'DropdownMenuInput',
+    'DropdownMenuLinkItem',
+    'DropdownMenuList',
+  ],
+  field: ['FieldItem', 'FieldValidity'],
+  menubar: ['MenubarLinkItem'],
+  pagination: ['PaginationController'],
+  popover: ['PopoverClose'],
+  select: ['SelectTriggerLabel'],
+  sidebar: [
+    'SidebarGroupTrigger',
+    'SidebarNav',
+    'SidebarResizeHandle',
+    'SidebarSubmenu',
+    'SidebarSubmenuTrigger',
+    'SidebarSwipeArea',
+  ],
+  slider: ['SliderLabel', 'SliderValue'],
+  toast: ['ToastArrow', 'ToastPositioner'],
   calendar: [
     'CalendarContent',
     'CalendarMonth',
@@ -326,6 +350,7 @@ describe('Angular names', () => {
         '[uiBreadcrumbPage]',
         '[uiBreadcrumbSeparator]',
         '[uiBreadcrumbEllipsis]',
+        'ng-template[uiBreadcrumbCollection]',
       ],
     },
     {
@@ -412,6 +437,7 @@ describe('Angular names', () => {
         '[uiSelectScrollDownButton]',
         '[uiSelectContent]',
         '[uiSelectLabel]',
+        '[uiSelectTriggerLabel]',
         '[uiSelectItem]',
         '[uiSelectSeparator]',
       ],
@@ -432,12 +458,15 @@ describe('Angular names', () => {
         '[uiComboboxItem]',
         '[uiComboboxGroup]',
         '[uiComboboxLabel]',
+        '[uiComboboxTriggerLabel]',
         'ng-template[uiComboboxCollection]',
         '[uiComboboxEmpty]',
         '[uiComboboxSeparator]',
         '[uiComboboxChips]',
         '[uiComboboxChip]',
         '[uiComboboxChipsInput]',
+        '[uiComboboxStatus]',
+        '[uiComboboxRow]',
       ],
     },
     {
@@ -453,6 +482,8 @@ describe('Angular names', () => {
         '[uiFieldDescription]',
         '[uiFieldSeparator]',
         '[uiFieldError]',
+        '[uiFieldItem]',
+        'ng-template[uiFieldValidity]',
       ],
     },
     {
@@ -506,6 +537,7 @@ describe('Angular names', () => {
         '[uiPopoverHeader]',
         '[uiPopoverTitle]',
         '[uiPopoverDescription]',
+        '[uiPopoverClose]',
       ],
     },
     {
@@ -534,6 +566,12 @@ describe('Angular names', () => {
         '[uiDropdownMenuRadioItem]',
         '[uiDropdownMenuSeparator]',
         '[uiDropdownMenuShortcut]',
+        '[uiDropdownMenuLinkItem]',
+        '[uiDropdownMenuFilterProvider]',
+        '[uiDropdownMenuInput]',
+        '[uiDropdownMenuList]',
+        '[uiDropdownMenuClear]',
+        '[uiDropdownMenuEmpty]',
       ],
     },
     {
@@ -554,6 +592,7 @@ describe('Angular names', () => {
         '[uiContextMenuRadioItem]',
         '[uiContextMenuSeparator]',
         '[uiContextMenuShortcut]',
+        '[uiContextMenuLinkItem]',
       ],
     },
     {
@@ -575,6 +614,7 @@ describe('Angular names', () => {
         '[uiMenubarSub]',
         '[uiMenubarSubTrigger]',
         '[uiMenubarSubContent]',
+        '[uiMenubarLinkItem]',
       ],
     },
     {

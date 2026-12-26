@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonVariants } from './button.tsx'
 import type * as React from 'react'
 import { Popover as PopoverPrimitive } from '@hamur/ui-react/popover'
 import {
@@ -20,6 +21,7 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 }
 
 function PopoverContent({
+  positionerProps,
   className,
   align = 'center',
   alignOffset = 0,
@@ -27,7 +29,19 @@ function PopoverContent({
   sideOffset = 4,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+  Pick<PopoverPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+    positionerProps?: Pick<
+      PopoverPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
@@ -36,6 +50,7 @@ function PopoverContent({
         side={side}
         sideOffset={sideOffset}
         className={popoverContentPositionerClassName}
+        {...positionerProps}
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
@@ -73,4 +88,25 @@ function PopoverDescription({ className, ...props }: PopoverPrimitive.Descriptio
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+function PopoverClose({
+  className,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Close>) {
+  return (
+    <PopoverPrimitive.Close
+      data-slot="popover-close"
+      className={cn(buttonVariants(), className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

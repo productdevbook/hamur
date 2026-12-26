@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   AVAILABILITY_CELL_ATTRIBUTES,
   AVAILABILITY_GRID_DEFAULTS,
   REASONS,
@@ -541,7 +542,7 @@ export class AvailabilityGridController {
   // Keys
 
   keydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+    if (event.defaultPrevented || isComposingKeyEvent(event)) return
     if (event.altKey || this.drag.gesture?.started) return
     const from = this.positionOf(getTarget(event))
     if (!from) return

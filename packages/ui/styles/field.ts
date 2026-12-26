@@ -52,3 +52,5 @@ export const fieldSeparatorContentClassName =
   'relative mx-auto block w-fit bg-background px-2 text-muted-foreground'
 
 export const fieldErrorClassName = 'text-sm font-normal text-destructive'
+
+export const fieldItemClassName = 'flex items-start gap-2'

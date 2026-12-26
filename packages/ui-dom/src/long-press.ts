@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from '@hamur/ui-core/hotkeys'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
@@ -266,12 +267,7 @@ export class LongPressController {
     doc.addEventListener(
       'keydown',
       (event) => {
-        if (
-          event.key !== 'Escape' ||
-          event.defaultPrevented ||
-          event.isComposing ||
-          event.keyCode === 229
-        ) {
+        if (event.key !== 'Escape' || event.defaultPrevented || isComposingKeyEvent(event)) {
           return
         }
         if (press.held) {

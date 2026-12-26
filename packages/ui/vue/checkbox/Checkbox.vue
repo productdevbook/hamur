@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 import { Checkbox as CheckboxPrimitive } from '@hamur/ui-vue/checkbox'
-import { checkboxClassName, checkboxIndicatorClassName } from '../../styles/checkbox.ts'
+import {
+  checkboxCheckClassName,
+  checkboxClassName,
+  checkboxDashClassName,
+  checkboxIndicatorClassName,
+} from '../../styles/checkbox.ts'
 import { cn } from '../../styles/utils.ts'
 
 const props = defineProps<{ class?: HTMLAttributes['class'] }>()
@@ -20,7 +25,8 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M20 6 9 17l-5-5" />
+        <path :class="checkboxCheckClassName" d="M20 6 9 17l-5-5" />
+        <path :class="checkboxDashClassName" d="M5 12h14" />
       </svg>
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>

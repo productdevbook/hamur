@@ -2,6 +2,7 @@ import { Component, Directive, booleanAttribute, computed, input } from '@angula
 import {
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
   MenuCheckboxItemIndicator as MenuCheckboxItemIndicatorPrimitive,
+  MenuLinkItem as MenuLinkItemPrimitive,
   MenuPopup as MenuPopupPrimitive,
   MenuPositioner as MenuPositionerPrimitive,
   MenuRadioItem as MenuRadioItemPrimitive,
@@ -93,6 +94,7 @@ class MenubarTrigger extends DropdownMenuTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => MenubarContent,
       align: 'start',
       alignOffset: -4,
       side: 'bottom',
@@ -276,6 +278,7 @@ class MenubarSubTrigger extends DropdownMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => MenubarSubContent,
       align: 'start',
       alignOffset: -3,
       side: 'right',
@@ -294,7 +297,23 @@ class MenubarSubContent extends DropdownMenuSubContent {
   }
 }
 
+@Directive({
+  selector: '[uiMenubarLinkItem]',
+  hostDirectives: [
+    {
+      directive: MenuLinkItemPrimitive,
+      inputs: ['label', 'closeOnClick', 'id', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'menubar-link-item', '[class]': 'computedClass()' },
+})
+class MenubarLinkItem {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(menubarItemClassName, this.userClass()))
+}
+
 export {
+  MenubarLinkItem,
   Menubar,
   MenubarCheckboxItem,
   MenubarContent,

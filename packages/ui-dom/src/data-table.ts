@@ -1,3 +1,4 @@
+import { RegistrationOrder, sectionOf } from './document-order'
 import {
   REASONS,
   compareItemEquality,
@@ -180,8 +181,6 @@ interface Remembered {
   bodyIndex: number
 }
 
-const SECTION_ORDER: Record<DataTableSection, number> = { header: 0, body: 1, footer: 2 }
-
 const SELECTION_MOVES = new Set<DataTableMove>([
   'up',
   'down',
@@ -204,10 +203,12 @@ export class DataTableController {
   private listeners = new Set<() => void>()
   private revision = 0
   private changeCount = 0
-  private registryRevision = 0
+  private order = new RegistrationOrder(
+    this.rowRegistrations,
+    () => this.scheduleNotify(),
+    sectionOf,
+  )
   private notifyScheduled = false
-  private ordered: RowRegistration[] = []
-  private orderedRevision = -1
   private tabStopCache: {
     key: unknown[]
     value: { row: HTMLElement; column: number } | null
@@ -293,7 +294,7 @@ export class DataTableController {
   /** Registers a mounted row; returns the cleanup for when it unmounts. */
   registerRow = (element: HTMLElement, getMeta: () => DataTableRowMeta) => {
     this.rowRegistrations.set(element, { element, getMeta })
-    this.registryRevision += 1
+    this.order.invalidate()
     this.changeCount += 1
     if (this.pending) {
       this.pendingTimeout.start(0, () => this.flushPending())
@@ -314,7 +315,7 @@ export class DataTableController {
           )
         : -1
       this.rowRegistrations.delete(element)
-      this.registryRevision += 1
+      this.order.invalidate()
       this.changeCount += 1
       if (wasFocused) {
         this.focusedCell = null
@@ -337,14 +338,14 @@ export class DataTableController {
 
   /** A mounted row's meta changed (value, disabled, index): read it again. */
   rowChanged() {
-    this.registryRevision += 1
+    this.order.invalidate()
     this.changeCount += 1
     this.scheduleNotify()
   }
 
   /** Rows may have moved in the DOM (a sort): the order is read again when next needed. */
   invalidateOrder() {
-    this.orderedRevision = -1
+    this.order.invalidate()
   }
 
   /** Registers a ColumnHeader, for the column name the sort announcement reads. */
@@ -442,31 +443,8 @@ export class DataTableController {
     )
   }
 
-  private getOrdered() {
-    if (this.orderedRevision === this.registryRevision) {
-      return this.ordered
-    }
-    const list = Array.from(this.rowRegistrations.values()).filter(
-      (entry) => entry.element.isConnected,
-    )
-    list.sort((a, b) => {
-      const section = SECTION_ORDER[a.getMeta().section] - SECTION_ORDER[b.getMeta().section]
-      if (section !== 0) {
-        return section
-      }
-      return a.element === b.element
-        ? 0
-        : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
-          ? -1
-          : 1
-    })
-    this.ordered = list
-    this.orderedRevision = this.registryRevision
-    return list
-  }
-
   private getSection(section: DataTableSection) {
-    return this.getOrdered().filter((entry) => entry.getMeta().section === section)
+    return this.order.read().filter((entry) => entry.getMeta().section === section)
   }
 
   /** Whether the body has no rows: `rows` when virtualized, else the registry (`false` before it). */
@@ -655,7 +633,7 @@ export class DataTableController {
     }
     const key = [
       this.revision,
-      this.registryRevision,
+      this.order.revision,
       params.getValue(),
       params.rows,
       params.virtualized,
@@ -837,6 +815,7 @@ export class DataTableController {
       this.root.removeEventListener('focusout', this.handleFocusOut)
       this.tabEntry.setRoot(null)
     }
+    this.order.invalidate()
     this.root = element
     this.listening = Boolean(element && this.getParams().grid)
     if (element && this.listening) {
@@ -863,7 +842,6 @@ export class DataTableController {
   }
 
   private handleFocusIn = (event: FocusEvent) => {
-    this.invalidateOrder()
     const target = getTarget(event) as Element | null
     if (this.tabEntry.isRedirected(target)) {
       return
@@ -1069,7 +1047,6 @@ export class DataTableController {
 
   /** A click on a row: in grid mode focus its cell, then select (`selectOnPress`) or run `onAction`. */
   onRowClick(element: HTMLElement, rawEvent: any) {
-    this.invalidateOrder()
     const event = toNativeEvent(rawEvent) as MouseEvent
     const entry = this.rowRegistrations.get(element)
     const target = (getTarget(event) ?? rawEvent.target) as Element | null
@@ -1249,7 +1226,6 @@ export class DataTableController {
 
   /** The grid's keyboard, for a key on a cell or on a control inside one. */
   onKeyDown = (event: DataTableKeyboardEvent) => {
-    this.invalidateOrder()
     const root = this.root
     const target = event.target as Element | null
     const params = this.getParams()
@@ -1507,7 +1483,7 @@ export class DataTableController {
       return
     }
     const params = this.getParams()
-    const ordered = this.getOrdered()
+    const ordered = this.order.read()
     if (params.grid) {
       const counts = new Set(ordered.map((entry) => getDataTableRowCells(entry.element).length))
       if (counts.size > 1 && params.getColumnCount?.() == null) {

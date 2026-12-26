@@ -141,16 +141,35 @@ function write(announcer: Announcer, region: Region) {
 function findAnnouncer() {
   let best: Announcer | undefined
   let bestDepth = -1
-  let bestFocused = false
+  let doc = document
+  if (!doc.hasFocus()) {
+    const other = announcers.find(({ element }) => element.ownerDocument.hasFocus())
+    if (other) doc = other.element.ownerDocument
+  }
+  let focused = activeElement(doc)
+  while (focused?.localName === 'iframe') {
+    const child = (focused as HTMLIFrameElement).contentDocument
+    if (!child) break
+    doc = child
+    focused = activeElement(doc)
+  }
+  const depths = new Map<Node, number>()
+  for (let node: Node | null = focused ?? doc; node; node = parent(node)) {
+    depths.set(node, depths.size)
+  }
   for (const announcer of announcers) {
-    if (!announcer.element.isConnected || closest(announcer.element, HIDDEN_SELECTOR)) {
+    const { element } = announcer
+    if (
+      !depths.has(element.ownerDocument) ||
+      !element.isConnected ||
+      closest(element, HIDDEN_SELECTOR)
+    ) {
       continue
     }
-    const doc = ownerDocument(announcer.element)
-    const focused = doc.hasFocus() && activeElement(doc)?.localName !== 'iframe'
-    const depth = getSharedDepth(announcer.element)
-    if (focused === bestFocused ? depth >= bestDepth : focused) {
-      bestFocused = focused
+    let node: Node | null = element
+    while (node && !depths.has(node)) node = parent(node)
+    const depth = node ? depths.size - depths.get(node)! : 0
+    if (depth >= bestDepth) {
       best = announcer
       bestDepth = depth
     }
@@ -158,27 +177,9 @@ function findAnnouncer() {
   return best
 }
 
-/** The depth of the deepest ancestor `element` shares with the focused element of its document. */
-function getSharedDepth(element: HTMLElement) {
-  const chain = getAncestors(activeElement(ownerDocument(element)))
-  const depths = new Map(chain.map((node, index) => [node, chain.length - index]))
-  for (const node of getAncestors(element)) {
-    const depth = depths.get(node)
-    if (depth !== undefined) {
-      return depth
-    }
-  }
-  return 0
-}
-
-function getAncestors(node: Node | null) {
-  const ancestors: Node[] = []
-  let current = node
-  while (current) {
-    ancestors.push(current)
-    current = isShadowRoot(current) ? current.host : current.parentNode
-  }
-  return ancestors
+function parent(node: Node) {
+  if (isShadowRoot(node)) return node.host
+  return node.parentNode ?? (node as Document).defaultView?.frameElement ?? null
 }
 
 type LiveAnnouncerSlot = 'root' | LiveAnnouncerPoliteness

@@ -11,6 +11,7 @@ import { CalendarContent } from '../calendar'
 const props = withDefaults(
   defineProps<{
     class?: HTMLAttributes['class']
+    views?: boolean
     months?: number
     buttonVariant?: VariantProps<typeof buttonVariants>['variant']
     showOutsideDays?: boolean
@@ -26,6 +27,7 @@ const props = withDefaults(
   >
     <slot>
       <CalendarContent
+        :views="views"
         :months="months"
         :button-variant="buttonVariant"
         :show-outside-days="showOutsideDays"

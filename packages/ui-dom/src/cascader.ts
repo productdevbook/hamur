@@ -49,7 +49,8 @@ import type {
   TreeNode,
 } from '@hamur/ui-core'
 import { ownerDocument } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { isLabelPress } from './label'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Typeahead } from './popups/typeahead'
 import { FormReset } from './form-reset'
@@ -1996,10 +1997,7 @@ const cascaderSlots = (slot: any) => ({
     },
     on: {
       click: (event: MouseEvent, part: PartContext) => {
-        if (closest(getTarget(event) as Element | null, 'button,input,select,textarea')) return
-        // Prevent text selection when double clicking label.
-        if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-        cascaderApiOf(part).focusControl()
+        if (isLabelPress(event)) cascaderApiOf(part).focusControl()
       },
       pointerdown: (event: Event) => event.preventDefault(),
     },

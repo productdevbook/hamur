@@ -14,6 +14,7 @@ import {
   selectTags,
   selectValueOf,
 } from '@hamur/ui-dom/select'
+import { handleLabelInteraction } from '@hamur/ui-dom/label'
 import { useLabelableContext, useLabelableId, useRegisteredLabelId } from '../internals'
 import { listSeparator, useMountTransition } from '../valuePopup'
 import { handlersOf, injectInstance, useOption } from '../primitive'
@@ -162,17 +163,11 @@ const labelLife: PartLife = (_instance, _props, attrs) => {
       ids.labelId.value = update(ids.labelId.value)
     },
   )
-  const interact = (event: MouseEvent) => {
-    const target = (event.composedPath()[0] ?? event.target) as HTMLElement | null
-    if (target?.closest?.('button,input,select,textarea')) return
-    // Prevent text selection when double clicking label.
-    if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-    const controlId = labelable.controlId.value ?? ids.id.value
-    if (!controlId) return
-    const root = (event.currentTarget as Element).getRootNode() as Document | ShadowRoot
-    const control = root.getElementById?.(controlId) ?? document.getElementById(controlId)
-    if (control instanceof HTMLElement) control.focus({ focusVisible: true } as FocusOptions)
-  }
+  const interact = (event: MouseEvent) =>
+    handleLabelInteraction(event, {
+      nativeLabel: false,
+      controlId: labelable.controlId.value ?? ids.id.value,
+    })
   return {
     get attrs() {
       const { id: _id, ...rest } = attrs
@@ -268,7 +263,9 @@ type SelectRootProps<Value> = Omit<
 > & {
   value?: Value | null | undefined
   defaultValue?: Value | null | undefined
-  onValueChange?: ((value: Value | null, eventDetails: SelectChangeEventDetails) => void) | undefined
+  onValueChange?:
+    | ((value: Value | null, eventDetails: SelectChangeEventDetails) => void)
+    | undefined
 }
 
 /** Generic in the type of its value, taken from `value` or `defaultValue`. */

@@ -16,10 +16,13 @@ import {
   comboboxItemClassName,
   comboboxItemIndicatorClassName,
   comboboxLabelClassName,
+  comboboxTriggerLabelClassName,
   comboboxListClassName,
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
   comboboxTriggerIconClassName,
+  comboboxStatusClassName,
+  comboboxRowClassName,
 } from '../styles/combobox.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -105,10 +108,12 @@ function ComboboxInput({
   className,
   children,
   disabled = false,
+  triggerLabel = 'Show options',
   showTrigger = true,
   showClear = false,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  triggerLabel?: string
   showTrigger?: boolean
   showClear?: boolean
 }) {
@@ -125,6 +130,7 @@ function ComboboxInput({
             size="icon-xs"
             variant="ghost"
             render={<ComboboxTrigger />}
+            aria-label={triggerLabel}
             data-slot="input-group-button"
             className={comboboxInputTriggerClassName}
             disabled={disabled}
@@ -138,6 +144,7 @@ function ComboboxInput({
 }
 
 function ComboboxContent({
+  positionerProps,
   className,
   side = 'bottom',
   sideOffset = 6,
@@ -149,7 +156,19 @@ function ComboboxContent({
   Pick<
     ComboboxPrimitive.Positioner.Props,
     'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'
-  >) {
+  > & {
+    positionerProps?: Pick<
+      ComboboxPrimitive.Positioner.Props,
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+    >
+  }) {
   return (
     <ComboboxPrimitive.Portal>
       <ComboboxPrimitive.Positioner
@@ -159,10 +178,11 @@ function ComboboxContent({
         alignOffset={alignOffset}
         anchor={anchor}
         className={comboboxContentPositionerClassName}
+        {...positionerProps}
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
-          data-chips={!!anchor}
+          data-chips={!!(positionerProps?.anchor ?? anchor)}
           className={cn(comboboxContentClassName, className)}
           {...props}
         />
@@ -205,6 +225,16 @@ function ComboboxLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Pro
     <ComboboxPrimitive.GroupLabel
       data-slot="combobox-label"
       className={cn(comboboxLabelClassName, className)}
+      {...props}
+    />
+  )
+}
+
+function ComboboxTriggerLabel({ className, ...props }: ComboboxPrimitive.Label.Props) {
+  return (
+    <ComboboxPrimitive.Label
+      data-slot="combobox-trigger-label"
+      className={cn(comboboxTriggerLabelClassName, className)}
       {...props}
     />
   )
@@ -290,7 +320,32 @@ function useComboboxAnchor() {
   return React.useRef<HTMLDivElement | null>(null)
 }
 
+function ComboboxStatus({
+  className,
+  ...props
+}: React.ComponentProps<typeof ComboboxPrimitive.Status>) {
+  return (
+    <ComboboxPrimitive.Status
+      data-slot="combobox-status"
+      className={cn(comboboxStatusClassName, className)}
+      {...props}
+    />
+  )
+}
+
+function ComboboxRow({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Row>) {
+  return (
+    <ComboboxPrimitive.Row
+      data-slot="combobox-row"
+      className={cn(comboboxRowClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  ComboboxRow,
+  ComboboxStatus,
   Combobox,
   ComboboxInput,
   ComboboxContent,
@@ -298,6 +353,7 @@ export {
   ComboboxItem,
   ComboboxGroup,
   ComboboxLabel,
+  ComboboxTriggerLabel,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxSeparator,

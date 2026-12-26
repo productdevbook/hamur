@@ -8,7 +8,7 @@ const tags = Array.from({ length: 50 }).map((_, i, a) => `v1.2.0-beta.${a.length
 <template>
   <ScrollArea class="h-72 w-48 rounded-md border">
     <div class="p-4">
-      <h4 class="mb-4 text-sm leading-none font-medium">Tags</h4>
+      <p class="mb-4 text-sm leading-none font-medium">Tags</p>
       <template v-for="tag in tags" :key="tag">
         <div class="text-sm">{{ tag }}</div>
         <Separator class="my-2" />

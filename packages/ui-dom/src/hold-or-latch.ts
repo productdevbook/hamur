@@ -1,4 +1,4 @@
-import { getHoldEndAction } from '@hamur/ui-core'
+import { isComposingKeyEvent, getHoldEndAction } from '@hamur/ui-core'
 import type { HoldEndAction, HoldEndCause, HoldInterruptions } from '@hamur/ui-core'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
@@ -78,7 +78,7 @@ export class HoldOrLatchController {
   keyDown(event: KeyboardEvent, button: HTMLElement) {
     const params = this.getParams()
     if (!params.enabled || (event.key !== 'Enter' && event.key !== ' ')) return
-    if (event.defaultPrevented || event.isComposing) return
+    if (event.defaultPrevented || isComposingKeyEvent(event)) return
     // The repeats of a held key would press the button again.
     if (event.repeat || this.hold) {
       event.preventDefault()

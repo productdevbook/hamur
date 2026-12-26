@@ -13,7 +13,7 @@
   } from '@hamur/ui/svelte/date-range-picker/index.js'
 </script>
 
-<DateRangePicker today="2026-11-07" visibleMonths={2}>
+<DateRangePicker views={['day', 'month', 'year']} today="2026-11-07" visibleMonths={2}>
   <DateRangePickerControl aria-label="Date range">
     <DateRangePickerInput type="start" />
     <DateRangePickerSeparator />
@@ -24,7 +24,7 @@
   <DateRangePickerPortal>
     <DateRangePickerPositioner>
       <DateRangePickerPopup>
-        <DateRangePickerCalendar months={2} />
+        <DateRangePickerCalendar views months={2} />
       </DateRangePickerPopup>
     </DateRangePickerPositioner>
   </DateRangePickerPortal>

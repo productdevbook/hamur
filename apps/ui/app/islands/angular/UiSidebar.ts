@@ -58,7 +58,7 @@ const items = [
       >
         <div uiSidebar class="absolute h-full">
           <div uiSidebarContent>
-            <nav uiSidebarNav aria-label="Main">
+            <nav uiSidebarNav aria-label="Example application">
               <div uiSidebarGroup>
                 <div uiSidebarGroupLabel>Application</div>
                 <div uiSidebarGroupContent>
@@ -133,11 +133,11 @@ const items = [
           </div>
           <button uiSidebarRail></button>
         </div>
-        <main uiSidebarInset>
+        <div uiSidebarInset>
           <header class="flex h-12 items-center px-2">
             <button uiSidebarTrigger></button>
           </header>
-        </main>
+        </div>
       </div>
     </ng-container>
   `,

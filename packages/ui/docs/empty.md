@@ -10,4 +10,4 @@ What a list or page shows when it has nothing in it yet.
 
 | Example | Shows                          |
 | ------- | ------------------------------ |
-| Default | An empty inbox with an action. |
+| Default | An empty projects list with a Create Project button. |

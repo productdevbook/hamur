@@ -3,6 +3,7 @@ import type { ComponentProps, JSX } from '@solidjs/web'
 import { Select as SelectPrimitive } from '@hamur/ui-solid/select'
 import type {
   SelectGroupLabelProps,
+  SelectLabelProps,
   SelectGroupProps,
   SelectItemProps,
   SelectPopupProps,
@@ -22,6 +23,7 @@ import {
   selectItemIndicatorClassName,
   selectItemTextClassName,
   selectLabelClassName,
+  selectTriggerLabelClassName,
   selectScrollDownButtonClassName,
   selectScrollUpButtonClassName,
   selectSeparatorClassName,
@@ -126,10 +128,23 @@ function SelectContent(
   props: Omit<SelectPopupProps, 'children'> & { children?: JSX.Element } & Pick<
       SelectPositionerProps,
       'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-    >,
+    > & {
+      positionerProps?: Pick<
+        SelectPositionerProps,
+        | 'anchor'
+        | 'positionMethod'
+        | 'collisionBoundary'
+        | 'collisionPadding'
+        | 'sticky'
+        | 'arrowPadding'
+        | 'disableAnchorTracking'
+        | 'collisionAvoidance'
+      >
+    },
 ) {
   const rest = omit(
     props,
+    'positionerProps',
     'class',
     'children',
     'side',
@@ -148,6 +163,7 @@ function SelectContent(
         alignOffset={props.alignOffset ?? 0}
         alignItemWithTrigger={alignItemWithTrigger()}
         class={selectContentPositionerClassName}
+        {...props.positionerProps}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
@@ -170,6 +186,17 @@ function SelectLabel(props: SelectGroupLabelProps) {
     <SelectPrimitive.GroupLabel
       data-slot="select-label"
       class={cn(selectLabelClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SelectTriggerLabel(props: SelectLabelProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SelectPrimitive.Label
+      data-slot="select-trigger-label"
+      class={cn(selectTriggerLabelClassName, props.class)}
       {...rest}
     />
   )
@@ -240,6 +267,7 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectTriggerLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
   SelectSeparator,

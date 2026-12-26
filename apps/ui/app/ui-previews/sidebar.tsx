@@ -5,7 +5,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -102,7 +101,7 @@ export default function SidebarDemo() {
       >
         <Sidebar className="absolute h-full">
           <SidebarContent>
-            <SidebarNav aria-label="Main">
+            <SidebarNav aria-label="Example application">
               <SidebarGroup>
                 <SidebarGroupLabel>Application</SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -140,11 +139,11 @@ export default function SidebarDemo() {
           </SidebarContent>
           <SidebarRail />
         </Sidebar>
-        <SidebarInset>
+        <div className="relative flex w-full flex-1 flex-col bg-background">
           <header className="flex h-12 items-center px-2">
             <SidebarTrigger />
           </header>
-        </SidebarInset>
+        </div>
       </SidebarProvider>
     </TooltipProvider>
   )

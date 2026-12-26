@@ -7,6 +7,7 @@ import {
   MenuGroup as MenuGroupPrimitive,
   MenuGroupLabel as MenuGroupLabelPrimitive,
   MenuItem as MenuItemPrimitive,
+  MenuLinkItem as MenuLinkItemPrimitive,
   MenuPopup as MenuPopupPrimitive,
   MenuPortal as MenuPortalPrimitive,
   MenuPositioner as MenuPositionerPrimitive,
@@ -34,6 +35,20 @@ import {
   contextMenuTriggerClassName,
 } from '../../styles/context-menu.ts'
 import { cn } from '../../styles/utils.ts'
+
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<MenuPositionerPrimitive[K]>
+}
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -101,10 +116,14 @@ class ContextMenuTrigger {
   selector: '[uiContextMenuContent]',
   imports: [MenuPopupPrimitive],
   hostDirectives: [
-    { directive: MenuPositionerPrimitive, inputs: ['side', 'sideOffset', 'align', 'alignOffset'] },
+    {
+      directive: MenuPositionerPrimitive,
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
+    },
   ],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => ContextMenuContent,
       align: 'start',
       alignOffset: 4,
       side: 'right',
@@ -117,6 +136,7 @@ class ContextMenuTrigger {
   `,
 })
 class ContextMenuContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly slot: string = 'context-menu-content'
@@ -255,6 +275,7 @@ class ContextMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => ContextMenuSubContent,
       align: 'start',
       alignOffset: 4,
       side: 'right',
@@ -417,7 +438,23 @@ class ContextMenuShortcut {
   )
 }
 
+@Directive({
+  selector: '[uiContextMenuLinkItem]',
+  hostDirectives: [
+    {
+      directive: MenuLinkItemPrimitive,
+      inputs: ['label', 'closeOnClick', 'id', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'context-menu-link-item', '[class]': 'computedClass()' },
+})
+class ContextMenuLinkItem {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(contextMenuItemClassName, this.userClass()))
+}
+
 export {
+  ContextMenuLinkItem,
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,

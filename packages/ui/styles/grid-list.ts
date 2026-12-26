@@ -20,7 +20,7 @@ export const gridListItemTextClassName =
 
 /** `item`'s description. */
 export const gridListItemDescriptionClassName =
-  'line-clamp-2 text-left text-sm leading-normal font-normal text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary'
+  'line-clamp-2 text-left text-sm leading-normal font-normal text-muted-foreground in-data-selected:text-foreground/80 dark:in-data-selected:text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary'
 
 /** A check mark; in a `multiple` list, `checkbox`'s box. */
 export const gridListItemIndicatorClassName =

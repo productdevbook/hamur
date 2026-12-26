@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { handleLabelInteraction } from '@hamur/ui-dom/label'
   import { getDefaultLabelId } from '@hamur/ui-core'
   import { error } from '@hamur/ui-utils/error'
   import type { ComboboxRuntime } from '@hamur/ui-dom/popups/comboboxRuntime'
@@ -38,16 +39,10 @@
   }
 
   function handleInteraction(event: MouseEvent) {
-    const target = (event.composedPath()[0] ?? event.target) as HTMLElement | null
-    if (target?.closest?.('button,input,select,textarea')) return
-    // Prevent text selection when double clicking label.
-    if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-    const controlId = labelable.controlId ?? api.controlElement()?.id
-    if (!controlId) return
-    const label = event.currentTarget as Element
-    const root = label.getRootNode() as Document | ShadowRoot
-    const control = root.getElementById?.(controlId) ?? label.ownerDocument.getElementById(controlId)
-    if (control instanceof HTMLElement) control.focus({ focusVisible: true } as FocusOptions)
+    handleLabelInteraction(event, {
+      nativeLabel: false,
+      controlId: labelable.controlId ?? api.controlElement()?.id,
+    })
   }
 
   const part = usePart(

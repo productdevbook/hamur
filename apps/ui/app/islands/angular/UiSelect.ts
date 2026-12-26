@@ -32,7 +32,7 @@ const items = [
   ],
   template: `
     <ng-container uiSelect [items]="items">
-      <button uiSelectTrigger class="w-full max-w-48">
+      <button uiSelectTrigger aria-label="Fruit" class="w-full max-w-48">
         <span uiSelectValue placeholder="Select a fruit"></span>
       </button>
       <ng-template hamurSelectPortal>

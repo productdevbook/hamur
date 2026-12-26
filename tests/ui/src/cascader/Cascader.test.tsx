@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Cascader } from '@base-ui/react/cascader'
@@ -1653,6 +1654,7 @@ describe('<Cascader />', () => {
       await openWithInput(user)
       await user.keyboard('japan{End}')
       await fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+      expect(composingKey(input(), 'Enter')).toBe(true)
       expect(onValueChange).not.toHaveBeenCalled()
       expect(input().value).toBe('japan')
     })

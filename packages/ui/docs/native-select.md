@@ -10,4 +10,4 @@ Write `NativeSelectOption`s and `NativeSelectOptGroup`s inside, as `option` and 
 
 | Example | Shows                |
 | ------- | -------------------- |
-| Default | A list of countries. |
+| Default | A task status selector. |

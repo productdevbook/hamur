@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
@@ -496,6 +497,7 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       await typeKeys(expiry(), '1229')
       await focus(expiry())
       await caretAtEnd(expiry())
+      expect(composingKey(expiry(), 'Backspace')).toBe(true)
       await pressDelete(expiry(), 'Backspace')
 
       await keyDown(expiry(), undoKeys(/Mac|iP/.test(navigator.platform)))
@@ -540,6 +542,7 @@ describe.skipIf(!ported)('<PaymentCard />', () => {
       await render(<Card rootProps={{ autoAdvance: true }} />)
       await type(number(), MASTERCARD)
 
+      expect(composingKey(expiry(), 'Backspace')).toBe(true)
       await pressDelete(expiry(), 'Backspace')
       expect(document.activeElement).toBe(number())
       expect(selection(number())).toEqual([19, 19])

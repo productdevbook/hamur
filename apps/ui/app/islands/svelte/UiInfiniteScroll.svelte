@@ -48,7 +48,7 @@
     <InfiniteScrollFeed aria-label="Release notes">
       {#each posts as post, index (post.id)}
         <InfiniteScrollArticle {index} aria-labelledby={`release-${post.id}`}>
-          <h3 id={`release-${post.id}`} class="font-medium">{post.title}</h3>
+          <h2 id={`release-${post.id}`} class="font-medium">{post.title}</h2>
           <p class="text-muted-foreground">{post.body}</p>
         </InfiniteScrollArticle>
       {/each}

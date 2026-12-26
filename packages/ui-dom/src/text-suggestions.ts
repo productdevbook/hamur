@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   REASONS,
   createChangeEventDetails,
   getMentionInputKeyAction,
@@ -350,7 +351,7 @@ export class SuggestionController<Params extends SuggestionParams = SuggestionPa
       metaKey: event.metaKey,
       altKey: event.altKey,
       shiftKey: event.shiftKey,
-      composing: native.isComposing || native.keyCode === 229 || native.which === 229,
+      composing: isComposingKeyEvent(native),
       defaultPrevented: event.defaultPrevented,
       open: this.isOpen(),
       highlighted: store?.state.activeIndex != null,

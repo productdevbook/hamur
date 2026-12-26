@@ -9,5 +9,5 @@ export default function ProgressDemo() {
     return () => clearTimeout(timer)
   })
 
-  return <Progress value={progress()} class="w-[60%]" aria-label="Upload progress" />
+  return <Progress value={progress()} class="w-60 max-w-full" aria-label="Upload progress" />
 }

@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, firePointer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
@@ -1150,6 +1151,7 @@ describe('<FocusTrap />', () => {
       await render(<Page trapProps={{ onActiveChange }} />)
       await focus(byId('name'))
 
+      expect(composingKey(byId('name'), 'Escape')).toBe(true)
       const { prevented } = await keyDown(byId('name'), { key: 'Escape', ...init })
       expect(prevented).toBe(false)
       expect(onActiveChange).not.toHaveBeenCalled()

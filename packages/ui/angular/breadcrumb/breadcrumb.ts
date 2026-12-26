@@ -1,5 +1,6 @@
 import { Component, Directive, computed, input } from '@angular/core'
 import {
+  BreadcrumbCollection as BreadcrumbCollectionPrimitive,
   BreadcrumbEllipsis as BreadcrumbEllipsisPrimitive,
   BreadcrumbItem as BreadcrumbItemPrimitive,
   BreadcrumbLink as BreadcrumbLinkPrimitive,
@@ -164,7 +165,11 @@ class BreadcrumbEllipsis {
   )
 }
 
+@Directive({ selector: 'ng-template[uiBreadcrumbCollection]' })
+class BreadcrumbCollection<T> extends BreadcrumbCollectionPrimitive<T> {}
+
 export {
+  BreadcrumbCollection,
   Breadcrumb,
   BreadcrumbList,
   BreadcrumbItem,

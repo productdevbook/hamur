@@ -12,7 +12,7 @@ import {
   template: `
     <div uiAccordion class="w-md max-w-full" [defaultValue]="['item-1']">
       <div uiAccordionItem value="item-1">
-        <h3 uiAccordionTrigger>Product Information</h3>
+        <h2 uiAccordionTrigger>Product Information</h2>
         <div uiAccordionContent class="flex flex-col gap-4 text-balance">
           <p>
             Our flagship product combines cutting-edge technology with sleek design. Built with
@@ -25,7 +25,7 @@ import {
         </div>
       </div>
       <div uiAccordionItem value="item-2">
-        <h3 uiAccordionTrigger>Shipping Details</h3>
+        <h2 uiAccordionTrigger>Shipping Details</h2>
         <div uiAccordionContent class="flex flex-col gap-4 text-balance">
           <p>
             We offer worldwide shipping through trusted courier partners. Standard delivery takes
@@ -38,7 +38,7 @@ import {
         </div>
       </div>
       <div uiAccordionItem value="item-3">
-        <h3 uiAccordionTrigger>Return Policy</h3>
+        <h2 uiAccordionTrigger>Return Policy</h2>
         <div uiAccordionContent class="flex flex-col gap-4 text-balance">
           <p>
             We stand behind our products with a comprehensive 30-day return policy. If you're not

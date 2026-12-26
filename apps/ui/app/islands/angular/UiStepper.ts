@@ -39,7 +39,7 @@ import {
               <span uiStepperTitle>{{ step.title }}</span>
             </button>
             @if (!last) {
-              <div uiStepperSeparator></div>
+              <div uiStepperSeparator class="max-sm:hidden"></div>
             }
           </li>
         }

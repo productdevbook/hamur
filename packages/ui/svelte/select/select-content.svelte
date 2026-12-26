@@ -19,12 +19,13 @@
     align = 'center',
     alignOffset = 0,
     alignItemWithTrigger = true,
+    positionerProps,
     ...restProps
   }: SelectPopupProps &
     Pick<
       SelectPositionerProps,
       'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-    > & { class?: ClassValue } = $props()
+    > & { positionerProps?: Pick<SelectPositionerProps, 'anchor' | 'positionMethod' | 'collisionBoundary' | 'collisionPadding' | 'sticky' | 'arrowPadding' | 'disableAnchorTracking' | 'collisionAvoidance'>; class?: ClassValue } = $props()
 </script>
 
 <SelectPrimitive.Portal>
@@ -35,6 +36,7 @@
     {alignOffset}
     {alignItemWithTrigger}
     class={selectContentPositionerClassName}
+    {...positionerProps}
   >
     <SelectPrimitive.Popup
       bind:ref

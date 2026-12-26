@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   REASONS,
   WHEEL_PICKER_DEFAULT_VISIBLE_COUNT,
   WHEEL_PICKER_DEFAULTS,
@@ -36,10 +37,10 @@ import type {
 import { styleToString } from '@hamur/ui-core/props'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { scrollToInstantly } from './follow'
-import { FormReset } from './form-reset'
+import { RootFormReset, formOwner, onFormSubmit } from './form-reset'
 import { TYPEAHEAD_RESET_MS } from './popups/constants'
 import { Frame, Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
@@ -463,7 +464,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   let settled: ScrollSettledWatch | null = null
   let repaired: { from: unknown; to: unknown } | null = null
   let scheduled: 'smooth' | 'instant' | null = null
-  let gestureStops: (() => void)[] = []
+  const gestureStops: (() => void)[] = []
   const frame = new Frame()
 
   // -------------------------------------------------------------------------------------------
@@ -647,17 +648,9 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   // -------------------------------------------------------------------------------------------
   // The reader's scroll
 
-  const formOf = () => {
-    if (input) return input.form
-    if (!column) return null
-    const form = options.form
-      ? (column.getRootNode() as Document | ShadowRoot).getElementById?.(options.form)
-      : closest(column, 'form')
-    return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
-  }
-
   const endGesture = () => {
-    for (const stop of gestureStops.splice(0)) stop()
+    for (const stop of gestureStops) stop()
+    gestureStops.length = 0
     gesture = null
     if (drag.stop()) set('dragging', false)
     rest()
@@ -671,6 +664,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     restTop = null
     setScrolling(true)
     if (started || !column) return
+    const control = input ?? column
     gestureStops.push(
       addEventListener(
         ownerDocument(column),
@@ -680,9 +674,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         },
         true,
       ),
+      onFormSubmit(control, () => formOwner(control, options.form), settle),
     )
-    const form = formOf()
-    if (form) gestureStops.push(addEventListener(form, 'submit', (event) => settle(event), true))
   }
 
   /** The reader took over the column's own scroll. */
@@ -843,8 +836,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     }
     schedule(false)
   }
-  const formReset = new FormReset(reset)
-  const syncForm = () => formReset.watch(formOf(), input ?? column)
+  const formReset = new RootFormReset(reset)
+  const syncForm = () => formReset.bind(input ?? column, options.form)
 
   return {
     attachColumn(element, part) {
@@ -980,7 +973,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
       const { key } = event
       if (
         event.defaultPrevented ||
-        event.isComposing ||
+        isComposingKeyEvent(event) ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||

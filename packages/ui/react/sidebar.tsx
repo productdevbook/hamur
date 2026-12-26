@@ -43,6 +43,8 @@ import {
   sidebarSubmenuClassName,
   sidebarTriggerIconClassName,
   sidebarWrapperClassName,
+  sidebarResizeHandleClassName,
+  sidebarSwipeAreaClassName,
 } from '../styles/sidebar.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -614,7 +616,35 @@ function SidebarSubmenuTrigger({
   )
 }
 
+function SidebarResizeHandle({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarPrimitive.ResizeHandle>) {
+  return (
+    <SidebarPrimitive.ResizeHandle
+      data-slot="sidebar-resize-handle"
+      className={cn(sidebarResizeHandleClassName, className)}
+      {...props}
+    />
+  )
+}
+
+function SidebarSwipeArea({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarPrimitive.SwipeArea>) {
+  return (
+    <SidebarPrimitive.SwipeArea
+      data-slot="sidebar-swipe-area"
+      className={cn(sidebarSwipeAreaClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  SidebarSwipeArea,
+  SidebarResizeHandle,
   Sidebar,
   SidebarContent,
   SidebarFooter,

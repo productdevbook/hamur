@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Editable } from '@base-ui/react/editable'
 import { Form } from '@base-ui/react/form'
@@ -831,6 +832,7 @@ describe('<Editable />', () => {
 
       await startEditing(user)
       await user.keyboard('Ada')
+      expect(composingKey(input(), 'Escape')).toBe(true)
       expect(await fireEvent.keyDown(input(), init)).toBe(true)
       expect(input().value).toBe('Ada')
       expect(values(onEditingChange)).toEqual([true])

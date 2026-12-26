@@ -31,3 +31,6 @@ export const drawerFooterClassName = 'mt-auto flex shrink-0 flex-col gap-2 p-4 p
 export const drawerTitleClassName = 'font-medium text-foreground'
 
 export const drawerDescriptionClassName = 'text-sm text-balance text-muted-foreground'
+
+export const drawerSwipeAreaClassName =
+  'fixed z-20 data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'

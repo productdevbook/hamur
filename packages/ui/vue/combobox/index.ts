@@ -12,6 +12,7 @@ export { default as ComboboxGroup } from './ComboboxGroup.vue'
 export { default as ComboboxInput } from './ComboboxInput.vue'
 export { default as ComboboxItem } from './ComboboxItem.vue'
 export { default as ComboboxLabel } from './ComboboxLabel.vue'
+export { default as ComboboxTriggerLabel } from './ComboboxTriggerLabel.vue'
 export { default as ComboboxList } from './ComboboxList.vue'
 export { default as ComboboxSeparator } from './ComboboxSeparator.vue'
 export { default as ComboboxTrigger } from './ComboboxTrigger.vue'
@@ -28,3 +29,5 @@ type ComboboxAnchor = HTMLElement | { $el: HTMLElement | null } | null
 export function useComboboxAnchor(): ShallowRef<ComboboxAnchor> {
   return shallowRef<ComboboxAnchor>(null)
 }
+export { default as ComboboxStatus } from './ComboboxStatus.vue'
+export { default as ComboboxRow } from './ComboboxRow.vue'

@@ -1,7 +1,12 @@
 'use client'
 
 import { Checkbox as CheckboxPrimitive } from '@hamur/ui-react/checkbox'
-import { checkboxClassName, checkboxIndicatorClassName } from '../styles/checkbox.ts'
+import {
+  checkboxCheckClassName,
+  checkboxClassName,
+  checkboxDashClassName,
+  checkboxIndicatorClassName,
+} from '../styles/checkbox.ts'
 import { cn } from '../styles/utils.ts'
 
 function CheckIcon() {
@@ -16,7 +21,8 @@ function CheckIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M20 6 9 17l-5-5" />
+      <path className={checkboxCheckClassName} d="M20 6 9 17l-5-5" />
+      <path className={checkboxDashClassName} d="M5 12h14" />
     </svg>
   )
 }

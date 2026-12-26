@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils'
@@ -965,6 +966,7 @@ describe.skipIf(!ported)('<TransferList />', () => {
       await render(<Filtered />)
       await focus(filter('source'))
       await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', isComposing: true })
+      expect(composingKey(filter('source'), 'ArrowDown')).toBe(true)
       expect(filter('source')).toHaveFocus()
     })
 
@@ -1436,6 +1438,22 @@ describe.skipIf(!ported)('<TransferList />', () => {
 
       expectResetDefaults()
       expect(counts()).toEqual(beforeSecond.map((count) => count + 1))
+    })
+
+    it('resets through the replacement owner in the same task', async () => {
+      const original = document.body.appendChild(document.createElement('form'))
+      original.id = 'owner'
+      cleanups.push(() => original.remove())
+      const onValueChange = vi.fn()
+      const { user } = await render(<Basic rootProps={{ form: 'owner', onValueChange }} />)
+      await user.click(action('moveAllToTarget'))
+      expect(onValueChange.mock.calls[0][0].length).toBeGreaterThan(0)
+      const replacement = document.createElement('form')
+      replacement.id = 'owner'
+      cleanups.push(() => replacement.remove())
+      original.replaceWith(replacement)
+      await resetForm(replacement)
+      expect(onValueChange.mock.calls[1][0]).toEqual([])
     })
 
     it('keeps the moved state when a reset listener calls preventDefault()', async () => {

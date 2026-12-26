@@ -14,7 +14,7 @@ import {
 </script>
 
 <template>
-  <DateRangePicker :visible-months="2">
+  <DateRangePicker :views="['day', 'month', 'year']" :visible-months="2">
     <DateRangePickerControl aria-label="Date range">
       <DateRangePickerInput type="start" />
       <DateRangePickerSeparator />
@@ -25,7 +25,7 @@ import {
     <DateRangePickerPortal>
       <DateRangePickerPositioner>
         <DateRangePickerPopup>
-          <DateRangePickerCalendar :months="2" />
+          <DateRangePickerCalendar views :months="2" />
         </DateRangePickerPopup>
       </DateRangePickerPositioner>
     </DateRangePickerPortal>

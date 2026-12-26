@@ -7,7 +7,7 @@
 
 <ScrollArea class="h-72 w-48 rounded-md border">
   <div class="p-4">
-    <h4 class="mb-4 text-sm leading-none font-medium">Tags</h4>
+    <p class="mb-4 text-sm leading-none font-medium">Tags</p>
     {#each tags as tag (tag)}
       <div class="text-sm">{tag}</div>
       <Separator class="my-2" />

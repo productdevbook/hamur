@@ -1,5 +1,6 @@
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 import {
+  isComposingKeyEvent,
   DEFAULT_GRID_LIST_LABELS,
   DEFAULT_TAGS_INPUT_DELIMITERS,
   REASONS,
@@ -646,7 +647,13 @@ export class TagsInputController {
     const event = toNativeEvent(rawEvent) as KeyboardEvent
     const params = this.getParams()
     const input = (rawEvent.currentTarget ?? this.input) as HTMLInputElement | null
-    if (rawEvent.defaultPrevented || !input || params.disabled) {
+    if (
+      rawEvent.defaultPrevented ||
+      !input ||
+      params.disabled ||
+      this.composing ||
+      isComposingKeyEvent(event)
+    ) {
       return
     }
     const { key } = rawEvent
@@ -657,7 +664,7 @@ export class TagsInputController {
     }
     const expanded = input.getAttribute('aria-expanded') === 'true'
     if (key === 'Enter') {
-      if (event.isComposing || event.keyCode === 229 || rawEvent.ctrlKey || rawEvent.metaKey) {
+      if (rawEvent.ctrlKey || rawEvent.metaKey) {
         return
       }
       if (expanded && input.getAttribute('aria-activedescendant')) {

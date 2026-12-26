@@ -223,6 +223,8 @@ export const soonOf = (built: Set<string>) =>
  * wraps the component of its own name, if the docs have it.
  */
 const HEADLESS_OF: Record<string, string> = {
+  command: 'autocomplete',
+  resizable: 'splitter',
   'dropdown-menu': 'menu',
   'hover-card': 'preview-card',
   'input-otp': 'otp-field',
@@ -237,4 +239,4 @@ export const headlessOf = (name: string) => HEADLESS_OF[name] ?? name
  * (Menu → Dropdown Menu); null when the styled layer has none.
  */
 export const styledOf = (docId: string, names: string[]) =>
-  names.includes(docId) ? docId : (names.find((name) => HEADLESS_OF[name] === docId) ?? null)
+  names.includes(docId) ? docId : (names.find((name) => HEADLESS_OF[name] === docId || (docId === 'radio' && name === 'radio-group')) ?? null)

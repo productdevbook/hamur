@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
+import type { HTMLAttributes, VNode } from 'vue'
 import { Accordion as AccordionPrimitive } from '@hamur/ui-vue/accordion'
 import {
   accordionHeaderClassName,
@@ -9,12 +9,12 @@ import {
 } from '../../styles/accordion.ts'
 import { cn } from '../../styles/utils.ts'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ class?: HTMLAttributes['class']; headerRender?: VNode }>()
 </script>
 
 <!-- lucide's chevrons, inline and hidden from assistive technology. -->
 <template>
-  <AccordionPrimitive.Header :class="accordionHeaderClassName">
+  <AccordionPrimitive.Header :render="props.headerRender" :class="accordionHeaderClassName">
     <AccordionPrimitive.Trigger
       data-slot="accordion-trigger"
       :class="cn(accordionTriggerClassName, props.class)"

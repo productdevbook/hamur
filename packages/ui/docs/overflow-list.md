@@ -10,7 +10,7 @@ A row that shows as many of its items as fit on one line and hides the rest behi
 
 | Example | Shows                                                                                      |
 | ------- | ------------------------------------------------------------------------------------------ |
-| Default | Eight team badges in a frame you can resize, with a "5 more" menu listing the hidden ones. |
+| Default | Eight team badges. The menu count changes with the available width. |
 
 ## Notes
 

@@ -244,6 +244,21 @@ describe('<PasswordInput.Root />', () => {
       },
     )
 
+    it('ignores a surrounding form when the named owner is absent', async () => {
+      const onVisibleChange = vi.fn()
+      const { user } = await render(
+        <LoginForm
+          rootProps={{ defaultVisible: true }}
+          inputProps={{ form: 'absent' }}
+          onVisibleChange={onVisibleChange}
+        />,
+      )
+      expect(input().form).toBeNull()
+      await user.click(screen.getByText('submit'))
+      expect(onVisibleChange).not.toHaveBeenCalled()
+      expect(input()).toHaveAttribute('type', 'text')
+    })
+
     it('hides on submit after the named form is replaced', async () => {
       const onVisibleChange = vi.fn()
       await render(

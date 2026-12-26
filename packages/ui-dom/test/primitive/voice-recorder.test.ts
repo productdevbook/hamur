@@ -622,6 +622,20 @@ describe('the voice recorder primitive in the DOM', () => {
   })
 
   describe('Escape', () => {
+    it('ignores a composing Escape', async () => {
+      const rendered = render({})
+      await record(rendered)
+      const event = new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Escape',
+        keyCode: 229,
+      })
+      expect(rendered.trigger.dispatchEvent(event)).toBe(true)
+      await tick()
+      expect(rendered.phase()).toBe('recording')
+    })
+
     it('stops and keeps, and does not reach a dialog around', async () => {
       const onValueChange = vi.fn()
       const rendered = render({ onValueChange })

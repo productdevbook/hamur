@@ -6,6 +6,8 @@ Two fields the reader types a start date and an end date into, with a button tha
 
 The parts are the [Date Picker](/ui/components/date-picker)'s with a start and an end: put two `DateRangePickerInput`s in the `DateRangePickerControl`, `type="start"` and `type="end"`, with a `DateRangePickerSeparator` between them (an en dash by default), then `DateRangePickerClear` and `DateRangePickerTrigger`. The popup is a `DateRangePickerPortal`, `DateRangePickerPositioner`, `DateRangePickerPopup` and `DateRangePickerCalendar`, which picks the range in two presses. The value is `{ start, end }`, ISO date strings, or `null`. `visibleMonths` on the root and `months` on the calendar show more than one month; `DateRangePickerPreset` takes a function of today that returns a range, and `DateRangePickerClose` closes the popup. An end typed before the start is not swapped: the end field is marked invalid and the picker's value is `null` until it is fixed. The rest is the headless [Date Range Picker](/docs/date-range-picker)'s.
 
+To switch between days, months and years, set `views` on `DateRangePicker` to `['day', 'month', 'year']` and enable `views` on `DateRangePickerCalendar`. In Angular the calendar reads the root setting directly.
+
 ## Examples
 
 | Example | Shows                                               |

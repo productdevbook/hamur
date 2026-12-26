@@ -6,7 +6,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -109,7 +108,7 @@ docs show it in a block: `absolute h-full` keeps it inside the provider's box. -
     >
       <Sidebar class="absolute h-full">
         <SidebarContent>
-          <SidebarNav aria-label="Main">
+          <SidebarNav aria-label="Example application">
             <SidebarGroup>
               <SidebarGroupLabel>Application</SidebarGroupLabel>
               <SidebarGroupContent>
@@ -139,11 +138,11 @@ docs show it in a block: `absolute h-full` keeps it inside the provider's box. -
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset>
+      <div class="relative flex w-full flex-1 flex-col bg-background">
         <header class="flex h-12 items-center px-2">
           <SidebarTrigger />
         </header>
-      </SidebarInset>
+      </div>
     </SidebarProvider>
   </TooltipProvider>
 </template>

@@ -42,6 +42,7 @@ export const hasUiExample = (library: UiLibrary, id: string): boolean => keyOf(l
 export function shownExample(text: string, library: UiLibrary): string {
   const own = `@hamur/ui/${library}/`
   return text
+    .replaceAll(/(?:\.\.\/)+ui-examples\/app\/assets\//g, './')
     .replaceAll(`'${own}`, library === 'svelte' ? "'#lib/components/ui/" : "'@/components/ui/")
     .replace('export default class Example', 'export class Example')
 }

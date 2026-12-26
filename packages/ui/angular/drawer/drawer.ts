@@ -7,6 +7,7 @@ import {
   DrawerPopup as DrawerPopupPrimitive,
   DrawerPortal as DrawerPortalPrimitive,
   DrawerRoot as DrawerPrimitive,
+  DrawerSwipeArea as DrawerSwipeAreaPrimitive,
   DrawerTitle as DrawerTitlePrimitive,
   DrawerTrigger as DrawerTriggerPrimitive,
   DrawerViewport as DrawerViewportPrimitive,
@@ -21,6 +22,7 @@ import {
   drawerSwipeHandleClassName,
   drawerTitleClassName,
   drawerViewportClassName,
+  drawerSwipeAreaClassName,
 } from '../../styles/drawer.ts'
 import { cn } from '../../styles/utils.ts'
 
@@ -244,7 +246,23 @@ class DrawerDescription {
   )
 }
 
+@Directive({
+  selector: '[uiDrawerSwipeArea]',
+  hostDirectives: [
+    {
+      directive: DrawerSwipeAreaPrimitive,
+      inputs: ['id', 'disabled', 'swipeDirection', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'drawer-swipe-area', '[class]': 'computedClass()' },
+})
+class DrawerSwipeArea {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(drawerSwipeAreaClassName, this.userClass()))
+}
+
 export {
+  DrawerSwipeArea,
   Drawer,
   DrawerPortal,
   DrawerOverlay,

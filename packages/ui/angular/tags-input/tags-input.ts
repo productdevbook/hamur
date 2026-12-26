@@ -64,6 +64,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'labels',
         'className',
         'styleFn',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: ['valueChange', 'inputValueChange', 'tagReject'],
     },

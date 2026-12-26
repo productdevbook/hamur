@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from './hotkeys'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
 import type { Props } from './props'
@@ -33,7 +34,7 @@ export function getEditKeyAction(
   event: EditKeyEvent,
   options: { multiline: boolean; submitMode: EditableSubmitMode },
 ): EditKeyAction {
-  if (event.isComposing || event.keyCode === 229) {
+  if (isComposingKeyEvent(event as KeyboardEvent)) {
     return 'none'
   }
   if (event.key === 'Escape') {
