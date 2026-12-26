@@ -4,7 +4,8 @@ import { dirname, isAbsolute, join, resolve } from "node:path"
 import { CSS_TARGET } from "../build/css-targets.ts"
 
 const BRIDGE = join(import.meta.dir, "bridge.ts")
-const SERVE_STATIC = /^\s*\[\s*serve\.static\s*\]\s*(#.*)?$/
+/** The header of `[serve.static]` or of a table below it. */
+const SERVE_STATIC = /^\s*\[\[?\s*(?:serve|"serve"|'serve')\s*\.\s*(?:static|"static"|'static')\s*[.\]]/
 const TABLE = /^\s*\[/
 
 /** The path with its symlinks resolved, or as given when it does not exist. */
