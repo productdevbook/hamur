@@ -83,6 +83,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { linkFileUpload } from './file-upload-link'
 import { FormReset } from './form-reset'
+import { getControlById } from './label'
 import { HoldOrLatchController } from './hold-or-latch'
 import { writeInputFiles } from './input-files'
 import { LiveStatus } from './live-status'
@@ -488,7 +489,7 @@ export class VoiceRecorderController {
 
   /** Follows the Field label: a press on it focuses the Trigger. */
   syncLabel(id: string | undefined) {
-    const label = id && this.root ? ownerDocument(this.root).getElementById(id) : null
+    const label = id && this.root ? getControlById(this.root, id) : null
     if (label === this.label) return
     this.label?.removeEventListener('click', this.handleLabelClick)
     this.label = label

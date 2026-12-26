@@ -176,6 +176,7 @@ export class SliderControlController {
   private styles: CSSStyleDeclaration | null = null
   // A number that uniquely identifies the current finger in the touch session.
   private touchId: number | null = null
+  private pointerId: number | null = null
 
   /** The document the session's listeners are on; none before a press, as on the server. */
   private sessionDocument: Document | null = null
@@ -228,7 +229,11 @@ export class SliderControlController {
 
   syncDisabled(disabled: boolean) {
     if (disabled) {
+      this.focusFrame.cancel()
       this.stopListening()
+      this.resetPressedThumb()
+      const params = this.getParams()
+      if (params.dragging) params.setDragging(false)
     }
   }
 
@@ -387,6 +392,7 @@ export class SliderControlController {
   }
 
   private handleTouchMove = (nativeEvent: TouchEvent | PointerEvent) => {
+    if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
     const fingerCoords = getFingerCoords(nativeEvent, this.touchId)
 
     if (fingerCoords == null) {
@@ -418,7 +424,13 @@ export class SliderControlController {
   }
 
   private handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent) => {
-    if (getFingerCoords(nativeEvent, this.touchId) == null) {
+    if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
+    const canceledAll =
+      nativeEvent.type === 'touchcancel' &&
+      'changedTouches' in nativeEvent &&
+      !nativeEvent.changedTouches.length &&
+      !nativeEvent.touches.length
+    if (!canceledAll && getFingerCoords(nativeEvent, this.touchId) == null) {
       return
     }
 
@@ -438,11 +450,6 @@ export class SliderControlController {
 
     if (this.currentInteractionValue != null) {
       params.commit(this.currentInteractionValue, params.lastChangeReasonRef.current, nativeEvent)
-    }
-
-    const control = params.control
-    if ('pointerType' in nativeEvent && control?.hasPointerCapture(nativeEvent.pointerId)) {
-      control.releasePointerCapture(nativeEvent.pointerId)
     }
 
     params.pressedThumbIndexRef.current = -1
@@ -466,7 +473,7 @@ export class SliderControlController {
     this.pointerGesture = false
 
     const params = this.getParams()
-    if (params.disabled) {
+    if (params.disabled || this.touchId != null || (this.pointerId != null && !startedByPointer)) {
       return
     }
 
@@ -517,6 +524,10 @@ export class SliderControlController {
     doc?.removeEventListener('touchend', this.handleTouchEnd)
     doc?.removeEventListener('touchcancel', this.handleTouchEnd)
     this.sessionDocument = null
+    if (this.pointerId != null && params.control?.hasPointerCapture?.(this.pointerId)) {
+      params.control.releasePointerCapture(this.pointerId)
+    }
+    this.pointerId = null
     this.touchId = null
     params.pressedValuesRef.current = null
     this.currentInteractionValue = null
@@ -525,6 +536,7 @@ export class SliderControlController {
 
   /** Starts a press, drag or track press on a `pointerdown` in the control. */
   pointerDown(event: SliderPointerDownEvent) {
+    if (this.sessionDocument && this.pointerId !== event.nativeEvent.pointerId) return
     // Replace a flag left by a cancelled gesture that had no `touchstart` to consume it.
     this.pointerGesture = false
     const params = this.getParams()
@@ -576,6 +588,7 @@ export class SliderControlController {
       this.setValueFromPointer(finger, 'track-press', event.nativeEvent)
     }
 
+    this.pointerId = event.nativeEvent.pointerId
     if (event.nativeEvent.pointerId) {
       control.setPointerCapture(event.nativeEvent.pointerId)
     }
@@ -585,8 +598,8 @@ export class SliderControlController {
     this.pointerGesture = isTouchLikePointerType(event.pointerType)
     const doc = (this.sessionDocument = ownerDocument(control))
     doc.addEventListener('pointermove', this.handleTouchMove, { passive: true })
-    doc.addEventListener('pointerup', this.handleTouchEnd, { once: true })
-    doc.addEventListener('pointercancel', this.handlePointerCancel, { once: true })
+    doc.addEventListener('pointerup', this.handleTouchEnd)
+    doc.addEventListener('pointercancel', this.handlePointerCancel)
   }
 }
 
@@ -1268,15 +1281,16 @@ function createSliderRuntime(context: {
       rootCommit()
       return () => stop?.()
     },
-    attachControl(el, part) {
+    attachControl(el) {
       control = el as HTMLElement
       controller.captureStyles(control)
       const unmount = controller.mount()
-      const sync = () => controller.syncDisabled(isDisabled(state, options))
-      const stop = part.watchProps?.(sync)
-      sync()
+      const stop = instance.watch((tracker) => {
+        const view = instance.view(tracker)
+        controller.syncDisabled(isDisabled(view.state as SliderView, view.options as SliderOptions))
+      })
       return () => {
-        stop?.()
+        stop()
         unmount()
         if (control === el) control = null
       }

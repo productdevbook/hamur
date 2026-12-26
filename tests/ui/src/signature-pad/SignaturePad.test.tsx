@@ -11,6 +11,7 @@ import {
 } from '@base-ui/react/signature-pad'
 import { Fieldset } from '@base-ui/react/fieldset'
 import { createRenderer, isJSDOM } from '#test-utils'
+import { shadowContainer } from '../neutral/shadow'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import { afterReset, cancelledReset } from '../neutral/formReset'
 import {
@@ -1736,6 +1737,13 @@ describe('<SignaturePad />', () => {
       expect(root()).not.toHaveAttribute('data-dirty')
       await user.click(clearButton())
       expect(root()).toHaveAttribute('data-dirty')
+    })
+
+    it('focuses the control from a Field label inside a shadow root', async () => {
+      const { shadow, container } = shadowContainer()
+      const { user } = await render(<Page />, { container })
+      await user.click(container.querySelector<HTMLElement>('[data-testid="label"]')!)
+      expect(shadow.activeElement).toBe(container.querySelector('[data-testid="control"]'))
     })
 
     it('a press on the Field label focuses the Control and draws nothing', async () => {

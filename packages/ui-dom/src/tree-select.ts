@@ -6,6 +6,7 @@ import {
   getTreeSelectTriggerAriaProps,
   getTreeSelectValueText,
   getTreeSelectedValues,
+  isComposingKeyEvent,
   isTreeDirty,
   isTreeFilled,
   shouldTreeSelectCloseOnSelect,
@@ -653,7 +654,7 @@ const treeSelectSlots = (slot: any) => {
         keydown: (event: KeyboardEvent, part: PartContext) => {
           const input = part.el as HTMLInputElement
           const [state, options] = [part.state as TreeSelectView, part.options as TreeSelectOptions]
-          if (!options.open || event.key === 'Tab') return
+          if (!options.open || event.key === 'Tab' || isComposingKeyEvent(event)) return
           if (event.key === 'Escape' && input.value !== '') {
             event.preventDefault()
             event.stopPropagation()

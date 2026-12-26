@@ -131,6 +131,26 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       expect(screen.getByTestId('formatted')).not.toHaveTextContent('Today')
     })
 
+    it('updates Today when switching time zones after local midnight', async () => {
+      const morning = Date.UTC(2026, 0, 5, 7)
+      const now = vi.spyOn(Date, 'now').mockReturnValue(morning)
+      try {
+        const { setProps } = await render(
+          <MessageThread.Root locale="en-US" timeZone="UTC">
+            <MessageThread.DateSeparator data-testid="day" date={morning} />
+          </MessageThread.Root>,
+        )
+        await flush()
+        expect(screen.getByTestId('day')).toHaveTextContent('Today')
+        now.mockReturnValue(morning + 2 * 60 * 60 * 1000)
+        await setProps({ timeZone: 'America/Los_Angeles' })
+        await flush()
+        expect(screen.getByTestId('day')).toHaveTextContent('Yesterday')
+      } finally {
+        now.mockRestore()
+      }
+    })
+
     it('uses the labels given', async () => {
       await render(
         <Thread
@@ -707,6 +727,15 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       await settle()
       return result
     }
+
+    it('finds a virtual message whose id is also a later row key', async () => {
+      const actionsRef = { current: null as any }
+      await open({ messages: [message('message-20'), ...many], rootProps: { actionsRef } })
+      await act(async () => actionsRef.current.scrollToMessage('message-20', { focus: true }))
+      await settle()
+      await settle()
+      expect(item('message-20')).toHaveFocus()
+    })
 
     it('jumps to a message that is not mounted and focuses it', async () => {
       const actionsRef = { current: null as any }

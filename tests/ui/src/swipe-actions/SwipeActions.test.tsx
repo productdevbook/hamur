@@ -562,6 +562,18 @@ describe.skipIf(!ported)('<SwipeActions />', () => {
   })
 
   describe('prop: disabled', () => {
+    it('returns to rest when disabled mid-drag', async () => {
+      const onOpenSideChange = vi.fn()
+      const { setProps } = await render(<Page rootProps={{ onOpenSideChange }} />)
+      const gesture = await drag(link(), [-50, -100])
+      expect(root()).toHaveAttribute('data-swiping')
+      await setProps({ rootProps: { disabled: true, onOpenSideChange } })
+      await gesture.release()
+      expect(onOpenSideChange).not.toHaveBeenCalled()
+      expect(offset()).toBe('0px')
+      expect(root()).not.toHaveAttribute('data-swiping')
+    })
+
     it('takes no swipe and disables the buttons', async () => {
       await render(<Page rootProps={{ disabled: true }} />)
 
