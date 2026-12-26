@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer } from '#test-utils'
@@ -125,6 +126,7 @@ describe('PromptInput', () => {
       const onSubmit = vi.fn()
       await render(<Prompt rootProps={{ onSubmit }} />)
       await typeText(input(), 'Hello')
+      expect(composingKey(input(), 'Enter')).toBe(true)
       expect(await key(input(), 'Enter', { keyCode: 229 })).toBe(true)
       expect(onSubmit).not.toHaveBeenCalled()
     })

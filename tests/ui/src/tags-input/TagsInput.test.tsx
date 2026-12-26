@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { TagsInput } from '@base-ui/react/tags-input'
 import { Autocomplete } from '@base-ui/react/autocomplete'
@@ -641,6 +642,7 @@ describe('<TagsInput />', () => {
       const { user } = await render(<Topics tags={[]} rootProps={{ onValueChange }} />)
 
       await user.type(input(), 'react')
+      expect(composingKey(input(), 'Enter')).toBe(true)
       expect(await fireEvent.keyDown(input(), init)).toBe(true)
       expect(onValueChange).not.toHaveBeenCalled()
       expect(input().value).toBe('react')

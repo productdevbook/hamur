@@ -240,6 +240,10 @@ describe('LongPressController', () => {
         },
       },
       {
+        name: 'Escape with legacy composition',
+        act: () => keydown('Escape', { which: 229 }),
+      },
+      {
         name: 'Escape in a composition',
         act: () => keydown('Escape', { isComposing: true }),
       },

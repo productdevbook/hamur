@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Drawer } from '@base-ui/react/drawer'
@@ -617,6 +618,7 @@ describe('<DrillDownMenu />', () => {
       await render(<Menu rootProps={{ defaultPath: ['men'], onPathChange }} />)
       await focus(back('men'))
 
+      expect(composingKey(back('men'), 'Escape')).toBe(true)
       for (const key of ['Escape', 'ArrowLeft', 'ArrowDown']) {
         expect(await press(back('men'), key, init)).toBe(true)
       }

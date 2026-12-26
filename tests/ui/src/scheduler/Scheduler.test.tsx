@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
@@ -1173,6 +1174,7 @@ describe.skipIf(!ported)('<Scheduler />', () => {
       await render(<Week />)
       await focus(slot(TUE('09:00')))
 
+      expect(composingKey(slot(TUE('09:00')), 'ArrowRight')).toBe(true)
       await pressKey('ArrowRight', { isComposing: true })
 
       expect(slot(TUE('09:00'))).toHaveFocus()

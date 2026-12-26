@@ -149,6 +149,7 @@ describe('HoldOrLatchController', () => {
   })
 
   it('ends a key hold when focus leaves the button, and a composing key starts none', () => {
+    key('keydown', 'Enter', { keyCode: 229 })
     key('keydown', 'Enter', { isComposing: true })
     expect(params.onStart).not.toHaveBeenCalled()
     button.focus()

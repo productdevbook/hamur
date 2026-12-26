@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { WheelPicker } from '@base-ui/react/wheel-picker'
@@ -541,6 +542,7 @@ describe('<WheelPicker />', () => {
       await focusSelected(hours())
 
       expect((await keydown('Enter')).defaultPrevented).toBe(false)
+      expect(composingKey(document.activeElement!, 'ArrowDown')).toBe(true)
       expect((await keydown('ArrowDown', { ctrlKey: true })).defaultPrevented).toBe(false)
       expect((await keydown(' ')).defaultPrevented).toBe(true)
       expect(onValueChange).not.toHaveBeenCalled()

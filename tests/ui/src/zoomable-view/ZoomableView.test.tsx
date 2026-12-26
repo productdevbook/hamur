@@ -1,3 +1,4 @@
+import { composingKey } from '../neutral/composingKey'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
@@ -234,6 +235,7 @@ describe('<ZoomableView />', () => {
       const onZoomChange = vi.fn()
       await render(<View rootProps={{ onZoomChange }} />)
 
+      expect(composingKey(viewport(), '+')).toBe(true)
       expect(await key(viewport(), '+')).toBe(false)
       await key(viewport(), '=')
       expect(zoom()).toBe(2)

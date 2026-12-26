@@ -105,6 +105,13 @@ describe('HoldDrag', () => {
   it('ignores moves after Escape and tells the release', () => {
     create(0)
     press('mouse')
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      keyCode: 229,
+      bubbles: true,
+      cancelable: true,
+    })
+    expect(surface.dispatchEvent(composing)).toBe(true)
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     surface.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
