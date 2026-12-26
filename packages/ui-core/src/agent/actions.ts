@@ -60,6 +60,9 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  }
  if(kind==='image-cropper'&&(next.width<=0||next.height<=0||next.x<0||next.y<0))return
  if(kind==='splitter'&&(!before||Object.keys(next).length!==Object.keys(before).length||Object.keys(next).some(k=>!Object.hasOwn(before,k)||next[k]<0)))return
+ if(key==='snapPoint'&&!options.snapPoints?.includes(next))return
+ if(key==='width'&&(next<=0||next<options.minWidth||next>options.maxWidth))return
+ if(kind.startsWith('color-')&&key==='value'&&next!==null&&!/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(next))return
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(control)return control.write(next)
@@ -77,6 +80,11 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(applied)options.onValueCommitted?.(next,details)
  return applied
  }
+ if(key==='snapPoint')return api.setActiveSnapPoint(next,details)
+ if(kind==='spotlight'&&key==='value')return api.changeQuery(next,details)
+ if(kind==='autocomplete'&&key==='value')return api.rootController.setInputValue(next,details)
+ if(kind==='color-picker'&&key==='value')return api.setRaw(next,details)
+ if(kind==='color-swatch-picker')return api.select(next,details)
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open')return api.setOpen(next,details)
  if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)
