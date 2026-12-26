@@ -1,4 +1,3 @@
-import { isElement } from '@floating-ui/utils/dom'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
@@ -34,18 +33,15 @@ export class FormReset {
 
   /** Watches the form that owns `input`; `null` lets go. */
   sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
-    this.watch(input?.form ?? null, input)
+    this.watch(input?.form ?? null, input, input as HTMLInputElement | null | undefined)
   }
 
   /** Watches `form`; another form, or `null`, drops the reset that waits. */
-  watch(form: HTMLFormElement | null, control?: object | null) {
+  watch(form: HTMLFormElement | null, control?: object | null, owned?: HTMLInputElement | null) {
     if (this.control && (control !== this.control || form !== this.form)) {
       pendingByControl.delete(this.control)
     }
-    const root =
-      isElement(control) && 'form' in control && control.hasAttribute('form')
-        ? control.getRootNode()
-        : null
+    const root = owned?.hasAttribute?.('form') ? owned.getRootNode() : null
     if (root !== this.ownerRoot) {
       this.ownerRoot?.removeEventListener('reset', this.refreshOwner, true)
       this.ownerRoot = root
