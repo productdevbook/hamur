@@ -385,9 +385,9 @@
     },
     "duration-field": {
       "version": "0.1.0",
-      "hash": "d6f0608087a820233886c556043a43f0e56a0a3d5a04a60a11f6b471ccfaa14d",
+      "hash": "864e8d0647819fb241b614e10d79b83062b9d0d2197ddeab9101145df10b379f",
       "versions": {
-        "0.1.0": "d6f0608087a820233886c556043a43f0e56a0a3d5a04a60a11f6b471ccfaa14d"
+        "0.1.0": "864e8d0647819fb241b614e10d79b83062b9d0d2197ddeab9101145df10b379f"
       }
     },
     "editable": {
@@ -1766,9 +1766,9 @@
     },
     "duration-field": {
       "version": "0.1.0",
-      "hash": "3b53ab2940b71a9b2967dd99a695a9eacb3a07078b7f39dbc269066e057d39e3",
+      "hash": "2e1b39ea426775ed928161a97d32529d5c3a627e323ddd9f81fe7b394b335334",
       "versions": {
-        "0.1.0": "3b53ab2940b71a9b2967dd99a695a9eacb3a07078b7f39dbc269066e057d39e3"
+        "0.1.0": "2e1b39ea426775ed928161a97d32529d5c3a627e323ddd9f81fe7b394b335334"
       }
     },
     "editable": {
@@ -3147,9 +3147,9 @@
     },
     "duration-field": {
       "version": "0.1.0",
-      "hash": "1618552d46d4d21a3b2e0280b92d6ee8bc290b3dd653e72a7d13e7d57a6b3e0b",
+      "hash": "bbf6efe012c897e18e837f4079d2631c37e07b5f564bc495f2a68f3274fa4ce0",
       "versions": {
-        "0.1.0": "1618552d46d4d21a3b2e0280b92d6ee8bc290b3dd653e72a7d13e7d57a6b3e0b"
+        "0.1.0": "bbf6efe012c897e18e837f4079d2631c37e07b5f564bc495f2a68f3274fa4ce0"
       }
     },
     "editable": {
@@ -4528,9 +4528,9 @@
     },
     "duration-field": {
       "version": "0.1.0",
-      "hash": "502866a0460edb6705a0f2a99ee4dc750787e50708efb12b0a4d431ac0058ed8",
+      "hash": "157a5ff71b0d1db35a377a6cc8121f20f88a98afff54b4c7e6e1429680a7a6f7",
       "versions": {
-        "0.1.0": "502866a0460edb6705a0f2a99ee4dc750787e50708efb12b0a4d431ac0058ed8"
+        "0.1.0": "157a5ff71b0d1db35a377a6cc8121f20f88a98afff54b4c7e6e1429680a7a6f7"
       }
     },
     "editable": {
@@ -5909,9 +5909,9 @@
     },
     "duration-field": {
       "version": "0.1.0",
-      "hash": "c8ae7fc06df07470916b90009ef53bc78ddf38dbc604182a47ad33115a3255e4",
+      "hash": "d2b9de7826b77789671df35192d240ed1cbd7230da0de1dd201c184a2adce92f",
       "versions": {
-        "0.1.0": "c8ae7fc06df07470916b90009ef53bc78ddf38dbc604182a47ad33115a3255e4"
+        "0.1.0": "d2b9de7826b77789671df35192d240ed1cbd7230da0de1dd201c184a2adce92f"
       }
     },
     "editable": {
