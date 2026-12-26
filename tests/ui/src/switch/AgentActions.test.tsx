@@ -7,6 +7,7 @@ import { Collapsible } from '#controls/collapsible'
 import { createAgent } from '../../../../packages/ui-dom/src/agent/index'
 
 import { Input } from '#controls/input'
+import { SearchField } from '#controls/search-field'
 import { Slider } from '#controls/slider'
 import { Popover } from '#controls/popover'
 import { Listbox } from '#controls/listbox'
@@ -31,6 +32,28 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('writes only to the search field’s own input', async () => {
+    await render(
+      <SearchField.Root>
+        <Input aria-label="Other" />
+        <SearchField.Input aria-label="Search" />
+      </SearchField.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const { ref } = agent.query({ kind: 'search-field' }).entries[0]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref, action: 'setValue', args: { value: 'Oslo' } }],
+        })
+        expect(document.querySelector('[aria-label=Other]')).toHaveValue('')
+        expect(result.ok).toBe(true)
+        expect(document.querySelector('[aria-label=Search]')).toHaveValue('Oslo')
+      })
+    } finally {
+      agent.destroy()
+    }
+  })
   it('omits ambiguous choices with the same value', async () => {
     await render(
       <Select.Root

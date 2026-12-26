@@ -313,9 +313,16 @@ export function createPageReader(
     },
     control(part) {
       const el = part.el
-      const input = el.matches('input,textarea')
-        ? el
-        : el.querySelector('input:not([type=hidden]),textarea')
+      const input =
+        part.instance.primitive.name === 'search-field'
+          ? Array.from(realm.parts.keys()).find(
+              (p) =>
+                p.instance.primitive.name === 'search-field-input' &&
+                (p.state as { root?: { instance: unknown } }).root?.instance === part.instance,
+            )?.el
+          : el.matches('input,textarea')
+            ? el
+            : el.querySelector('input:not([type=hidden]),textarea')
       if (
         !input ||
         !input.isConnected ||
