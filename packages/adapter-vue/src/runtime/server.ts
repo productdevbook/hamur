@@ -30,7 +30,7 @@ installKeepAlive(keepAlive)
 /** A throw no `ErrorBoundary` caught fails the render, so the handler answers the error page with its status. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   resetAnnouncerClaims(ctx.app)
-  const root = createRoot(ctx)
+  const root = createRoot(ctx, true)
   const app = createSSRApp(root.component)
   root.install(app)
   const headPatches: Array<() => void> = []
