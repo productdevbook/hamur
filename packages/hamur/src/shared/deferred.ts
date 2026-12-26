@@ -23,11 +23,13 @@ export function settledOf<T>(promise: PromiseLike<T>): Settled<T> | undefined {
 export function deferredEntries(
   reads: Record<string, unknown>,
 ): Array<{ level: string; read: string; promise: Promise<unknown> }> {
-  return Object.entries(reads).flatMap(([level, values]) =>
-    Object.entries(values as Record<string, unknown>).flatMap(([read, value]) =>
-      value instanceof Promise ? [{ level, read, promise: value }] : [],
-    ),
-  )
+  const pending = []
+  for (const [level, values] of Object.entries(reads)) {
+    for (const [read, value] of Object.entries(values as Record<string, unknown>)) {
+      if (value instanceof Promise) pending.push({ level, read, promise: value as Promise<unknown> })
+    }
+  }
+  return pending
 }
 
 /** The `deferred` sink of a payload's `stringify`: every promise of `reads`, numbered in order. */
