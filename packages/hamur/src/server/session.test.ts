@@ -2510,3 +2510,21 @@ describe("the default session cookie is __Host-hamur-session", () => {
     for (const line of written) expect(line).toEndWith("; Path=/; HttpOnly; Secure; SameSite=Lax")
   })
 })
+
+test("reading empty session data needs no id until it is read or written", async () => {
+  const e = event()
+  const uuid = spyOn(crypto, "randomUUID")
+  try {
+    const session = await useSession(e, { password })
+    expect(session.data).toEqual({})
+    expect(storedSessionId(session)).toBeUndefined()
+    expect(uuid).not.toHaveBeenCalled()
+    const id = session.id
+    expect(uuid).toHaveBeenCalledTimes(1)
+    await session.update({ user: "ada" })
+    expect(storedSessionId(session)).toBe(id)
+    expect(session.id).toBe(id)
+  } finally {
+    uuid.mockRestore()
+  }
+})
