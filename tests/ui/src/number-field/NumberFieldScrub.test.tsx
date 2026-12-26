@@ -31,6 +31,15 @@ describe('Number Field scrubbing', () => {
     expect(root).not.toHaveAttribute('data-scrubbing')
   })
 
+  it('ends a scrub when the field becomes read-only', async () => {
+    const { root, setProps, onValueCommitted } = await start()
+    await setProps({ readOnly: true })
+    expect(root).not.toHaveAttribute('data-scrubbing')
+    await setProps({ readOnly: false })
+    await fireEvent.pointerUp(document.body, touch)
+    expect(onValueCommitted).not.toHaveBeenCalled()
+  })
+
   it('ends a canceled scrub without committing', async () => {
     const { root, onValueCommitted } = await start()
     await fireEvent.pointerCancel(document.body, touch)

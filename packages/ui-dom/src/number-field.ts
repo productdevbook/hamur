@@ -1020,6 +1020,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       // followed while scrubbing.
       const update = () => {
         const locked = isLocked()
+        if (locked) scrub.dispose()
         const props = (part.props ?? {}) as ScrubFlags
         if (!stopTouch === !locked) {
           stopTouch?.()
@@ -1036,9 +1037,15 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       }
       const area = { scrub, update }
       scrubAreas.set(el, area)
-      update()
+      const stopOptions = instance.watch((tracker) => {
+        const view = instance.view(tracker)
+        const current = view.options as NumberFieldOptions
+        void [isDisabled(view.state as unknown as NumberFieldView, current), current.readOnly]
+        update()
+      })
       const stop = part.watchProps?.(update)
       return () => {
+        stopOptions()
         stop?.()
         stopTouch?.()
         stopGlobal?.()
