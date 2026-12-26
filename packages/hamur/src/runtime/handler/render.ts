@@ -1,3 +1,4 @@
+import { keepsImports } from "../../shared/memo-import.ts"
 import type {
   AdapterServerEntry,
   Payload,
@@ -399,6 +400,16 @@ function routeAssetTags(
   return tags
 }
 
+const modulesByChain = new WeakMap<LazyRoute[], Awaited<ReturnType<typeof loadModules>>>()
+
+/** Keep only module namespaces. Loading folder configs also reads their current meta exports. */
+async function pageModules(chain: LazyRoute[]) {
+  if (!keepsImports() || chain.some((route) => route.folderConfig?.length)) return loadModules(chain)
+  let modules = modulesByChain.get(chain)
+  if (!modules) modulesByChain.set(chain, (modules = await loadModules(chain)))
+  return modules
+}
+
 /** What answers a URL no page matches; a marked request (the static 404 page) gets the root not-found component. */
 function notFoundMatch(context: PageRenderContext, url: URL, marked: boolean): NotFoundMatch | undefined {
   const { rootNotFound, baseURL, notFoundTable } = context
@@ -559,7 +570,7 @@ export async function pageResponse(
   const full = isFullPayload(inputOf(event))
   const base = rule.ssr ?? (ssr || isFullRender(inputOf(event)))
   const shell = island || full ? undefined : knownShell(base, chain)
-  const modules = shell ?? (await loadModules(chain))
+  const modules = shell ?? (await pageModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
   if (dev) {
     for (const line of emptySlots(match)) {
@@ -907,7 +918,7 @@ export async function pageResponse(
         loadAppRoot(appRootOf(appRoot, meta)),
         loadBoundaries(chain),
         loadTemplates(chain),
-        loadSlots(match),
+        match.slots?.length ? loadSlots(match) : [],
         dataOnlyAt === undefined ? undefined : loadPending(chain[dataOnlyAt]!),
       ])
       if (dataOnlyAt !== undefined) payload.dataOnly = chain[dataOnlyAt]!.name

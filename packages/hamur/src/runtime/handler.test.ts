@@ -6760,6 +6760,35 @@ describe("kept imports", () => {
     }
   }
 
+  test("a kept route reads the current folder meta, template and boundary exports", async () => {
+    keepImports(true)
+    const folder = { meta: { title: "first" } }
+    const template = { default: "template-one" }
+    const boundary = { default: "boundary-one" }
+    const handler = createAppHandler({
+      routes: [
+        {
+          ...route("home", "/"),
+          folderConfig: [async () => folder],
+          template: async () => template,
+          error: async () => boundary,
+        },
+      ],
+      adapter: {
+        render: async ({ route, tree }) => ({
+          body: [route.meta.title, tree.components[0]?.component, tree.components[1]?.boundary?.error].join("/"),
+        }),
+      },
+      rootId: "r",
+    })
+    const get = async () => (await handler.fetch(new Request("http://localhost/"))).text()
+    expect(await get()).toContain("first/template-one/boundary-one")
+    folder.meta = { title: "second" }
+    template.default = "template-two"
+    boundary.default = "boundary-two"
+    expect(await get()).toContain("second/template-two/boundary-two")
+  })
+
   test("a prepared read calls the current handler export", async () => {
     keepImports(true)
     let rows = async () => "first rows"

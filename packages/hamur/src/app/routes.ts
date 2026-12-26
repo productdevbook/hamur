@@ -368,7 +368,10 @@ export function folderMetasOf(module: PageModule): ResolvedRoute["meta"][] {
 
 /** The folder configs' `meta` then the page's own, the page's key winning. */
 export function metaOf(module: PageModule): ResolvedRoute["meta"] {
-  return Object.assign({}, ...folderMetasOf(module), module.meta)
+  const meta: ResolvedRoute["meta"] = {}
+  const configs = folderConfigs.get(module)
+  if (configs) for (const config of configs) Object.assign(meta, config.meta)
+  return Object.assign(meta, module.meta)
 }
 
 /** How `loadModules` named the page of a module it loaded. */
@@ -702,7 +705,8 @@ export async function searchOutputs(
   modules: PageModule[],
   caught?: BoundaryCatch,
 ): Promise<ResolvedRoute> {
-  const schemas = modules.flatMap((mod) => (mod.search === undefined ? [] : [mod.search]))
+  const schemas = []
+  for (const mod of modules) if (mod.search !== undefined) schemas.push(mod.search)
   const custom = customSearchCodec()
   if (!schemas.length && !custom) return route
   const codec = custom ?? defaultSearchCodec(schemas)
@@ -943,7 +947,17 @@ export function renderTree(
   templates: unknown[] = [],
   route?: ResolvedRoute,
 ): RenderTree {
-  const pages = match.chain.flatMap((entry, index): RenderEntry[] => {
+  const components: RenderEntry[] = []
+  if (root !== undefined) components.push({ id: APP_ROOT_ID, component: root })
+  if (layout)
+    components.push({
+      id: "layout:" + layout.name,
+      component: layout.component,
+      ...(layout.props ? { props: layout.props } : {}),
+      ...(layout.reads ? { reads: layout.reads } : {}),
+    })
+  for (let index = 0; index < match.chain.length; index++) {
+    const entry = match.chain[index]!
     const boundary = boundaries[index]
     // A server-only page's wrapper reads its markup when it mounts, so another URL of the same page mounts it anew.
     const module = modules[index]!
@@ -963,28 +977,15 @@ export function renderTree(
     if (markdownPage !== undefined) page.markdownPage = markdownPage
     if (entry.reads) page.reads = entry.reads
     const template = templates[index]
-    if (template === undefined) return [page]
-    return [
-      {
-        id: `template:${entry.templateFolder}`,
+    if (template !== undefined)
+      components.push({
+        id: "template:" + entry.templateFolder,
         component: template,
         key: locationHref([entry], { name: entry.name, params: match.params } as RouteLocation, "/"),
-      },
-      page,
-    ]
-  })
-  const components: RenderEntry[] = layout
-    ? [
-        {
-          id: `layout:${layout.name}`,
-          component: layout.component,
-          ...(layout.props ? { props: layout.props } : {}),
-          ...(layout.reads ? { reads: layout.reads } : {}),
-        },
-        ...pages,
-      ]
-    : pages
-  return { components: root === undefined ? components : [{ id: APP_ROOT_ID, component: root }, ...components] }
+      })
+    components.push(page)
+  }
+  return { components }
 }
 
 /** The id of slot `name`'s `default.<ext>` entry of the page `owner`. */
