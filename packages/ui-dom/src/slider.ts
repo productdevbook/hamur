@@ -426,7 +426,10 @@ export class SliderControlController {
   private handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent) => {
     if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
     const canceledAll =
-      nativeEvent.type === 'touchcancel' && !(nativeEvent as TouchEvent).touches?.length
+      nativeEvent.type === 'touchcancel' &&
+      'changedTouches' in nativeEvent &&
+      !nativeEvent.changedTouches.length &&
+      !nativeEvent.touches.length
     if (!canceledAll && getFingerCoords(nativeEvent, this.touchId) == null) {
       return
     }
@@ -1278,7 +1281,7 @@ function createSliderRuntime(context: {
       rootCommit()
       return () => stop?.()
     },
-    attachControl(el, part) {
+    attachControl(el) {
       control = el as HTMLElement
       controller.captureStyles(control)
       const unmount = controller.mount()
@@ -1287,7 +1290,7 @@ function createSliderRuntime(context: {
         controller.syncDisabled(isDisabled(view.state as SliderView, view.options as SliderOptions))
       })
       return () => {
-        stop?.()
+        stop()
         unmount()
         if (control === el) control = null
       }
