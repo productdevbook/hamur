@@ -1,21 +1,13 @@
-import { isHTMLElement } from '@floating-ui/utils/dom'
-import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 
 export function focusElementWithVisible(element: HTMLElement) {
   element.focus({ focusVisible: true } as FocusOptions)
 }
 
 /** Finds an element by id from a label, walking out through shadow roots. */
-export function getControlById(label: Element, id: string) {
-  let root = label.getRootNode() as Document | ShadowRoot
-  while ('host' in root) {
-    const element = root.getElementById(id)
-    if (element) {
-      return element
-    }
-    root = root.host.getRootNode() as Document | ShadowRoot
-  }
-  return label.ownerDocument.getElementById(id)
+export function getControlById(label: Element, id: string): HTMLElement | null {
+  const root = label.getRootNode() as Document | ShadowRoot
+  return root.getElementById?.(id) ?? ('host' in root ? getControlById(root.host, id) : null)
 }
 
 /**
@@ -30,7 +22,7 @@ export function handleLabelInteraction(
 }
 
 export function isLabelPress(event: MouseEvent) {
-  if (closest(getTarget(event) as Node | null, 'button,input,select,textarea')) return false
+  if ((getTarget(event) as Element | null)?.closest?.('button,input,select,textarea')) return false
   if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
   return true
 }
@@ -44,7 +36,9 @@ export function interactWithLabel(
 ) {
   if (!isLabelPress(event) || native) return
   const control = (id && getControlById(label, id)) || fallback?.()
-  if (isHTMLElement(control)) focusElementWithVisible(control)
+  if (control instanceof (control?.ownerDocument.defaultView?.HTMLElement ?? HTMLElement)) {
+    focusElementWithVisible(control)
+  }
 }
 
 /**

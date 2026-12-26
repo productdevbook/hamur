@@ -90,7 +90,7 @@ export class FormReset extends ResetBinding {
 
 export function formOwner(root: Element, id?: string) {
   const native = (root as HTMLInputElement).form
-  if (native?.tagName === 'FORM') return native
+  if (native?.tagName === 'FORM' || root.tagName === 'INPUT') return native
   if (!id) return closest(root, 'form')
   const form = (root.getRootNode() as Document | ShadowRoot).getElementById?.(id)
   return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
@@ -105,14 +105,14 @@ export class RootFormReset extends ResetBinding {
 
 export function onFormSubmit(
   control: Element,
-  owner: () => HTMLFormElement | null,
+  id: string | undefined,
   submit: (event: Event) => void,
 ) {
   return addEventListener(
     control.getRootNode() as Document | ShadowRoot,
     'submit',
     (event: Event) => {
-      if (getTarget(event) === owner()) submit(event)
+      if (getTarget(event) === formOwner(control, id)) submit(event)
     },
     true,
   )
