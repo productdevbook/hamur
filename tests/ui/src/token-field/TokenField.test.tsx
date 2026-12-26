@@ -748,6 +748,9 @@ describe.skipIf(!ported)('<TokenField />', () => {
       expect(field.querySelector('[data-token]')!.textContent).toBe('Ann')
       expect(renderedAttributeNames(field)).not.toContain('contenteditable')
       expect(container.querySelector('textarea')!.value).toBe('Ask Ann <b>now</b>')
+
+      const next = await renderToString(<InForm rootProps={{ defaultValue: [text('\n'), ann] }} />)
+      expect(next.container.querySelector('textarea')!.value).toBe('\nAnn')
     })
 
     it('hydrates without a warning, keeps the token element and edits', async () => {

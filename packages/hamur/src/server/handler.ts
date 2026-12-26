@@ -364,12 +364,16 @@ export function acceptsHtml(request: RequestInput): boolean {
 }
 
 /** A `HamurError`'s status text as it goes on the status line: its own when custom, else the HTTP/1.1 reason phrase. */
-export function wireStatusText(error: HamurError): string {
+export function wireStatusText(error: Pick<HamurError, "status" | "statusText">): string {
   return error.statusText === statusText(error.status) ? reasonPhrase(error.status) : error.statusText
 }
 
 /** A thrown `HamurError` as `{ status, message, data }` JSON with its status; `headers` (the event's) go out too, the content type is the error's own. */
-export function errorJson(error: HamurError, headers?: Headers, stack?: string[]): Response {
+export function errorJson(
+  error: Pick<HamurError, "status" | "statusText" | "toJSON">,
+  headers?: Headers,
+  stack?: string[],
+): Response {
   const merged = new Headers(headers)
   merged.set("content-type", JSON_TYPE)
   const text = JSON.stringify(stack?.length && error.status >= 500 ? { ...error.toJSON(), stack } : error.toJSON())

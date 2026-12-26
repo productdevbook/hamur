@@ -102,6 +102,27 @@ describe.each(["bun", "node"] as const)("the %s file reader serves only names th
     expect(await files.read("late.txt")).toBeUndefined()
   })
 
+  test("a listed file replaced on disk serves the new bytes even at the same size, then sees a new size and removal", async () => {
+    const path = join(root, "public/open.txt")
+    const ask = () => servePublic(new Request("http://localhost/open.txt"), files)
+    try {
+      const first = (await ask())!
+      expect(await first.text()).toBe("open file")
+      await writeFile(path, "next file")
+      const same = (await ask())!
+      expect(await same.text()).toBe("next file")
+      expect(same.headers.get("etag")).toBe(first.headers.get("etag"))
+      await writeFile(path, "new")
+      const changed = (await ask())!
+      expect([changed.headers.get("content-length"), await changed.text()]).toEqual(["3", "new"])
+      expect(changed.headers.get("etag")).not.toBe(first.headers.get("etag"))
+      await rm(path)
+      expect(await ask()).toBeUndefined()
+    } finally {
+      await writeFile(path, "open file")
+    }
+  })
+
   test("without a table only the prerender server reads files", async () => {
     const bare = await reader(target, false)
     expect(bare.table).toBeUndefined()

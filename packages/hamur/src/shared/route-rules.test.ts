@@ -257,9 +257,11 @@ test("appRules carries noindex from noindex: true and from an x-robots-tag heade
   })
   expect(rules).toEqual({
     "/a/**": { noindex: true },
-    "/b": { noindex: true },
+    "/b": { robots: { "X-Robots-Tag": true } },
     "/c": { noindex: true },
-    "/d": { noindex: true },
+    "/d": { robots: { "x-robots-tag": true } },
+    "/e": { robots: { "x-robots-tag": false } },
+    "/f": { robots: { "x-robots-tag": false }, noindex: false },
     "/g": { appLayout: "wide", noindex: true },
   })
   expect(matchAppRule(rules, "/a/x/y", true).noindex).toBe(true)
@@ -1593,4 +1595,39 @@ test("a condition, a target that takes text of the path and any OPTIONS request 
   expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
   expect(settled({ "/a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
   expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/b")).toBe(0)
+})
+
+test("a redirect keeps the request query before a fragment unless the target sets its own query", () => {
+  const redirect = (to: string) =>
+    ruleRedirect(createRouteRules({ "/old/:id": { redirect: to } }, true).match("/old/42"), "?lang=fr")?.to
+  expect(redirect("/products/:id#reviews")).toBe("/products/42?lang=fr#reviews")
+  expect(redirect("/products/:id#reviews?sort")).toBe("/products/42?lang=fr#reviews?sort")
+  expect(redirect("/products/:id?lang=en#reviews")).toBe("/products/42?lang=en#reviews")
+})
+
+test("an absent optional segment leaves a rooted target before a query or fragment", () => {
+  const match = createRouteRules({ "/start/:lang?": { rewrite: "/:lang?source=start" } }, true).match("/start")
+  expect(ruleRewrite(match)).toBe("/?source=start")
+  expect(ruleTarget("/:lang#top", match, "rewrite")).toBe("/#top")
+})
+
+test("parentheses inside a constraint character class are literal", () => {
+  const rules = createRouteRules({ "/books/:slug([^)]+)": { noindex: true } }, true)
+  expect(rules.match("/books/one").rule.noindex).toBe(true)
+  expect(rules.match("/books/one)").rule.noindex).toBeUndefined()
+})
+
+test("navigation merges indexing exceptions independently of robots headers", () => {
+  const table = {
+    "/docs/**": { noindex: true },
+    "/docs/public": { noindex: false },
+    "/private/**": { headers: { "X-Robots-Tag": "noindex" } },
+    "/private/a": { noindex: false },
+    "/private/b": { headers: { "X-Robots-Tag": "index" } },
+  }
+  const client = JSON.parse(JSON.stringify(appRules(table))) as ReturnType<typeof appRules>
+  const server = createRouteRules(table, true)
+  for (const path of ["/docs/public", "/docs/other", "/private/a", "/private/b"]) {
+    expect(!!matchAppRule(client, path, true).noindex).toBe(ruleNoindex(server.match(path).rule))
+  }
 })

@@ -101,3 +101,11 @@ describe("EventStreamParser (WHATWG HTML §9.2.6)", () => {
     expect(new EventStreamParser().feed(`${"x".repeat(MAX_LINE)}\n`)).toEqual([])
   })
 })
+
+test("a final CR dispatches an event without waiting for another chunk", () => {
+  const parser = new EventStreamParser()
+  expect(parser.feed("event: end\rdata: done\r\r")).toEqual([{ event: "end", text: "done", id: "" }])
+  expect(all(parser, "\ndata: first\r", "", "\ndata: second\r\r")).toEqual([
+    { event: "message", text: "first\nsecond", id: "" },
+  ])
+})

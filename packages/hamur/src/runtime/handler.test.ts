@@ -4132,6 +4132,36 @@ test("a 404 createError reaches the hook with masked.status 404 and is logged at
   }
 })
 
+test("repeated route failures negotiate each answer and log the original stack with each request id", async () => {
+  const failure = new Error("internal detail")
+  const { get, seen, memory, json, html } = reporting({
+    serverRoutes: rawRoutes([serverRoute("x", "/api/x", throwing(failure))]),
+  })
+  let page: string | undefined
+  for (const accept of [html, html, json]) {
+    const response = await get("/api/x", accept)
+    expect(response.status).toBe(500)
+    const text = await response.text()
+    if (accept === json) expect(text).toBe('{"status":500,"message":"Internal Server Error"}')
+    else {
+      expect(response.headers.get("content-type")).toContain("text/html")
+      expect(text).not.toContain(failure.message)
+      page ??= text
+      expect(text).toBe(page)
+    }
+    const id = response.headers.get("x-request-id")
+    expect(id).toBeTruthy()
+    expect(seen).toHaveLength(1)
+    expect(seen.pop()!.ctx.requestId).toBe(id!)
+    expect(memory.records).toHaveLength(1)
+    const record = memory.records.pop()!
+    expect(record.level).toBe("error")
+    expect(record.bindings.reqId).toBe(id)
+    expect(record.err).toBe(failure)
+    expect((record.err as Error).stack).toBe(failure.stack!)
+  }
+})
+
 test("an incomplete body and an aborted request reach neither the hook nor the log", async () => {
   const dropped = new Request("http://localhost/api/read", {
     method: "POST",

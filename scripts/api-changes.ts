@@ -31,16 +31,15 @@ const JOINS_NEXT = new Set([";", ",", "(", "[", "{", "${", "<", "=", ":", "?", "
 const JOINS_BEFORE = new Set([";", ",", ")", "]", "}", ">", ">>", ">>>", "=", ":", "?", "|", "&", "=>", ".", "extends"])
 const LEADS_UNION = new Set(["=", ":", "(", "[", "<", ",", "=>", "?", "extends"])
 
-/** The tokens of a declaration without what the formatter alone decides: line breaks, trailing commas, a leading `|` and the paths of its files. */
+/** The tokens of a declaration without what the formatter alone decides: line breaks, trailing commas, a leading `|`, the paths of its files and a library file's `.js`. */
 function normalized(tokens: Token[]): string[] {
   const out: string[] = []
   const open: string[] = []
   tokens.forEach((token, i) => {
     let value = token.type === "string" ? JSON.stringify(token.value) : token.value
     const before = out.at(-1)
-    if (token.type === "string" && token.value.startsWith(".")) {
-      if (before === "from" || (before === "(" && out.at(-2) === "import")) value = '"."'
-    }
+    if (token.type === "string" && (before === "from" || (before === "(" && out.at(-2) === "import")))
+      value = token.value.startsWith(".") ? '"."' : JSON.stringify(token.value.replace(/\.js$/, ""))
     if (token.nl && open.at(-1) === "{" && before && !JOINS_NEXT.has(before) && !JOINS_BEFORE.has(value)) out.push(";")
     if ((CLOSE.has(value) || value === ">") && (before === "," || before === ";")) out.pop()
     if ((value === "|" || value === "&") && before && LEADS_UNION.has(before)) return

@@ -2061,6 +2061,10 @@ describe.skipIf(!ported)('<MentionInput />', () => {
       expect(serverWrapper.lastElementChild).toHaveAttribute('role', 'status')
       expect(serverWrapper.lastElementChild!.textContent).toBe('')
       expect(renderedAttributeNames(field)).not.toContain('data-popup-open')
+
+      const draft = '\nHi @al'
+      const next = await renderToString(<Server rootProps={{ defaultValue: draft }} />)
+      expect(next.container.querySelector('textarea')!.value).toBe(draft)
     })
 
     it('hydrates without a warning or an error', async () => {

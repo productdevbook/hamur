@@ -1,0 +1,26 @@
+<script setup lang="ts">
+import { Repeater as RepeaterPrimitive } from '@hamur/ui-vue/repeater'
+import { repeaterUndoClassName } from '../../styles/repeater.ts'
+import { cn } from '../../styles/utils.ts'
+import type { VariantProps } from 'class-variance-authority'
+import { buttonVariants } from '../button'
+import type { HTMLAttributes } from 'vue'
+
+const props = withDefaults(
+  defineProps<{
+    class?: HTMLAttributes['class']
+    variant?: VariantProps<typeof buttonVariants>['variant']
+    size?: VariantProps<typeof buttonVariants>['size']
+  }>(),
+  { variant: 'outline', size: 'sm' },
+)
+</script>
+
+<template>
+  <RepeaterPrimitive.Undo
+    data-slot="repeater-undo"
+    :class="cn(buttonVariants({ variant, size }), repeaterUndoClassName, props.class)"
+  >
+    <slot />
+  </RepeaterPrimitive.Undo>
+</template>

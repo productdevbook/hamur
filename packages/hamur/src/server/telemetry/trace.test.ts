@@ -11,10 +11,10 @@ import { createContext } from "../../build/context.ts"
 import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "../../runtime/handler.ts"
 import { markPrerender } from "../../shared/prerender.ts"
-import { defineCachedFunction } from "../cache.ts"
-import type { HamurEvent } from "../event.ts"
+import { cachedHandler, defineCachedFunction } from "../cache.ts"
+import { createEvent, type HamurEvent } from "../event.ts"
 import { $fetch } from "../fetch.ts"
-import { eventHandler } from "../handler.ts"
+import { eventHandler, runHandler } from "../handler.ts"
 import type { HamurServer } from "../plugin.ts"
 import type { LogRecord } from "../../log/index.ts"
 import { useStorage } from "../storage/index.ts"
@@ -364,13 +364,25 @@ test("sample 0 records nothing and sample 1 everything; a ratio compares Math.ra
   }
 })
 
+test("a sampled request reading an existing memory response keeps its storage spans", async () => {
+  const path = "/api/cached"
+  let calls = 0
+  const cached = cachedHandler(() => String(++calls), { maxAge: 60, getKey: () => path })
+  await runHandler(cached, createEvent(new Request("http://localhost" + path)))
+  const app = traced({ serverRoutes: rawRoutes([serverRoute("cached", path, (event) => runHandler(cached, event))]) })
+  expect((await app.request(path)).body).toBe("1")
+  expect(calls).toBe(1)
+  expect(app.named("storage.getItem cache")).toHaveLength(1)
+  expect(app.named("storage.getItems cache")).toHaveLength(1)
+})
+
 test("with the async context, storage and cached functions make spans; without one they make none and the rest are unchanged", async () => {
   const key = `trace-${crypto.randomUUID()}`
   const cached = defineCachedFunction(
     async function traceValue() {
       return 1
     },
-    { maxAge: 60, getKey: () => key },
+    { maxAge: 60, getKey: () => key, tags: [key] },
   )
   const options = {
     serverRoutes: rawRoutes([
@@ -404,6 +416,7 @@ test("with the async context, storage and cached functions make spans; without o
       },
     ],
   ])
+  expect(withContext.named("storage.getItems cache").length).toBeGreaterThanOrEqual(2)
   const reads = withContext.named("storage.getItem cache")
   expect(reads.length).toBeGreaterThanOrEqual(3)
   expect(reads[0]!.attributes).toEqual({ "hamur.storage.mount": "cache", "hamur.storage.operation": "getItem" })

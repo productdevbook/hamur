@@ -23,6 +23,7 @@ import {
   getCurrencyInputTypeWarning,
   getCurrencyInputValue,
   getCurrencyInputValueIssue,
+  getRangeLocale,
   isCurrencyInputType,
   mapCurrencyInputCaret,
   readCurrencyInputBound,
@@ -189,8 +190,8 @@ export class CurrencyInputController {
   }
 
   connect() {
-    this.connected = true
     this.engine.connect()
+    this.connected = true
   }
 
   registerInput = (element: HTMLInputElement | null) => {
@@ -291,7 +292,7 @@ export class CurrencyInputController {
   ) {
     const config = getCurrencyInputConfig({
       currency: params.currency,
-      locale: params.locale,
+      locale: getRangeLocale(params.locale, this.connected),
       format: params.format,
       currencyPlacement: params.currencyPlacement,
     })

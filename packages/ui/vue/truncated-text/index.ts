@@ -1,0 +1,6 @@
+export { default as TruncatedText } from './TruncatedText.vue'
+export { default as TruncatedTextText } from './TruncatedTextText.vue'
+export { default as TruncatedTextPortal } from './TruncatedTextPortal.vue'
+export { default as TruncatedTextPositioner } from './TruncatedTextPositioner.vue'
+export { default as TruncatedTextPopup } from './TruncatedTextPopup.vue'
+export { default as TruncatedTextArrow } from './TruncatedTextArrow.vue'

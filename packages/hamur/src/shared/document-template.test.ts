@@ -44,3 +44,12 @@ test("merged attributes keep the template's first and let the rendered value win
   expect(mergeAttributes(" hidden", 'lang="fr"')).toBe(' hidden lang="fr"')
   expect(mergeAttributes(' CLASS="a"', 'class="b"')).toBe(' class="b"')
 })
+
+test("a quoted greater-than sign stays inside the opening tag", () => {
+  const page = parseDocumentTemplate(
+    `<html data-site='A > B'><head><!--hamur-head--></head><body data-label="Cart > Pay" class="shop"><!--hamur-body--></body></html>`,
+  )!
+  expect(page.htmlAttrs).toBe(" data-site='A > B'")
+  expect(mergeAttributes(page.bodyAttrs, "")).toBe(' data-label="Cart > Pay" class="shop"')
+  expect(page.beforeBody).toBe("")
+})

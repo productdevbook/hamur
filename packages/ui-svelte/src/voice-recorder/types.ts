@@ -11,6 +11,7 @@ import type {
   VoiceRecording,
 } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
+import type { HTMLAudioAttributes } from 'svelte/elements'
 
 export interface VoiceRecorderRootState extends FieldRootState {
   status: VoiceRecorderStatus
@@ -180,7 +181,8 @@ export interface VoiceRecorderWaveformState extends VoiceRecorderRootState {}
 export interface VoiceRecorderWaveformProps extends PartProps<VoiceRecorderWaveformState> {}
 
 export interface VoiceRecorderAudioState {}
-export interface VoiceRecorderAudioProps extends PartProps<VoiceRecorderAudioState> {}
+export interface VoiceRecorderAudioProps
+  extends PartProps<VoiceRecorderAudioState>, Omit<HTMLAudioAttributes, keyof PartProps> {}
 
 export interface VoiceRecorderErrorState {
   error: VoiceRecorderErrorCode | null

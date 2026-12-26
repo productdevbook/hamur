@@ -3,13 +3,14 @@ import type { AppHooks } from "../../app/hooks.ts"
 import type { Logger } from "../../log/logger.ts"
 import type { ErrorContext, ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
-import type { Hooks } from "../../hooks/index.ts"
+import { mayRunHook, type Hooks } from "../../hooks/index.ts"
 import type { errorChain, renderChain } from "../server-root.ts"
 import {
   answerError,
   answeredError,
   createError,
   foreignStatus,
+  reasonPhrase,
   isHamurError,
   isLocalFetchError,
   markForeign,
@@ -37,8 +38,9 @@ import {
 import { stripBase } from "../../shared/url.ts"
 import { runErrorChain, runRenderChain } from "../server-root.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
-import { errorResponse, type ErrorPageContext } from "./error-page.ts"
+import { defaultErrorPage, errorResponse, type ErrorPageContext } from "./error-page.ts"
 import { noteNegotiated, notesOf } from "./notes.ts"
+import type { PlanContext } from "./plan.ts"
 import { withHeaders } from "./response.ts"
 import { functionReply, type ServerFunctionContext } from "./server-function.ts"
 
@@ -70,6 +72,52 @@ export interface ErrorsContext {
 
 /** Thrown for a request asked to fall through, whose answer is then `undefined`. */
 export const FALL_THROUGH = /* @__PURE__ */ Object.freeze({})
+
+const missingMessage = /* @__PURE__ */ reasonPhrase(404)
+const missing = {
+  status: 404,
+  statusText: missingMessage,
+  toJSON: () => ({ status: 404, message: missingMessage }),
+}
+
+/** A request list or an app's pipeline can catch the rejection from next(). Hook listeners can change during the request. */
+export function defaultMiss(ctx: PlanContext): Response | undefined {
+  const { context, plan, event, api } = ctx
+  const { hooks, log, dev, errorLinks, renderLinks, errorPageContext } = context.errorsContext
+  if (
+    !plan.prepares ||
+    ctx.mode.from !== "request" ||
+    ctx.pass ||
+    ctx.found.asksApp ||
+    ctx.rule.timeout !== undefined ||
+    dev ||
+    errorLinks.length ||
+    log.logger.enabled("debug") ||
+    mayRunHook(hooks, "error")
+  )
+    return undefined
+
+  if (api && !prefersHtml(ctx.request)) {
+    noteNegotiated(event)
+    return errorJson(missing, event.response.headers)
+  }
+  if (
+    renderLinks.length ||
+    errorPageContext.errorPage !== undefined ||
+    errorPageContext.loadErrorPage ||
+    mayRunHook(hooks, "page:error") ||
+    mayRunHook(hooks, "render:response")
+  )
+    return undefined
+  noteNegotiated(event)
+  return defaultErrorPage(
+    errorPageContext,
+    event,
+    { ...missing.toJSON(), url: ctx.url.pathname },
+    missing.status,
+    missing.statusText,
+  )
+}
 
 export async function failed(
   context: ErrorsContext,
@@ -226,8 +274,7 @@ export async function report(
 ): Promise<void> {
   const { hooks, log, shownErrors, maskLogged, routeOf } = errors
   if (leftOut(errors, raw, event) || shownErrors.has(raw as object)) return
-  const error = normalizeError(errors, raw)
-  const masked = answered ?? { status: error.status, message: error.message }
+  const masked = answered ?? maskedOf(normalizeError(errors, raw))
   const route = routeOf(inputOf(event))
   const span = eventTrace(event)?.span
   const context: ErrorContext = {
