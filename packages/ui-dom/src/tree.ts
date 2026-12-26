@@ -340,6 +340,7 @@ export class TreeController {
       const params = this.getParams()
       return {
         getSelection: () => ({
+          enabled: params.multiple && params.cascade && !params.disabled && !params.readOnly,
           model: this.getSnapshot().model,
           value: toArray(params.getValue()),
           cascadeValue: params.cascadeValue,

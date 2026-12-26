@@ -182,6 +182,38 @@ describe('<Slider.Root /> range variables', () => {
     expect(range()).toEqual(['21%', '100%'])
   })
 
+  it('clears the dragging state when disabled mid-drag', async () => {
+    const rootProps = { defaultValue: [20, 60] }
+    const { setProps } = await render(<RangeSlider rootProps={rootProps} />)
+    if (isJSDOM) {
+      vi.spyOn(control(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 20))
+    }
+    const box = control().getBoundingClientRect()
+    await fireEvent.pointerDown(control(), pointerAt(box.left + box.width / 2))
+    expect(root()).toHaveAttribute('data-dragging')
+    await setProps({ rootProps: { ...rootProps, disabled: true } })
+    expect(root()).not.toHaveAttribute('data-dragging')
+  })
+
+  it('ignores a second pointer during a pen drag', async () => {
+    const onValueCommitted = vi.fn()
+    await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueCommitted }} />)
+    if (isJSDOM) {
+      vi.spyOn(control(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 20))
+      control().hasPointerCapture = () => false
+    }
+    const box = control().getBoundingClientRect()
+    const pen = { ...pointerAt(box.left + box.width * 0.7), pointerType: 'pen' }
+    const other = { ...pointerAt(box.left + box.width * 0.9), pointerId: 9, pointerType: 'touch' }
+    await fireEvent.pointerDown(control(), pen)
+    await fireEvent.pointerMove(document.body, other)
+    await fireEvent.pointerUp(document.body, { ...other, buttons: 0 })
+    expect(range()).toEqual(['20%', '70%'])
+    expect(onValueCommitted).not.toHaveBeenCalled()
+    await fireEvent.pointerUp(document.body, { ...pen, buttons: 0 })
+    expect(onValueCommitted).toHaveBeenCalledTimes(1)
+  })
+
   it('follows a drag before the release', async () => {
     const onValueCommitted = vi.fn()
     await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueCommitted }} />)

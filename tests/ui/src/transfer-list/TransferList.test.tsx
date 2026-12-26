@@ -961,6 +961,13 @@ describe.skipIf(!ported)('<TransferList />', () => {
       expect(option(RACK)).toHaveFocus()
     })
 
+    it('keeps focus in the Filter while ArrowDown navigates IME candidates', async () => {
+      await render(<Filtered />)
+      await focus(filter('source'))
+      await fireEvent.keyDown(filter('source'), { key: 'ArrowDown', isComposing: true })
+      expect(filter('source')).toHaveFocus()
+    })
+
     it('clears a non-empty Filter with Escape, reason input-clear, and prevents the key', async () => {
       const onQueryChange = vi.fn()
       await render(<Filtered sourceFilterProps={{ onValueChange: onQueryChange }} />)

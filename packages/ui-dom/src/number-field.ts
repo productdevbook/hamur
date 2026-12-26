@@ -21,6 +21,7 @@ import {
   getNumberFieldStepAmount,
   getNumberFieldWheelDirection,
   getSteppedValue,
+  isComposingKeyEvent,
   isNumberFieldAtBoundary,
   parseNumber,
   resolveNumberFieldStep,
@@ -169,6 +170,7 @@ export interface NumberFieldScrubParams {
 /** The scrub area: click and drag to change the value, with pointer lock and a virtual cursor. */
 export class NumberFieldScrubController {
   private isScrubbing = false
+  private pointerId = 0
   private didMove = false
   private pointerDownTarget: EventTarget | null = null
   private nativeClickReceived = false
@@ -265,6 +267,7 @@ export class NumberFieldScrubController {
       return
     }
 
+    if (this.isScrubbing && this.pointerId !== event.nativeEvent.pointerId) return
     const isTouch = event.pointerType === 'touch'
     params.setTouchInput(isTouch)
 
@@ -273,6 +276,7 @@ export class NumberFieldScrubController {
       params.focusInput()
     }
 
+    this.pointerId = event.nativeEvent.pointerId
     this.isScrubbing = true
     this.didMove = false
     this.nativeClickReceived = false
@@ -313,6 +317,7 @@ export class NumberFieldScrubController {
     let cumulativeDelta = 0
 
     const handlePointerUp = (event: PointerEvent) => {
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) return
       const handler = () => {
         const params = this.getParams()
         try {
@@ -322,14 +327,15 @@ export class NumberFieldScrubController {
         } finally {
           this.isScrubbing = false
           this.changeScrubbing(false, event)
-          params.commit(event)
+          const canceled = event.type === 'pointercancel'
+          if (!canceled) params.commit(event)
 
           // Dispatch a click if no movement happened. While the pointer is locked, the
           // browser targets its click at the lock element instead of the scrub area.
           // Without a lock (WebKit, or a denied request) the native click still arrives,
           // and it is dispatched after pointerup in the same task, so wait one task and
           // only synthesize the click if the native one didn't reach the scrub area.
-          const pointerDownTarget = this.pointerDownTarget
+          const pointerDownTarget = canceled ? null : this.pointerDownTarget
           const input = params.input
           if (!this.didMove && pointerDownTarget != null && input) {
             const MouseEventConstructor = ownerWindow(input).MouseEvent
@@ -364,7 +370,7 @@ export class NumberFieldScrubController {
       // The listeners can tear down and re-run without unmounting (`<Activity>`), which clears
       // this flag while scrubbing stays `true`. It is the source of truth for whether a pointer
       // is actually down.
-      if (!this.isScrubbing) {
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) {
         return
       }
 
@@ -395,6 +401,7 @@ export class NumberFieldScrubController {
     const win = ownerWindow(initial.input)
     const unsubscribe = mergeCleanups(
       addEventListener(win, 'pointerup', handlePointerUp, true),
+      addEventListener(win, 'pointercancel', handlePointerUp, true),
       addEventListener(win, 'pointermove', handlePointerMove, true),
     )
 
@@ -409,6 +416,7 @@ export class NumberFieldScrubController {
    * state so it doesn't stay stuck. No commit: there's no pointer release here.
    */
   dispose() {
+    this.syntheticClickTimeout.clear()
     if (this.isScrubbing) {
       const params = this.getParams()
       this.isScrubbing = false
@@ -1011,6 +1019,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       // followed while scrubbing.
       const update = () => {
         const locked = isLocked()
+        if (locked) scrub.dispose()
         const props = (part.props ?? {}) as ScrubFlags
         if (!stopTouch === !locked) {
           stopTouch?.()
@@ -1027,9 +1036,15 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       }
       const area = { scrub, update }
       scrubAreas.set(el, area)
-      update()
+      const stopOptions = instance.watch((tracker) => {
+        const view = instance.view(tracker)
+        const current = view.options as NumberFieldOptions
+        void [isDisabled(view.state as unknown as NumberFieldView, current), current.readOnly]
+        update()
+      })
       const stop = part.watchProps?.(update)
       return () => {
+        stopOptions()
         stop?.()
         stopTouch?.()
         stopGlobal?.()
@@ -1122,8 +1137,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       const shown = inputValueOf(state, opts)
       const action = getNumberFieldKeyDownAction({
         key: event.key,
-        // `isComposing` is unreliable in Safari: https://bugs.webkit.org/show_bug.cgi?id=165004
-        isComposition: event.keyCode === 229,
+        isComposition: isComposingKeyEvent(event),
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,

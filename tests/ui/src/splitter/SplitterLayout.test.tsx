@@ -123,6 +123,17 @@ describe.skipIf(isJSDOM)('Splitter layout', () => {
       expect(reasons(onValueCommitted)).toEqual(['drag'])
     })
 
+    it('stops resizing when disabled mid-drag', async () => {
+      const { setProps } = await setup()
+      const gesture = await press(separator())
+      await gesture.move(100)
+      await setProps({ rootProps: { disabled: true } })
+      await gesture.move(200)
+      expect(widthOf('a')).toBe(600)
+      expect(root()).not.toHaveAttribute('data-dragging')
+      await gesture.release()
+    })
+
     it('sets data-dragging and user-select: none while dragging', async () => {
       await setup()
       expect(root()).not.toHaveAttribute('data-dragging')
