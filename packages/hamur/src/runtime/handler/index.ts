@@ -20,12 +20,12 @@ import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { isRefusedMethod, notImplemented } from "../../shared/refused-method.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
-import { buildContexts } from "./contexts.ts"
+import { buildContexts, type HandlerInstallers } from "./contexts.ts"
 import { throughPlatform, inputFetch } from "./platform-steps.ts"
 import type { Platform } from "./response.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 
-export function createAppHandler(options: AppHandlerOptions) {
+export function createHandler(options: Omit<AppHandlerOptions, "adapter">, installers: HandlerInstallers) {
   const start = handlerOptions(options)
   setRouteBase(start.baseURL)
   setLinkProtocols(start.linkProtocols)
@@ -33,7 +33,10 @@ export function createAppHandler(options: AppHandlerOptions) {
   const values = derivedOptions(start)
   const { dev, baseURL, runtime, server, hooks, tasks, taskQueue } = values
   const { routeRules, rules, prerenderServer, devFetchLog, devSlowWarning } = values
-  const { setupContext, log, fetch, matchContext, socketsContext, serving, invalidateContext } = buildContexts(values)
+  const { setupContext, log, fetch, matchContext, socketsContext, serving, invalidateContext } = buildContexts(
+    values,
+    installers,
+  )
   setAppFetch(fetch, baseURL, hooks)
   setFetchCache(cacheFetch)
   setFetchLog(devFetchLog)

@@ -1,9 +1,8 @@
-import { requestOf } from "../../shared/request-input.ts"
+import type { AdapterServerEntry } from "../../adapter/types.ts"
+import type { createPages, PageInstallers } from "./pages.ts"
+import type { RenderServices, createRendering } from "./rendering.ts"
 import type { RouteRule } from "../../config/types.ts"
-import { createAppContext, runtimeConfigOf, type AppContext } from "../../app/app.ts"
-import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
-import { createHead, fixedHead, type Head, type HeadInput } from "../../app/head.ts"
 import {
   assertNotSelf,
   assertSameOrigin,
@@ -13,12 +12,7 @@ import {
   type HamurRedirect,
 } from "../../app/redirect.ts"
 import type { LazyRoute } from "../../app/routes.ts"
-import { runAppPlugins } from "../../app/plugin.ts"
-import { createAsyncData } from "../../app/async-data.ts"
-import { createState } from "../../app/state.ts"
-import { startPreviewMode } from "../../app/preview.ts"
 import { once } from "../../server/in-flight.ts"
-import { taintCheck } from "../../server/taint.ts"
 import {
   inputOf,
   eventSettings,
@@ -29,9 +23,7 @@ import {
   type RuntimeInfo,
   type EventTelemetry,
 } from "../../server/event.ts"
-import { freezeRuntimeConfig, useRuntimeConfig, type ServerRuntimeConfig } from "../../server/config.ts"
-import { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
-import { siteHeadInput, type SiteHeadPage } from "../../app/head-defaults.ts"
+import { freezeRuntimeConfig, type ServerRuntimeConfig } from "../../server/config.ts"
 import { payloadSite, type SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../../server/telemetry/request-id.ts"
@@ -39,88 +31,41 @@ import type { ClientReports } from "../../server/telemetry/client-reports.ts"
 import { isCacheFork, refuseKeptRead } from "../../server/cache.ts"
 import { createFetch } from "../../server/fetch.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../../server/cookie.ts"
-import { isDraftRequest } from "../../server/draft.ts"
 import { setMaintenanceStorage } from "../../server/maintenance.ts"
 import { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import { createTaskEndpoint } from "../../server/task-endpoint.ts"
 import { createRevalidateEndpoint } from "../../server/revalidate-endpoint.ts"
 import { getRequestURL, requestTenant } from "../../server/utils.ts"
-import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
-import { beginServerIslands } from "../../app/server-island.ts"
-import "../../app/head-noindex.ts"
 import { accessRuleOf, createAccessRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
-import {
-  addServerIslands,
-  isMarkedNotFound,
-  isPrerender,
-  markedErrorPage,
-  markMiddlewareRedirect,
-  sharedPrerenderRun,
-} from "../../shared/prerender.ts"
-import type { DeferredWrite } from "../../shared/serialize.ts"
+import { isMarkedNotFound, isPrerender, markedErrorPage, markMiddlewareRedirect } from "../../shared/prerender.ts"
 import { fileNames, type StaticContext } from "./static.ts"
 import type { AccessContext } from "./access.ts"
-import type { ShellContext } from "./shell.ts"
 import type { CdnContext } from "./cdn.ts"
-import type { ServerComponentContext } from "./server-component.ts"
+import type { ServerComponentContext, componentHandlers } from "./server-component.ts"
 import type { ErrorPageContext } from "./error-page.ts"
-import { renderIsolated, standaloneResponse, type StandaloneContext } from "./standalone.ts"
 import { createFinder } from "./find.ts"
-import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
-import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
-import { readsOf, type ReadsContext } from "./reads.ts"
-import type { ServerFunctionContext } from "./server-function.ts"
+import type { FormPost } from "./render.ts"
+import type { DocumentContext } from "./document.ts"
+import type { ServerFunctionContext, FunctionInstallers } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
-import type { FormContext } from "./form.ts"
-import {
-  answersPage,
-  findRoute,
-  functionIdOf,
-  matchRoute,
-  routeOf,
-  serverPrefixesOf,
-  type MatchContext,
-} from "./match.ts"
-import { ruleHeaders, withHeaders, type Platform, type ResponseContext } from "./response.ts"
-import {
-  notFailedByRedirect,
-  sampledTrace,
-  timed,
-  tracedMiddleware,
-  tracedRead,
-  type TracingContext,
-} from "./tracing.ts"
-import {
-  callErrorHook,
-  FALL_THROUGH,
-  leftOut,
-  maskedValue,
-  maskRendered,
-  normalizeError,
-  rendered,
-  report,
-  type ErrorsContext,
-} from "./errors.ts"
+import { answersPage, findRoute, functionIdOf, routeOf, serverPrefixesOf, type MatchContext } from "./match.ts"
+import { withHeaders, type Platform, type ResponseContext } from "./response.ts"
+import { sampledTrace, timed, type TracingContext } from "./tracing.ts"
+import { FALL_THROUGH, leftOut, normalizeError, report, type ErrorsContext } from "./errors.ts"
 import type { SocketsContext } from "./sockets.ts"
 import { createServing } from "./serving.ts"
 import { notesOf } from "./notes.ts"
 import { createServerLog, ready, setPayloadSite, setup, startPlugins, startSetup, type SetupContext } from "./setup.ts"
 import type { StageName } from "../../pipeline/stages.ts"
-import { payloadDecisions } from "../../server/authz/expose.ts"
-import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
 import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2009 } from "../../shared/diagnostics/server/HAMUR_W2009.ts"
-import { HAMUR_W2012 } from "../../shared/diagnostics/server/HAMUR_W2012.ts"
-import { HAMUR_W2013 } from "../../shared/diagnostics/server/HAMUR_W2013.ts"
-import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
-
 const PAGE_STAGES: ReadonlySet<StageName> = /* @__PURE__ */ new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
 const unmatched = /* @__PURE__ */ new WeakSet<object>()
@@ -139,35 +84,32 @@ const hasReads = (routes: LazyRoute[]): boolean =>
       Object.values(slots ?? {}).some((slot) => hasReads([...slot.routes, ...(slot.intercepts ?? [])])),
   )
 
-export function buildContexts(values: HandlerValues) {
+export type HandlerInstallers = FunctionInstallers & { componentHandlers?: typeof componentHandlers } & (
+    | (PageInstallers & { createPages: typeof createPages })
+    | {
+        loadErrorRenderer: () => Promise<{ adapter: AdapterServerEntry; createRendering: typeof createRendering }>
+      }
+  )
+
+export function buildContexts(values: HandlerValues, installers: HandlerInstallers) {
   const {
     routes,
     layouts,
-    appRoot,
     rootNotFound,
     notFoundMode,
-    notFoundHydrate,
     middleware,
-    appPlugins,
-    adapter,
     rootId,
-    appId,
     builtBaseURL,
-    keepalive,
     config,
     runtimeConfig,
     runtimeDefaults,
     envAtLoad,
     siteDefaults,
     siteEnv,
-    env,
     runtime,
     lifetime,
     startup,
-    ssr,
-    stream,
     htmlLimitedBots,
-    streamTimeout,
     hooks,
     files,
     guardedFiles,
@@ -178,7 +120,6 @@ export function buildContexts(values: HandlerValues) {
     redirectPage,
     serverComponents,
     serverIslands,
-    islandDirectives,
     serverFunctions,
     serverMiddleware,
     serverRoot,
@@ -190,20 +131,16 @@ export function buildContexts(values: HandlerValues) {
     caseSensitive,
     teleport,
     root,
-    spaLoader,
     scripts,
-    crossOrigin,
     paths,
     routeRules,
     redirects,
-    shells,
     cdnCacheHeader,
     cdnTagHeader,
     isrSeeds,
     dev,
     devLinkCheck,
     devFetchLog,
-    devReads,
     errorStack,
     devScripts,
     globalCss,
@@ -215,9 +152,6 @@ export function buildContexts(values: HandlerValues) {
     logSink,
     tenantSource,
     asyncContext,
-    adapterName,
-    resumes,
-    renderPreload,
     resourceInfo,
     spanExporters,
     createMetrics,
@@ -226,11 +160,7 @@ export function buildContexts(values: HandlerValues) {
     baseURL,
     manifest,
     baseMoved,
-    baseField,
     builtAssets,
-    fixedSource,
-    minifyBody,
-    documentTemplates,
     devTasks,
     maintenance,
     synced,
@@ -242,36 +172,23 @@ export function buildContexts(values: HandlerValues) {
     appFetch,
     appStages,
     table,
-    notFoundTable,
-    renderBase,
-    hrefOf,
-    subresources,
     importMapSource,
     importMap,
     earlyText,
     earlyTag,
-    heldTaps,
-    headSubresource,
     securityHeaders,
     csp,
     cspHeader,
     fileCsp,
     reportingHeader,
-    prefetchURLs,
-    triggerText,
-    speculation,
     originCheck,
     appConfigs,
     baseConfigs,
     rules,
     serverRoutes,
     serverRouter,
-    configHead,
     fallbackPrefix,
     buildId,
-    buildIdField,
-    deploymentField,
-    routesField,
   } = values
   const graphql = graphqlOption?.({ onError: (error, event) => report(errorsContext, error, event, "graphql") })
   const log = createServerLog(server, {
@@ -433,41 +350,6 @@ export function buildContexts(values: HandlerValues) {
     basicAuthRules: createAccessRules(routeRules, "basicAuth", caseSensitive),
     accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules, caseSensitive))(path),
   }
-  const errorHeads = new WeakMap<Head, () => void>()
-  const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()
-  /** A site without `url` gives every page the same defaults, so its entry is one fixed object. */
-  const siteHeadOf = (site: SiteConfig, page: SiteHeadPage): HeadInput | undefined => {
-    if (site.url !== undefined) return siteHeadInput(site, page)
-    if (!siteHeads.has(site)) {
-      const input = siteHeadInput(site, page)
-      siteHeads.set(site, input && fixedHead(input))
-    }
-    return siteHeads.get(site)
-  }
-  const createRequestHead = (
-    site: SiteConfig | undefined,
-    nonce?: string,
-    error?: HamurError,
-    url?: URL,
-    noindex?: boolean,
-  ) => {
-    const manager = createHead({
-      nonce,
-      ...(headSubresource ? { subresource: headSubresource } : {}),
-      ...(site ? { site, baseURL } : {}),
-      ...(noindex ? { noindex } : {}),
-    })
-    const page = url && { baseURL, trailingSlash, pathname: url.pathname, search: url.search }
-    const siteHead = site && page && siteHeadOf(site, { ...page, error: error !== undefined })
-    if (siteHead) {
-      const entry = manager.push(siteHead, { layer: "base" })
-      if (!error) errorHeads.set(manager, () => entry.patch(siteHeadOf(site, { ...page, error: true })!))
-    }
-    if (error) manager.push({ title: `${error.status} ${error.message}` }, { layer: "base" })
-    manager.push(configHead, { layer: "config" })
-    return manager
-  }
-
   /** One per request, shared by every `$fetch` of it. */
   function cookiesOf(event: HamurEvent): ForwardedCookies {
     const notes = notesOf(event)
@@ -496,86 +378,6 @@ export function buildContexts(values: HandlerValues) {
     noteAbort(event),
     createFetch({ local: () => fetch, event, baseURL, cookies: cookiesOf(event), hooks: () => hooks })
   )
-
-  /** One app context per request; the plugins run before middleware. */
-  async function setupApp(event: HamurEvent, head: Head = createRequestHead(siteOf(event))): Promise<AppContext> {
-    const asyncData = createAsyncData({
-      ssr: true,
-      mask: maskRendered(errorsContext, event),
-      redirect: (target) => answerable(target, event, new URL(event.request.url)),
-      shared: (key, run) => sharedPrerenderRun(event, key, run),
-    })
-    const cookies = createServerCookieJar(event)
-    await cookies.prepare?.()
-    const app = createAppContext({
-      state: createState(),
-      asyncData,
-      config: configsOf(event).app,
-      head,
-      cookies,
-      fetch: requestFetch(event),
-      event,
-    })
-    app.maskError = maskRendered(errorsContext, event)
-    if (isDraftRequest(event)) startPreviewMode(app, true)
-    notesOf(event).app = app
-    if (serverIslands.size) {
-      const prerendered = isPrerender(inputOf(event))
-      beginServerIslands(app, {
-        names: serverIslandNames,
-        seal: async (name, text) => sealServerIslandProps(name, await buildId, text),
-        ...(prerendered ? { onRender: (name: string) => addServerIslands(event.request, [name]) } : {}),
-      })
-    }
-    await runAppPlugins(appPlugins, app).catch(async (error: unknown) => {
-      if (isRedirect(error)) await cookies.flush?.()
-      throw error
-    })
-    return app
-  }
-  const serverIslandNames: ReadonlySet<string> = new Set(serverIslands.keys())
-
-  /** `payloadScript`, and in dev a warning for each private runtime config value its text holds. */
-  const checkPayloadSecrets = dev ? createPayloadSecretCheck((message) => log.hamur.warn(message)) : undefined
-  const checkSecrets = (event: HamurEvent, url: URL, text: string) => {
-    if (!checkPayloadSecrets) return
-    const resolved = useRuntimeConfig(event)
-    checkPayloadSecrets(url.pathname, text, resolved)
-  }
-  const payloadTag = (
-    event: HamurEvent,
-    url: URL,
-    payload: unknown,
-    nonce: string | undefined,
-    app?: AppContext,
-    script = payloadScript,
-    deferred?: DeferredWrite,
-  ) => {
-    const tag = script(payload, nonce, app, taintCheck(event, dev), deferred, appId)
-    checkSecrets(event, url, tag)
-    return tag
-  }
-
-  /** A signed cookie a streamed component reads after the payload was made is not in it. */
-  const lateSignedCookie = (url: URL) => (name: string) => {
-    if (dev) log.hamur.warn(diagnostic(HAMUR_W2012, { name: JSON.stringify(name), path: url.pathname }))
-  }
-
-  /** What a component's `setResponseStatus` or `useResponseHeader().set` after the document's headers are final does. */
-  const ignoredWrite = (url: URL) => (message: string) => {
-    if (dev) log.hamur.warn(diagnostic(HAMUR_W2013, { message, path: url.pathname }))
-  }
-
-  /** A read of a function of `app/` sees the client runtime config on both sides, and the request's signal. */
-  const withSignal = <T>(event: HamurEvent, runtimeConfig: T) => {
-    const input = inputOf(event)
-    return {
-      runtimeConfig,
-      get signal() {
-        return requestOf(input).signal
-      },
-    }
-  }
 
   /** `url`, or the one the request asked for when a rewrite answers it with the page of `url`. */
   const shownURL = (event: HamurEvent, url: URL): URL => {
@@ -618,7 +420,11 @@ export function buildContexts(values: HandlerValues) {
   ): Promise<Response> {
     let answer: Response
     try {
-      answer = await pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+      if (!pages) {
+        if (!marked && !lostOnly) findRoute(matchContext, new URL(inputOf(event).url))
+        throw noPage()
+      }
+      answer = await pages.render(event, rule, cached, formPost, marked, lostOnly)
     } catch (error) {
       try {
         refuseKeptRead(event)
@@ -631,13 +437,6 @@ export function buildContexts(values: HandlerValues) {
     }
     refuseKeptRead(event)
     return answer
-  }
-
-  /** The decisions made so far as `app.modulePayload.authz`; none without a request context, where the render's `can` answered `false`. */
-  function writeDecisions(app: AppContext, event: HamurEvent): void {
-    const found = setupContext.requestContext && payloadDecisions(event)
-    const written = app.modulePayload.authz as AuthzDecisions | undefined
-    if (found && (!written || written.principal === found.principal)) app.modulePayload.authz = found
   }
 
   /** The 409 on the event's response headers; route rules do not replace its `no-store`. */
@@ -787,6 +586,8 @@ export function buildContexts(values: HandlerValues) {
   }
 
   const serverFunctionContext: ServerFunctionContext = {
+    composeEndpoint: installers.composeEndpoint,
+    createRoute: installers.createRoute,
     serverFunctions,
     hooks,
     dev,
@@ -814,173 +615,8 @@ export function buildContexts(values: HandlerValues) {
     skewOf,
   }
 
-  const readsContext: ReadsContext = {
-    dev,
-    get requestContext() {
-      return setupContext.requestContext
-    },
-    log,
-    warnedStatic: new Set(),
-    devReads,
-    readContext: (event) =>
-      withSignal(event, runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext))),
-    tracedRead,
-  }
-
-  const standaloneContext: StandaloneContext = {
-    scripts,
-    heldTaps,
-    resumes,
-    dev,
-    appId,
-    env,
-    manifest,
-    redirectPage,
-    importMap,
-    subresources,
-    deploymentField,
-    baseField,
-    hooks,
-    adapter,
-    adapterName,
-    islandDirectives,
-    checkSecrets,
-    renderBase,
-    hrefOf,
-    configsOf,
-    buildIdField,
-    routesField,
-    pathField,
-    originField,
-    siteOf,
-    createRequestHead,
-    setupApp,
-    report: (...args) => report(errorsContext, ...args),
-    documentMode: (event, cached) => documentMode(documentContext, event, cached),
-    documentPolicy: (...args) => documentPolicy(documentContext, ...args),
-    documentTags: (...args) => documentTags(documentContext, ...args),
-    minifyBody,
-    payloadTag,
-    lateSignedCookie,
-    ignoredWrite,
-    writeDecisions,
-    respond: (...args) => respond(documentContext, ...args),
-  }
-
-  const shellContext: ShellContext = {
-    shells,
-    baseURL,
-    baseMoved,
-    streamTimeout,
-    dev,
-    buildId,
-    serverIslands,
-    serverStyles: manifest.serverStyles,
-    ignoredWrite,
-    maskRendered: (event) => maskRendered(errorsContext, event),
-    resolveScripts: (event, app, nonce, deferred, pending) =>
-      resolveScripts(pageRenderContext, event, app, nonce, deferred, pending),
-    layouts,
-    readsOf: (...args) => readsOf(readsContext, ...args),
-    renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
-  }
-
-  const pageRenderContext: PageRenderContext = {
-    dev,
-    scripts,
-    ssr,
-    stream,
-    resumes,
-    renderPreload,
-    streamTimeout,
-    appId,
-    rootId,
-    root,
-    teleport,
-    crossOrigin,
-    adapter,
-    adapterName,
-    layouts,
-    appRoot,
-    rootNotFound,
-    notFoundHydrate,
-    keepalive,
-    islandDirectives,
-    spaLoader,
-    env,
-    runtime,
-    files,
-    guardedFiles,
-    server,
-    cdnCacheHeader,
-    hooks,
-    manifest,
-    baseURL,
-    renderBase,
-    hrefOf,
-    importMap,
-    subresources,
-    fixedSource,
-    notFoundTable,
-    documentTemplates,
-    log,
-    get metrics() {
-      return setupContext.metrics
-    },
-    get serverTiming() {
-      return setupContext.serverTiming
-    },
-    shellContext,
-    assetTagCache: new WeakMap(),
-    warnedSlots: new Set(),
-    warnedSsr: new Set(),
-    triggerText,
-    heldTaps,
-    speculation,
-    speculationHashes: {},
-    prefetchURLs,
-    deploymentField,
-    baseField,
-    buildIdField,
-    routesField,
-    pathField,
-    originField,
-    checkPayloadSecrets,
-    minifyBody,
-    matchRoute: (url) => matchRoute(matchContext, url),
-    findRoute: (url) => findRoute(matchContext, url),
-    configsOf,
-    siteOf,
-    createRequestHead,
-    showsError: (head: Head) => errorHeads.get(head)?.(),
-    setupApp,
-    rewriteOf,
-    at,
-    sampledTrace,
-    answerable,
-    redirectResponse,
-    readsOf: shellContext.readsOf,
-    maskRendered: (event) => maskRendered(errorsContext, event),
-    maskedValue: (raw) => maskedValue(errorsContext, raw),
-    normalizeError: (raw) => normalizeError(errorsContext, raw),
-    callErrorHook: (error, event) => callErrorHook(errorsContext, error, event),
-    report: (...args) => report(errorsContext, ...args),
-    checkSecrets,
-    ignoredWrite,
-    lateSignedCookie,
-    writeDecisions,
-    ruleHeaders,
-    documentMode: (event, cached) => documentMode(documentContext, event, cached),
-    documentPolicy: (...args) => documentPolicy(documentContext, ...args),
-    documentTags: (...args) => documentTags(documentContext, ...args),
-    payloadTag,
-    respond: (...args) => respond(documentContext, ...args),
-    noPage,
-    tracedMiddleware: (trace) => tracedMiddleware(tracingContext, trace),
-    notFailedByRedirect,
-  }
-
   const serverComponentContext: ServerComponentContext = {
+    handlers: installers.componentHandlers,
     serverComponents,
     serverIslands,
     serverStyles: manifest.serverStyles,
@@ -990,7 +626,7 @@ export function buildContexts(values: HandlerValues) {
     islandCaches: new Map(),
     skewOf,
     withHeaders,
-    renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
+    renderIsolated: (event, id, module, props) => pages!.renderIsolated(event, id, module, props),
   }
 
   const cdnContext: CdnContext = {
@@ -1017,26 +653,14 @@ export function buildContexts(values: HandlerValues) {
     unmatched,
     report: (...args) => report(errorsContext, ...args),
     normalizeError: (raw) => normalizeError(errorsContext, raw),
-    standaloneResponse: (url, event, page) => standaloneResponse(standaloneContext, url, event, page),
-  }
-
-  const formContext: FormContext = {
-    dev,
-    routes,
-    baseURL,
-    serverFunctions,
-    get metrics() {
-      return setupContext.metrics
+    standaloneResponse: async (url, event, page) => {
+      if (pages) return pages.error(url, event, page)
+      if (!errorRenderer && "loadErrorRenderer" in installers) {
+        const { adapter, createRendering } = await installers.loadErrorRenderer()
+        errorRenderer ??= createRendering(values, services, adapter).error
+      }
+      return errorRenderer!(url, event, page)
     },
-    serverFunctionContext,
-    documentContext,
-    apiErrors,
-    matchRoute: (url) => matchRoute(matchContext, url),
-    at,
-    redirectResponse,
-    shownURL,
-    rendered: (event, page) => rendered(errorsContext, event, page),
-    render,
   }
 
   const errorsContext: ErrorsContext = {
@@ -1060,6 +684,29 @@ export function buildContexts(values: HandlerValues) {
     routeOf: (request) => routeOf(matchContext, request),
   }
 
+  const services: RenderServices = {
+    siteOf,
+    setupContext,
+    errorsContext,
+    documentContext,
+    configsOf,
+    requestFetch,
+    answerable,
+    pathField,
+    originField,
+    rewriteOf,
+    at,
+    redirectResponse,
+    noPage,
+    matchContext,
+    tracingContext,
+    serverFunctionContext,
+    shownURL,
+    render,
+    apiErrors,
+  }
+  let errorRenderer: ErrorPageContext["standaloneResponse"] | undefined
+  const pages = "createPages" in installers ? installers.createPages(values, services, installers) : undefined
   const socketsContext: SocketsContext = {
     runtime,
     settings,
@@ -1129,10 +776,10 @@ export function buildContexts(values: HandlerValues) {
     tracingContext,
     documentContext,
     errorPageContext,
-    standaloneContext,
+    pages,
     serverFunctionContext,
     serverComponentContext,
-    formContext,
+
     errorsContext,
     runsStage,
     siteOf,

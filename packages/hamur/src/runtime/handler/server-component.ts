@@ -28,6 +28,7 @@ import { cacheOptions, siteKey, type CachedHandler } from "./cache.ts"
 
 /** What the server component and island endpoints read; they add the cached handlers they make, one per distinct cache setting for every name, to `componentCaches` and `islandCaches`. */
 export interface ServerComponentContext {
+  handlers: typeof componentHandlers | undefined
   serverComponents: ServerComponentTable
   serverIslands: ServerIslandTable
   /** `Manifest.serverStyles`: the stylesheets each endpoint answers in `css`. */
@@ -57,15 +58,22 @@ export async function serverComponentRoute(
   name: string,
   rule: RouteRule,
 ): Promise<Response> {
-  const { serverComponents, componentCaches, dev, buildId, skewOf } = context
+  const { handlers, serverComponents, dev, buildId, skewOf } = context
   if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "POST") {
     event.response.headers.set("allow", "GET, HEAD, POST")
     throw createError({ status: 405 })
   }
-  if (!serverComponents.has(name)) {
+  if (!handlers || !serverComponents.has(name)) {
     if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
     throw createError({ status: 404, message: `Unknown server-only component ${name}` })
   }
+  return handlers.component(context, event, request, rule)
+}
+
+export const componentHandlers = { component: serveComponent, island: serveIsland }
+
+async function serveComponent(context: ServerComponentContext, event: HamurEvent, request: Request, rule: RouteRule) {
+  const { componentCaches, buildId } = context
   if (request.method !== "POST") queryProps(event, eventInternals(event).maxBodySize)
   const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
   if (!options) return await componentAnswer(context, event)
@@ -113,15 +121,26 @@ export async function serverIslandRoute(
   name: string,
   rule: RouteRule,
 ): Promise<Response> {
-  const { serverIslands, islandCaches, dev, buildId, skewOf, withHeaders } = context
+  const { handlers, serverIslands, dev, buildId, skewOf } = context
   if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "POST") {
     event.response.headers.set("allow", "GET, HEAD, POST")
     throw createError({ status: 405 })
   }
-  if (!serverIslands.has(name)) {
+  if (!handlers || !serverIslands.has(name)) {
     if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
     throw createError({ status: 404, message: fill(HAMUR_E3069.code, HAMUR_E3069.message, { name }) })
   }
+  return handlers.island(context, event, request, name, rule)
+}
+
+async function serveIsland(
+  context: ServerComponentContext,
+  event: HamurEvent,
+  request: Request,
+  name: string,
+  rule: RouteRule,
+) {
+  const { islandCaches, dev, buildId, skewOf, withHeaders } = context
   const limit = eventInternals(event).maxBodySize
   if (request.method !== "POST") {
     queryProps(event, limit, "p")
