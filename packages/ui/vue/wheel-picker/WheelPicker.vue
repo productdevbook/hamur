@@ -8,7 +8,10 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
-  <WheelPickerPrimitive.Root data-slot="wheel-picker" :class="cn(wheelPickerClassName, props.class)"
-    ><slot
-  /></WheelPickerPrimitive.Root>
+  <WheelPickerPrimitive.Root
+    data-slot="wheel-picker"
+    :class="cn(wheelPickerClassName, props.class)"
+  >
+    <slot />
+  </WheelPickerPrimitive.Root>
 </template>

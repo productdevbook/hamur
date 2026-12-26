@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <LoadingOverlayPrimitive.Root
     data-slot="loading-overlay"
     :class="cn(loadingOverlayClassName, props.class)"
-    ><slot
-  /></LoadingOverlayPrimitive.Root>
+  >
+    <slot />
+  </LoadingOverlayPrimitive.Root>
 </template>

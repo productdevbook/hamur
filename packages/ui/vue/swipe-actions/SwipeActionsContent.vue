@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <SwipeActionsPrimitive.Content
     data-slot="swipe-actions-content"
     :class="cn(swipeActionsContentClassName, props.class)"
-    ><slot
-  /></SwipeActionsPrimitive.Content>
+  >
+    <slot />
+  </SwipeActionsPrimitive.Content>
 </template>

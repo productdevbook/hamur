@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { SwipeActions, SwipeActionsAction, SwipeActionsActions, SwipeActionsContent, SwipeActionsTrigger } from '@hamur/ui/svelte/swipe-actions/index.js'
+  import {
+    SwipeActions,
+    SwipeActionsAction,
+    SwipeActionsActions,
+    SwipeActionsContent,
+    SwipeActionsTrigger,
+  } from '@hamur/ui/svelte/swipe-actions/index.js'
 </script>
 
 <SwipeActions class="max-w-80">

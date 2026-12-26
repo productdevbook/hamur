@@ -20,6 +20,7 @@ const props = withDefaults(
   <SwipeActionsPrimitive.Trigger
     data-slot="swipe-actions-trigger"
     :class="cn(buttonVariants({ variant, size }), swipeActionsTriggerClassName, props.class)"
-    ><slot
-  /></SwipeActionsPrimitive.Trigger>
+  >
+    <slot />
+  </SwipeActionsPrimitive.Trigger>
 </template>

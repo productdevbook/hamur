@@ -5,7 +5,19 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: WheelPickerRootProps & { ref?: HTMLElementTagNameMap['div'] | null; class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: WheelPickerRootProps & {
+    ref?: HTMLElementTagNameMap['div'] | null
+    class?: ClassValue
+  } = $props()
 </script>
 
-<WheelPickerPrimitive.Root bind:ref data-slot="wheel-picker" class={cn(wheelPickerClassName, className)} {...restProps} />
+<WheelPickerPrimitive.Root
+  bind:ref
+  data-slot="wheel-picker"
+  class={cn(wheelPickerClassName, className)}
+  {...restProps}
+/>

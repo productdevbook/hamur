@@ -20,6 +20,7 @@ const props = withDefaults(
   <SearchHighlightPrimitive.Previous
     data-slot="search-highlight-previous"
     :class="cn(buttonVariants({ variant, size }), searchHighlightPreviousClassName, props.class)"
-    ><slot
-  /></SearchHighlightPrimitive.Previous>
+  >
+    <slot />
+  </SearchHighlightPrimitive.Previous>
 </template>

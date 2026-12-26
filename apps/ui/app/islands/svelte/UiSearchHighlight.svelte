@@ -1,6 +1,13 @@
 <script lang="ts">
   import { SearchFieldInput } from '@hamur/ui/svelte/search-field/index.js'
-import { SearchHighlight, SearchHighlightContent, SearchHighlightCount, SearchHighlightNext, SearchHighlightPrevious, SearchHighlightSearch } from '@hamur/ui/svelte/search-highlight/index.js'
+  import {
+    SearchHighlight,
+    SearchHighlightContent,
+    SearchHighlightCount,
+    SearchHighlightNext,
+    SearchHighlightPrevious,
+    SearchHighlightSearch,
+  } from '@hamur/ui/svelte/search-highlight/index.js'
 </script>
 
 <SearchHighlight defaultQuery="bread" class="max-w-80">

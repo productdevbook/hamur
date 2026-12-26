@@ -27,7 +27,10 @@ function AvailabilityGrid({ className, ...props }: AvailabilityGridPrimitive.Roo
   )
 }
 
-function AvailabilityGridCaption({ className, ...props }: AvailabilityGridPrimitive.Caption.Props) {
+function AvailabilityGridCaption({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvailabilityGridPrimitive.Caption>) {
   return (
     <AvailabilityGridPrimitive.Caption
       data-slot="availability-grid-caption"

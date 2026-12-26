@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { LoadingOverlay, LoadingOverlayContent, LoadingOverlayOverlay } from '@hamur/ui/svelte/loading-overlay/index.js'
+  import {
+    LoadingOverlay,
+    LoadingOverlayContent,
+    LoadingOverlayOverlay,
+  } from '@hamur/ui/svelte/loading-overlay/index.js'
 </script>
 
 <LoadingOverlay loading class="w-64 max-w-full border" delay={0}>

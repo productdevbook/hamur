@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: PaymentCardRootProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: PaymentCardRootProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<PaymentCardPrimitive.Root bind:ref data-slot="payment-card" class={cn(paymentCardClassName, className)} {...restProps} />
+<PaymentCardPrimitive.Root
+  bind:ref
+  data-slot="payment-card"
+  class={cn(paymentCardClassName, className)}
+  {...restProps}
+/>

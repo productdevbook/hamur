@@ -8,6 +8,7 @@ import type { HTMLAttributes } from 'vue'
 
 const props = withDefaults(
   defineProps<{
+    to: 'previous' | 'next' | 'first' | 'last'
     class?: HTMLAttributes['class']
     variant?: VariantProps<typeof buttonVariants>['variant']
     size?: VariantProps<typeof buttonVariants>['size']
@@ -18,8 +19,10 @@ const props = withDefaults(
 
 <template>
   <RepeaterPrimitive.MoveButton
+    :to="props.to"
     data-slot="repeater-move-button"
     :class="cn(buttonVariants({ variant, size }), repeaterMoveButtonClassName, props.class)"
-    ><slot
-  /></RepeaterPrimitive.MoveButton>
+  >
+    <slot />
+  </RepeaterPrimitive.MoveButton>
 </template>

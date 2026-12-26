@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <WheelPickerPrimitive.Indicator
     data-slot="wheel-picker-indicator"
     :class="cn(wheelPickerIndicatorClassName, props.class)"
-    ><slot
-  /></WheelPickerPrimitive.Indicator>
+  >
+    <slot />
+  </WheelPickerPrimitive.Indicator>
 </template>

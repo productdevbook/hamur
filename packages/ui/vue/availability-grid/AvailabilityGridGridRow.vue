@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <AvailabilityGridPrimitive.GridRow
     data-slot="availability-grid-grid-row"
     :class="cn(availabilityGridGridRowClassName, props.class)"
-    ><slot
-  /></AvailabilityGridPrimitive.GridRow>
+  >
+    <slot />
+  </AvailabilityGridPrimitive.GridRow>
 </template>

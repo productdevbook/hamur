@@ -3,5 +3,7 @@ import { TruncatedText as TruncatedTextPrimitive } from '@hamur/ui-vue/truncated
 </script>
 
 <template>
-  <TruncatedTextPrimitive.Root><slot /></TruncatedTextPrimitive.Root>
+  <TruncatedTextPrimitive.Root>
+    <slot />
+  </TruncatedTextPrimitive.Root>
 </template>

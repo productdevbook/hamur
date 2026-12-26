@@ -20,6 +20,7 @@ const props = withDefaults(
   <SwipeActionsPrimitive.Action
     data-slot="swipe-actions-action"
     :class="cn(buttonVariants({ variant, size }), swipeActionsActionClassName, props.class)"
-    ><slot
-  /></SwipeActionsPrimitive.Action>
+  >
+    <slot />
+  </SwipeActionsPrimitive.Action>
 </template>

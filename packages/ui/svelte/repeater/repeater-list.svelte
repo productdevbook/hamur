@@ -5,7 +5,19 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: RepeaterListProps & { ref?: HTMLElementTagNameMap['ul'] | null; class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: RepeaterListProps & {
+    ref?: HTMLElementTagNameMap['ul'] | null
+    class?: ClassValue
+  } = $props()
 </script>
 
-<RepeaterPrimitive.List bind:ref data-slot="repeater-list" class={cn(repeaterListClassName, className)} {...restProps} />
+<RepeaterPrimitive.List
+  bind:ref
+  data-slot="repeater-list"
+  class={cn(repeaterListClassName, className)}
+  {...restProps}
+/>

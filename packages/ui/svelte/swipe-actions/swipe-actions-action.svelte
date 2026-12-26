@@ -7,7 +7,22 @@
   import { buttonVariants } from '../button'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, variant = 'default', size = 'sm', ...restProps }: SwipeActionsActionProps & { class?: ClassValue; variant?: VariantProps<typeof buttonVariants>['variant']; size?: VariantProps<typeof buttonVariants>['size'] } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    variant = 'default',
+    size = 'sm',
+    ...restProps,
+  }: SwipeActionsActionProps & {
+    class?: ClassValue
+    variant?: VariantProps<typeof buttonVariants>['variant']
+    size?: VariantProps<typeof buttonVariants>['size']
+  } = $props()
 </script>
 
-<SwipeActionsPrimitive.Action bind:ref data-slot="swipe-actions-action" class={cn(buttonVariants({ variant, size }), swipeActionsActionClassName, className)} {...restProps} />
+<SwipeActionsPrimitive.Action
+  bind:ref
+  data-slot="swipe-actions-action"
+  class={cn(buttonVariants({ variant, size }), swipeActionsActionClassName, className)}
+  {...restProps}
+/>

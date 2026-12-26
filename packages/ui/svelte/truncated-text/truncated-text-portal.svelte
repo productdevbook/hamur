@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: TruncatedTextPortalProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: TruncatedTextPortalProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<TruncatedTextPrimitive.Portal bind:ref data-slot="truncated-text-portal" class={cn(truncatedTextPortalClassName, className)} {...restProps} />
+<TruncatedTextPrimitive.Portal
+  bind:ref
+  data-slot="truncated-text-portal"
+  class={cn(truncatedTextPortalClassName, className)}
+  {...restProps}
+/>

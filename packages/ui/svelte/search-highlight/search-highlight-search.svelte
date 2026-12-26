@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: SearchHighlightSearchProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: SearchHighlightSearchProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<SearchHighlightPrimitive.Search bind:ref data-slot="search-highlight-search" class={cn(searchHighlightSearchClassName, className)} {...restProps} />
+<SearchHighlightPrimitive.Search
+  bind:ref
+  data-slot="search-highlight-search"
+  class={cn(searchHighlightSearchClassName, className)}
+  {...restProps}
+/>

@@ -20,6 +20,7 @@ const props = withDefaults(
   <SearchHighlightPrimitive.Next
     data-slot="search-highlight-next"
     :class="cn(buttonVariants({ variant, size }), searchHighlightNextClassName, props.class)"
-    ><slot
-  /></SearchHighlightPrimitive.Next>
+  >
+    <slot />
+  </SearchHighlightPrimitive.Next>
 </template>

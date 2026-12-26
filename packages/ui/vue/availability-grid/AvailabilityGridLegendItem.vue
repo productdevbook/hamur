@@ -4,11 +4,12 @@ import { availabilityGridLegendItemClassName } from '../../styles/availability-g
 import { cn } from '../../styles/utils.ts'
 import type { HTMLAttributes } from 'vue'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ level: number; class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
   <AvailabilityGridPrimitive.LegendItem
+    :level="props.level"
     data-slot="availability-grid-legend-item"
     :class="cn(availabilityGridLegendItemClassName, props.class)"
   />

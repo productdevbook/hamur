@@ -20,6 +20,7 @@ const props = withDefaults(
   <RepeaterPrimitive.Undo
     data-slot="repeater-undo"
     :class="cn(buttonVariants({ variant, size }), repeaterUndoClassName, props.class)"
-    ><slot
-  /></RepeaterPrimitive.Undo>
+  >
+    <slot />
+  </RepeaterPrimitive.Undo>
 </template>

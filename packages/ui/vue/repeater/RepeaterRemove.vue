@@ -20,6 +20,7 @@ const props = withDefaults(
   <RepeaterPrimitive.Remove
     data-slot="repeater-remove"
     :class="cn(buttonVariants({ variant, size }), repeaterRemoveClassName, props.class)"
-    ><slot
-  /></RepeaterPrimitive.Remove>
+  >
+    <slot />
+  </RepeaterPrimitive.Remove>
 </template>

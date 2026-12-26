@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: TruncatedTextPopupProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: TruncatedTextPopupProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<TruncatedTextPrimitive.Popup bind:ref data-slot="truncated-text-popup" class={cn(truncatedTextPopupClassName, className)} {...restProps} />
+<TruncatedTextPrimitive.Popup
+  bind:ref
+  data-slot="truncated-text-popup"
+  class={cn(truncatedTextPopupClassName, className)}
+  {...restProps}
+/>

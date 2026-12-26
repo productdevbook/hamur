@@ -12,6 +12,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
     v-slot="data"
     data-slot="availability-grid-grid"
     :class="cn(availabilityGridGridClassName, props.class)"
-    ><slot v-bind="data"
-  /></AvailabilityGridPrimitive.Grid>
+  >
+    <slot v-bind="data" />
+  </AvailabilityGridPrimitive.Grid>
 </template>

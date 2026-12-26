@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <TruncatedTextPrimitive.Arrow
     data-slot="truncated-text-arrow"
     :class="cn(truncatedTextArrowClassName, props.class)"
-    ><slot
-  /></TruncatedTextPrimitive.Arrow>
+  >
+    <slot />
+  </TruncatedTextPrimitive.Arrow>
 </template>

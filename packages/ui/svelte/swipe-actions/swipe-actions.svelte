@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: SwipeActionsRootProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: SwipeActionsRootProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<SwipeActionsPrimitive.Root bind:ref data-slot="swipe-actions" class={cn(swipeActionsClassName, className)} {...restProps} />
+<SwipeActionsPrimitive.Root
+  bind:ref
+  data-slot="swipe-actions"
+  class={cn(swipeActionsClassName, className)}
+  {...restProps}
+/>

@@ -33,7 +33,7 @@ import {
       [isSlotUnavailable]="blocked"
       [labels]="labels"
     >
-      <table uiAvailabilityGridGrid class="availability-table" #grid="uiAvailabilityGridGrid">
+      <table uiAvailabilityGridGrid #grid="uiAvailabilityGridGrid">
         <thead uiAvailabilityGridGridHeader>
           <tr uiAvailabilityGridGridRow>
             <td></td>

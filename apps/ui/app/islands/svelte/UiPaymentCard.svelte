@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { PaymentCard, PaymentCardBrand, PaymentCardCvc, PaymentCardExpiry, PaymentCardNumber } from '@hamur/ui/svelte/payment-card/index.js'
+  import {
+    PaymentCard,
+    PaymentCardBrand,
+    PaymentCardCvc,
+    PaymentCardExpiry,
+    PaymentCardNumber,
+  } from '@hamur/ui/svelte/payment-card/index.js'
 </script>
 
 <PaymentCard class="max-w-72">

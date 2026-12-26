@@ -8,7 +8,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
-  <RepeaterPrimitive.Item data-slot="repeater-item" :class="cn(repeaterItemClassName, props.class)"
-    ><slot
-  /></RepeaterPrimitive.Item>
+  <RepeaterPrimitive.Item data-slot="repeater-item" :class="cn(repeaterItemClassName, props.class)">
+    <slot />
+  </RepeaterPrimitive.Item>
 </template>

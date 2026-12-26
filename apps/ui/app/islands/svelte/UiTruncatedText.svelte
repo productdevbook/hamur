@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { TruncatedText, TruncatedTextArrow, TruncatedTextPopup, TruncatedTextPortal, TruncatedTextPositioner, TruncatedTextText } from '@hamur/ui/svelte/truncated-text/index.js'
+  import {
+    TruncatedText,
+    TruncatedTextArrow,
+    TruncatedTextPopup,
+    TruncatedTextPortal,
+    TruncatedTextPositioner,
+    TruncatedTextText,
+  } from '@hamur/ui/svelte/truncated-text/index.js'
 </script>
 
 <TruncatedText>

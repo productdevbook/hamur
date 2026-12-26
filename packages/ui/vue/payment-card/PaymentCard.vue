@@ -8,7 +8,10 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
-  <PaymentCardPrimitive.Root data-slot="payment-card" :class="cn(paymentCardClassName, props.class)"
-    ><slot
-  /></PaymentCardPrimitive.Root>
+  <PaymentCardPrimitive.Root
+    data-slot="payment-card"
+    :class="cn(paymentCardClassName, props.class)"
+  >
+    <slot />
+  </PaymentCardPrimitive.Root>
 </template>

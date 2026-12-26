@@ -4,13 +4,15 @@ import { wheelPickerItemClassName } from '../../styles/wheel-picker.ts'
 import { cn } from '../../styles/utils.ts'
 import type { HTMLAttributes } from 'vue'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ value: unknown; class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
   <WheelPickerPrimitive.Item
+    :value="props.value"
     data-slot="wheel-picker-item"
     :class="cn(wheelPickerItemClassName, props.class)"
-    ><slot
-  /></WheelPickerPrimitive.Item>
+  >
+    <slot />
+  </WheelPickerPrimitive.Item>
 </template>

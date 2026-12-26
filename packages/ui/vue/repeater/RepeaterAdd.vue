@@ -20,6 +20,7 @@ const props = withDefaults(
   <RepeaterPrimitive.Add
     data-slot="repeater-add"
     :class="cn(buttonVariants({ variant, size }), repeaterAddClassName, props.class)"
-    ><slot
-  /></RepeaterPrimitive.Add>
+  >
+    <slot />
+  </RepeaterPrimitive.Add>
 </template>

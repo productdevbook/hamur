@@ -7,7 +7,22 @@
   import { buttonVariants } from '../button'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, variant = 'outline', size = 'icon-sm', ...restProps }: SearchHighlightNextProps & { class?: ClassValue; variant?: VariantProps<typeof buttonVariants>['variant']; size?: VariantProps<typeof buttonVariants>['size'] } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    variant = 'outline',
+    size = 'icon-sm',
+    ...restProps,
+  }: SearchHighlightNextProps & {
+    class?: ClassValue
+    variant?: VariantProps<typeof buttonVariants>['variant']
+    size?: VariantProps<typeof buttonVariants>['size']
+  } = $props()
 </script>
 
-<SearchHighlightPrimitive.Next bind:ref data-slot="search-highlight-next" class={cn(buttonVariants({ variant, size }), searchHighlightNextClassName, className)} {...restProps} />
+<SearchHighlightPrimitive.Next
+  bind:ref
+  data-slot="search-highlight-next"
+  class={cn(buttonVariants({ variant, size }), searchHighlightNextClassName, className)}
+  {...restProps}
+/>

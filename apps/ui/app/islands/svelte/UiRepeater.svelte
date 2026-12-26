@@ -1,7 +1,16 @@
 <script lang="ts">
-  import { Repeater, RepeaterAdd, RepeaterHandle, RepeaterItem, RepeaterList, RepeaterMoveButton, RepeaterRemove, RepeaterUndo } from '@hamur/ui/svelte/repeater/index.js'
+  import {
+    Repeater,
+    RepeaterAdd,
+    RepeaterHandle,
+    RepeaterItem,
+    RepeaterList,
+    RepeaterMoveButton,
+    RepeaterRemove,
+    RepeaterUndo,
+  } from '@hamur/ui/svelte/repeater/index.js'
   const stops = [{ id: 'a', place: 'Berlin' }, { id: 'b', place: 'Prague' }]
-const addStop = () => ({ id: crypto.randomUUID(), place: '' })
+  const addStop = () => ({ id: crypto.randomUUID(), place: '' })
 </script>
 
 <Repeater class="max-w-80" defaultValue={stops} createItem={addStop}>

@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <TruncatedTextPrimitive.Popup
     data-slot="truncated-text-popup"
     :class="cn(truncatedTextPopupClassName, props.class)"
-    ><slot
-  /></TruncatedTextPrimitive.Popup>
+  >
+    <slot />
+  </TruncatedTextPrimitive.Popup>
 </template>

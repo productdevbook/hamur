@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: AvailabilityGridGridProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: AvailabilityGridGridProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<AvailabilityGridPrimitive.Grid bind:ref data-slot="availability-grid-grid" class={cn(availabilityGridGridClassName, className)} {...restProps} />
+<AvailabilityGridPrimitive.Grid
+  bind:ref
+  data-slot="availability-grid-grid"
+  class={cn(availabilityGridGridClassName, className)}
+  {...restProps}
+/>

@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <WheelPickerPrimitive.ColumnLabel
     data-slot="wheel-picker-column-label"
     :class="cn(wheelPickerColumnLabelClassName, props.class)"
-    ><slot
-  /></WheelPickerPrimitive.ColumnLabel>
+  >
+    <slot />
+  </WheelPickerPrimitive.ColumnLabel>
 </template>

@@ -4,11 +4,12 @@ import { availabilityGridTimeHeaderClassName } from '../../styles/availability-g
 import { cn } from '../../styles/utils.ts'
 import type { HTMLAttributes } from 'vue'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ time: string; class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
   <AvailabilityGridPrimitive.TimeHeader
+    :time="props.time"
     data-slot="availability-grid-time-header"
     :class="cn(availabilityGridTimeHeaderClassName, props.class)"
   />

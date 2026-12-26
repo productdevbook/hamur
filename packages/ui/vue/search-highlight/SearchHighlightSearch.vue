@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <SearchHighlightPrimitive.Search
     data-slot="search-highlight-search"
     :class="cn(searchHighlightSearchClassName, props.class)"
-    ><slot
-  /></SearchHighlightPrimitive.Search>
+  >
+    <slot />
+  </SearchHighlightPrimitive.Search>
 </template>

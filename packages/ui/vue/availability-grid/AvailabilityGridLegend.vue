@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <AvailabilityGridPrimitive.Legend
     data-slot="availability-grid-legend"
     :class="cn(availabilityGridLegendClassName, props.class)"
-    ><slot
-  /></AvailabilityGridPrimitive.Legend>
+  >
+    <slot />
+  </AvailabilityGridPrimitive.Legend>
 </template>

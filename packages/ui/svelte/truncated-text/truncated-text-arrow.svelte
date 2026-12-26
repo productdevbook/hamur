@@ -5,7 +5,18 @@
   import { cn } from '../../styles/utils.ts'
   import type { ClassValue } from 'svelte/elements'
 
-  let { ref = $bindable(null), class: className, ...restProps }: TruncatedTextArrowProps & { class?: ClassValue } = $props()
+  let {
+    ref = $bindable(null),
+    class: className,
+    ...restProps,
+  }: TruncatedTextArrowProps & {
+    class?: ClassValue
+  } = $props()
 </script>
 
-<TruncatedTextPrimitive.Arrow bind:ref data-slot="truncated-text-arrow" class={cn(truncatedTextArrowClassName, className)} {...restProps} />
+<TruncatedTextPrimitive.Arrow
+  bind:ref
+  data-slot="truncated-text-arrow"
+  class={cn(truncatedTextArrowClassName, className)}
+  {...restProps}
+/>
