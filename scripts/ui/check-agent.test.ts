@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { coverage, checkAgent, primitiveExports } from './check-agent'
+import { coverage, hasReason, checkAgent, primitiveExports } from './check-agent'
 
 test('all public components and child primitives have an agent policy', () => {
   assert.deepEqual(checkAgent(), [])
@@ -12,4 +12,10 @@ test('new and retired exports both fail coverage', () => {
     'fixture missing policy: widgetItem',
     'fixture stale policy: gone',
   ])
+})
+
+test('placeholders never justify a missing action', () => {
+  assert.equal(hasReason(' None yet '), false)
+  assert.equal(hasReason(' '), false)
+  assert.equal(hasReason('Displays state.'), true)
 })
