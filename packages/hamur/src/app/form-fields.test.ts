@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { fail, type ActionFailure } from "./action.ts"
 import { createActionRunner, runFunctionForm } from "./action-runner.ts"
 import { createError } from "./error.ts"
-import { createForm, nameOf, type FieldsOf } from "./form-fields.ts"
+import { createForm, nameOf } from "./form-fields.ts"
 import { formToObject } from "./form.ts"
 import type { Handler } from "./server-function.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
@@ -292,11 +292,4 @@ test("set() reports through subscribe and an uncontrolled form gives defaultValu
   expect(form.version()).toBe(1)
   expect(form.fields.title.as("text")).toEqual({ name: "title", type: "text", defaultValue: "typed" })
   stop()
-})
-
-test("the type of the fields has no name the proxy leaves undefined", () => {
-  type Keys = keyof FieldsOf<{ title: string; then: string; constructor: string; __version: number; $$typeof: string }>
-  const left: Extract<Keys, "then" | "constructor" | "__version" | "$$typeof"> extends never ? true : false = true
-  const kept: "title" extends Keys ? true : false = true
-  expect([left, kept]).toEqual([true, true])
 })

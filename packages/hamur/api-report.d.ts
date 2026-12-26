@@ -3897,12 +3897,7 @@ declare module "hamur/app" {
             readonly [index: number]: FieldsOf<U>
           }
         : Field & {
-            readonly [
-              K in Exclude<
-                keyof NonNullable<T>,
-                keyof Field | "then" | "toJSON" | "constructor" | `__${string}` | `$$${string}`
-              >
-            ]-?: FieldsOf<NonNullable<T>[K]>
+            readonly [K in Exclude<keyof NonNullable<T>, keyof Field>]-?: FieldsOf<NonNullable<T>[K]>
           }
   export interface FileUpload {
     field: string
