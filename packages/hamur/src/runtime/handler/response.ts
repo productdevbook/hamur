@@ -216,10 +216,14 @@ export function withAddedHeaders(response: Response, event: HamurEvent, before: 
 /** Each security header the answer does not already carry. */
 export function withSecurityHeaders(context: ResponseContext, response: Response): Response {
   const { securityHeaders } = context
-  return withHeaders(
-    response,
-    securityHeaders.filter(([name]) => !response.headers.has(name)),
-  )
+  const headers = response.headers
+  let missing: [string, string][] | undefined
+  for (let i = 0; i < securityHeaders.length; i++) {
+    const field = securityHeaders[i]!
+    if (headers.has(field[0])) missing ??= securityHeaders.slice(0, i)
+    else missing?.push(field)
+  }
+  return withHeaders(response, missing ?? securityHeaders)
 }
 
 /** A nonce document stays `no-store` over a rule's `headers`, so no shared cache hands one nonce to everyone. */
