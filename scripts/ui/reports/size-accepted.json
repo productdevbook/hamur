@@ -161,8 +161,8 @@
   },
   "svelte/tree-select": {
     "decision": "819",
-    "from": 96338,
-    "to": 97303
+    "from": 97303,
+    "to": 98380
   },
   "svelte/week-picker": {
     "decision": "819",
@@ -1295,9 +1295,9 @@
     "to": 40826
   },
   "vue/scroll-area": {
-    "decision": "183",
-    "from": 10509,
-    "to": 20491
+    "decision": "819",
+    "from": 20405,
+    "to": 20634
   },
   "vue/search-field": {
     "decision": "819",
@@ -2860,9 +2860,9 @@
     "to": 33179
   },
   "angular/sortable-list": {
-    "decision": "210",
-    "from": 39585,
-    "to": 41420
+    "decision": "819",
+    "from": 41746,
+    "to": 42201
   },
   "angular/stepper": {
     "decision": "257",
@@ -3643,5 +3643,45 @@
     "decision": "819",
     "from": 23383,
     "to": 23629
+  },
+  "next-react/repeater": {
+    "decision": "819",
+    "from": 32782,
+    "to": 33145
+  },
+  "vue/inline-completion": {
+    "decision": "819",
+    "from": 29529,
+    "to": 29831
+  },
+  "svelte/repeater": {
+    "decision": "819",
+    "from": 34256,
+    "to": 34640
+  },
+  "angular/availability-grid": {
+    "decision": "819",
+    "from": 40021,
+    "to": 40453
+  },
+  "angular/repeater": {
+    "decision": "819",
+    "from": 36757,
+    "to": 37133
+  },
+  "web/repeater": {
+    "decision": "819",
+    "from": 35961,
+    "to": 36332
+  },
+  "web/scheduler": {
+    "decision": "819",
+    "from": 49178,
+    "to": 49675
+  },
+  "web/wheel-picker": {
+    "decision": "819",
+    "from": 24985,
+    "to": 25235
   }
 }

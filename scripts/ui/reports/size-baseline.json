@@ -582,7 +582,7 @@
     },
     "repeater": {
       "min": 109836,
-      "gzip": 32782
+      "gzip": 33145
     },
     "availability-grid": {
       "min": 99871,
@@ -1020,7 +1020,7 @@
     },
     "scroll-area": {
       "min": 65759,
-      "gzip": 20405
+      "gzip": 20634
     },
     "search-field": {
       "min": 73059,
@@ -1236,7 +1236,7 @@
     },
     "inline-completion": {
       "min": 94151,
-      "gzip": 29529
+      "gzip": 29831
     },
     "reasoning-disclosure": {
       "min": 82112,
@@ -1798,7 +1798,7 @@
     },
     "tree-select": {
       "min": 345448,
-      "gzip": 97303
+      "gzip": 98380
     },
     "treegrid": {
       "min": 150501,
@@ -1874,7 +1874,7 @@
     },
     "repeater": {
       "min": 118784,
-      "gzip": 34256
+      "gzip": 34640
     },
     "availability-grid": {
       "min": 111159,
@@ -2352,7 +2352,7 @@
     },
     "sortable-list": {
       "min": 148389,
-      "gzip": 41746
+      "gzip": 42201
     },
     "splitter": {
       "min": 82976,
@@ -2524,11 +2524,11 @@
     },
     "repeater": {
       "min": 130309,
-      "gzip": 36757
+      "gzip": 37133
     },
     "availability-grid": {
       "min": 139301,
-      "gzip": 40021
+      "gzip": 40453
     },
     "inline-completion": {
       "min": 110348,
@@ -3608,7 +3608,7 @@
     },
     "scheduler": {
       "min": 172130,
-      "gzip": 49178
+      "gzip": 49675
     },
     "scroll-area": {
       "min": 68954,
@@ -3804,11 +3804,11 @@
     },
     "wheel-picker": {
       "min": 79893,
-      "gzip": 24985
+      "gzip": 25235
     },
     "repeater": {
       "min": 121787,
-      "gzip": 35961
+      "gzip": 36332
     },
     "availability-grid": {
       "min": 133220,
