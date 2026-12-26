@@ -135,6 +135,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'list-detail',
       'save-bar',
       'section-nav',
+      'table-of-contents',
       'infinite-scroll',
     ],
   },

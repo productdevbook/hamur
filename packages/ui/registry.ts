@@ -2080,6 +2080,12 @@ export const registry: RegistryEntry[] = [
     parts: ['list', 'item', 'link', 'indicator'],
   }),
   styleItem({
+    name: 'table-of-contents',
+    title: 'Table of Contents',
+    base: true,
+    parts: ['list', 'item', 'link'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
