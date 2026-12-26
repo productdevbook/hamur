@@ -1671,7 +1671,11 @@ test("a swap adopts the new payload's module data, and its islands hydrate once 
       ),
     )
     await settle()
-    host!.adopt(stringify({ islands: true, route: { path: "/fr" }, modules: { i18n: { locale: "fr" } } }, "payload"), 0)
+    host!.adopt(
+      stringify({ islands: true, route: { path: "/fr" }, modules: { i18n: { locale: "fr" } } }, "payload"),
+      0,
+      "push",
+    )
     make({ component: "#hamur-chunk/islands/Counter", library: "react" })
     await settle()
     expect(order).toEqual([`start /fr {"i18n":{"locale":"fr"}}`])
@@ -1716,6 +1720,29 @@ test("an island page loads only the plugins its payload lists, and each plugin a
     await settle()
     expect(ran).toEqual(["base", "i18n"])
     expect(loaded).not.toContain("seo")
+  }))
+
+test("a swap's page:start and page:finish say how the page was reached", () =>
+  onIslandPage(async ({ settle }) => {
+    islandDocument({ islands: true, route: { path: "/" } })
+    const seen: string[] = []
+    let host: SwapHost | undefined
+    startIslands(
+      {
+        libraries: ["react"],
+        serverIslands: (app) => {
+          app.hooks.hook("page:start", (route, info) => void seen.push(`start ${route.path} ${info?.action}`))
+          app.hooks.hook("page:finish", (route, info) => void seen.push(`finish ${route.path} ${info?.action}`))
+        },
+      },
+      withEntry(quietEntry, (given: SwapHost) => void (host = given)),
+    )
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/a" } }, "payload"), 0, "pop")
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0, "replace")
+    await settle()
+    expect(seen).toEqual(["start /a pop", "finish /a pop", "start /b replace", "finish /b replace"])
   }))
 
 test("an island page runs a dependency of a dependency when both have names other than their files", () =>
@@ -1806,10 +1833,10 @@ test("a swap runs the island plugins its page adds before its page:start, once, 
     )
     await settle()
     expect(order).toEqual([])
-    host!.adopt(stringify({ islands: true, route: { path: "/b" }, plugins: ["late.ts"] }, "payload"), 0)
+    host!.adopt(stringify({ islands: true, route: { path: "/b" }, plugins: ["late.ts"] }, "payload"), 0, "push")
     make({ component: "#hamur-chunk/islands/Counter", library: "react" })
     await settle()
-    host!.adopt(stringify({ islands: true, route: { path: "/c" }, plugins: ["late.ts"] }, "payload"), 0)
+    host!.adopt(stringify({ islands: true, route: { path: "/c" }, plugins: ["late.ts"] }, "payload"), 0, "push")
     await settle()
     expect(order).toEqual(["plugin", "start /b", "hydrate at /b", "start /c"])
     expect(runs).toBe(1)
@@ -1846,11 +1873,11 @@ test("a Link an island renders in the browser warns once per page when a link pl
       const message = (to: string) =>
         `Link to "${to}" in an island is not resolved by plugin ${PLUGIN}, which does not run on this island page: no island rendered a Link on the server`
       expect(warn.mock.calls).toEqual([[message("/about")]])
-      host!.adopt(stringify({ islands: true, route: { path: "/next" } }, "payload"), 0)
+      host!.adopt(stringify({ islands: true, route: { path: "/next" } }, "payload"), 0, "push")
       await settle()
       resolveLinkTarget(shown, "/again", {})
       expect(warn.mock.calls).toEqual([[message("/about")], [message("/again")]])
-      host!.adopt(stringify({ islands: true, route: { path: "/fr" }, plugins: [PLUGIN] }, "payload"), 0)
+      host!.adopt(stringify({ islands: true, route: { path: "/fr" }, plugins: [PLUGIN] }, "payload"), 0, "push")
       await settle()
       resolveLinkTarget(shown, "/fr/later", {})
       expect(warn.mock.calls).toHaveLength(2)
@@ -1958,7 +1985,7 @@ test("a swap between two pages of html islands loads no islands' app, and the is
     startIslands({ libraries: ["html"], appLibraries: [] }, load)
     make({ component: "#hamur-chunk/islands/html/Counter", library: "html" })
     await settle()
-    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0)
+    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0, "push")
     make({ component: "#hamur-chunk/islands/html/Counter", library: "html", uid: "i1" })
     await settle()
     expect(routes).toEqual(["/a", "/b"])
