@@ -16,6 +16,7 @@ import { realm } from '../primitive'
 import { catalogs } from './collection'
 import type { PageReader } from './bridge'
 import type { AnyInstance, BoundPart, JsonSchema } from '../primitive'
+import type { TreeNode } from '../tree'
 
 export type Schema = JsonSchema & {
   anyOf?: readonly Schema[]
@@ -198,6 +199,33 @@ export function prepare(
   )
     return
   const before = key ? readKey(instance, key) : undefined
+  let load: ((signal: AbortSignal) => Promise<boolean>) | undefined
+  if (key === 'expanded' && ['tree', 'tree-select', 'treegrid'].includes(kind)) {
+    const { controller } = instance.api as any
+    const { model } = controller.getSnapshot()
+    const { loader } = controller
+    const pending: TreeNode[] = []
+    for (const value of next) {
+      const node = model.find(value)
+      if (!node || node.disabled || node.children === undefined) return
+      if (before?.includes(value)) continue
+      if (loader.isLoading(value)) return 'Wait for the folder to finish loading.'
+      if (kind === 'treegrid' ? loader.canLoad(node) : controller.needsLoad(node))
+        pending.push(node)
+    }
+    if (pending.length) {
+      load = async (signal) => {
+        const abort = () => pending.forEach((node) => loader.abort(node.value))
+        signal.addEventListener('abort', abort, { once: true })
+        try {
+          const counts = await Promise.all(pending.map((node) => loader.load(node)))
+          return counts.every((count) => count !== null && count !== 0)
+        } finally {
+          signal.removeEventListener('abort', abort)
+        }
+      }
+    }
+  }
   const details = createChangeEventDetails(REASONS.none, undefined, main.el)
   const control = key === 'value' && nativeText.has(kind) ? reader.control?.(main) : undefined
   if (
@@ -275,7 +303,9 @@ export function prepare(
       .map((p) => (p.props as any).header?.column)
       .filter((column): column is string => typeof column === 'string')
     if (!columns.includes(next.column))
-      return columns.length ? 'Choose a sortable column: ' + columns.join(', ') : 'No column can be sorted now.'
+      return columns.length
+        ? 'Choose a sortable column: ' + columns.join(', ')
+        : 'No column can be sorted now.'
   }
   if (
     kind === 'json-tree-view' &&
@@ -500,6 +530,7 @@ export function prepare(
     key,
     before,
     next: keyed ? requested : next,
+    load,
     execute,
     valid: (current: Target): boolean => {
       if (

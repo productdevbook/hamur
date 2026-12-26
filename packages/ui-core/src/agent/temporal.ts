@@ -90,7 +90,9 @@ export function acceptsTemporal(
   const { start, end } = next
   if (!accepts(start)) return 'Choose a valid, available start.'
   if (!accepts(end, start))
-    return isValidDate(end) ? `Choose another end. ${end} is unavailable.` : 'Choose a valid, available end.'
+    return isValidDate(end)
+      ? `Choose another end. ${end} is unavailable.`
+      : 'Choose a valid, available end.'
   if (start > end || start.length !== end.length || (kind === 'scheduler' && start === end))
     return 'Choose an end after the start with the same precision.'
   if (
@@ -102,7 +104,8 @@ export function acceptsTemporal(
     for (let count = 0; day < end; count++) {
       if (count >= 3660) return false
       day = addDays(day, 1)
-      if (day !== end && !accepts(day, start)) return `Choose a range without ${day}. It is unavailable.`
+      if (day !== end && !accepts(day, start))
+        return `Choose a range without ${day}. It is unavailable.`
     }
   }
   return true
