@@ -6,6 +6,7 @@ import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 import type { AnswerStep, MaybePromise } from "../runtime/handler/compose.ts"
 import type { PlatformContext, PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import type { Platform } from "../runtime/handler/response.ts"
+import { setShortCacheDigest } from "../server/cache.ts"
 import { useLogger } from "../server/event.ts"
 import { builtFrom } from "../server/handler.ts"
 import { pubsubUrl, startPubsub, type PubsubConnect } from "../server/pubsub.ts"
@@ -108,6 +109,8 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
 
 /** What the server entry gives its app handler to run around every answer. */
 export function platformSteps({ compress }: Pick<EntryOptions, "compress">): PlatformSteps {
+  if (typeof Bun !== "undefined" && Bun.CryptoHasher?.hash)
+    setShortCacheDigest((bytes) => Bun.CryptoHasher.hash("sha256", bytes, "hex"))
   const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
   return {
     open: [...previewHostSteps(globalThis.process?.env ?? {}), ...open],

@@ -4,6 +4,7 @@
  */
 import {
   Fragment,
+  Suspense,
   cloneVNode,
   defineComponent,
   h,
@@ -22,6 +23,7 @@ import {
   renderWithHooks,
 } from '@hamur/ui-behavior-tests/neutral'
 import type { NodeAdapter } from '@hamur/ui-behavior-tests/neutral'
+import { Suspense as NeutralSuspense } from '../../../../tests/ui/src/neutral/react'
 import { installNeutralMatchers } from '../../../../tests/ui/src/neutral/matchers'
 import { fireEvent as domFireEvent } from '@testing-library/dom'
 import { beforeEach } from 'vitest'
@@ -275,6 +277,7 @@ const adapter: NodeAdapter = {
   renderTakesNode: true,
   functionChildren: true,
   h(type, props, children) {
+    if (type === NeutralSuspense) return h(Suspense, null, { default: () => children })
     const { children: slot, ...rest } = props
     if (typeof slot === 'function') {
       // A function child takes the render state or the item. `Combobox.List` tells a function
@@ -294,7 +297,7 @@ const adapter: NodeAdapter = {
     )
     return h(type as any, rest, children.length ? () => slotted.map(unmounted) : undefined)
   },
-  isComponent: (type) => typeof type !== 'function',
+  isComponent: (type) => typeof type !== 'function' || type === NeutralSuspense,
   host(fn) {
     return defineComponent({
       name: fn.name || 'Host',
