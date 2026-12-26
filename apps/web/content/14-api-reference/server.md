@@ -966,7 +966,7 @@ interface StaticMeta {
 
 ### `html`, `unsafeHTML`, `HtmlString`
 
-`` html`…` `` builds markup from a template. Each interpolation is escaped (`&`, `<`, `>`, `"`, `'`), an array is joined after escaping its members, `null`, `undefined` and `false` render nothing, and an `HtmlString`, from `html` or `unsafeHTML`, is inserted as it is. `unsafeHTML(text)` marks `text` as markup you vouch for; never give it input from a request. A handler that returns an `HtmlString`, `raw` or not, answers `text/html; charset=utf-8`, with the status and headers set on the event. The name is `unsafeHTML`, not `raw`, because `raw: true` on `defineHandler` already means that the body is left unread. `String(value)` gives the markup.
+`` html`…` `` builds markup from a template. Each interpolation is escaped (`&`, `<`, `>`, `"`, `'`), an array is joined after escaping its members, `null`, `undefined` and `false` render nothing, and an `HtmlString`, from `html` or `unsafeHTML`, is inserted as it is. `unsafeHTML(text)` marks `text` as markup you vouch for; never give it input from a request. A handler that returns an `HtmlString`, `raw` or not, answers `text/html; charset=utf-8`, with the status and headers set on the event, a `content-type` of its own among them; with `cache` the stored markup is answered the same way. The name is `unsafeHTML`, not `raw`, because `raw: true` on `defineHandler` already means that the body is left unread. `String(value)` gives the markup.
 
 ```ts
 function html(strings: TemplateStringsArray, ...values: unknown[]): HtmlString
