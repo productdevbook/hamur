@@ -5127,6 +5127,23 @@ describe("staleIfError", () => {
     await expect(kept.fn(request("/"))).rejects.toThrow("down")
   })
 
+  test("with staleIfError 0 an expire()d entry does not answer a failed fill", async () => {
+    at(0)
+    let failing = false
+    const fn = defineCachedFunction(
+      async () => {
+        if (failing) throw new Error("down")
+        return "first"
+      },
+      { maxAge: 10, swr: false, staleIfError: 0, base: freshBase() },
+    )
+    expect(await fn()).toBe("first")
+    await fn.expire()
+    failing = true
+    at(1)
+    await expect(fn()).rejects.toThrow("down")
+  })
+
   test("without swr the window starts at maxAge, and an expire()d entry is served on error", async () => {
     at(0)
     const { request } = watched()
