@@ -110,7 +110,7 @@ const strings = { type: 'array', items: string }
 const cursor = { ...string, description: 'Continue the previous page with its nextCursor.' }
 const state = {
   type: 'object',
-  additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+  additionalProperties: { type: ['string', 'number', 'boolean', 'null','array','object'] },
 }
 const pageSchema = {
   type: 'object',
@@ -129,7 +129,7 @@ const pageSchema = {
           kind: string,
           label: string,
           state,
-          actions: strings,errors:strings,person:string,
+          actions: strings,choices:{type:'array',items:{type:'object',properties:{key:string,label:string}}},errors:strings,person:string,
           press: strings,
           items: strings,
           parts: {

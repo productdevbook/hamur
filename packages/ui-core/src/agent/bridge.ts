@@ -1,4 +1,5 @@
 import {prepare,same,applicable} from './actions'
+import {catalogs,type AgentChoice} from './collection'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
 import { policy } from './manifest'
@@ -61,6 +62,7 @@ export interface AgentEntry {
   readonly label: string
   readonly state: AgentState
   /** The actions it takes now, from the agent manifest. */
+  readonly choices?:AgentChoice[]
   readonly errors?:string[]
   readonly person?:string
   readonly actions: readonly string[]
@@ -280,7 +282,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         parts.findIndex((p) => p.slot === part.slot) === i,
     )
   }
-  const stateOf = ({ instance, restricted }: Found): AgentState => {
+  const catalog=catalogs()
+  const stateOf = (item: Found): AgentState => {
+    const {instance,restricted}=item
     const state: AgentState = {}
     if (
       restricted ||
@@ -299,7 +303,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     )
     for (const spec of actionSpecs(instance.primitive)) keys.push(...spec.keys)
     for (const key of new Set(keys)) {
-      const value = safeValue((instance.state as AgentState)[key])
+      const raw=(instance.state as AgentState)[key]
+      const choices=['value','expanded','selection','dismissed'].includes(key)?catalog(item,reader):undefined
+      if(choices&&raw!=null){
+        if(Array.isArray(raw))state[key]=raw.slice(0,100).map(v=>choices.ids.get(v)).filter(Boolean)
+        else if(choices.ids.has(raw))state[key]=choices.ids.get(raw)
+        continue
+      }
+      const value = safeValue(raw)
       if (value !== undefined) state[key] = value
  else if(instance.primitive.name==='slider'&&key==='value'&&Array.isArray((instance.state as any).value))state[key]=(instance.state as any).value.slice(0,20).filter(Number.isFinite)
     }
@@ -370,18 +381,20 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
           if(errors.length===2)break
         }
       }
+      const options=item.restricted?undefined:catalog(item,reader)?.choices.filter(c=>hasWords(c.label,wanted))
       const items = hasWords(label, wanted)||errors.some(t=>hasWords(t,wanted))
         ? undefined
         : item.parts
             .filter((p) => p.slot === 'item')
             .map((p) => pageText(reader.text(p)))
             .filter((t) => hasWords(t, wanted))
-      if (items && !items.length) continue
+      if (items && !items.length&&!options?.length) continue
       const ref = refs.get(item.instance)!
       const offset = index === start ? (resume?.offset ?? 0) : 0
       if (entries.length >= 25) return more(ref, offset)
       const parts: AgentPart[] = []
       const matched: string[] = []
+      const choices:AgentChoice[]=[]
       const entry = {
         ref,
         kind: name,
@@ -391,7 +404,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         actions: actionsOf(item).map((a) => a.name),
         press: pressesOf(item).map((p) => p.slot),
         parts,
-        ...(items ? { items: matched } : {}),
+        ...(items ? { items: matched } : {}),...(options?.length?{choices}:{}),
       }
       if (bytes(entry) > 4000) entry.state = {}
       const base = bytes(entry) + 1
@@ -400,6 +413,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       size += base
       let indexInEntry = 0
       function* details() {
+        if(options)yield* options
         yield* partsOf(item)
         if (items) yield* items
       }
@@ -416,6 +430,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         }
         size += count
         if (typeof value === 'string') matched.push(value)
+        else if('key' in value)choices.push(value)
         else parts.push(value)
       }
     }
@@ -490,7 +505,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
       if (error) return fail(spec.name + ': ' + pageText(error))
-      plan=prepare(item,spec,args,reader)
+      plan=prepare(item,spec,args,reader,catalog)
       if(!plan)return fail('Invalid or unavailable value')
       key=plan.key??''
       expected=plan.next

@@ -8,6 +8,7 @@ import {createAgent} from '../../../../packages/ui-dom/src/agent/index'
 import {Input} from '#controls/input'
 import {Slider} from '#controls/slider'
 import {Popover} from '#controls/popover'
+import {Listbox} from '#controls/listbox'
 describe('agent actions',()=>{
  const {render}=createRenderer()
  async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
@@ -27,4 +28,14 @@ describe('agent actions',()=>{
  it('changes an input',()=>change(<Input aria-label="Name"/>,'input','value','June'))
  it('moves a slider',()=>change(<Slider.Root defaultValue={10}><Slider.Control><Slider.Thumb aria-label="Volume"/></Slider.Control></Slider.Root>,'slider','value',30))
  it('opens a popup',()=>change(<Popover.Root><Popover.Trigger>More</Popover.Trigger></Popover.Root>,'popover','open',true))
+it('selects by a scoped key',async()=>{
+ await render(<Listbox.Root><Listbox.Item value="a">Oslo</Listbox.Item></Listbox.Root>)
+ const agent=createAgent({allow:()=>true})
+ try{
+ const entry=agent.query({kind:'listbox'}).entries[0]
+ const value=entry.choices![0].key
+ await React.act(async()=>{expect((await agent.act({steps:[{ref:entry.ref,action:'setValue',args:{value}}]})).ok).toBe(true)})
+ expect(agent.query({kind:'listbox'}).entries[0].state.value).toBe(value)
+ }finally{agent.destroy()}
+})
 })

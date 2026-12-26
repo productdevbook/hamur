@@ -1,4 +1,5 @@
 import { createChangeEventDetails,REASONS } from '../events'
+import {catalogs} from './collection'
 import type {PageReader} from './bridge'
 import type {AnyInstance,BoundPart,JsonSchema} from '../primitive'
 
@@ -41,13 +42,29 @@ export function applicable(target:Target,action:Action,reader:PageReader){
  return true
 }
 
-export function prepare(target:Target,action:Action,args:Record<string,any>,reader:PageReader){
+export function prepare(target:Target,action:Action,args:Record<string,any>,reader:PageReader,catalog:ReturnType<typeof catalogs>){
  const {instance,main,parts}=target
  const kind=instance.primitive.name
  const state=instance.state as Record<string,any>
  const options=instance.options as Record<string,any>
  const key=action.key
- const next=key?args[key]:undefined
+ const requested=key?args[key]:undefined
+ const keyed=['value','expanded','selection','dismissed'].includes(key??'')?catalog(target,reader):undefined
+ let next=requested
+ const selected=keyed&&requested!=null?(Array.isArray(requested)?requested:[requested]):[]
+ if(keyed){
+ const mode=options.selectionMode
+ if(mode==='none'&&key==='value')return
+ const many=key==='expanded'||key==='selection'||key==='dismissed'||['accordion','checkbox-group','toggle-group'].includes(kind)||options.multiple||mode==='multiple'||Array.isArray(state[key!])
+ if(Boolean(many)!==Array.isArray(requested)||new Set(selected).size!==selected.length||selected.some(k=>!keyed.byKey.has(k)))return
+ if(!options.multiple&&['accordion','toggle-group'].includes(kind)&&selected.length>1)return
+ if((options.required||options.disallowEmptySelection)&&!selected.length)return
+ next=many?selected.map(k=>keyed.byKey.get(k)):requested===null?null:keyed.byKey.get(requested)
+ }
+ const moveKey=args.item??args.key
+ const moving=moveKey?catalog(target,reader)?.byKey.get(moveKey):undefined
+ if(action.name==='move'&&moveKey&&(moving===undefined||args.to<0||args.to>=catalog(target,reader)!.choices.length))return
+ if(action.name==='scrollToIndex'&&(args.index<0||args.index>=(options.items?.length??0)))return
  const before=key?state[key]:undefined
  const details=createChangeEventDetails(REASONS.none,undefined,main.el)
  const control=key==='value'&&nativeText.has(kind)?reader.control(main):undefined
@@ -65,6 +82,19 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind.startsWith('color-')&&key==='value'&&next!==null&&!/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(next))return
  const execute=()=>{
  const api=instance.api as Record<string,any>
+ if(action.name==='scrollToIndex')return api.controller.scrollToIndex(args.index)
+ if(action.name==='move')return args.action?api.controller.move(args.action):api.controller.move(moving,args.to)
+ if(['add','undo'].includes(action.name)&&kind==='repeater')return api.controller[action.name]()
+ if(key==='selection')return api.setSelection(next,REASONS.none,details.event)
+ if(key==='inputValue'&&api.setInputValue)return api.setInputValue(next,details)
+ if(kind==='combobox'&&key!=='open')return key==='inputValue'?api.rootController.setInputValue(next,details):api.rootController.setSelectedValue(next,details)
+ if(key==='value'){
+ if(kind==='stepper')return api.controller.move(next,REASONS.triggerPress,details.event,main.el)
+ if(kind==='tabs')return api.select(next,details.event,details)
+ if(kind==='listbox')return api.setValue(next,REASONS.none,details.event)
+ if(['radio-group','segment-group','checkbox-group','tree','tree-select','navigation-menu'].includes(kind))return api.setValue(next,details)
+ if(['grid-list','data-table','treegrid'].includes(kind))return api.controller.getParams().commit(next,REASONS.none,details.event)
+ }
  if(control)return control.write(next)
  if(action.name==='validate')return api.validate(args.fieldName)
  if(kind==='editable')return key?api.change(key,next,details):api.controller[action.name](details.event)
@@ -83,8 +113,8 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(key==='snapPoint')return api.setActiveSnapPoint(next,details)
  if(kind==='spotlight'&&key==='value')return api.changeQuery(next,details)
  if(kind==='autocomplete'&&key==='value')return api.rootController.setInputValue(next,details)
- if(kind==='color-picker'&&key==='value')return api.setRaw(next,details)
- if(kind==='color-swatch-picker')return api.select(next,details)
+ if(kind==='color-picker'&&key==='value')return api.setRaw(next,REASONS.none,details.event)
+ if(kind==='color-swatch-picker')return api.select(next,REASONS.none,details.event)
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open'){
  const trigger=parts.find(p=>p.slot==='trigger')??main
@@ -95,5 +125,5 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)
  return false
  }
- return {key,before,next,execute,valid:()=>!key||same(state[key],before)&&(!control||reader.control(main)?.element===control.element&&reader.control(main)?.value===control.value),accepted:()=>!key||same(state[key],next)&&(!control||reader.control(main)?.value===next)}
+ return {key,before,next:requested,execute,valid:()=> (!keyed||selected.every(k=>catalog(target,reader)?.byKey.get(k)===keyed.byKey.get(k)))&&(!key||same(state[key],before)&&(!control||reader.control(main)?.element===control.element&&reader.control(main)?.value===control.value)),accepted:()=>!key||same(state[key],next)&&(!control||reader.control(main)?.value===next)}
 }
