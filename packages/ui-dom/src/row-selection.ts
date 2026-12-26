@@ -41,6 +41,70 @@ export interface RowSelectionParams<Reason> {
   announce(event: RowSelectionEvent): void
 }
 
+interface SelectionParams {
+  multiple: boolean
+  disallowEmptySelection: boolean
+  getValue(): unknown
+}
+
+export function selectionPress(
+  params: SelectionParams,
+  itemValue: unknown,
+  comparer: ItemEqualityComparer,
+  clearSingle = false,
+) {
+  const { multiple, disallowEmptySelection } = params
+  const result = getListboxValueAfterPress({ multiple, value: params.getValue(), itemValue, comparer })
+  if (!result) return clearSingle && !disallowEmptySelection ? { value: null } : undefined
+  if (multiple && disallowEmptySelection && !toArray(result.value).length) return
+  return result
+}
+
+export interface RangeAnchor {
+  value: unknown
+  baseValue: unknown[]
+}
+
+export class SelectionEffects<A extends RangeAnchor = RangeAnchor> {
+  private applied: A | null = null
+  private pending?: (() => boolean) | undefined
+  private candidate: A | null = null
+
+  constructor(private readonly matches: (value: unknown) => boolean) {}
+
+  get anchor() {
+    return this.pending?.() ? this.candidate : this.applied
+  }
+
+  set anchor(value: A | null) {
+    this.pending = undefined
+    this.applied = value
+  }
+
+  stage(next: unknown, anchor: A | null, announce?: () => void) {
+    this.applied = this.anchor
+    this.candidate = anchor
+    const accepted = () => this.matches(next)
+    this.pending = accepted
+    // A renderer may expose a provisional value until the event settles.
+    setTimeout(() => {
+      if (this.pending !== accepted) return
+      this.pending = undefined
+      if (accepted()) {
+        this.applied = anchor
+        announce?.()
+      }
+    }, 0)
+  }
+}
+
+export function selectionMatches(
+  params: { getValue(): unknown; isItemEqualToValue: ItemEqualityComparer },
+  next: unknown,
+) {
+  return !isSelectedValueDirty(next, params.getValue(), params.isItemEqualToValue)
+}
+
 export class RowSelection<Reason> {
   private anchor: { value: unknown; baseValue: unknown[]; lastValue: unknown[] } | null = null
 
