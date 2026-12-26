@@ -174,6 +174,8 @@ export function prepare(
     if (!options.multiple && ['accordion', 'toggle-group'].includes(kind) && selected.length > 1)
       return
     if ((options.required || options.disallowEmptySelection) && !selected.length) return
+    const current = readKey(instance, key!)
+    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item))) return
     next = many
       ? selected.map((k) => keyed.byKey.get(k))
       : requested === null

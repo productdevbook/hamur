@@ -31,6 +31,30 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('does not clear a disabled selection when setting a multiple listbox', async () => {
+    await render(
+      <Listbox.Root aria-label="City" multiple defaultValue={['a']}>
+        <Listbox.Item value="a" disabled>
+          Oslo
+        </Listbox.Item>
+        <Listbox.Item value="b">Paris</Listbox.Item>
+      </Listbox.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'listbox' }).entries[0]
+      const value = [entry.choices!.find((choice) => choice.label === 'Paris')!.key]
+      await act(async () => {
+        const result = await agent.act({
+          steps: [{ ref: entry.ref, action: 'setValue', args: { value } }],
+        })
+        expect(result.ok).toBe(false)
+      })
+      expect(document.querySelector('[role=option]')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      agent.destroy()
+    }
+  })
   it('expires a choice key when its value is reused for a different label', async () => {
     await render(
       <Listbox.Root aria-label="City">
