@@ -29,6 +29,22 @@ const input = () => screen.getByTestId<HTMLInputElement>('input')
 describe('Autocomplete composition', () => {
   const { render } = createRenderer()
 
+  it('serializes free text without passing it to the item converter', async () => {
+    const { user } = await render(
+      <form data-testid="form">
+        <Autocomplete.Root
+          name="city"
+          items={[{ label: 'Paris' }]}
+          itemToStringValue={(item: { label: string }) => item.label.trim()}
+        >
+          <Autocomplete.Input data-testid="input" />
+        </Autocomplete.Root>
+      </form>,
+    )
+    await user.type(input(), 'Par')
+    expect(new FormData(screen.getByTestId<HTMLFormElement>('form')).get('city')).toBe('Par')
+  })
+
   it('reports what is typed in an input that replaced the composing one', async () => {
     const onValueChange = vi.fn()
     const { setProps } = await render(<Fruit field="one" onValueChange={onValueChange} />)

@@ -653,7 +653,9 @@ export interface PendingUpgrade {
 export function nodeWebSockets(options: NodeWebSocketOptions) {
   const events = socketHandlers()
   const open = new Set<NodeSocket>()
-  const unpublish = addPublisher((topic, data, json) => events.topics.publish(topic, data, undefined, json))
+  const unpublish = addPublisher((topic, data, json, value) =>
+    events.topics.publish(topic, data, undefined, json, value),
+  )
   return {
     topics: events.topics,
     accept(req: IncomingMessage, stream: Duplex, head: Uint8Array): PendingUpgrade {

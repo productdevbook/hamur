@@ -15,6 +15,7 @@ import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
 import {
   DEFINE,
+  handlerDeclarations,
   readDoor,
   readFiles,
   readRoot,
@@ -381,10 +382,17 @@ export function unexportedRoutes(hamur: HamurContext): string[] {
       const code = readFileSync(file, "utf8")
       if (!code.includes(DEFINE) || !/(?<![\w$])route(?![\w$])/.test(code)) continue
       const exported = new Set(table.files.get(file)?.exports.map((row) => row.local ?? row.export))
-      for (const local of definedNames(code, jsxOf(file))) {
+      const masked = mask(code, { jsx: jsxOf(file) })
+      for (const [local, call] of definitions(masked)) {
         if (exported.has(local)) continue
-        const route = parseDefinitions(code, shownPath(rootDir, file), [local], hamur.options.experimental.mcp)[0]
-          ?.route
+        const { route } = readDefinition(
+          code,
+          masked,
+          call,
+          local,
+          shownPath(rootDir, file),
+          hamur.options.experimental.mcp,
+        )
         if (route !== undefined)
           warnings.push(
             diagnostic("HAMUR_W1195", {
@@ -428,7 +436,7 @@ export function missingDoorExport(
   )
   const defined = serverFiles(door.base).find((file) => {
     const code = readFileSync(file, "utf8")
-    return code.includes(DEFINE) && definedNames(code, jsxOf(file)).includes(name)
+    return code.includes(DEFINE) && definitions(mask(code, { jsx: jsxOf(file) })).has(name)
   })
   const hint = other?.specifier ?? (defined ? `./${posix(relative(door.base, defined))}` : "./<file>.ts")
   return `${from} imports ${name} from "#server", which ${door.shown} does not export; add it: export { ${name} } from ${q(hint)}`
@@ -468,28 +476,16 @@ export interface AuthorizeLiteral {
   denyStatus?: 403 | 404
 }
 
-const definedNames = (source: string, jsx: boolean) =>
-  [
-    ...mask(source, { jsx }).matchAll(
-      new RegExp(`(?<![\\w$.])const\\s+([\\w$]+)\\s*(?::[^=]+)?=\\s*(?=${DEFINE}(?![\\w$]))`, "g"),
-    ),
-  ].map((match) => match[1]!)
+function definitions(masked: string) {
+  const found = new Map<string, CallSite>()
+  for (const { name, call } of handlerDeclarations(masked)) if (call) found.set(name, call)
+  return found
+}
 
-/** The definitions `names` of a file, read as `parseFunctionExports` reads an export; the rest of the file is ordinary code. `mcp` is `experimental.mcp`. */
 export function parseDefinitions(source: string, shown: string, names: string[], mcp = false): ParsedFunction[] {
   const masked = mask(source, { jsx: jsxOf(shown) })
-  const calls = findCalls(masked, [DEFINE])
-  return names.map((name) =>
-    readDefinition(
-      source,
-      masked,
-      calls,
-      name,
-      new RegExp(`(?<![\\w$.])(?:export\\s+)?const\\s+${escape(name)}\\s*(?::[^=]+)?=\\s*(?=${DEFINE}(?![\\w$]))`),
-      shown,
-      mcp,
-    ),
-  )
+  const calls = definitions(masked)
+  return names.map((name) => readDefinition(source, masked, calls.get(name), name, shown, mcp))
 }
 
 /**
@@ -509,32 +505,28 @@ export function parseFunctionExports(source: string, shown: string): ParsedFunct
     throw new ScanError("HAMUR_E1170", error instanceof Error ? error.message : String(error), { at: shown })
   }
   const calls = findCalls(masked, [DEFINE])
-  return names.map((name) =>
-    readDefinition(
-      source,
-      masked,
-      calls,
-      name,
-      new RegExp(`(?<![\\w$.])export\\s+const\\s+${escape(name)}\\s*=\\s*(?=${DEFINE}(?![\\w$]))`),
-      shown,
-    ),
-  )
+  return names.map((name) => {
+    const declaration = new RegExp(
+      `(?<![\\w$.])export\\s+const\\s+${escape(name)}\\s*=\\s*(?=${DEFINE}(?![\\w$]))`,
+    ).exec(masked)
+    const call = declaration
+      ? calls.find((found) => found.start === declaration.index + declaration[0].length)
+      : undefined
+    return readDefinition(source, masked, call, name, shown)
+  })
 }
 
 function readDefinition(
   source: string,
   masked: string,
-  calls: CallSite[],
+  call: CallSite | undefined,
   name: string,
-  declared: RegExp,
   shown: string,
   mcpOn = false,
 ): ParsedFunction {
   const fail = (problem: string): never => {
     throw new ScanError("HAMUR_E1170", diagnostic("HAMUR_E1170", { name, problem }), { at: shown })
   }
-  const declaration = declared.exec(masked)
-  const call = declaration && calls.find((found) => found.start === declaration.index + declaration[0].length)
   if (!call || !endsDeclaration(masked.slice(call.close + 1))) return fail("it is not defined with defineHandler")
   const inside = masked.slice(call.open + 1, call.close)
   const at = inside.search(/\S/)
@@ -542,6 +534,7 @@ function readDefinition(
   const close = at === -1 || inside[at] !== "{" ? -1 : closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close)))
     return fail("defineHandler needs an object literal")
+  const plain = mask(source, { jsx: jsxOf(shown), keepStrings: true })
   let written: RouteMethod | undefined
   let middleware: string | undefined
   let cache = false
@@ -566,141 +559,103 @@ function readDefinition(
   let handlerImport: HandlerImport | undefined
   let authorize: AuthorizeLiteral | undefined
   for (const part of members(masked, open, close)) {
-    const code = masked.slice(part.start, part.end)
-    if (/^\s*\.\.\./.test(code)) return fail("the options of defineHandler are written out, not spread")
-    const from = part.start + code.search(/\S/)
-    const keyed = MEMBER_KEY.exec(source.slice(from, part.end))
-    if (keyed && (keyed[1] ?? keyed[2] ?? keyed[3]) === "authorize") {
-      authorize = readAuthorizeLiteral(source, masked, from + keyed[0].length, part.end, (message) => fail(message))
+    const text = plain.slice(part.start, part.end)
+    const from = part.start + text.search(/\S/)
+    if (plain.startsWith("...", from)) return fail("the options of defineHandler are written out, not spread")
+    const [prefix, isAsync, starred] = METHOD_PREFIX.exec(plain.slice(from, part.end))!
+    const keyed = MEMBER_KEY.exec(plain.slice(from + prefix.length, part.end))
+    if (!keyed) {
+      if (UNREAD_KEY.test(plain.slice(from + prefix.length, part.end)))
+        return fail("the build reads the names of its options, so each is a plain name")
+      // the rest of type arguments, `number>> => …` of `Promise<Record<string, number>> => …`
       continue
     }
-    const listed = /^\s*(?:middleware|(["'])middleware\1)\s*(?=[:(,]|$)/.exec(code)
-    if (listed) {
-      const rest = source.slice(part.start + listed[0].length, part.end)
-      middleware = rest.trim() === "" ? "middleware" : /^\s*:/.test(rest) ? rest.replace(/^\s*:/, "").trim() : undefined
-      if (middleware === undefined) return fail("middleware must be a list")
-      continue
+    const at = from + prefix.length + keyed[0].length
+    const value = plain.slice(at, part.end)
+    const flag = (key: string): boolean => {
+      const literal = /^\s*:\s*(true|false)\s*$/.exec(value)
+      return literal ? literal[1] === "true" : fail(`${key} must be true or false`)
     }
-    if (/^\s*(?:cache|(["'])cache\1)\s*(?=[:(,]|$)/.test(source.slice(part.start, part.end))) {
-      cache = true
-      continue
+    switch (keyed[1] ?? keyed[2] ?? keyed[3]) {
+      case "authorize":
+        authorize = readAuthorizeLiteral(plain, masked, at, part.end, (message) => fail(message))
+        break
+      case "middleware":
+        if (value.trim() === "") middleware = "middleware"
+        else if (/^\s*:/.test(value)) middleware = value.replace(/^\s*:/, "").trim()
+        else return fail("middleware must be a list")
+        break
+      case "cache":
+        cache = true
+        break
+      case "batch":
+        batch = flag("batch")
+        break
+      case "prerender":
+        if (!/^\s*:\s*(?:true|false|\{[\s\S]*\})\s*$/.test(value))
+          return fail("prerender must be true or an object with inputs")
+        prerender = !/^\s*:\s*false\s*$/.test(value)
+        break
+      case "output":
+        output = true
+        break
+      case "events":
+        events = true
+        break
+      case "input":
+        input = true
+        break
+      case "websocket":
+        websocket = true
+        break
+      case "jsonRpc":
+        jsonRpc = true
+        break
+      case "mcp":
+        if (!mcpOn) throw new ScanError(HAMUR_E1171, {}, { at: `${shown}#${name}` })
+        mcp = true
+        ;({ named: mcpTools, metadata: mcpMetadata } = readMcpLiteral(plain, masked, at, part.end, `${shown}#${name}`))
+        break
+      case "meta":
+        meta = true
+        break
+      case "live":
+        live = flag("live")
+        break
+      case "form":
+        form = true
+        break
+      case "handler": {
+        handler = true
+        const code = masked.slice(at, part.end)
+        if (starred) generator = isAsync !== undefined
+        else if (/^\s*:\s*async\s+function\s*\*/.test(code)) generator = true
+        else if (/^\s*(?:\(|:\s*(?:async\s+)?(?:function\b|\(|[\w$]+\s*=>))/.test(code)) generator = false
+        handlerImport = importedCall(plain, masked, at, part.end)
+        break
+      }
+      case "route": {
+        const literal = /^\s*:\s*(["'])([^"'\n]*)\1\s*$/.exec(value)
+        if (!literal) return fail("route must be a string literal")
+        route = literal[2]
+        break
+      }
+      case "raw":
+        raw = flag("raw")
+        break
+      case "status": {
+        const literal = /^\s*:\s*(\d+)\s*$/.exec(value)
+        status = literal ? Number(literal[1]) : Number.NaN
+        if (!Number.isInteger(status) || status < 200 || status > 299) return fail(HAMUR_E2095.message)
+        break
+      }
+      case "method": {
+        const literal = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY|\*)\1\s*$/.exec(value)
+        if (!literal)
+          return fail(`method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`)
+        written = literal[2] as RouteMethod
+      }
     }
-    const flag = /^\s*(?:batch|(["'])batch\1)\s*(?=[:(,]|$)/.exec(source.slice(part.start, part.end))
-    if (flag) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(source.slice(part.start + flag[0].length, part.end))
-      if (!value) return fail("batch must be true or false")
-      batch = value[1] === "true"
-      continue
-    }
-    const prerenderKey = /^\s*(?:prerender|(["'])prerender\1)\s*(?=[:(,]|$)/.exec(source.slice(part.start, part.end))
-    if (prerenderKey) {
-      const value = source.slice(part.start + prerenderKey[0].length, part.end)
-      if (!/^\s*:\s*(?:true|false|\{[\s\S]*\})\s*$/.test(value))
-        return fail("prerender must be true or an object with inputs")
-      prerender = !/^\s*:\s*false\s*$/.test(value)
-      continue
-    }
-    const text = source.slice(part.start, part.end)
-    if (/^\s*(?:output|(["'])output\1)\s*(?=[:(,]|$)/.test(text)) {
-      output = true
-      continue
-    }
-    if (/^\s*(?:events|(["'])events\1)\s*(?=[:(,]|$)/.test(text)) {
-      events = true
-      continue
-    }
-    if (/^\s*(?:input|(["'])input\1)\s*(?=[:(,]|$)/.test(text)) {
-      input = true
-      continue
-    }
-    if (/^\s*(?:websocket|(["'])websocket\1)\s*(?=[:(,]|$)/.test(text)) {
-      websocket = true
-      continue
-    }
-    if (/^\s*(?:jsonRpc|(["'])jsonRpc\1)\s*(?=[:(,]|$)/.test(text)) {
-      jsonRpc = true
-      continue
-    }
-    const mcpKey = /^\s*(?:mcp|(["'])mcp\1)\s*(?=[:(,]|$)/.exec(text)
-    if (mcpKey) {
-      if (!mcpOn)
-        throw new ScanError(
-          HAMUR_E1171,
-          {},
-          {
-            at: `${shown}#${name}`,
-          },
-        )
-      mcp = true
-      ;({ named: mcpTools, metadata: mcpMetadata } = readMcpLiteral(
-        source,
-        masked,
-        part.start + mcpKey[0].length,
-        part.end,
-        `${shown}#${name}`,
-      ))
-      continue
-    }
-    if (/^\s*(?:meta|(["'])meta\1)\s*(?=[:(,]|$)/.test(text)) {
-      meta = true
-      continue
-    }
-    const liveKey = /^\s*(?:live|(["'])live\1)\s*(?=[:(,]|$)/.exec(text)
-    if (liveKey) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(liveKey[0].length))
-      if (!value) return fail("live must be true or false")
-      live = value[1] === "true"
-      continue
-    }
-    if (/^\s*(?:form|(["'])form\1)\s*(?=[:(,]|$)/.test(text)) {
-      form = true
-      continue
-    }
-    if (/^\s*async\s*\*\s*(?:handler|(["'])handler\1)\s*\(/.test(code)) {
-      handler = true
-      generator = true
-      continue
-    }
-    const handlerKey = /^\s*(?:async\s+)?(?:handler|(["'])handler\1)\s*(?=[:(,]|$)/.exec(text)
-    if (handlerKey) {
-      handler = true
-      const rest = code.slice(handlerKey[0].length)
-      generator = /^\s*:\s*async\s+function\s*\*/.test(rest)
-        ? true
-        : /^\s*(?:\(|:\s*(?:async\s+)?(?:function\b|\(|[\w$]+\s*=>))/.test(rest)
-          ? false
-          : undefined
-      handlerImport = importedCall(source, masked, part.start + handlerKey[0].length, part.end)
-      continue
-    }
-    const routeKey = /^\s*(?:route|(["'])route\1)\s*(?=[:(,]|$)/.exec(text)
-    if (routeKey) {
-      const value = /^\s*:\s*(["'])([^"'\n]*)\1\s*$/.exec(text.slice(routeKey[0].length))
-      if (!value) return fail("route must be a string literal")
-      route = value[2]
-      continue
-    }
-    const rawKey = /^\s*(?:raw|(["'])raw\1)\s*(?=[:(,]|$)/.exec(text)
-    if (rawKey) {
-      const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(rawKey[0].length))
-      if (!value) return fail("raw must be true or false")
-      raw = value[1] === "true"
-      continue
-    }
-    const statusKey = /^\s*(?:status|(["'])status\1)\s*(?=[:(,]|$)/.exec(text)
-    if (statusKey) {
-      const value = /^\s*:\s*(\d+)\s*$/.exec(text.slice(statusKey[0].length))
-      status = value ? Number(value[1]) : Number.NaN
-      if (!Number.isInteger(status) || status < 200 || status > 299) return fail(HAMUR_E2095.message)
-      continue
-    }
-    const key = /^\s*(?:method|(["'])\s*method\s*\1)\s*(?=[:(,]|$)/.exec(code)
-    if (!key) continue
-    const value = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY|\*)\1\s*$/.exec(
-      text.slice(key[0].length),
-    )
-    if (!value) return fail(`method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`)
-    written = value[2] as RouteMethod
   }
   if (mcp) {
     if (route === undefined) return fail("mcp needs a route")
@@ -847,6 +802,8 @@ const LISTS = new Set(["tools", "resources", "prompts"])
 const METADATA_LITERAL = "mcp.resourceMetadata must be an object literal of string array literals; the build reads it"
 const STRING_LITERAL = /^\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)')\s*$/
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/
+const METHOD_PREFIX = /^(?:(async)(?![\w$])(?=\s*[*\w$"'])\s*)?(\*\s*)?/
+const UNREAD_KEY = /^(?:\[[^\]]*\]|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[gs]et\s+[^\s:(,][^:(,]*(?=\())\s*[:(]/
 const MEMBER_KEY = /^(?:([A-Za-z_$][\w$]*)|"([^"\\\n]*)"|'([^'\\\n]*)')\s*(?=[:(,]|$)/
 
 /** The object literal that is the whole value between `start` (after the key) and `end`: its braces in masked code. */
@@ -1367,8 +1324,8 @@ export function doorModule(
       ...exported
         .filter(({ handler }) => !handler.raw)
         .map(
-          ({ name, file, exported: bound, handler }) =>
-            `export { ${handler.local ?? bound} as ${name} } from ${q(importPath(door, file))};`,
+          ({ name, file, handler }) =>
+            `export { ${handler.local ?? handler.export} as ${name} } from ${q(importPath(door, file))};`,
         ),
       "export {};",
       "",

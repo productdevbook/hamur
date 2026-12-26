@@ -12,7 +12,10 @@ import { cn } from '../styles/utils.ts'
 
 function Slider(props: SliderRootProps & { getAriaLabel?: (index: number) => string }) {
   const rest = omit(props, 'class', 'min', 'max', 'children', 'aria-label', 'getAriaLabel')
-  const count = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().length
+  const count = () => {
+    const value = props.value ?? props.defaultValue
+    return Array.isArray(value) ? value.length : value === undefined ? 2 : 1
+  }
 
   return (
     <SliderPrimitive.Root
@@ -29,8 +32,9 @@ function Slider(props: SliderRootProps & { getAriaLabel?: (index: number) => str
           <SliderPrimitive.Indicator data-slot="slider-range" class={sliderRangeClassName} />
         </SliderPrimitive.Track>
         <Repeat count={count()}>
-          {() => (
+          {(index) => (
             <SliderPrimitive.Thumb
+              index={index}
               data-slot="slider-thumb"
               aria-label={typeof props['aria-label'] === 'string' ? props['aria-label'] : undefined}
               getAriaLabel={props.getAriaLabel}

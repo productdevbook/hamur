@@ -3834,7 +3834,10 @@
               "name": "onItemHighlighted",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onItemHighlighted",
+              "via": "input"
+            },
             "solid": {
               "name": "onItemHighlighted",
               "via": "prop"
@@ -4607,14 +4610,7 @@
           }
         }
       ],
-      "frameworkOnly": {
-        "angular": [
-          {
-            "name": "onItemHighlighted",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ]
-      },
+      "frameworkOnly": {},
       "element": "hamur-cascader",
       "dataAttributes": [],
       "cssVariables": []
@@ -5236,12 +5232,6 @@
       "id": "web:Positioner",
       "message": "web has no Positioner part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onItemHighlighted:missing",
-      "message": "angular Root lacks `onItemHighlighted` (expected `itemHighlighted`)",
-      "allowed": "`onItemHighlighted` is a function input in Angular, not an `itemHighlighted` output: whether it is given decides whether the controller reports a move to a row that is not mounted, and the development warning for `virtualized` without it, which an output cannot tell (log/cascader.md, As built: Angular).",
       "tracked": null
     },
     {

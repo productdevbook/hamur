@@ -6,7 +6,7 @@ import { createEvent } from "./event.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountConfigured, mountStorage, unmountStorage } from "./storage/index.ts"
 
-test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absoluteUrl, accessRuleOf, allowedPaths, appAccessRuleOf, appAnswers, assertStaticRead, attemptQueued, cacheFork, callerOf, canAs, cdata, cdnPurgeState, clearMemo, configuredHost, createSqlFragment, createTableSource, declaresAction, defaultCallKeys, derivedCode, diagnostic, encodeWebp, envValue, escapeXml, exifOrientation, expireTags, explainAs, fetchS3, forgetTenantHosts, formatLinkFindings, fromBase64Url, hasPlatformFiles, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, leaveCache, listedRequestHost, listedTenantId, memoized, namedDriver, originCheckPasses, ownRequestURL, paxRecords, perCaller, pinnedFetch, prepareEnqueue, presenceMembers, privateAddress, publicOrigin, publishTopic, purgeCdn, readImageMeta, readSecret, reasonPhrase, refusedKeyText, replaceFile, requestHeaders, requireFileAccess, resolveUrl, sameRequestOrigin, sealFor, servesTenants, setQueueSender, sha256Hex, signV4, signatureOf, slashForm, sourceAnswers, sqlFragment, storageMountDriver, storageMounts, tarHeader, tasksReady, tenantAnswerLife, tenantKey, timingSafeEqual, toBase64Url, unownedRequestHost, unsealFor, urlProblem, useOwnedSession, watchDecisions, withIdentity and the types HamurPurpose and TarHeader", () => {
+test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absoluteUrl, accessRuleOf, allowedPaths, appAccessRuleOf, appAnswers, assertStaticRead, attemptQueued, cacheFork, callerOf, canAs, cdata, cdnPurgeState, clearMemo, configuredHost, createSqlFragment, createTableSource, declaresAction, defaultCallKeys, derivedCode, diagnostic, encodeWebp, envValue, escapeXml, exifOrientation, expireTags, explainAs, fetchS3, forgetTenantHosts, formatLinkFindings, fromBase64Url, hasPlatformFiles, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, leasedDriver, leaveCache, listedRequestHost, listedTenantId, memoized, namedDriver, originCheckPasses, ownRequestURL, paxRecords, perCaller, pinnedFetch, prepareEnqueue, presenceMembers, privateAddress, publicOrigin, publishTopic, purgeCdn, readImageMeta, readSecret, reasonPhrase, refusedKeyText, replaceFile, requestHeaders, requireFileAccess, resolveUrl, sameRequestOrigin, sealFor, servesTenants, setQueueSender, sha256Hex, signV4, signatureOf, slashForm, sourceAnswers, sqlFragment, storageMountDriver, storageMounts, tarHeader, tasksReady, tenantAnswerLife, tenantKey, timingSafeEqual, toBase64Url, unownedRequestHost, unsealFor, urlProblem, useOwnedSession, watchDecisions, withIdentity and the types HamurPurpose and TarHeader", () => {
   expect(Object.keys(internal).sort()).toEqual([
     "BASE_TENANT",
     "DiagnosticError",
@@ -46,6 +46,7 @@ test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absolu
     "isCacheFork",
     "isEnvRef",
     "isPrerender",
+    "leasedDriver",
     "leaveCache",
     "listedRequestHost",
     "listedTenantId",
@@ -142,12 +143,16 @@ test("listedRequestHost is true for the public origin's host name, with or witho
   expect(listedRequestHost(at(), "evil.example.com")).toBe(false)
 })
 
-test("storageMountDriver names the driver a mount writes through and whether encrypt seals it; undefined without a mount", async () => {
+test("storageMountDriver names the driver a mount writes through, whether encrypt seals it and whether it drops live entries; undefined without a mount", async () => {
   const { storageMountDriver } = internal
   await unmountStorage("c437-mount")
   expect(await storageMountDriver("c437-mount")).toBeUndefined()
   mountStorage("c437-mount", memoryDriver())
   expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: false })
+  for (const cap of [{ max: 1 }, { maxBytes: 100 }]) {
+    mountStorage("c437-mount", memoryDriver(cap))
+    expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: false, evicts: true })
+  }
   mountStorage("c437-mount", { ...memoryDriver() })
   expect(await storageMountDriver("c437-mount")).toEqual({ driver: "custom", encrypt: false })
   setEnvValues({ C437_KEY: "k".repeat(32) })

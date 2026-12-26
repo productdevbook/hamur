@@ -47,7 +47,7 @@ export interface AsyncDataOptions<T = unknown, R = T, D = T> {
   /** Value of `data` while there is no result (idle, pending, error). */
   default?: () => D
   transform?: (value: R) => T | Promise<T>
-  /** Top-level keys of an object result to keep, after `transform`; a result that is not a plain object is stored as is. */
+  /** Top-level keys of an object result to keep, after `transform`; an array and a value that is no object are stored as they are. */
   pick?: readonly string[]
   /** `false`: a new entry stays `idle` until `refresh()`, on the server and on the client. Default `true`. */
   immediate?: boolean
@@ -664,7 +664,8 @@ export function createAsyncData({
           slots.delete(name)
           continue
         }
-        update(name, slot, { data: fallback(slot), error: undefined, status: "idle", promise: undefined })
+        const idle = { error: undefined, redirect: undefined, status: "idle" as const, promise: undefined }
+        update(name, slot, { data: fallback(slot), ...idle })
       }
     },
     onRefresh(key, hook) {

@@ -2,10 +2,18 @@ import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2173, HAMUR_E2194, HAMUR_E2208 } from "../../../shared/diagnostics/texts/server.ts"
 import { createHash } from "node:crypto"
 import { mkdirSync, watch, type FSWatcher } from "node:fs"
-import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { link, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { HEADER_MAX } from "../envelope.ts"
-import { namedDriver, readOnlyError, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
+import {
+  inProcessLease,
+  leasedDriver,
+  namedDriver,
+  readOnlyError,
+  type StorageDriver,
+  type StorageEvent,
+  type StorageMeta,
+} from "../index.ts"
 import { globMatcher } from "../glob.ts"
 import { underPrefix } from "../keys.ts"
 import { replaceFile } from "../replace-file.ts"
@@ -27,6 +35,7 @@ export interface FsDriverInternals {
   private?: boolean
   /** Removes expired files when the driver is made and then, on a write, at most once per this many ms; at most `SWEEP_MAX` files a sweep. */
   sweepEveryMs?: number
+  beforeSweepRename?: () => Promise<void>
 }
 
 /** Most expired files one sweep removes. */
@@ -227,6 +236,26 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
     return [...found].filter((key) => underPrefix(key, prefix)).sort()
   }
 
+  async function expired(file: string): Promise<boolean> {
+    const head = await readHead(file)
+    if (!head) return false
+    const end = head.indexOf(NEWLINE)
+    const expires = Number(new TextDecoder().decode(head.subarray(0, end)))
+    return end !== -1 && Number.isFinite(expires) && expires !== 0 && expires <= Date.now()
+  }
+
+  async function restore(temp: string, file: string): Promise<void> {
+    try {
+      await link(temp, file)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === "EPERM" || code === "ENOTSUP") {
+        if (!(await exists(file))) return rename(temp, file)
+      } else if (code !== "EEXIST") throw error
+    }
+    await rm(temp)
+  }
+
   let swept = -Infinity
   let sweeping: Promise<void> | undefined
   /** The bounded removal of expired files, in the background; a failure waits for the next interval. */
@@ -239,12 +268,22 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       for (const key of await walk(base)) {
         if (removed >= SWEEP_MAX) break
         const file = fileOf(key)
-        const head = await readHead(file)
-        if (head === undefined) continue
-        const end = head.indexOf(NEWLINE)
-        const expires = Number(new TextDecoder().decode(head.subarray(0, end)))
-        if (end === -1 || !Number.isFinite(expires) || expires === 0 || expires > Date.now()) continue
-        await removeFile(file)
+        if (!(await expired(file))) continue
+        await internals.beforeSweepRename?.()
+        const temp = join(dirname(file), `.${crypto.randomUUID()}.tmp`)
+        try {
+          await rename(file, temp)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") continue
+          throw error
+        }
+        // A writer may have replaced the file between the first read and the rename.
+        if (!(await expired(temp))) {
+          await restore(temp, file)
+          continue
+        }
+        if (watchers.size) remember(file, ABSENT)
+        await rm(temp)
         removed++
       }
     })()
@@ -253,7 +292,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
   }
   sweep()
 
-  return namedDriver("fs", {
+  const driver: StorageDriver = namedDriver("fs", {
     getItem: read,
     async setItem(key, value, expires) {
       writable()
@@ -336,6 +375,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       await sweeping
     },
   })
+  return leasedDriver(driver, inProcessLease(driver))
 }
 
 export default fsDriver

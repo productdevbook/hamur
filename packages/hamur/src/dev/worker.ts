@@ -19,6 +19,7 @@ import { rerouteInput } from "../shared/reroute.ts"
 import { bunRedis, startCron } from "../presets/bun.ts"
 import type { ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
+import { getRequestId } from "../server/telemetry/request-id.ts"
 import { pubsubUrl, startPubsub } from "../server/pubsub.ts"
 import { cancelTaskRun, runOnStart, watchEnqueued, watchTaskRuns } from "../server/task.ts"
 import { escapeHtml } from "../shared/escape.ts"
@@ -35,9 +36,17 @@ import { createDevFixedParams, type DevEntriesRoute } from "./fixed-params.ts"
 import { jsonOf } from "./json-of.ts"
 import { createTaskRunPoster } from "./task-runs.ts"
 import { LOG_BUFFER } from "./logs.ts"
-import { OVERLAY_HOOK_SOURCE, mappedStack, overlayWorthy, serverOverlayInfo, withOverlay } from "./overlay.ts"
+import {
+  OVERLAY_HEADER,
+  OVERLAY_HOOK_SOURCE,
+  mappedStack,
+  overlayWorthy,
+  serverOverlayInfo,
+  withOverlay,
+} from "./overlay.ts"
 import {
   applyPublicPatches,
+  COMPILE_HEADER,
   PUBLIC_PATCH_FILE,
   type RunnerMessage,
   type SocketCommand,
@@ -69,11 +78,13 @@ export function stylesheetHrefs(tags: string): string[] {
   return [...found]
 }
 
+const requestIdMeta = (id: string) => `<meta name="${REQUEST_ID_META}" content="${escapeHtml(id)}">`
+
+/** The built-in error page runs no `render:html`, and the overlay over it reads the tag. */
 async function withRequestIdMeta(response: Response, id: string): Promise<Response> {
-  if (!response.headers.get("content-type")?.startsWith("text/html")) return response
   const html = await response.text()
-  const end = html.indexOf("</head>")
-  const meta = `<meta name="${REQUEST_ID_META}" content="${escapeHtml(id)}">`
+  const end = html.includes(`<meta name="${REQUEST_ID_META}"`) ? -1 : html.indexOf("</head>")
+  const meta = requestIdMeta(id)
   const headers = new Headers(response.headers)
   headers.delete("content-length")
   return new Response(end === -1 ? html : `${html.slice(0, end)}${meta}${html.slice(end)}`, {
@@ -131,10 +142,12 @@ export function listen(
 ): void {
   const hookStats = createHookStats()
   const hooks = createHooks<ServerHooks & AppHooks>({ wrap: hookStats.wrap })
-  const clientTags = new AsyncLocalStorage<{ tags: string; url: string; error?: unknown }>()
+  const clientTags = new AsyncLocalStorage<{ tags: string; url: string; compile?: string; error?: unknown }>()
   hooks.hook("render:html", (parts) => {
     const tags = clientTags.getStore()?.tags
     if (tags) parts.head.push(tags)
+    const event = requestStore()?.event
+    if (event) parts.head.push(requestIdMeta(getRequestId(event)))
   })
   hooks.hook("error", (error) => {
     const store = clientTags.getStore()
@@ -211,8 +224,8 @@ export function listen(
     devLinkCheck,
     ...(devFetchLog ? { devFetchLog } : {}),
     devReads(run) {
-      const url = clientTags.getStore()?.url
-      if (url !== undefined) post({ url, read: "input" in run ? { ...run, input: jsonOf(run.input) } : run })
+      const compile = clientTags.getStore()?.compile
+      if (compile !== undefined) post({ compile, read: "input" in run ? { ...run, input: jsonOf(run.input) } : run })
     },
     devScripts: [OVERLAY_HOOK_SOURCE],
     asyncContext: () => new AsyncLocalStorage(),
@@ -240,7 +253,7 @@ export function listen(
   })
   const idHeader = (options.server?.requestIdHeader ?? "x-request-id").toLowerCase()
   const events = socketHandlers()
-  addPublisher((topic, data, json) => events.topics.publish(topic, data, undefined, json))
+  addPublisher((topic, data, json, value) => events.topics.publish(topic, data, undefined, json, value))
   const pubsub = options.server?.pubsub
   if (pubsub)
     startPubsub({ url: pubsubUrl(pubsub, process.env), channelPrefix: pubsub.channelPrefix, connect: bunRedis })
@@ -271,6 +284,8 @@ export function listen(
   const sockets = new Map<number, PlatformSocket>()
   /** The body of each answer still being relayed, by request id: `pull` reads it once, `cancel` drops it. */
   const bodies = new Map<number, { pull(): Promise<void>; cancel(): void }>()
+  /** The requests whose answer is still being made, by id. */
+  const waiting = new Map<number, AbortController>()
   const command = (message: SocketCommand) => post(message)
 
   function relayed(socket: number, data: SocketBinding): PlatformSocket {
@@ -282,15 +297,21 @@ export function listen(
   }
 
   async function request(data: WorkerRequest): Promise<void> {
-    const proxy = await bindings
     const gone = new AbortController()
+    waiting.set(data.id, gone)
+    const proxy = await bindings
     const request = new Request(data.url, {
       method: data.method,
       headers: data.headers,
       body: data.body,
       signal: gone.signal,
     })
-    const store: { tags: string; url: string; error?: unknown } = { tags: data.clientTags, url: data.url }
+    const compile = request.headers.get(COMPILE_HEADER) ?? undefined
+    const store: { tags: string; url: string; compile?: string; error?: unknown } = {
+      tags: data.clientTags,
+      url: data.url,
+      compile,
+    }
     let upgrade: WorkerResponse["upgrade"]
     const platform = {
       address: data.address,
@@ -328,7 +349,7 @@ export function listen(
         error = { message, ...(file !== undefined ? { file, line, column } : {}), ...(frame ? { frame } : {}) }
       }
     }
-    if (id) response = await withRequestIdMeta(response, id)
+    if (id && response.headers.has(OVERLAY_HEADER)) response = await withRequestIdMeta(response, id)
     const message: WorkerResponse = {
       id: data.id,
       status: response.status,
@@ -337,6 +358,12 @@ export function listen(
       ...(error ? { error } : {}),
     }
     const body = upgrade || data.method === "HEAD" ? null : response.body
+    waiting.delete(data.id)
+    if (gone.signal.aborted) {
+      sockets.delete(data.id)
+      void response.body?.cancel().catch(() => {})
+      return
+    }
     if (!body) {
       void response.body?.cancel().catch(() => {})
       post({ ...message, body: null })
@@ -369,7 +396,10 @@ export function listen(
   process.on("message", async (data: RunnerMessage) => {
     if ("stop" in data) return
     if ("pullResponse" in data) return bodies.get(data.pullResponse)?.pull()
-    if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.cancel()
+    if ("cancelResponse" in data) {
+      waiting.get(data.cancelResponse)?.abort()
+      return bodies.get(data.cancelResponse)?.cancel()
+    }
     if ("cancelTaskRun" in data) {
       const cancelled = cancelTaskRun(data.cancelTaskRun)
       taskRuns.flush()

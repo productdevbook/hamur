@@ -41,11 +41,19 @@ export interface MaintenancePayload {
 let storageName = "data"
 let cached: { at: number; state: MaintenanceState | undefined } | undefined
 let refreshing: Promise<MaintenanceState | undefined> | undefined
+let changes = 0
+
+/** A read that began before this holds the old state, so it is not kept. */
+function changed(next: typeof cached): void {
+  changes++
+  cached = next
+  refreshing = undefined
+}
 
 /** The handler of an app with `server.maintenance` names the mount the state lives in. */
 export function setMaintenanceStorage(name: string): void {
   storageName = name
-  cached = undefined
+  changed(undefined)
 }
 
 const store = () => useStorage(storageName)
@@ -56,23 +64,28 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 async function load(): Promise<MaintenanceState | undefined> {
+  const before = changes
+  let state: MaintenanceState | undefined
   try {
-    const state = (await store().getItem<MaintenanceState>(MAINTENANCE_KEY)) ?? undefined
-    cached = { at: Date.now(), state }
+    state = (await store().getItem<MaintenanceState>(MAINTENANCE_KEY)) ?? undefined
   } catch (error) {
     useLogger().child({ name: "hamur" }).error(error, "maintenance: reading the flag failed")
-    cached = { at: Date.now(), state: cached?.state }
+    state = cached?.state
   }
-  return cached.state
+  if (changes !== before) return current()
+  cached = { at: Date.now(), state }
+  return state
 }
 
 /** At most one read of the mount every 5 s per instance; requests in between compare against memory. */
 function current(): Promise<MaintenanceState | undefined> | MaintenanceState | undefined {
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached.state
-  refreshing ??= load().finally(() => {
-    refreshing = undefined
+  if (refreshing) return refreshing
+  const read: Promise<MaintenanceState | undefined> = load().finally(() => {
+    if (refreshing === read) refreshing = undefined
   })
-  return refreshing
+  refreshing = read
+  return read
 }
 
 /** The first problem of a `hamur:down` payload: a bad secret, or the option and what it must be. */
@@ -116,7 +129,7 @@ export const down = defineTask<MaintenancePayload | undefined>({
       ...(given.message === undefined ? {} : { message: given.message }),
     }
     await store().setItem(MAINTENANCE_KEY, state)
-    cached = { at: Date.now(), state }
+    changed({ at: Date.now(), state })
     return { since: state.since }
   },
 })
@@ -124,7 +137,7 @@ export const down = defineTask<MaintenancePayload | undefined>({
 export const up = defineTask({
   async run() {
     await store().removeItem(MAINTENANCE_KEY)
-    cached = { at: Date.now(), state: undefined }
+    changed({ at: Date.now(), state: undefined })
     return null
   },
 })

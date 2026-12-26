@@ -1,6 +1,6 @@
 import { currentOf, type RequestInput } from "../../shared/request-input.ts"
 import { ask } from "../answer-mask.ts"
-import type { CallRun } from "../context.ts"
+import { requestStore, type CallRun } from "../context.ts"
 import { inputOf, eventInternals, type HamurEvent } from "../event.ts"
 
 /** The header each platform sets itself and a client cannot forge there. */
@@ -25,6 +25,22 @@ export function linkRequest(request: Request, caller: HamurEvent): void {
 export function callerOf(request: RequestInput): HamurEvent | undefined {
   const current = currentOf(request)
   return current && callers.get(current)
+}
+
+/** The event, then each event it was forked or called in-process for, outermost last. */
+export function callerChain(event: HamurEvent): HamurEvent[] {
+  const chain: HamurEvent[] = []
+  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(inputOf(at))) chain.push(at)
+  return chain
+}
+
+/** The events the code running now was forked or called in process for, up to `event` and without it; none when it does not run for `event`. */
+export function runningFor(event: HamurEvent): HamurEvent[] {
+  const current = requestStore()?.event
+  if (!current || current === event) return []
+  const chain = callerChain(current)
+  const end = chain.indexOf(event)
+  return end === -1 ? [] : chain.slice(0, end)
 }
 
 /** What made an in-process request of the build: its event, and the runs its code belonged to. */

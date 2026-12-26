@@ -3,7 +3,7 @@ import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
-import { isText, platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls, wireBody } from "./lambda-shared.ts"
 
 export interface CloudFrontHeaders {
   [name: string]: Array<{ key?: string; value: string }> | undefined
@@ -100,12 +100,6 @@ const REASONS: Record<number, string> = {
 
 const encoder = new TextEncoder()
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = ""
-  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(binary)
-}
-
 function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
 }
@@ -181,20 +175,7 @@ export async function fromResponse(
   limit: number = ORIGIN_REQUEST_LIMIT,
 ): Promise<CloudFrontResult> {
   const bytes = response.status === 204 ? new Uint8Array() : new Uint8Array(await response.arrayBuffer())
-  let body = ""
-  let bodyEncoding: "text" | "base64" | undefined
-  if (bytes.length) {
-    bodyEncoding = "base64"
-    if (isText(response.headers)) {
-      try {
-        body = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-        bodyEncoding = "text"
-      } catch {
-        body = ""
-      }
-    }
-    if (!body) body = toBase64(bytes)
-  }
+  const { body, bodyEncoding } = wireBody(response.headers, bytes)
   if (response.status < 200 || response.status > 599) return failure(502, "Response status is outside 200-599")
   const result = resultOf(response.status, response.headers, body, bodyEncoding)
   return sizeOf(result) > limit ? failure(502, TOO_LARGE) : result
@@ -215,9 +196,10 @@ export default function serve(handler: AppHandler) {
         event.Records?.[0]?.cf?.config?.eventType === "viewer-request" ? VIEWER_REQUEST_LIMIT : ORIGIN_REQUEST_LIMIT
       if (truncated) return failure(413, "Request body too large for Lambda@Edge")
       const call = platformCalls(handler, request, address)
-      const result = await fromResponse(await call.response, limit)
-      await call.settle()
-      return result
+      return finish(
+        call.response.then((response) => fromResponse(response, limit)),
+        call.settle,
+      )
     },
   }
 }

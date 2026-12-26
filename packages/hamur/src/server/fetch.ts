@@ -121,9 +121,15 @@ export interface BufferedAnswer {
   text?: string
 }
 
+export function fetchDestination(method: string, url: string, binding?: string): string {
+  return binding === undefined ? `${method} ${url}` : `binding ${JSON.stringify(binding)}\n${method} ${url}`
+}
+
 /** Method, final URL and the headers the call sends, the forwarded ones included; `Headers` iterates its names lower-cased and sorted. */
-function memoKey(method: string, target: string, headers: Headers): string {
-  return [`${method} ${target}`, ...[...headers].map(([name, value]) => `${name}: ${value}`)].join("\n")
+function memoKey(method: string, target: string, headers: Headers, binding?: string): string {
+  return [fetchDestination(method, target, binding), ...[...headers].map(([name, value]) => `${name}: ${value}`)].join(
+    "\n",
+  )
 }
 
 async function buffered(response: Response): Promise<BufferedAnswer> {
@@ -145,6 +151,7 @@ const NULL_BODY = new Set([204, 205, 304])
  * follows no abort of the visitor's, since the answer is shared.
  */
 export interface FetchCacheCall {
+  binding?: string
   options: ServerCacheOptions
   method: string
   url: string
@@ -334,9 +341,10 @@ export function createFetch<R = HamurFetchRoutes>({
     const serverCache =
       cache && (method === "GET" || method === "HEAD") && options.serverCache ? options.serverCache : undefined
     const anonymous = serverCache !== undefined
+    const service = app ? binding : undefined
     const key =
       event && (method === "GET" || method === "HEAD") && !options.signal && options.responseType !== "stream"
-        ? `${anonymous ? "serverCache\n" : ""}${memoKey(method, target, app ? forwardedOf(headers, anonymous) : headers)}`
+        ? `${anonymous ? "serverCache\n" : ""}${memoKey(method, target, app ? forwardedOf(headers, anonymous) : headers, service)}`
         : undefined
     const spanned = async <S>(
       work: (traced: { span?: RecordingSpan; link?: TraceLink } | undefined) => Promise<S>,
@@ -363,6 +371,7 @@ export function createFetch<R = HamurFetchRoutes>({
         abortable(
           cache({
             options: serverCache,
+            binding: service,
             method,
             url: app ? `${origin}${target}` : target,
             headers,

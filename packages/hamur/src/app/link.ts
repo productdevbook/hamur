@@ -12,6 +12,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3010 } from "../shared/diagnostics/client/HAMUR_W3010.ts"
 import { warnOnce } from "../shared/deprecate.ts"
 import { APP_PATH, linkNote } from "./island-link.ts"
+import { decodeSegment } from "../shared/route-rules.ts"
 
 export interface LinkState {
   active: boolean
@@ -20,11 +21,14 @@ export interface LinkState {
 
 type LinkRoute = Pick<ResolvedRoute, "path" | "params" | "matched" | "query">
 
+/** Decodes the segments one by one, so an encoded `/` stays apart from a separator. */
 function normalise(path: string): string {
-  let decoded = path
-  try {
-    if (path.includes("%")) decoded = decodeURIComponent(path)
-  } catch {}
+  const decoded = path.includes("%")
+    ? path
+        .split("/")
+        .map((segment) => decodeSegment(segment).replaceAll("%", "%25").replaceAll("/", "%2F"))
+        .join("/")
+    : path
   return decoded.length > 1 && decoded.endsWith("/") ? decoded.slice(0, -1) : decoded
 }
 

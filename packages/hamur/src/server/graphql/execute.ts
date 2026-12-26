@@ -3,6 +3,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2379, HAMUR_E2380, HAMUR_E2381, HAMUR_E2384 } from "../../shared/diagnostics/texts/server.ts"
 import type {
   ArgumentNode,
+  ConstValueNode,
   DirectiveNode,
   DocumentNode,
   FieldNode,
@@ -14,10 +15,13 @@ import { clearMemo } from "../memo.ts"
 import { GraphQLError } from "./errors.ts"
 import type { FieldDef, GraphQLSchema, NamedType, ObjectType } from "./schema.ts"
 import { inputTypesOf } from "./schema.ts"
+import { constantLiteral } from "./literal.ts"
+import { defaultLiteralParsers } from "./resolvers.ts"
 import type { FieldResolver, GraphQLResolveInfo, LoadedResolvers, ResolverContext } from "./resolvers.ts"
 import {
   coerceLiteral,
   containsVariable,
+  defaultInput,
   InputError,
   literalToJSON,
   serializeBuiltinScalar,
@@ -49,8 +53,7 @@ export interface FieldInfo {
   readonly resolver: FieldResolver | undefined
   readonly argumentNodes: ReadonlyArray<ArgumentNode>
   readonly dynamicArguments: boolean
-  readonly staticArguments?: Record<string, unknown>
-  readonly argumentError?: unknown
+  staticArguments?: Record<string, unknown>
 }
 
 export interface FieldGroup {
@@ -70,6 +73,9 @@ interface OperationPlan {
   readonly rootType: ObjectType
   collected?: Collected | typeof DYNAMIC
 }
+
+/** A request's variables pick which field nodes merge, so the combinations are the client's to choose. */
+const MAX_GROUP_VARIANTS = 8
 
 /** What is kept per cached document: the collected fields and coerced arguments of each operation. */
 export interface PlanStore {
@@ -128,7 +134,10 @@ export function inputTypesFor(schema: GraphQLSchema, resolvers: LoadedResolvers)
       ...base,
       scalarFromLiteral: (name, node, variables) => {
         if (!resolvers.scalars.has(name)) return literalToJSON(node, variables)
-        return wrap(name, (scalar) => scalar.parseLiteral(node as never))
+        return wrap(name, (scalar) => {
+          if (defaultLiteralParsers.has(scalar.parseLiteral)) return scalar.parseValue(literalToJSON(node, variables))
+          return scalar.parseLiteral(variables ? constantLiteral(node, variables) : (node as ConstValueNode))
+        })
       },
       scalarFromValue: (name, value) =>
         resolvers.scalars.has(name) ? wrap(name, (scalar) => scalar.parseValue(value)) : value,
@@ -188,14 +197,17 @@ function included(
   return INCLUDE
 }
 
-export function coerceArguments(
-  types: InputTypes,
-  def: FieldDef,
-  nodes: ReadonlyArray<ArgumentNode>,
-  variables: Variables | undefined,
-): Record<string, unknown> {
+export function coerceArguments(run: Run, info: FieldInfo): Record<string, unknown> {
+  if (info.staticArguments) return info.staticArguments
   try {
-    return coerceArgumentValues(types, def, nodes, variables)
+    const args = coerceArgumentValues(run.types, info.def!, info.argumentNodes, run.variables)
+    if (
+      !info.dynamicArguments &&
+      Object.values(args).every((value) => value === null || (typeof value !== "object" && typeof value !== "function"))
+    ) {
+      info.staticArguments = Object.freeze(args)
+    }
+    return args
   } catch (error) {
     if (error instanceof InputError)
       throw new GraphQLError(error.message, { extensions: { code: "BAD_USER_INPUT" }, cause: error })
@@ -227,7 +239,7 @@ function coerceArgumentValues(
       }
     }
     if (!present) {
-      if (arg.hasDefault) out[arg.name] = arg.defaultValue
+      if (arg.hasDefault) out[arg.name] = defaultInput(types, arg)
       else if (arg.type.kind === "nonNull")
         throw new InputError(`Argument "${arg.name}" of required type "${typeRefToString(arg.type)}" was not provided.`)
     } else if (value === null && arg.type.kind === "nonNull") {
@@ -263,15 +275,6 @@ function fieldInfo(run: Run, parentType: ObjectType, node: FieldNode): FieldInfo
     const def = parentType.fields.get(fieldName) ?? run.schema.introspectionField?.(parentType, fieldName)
     if (!def) return undefined
     const dynamicArguments = node.arguments.some((argument) => containsVariable(argument.value))
-    let staticArguments: Record<string, unknown> | undefined
-    let argumentError: unknown
-    if (!dynamicArguments) {
-      try {
-        staticArguments = Object.freeze(coerceArguments(run.types, def, node.arguments, undefined))
-      } catch (error) {
-        argumentError = error
-      }
-    }
     const coordinate = `${parentType.name}.${fieldName}`
     let leaf = def.type
     while (leaf.kind !== "named") leaf = leaf.of
@@ -286,8 +289,6 @@ function fieldInfo(run: Run, parentType: ObjectType, node: FieldNode): FieldInfo
       resolver: run.resolvers.fields.get(coordinate),
       argumentNodes: node.arguments,
       dynamicArguments,
-      staticArguments,
-      argumentError,
     }
   }
   byType.set(parentType.name, info)
@@ -355,8 +356,8 @@ function collect(
     const info = fieldInfo(run, objectType, first)
     if (!info) continue
     const group: FieldGroup = { key, nodes, info }
-    if (known) known.push(group)
-    else run.store.groups.set(first, [group])
+    if (!known) run.store.groups.set(first, [group])
+    else if (known.length < MAX_GROUP_VARIANTS) known.push(group)
     out.push(group)
   }
   return { groups: out }
@@ -439,10 +440,15 @@ function executeFields(
 ): MaybePromise<Record<string, unknown>> {
   const result: Record<string, unknown> = Object.create(null)
   let pending: Array<Promise<void>> | undefined
-  for (const group of groups) {
-    const value = executeField(run, group, source, path)
-    if (isPromise(value)) pending = settle(result, group.key, value, pending)
-    else result[group.key] = value
+  try {
+    for (const group of groups) {
+      const value = executeField(run, group, source, path)
+      if (isPromise(value)) pending = settle(result, group.key, value, pending)
+      else result[group.key] = value
+    }
+  } catch (error) {
+    if (pending) void Promise.allSettled(pending)
+    throw error
   }
   return pending ? whenSettled(pending, result) : result
 }
@@ -502,10 +508,7 @@ function executeField(run: Run, group: FieldGroup, source: unknown, parentPath: 
   const nonNull = info.returnType.kind === "nonNull"
   try {
     if (run.signal.aborted) throw new GraphQLError("The request was aborted.")
-    if (info.argumentError !== undefined) throw info.argumentError
-    const args = info.dynamicArguments
-      ? coerceArguments(run.types, info.def, info.argumentNodes, run.variables)
-      : info.staticArguments
+    const args = coerceArguments(run, info)
     const resolver = info.resolver
     const result = resolver
       ? resolver(source, args, run.context, resolveInfo(run, info, path))
@@ -613,6 +616,13 @@ function executeObject(
   return executeFields(run, sub.groups, value, path)
 }
 
+function observeRemaining(items: unknown[], start: number): void {
+  for (let i = start; i < items.length; i++) {
+    const item = items[i]
+    if (item instanceof Promise) void item.catch(() => {})
+  }
+}
+
 function completeList(
   run: Run,
   itemType: TypeRef,
@@ -627,20 +637,26 @@ function completeList(
   let pending: Array<Promise<void>> | undefined
   let index = 0
   const nonNull = itemType.kind === "nonNull"
-  for (const item of value as Iterable<unknown>) {
-    const at = index++
-    const itemPath: Path = { prev: path, key: at }
-    let completed: MaybePromise<unknown>
-    try {
-      completed = isPromise(item)
-        ? completeLater(run, itemType, group, itemPath, item)
-        : complete(run, itemType, group, itemPath, item)
-      if (isPromise(completed)) completed = catchField(run, group, itemPath, nonNull, completed)
-    } catch (thrown) {
-      completed = fieldError(run, group, itemPath, nonNull, thrown)
+  try {
+    for (const item of value as Iterable<unknown>) {
+      const at = index++
+      const itemPath: Path = { prev: path, key: at }
+      let completed: MaybePromise<unknown>
+      try {
+        completed = isPromise(item)
+          ? completeLater(run, itemType, group, itemPath, item)
+          : complete(run, itemType, group, itemPath, item)
+        if (isPromise(completed)) completed = catchField(run, group, itemPath, nonNull, completed)
+      } catch (thrown) {
+        completed = fieldError(run, group, itemPath, nonNull, thrown)
+      }
+      if (isPromise(completed)) pending = settle(out as unknown as Record<number, unknown>, at, completed, pending)
+      else out[at] = completed
     }
-    if (isPromise(completed)) pending = settle(out as unknown as Record<number, unknown>, at, completed, pending)
-    else out[at] = completed
+  } catch (error) {
+    if (pending) void Promise.allSettled(pending)
+    if (Array.isArray(value)) observeRemaining(value, index)
+    throw error
   }
   return pending ? whenSettled(pending, out) : out
 }

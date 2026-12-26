@@ -20,7 +20,10 @@ const props = defineProps<{
   defaultValue?: number | readonly number[]
 }>()
 
-const thumbs = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().length
+const thumbs = () => {
+  const value = props.value ?? props.defaultValue
+  return Array.isArray(value) ? value.length : value === undefined ? 2 : 1
+}
 </script>
 
 <template>
@@ -39,6 +42,7 @@ const thumbs = () => [props.value ?? props.defaultValue ?? [0, 100]].flat().leng
       <SliderPrimitive.Thumb
         v-for="index in thumbs()"
         :key="index"
+        :index="index - 1"
         :aria-label="ariaLabel"
         :get-aria-label="getAriaLabel"
         data-slot="slider-thumb"

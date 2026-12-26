@@ -4,15 +4,15 @@ const globRegex = (pattern: string) =>
     `^${pattern.replace(/\\(.)|([*?])|([.+^${}()|[\]\\/])/g, (_, escaped, glob, special) => (escaped ? escaped.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : glob ? (glob === "*" ? "[\\s\\S]*" : "[\\s\\S]") : `\\${special}`))}$`,
   )
 
-/** A RESP server (HELLO answers proto 3; replies are RESP2 types, valid in RESP3) for the commands the redis driver sends; expiry follows `Date.now()`, so `setSystemTime` applies. */
-export function fakeRedis() {
+/** A RESP server (HELLO answers proto 3; replies are RESP2 types, valid in RESP3) for the commands the redis driver sends; expiry follows `now`, the server's clock: `Date.now()` unless given, so `setSystemTime` applies. */
+export function fakeRedis(now: () => number = () => Date.now()) {
   /** Commands answered once with an error, as a dropped connection between two commands would leave them. */
   const failing = new Set<string>()
   const data = new Map<string, { value: Uint8Array; expires?: number }>()
   const commands: string[] = []
   const live = (key: string) => {
     const entry = data.get(key)
-    if (entry?.expires !== undefined && entry.expires <= Date.now()) data.delete(key)
+    if (entry?.expires !== undefined && entry.expires <= now()) data.delete(key)
     return data.get(key)
   }
   const encoder = new TextEncoder()
@@ -42,11 +42,14 @@ export function fakeRedis() {
       case "GET":
         return bulk(live(text(rest[0]!))?.value ?? null)
       case "SET": {
-        const at = rest.findIndex((arg, i) => i >= 2 && text(arg).toUpperCase() === "PXAT")
-        if (rest.slice(2).some((arg) => text(arg).toUpperCase() === "NX") && live(text(rest[0]!))) return bulk(null)
+        const options = rest.slice(2).map((arg) => text(arg).toUpperCase())
+        const [at, left] = ["PXAT", "PX"].map((name) => options[options.indexOf(name) + 1 || options.length])
+        if (options.includes("NX") && live(text(rest[0]!))) return bulk(null)
+        if (left !== undefined && !(Number(left) > 0))
+          return encoder.encode("-ERR invalid expire time in 'set' command\r\n")
         data.set(text(rest[0]!), {
           value: rest[1]!.slice(),
-          expires: at === -1 ? undefined : Number(text(rest[at + 1]!)),
+          expires: at !== undefined ? Number(at) : left !== undefined ? now() + Number(left) : undefined,
         })
         return encoder.encode("+OK\r\n")
       }
@@ -71,17 +74,23 @@ export function fakeRedis() {
         return encoder.encode(next === undefined ? `-${NOT_INTEGER}\r\n` : `:${next}\r\n`)
       }
       case "EVAL": {
-        // the redis driver's one script: INCRBY, then PEXPIREAT when INCRBY created the key
-        const [, , key, by, expires] = rest.map(text)
-        const created = !live(key!)
+        const [script, , key, by, expires] = rest.map(text)
+        const entry = live(key!)
+        // the script that releases a lease: DEL when the key holds the value
+        if (script!.includes('"DEL"'))
+          return encoder.encode(`:${entry && text(entry.value) === by && data.delete(key!) ? 1 : 0}\r\n`)
+        // the script of increment: the safe range check, INCRBY, then PEXPIREAT when INCRBY created the key
+        const current = entry ? Number(text(entry.value)) : 0
+        if (Math.abs(current) > Number.MAX_SAFE_INTEGER || Math.abs(current + Number(by)) > Number.MAX_SAFE_INTEGER)
+          return bulk(null)
         const next = incrby(key!, by!)
         if (next === undefined) return encoder.encode(`-ERR Error running script: @user_script:2: ${NOT_INTEGER}\r\n`)
-        if (created) data.get(key!)!.expires = Number(expires)
+        if (!entry && expires !== undefined) data.get(key!)!.expires = Number(expires)
         return encoder.encode(`:${next}\r\n`)
       }
       case "PTTL": {
         const entry = live(text(rest[0]!))
-        return encoder.encode(`:${!entry ? -2 : entry.expires === undefined ? -1 : entry.expires - Date.now()}\r\n`)
+        return encoder.encode(`:${!entry ? -2 : entry.expires === undefined ? -1 : entry.expires - now()}\r\n`)
       }
       case "HELLO":
         return new Uint8Array([

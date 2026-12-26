@@ -15,7 +15,6 @@
   "packages/ui-core/test/emoji-picker.test.ts": "abf88a6be538e89cc3846244061e201749368a595ee066fa03ae0d9408b95074",
   "packages/ui-core/test/lightbox.test.ts": "c9de8b455056fac72cf87883d07fd6cbcde24cf068eb54ca3335597d87135bcb",
   "packages/ui-dom/src/calendar-heatmap.ts": "5654b1c9c0089318164f7ebc161e75ed6593d9de81826062c1b03952000072bf",
-  "packages/ui-dom/src/lightbox.ts": "b96247a1f12c889bb7c69208e3c0f24bf88d931431dbb080c6f4af1e1f892f1a",
   "packages/ui-dom/test/primitive/calendar-heatmap.test.ts": "4ec846b1db1317940743c36e25e9a234a9298576c65643ade7c72efce9b5374f",
   "packages/ui-dom/test/primitive/lightbox.test.ts": "61667b6a363e0f4ceaca979d75f02476a86cf09ba485654ba5f47406cce579fd",
   "packages/ui-react/UPSTREAM.md": "7bce5a74e61919b3c934a6b99f2f4a0a7cbd11f4ba247600aa0b8d18fe3d0290",
@@ -54,7 +53,6 @@
   "tests/ui/src/calendar-heatmap/CalendarHeatmap.test.tsx": "8c552a304178b5278644b8c4c1311ce5970e67b42313d544c5eac390e1305688",
   "tests/ui/src/calendar-heatmap/fixtures.tsx": "c17422a6e006dc5579d936ee26b67ad5f9f80a93b8518126c19ff43c72dda9f7",
   "tests/ui/src/emoji-picker/fixtures.tsx": "ace0d9db899f9359863e6f53de6a431541124544d0351efa4e34809a674d7316",
-  "tests/ui/src/lightbox/Lightbox.test.tsx": "fe01e67764df13a9b263c4ec94842e9b26ac9528de8dd778397447b01d9d1247",
   "tests/ui/src/lightbox/fixtures.tsx": "5fff118015092c331042f7f98106b4a382ec60da7b9c41fdca6a949e77dd18aa",
   "tests/ui/src/mention-input/MentionInput.android.test.tsx": "112653018150519f62baf1af79173f6570a3e96fc087e0eb1bdf4ab703686e3a"
 }

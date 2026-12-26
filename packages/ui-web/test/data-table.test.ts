@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { commands, userEvent } from 'vitest/browser'
 import '../src/data-table/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -46,4 +46,28 @@ describe('DataTable native row properties', () => {
     await userEvent.click(row.querySelector('th')!)
     expect(onAction).toHaveBeenCalledTimes(1)
   })
+})
+
+it.each([false, true])('renders select all before upgrade with disabled=%s', async (disabled) => {
+  const server = commands as unknown as {
+    renderFragment(html: string, entries: string[]): Promise<string>
+  }
+  const html = await server.renderFragment(
+    `<hamur-data-table selectable multiple><table aria-label="People">
+      <thead data-slot="data-table-header"><tr data-slot="data-table-row">
+        <th data-slot="data-table-column-header"><hamur-data-table-select-all-checkbox></hamur-data-table-select-all-checkbox></th>
+      </tr></thead>
+      <tbody data-slot="data-table-body"><tr data-slot="data-table-row" value="ada" ${disabled ? 'disabled' : ''}>
+        <th data-slot="data-table-row-header">Ada</th>
+      </tr></tbody></table></hamur-data-table>`,
+    ['data-table'],
+  )
+  const template = document.createElement('template')
+  template.innerHTML = html
+  const all = 'hamur-data-table-select-all-checkbox'
+  const before = template.content.querySelector(all)!.getAttribute('aria-disabled')
+  expect(before).toBe(disabled ? 'true' : null)
+  document.body.append(template.content)
+  await tick()
+  expect(document.querySelector(all)!.getAttribute('aria-disabled')).toBe(before)
 })

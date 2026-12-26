@@ -35,3 +35,10 @@ test("a route outside the chain gives no data, whatever the payload holds", () =
   expect(matchesOf(route, reads).map((match) => match.data)).toEqual([{ title: "Docs" }, undefined, undefined])
   expect(matchesOf(route).map((match) => match.data)).toEqual([undefined, undefined, undefined])
 })
+
+test("an optional parameter named toString is copied only when supplied", () => {
+  const matched = [{ name: "catalog", path: "/catalog/:toString?", meta: {} }]
+  expect(Object.hasOwn(matchesOf({ matched, params: {} })[0]!.params, "toString")).toBe(false)
+  const params = { toString: "books" }
+  expect(matchesOf({ matched, params })[0]!.params).toEqual(params)
+})

@@ -5314,7 +5314,7 @@
               "type": {
                 "text": "Function"
               },
-              "description": "Whether an item of `items` is disabled, for items that are not mounted. A mounted\n`Listbox.Item` uses its own `disabled`. Only used with `virtualized`."
+              "description": "Disables virtualized items, including mounted items. An Item can also set `disabled`."
             },
             {
               "kind": "field",
@@ -6639,7 +6639,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "When `true` all toolbar items in the group are disabled."
+              "description": "Disables the buttons and inputs in the group. Links remain usable."
             }
           ],
           "members": [
@@ -6650,7 +6650,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "When `true` all toolbar items in the group are disabled.",
+              "description": "Disables the buttons and inputs in the group. Links remain usable.",
               "attribute": "disabled",
               "reflects": true
             }

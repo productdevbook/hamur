@@ -70,9 +70,15 @@ function withoutStack(error: HamurError): HamurError {
 
 const errorPageOf = (context: ErrorPageContext): Promise<ErrorPageModule> => {
   const { errorPage, errorPageMeta, loadErrorPage } = context
-  return loadErrorPage
-    ? (context.loadedErrorPage ??= loadErrorPage())
-    : Promise.resolve({ default: errorPage, meta: errorPageMeta })
+  if (!loadErrorPage) return Promise.resolve({ default: errorPage, meta: errorPageMeta })
+  if (!context.loadedErrorPage) {
+    const loading = loadErrorPage()
+    context.loadedErrorPage = loading
+    loading.catch(() => {
+      if (context.loadedErrorPage === loading) delete context.loadedErrorPage
+    })
+  }
+  return context.loadedErrorPage
 }
 
 export async function errorResponse(

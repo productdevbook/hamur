@@ -279,11 +279,10 @@ export function defineIslands(
     },
     disconnected(el) {
       const entry = loadedEntries.get(el.getAttribute("library") ?? "")
-      if (!entry) return
       queueMicrotask(() => {
         if (el.isConnected) return
         started.delete(el)
-        if (!taken.has(el)) return
+        if (!entry || !taken.has(el)) return
         entry.unmountIsland(el)
         // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
         el.removeAttribute("ssr")

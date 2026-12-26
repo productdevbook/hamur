@@ -23,7 +23,7 @@ import type {
   FilterDropdownState,
 } from './filterDropdown'
 import { getFloatingFocusElement } from './element'
-import { isVirtualClick, isVirtualPointerEvent, stopEvent } from './event'
+import { isNativeInputArrow, isVirtualClick, isVirtualPointerEvent, stopEvent } from './event'
 import { warn } from '@hamur/ui-utils/warn'
 import { FloatingTreeStore } from './floatingTree'
 import { connectHoverOpenChange } from './hoverInteractions'
@@ -1335,6 +1335,7 @@ export function createMenuRuntime(
     if (!filterable()) return
     switch (type) {
       case 'keydown':
+        if (isNativeInputArrow(event as KeyboardEvent)) return
         handleMenuFilterListKeyDown(event as unknown as KeyEventLike, {
           store: filterStore,
           focusOwnerRef: inputRef,
@@ -2374,7 +2375,8 @@ export function createMenuRuntime(
     },
     /** A key the filter input handles itself, which the list's slot leaves to it. */
     ownsKey: (event: KeyboardEvent) =>
-      filterable() && inputRef.current != null && getTarget(event) === inputRef.current,
+      isNativeInputArrow(event) ||
+      (filterable() && inputRef.current != null && getTarget(event) === inputRef.current),
     /** Focus moved inside a submenu's popup. */
     nestedFocus(target: EventTarget | null) {
       nestedFocused = target
@@ -2386,6 +2388,10 @@ export function createMenuRuntime(
     bindPositioner: keep(bindPositioner),
     bindPopup: keep(bindPopup),
     popupEvent(type: string, event: Event) {
+      if (type === 'keydown' && isNativeInputArrow(event as KeyboardEvent)) {
+        event.stopPropagation()
+        return
+      }
       if (filterable()) filterPopupEvent(type, event)
       if (type === 'focusin') {
         if (parentHandoff) parentHandoff.handleFocus()

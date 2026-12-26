@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs"
 import { dirname, relative, sep } from "node:path"
-import { transpiledScripts } from "./page-meta.ts"
+import { jsxOf, mask } from "../build/source-scan.ts"
+import { metaName, transpiledScripts } from "./page-meta.ts"
 import { ScanError } from "./pages.ts"
 import type { Layout, RouteRecord, ToolEntry } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
-const TOOLNAME = /\btoolname\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$\n]*)`)\s*\})/g
+const HTML_COMMENT = /<!--[\s\S]*?-->/g
+const TOOLNAME =
+  /(?<![\w-])toolname\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$\n]*)`)\s*\})/g
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
-const LAYOUT_KEY = /\blayout\s*:\s*(?:["']([\w-]+)["']|(false))/
 const importScanner = new Bun.Transpiler({ loader: "js" })
 
 export interface FormToolsInput {
@@ -35,9 +37,12 @@ const files = new Map<string, FileRead>()
 function readFile(file: string): FileRead {
   const source = readFileSync(file, "utf8")
   const occurrences: Occurrence[] = []
-  for (const match of source.matchAll(TOOLNAME)) {
+  // a component file is no script, so only its HTML comments are blanked; offsets and lines stay
+  const code = /\.(?:vue|svelte)$/.test(file) ? source : mask(source, { jsx: jsxOf(file), keepStrings: true })
+  const markup = code.replace(HTML_COMMENT, (comment) => comment.replace(/[^\n]/g, " "))
+  for (const match of markup.matchAll(TOOLNAME)) {
     const name = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5]!
-    occurrences.push({ name, file, line: source.slice(0, match.index).split("\n").length })
+    occurrences.push({ name, file, line: markup.slice(0, match.index).split("\n").length })
   }
   const imports = transpiledScripts(file, source).flatMap((code) =>
     importScanner.scan(code).imports.map(({ path }) => path),
@@ -93,9 +98,9 @@ function layoutFileOf(page: string, layouts: Layout[]): string | undefined {
   } catch {
     return undefined
   }
-  const key = LAYOUT_KEY.exec(source)
-  if (key?.[2]) return undefined
-  return layouts.find((layout) => layout.name === (key?.[1] ?? "default"))?.file
+  const name = metaName(page, source, "layout")
+  if (name === false) return undefined
+  return layouts.find((layout) => layout.name === (name ?? "default"))?.file
 }
 
 function chainsOf(
@@ -109,7 +114,7 @@ function chainsOf(
 export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: FormToolsInput): string[] {
   files.clear()
   const shown = (occurrence: Occurrence) => `${slashPath(relative(rootDir, occurrence.file))}:${occurrence.line}`
-  const all = new Map<string, Occurrence>()
+  const all = new Set<Occurrence>()
   for (const { route, parents } of chainsOf(routes)) {
     const layout = layoutFileOf(route.file, layouts)
     const roots = [
@@ -120,9 +125,9 @@ export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: For
     ]
     const first = new Map<string, Occurrence>()
     for (const occurrence of graphOf(roots, rootDir)) {
-      all.set(shown(occurrence), occurrence)
+      all.add(occurrence)
       const earlier = first.get(occurrence.name)
-      if (earlier && shown(earlier) !== shown(occurrence))
+      if (earlier)
         throw new ScanError(
           "HAMUR_E1122",
           diagnostic("HAMUR_E1122", {
@@ -135,7 +140,7 @@ export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: For
       first.set(occurrence.name, occurrence)
     }
   }
-  return [...all.values()].flatMap((occurrence) => {
+  return [...all].flatMap((occurrence) => {
     const tool = tools.find(({ name }) => name === occurrence.name)
     return tool
       ? [

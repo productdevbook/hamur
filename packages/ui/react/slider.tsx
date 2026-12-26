@@ -19,7 +19,8 @@ function Slider({
   max = 100,
   ...props
 }: SliderPrimitive.Root.Props & Pick<SliderPrimitive.Thumb.Props, 'getAriaLabel'>) {
-  const values = [value ?? defaultValue ?? [min, max]].flat()
+  const current = value ?? defaultValue ?? [min, max]
+  const count = Array.isArray(current) ? current.length : 1
 
   return (
     <SliderPrimitive.Root
@@ -37,10 +38,11 @@ function Slider({
         <SliderPrimitive.Track data-slot="slider-track" className={sliderTrackClassName}>
           <SliderPrimitive.Indicator data-slot="slider-range" className={sliderRangeClassName} />
         </SliderPrimitive.Track>
-        {Array.from({ length: values.length }, (_, index) => (
+        {Array.from({ length: count }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            index={index}
             aria-label={ariaLabel}
             getAriaLabel={getAriaLabel}
             className={sliderThumbClassName}

@@ -198,7 +198,7 @@
     },
     "infinite-scroll": {
       "min": 73449,
-      "gzip": 22800
+      "gzip": 23109
     },
     "input": {
       "min": 52718,
@@ -242,7 +242,7 @@
     },
     "media-player": {
       "min": 149067,
-      "gzip": 44006
+      "gzip": 44459
     },
     "mention-input": {
       "min": 321996,
@@ -892,7 +892,7 @@
     },
     "media-player": {
       "min": 156480,
-      "gzip": 46313
+      "gzip": 46845
     },
     "mention-input": {
       "min": 349879,
@@ -1156,7 +1156,7 @@
     },
     "treegrid": {
       "min": 137921,
-      "gzip": 39073
+      "gzip": 39527
     },
     "truncated-text": {
       "min": 199496,
@@ -1494,7 +1494,7 @@
     },
     "infinite-scroll": {
       "min": 79561,
-      "gzip": 23758
+      "gzip": 24068
     },
     "input": {
       "min": 55625,
@@ -1538,7 +1538,7 @@
     },
     "media-player": {
       "min": 167129,
-      "gzip": 46311
+      "gzip": 46781
     },
     "mention-input": {
       "min": 337120,
@@ -2140,7 +2140,7 @@
     },
     "infinite-scroll": {
       "min": 88647,
-      "gzip": 25904
+      "gzip": 26224
     },
     "input": {
       "min": 65577,
@@ -2400,11 +2400,11 @@
     },
     "time-picker": {
       "min": 522815,
-      "gzip": 136047
+      "gzip": 137638
     },
     "time-range-picker": {
       "min": 534188,
-      "gzip": 137187
+      "gzip": 138815
     },
     "timer": {
       "min": 92873,
@@ -2790,7 +2790,7 @@
     },
     "infinite-scroll": {
       "min": 75079,
-      "gzip": 23186
+      "gzip": 23501
     },
     "input": {
       "min": 50995,
@@ -2834,7 +2834,7 @@
     },
     "media-player": {
       "min": 150823,
-      "gzip": 44527
+      "gzip": 44989
     },
     "mention-input": {
       "min": 332514,
@@ -3416,7 +3416,7 @@
     },
     "form": {
       "min": 51365,
-      "gzip": 16607
+      "gzip": 16865
     },
     "grid-list": {
       "min": 108173,
@@ -3440,7 +3440,7 @@
     },
     "infinite-scroll": {
       "min": 80120,
-      "gzip": 24578
+      "gzip": 24911
     },
     "input": {
       "min": 63230,
@@ -3484,7 +3484,7 @@
     },
     "media-player": {
       "min": 157215,
-      "gzip": 46163
+      "gzip": 46747
     },
     "mention-input": {
       "min": 338843,
@@ -3648,7 +3648,7 @@
     },
     "slider": {
       "min": 106780,
-      "gzip": 32448
+      "gzip": 32790
     },
     "sortable-list": {
       "min": 134870,
@@ -3744,11 +3744,11 @@
     },
     "tree-select": {
       "min": 355800,
-      "gzip": 100500
+      "gzip": 101572
     },
     "treegrid": {
       "min": 145249,
-      "gzip": 40828
+      "gzip": 41291
     },
     "truncated-text": {
       "min": 196033,

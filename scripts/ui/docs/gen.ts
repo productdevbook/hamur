@@ -126,17 +126,14 @@ function expectedChannel(framework: Framework, prop: string, native: boolean): C
   return { name: prop, via: framework === 'angular' ? 'input' : 'prop', declared: true }
 }
 
-/**
- * A declared adapter name that serves the React prop: the expected channel, or for Vue an `onX`
- * callback prop in place of the `x` emit (Vue binds `@x` to a declared `onX` prop).
- */
 function findName(framework: Framework, names: AdapterName[], prop: string, channel: Channel) {
   const kind = channel.via === 'emit' || channel.via === 'output' ? 'event' : 'prop'
   const found = names.find((n) => n.name === channel.name && n.kind === kind)
-  if (found || framework !== 'vue' || !/^on[A-Z]/.test(prop))
+  if (found || (framework !== 'vue' && framework !== 'angular') || !/^on[A-Z]/.test(prop))
     return found ? { found, channel } : null
   const callback = names.find((n) => n.name === prop && n.kind === 'prop')
-  return callback ? { found: callback, channel: { name: prop, via: 'prop', declared: true } } : null
+  const via = framework === 'angular' ? 'input' : 'prop'
+  return callback ? { found: callback, channel: { name: prop, via, declared: true } } : null
 }
 
 /**
@@ -610,6 +607,16 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
 
   const onPrimitive = primitiveIds.has(id)
 
+  const timePicker = id === 'time-picker' || id === 'time-range-picker'
+  const range = id === 'time-range-picker'
+  const choose = range ? 'Choose times' : 'Choose time'
+  const preset = range ? 'a time range' : 'a time'
+  const timeDescriptions: Record<string, string> = {
+    Popup: `The dialog named "${choose}" by default. Opening it focuses the active option in the first list or column.\nRenders a \`<div>\` element.`,
+    Trigger: `A button that opens the popup. Its default name is "${choose}" and includes the selection once chosen.\nRenders a \`<button>\` element.`,
+    Preset: `A button that selects ${preset} or computes one from the current time.\nRenders a \`<button>\` element.`,
+  }
+
   const parts = next.parts.map((part) => {
     compareUpstream(part)
     // Upstream's reference order, then the declaration order (a stable sort keeps ties).
@@ -617,18 +624,28 @@ function generate(id: string, next: ComponentDoc, upstream: ComponentDoc | null)
     const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length)
     const props = part.props.toSorted((a, b) => rank(a.name) - rank(b.name))
     const { perProp, frameworkOnly } = frameworkNames({ ...part, props })
+    const angularSelector = adapters.angular.selectors?.get(part.name)
+    const conventional = `hamur${next.namespace}${part.name === next.namespace ? '' : part.name}`
     return {
       name: part.name,
       export: part.export,
       // The `Documentation: [link]` line is for editors, as in upstream's reference.
-      description: part.description.replace(/\n*Documentation: .*$/, ''),
+      description:
+        (timePicker ? timeDescriptions[part.name] : undefined) ??
+        part.description.replace(/\n*Documentation: .*$/, ''),
       props: props.map((prop) => ({
         ...prop,
+        ...(timePicker && part.name === 'Preset' && prop.name === 'value'
+          ? {
+              description: `Pass ${preset} (${range ? "{ start: '09:00', end: '17:00' }" : "'12:00'"}) or a function that receives the current time and returns ${preset}. The function preset is disabled until \`now\` is available.`,
+            }
+          : {}),
         kind: /^on[A-Z]/.test(prop.name) ? 'event' : 'prop',
         frameworks: perProp.get(prop.name),
       })),
       frameworkOnly,
       element: webPartOf(part.name)?.tag ?? null,
+      ...(angularSelector && angularSelector !== conventional && { angularSelector }),
       dataAttributes:
         onPrimitive && props.some((prop) => prop.name === 'render')
           ? [...part.dataAttributes, { name: DATA_SLOT, description: SLOT_TEXT }]

@@ -6,14 +6,18 @@ import { decode, type Page } from "./scan.ts"
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path)
 
-async function sitemapPaths(publicDir: string): Promise<Set<string>> {
+/** The paths the sitemaps of `publicDir` list below `baseURL`, without it, as a page's path is. */
+async function sitemapPaths(publicDir: string, baseURL: string): Promise<Set<string>> {
+  const base = baseURL.replace(/\/+$/, "")
   const paths = new Set<string>()
   for (const name of await readdir(publicDir)) {
     if (!/^sitemap.*\.xml$/.test(name)) continue
     const xml = await Bun.file(join(publicDir, name)).text()
     for (const [, loc] of xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)) {
       try {
-        paths.add(normalize(new URL(decode(loc!), "http://x").pathname))
+        const { pathname } = new URL(decode(loc!), "http://x")
+        if (pathname === base || pathname.startsWith(`${base}/`))
+          paths.add(normalize(pathname.slice(base.length) || "/"))
       } catch {}
     }
   }
@@ -21,8 +25,8 @@ async function sitemapPaths(publicDir: string): Promise<Set<string>> {
 }
 
 /** The findings of the `seo` rules over the pages in path order. */
-export async function seoFindings(pages: Page[], publicDir: string, add: AddFinding): Promise<void> {
-  const listed = await sitemapPaths(publicDir).catch(() => new Set<string>())
+export async function seoFindings(pages: Page[], publicDir: string, baseURL: string, add: AddFinding): Promise<void> {
+  const listed = await sitemapPaths(publicDir, baseURL).catch(() => new Set<string>())
   for (const page of pages) {
     const { path } = page
     if (page.title === "") add("title-missing", "HAMUR_W0240", path, diagnostic("HAMUR_W0240", { path }))

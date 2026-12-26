@@ -41,10 +41,11 @@ import { passwordEntry } from "../presets/check.ts"
 import type { WireLogRecord } from "../log/wire.ts"
 import type { ReadRun } from "../runtime/handler/reads.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
-import type { PublicPatch } from "./public-patches.ts"
+import type { PatchSnapshot } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
 import { devKeyWarnedFile, inspectorTarget, type DevInspector } from "./runner-protocol.ts"
 import {
+  COMPILE_HEADER,
   PUBLIC_PATCH_FILE,
   type DevServerRoutes,
   type DevtoolsMessage,
@@ -105,8 +106,8 @@ interface Generation {
   serverRoutes: Array<(routes: DevServerRoutes | undefined) => void>
   /** `ssr.runtimeConfig()` calls waiting for the worker's `{ runtimeConfig }` or `{ runtimeConfigError }`. */
   runtimeConfigs: Array<{ resolve(config: Record<string, unknown> | undefined): void; reject(error: Error): void }>
-  /** The version of the devtools edits it started with (`createPublicPatches`). */
-  patchVersion: number
+  /** The devtools edits it started with (`createPublicPatches`). */
+  patches: PatchSnapshot
   /** Settles once its process exited and its folder is removed; every path that ends it shares this one teardown. */
   ended?: Promise<void>
 }
@@ -125,9 +126,9 @@ export interface SsrProcessOptions {
   onBrkSpawned?: () => void
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
-  onRender?: (url: string, error: WorkerResponse["error"]) => void
-  /** Called with each read that ended in a render of `url` (`compile_route`). */
-  onRead?: (url: string, run: ReadRun) => void
+  onRender?: (url: string, error: WorkerResponse["error"], compile?: string) => void
+  /** Called with each read that ended in the `compile_route` render `compile`. */
+  onRead?: (compile: string, run: ReadRun) => void
   /**
    * Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches;
    * `quiet` resolves when its background build may take the thread.
@@ -453,7 +454,7 @@ export function createSsrWorkers(
   onLog: (record: WireLogRecord) => void = () => {},
   buildWarnings: () => readonly string[] = () => [],
   assetUrl: (file: string) => Promise<string> = async (file) => devAssetUrl(hamur, file),
-  publicPatches: () => { version: number; entries: PublicPatch[] } = () => ({ version: 0, entries: [] }),
+  publicPatches: () => PatchSnapshot = () => ({ version: 0, entries: [] }),
   processOptions: SsrProcessOptions = {},
 ): SsrWorkers {
   registerEntry(hamur, devBindingsOptions(hamur))
@@ -680,7 +681,7 @@ export function createSsrWorkers(
       runtimeConfigs: [],
       serverRoutes: [],
       hooks: [],
-      patchVersion: patches.version,
+      patches,
     }
     live.add(generation)
     unlock?.()
@@ -730,7 +731,7 @@ export function createSsrWorkers(
         if ("taskRunCancelled" in data)
           return taskRuns.answer(data.taskRunCancelled.id, data.taskRunCancelled.cancelled)
         if ("spans" in data) return kitState(hamur).devSpans?.add(data.spans)
-        if ("read" in data) return processOptions.onRead?.(data.url, data.read)
+        if ("read" in data) return processOptions.onRead?.(data.compile, data.read)
         if ("hooks" in data) {
           for (const done of generation.hooks.splice(0)) done(data.hooks)
           return
@@ -794,10 +795,11 @@ export function createSsrWorkers(
       body.pulled?.()
     }
     generation.bodies.clear()
-    if (generation.retired) return
+    const { retired } = generation
+    void end(generation)
+    if (retired) return
     if (generation !== current) return void log().error(message)
     current = undefined
-    void end(generation)
     const quick = Date.now() - generation.readyAt < CRASH_LOOP_MS
     // A request answered just before the crash may have caused it, unless the generation before also crashed this fast: a page polling during a boot crash answers one every time.
     if (quick && (!generation.answered || generation.afterQuickCrash)) {
@@ -852,11 +854,18 @@ export function createSsrWorkers(
     return stopped
   }
 
-  /** Serves `next` unless a newer generation already does; generations older than it that are still starting are dropped. */
+  /**
+   * Serves `next` unless a newer generation already does; generations older than it that are still starting are dropped. One that
+   * started with an edit rolled back since is built again without it: a save during the edit may have asked for it.
+   */
   async function swap(next: Generation): Promise<boolean> {
     if (next.retired || (current && current.number > next.number)) {
       await end(next)
       return false
+    }
+    if (next.patches.rolledBack) {
+      await end(next)
+      return rebuild()
     }
     const previous = current
     current = next
@@ -896,7 +905,7 @@ export function createSsrWorkers(
     generation.stalled = true
     log().error(NOT_READY)
     ready.then(
-      () => void swap(generation),
+      () => swap(generation).catch((error) => buildLogger().error(toError(error).message)),
       (error) => {
         if (generation.retired) return
         if (waiting === generation) waiting = undefined
@@ -975,7 +984,7 @@ export function createSsrWorkers(
         generation.process.send({ runtimeConfig: true } satisfies RunnerMessage)
       })
     },
-    servingPatchVersion: () => current?.patchVersion,
+    servingPatchVersion: () => current?.patches.version,
     startupError: () => (current ? undefined : failure),
     serving: () =>
       current ? Promise.resolve() : new Promise<void>((resolve, reject) => servingWaiters.push({ resolve, reject })),
@@ -999,10 +1008,24 @@ export function createSsrWorkers(
         build: [...buildWarnings()],
         ...(address === undefined ? {} : { address }),
       }
-      const [response, answer] = await new Promise<[WorkerResponse, BodyInit | null]>((done) => {
-        generation.pending.set(id, (...answered) => done(answered))
+      const answered = await new Promise<[WorkerResponse, BodyInit | null] | undefined>((done) => {
+        const leave = () => {
+          if (!generation.pending.delete(id)) return
+          if (!generation.exited) generation.process.send({ cancelResponse: id } satisfies RunnerMessage)
+          if (generation.retired && idle(generation)) void end(generation)
+          done(undefined)
+        }
+        generation.pending.set(id, (...args) => {
+          request.signal.removeEventListener("abort", leave)
+          done(args)
+        })
         generation.process.send(message)
+        if (request.signal.aborted) leave()
+        else request.signal.addEventListener("abort", leave, { once: true })
       })
+      // nobody is left to read it
+      if (!answered) return text("The client went away", 499)
+      const [response, answer] = answered
       if (response.upgrade) {
         const { socket, headers } = response.upgrade
         if (upgrade?.({ generation, socket }, headers)) return undefined
@@ -1014,7 +1037,7 @@ export function createSsrWorkers(
         if (request.signal.aborted) leave()
         else request.signal.addEventListener("abort", leave, { once: true })
       }
-      processOptions.onRender?.(request.url, response.error)
+      processOptions.onRender?.(request.url, response.error, request.headers.get(COMPILE_HEADER) ?? undefined)
       return new Response(request.method === "HEAD" ? null : answer, {
         status: response.status,
         headers: response.headers,

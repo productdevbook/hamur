@@ -1963,6 +1963,104 @@ describe('<Tree />', () => {
       expect(sorted(onValueChange.mock.calls[0][0])).toEqual(['q3', 'q4'])
     })
 
+    async function lazySelection(initial: Record<string, unknown> = {}) {
+      const gate = deferred<string[]>()
+      const load = vi.fn(() => gate.promise)
+      const onValueChange = vi.fn()
+      const rootProps = {
+        multiple: true,
+        cascade: true,
+        cascadeValue: 'leaves',
+        onValueChange,
+        ...initial,
+      }
+      const { user, setProps } = await render(<Lazy data load={load} rootProps={rootProps} />)
+      return {
+        load,
+        onValueChange,
+        parent: () => user.click(content('reports')),
+        leaf: () => user.click(item('readme')),
+        update: () => setProps({ rootProps: { ...rootProps, value: ['readme'] } }),
+        finish: async () => {
+          await act(async () => {
+            gate.resolve(['q3'])
+          })
+          await settle()
+        },
+      }
+    }
+
+    it('keeps a pending parent check when another leaf is checked', async () => {
+      const pending = await lazySelection()
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.leaf()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['readme'])
+      await pending.finish()
+      await waitFor(() => expect(pending.onValueChange).toHaveBeenCalledTimes(2))
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['q3', 'readme'])
+    })
+
+    it('adds loaded leaves to the latest controlled selection', async () => {
+      const pending = await lazySelection({ value: [] })
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.update()
+      await pending.finish()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['q3', 'readme'])
+    })
+
+    it.each([
+      { action: 'checks', before: ['reports'], after: ['reports', 'readme'] },
+      { action: 'unchecks', before: ['reports', 'readme'], after: ['reports'] },
+    ])('$action a leaf without loading a previously selected parent', async ({ before, after }) => {
+      const pending = await lazySelection({ defaultValue: before })
+      await pending.leaf()
+      expect(pending.load).not.toHaveBeenCalled()
+      expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(after)
+    })
+
+    it('waits for lazy leaves before selecting all', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Lazy
+          data
+          load={async () => ['q3', 'q4']}
+          rootProps={{ multiple: true, cascade: true, cascadeValue: 'leaves', onValueChange }}
+        />,
+      )
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await waitFor(() => expect(onValueChange).toHaveBeenCalledTimes(1))
+      expect(sorted(onValueChange.mock.calls[0][0])).toEqual(['q3', 'q4', 'readme'])
+    })
+
+    it('announces all checked nodes when selecting all shortens the parent value', async () => {
+      const { user } = await render(
+        <Files
+          rootProps={{
+            ...cascadeProps,
+            cascadeValue: 'parents',
+            defaultValue: ['intro', 'api-tree', 'q3', 'readme'],
+          }}
+        />,
+      )
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await settle()
+      expect(announced()).toBe('9 items selected')
+    })
+
+    it('does not announce a canceled Select All', async () => {
+      const onValueChange = (_value: unknown, details: { cancel(): void }) => details.cancel()
+      const { user } = await render(<Files rootProps={{ ...cascadeProps, onValueChange }} />)
+      await user.tab()
+      await user.keyboard('{Control>}a{/Control}')
+      await settle()
+      expect(checked()).toEqual([])
+      expect(announced()).toBe('')
+    })
+
     it('Ctrl+A checks every root, which checks everything, and clears it again', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Files rootProps={{ ...cascadeProps, onValueChange }} />)

@@ -344,7 +344,16 @@ export class FileUploadController {
     })
   }
 
+  private cancelAttempts() {
+    this.tasks = []
+    this.busy = false
+    this.assumed = null
+    this.assumedTimeout.clear()
+  }
+
   private handleReset(event: Event) {
+    this.cancelAttempts()
+    this.setProcessing(false)
     const { model, defaultValue, commit, setRejections } = this.getParams()
     if (!areFileUploadFilesEqual(model.value, defaultValue)) {
       commit(
@@ -384,9 +393,14 @@ export class FileUploadController {
       this.add(read, REASONS.drop, event)
       return
     }
+    const queue = this.tasks
     this.enqueue(() =>
       read.then(
-        (files) => (files.length > 0 ? this.runAttempt(files, REASONS.drop, event) : undefined),
+        (files) => {
+          if (queue === this.tasks && files.length) {
+            return this.runAttempt(files, REASONS.drop, event)
+          }
+        },
         () => undefined,
       ),
     )
@@ -399,13 +413,15 @@ export class FileUploadController {
 
   private drain() {
     while (!this.busy && !this.disposed && this.tasks.length > 0) {
-      const task = this.tasks.shift()!
+      const queue = this.tasks
+      const task = queue.shift()!
       const result = task()
       if (isThenable(result)) {
         this.busy = true
         this.assumedTimeout.clear()
         this.setProcessing(true)
         const done = () => {
+          if (queue !== this.tasks) return
           this.busy = false
           if (!this.disposed) {
             this.drain()
@@ -477,10 +493,11 @@ export class FileUploadController {
       )
       return undefined
     }
+    const queue = this.tasks
     return Promise.all(
       results.map((result) => Promise.resolve(result).then(undefined, errorMessage)),
     ).then((settled) => {
-      if (!this.disposed) {
+      if (queue === this.tasks) {
         this.finishAttempt(files, toCustomErrors(candidates, settled), reason, event)
       }
     })
@@ -849,9 +866,7 @@ export class FileUploadController {
 
   dispose() {
     this.disposed = true
-    this.tasks = []
-    this.assumed = null
-    this.assumedTimeout.clear()
+    this.cancelAttempts()
     this.nameTimeout.clear()
     this.unlistenToDocument()
     this.formReset.dispose()

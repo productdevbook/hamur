@@ -24,6 +24,7 @@ import {
   withValidators,
   appPath,
   cacheFork,
+  pendingCacheWrites,
   createCache,
   setAnswerTags,
   SKIPPED,
@@ -38,11 +39,13 @@ import { isHtmlString } from "../../server/html.ts"
 import {
   answerHeaders,
   eventHandler,
+  HTML_TYPE,
   holdBody,
   markBufferedBody,
   markJsonText,
   markReadyBody,
   markSerializedJson,
+  NULL_BODY_STATUS,
   toResponse,
   withWrittenHeaders,
   type EventHandler,
@@ -53,7 +56,7 @@ import type { MaybePromise } from "./compose.ts"
 import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
-import { adoptSessionHeaderUse } from "../../server/session.ts"
+import { adoptSessionHeaderUse, withSessionHeaders, type SessionHeader } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { isThenable } from "../../shared/ready.ts"
 import { stringify } from "../../shared/serialize.ts"
@@ -420,10 +423,14 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     const { event, request, failed } = call
     if (isRedirect(value)) return redirectResponse(answerable(value, event, new URL(request.url)), new Headers(init))
     if (isActionFailure(value)) return answerOf(call, value.data, value.status, init)
-    if (value instanceof Response) return toResponse(value, event)
+    // `init` also holds what a cache fill wrote, which the request's event does not.
+    if (value instanceof Response) return init ? withWrittenHeaders(value, init) : toResponse(value, event)
     if (isHtmlString(value)) {
       event.response.status = status
-      return toResponse(value, event)
+      const answer = toResponse(value, event)
+      const type = init?.get("content-type")
+      if (type) answer.headers.set("content-type", type)
+      return withWrittenHeaders(answer, init)
     }
     if (value === null || value === undefined)
       return new Response(null, { status: status === success ? 204 : status, headers: init })
@@ -677,8 +684,9 @@ export function untilFirstValue(
   return wrapsStream(bounded, source)
 }
 
-type FilledAnswer = { status: number; headers: [string, string][]; body: string }
-type LiveAnswer = { live: unknown; status: number; headers: Headers }
+/** A stored answer; `html` marks the markup of a route's `html` value, else the body is JSON. */
+type FilledAnswer = { status: number; headers: [string, string][]; body: string; html?: true }
+type LiveAnswer = { live: unknown; status: number; headers: Headers; sent: SessionHeader[] | undefined }
 const isLiveAnswer = (value: FilledAnswer | LiveAnswer): value is LiveAnswer => "live" in value
 const isFilledAnswer = (value: unknown): value is FilledAnswer => {
   if (typeof value !== "object" || value === null) return false
@@ -738,34 +746,47 @@ async function cachedFunction(
     eventInternals(fork).actionCall = eventInternals(event).actionCall
     setFunctionFailure(fork, failInProcess(context, fork))
     const value = await withEvent(fork, () => run(fork))
+    const writes = pendingCacheWrites(fork)
+    const sent =
+      writes &&
+      (await writes.catch((error: unknown) => {
+        releaseBody(value)
+        throw error
+      }))
     adoptSessionHeaderUse(event, fork)
     if (fill?.noStore) markNoStore(event)
     const { status, headers } = fork.response
     const answered = route ? route.status(status) : status
+    const markup = route && isHtmlString(value) ? value.value : undefined
     const plain =
       !isRedirect(value) &&
       !isActionFailure(value) &&
       !(value instanceof Response) &&
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
-      !(route && (value === null || value === undefined))
+      !(route && (value === null || value === undefined)) &&
+      !(markup !== undefined && NULL_BODY_STATUS.has(answered))
     if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
-      const body = route
-        ? route.encode(value, fork)
-        : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))
+      const body =
+        markup ??
+        (route
+          ? route.encode(value, fork)
+          : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev)))
       return {
         status: answered,
         headers: await withValidators([...headers], new TextEncoder().encode(body), Date.now()),
         body,
+        ...(markup === undefined ? {} : { html: true }),
       }
     }
-    const live: LiveAnswer = { live: value, status: answered, headers }
+    const live: LiveAnswer = { live: value, status: answered, headers, sent }
     liveOwners.set(live, event)
     return live
   }
   const release = (value: FilledAnswer | LiveAnswer) => {
-    if (!isLiveAnswer(value)) return
-    const { live } = value
+    if (isLiveAnswer(value)) releaseBody(value.live)
+  }
+  function releaseBody(live: unknown) {
     if (live instanceof Response) void live.body?.cancel().catch(() => {})
     else if (live instanceof ReadableStream) void live.cancel().catch(() => {})
     else if (isStreamResult(live)) void Promise.resolve(live[Symbol.asyncIterator]().return?.()).catch(() => {})
@@ -816,10 +837,14 @@ async function cachedFunction(
   const headers = new Headers(event.response.headers)
   for (const [name, value] of filled.headers)
     name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
-  if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
+  if (isLiveAnswer(filled)) {
+    const response = answerOf(filled.live, filled.status, headers)
+    return withCacheStatus(filled.sent ? withSessionHeaders(response, filled.sent) : response, statusName, status)
+  }
   setAnswerTags(event, answer.tags ?? [])
   ask(event, "cdn cache control")
-  headers.set("content-type", JSON_TYPE)
+  if (!filled.html) headers.set("content-type", JSON_TYPE)
+  else if (!headers.has("content-type")) headers.set("content-type", HTML_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
   const personal = varies.includes("cookie") || varies.includes("authorization") || cdnMixesHosts(event)

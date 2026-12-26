@@ -1087,6 +1087,15 @@ test("the redirects file is answered before the route rules, by its decoded path
   expect((await get("/a%20b")).status).toBe(308)
 })
 
+test("an encoded slash of a redirects from is part of its segment, not a separator", async () => {
+  const get = fetchOf({}, new Map([[redirectKey("/items/a/b", true), { to: "/two", status: 302 }]]))
+  expect((await get("/items/a/b")).status).toBe(302)
+  expect((await get("/items/a%2Fb")).status).not.toBe(302)
+  const keys = ["/items/a/b", "/items/a%2Fb", "/items/a%252Fb"].map((path) => redirectKey(path, true))
+  expect(new Set(keys).size).toBe(3)
+  expect(redirectKey("/items/a%2fb", true)).toBe(keys[1]!)
+})
+
 test("a redirects file from that is a file of the output fails the build", async () => {
   const app = await createApp(
     {
@@ -1432,6 +1441,10 @@ test("under app.caseSensitive false a key whose redirect or rewrite is its own p
     own("/About", "redirect", "/about?x=1"),
   ])
   expect(problems({ "/a/B": { rewrite: "/A/b" } })).toEqual([own("/a/B", "rewrite", "/A/b")])
+  expect(problems({ "POST /About": { redirect: { to: "/about", status: 303 } } })).toEqual([])
+  expect(problems({ "POST /About": { redirect: { to: "/about", status: 307 } } })).toEqual([
+    own("POST /About", "redirect", "/about"),
+  ])
   expect(problems({ "/About": { redirect: "/about" } }, { caseSensitive: true })).toEqual([])
   expect(problems({ "/About": { redirect: "/contact" } })).toEqual([])
   for (const [key, to] of [

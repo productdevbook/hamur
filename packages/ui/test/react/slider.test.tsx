@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { Slider } from '../../react/slider.tsx'
 import * as styles from '../../styles/slider.ts'
 import { cn } from '../../styles/utils.ts'
@@ -23,7 +24,16 @@ describe('Slider', () => {
     expect(control.getAttribute('class')).toBe(styles.sliderControlClassName)
   })
 
+  it('renders each range value in the server HTML before the thumbs mount', () => {
+    const html = renderToStaticMarkup(<Slider defaultValue={[20, 80]} />)
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    const inputs = page.querySelectorAll('input[type="range"]')
+    expect(Array.from(inputs, (input) => input.getAttribute('aria-valuenow'))).toEqual(['20', '80'])
+    expect(Array.from(inputs, (input) => input.getAttribute('value'))).toEqual(['20', '80'])
+  })
+
   it.each([
+    { name: 'a number', props: { defaultValue: 40 }, count: 1 },
     { name: 'one value', props: { defaultValue: [40] }, count: 1 },
     { name: 'a scalar default', props: { defaultValue: 40 }, count: 1 },
     { name: 'a controlled scalar', props: { value: 40 }, count: 1 },

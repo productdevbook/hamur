@@ -242,6 +242,13 @@ describe("push fields, backpressure and onClosed", () => {
     expect(await readFor(body, 20)).toBe("")
   })
 
+  test("a push after close does not look at what it was given", async () => {
+    const stream = open()
+    stream.close()
+    await stream.push(1n)
+    await stream.push("late", { id: "a\nb" })
+  })
+
   test("a pending push resolves when the stream ends", async () => {
     const stream = open()
     stream.send()

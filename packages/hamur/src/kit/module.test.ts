@@ -474,6 +474,34 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   ])
 })
 
+test("a module keeps its name after installModule, and its duration counts its defaults", async () => {
+  const { root } = await app(
+    {
+      "modules/host/door.ts": `export {};\n`,
+      "modules/host.ts": `import { addServer, defineModule, installModule } from "hamur/kit";
+import extra from "./extra.ts";
+export default defineModule({
+  meta: { name: "host" },
+  async defaults() { await Bun.sleep(30); return {}; },
+  async setup() {
+    await installModule(extra());
+    addServer(new URL("./host/door.ts", import.meta.url).pathname);
+  },
+});\n`,
+      "modules/extra.ts": mod(`{ meta: { name: "extra" }, setup() {} }`),
+      "modules/last.ts": `import { defineModule, useInstalledModules } from "hamur/kit";
+export default defineModule({ meta: { name: "last" }, setup() {
+  (globalThis.__hamurModuleLog ??= []).push(useInstalledModules().find((module) => module.name === "host").duration >= 25);
+} });\n`,
+    },
+    `import host from "./modules/host.ts";
+import last from "./modules/last.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [host(), last()] }));`,
+  )
+  await createContext({ rootDir: root })
+  expect(log()).toEqual([true])
+})
+
 test("installModule given a module, not a use of one, fails with the call to write", async () => {
   const { root } = await app(
     {

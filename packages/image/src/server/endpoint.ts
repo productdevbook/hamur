@@ -224,6 +224,13 @@ export function createImageEndpoint(
   const running = new Map<string, Promise<Uint8Array | ImageRefusal>>()
   const fetching = new Map<string, Promise<Fetched | ImageRefusal>>()
   let cacheWarned = false
+  function cacheFailed(error: unknown) {
+    if (cacheWarned) return
+    cacheWarned = true
+    env.warn?.(
+      `[image] a transformed image could not be cached; each request transforms again: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
   const belowAlias = (href: string, target: string): boolean =>
     href === target || href.startsWith(target.endsWith("/") ? target : `${target}/`)
   const allowed = (url: URL): boolean =>
@@ -416,12 +423,7 @@ export function createImageEndpoint(
     try {
       await env.cache().setItemRaw(key, output)
     } catch (error) {
-      if (!cacheWarned) {
-        cacheWarned = true
-        env.warn?.(
-          `[image] a transformed image could not be cached; each request transforms again: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
+      cacheFailed(error)
     }
     return output
   }
@@ -471,7 +473,14 @@ export function createImageEndpoint(
     }
     if (matchesTag(incoming.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers })
 
-    let output: Uint8Array | ImageRefusal | undefined = guarded ? undefined : await env.cache().getItemRaw(key)
+    let output: Uint8Array | ImageRefusal | undefined
+    if (!guarded) {
+      try {
+        output = await env.cache().getItemRaw(key)
+      } catch (error) {
+        cacheFailed(error)
+      }
+    }
     if (!output && found.reread) return again(found.reread)
     if (!output) {
       let work = running.get(key)

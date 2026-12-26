@@ -54,6 +54,17 @@ test("an error page module that fails to load answers with the built-in page and
   expect(await missing.text()).toContain("<h1>404</h1>")
 })
 
+test("an error page module that failed to load is loaded again for the next error page", async () => {
+  let loads = 0
+  const get = app(async () => {
+    if (++loads === 1) throw new Error("the error page did not load")
+    return { default: () => "<p>own</p>" }
+  })
+  expect(await (await get("/missing")).text()).toContain("<h1>404</h1>")
+  expect(await (await get("/missing")).text()).toContain("<p>own</p>")
+  expect(loads).toBe(2)
+})
+
 test("an error page module without a default export answers with the built-in page", async () => {
   const missing = await app(async () => ({}))("/missing")
   expect(missing.status).toBe(404)

@@ -73,8 +73,12 @@ function sessionMount(hamur: HamurContext): SingleUseMount | null {
   const configured = hamur.options.storage.session
   if (configured) {
     if (typeof configured.builtIn !== "string") return null
-    const options = (configured.options ?? {}) as { encrypt?: unknown }
-    return { driver: configured.builtIn, encrypt: options.encrypt !== undefined }
+    const options = (configured.options ?? {}) as { encrypt?: unknown; max?: unknown; maxBytes?: unknown }
+    return {
+      driver: configured.builtIn,
+      encrypt: options.encrypt !== undefined,
+      evicts: configured.builtIn === "memory" && (options.max !== undefined || options.maxBytes !== undefined),
+    }
   }
   if (!hasStorageMount("session")) return undefined
   return {

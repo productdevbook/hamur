@@ -64,9 +64,9 @@ export function toEventHandler(value: unknown, file: string): EventHandler {
 }
 
 const JSON_TYPE = "application/json; charset=utf-8"
-const HTML_TYPE = "text/html; charset=utf-8"
+export const HTML_TYPE = "text/html; charset=utf-8"
 const BYTES_TYPE = "application/octet-stream"
-const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
+export const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
 
 /** What Hamur knows of the body of an answer it built. */
 interface BodyMarks {
@@ -322,7 +322,7 @@ function mediaMatch(accept: string, type: string): { quality: number; specificit
   return best
 }
 
-const mediaQuality = (accept: string, type: string): number => mediaMatch(accept, type).quality
+export const mediaQuality = (accept: string, type: string): number => mediaMatch(accept, type).quality
 
 /** True when `Accept` ranks `text/html` above `application/json`; a missing header or `*\/*` means JSON. */
 export function prefersHtml(request: Request): boolean {

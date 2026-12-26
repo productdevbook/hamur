@@ -66,6 +66,24 @@ test("a failed rebuild rolls its edits back and rejects them; the next edit star
   ])
 })
 
+test("a snapshot is marked once its edit is rolled back; the ones before and after it are not", async () => {
+  const { state, patches } = fakeServer()
+  await patches.edit(["a"], 1)
+  const before = patches.snapshot()
+  let open!: () => void
+  state.gate = new Promise((resolve) => (open = resolve))
+  state.fail = true
+  const edit = patches.edit(["a"], 2)
+  await Bun.sleep(0)
+  const during = patches.snapshot()
+  expect(during).toEqual({ version: before.version + 1, entries: [[["a"], 2]] })
+  open()
+  await expect(edit).rejects.toThrow(EDIT_FAILED)
+  expect(during.rolledBack).toBe(true)
+  expect(before.rolledBack).toBeUndefined()
+  expect(patches.snapshot()).toEqual({ version: during.version + 1, entries: [[["a"], 1]] })
+})
+
 test("an edit whose own generation was replaced by a newer one that holds it counts as done", async () => {
   let serving: number | undefined
   let patches!: PublicPatches
@@ -96,4 +114,14 @@ test("reset drops every edit with one rebuild, rolls back on failure, and needs 
   await patches.reset()
   expect(patches.snapshot().entries).toEqual([])
   expect(state.served.at(-1)).toEqual([])
+})
+
+test("a rejected parent edit preserves the order of earlier parent and child edits", async () => {
+  const { state, patches } = fakeServer()
+  await patches.edit(["theme"], { color: "red" })
+  await patches.edit(["theme", "color"], "blue")
+  const before = patches.snapshot().entries
+  state.fail = true
+  await expect(patches.edit(["theme"], {})).rejects.toThrow(EDIT_FAILED)
+  expect(patches.snapshot().entries).toEqual(before)
 })

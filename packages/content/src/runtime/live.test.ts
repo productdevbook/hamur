@@ -167,6 +167,22 @@ test("a result with cacheHint.maxAge is kept under content:live:<collection>:<ha
   expect(uncachedCalls).toEqual(["collection null", "collection null"])
 })
 
+test("live loaders and their cache keys share the filter as it was at the call", async () => {
+  const { calls, loader } = cms(() => [{ id: "a", data: {}, cacheHint: { maxAge: 60 } }])
+  const content = live({ posts: { live: true, loader } }, memoryStorage().storage)
+  const filter = { tag: "books" }
+  const entry = { id: "a" }
+  const first = content.getLiveCollection("posts", filter)
+  filter.tag = "music"
+  await first
+  const second = content.getLiveEntry("posts", entry)
+  entry.id = "b"
+  expect((await second).entry?.id).toBe("a")
+  await content.getLiveCollection("posts", { tag: "books" })
+  await content.getLiveEntry("posts", { id: "a" })
+  expect(calls).toEqual(['collection {"tag":"books"}', "entry a"])
+})
+
 test("the cache key does not depend on the filter's key order, and differs between a collection and an entry call", async () => {
   expect(await liveKey("posts", "collection", { a: 1, b: { c: 2, d: 3 } })).toBe(
     await liveKey("posts", "collection", { b: { d: 3, c: 2 }, a: 1 }),
@@ -389,6 +405,7 @@ test("a filter that is not plain JSON gives error naming what and where; an unde
     [{ n: Number.NaN }, "got NaN at filter.n"],
     [{ n: Infinity }, "got Infinity at filter.n"],
     [{ f: () => 1 }, "got function at filter.f"],
+    [{ list: new Array(1) }, "got undefined at filter.list[0]"],
     [{ list: [1, undefined] }, "got undefined at filter.list[1]"],
     [cycle, "filter.self refers to itself"],
   ]

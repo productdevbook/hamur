@@ -1,5 +1,12 @@
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { platform } from '@hamur/ui-utils/platform'
 import type { SyntheticEventLike } from './types'
+
+export function isNativeInputArrow(event: KeyboardEvent) {
+  if (!event.key.startsWith('Arrow')) return false
+  const target = getTarget(event) as HTMLInputElement | null
+  return target?.tagName === 'INPUT' && (target.type === 'radio' || target.type === 'range')
+}
 
 export function stopEvent(event: Event | SyntheticEventLike) {
   event.preventDefault()

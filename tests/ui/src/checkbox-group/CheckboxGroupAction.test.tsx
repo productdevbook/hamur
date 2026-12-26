@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { describe, expect, it } from 'vitest'
+import { createRenderer } from '#test-utils'
 import { screen } from '@mui/internal-test-utils'
 import { Checkbox } from '@base-ui/react/checkbox'
 import { CheckboxGroup } from '@base-ui/react/checkbox-group'
@@ -6,6 +8,37 @@ import { describeActionContract } from '../action-contract'
 
 const root = () => screen.getByRole('group')
 const boxes = () => screen.getAllByRole('checkbox')
+
+function WithParent(props: { disabled?: boolean; readOnly?: boolean }) {
+  return (
+    <CheckboxGroup allValues={['a', 'b']} defaultValue={[]}>
+      <Checkbox.Root parent aria-label="All" />
+      <Checkbox.Root value="a" aria-label="a" {...props} />
+      <Checkbox.Root value="b" aria-label="b" />
+    </CheckboxGroup>
+  )
+}
+
+describe('CheckboxGroup parent', () => {
+  const { render } = createRenderer()
+
+  it('leaves a read-only child unchecked', async () => {
+    const { user } = await render(<WithParent readOnly />)
+    await user.click(boxes()[0])
+    expect(boxes()[1]).toHaveAttribute('aria-checked', 'false')
+    expect(boxes()[2]).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('keeps a selected child checked when it becomes disabled', async () => {
+    const { user, setProps } = await render(<WithParent disabled={false} />)
+    await user.click(boxes()[0])
+    expect(boxes()[1]).toHaveAttribute('aria-checked', 'true')
+    await setProps({ disabled: true })
+    await user.click(boxes()[0])
+    expect(boxes()[1]).toHaveAttribute('aria-checked', 'true')
+    expect(boxes()[2]).toHaveAttribute('aria-checked', 'false')
+  })
+})
 
 function Items() {
   return (

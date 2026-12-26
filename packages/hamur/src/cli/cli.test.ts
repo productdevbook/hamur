@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, expect, test } from "bun:test"
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { realpathSync } from "node:fs"
-import { chmod, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises"
+import { appendFile, chmod, mkdtemp, mkdir, readFile, rename, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
-import { commandRoot } from "./index.ts"
+import { commandRoot, run } from "./index.ts"
+import * as configs from "./migrate/config.ts"
 import { failureText } from "./output.ts"
 import { commands } from "./registry.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
@@ -442,4 +443,60 @@ test("the root of each command is its root positional, not its first", async () 
   expect(rootOf("dev", "logs", "site")).toBe("site")
   expect(rootOf("module", "add", "i18n")).toBe(".")
   expect(rootOf("docs", "routing")).toBe(".")
+})
+
+test("dev logs -f reads a new log from its top, however long it is, and drops the line it had half of", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-logs-"))
+  const log = join(dir, ".hamur/dev.log")
+  await mkdir(join(dir, ".hamur"))
+  await writeFile(
+    join(dir, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+  )
+  await writeFile(log, "old line\n")
+  const lines: string[] = []
+  const written = async (line: string) => {
+    const end = Date.now() + 10_000
+    while (!lines.includes(line) && Date.now() < end) await Bun.sleep(20)
+  }
+  const writers = { log: console.log, info: console.info, debug: console.debug }
+  const running = run(["dev", "logs", dir, "-f"], { out: (line) => lines.push(line), err: () => {} })
+  try {
+    await written("old line")
+    await appendFile(log, "half")
+    await Bun.sleep(600)
+    await writeFile(`${log}.new`, "new first\nnew second\n")
+    await rename(`${log}.new`, log)
+    await written("new second")
+  } finally {
+    process.emit("SIGINT")
+    await running
+    Object.assign(console, writers)
+    await rm(dir, { recursive: true, force: true })
+  }
+  expect(lines).toEqual(["old line", "new first", "new second"])
+})
+
+test("migrate config counts a config that appeared meanwhile as neither created nor rewritten", async () => {
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "hamur-migrate-")))
+  await mkdir(join(dir, "layers/x/app/pages"), { recursive: true })
+  await writeFile(join(dir, "hamur.config.ts"), 'export default defineConfig({ extends: ["./layers/x"] })\n')
+  await writeFile(join(dir, "layers/x/app/pages/index.ts"), "export default () => 'x'\n")
+  const write = configs.writeConfigs
+  const spy = spyOn(configs, "writeConfigs").mockImplementation(async (plan) => {
+    await writeFile(join(dir, "layers/x/hamur.config.ts"), "// appeared\n")
+    return write(plan)
+  })
+  const lines: string[] = []
+  const writers = { log: console.log, info: console.info, debug: console.debug }
+  try {
+    const out = (line: string) => void lines.push(line)
+    expect(await run(["migrate", "config", dir, "--write", "--force"], { out, err: out })).toBe(1)
+  } finally {
+    spy.mockRestore()
+    Object.assign(console, writers)
+    await rm(dir, { recursive: true, force: true })
+  }
+  expect(lines.join("\n")).toContain("Rewrote 1 of 1 configs")
+  expect(lines.join("\n")).not.toContain("created")
 })

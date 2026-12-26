@@ -26,7 +26,8 @@
     ...restProps
   }: SliderRootProps & { class?: ClassValue; getAriaLabel?: (index: number) => string } = $props()
 
-  const values = $derived([value ?? defaultValue ?? [min, max]].flat())
+  const current = $derived(value ?? defaultValue ?? [min, max])
+  const values = $derived(Array.isArray(current) ? current : [current])
 </script>
 
 <SliderPrimitive.Root
@@ -47,6 +48,7 @@
     </SliderPrimitive.Track>
     {#each values, index (index)}
       <SliderPrimitive.Thumb
+        {index}
         data-slot="slider-thumb"
         aria-label={ariaLabel ?? undefined}
         {getAriaLabel}

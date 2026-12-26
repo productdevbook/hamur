@@ -101,16 +101,20 @@ export function defineResolvers(resolvers: GraphQLResolvers): GraphQLResolvers {
   return resolvers
 }
 
+export const defaultLiteralParsers = new WeakSet<GraphQLScalar["parseLiteral"]>()
+
 export function defineScalar<Internal, External>(scalar: {
   serialize(value: Internal): External
   parseValue(value: unknown): Internal
   parseLiteral?(node: ConstValueNode): Internal
 }): GraphQLScalar<Internal, External> {
+  const parseLiteral = scalar.parseLiteral ?? ((node: ConstValueNode) => scalar.parseValue(literalToJSON(node)))
+  if (!scalar.parseLiteral) defaultLiteralParsers.add(parseLiteral)
   return {
     __hamurScalar: true,
     serialize: scalar.serialize,
     parseValue: scalar.parseValue,
-    parseLiteral: scalar.parseLiteral ?? ((node) => scalar.parseValue(literalToJSON(node))),
+    parseLiteral,
   }
 }
 

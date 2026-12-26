@@ -384,6 +384,33 @@ test("a run that calls its own task with its own payload, directly or through an
   expect(runs).toEqual(["self", "self", "a", "b", "a"])
 })
 
+test("a nested task never waits on itself with request context off or unavailable", async () => {
+  const script = `
+    import { AsyncLocalStorage } from "node:async_hooks"
+    import { createAppHandler } from ${JSON.stringify(import.meta.resolve("../runtime/handler.ts"))}
+    import { runTask } from ${JSON.stringify(import.meta.resolve("./task.ts"))}
+    for (const asyncContext of [() => new AsyncLocalStorage(), undefined]) {
+      let runs = 0
+      const run = async () => {
+        await Promise.resolve()
+        return ++runs === 1 ? runTask("nested", 1) : runs
+      }
+      createAppHandler({
+        routes: [], adapter: { render: async () => ({ body: "" }) }, rootId: "r",
+        server: { asyncContext: false }, asyncContext,
+        tasks: [{ name: "nested", load: async () => ({ default: { run } }) }],
+      })
+      const outer = runTask("nested", 1)
+      if (asyncContext && outer !== runTask("nested", 1)) throw new Error("Independent callers did not join")
+      if (await outer !== 2) throw new Error("Missing nested run")
+    }
+    process.stdout.write("done")
+  `
+  const child = Bun.spawn([process.execPath, "-e", script], { stdout: "pipe", stderr: "inherit" })
+  expect(await child.exited).toBe(0)
+  expect(await new Response(child.stdout).text()).toBe("done")
+})
+
 test("the payload is copied at the call, so changing the object afterwards changes neither the run nor its key", async () => {
   const seen: unknown[] = []
   app([
@@ -1335,4 +1362,55 @@ test("on cloudflare a queue binding the worker's env lacks rejects at the call w
       `enqueue needs the queue binding ${JSON.stringify(QUEUE)} (tasks.queue.binding), which is not in the worker's env`,
     ),
   )
+})
+
+test("close also waits for the work a run adds while closing", async () => {
+  let first!: () => void
+  let second!: () => void
+  let done = false
+  const handler = app([
+    entry(
+      "bg",
+      defineTask({
+        run(_: undefined, given) {
+          given.waitUntil(
+            new Promise<void>((resolve) => (first = resolve)).then(() =>
+              given.waitUntil(new Promise<void>((resolve) => (second = resolve)).then(() => void (done = true))),
+            ),
+          )
+        },
+      }),
+    ),
+  ])
+  await runScheduled("0 9 * * *", ["bg"], Date.now())
+  let closed = false
+  const closing = handler.close().then(() => void (closed = true))
+  await tick()
+  first()
+  await tick()
+  expect(closed).toBe(false)
+  second()
+  await closing
+  expect(done).toBe(true)
+})
+
+test("a task started by a task hands its work to the platform's waitUntil", async () => {
+  const waited: Promise<unknown>[] = []
+  const waitUntil = (promise: Promise<unknown>) => void waited.push(promise)
+  const handler = app(
+    [
+      entry("inner", defineTask({ run: (_: undefined, given) => given.waitUntil(Promise.resolve("inner")) })),
+      entry("outer", defineTask({ run: () => runTask("inner") })),
+    ],
+    {
+      serverRoutes: rawRoutes([
+        { name: "r", path: "/r", handler: async () => ({ default: async () => (await runTask("outer"), "ok") }) },
+      ]),
+    },
+  )
+  await runScheduled("0 9 * * *", ["outer"], Date.now(), waitUntil)
+  expect(await Promise.all(waited)).toContain("inner")
+  waited.length = 0
+  await (await handler.fetch(new Request("http://localhost/r"), { waitUntil })).text()
+  expect(await Promise.all(waited)).toContain("inner")
 })

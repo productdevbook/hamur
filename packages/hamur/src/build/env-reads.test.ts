@@ -57,6 +57,28 @@ test("a bracketed read keeps its name after strings are blanked", () => {
   ])
 })
 
+test("process as a property of another object is no read; globalThis.process and a spread are", () => {
+  expect(scanEnvReads(`use(job.process.env.A, job?.process.env.B, job .\n process.env.C)`)).toEqual([])
+  expect(scanEnvReads(`use(globalThis.process.env.A, globalThis?.process.env.B)`)).toHaveLength(2)
+  expect(scanEnvReads(`const all = { ...process.env.C }`)).toHaveLength(1)
+})
+
+test("findEnvReads takes no property of another object in the output for the read of its input", async () => {
+  const dir = real(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
+  try {
+    const file = join(dir, "job.ts")
+    await writeFile(file, `export const region = typeof window ? 1 : process.env.REGION;\n`)
+    await writeFile(join(dir, "a.js"), `const region=job.process.env.REGION;\n`)
+    const metafile = {
+      inputs: {},
+      outputs: { "a.js": { bytes: 0, inputs: { [file]: { bytesInOutput: 0 } }, imports: [], exports: [] } },
+    } as unknown as Bun.BuildMetafile
+    expect(await findEnvReads(metafile, { rootDir: dir, outdir: dir })).toEqual([])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("findEnvReads reports a read the chunk of its input still holds, and none from a chunk without process.env", async () => {
   const dir = real(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
   try {

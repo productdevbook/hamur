@@ -154,11 +154,9 @@ const ATTRIBUTE = {
   prefetch: new Set(["prefetch", ":prefetch", "v-bind:prefetch"]),
 }
 
-/** Whether the `<` of a tag at `at` is code: `mask` reads the `/` of a closing tag as a regular expression and blanks the rest of its line, so a tag after `</x>` on a line is blank in `masked` too. */
+/** Whether the `<` of a tag at `at` is code, not text of a string or of a comment. */
 export function visible(file: SourceFile, at: number): boolean {
-  const { source, masked } = file
-  if (masked[at] === "<") return true
-  return masked[at] === " " && source.slice(source.lastIndexOf("\n", at - 1) + 1, at).includes("</")
+  return file.masked[at] === "<"
 }
 
 /** The edits that write `to` for `href` (the same prefix) on the tags `names` in `regions`, unless the tag has `to`; `noPrefetch` writes `:prefetch="false"` when `prefetch` is not given. */

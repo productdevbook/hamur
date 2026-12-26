@@ -33,12 +33,12 @@ async function emitSizes(
   bytes: Uint8Array,
   sizes: number[],
 ): Promise<Array<{ size: number; url: string }>> {
-  const mtimeMs = Bun.file(file).lastModified
+  const digest = new Bun.CryptoHasher("sha256").update(bytes).digest("hex")
   const out: Array<{ size: number; url: string }> = []
   for (const size of sizes)
     out.push({
       size,
-      url: await emitFile({ name: `${prefix}-${size}.png`, source: await resizeIcon(file, mtimeMs, bytes, size) }),
+      url: await emitFile({ name: `${prefix}-${size}.png`, source: await resizeIcon(file, digest, bytes, size) }),
     })
   return out
 }

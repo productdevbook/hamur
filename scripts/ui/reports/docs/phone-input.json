@@ -1092,7 +1092,10 @@
               "name": "autoComplete",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "auto-complete",
+              "via": "attribute"
+            }
           }
         }
       ],
@@ -1136,7 +1139,7 @@
           }
         ]
       },
-      "element": "hamur-phone-input-input",
+      "element": "hamur-phone-input-control",
       "dataAttributes": [
         {
           "name": "data-slot",
@@ -3853,7 +3856,10 @@
               "name": "disabled",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -3884,7 +3890,10 @@
               "name": "className",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -3915,7 +3924,10 @@
               "name": "render",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
           }
         },
         {
@@ -3946,7 +3958,10 @@
               "name": "style",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
           }
         }
       ],
@@ -4000,7 +4015,7 @@
           }
         ]
       },
-      "element": null,
+      "element": "hamur-phone-input-input",
       "dataAttributes": [
         {
           "name": "data-popup-open",
@@ -4825,18 +4840,6 @@
       "tracked": null
     },
     {
-      "id": "web:Input:autoComplete:missing",
-      "message": "web Input lacks `autoComplete`",
-      "allowed": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
-      "tracked": null
-    },
-    {
-      "id": "web:Input:disabled:extra",
-      "message": "web Input declares `disabled`, which React does not",
-      "allowed": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
-      "tracked": null
-    },
-    {
       "id": "web:Item:index:missing",
       "message": "web Item lacks `index`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
@@ -4858,12 +4861,6 @@
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Search",
-      "message": "web has no Search part",
-      "allowed": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
       "tracked": null
     },
     {
@@ -4900,12 +4897,6 @@
       "id": "angular:Collection:extra",
       "message": "angular has a Collection part, React does not",
       "allowed": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox.",
-      "tracked": null
-    },
-    {
-      "id": "web:Control:extra",
-      "message": "web has a Control part, React does not",
-      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
       "tracked": null
     }
   ],

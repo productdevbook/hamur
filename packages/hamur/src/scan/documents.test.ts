@@ -53,7 +53,7 @@ test("unknownDocuments names each page whose meta.document has no document file"
   const root = await dir({
     "app/pages/a.tsx": `export const meta = { document: "bare" };`,
     "app/pages/b.tsx": `export const meta = { document: 'gone' };`,
-    "app/pages/c.tsx": `export const meta = { layout: false };`,
+    "app/pages/c.tsx": `const file = { document: "receipt.pdf" };\nexport const meta = { layout: false };`,
   })
   const route = (name: string) => ({ name, path: `/${name}`, file: join(root, `app/pages/${name}.tsx`), children: [] })
   const routes = [{ ...route("a"), children: [route("b")] }, route("c")]

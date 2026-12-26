@@ -190,11 +190,13 @@ type OTPFieldOptions = ResolvedOptions<typeof otpFieldOptions>
 
 const otpFieldState = (options: OTPFieldOptions & { defaultValue?: string | undefined }) => ({
   focusedIndex: Math.min(
-    normalizeOTPValue(
-      options.value ?? options.defaultValue,
-      options.length,
-      options.validationType,
-      options.normalizeValue,
+    Array.from(
+      normalizeOTPValue(
+        options.value ?? options.defaultValue,
+        options.length,
+        options.validationType,
+        options.normalizeValue,
+      ),
     ).length,
     options.length - 1,
   ),
@@ -239,12 +241,12 @@ const on = (flag: unknown) => (flag ? '' : undefined)
 const configOf = (options: OTPFieldOptions) =>
   getOTPFieldConfig(options.validationType, options.length, options.inputMode)
 const slotValueOf = (state: OTPFieldView, options: OTPFieldOptions, props: SlotFlags) =>
-  getOTPFieldValue(state, options)[indexOf(props)] ?? ''
+  Array.from(getOTPFieldValue(state, options))[indexOf(props)] ?? ''
 const activeIndexOf = (state: OTPFieldView, options: OTPFieldOptions) =>
   getOTPActiveIndex(
     state.focused,
     state.focusedIndex,
-    getOTPFieldValue(state, options).length,
+    Array.from(getOTPFieldValue(state, options)).length,
     options.length,
   )
 const rootState = (state: OTPFieldView, options: OTPFieldOptions) => {
@@ -257,7 +259,7 @@ const rootState = (state: OTPFieldView, options: OTPFieldOptions) => {
     valid: field.valid,
     filled: value !== '',
     focused: state.focused,
-    complete: value.length === options.length,
+    complete: Array.from(value).length === options.length,
     length: options.length,
     readOnly: options.readOnly,
     required: options.required,
@@ -269,7 +271,7 @@ const sharedAttrs = {
     on(isDisabled(state, options)),
   'data-focused': (state: OTPFieldView) => on(state.focused),
   'data-complete': (state: OTPFieldView, options: OTPFieldOptions) =>
-    on(getOTPFieldValue(state, options).length === options.length),
+    on(Array.from(getOTPFieldValue(state, options)).length === options.length),
   'data-readonly': (_: OTPFieldView, options: OTPFieldOptions) => on(options.readOnly),
   'data-required': (_: OTPFieldView, options: OTPFieldOptions) => on(options.required),
 }
@@ -383,7 +385,7 @@ function createOTPFieldRuntime(
     }
     if (!context.change('value', resolved.value, { reason, event })) return null
     if (complete) pendingComplete = { value: resolved.value, details: complete }
-    else if (resolved.value.length !== options.length) pendingComplete = null
+    else if (Array.from(resolved.value).length !== options.length) pendingComplete = null
     return resolved.value
   }
 
@@ -395,7 +397,7 @@ function createOTPFieldRuntime(
 
   function commit(raw: string, reason: InputReason, event: Event, index: number) {
     const current = value()
-    const slotValue = current[index] ?? ''
+    const slotValue = Array.from(current)[index] ?? ''
     const { didRejectCharacters, action } = getOTPInputCommit({
       rawValue: raw,
       reason,
@@ -449,9 +451,10 @@ function createOTPFieldRuntime(
       if (focus.value === current) focusInput(focus.index)
     }
     // A value that shrinks moves focus off the slots past the first empty one.
-    if (getFocusedOTPInputIndex(root, inputs()) > current.length) {
-      focusInput(current.length)
-      set('focusedIndex', current.length)
+    const count = Array.from(current).length
+    if (getFocusedOTPInputIndex(root, inputs()) > count) {
+      focusInput(count)
+      set('focusedIndex', count)
     }
     const complete = pendingComplete
     if (complete) {
@@ -508,7 +511,7 @@ function createOTPFieldRuntime(
     const disabled = isDisabled(state, options)
     const { readOnly, length } = options
     const current = value()
-    const slotValue = current[index] ?? ''
+    const slotValue = Array.from(current)[index] ?? ''
     switch (event.type) {
       case 'mousedown':
         if (event.defaultPrevented || disabled) return
@@ -518,7 +521,7 @@ function createOTPFieldRuntime(
       case 'focus': {
         if (event.defaultPrevented || disabled) return
         focusField(el)
-        const redirect = getOTPFocusRedirectIndex(index, current.length, length)
+        const redirect = getOTPFocusRedirectIndex(index, Array.from(current).length, length)
         if (redirect != null) {
           focusInput(redirect)
           return
@@ -626,7 +629,7 @@ function createOTPFieldRuntime(
     if (rejected) reportInvalid(raw, REASONS.inputChange, event)
     const committed = setValue(normalized, REASONS.inputChange, event)
     if (committed != null && committed !== '') {
-      pendingFocus = { index: committed.length - 1, value: committed }
+      pendingFocus = { index: Array.from(committed).length - 1, value: committed }
     }
   }
 
@@ -779,7 +782,9 @@ export const otpFieldPrimitive = /* @__PURE__ */ definePrimitive({
           indexOf(props) === options.length - 1 ? 'done' : 'next',
         // Only the first slot: a password manager's bubble would show after later inputs.
         maxlength: (_, options, props) =>
-          indexOf(props) === 0 ? String(options.length) : undefined,
+          indexOf(props) === 0 && options.validationType !== 'none'
+            ? String(options.length)
+            : undefined,
         tabindex: (state, options, props) =>
           activeIndexOf(state, options) === indexOf(props) ? '0' : '-1',
         disabled: (state, options) => on(isDisabled(state, options)),
@@ -831,7 +836,8 @@ export const otpFieldPrimitive = /* @__PURE__ */ definePrimitive({
         autocomplete: (_, options) => options.autoComplete,
         inputmode: (_, options) => configOf(options).inputMode,
         minlength: (_, options) => String(options.length),
-        maxlength: (_, options) => String(options.length),
+        maxlength: (_, options) =>
+          options.validationType === 'none' ? undefined : String(options.length),
         pattern: (_, options) => configOf(options).hiddenInputPattern,
         disabled: (state, options) => on(isDisabled(state, options)),
         readonly: (_, options) => on(options.readOnly),

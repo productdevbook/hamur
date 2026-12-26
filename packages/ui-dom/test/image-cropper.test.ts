@@ -888,6 +888,15 @@ describe('cropImage', () => {
     ).rejects.toHaveProperty('name', 'AbortError')
   })
 
+  it.each([
+    { width: 400, height: 1 },
+    { width: 1, height: 400 },
+  ])('caps the output area for a $width by $height crop', ({ width, height }) => {
+    const size = getCroppedImageSize({ x: 0, y: 0, width, height }, { maxArea: 100 })
+    expect(size.width * size.height).toBe(100)
+    expect(Math.min(size.width, size.height)).toBe(1)
+  })
+
   it('scales the output down to maxWidth, maxHeight and maxArea keeping the ratio', () => {
     const value = { x: 0, y: 0, width: 6000, height: 4000 }
     expect(getCroppedImageSize(value)).toEqual({ width: 5017, height: 3344 })

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { closeSync, mkdirSync, openSync, renameSync, rmSync } from "node:fs"
+import { stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import type { ConfigFlags } from "../../config/load.ts"
 import { shownPath } from "../../config/errors.ts"
@@ -62,17 +63,22 @@ function lastLines(text: string, count: number): string[] {
   return lines.slice(-count)
 }
 
-/** `hamur dev logs -f`: what is appended, line by line, until SIGINT; a log truncated by a new start is read from its top. */
-async function follow(file: string, from: number, out: Output): Promise<void> {
-  let offset = from
+/** `hamur dev logs -f`: what is appended, line by line, until SIGINT; a log a new start replaced or truncated is read from its top. */
+async function follow(file: string, from: { ino: number; offset: number }, out: Output): Promise<void> {
+  let { ino, offset } = from
   let partial = ""
   let stopped = false
   const stop = () => void (stopped = true)
   process.once("SIGINT", stop)
   try {
     while (!stopped) {
-      const size = Bun.file(file).size
-      if (size < offset) offset = 0
+      const info = await stat(file).catch(() => undefined)
+      const size = info?.size ?? 0
+      if (info?.ino !== ino || size < offset) {
+        ino = info?.ino ?? 0
+        offset = 0
+        partial = ""
+      }
       if (size > offset) {
         const text = partial + (await Bun.file(file).slice(offset, size).text())
         offset = size
@@ -105,9 +111,10 @@ async function subcommand(
     const log = Bun.file(file)
     if (!(await log.exists()))
       throw new CliError("HAMUR_E0212", diagnostic("HAMUR_E0212", { log: shownPath(rootDir, file) }))
+    const { ino } = await stat(file)
     const text = await log.text()
     for (const line of lastLines(text, lines === undefined ? LOG_LINES : Number(lines))) out.line(line)
-    if (values.follow === true) await follow(file, Buffer.byteLength(text), out)
+    if (values.follow === true) await follow(file, { ino, offset: Buffer.byteLength(text) }, out)
     return 0
   }
   const lock = await liveDevLock(buildDir)
@@ -134,6 +141,7 @@ async function subcommand(
     out.line("not running")
     return 0
   }
+  if (lock.pid === 1) throw new CliError("HAMUR_E0290", diagnostic("HAMUR_E0290", {}))
   try {
     process.kill(lock.pid, "SIGTERM")
   } catch {}

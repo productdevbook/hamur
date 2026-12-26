@@ -18,7 +18,7 @@ import { shown } from "./cache-key.ts"
 import { requestStore } from "./context.ts"
 import { skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, reportError, type HamurEvent } from "./event.ts"
-import { sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
+import { fetchDestination, sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
 
 const OWNER = "$fetch serverCache"
 const CREDENTIALS = ["cookie", "authorization"]
@@ -63,6 +63,7 @@ function noRequest(url: string): HamurEvent {
 
 /** The `serverCache` of a `$fetch` `GET` or `HEAD` call, keyed `fetch:<sha256(method, URL, varies)>`; an in-process call of an app with tenants has `cacheSite` in front, since the answer is its tenant's. */
 export async function cacheFetch({
+  binding,
   options,
   method,
   url,
@@ -84,7 +85,11 @@ export async function cacheFetch({
   const implicit = path === undefined ? undefined : pathTag(path)
   const site =
     path === undefined || !current || eventInternals(current).tenant === undefined ? [] : [cacheSite(current)]
-  const key = [...site, `${method} ${url}`, ...varies.map((name) => `${name}: ${headers.get(name) ?? ""}`)].join("\n")
+  const key = [
+    ...site,
+    fetchDestination(method, url, binding),
+    ...varies.map((name) => `${name}: ${headers.get(name) ?? ""}`),
+  ].join("\n")
   const stored = await entries.get(
     [key],
     // the in-process request runs below a fork carrying the fill, so the tags of the caches it reads join this entry

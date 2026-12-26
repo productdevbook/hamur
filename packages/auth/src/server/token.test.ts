@@ -8,6 +8,7 @@ import { posix } from "../../../../tests/utils/paths.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { event, mockAuthTemplates } from "../../test/oauth.ts"
 import { importsAuthName, sourceFiles } from "../build/single-use.ts"
+import { HAMUR_E5103 } from "../diagnostics/HAMUR_E5103.ts"
 
 mockAuthTemplates()
 mock.module("#hamur/auth/single-use", () => ({ singleUse: { preset: "bun" } }))
@@ -52,6 +53,22 @@ describe("the session mount is checked at the first call", () => {
         {},
       ),
     )
+  })
+})
+
+describe("a session mount that can drop a live count", () => {
+  test("memory with max or maxBytes throws the refusal at the first call", async () => {
+    for (const cap of [{ max: 1 }, { maxBytes: 1000 }]) {
+      mountStorage("session", memoryDriver(cap))
+      const error = await failure(consumeAuthToken(event("/verify"), "x", "verify-email"))
+      expect((error as Error).message).toBe(
+        diagnostic(HAMUR_E5103, {
+          name: "consumeAuthToken",
+          what: "tokens",
+          reason: "uses memory with max or maxBytes, which can drop a count before its ttl",
+        }),
+      )
+    }
   })
 })
 

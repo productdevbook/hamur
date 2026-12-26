@@ -133,7 +133,7 @@ The client build drops each `server` part, and the imports only it used. A middl
 
 ### `getCallContext`
 
-Which handler the request calls, read from the URL and the id table, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
+Which handler the current request calls, accounting for rewrites and the `Accept` header, so a request middleware can refuse one. `name` is the handler's name, the name `server/index.ts` exports it under (`removeTodo`); `calledFrom` is `"form"` for a document POST to a page with `?_fn=<id>`, `"route"` for a request to a handler's `route`, and `"fetch"` for the stub's call. Any other request gets `undefined`.
 
 ```ts
 function getCallContext(event: HamurEvent): { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
@@ -557,11 +557,13 @@ function captureError(event: HamurEvent, error: unknown, options?: { tags?: Reco
 
 ### `after`, `onDispose`
 
-The guide is [Server](/server#work-after-the-response). `after(event, fn)` runs `fn` once the answer's body is fully sent: on `bun` and in `hamur dev` when the last chunk of a streamed body was read, or right after a body that is not a stream was handed over; on `node` when the response finished; on `cloudflare`, `vercel` and `netlify` through `event.waitUntil` after the body settled. The answer is not held for it, and its length and chunking stay as they were. The tasks of one request run in the order added, each awaited before the next. Inside `fn` the event is still readable and `useEvent()` returns it. A throw or rejection goes to the `error` hook with `phase: "after"` and `handled: false`, and the next task still runs. `after` called once the answer was sent runs `fn` at once. On `bun` and `node` the drain at `SIGTERM` waits up to 5 s for the tasks still running, then runs the `close` hook.
+The guide is [Server](/server#work-after-the-response). `after(event, fn)` runs `fn` once the answer's body is fully sent: on `bun` and in `hamur dev` when the last chunk of a streamed body was read, or right after a body that is not a stream was handed over; on `node` when the response finished; on `cloudflare`, `vercel` and `netlify` through `event.waitUntil` after the body settled. The answer is not held for it, and its length and chunking stay as they were. The tasks of one request run in the order added, each awaited before the next. This includes tasks registered inside `onDispose`. Inside `fn` the event is still readable and `useEvent()` returns it. A throw or rejection goes to the `error` hook with `phase: "after"` and `handled: false`, and the next task still runs. `after` called once the answer was sent runs `fn` at once. On `bun` and `node` the drain at `SIGTERM` waits up to 5 s for the tasks still running, then runs the `close` hook.
 
 On Bun and in dev, return the `ReadableStream` directly when disposal must wait for the last chunk. Set status and headers on `event.response`. For a streaming proxy, return `upstream.body` and forward the status and the headers you need. A handler's own `Response`, including one returned by `fetch()`, is handed over intact. Bun exposes the same body interface for bytes and streams, so Hamur runs the callbacks at handoff for those responses even if the body is still streaming.
 
 `onDispose(event, fn)` runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client leaves first (an abort, a cancelled body). Disposers run before the after tasks. A promise `fn` returns is handed to `waitUntil` where the preset has one. A value that is not a function throws `after takes a function` (`onDispose takes a function`).
+
+Code that a cache runs (a cached page or server route, a `GET` handler with `cache`, a `defineCachedFunction` getter) runs on a cache fork, the event `useEvent()` returns there. The callbacks it registers on the fork, or on the request's event that a getter took as an argument, run when the request that started the fill ends, and never before the fill has its value or its failure. Where that request ended first, as with a background refresh, they run as soon as the fill has settled: `onDispose` then gets the error of a failed fill, else the reason the request ended with. A hit runs no code, so it runs no callbacks. Without the request context (`server.asyncContext: false`) a getter has no fork, and its callbacks belong to the event it was given.
 
 ```ts
 function after(event: HamurEvent, fn: () => unknown): void
@@ -966,7 +968,7 @@ interface StaticMeta {
 
 ### `html`, `unsafeHTML`, `HtmlString`
 
-`` html`…` `` builds markup from a template. Each interpolation is escaped (`&`, `<`, `>`, `"`, `'`), an array is joined after escaping its members, `null`, `undefined` and `false` render nothing, and an `HtmlString`, from `html` or `unsafeHTML`, is inserted as it is. `unsafeHTML(text)` marks `text` as markup you vouch for; never give it input from a request. A handler that returns an `HtmlString`, `raw` or not, answers `text/html; charset=utf-8`, with the status and headers set on the event. The name is `unsafeHTML`, not `raw`, because `raw: true` on `defineHandler` already means that the body is left unread. `String(value)` gives the markup.
+`` html`…` `` builds markup from a template. Each interpolation is escaped (`&`, `<`, `>`, `"`, `'`), an array is joined after escaping its members, `null`, `undefined` and `false` render nothing, and an `HtmlString`, from `html` or `unsafeHTML`, is inserted as it is. `unsafeHTML(text)` marks `text` as markup you vouch for; never give it input from a request. A handler that returns an `HtmlString`, `raw` or not, answers `text/html; charset=utf-8`, with the status and headers set on the event, a `content-type` of its own among them; with `cache` the stored markup is answered the same way. The name is `unsafeHTML`, not `raw`, because `raw: true` on `defineHandler` already means that the body is left unread. `String(value)` gives the markup.
 
 ```ts
 function html(strings: TemplateStringsArray, ...values: unknown[]): HtmlString
@@ -1183,7 +1185,7 @@ function readValidatedForm<T>(
 
 ### `readMultipart`
 
-Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as it is reached; a malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
+Reads a `multipart/form-data` body with Hamur's streaming parser, the one an action's `formData()` uses, under `maxBodySize`, `maxFileSize` (default `maxBodySize`) and `maxFiles` (default 10); `onFile` gets each file part as a stream (see `FormDataOptions` in [`hamur/app`](/api-reference/app)). A `content-length` above `maxBodySize` fails with 413 before a byte is read; a streamed body, a file or a file count above its limit, or more than 1000 text fields, fails with 413 as soon as the limit is exceeded and cancels the remaining upload. A malformed body (boundary, part headers above 16 KiB, a name above 1024 characters, no closing boundary) fails with 400 `Invalid multipart body`. A URL-encoded body is read whole as `readFormData` does; another type fails with 415. The form is parsed once per request.
 
 ```ts
 function readMultipart(event: HamurEvent, options?: FormDataOptions): Promise<FormData>
@@ -1656,9 +1658,9 @@ function withLock<R>(
 ): Promise<{ ran: true; value: R } | { ran: false }>
 ```
 
-`withLock` takes `lock:<key>` on the mount `storage` (default `"data"`) with `increment`, runs `fn` and releases the lock, also when `fn` throws or is aborted, whose error then reaches the caller. While another caller holds the lock it answers `{ ran: false }` at once without running `fn`; it never waits. `ttl` is a positive integer of seconds, default 60: a holder that crashed frees the lock after it. A `fn` that runs longer than `ttl` no longer holds the lock, and does not remove the lock a later caller took.
+`withLock` takes `lock:<key>` on the mount `storage` (default `"data"`) with a value of this caller, runs `fn` and releases the lock, also when `fn` throws or is aborted, whose error then reaches the caller. While another caller holds the lock it answers `{ ran: false }` at once without running `fn`; it never waits. `ttl` is a positive integer of seconds, default 60: a holder that crashed frees the lock after it. A `fn` that runs longer than `ttl` no longer holds the lock, and does not remove the lock a later caller took. When the storage answers only after `ttl`, `fn` does not run and the answer is `{ ran: false }`.
 
-The mount must give an atomic increment: `redis`, `db` or `sqlite` on every preset, and `memory` or `fs` under `hamur dev`, in tests and on the bun and node presets, where the lock holds in one process. Any other mount throws at the first call, before `fn` runs: `withLock needs an atomic increment; storage "data" uses fs on the cloudflare preset; mount it on redis, db or sqlite`.
+The mount must give an atomic increment: `redis`, `db` or `sqlite` on every preset, and `memory` or `fs` under `hamur dev`, in tests and on the bun and node presets, where the lock holds in one process. Any other mount throws at the first call, before `fn` runs: `withLock needs an atomic increment; storage "data" uses fs on the cloudflare preset; mount it on redis, db or sqlite`. So does a `memory` mount with `max` or `maxBytes`, which can drop a lock that is still held.
 
 ### `signJWT`, `verifyJWT`, `JWTError`, `JWTAlgorithm`, `JWTKey`, `JWTPayload`
 
@@ -1970,7 +1972,7 @@ interface TaskContext {
 
 ### `runTask`, `TaskName`, `TaskPayload`, `TaskResult`, `TaskPayloadArgs`, `TaskTypes`, `HamurTasks`
 
-Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
+Runs a task and resolves to what its `run` returned. It awaits the server's plugins first, so a plugin cannot call it: there it rejects at once (`runTask("x") was called in a server plugin; …`). The payload is copied at the call. A call while a run of the same name and the same serialized payload is pending joins that run and gets the same result value; a run that failed is never joined again, and a run never joins itself. Turning off `server.asyncContext` still allows tasks to track nested runs. On a runtime without async context support, each call runs independently. An unknown name rejects with `404 Task "x" not found`; a throw in `run` rejects with that value.
 
 ```ts
 function runTask<N extends TaskName>(name: N, ...payload: TaskPayloadArgs<N>): Promise<TaskResult<N>>
@@ -2032,6 +2034,10 @@ function defineAppEvents<E extends Record<string, StandardSchemaV1>>(events: E):
 
 Typegen fills `HamurAppEvents` (`.hamur/types/app-events.d.ts`) with each event's payload type, the output type of its schema. `AppEventName` is its keys, or `string` while it is empty; `AppEventPayload<N>` reads it (`unknown` while empty). `AppEventPayloads<A>` is the map of one `defineAppEvents` result.
 
+### `AppEventInputs`, `HamurAppEventInputs`, `AppEventInput`
+
+Typegen also fills `HamurAppEventInputs` with the input type of each event's schema, which `emitAppEvent` takes. `AppEventInputs<A>` is that map of one `defineAppEvents` result. `AppEventInput<N>` reads it, and is `AppEventPayload<N>` for an event with no entry or with a schema whose input is `unknown`.
+
 ### `defineListener`, `Listener`, `ListenerContext`
 
 A listener is a file under `server/listeners/` (or a layer's) whose default export is `defineListener({ … })`. Its name is the path below `server/listeners/` without the extension, `/` turned into `:`, with the task name rule for the segments. The build reads `on` and `queue`: `on` is a string literal naming a declared event, `queue` is `true` or `false` (default `false`). Failures: `server/listeners/send-welcome.ts: on "user.registerd" is not an app event (did you mean "user.registered"?)`, `server/listeners/send-welcome.ts: on must be a string literal`, `server/listeners/send-welcome.ts must default-export defineListener({ ... })`. Another key fails at definition: `defineListener has no "x"; it takes on, queue, run`.
@@ -2055,6 +2061,7 @@ A queued listener (`queue: true`) is the task `listener:<name>`: it is in the ta
 
 ```ts
 function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
 ```
 
 Validates the payload with the event's schema, runs the synchronous listeners of the event together and waits for all of them, then enqueues each queued listener with the validated payload. A refusal throws `emitAppEvent("user.registered"): the payload is refused by its schema: <first issue's message> at <path>`; a name that neither `server/events.ts` nor a module's [`addAppEvents`](/api-reference/kit#addappevents) file declares throws `emitAppEvent("x"): not an app event; declare it in server/events.ts or in a module's addAppEvents file`. When a synchronous listener throws, the call rejects after all settled, with that error, or with an `AggregateError` of them (`emitAppEvent("user.registered"): 2 listeners threw`) when more than one threw, and nothing is enqueued. Listeners have no order. Emit after `transaction()` resolves, so a rollback cannot leave a listener run behind.

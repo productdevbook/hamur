@@ -110,7 +110,10 @@ export function validateMinimumDistance(
 
   const minDistance = step * minStepsBetweenValues
   for (let i = 0; i < values.length - 1; i += 1) {
-    if (!(Math.abs(values[i] - values[i + 1]) >= minDistance)) {
+    const left = values[i]
+    const right = values[i + 1]
+    const tolerance = Number.EPSILON * Math.max(Math.abs(left), Math.abs(right), minDistance)
+    if (!(Math.abs(left - right) + Math.min(tolerance, step / 2) >= minDistance)) {
       return false
     }
   }

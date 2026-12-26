@@ -248,6 +248,14 @@ export function namedDriver<D extends StorageDriver>(name: string, driver: D): D
   return driver
 }
 
+const evictingDrivers = new WeakSet<StorageDriver>()
+
+/** Marks a driver that drops live entries to stay under a cap: it cannot keep a counter until its `ttl`. */
+export function evictsEntries<D extends StorageDriver>(driver: D): D {
+  evictingDrivers.add(driver)
+  return driver
+}
+
 const driverLocks = new WeakMap<StorageDriver, ReturnType<typeof keyedLock>>()
 
 /** Runs `work` after every earlier `work` of the same driver and key in this process. */
@@ -255,6 +263,57 @@ function locked<T>(driver: StorageDriver, key: string, work: () => Promise<T>): 
   let lock = driverLocks.get(driver)
   if (!lock) driverLocks.set(driver, (lock = keyedLock()))
   return lock(key, work)
+}
+
+const warnedDrivers = new WeakSet<StorageDriver>()
+
+/** One `warn` per driver whose counters and leases hold in this process only. */
+function warnNotAtomic(driver: StorageDriver): void {
+  if (warnedDrivers.has(driver)) return
+  warnedDrivers.add(driver)
+  useLogger()
+    .child({ name: "hamur" })
+    .warn(diagnostic(HAMUR_W2032, { names: names.get(driver) ?? "a custom driver" }))
+}
+
+/** How a driver keeps a lease: the key holds a value of its holder, so nobody else removes it. Each call is one atomic step. */
+export interface StorageLease {
+  /** The lease holds for every process that uses the backend, not for this one only. */
+  shared: boolean
+  /** Writes `holder` at `key` until `expires`, unless a live item is there; true when it did. */
+  acquire(key: string, holder: string, expires: number): Promise<boolean>
+  /** Removes `key` when it holds `holder`; true when it did. */
+  release(key: string, holder: string): Promise<boolean>
+}
+
+const leases = new WeakMap<StorageDriver, StorageLease>()
+
+/** Gives a driver the lease `withLock` takes; a driver without one cannot hold a lock. */
+export function leasedDriver<D extends StorageDriver>(driver: D, lease: StorageLease): D {
+  leases.set(driver, lease)
+  return driver
+}
+
+/** The lease of a driver whose items only this process writes, under the lock of the driver and key. */
+export function inProcessLease(driver: StorageDriver): StorageLease {
+  return {
+    shared: false,
+    acquire(key, holder, expires) {
+      if (!driver.increment) warnNotAtomic(driver)
+      return locked(driver, key, async () => {
+        if ((await driver.getItem(key)) !== undefined) return false
+        await driver.setItem(key, encoder.encode(holder), expires)
+        return true
+      })
+    },
+    release: (key, holder) =>
+      locked(driver, key, async () => {
+        const bytes = await driver.getItem(key)
+        if (bytes === undefined || decoder.decode(bytes) !== holder) return false
+        await driver.removeItem(key)
+        return true
+      }),
+  }
 }
 
 /** What `<key>$` holds: the custom fields and the item's expiry, which it shares, so it ends with the item. */
@@ -464,7 +523,6 @@ export function createStorage(driver: StorageDriver, mount?: string): Storage {
 }
 
 function buildStorage(driver: StorageDriver, mount?: string): Storage {
-  let warned = false
   const label = `storage${mount === undefined ? "" : ` ${JSON.stringify(mount)}`}`
 
   const readMany = (keys: string[]): Promise<Array<Uint8Array | undefined>> =>
@@ -479,6 +537,18 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
         item.value === undefined ? driver.removeItem(item.key) : driver.setItem(item.key, item.value, item.expires),
       )
   }
+
+  /** The fallback increment's read-modify-write would write its old sum over what `work` writes. */
+  const holding = <T>(keys: string[], work: () => Promise<T>): Promise<T> =>
+    driver.increment
+      ? work()
+      : // one order for every batch, and a turn between two locks so a large batch does not nest on the stack
+        [...keys]
+          .sort()
+          .reduceRight<() => Promise<T>>(
+            (next, key) => () => locked(driver, key, () => Promise.resolve().then(next)),
+            work,
+          )()
 
   const readRecord = (key: string) => recordOf(driver, key)
   const writeRecord = (key: string, record: MetaRecord) => putRecord(driver, key, record)
@@ -536,12 +606,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
   }
 
   async function incrementInProcess(key: string, by: number, expires: number | undefined): Promise<number> {
-    if (!warned) {
-      warned = true
-      useLogger()
-        .child({ name: "hamur" })
-        .warn(diagnostic(HAMUR_W2032, { names: names.get(driver) ?? "a custom driver" }))
-    }
+    warnNotAtomic(driver)
     return locked(driver, key, async () => {
       const kept = await expiryOf(key)
       const bytes = kept === null ? undefined : await driver.getItem(key)
@@ -562,8 +627,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       together(driver.removeItem(key), driver.removeItem(key + META)).then(() => {
         announce(driver, "remove", key)
       })
-    // the fallback increment's read-modify-write would write a removed counter back
-    return driver.increment ? remove() : locked(driver, key, remove)
+    return holding([key], remove)
   }
 
   const storage: Storage = {
@@ -576,7 +640,9 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       traced(mount, "setItem", async () => {
         const normalized = itemKey(key)
         if (value === undefined) return removeBoth(normalized)
-        await write(normalized, encoder.encode(stringify(value, normalized)), expiry(options))
+        const bytes = encoder.encode(stringify(value, normalized))
+        const expires = expiry(options)
+        await holding([normalized], () => write(normalized, bytes, expires))
         announce(driver, "update", normalized)
       }),
     hasItem: async (key) => driver.hasItem(itemKey(key)),
@@ -617,7 +683,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
           if (value === undefined) removals.push(key)
           else writes.push({ key, value: encoder.encode(stringify(value, key)), expires })
         }
-        await applyMany(writes, removals)
+        await holding([...last.keys()], () => applyMany(writes, removals))
         for (const key of removals) announce(driver, "remove", key)
         for (const { key } of writes) announce(driver, "update", key)
       }),
@@ -634,7 +700,8 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
     async setItemRaw(key, value, options) {
       if (!(value instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2217, {})
       const normalized = itemKey(key)
-      await write(normalized, value, expiry(options))
+      const expires = expiry(options)
+      await holding([normalized], () => write(normalized, value, expires))
       announce(driver, "update", normalized)
     },
     getMeta: (key) =>
@@ -732,6 +799,8 @@ interface Opened {
 const mounts = new Map<string, Mount>()
 const disposals = new WeakMap<StorageDriver, Promise<void>>()
 const releases = new Set<Promise<void>>()
+/** Retired mounts with calls in flight; the last of them that shares a driver disposes it. */
+const retiring = new Set<Mount>()
 
 function countedCalls(name: string, mount: Mount) {
   const settle = () => {
@@ -789,7 +858,14 @@ function mountOf(name: string, open: () => Opened, driver?: StorageDriver): Moun
     })() as Promise<T>
   mount.storage = {
     ...Object.fromEntries(methods),
-    watch: (callback: StorageListener) => watchDriver(mount.watched, callback),
+    watch: (callback: StorageListener) => {
+      // a mount that has not opened has no driver that could report other processes; one that cannot open yet, as in a
+      // module read before the config is there, takes the listener along when a call opens it
+      try {
+        if (!mount.retired) opened()
+      } catch {}
+      return watchDriver(mount.watched, callback)
+    },
   } as unknown as Storage
   onClearBelow(
     mount.storage,
@@ -810,10 +886,12 @@ function disposeOnce(driver: StorageDriver): Promise<void> {
 /** Refuses new calls on `mount`, waits for those in flight, then disposes its driver unless a live mount still uses it; the drain awaits it. */
 function retire(mount: Mount): Promise<void> {
   mount.retired = true
+  retiring.add(mount)
   const release = settled(mount).then(async () => {
+    retiring.delete(mount)
     const driver = mount.driver
     if (!driver?.dispose) return
-    for (const other of mounts.values()) if (other.driver === driver) return
+    for (const other of [...mounts.values(), ...retiring]) if (other.driver === driver) return
     await disposeOnce(driver)
   })
   const tracked = release.catch(() => {})
@@ -930,11 +1008,9 @@ export async function unmountStorage(name: string): Promise<void> {
 export async function disposeStorage(): Promise<void> {
   const all = [...mounts.values()]
   mounts.clear()
-  for (const mount of all) mount.retired = true
-  await Promise.all(all.map(settled))
+  const released = all.map(retire)
   await Promise.all([...releases])
-  const drivers = new Set(all.flatMap((mount) => (mount.driver ? [mount.driver] : [])))
-  await Promise.all([...drivers].map(disposeOnce))
+  await Promise.all(released)
 }
 
 /** Types a driver factory, `(options, mount) => StorageDriver`, the default export of the file a `hamur/storage` `defineStorageDriver` names, and gives it back as it is. */
@@ -1010,13 +1086,43 @@ export function withMountDriver<T>(name: string, work: (driver: StorageDriver) =
   return mount.enter(work)
 }
 
-/** The name of the driver mount `name` writes through (`"custom"` for one Hamur does not name) and whether `encrypt` seals it, opening the mount; `undefined` when `name` has no mount and no build default. */
-export async function storageMountDriver(name: string): Promise<{ driver: string; encrypt: boolean } | undefined> {
+/** The name of the driver mount `name` writes through (`"custom"` for one Hamur does not name), whether `encrypt` seals it and whether it `evicts` live entries, opening the mount; `undefined` when `name` has no mount and no build default. */
+export async function storageMountDriver(
+  name: string,
+): Promise<{ driver: string; encrypt: boolean; evicts?: boolean } | undefined> {
   if (unmountedHint(name) !== undefined) return undefined
   return withMountDriver(name, async (driver) => ({
     driver: names.get(driver) ?? "custom",
     encrypt: mounts.get(name)?.sealed === true,
+    ...(evictingDrivers.has(driver) ? { evicts: true } : {}),
   }))
+}
+
+/** The lease of the driver mount `name` has now, over the keys of its `Storage`; `undefined` when the driver keeps none. Opens the mount; once the mount is retired the calls reject. */
+export async function mountLease(name: string): Promise<StorageLease | undefined> {
+  useStorage(name)
+  const { enter } = mounts.get(name)!
+  const lease = await enter?.(async (driver) => leases.get(driver))
+  if (!enter || !lease) return undefined
+  const run = (
+    operation: "acquire" | "release",
+    event: StorageEvent,
+    key: string,
+    work: (key: string) => Promise<boolean>,
+  ) =>
+    traced(name, operation, () =>
+      enter(async (driver) => {
+        const item = itemKey(key)
+        const done = await work(item)
+        if (done) announce(driver, event, item)
+        return done
+      }),
+    )
+  return {
+    shared: lease.shared,
+    acquire: (key, holder, expires) => run("acquire", "update", key, (item) => lease.acquire(item, holder, expires)),
+    release: (key, holder) => run("release", "remove", key, (item) => lease.release(item, holder)),
+  }
 }
 
 /** Half the `maxBytes` of mount `name` when its driver is a `memory` one with a byte cap, else `undefined`; opens the mount. */

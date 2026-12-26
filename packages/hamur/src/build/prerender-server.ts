@@ -45,6 +45,7 @@ export interface PrerenderAsk {
   headers?: Record<string, string>
   /** Reads the body whatever the status; else only a 2xx body is read. */
   anyStatus?: boolean
+  paramsId?: string
   fullRender?: boolean
   fullPayload?: boolean
   notFound?: boolean
@@ -195,13 +196,25 @@ function importApp(file: string): Promise<PrerenderApp> {
 }
 
 /** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
-export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
+export function loadServer(entry: ServerEntry): Promise<PrerenderFetch> {
+  return withEntryCopy(entry, loadServerCopy)
+}
+
+async function withEntryCopy<T>(entry: ServerEntry, load: (copy: ServerEntry) => Promise<T>): Promise<T> {
+  // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
+  const copy = join(dirname(entry.entry), `index.prerender-${crypto.randomUUID()}.mjs`)
+  await copyFile(entry.entry, copy)
+  try {
+    return await load({ ...entry, entry: copy })
+  } finally {
+    await rm(copy, { force: true })
+  }
+}
+
+export async function loadServerCopy({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
   compileWasmImports(entry)
   stubWorkersModules(entry)
-  // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
-  const copy = join(dirname(entry), `index.prerender-${crypto.randomUUID()}.mjs`)
-  await copyFile(entry, copy)
-  const app = await importApp(copy).finally(() => rm(copy, { force: true }))
+  const app = await importApp(entry)
   const shared = createSharedData()
   return sharedData ? (request) => app.fetch(markSharedData(request, shared)) : (request) => app.fetch(request)
 }
@@ -226,6 +239,7 @@ async function writeBody(dir: string, body: ReadableStream<Uint8Array>): Promise
 export async function answer(fetch: PrerenderFetch, base: string, ask: PrerenderAsk): Promise<PrerenderAnswer> {
   const request = markPrerender(
     new Request(`${ORIGIN}${base}${ask.path}`, { headers: { accept: ask.accept, ...ask.headers } }),
+    ask.paramsId,
   )
   if (ask.fullRender) markFullRender(request)
   if (ask.fullPayload) markFullPayload(request)
@@ -408,30 +422,38 @@ export async function workerPool(
     }
   }
 
+  const start = async (index: number, message: WorkerCommand) => {
+    if (failure) throw failure
+    const slot: Slot = { index, worker: new Worker(WORKER_URL), held: new Map(), asks: 0 }
+    slot.worker.addEventListener("message", (event: MessageEvent<WorkerReply>) => {
+      const { id, value, error } = event.data
+      const pending = slot.held.get(id)
+      if (!pending) return
+      slot.held.delete(id)
+      if (pending.path !== undefined) slot.asks--
+      if (error) pending.reject(Object.assign(new Error(error.message), { name: error.name }))
+      else pending.resolve(value)
+      pump()
+    })
+    slot.worker.addEventListener("error", (event: ErrorEvent) => {
+      event.preventDefault()
+      fail(stopped(slot, "failed", `: ${event.message}`))
+    })
+    slot.worker.addEventListener("close", (event) => {
+      if (!closing) fail(stopped(slot, `exited with code ${(event as CloseEvent).code}`))
+    })
+    slots.push(slot)
+    await send(slot, message)
+  }
+
   try {
-    for (let index = 0; index < workers; index++) {
-      const slot: Slot = { index, worker: new Worker(WORKER_URL), held: new Map(), asks: 0 }
-      slot.worker.addEventListener("message", (event: MessageEvent<WorkerReply>) => {
-        const { id, value, error } = event.data
-        const pending = slot.held.get(id)
-        if (!pending) return
-        slot.held.delete(id)
-        if (pending.path !== undefined) slot.asks--
-        if (error) pending.reject(Object.assign(new Error(error.message), { name: error.name }))
-        else pending.resolve(value)
-        pump()
-      })
-      slot.worker.addEventListener("error", (event: ErrorEvent) => {
-        event.preventDefault()
-        fail(stopped(slot, "failed", `: ${event.message}`))
-      })
-      slot.worker.addEventListener("close", (event) => {
-        if (!closing) fail(stopped(slot, `exited with code ${(event as CloseEvent).code}`))
-      })
-      slots.push(slot)
-    }
-    const toStderr = consoleIsOnStderr()
-    await Promise.all(slots.map((slot) => send(slot, { type: "start", entry, flag, consoleToStderr: toStderr })))
+    await withEntryCopy(entry, async (copy) => {
+      const message: WorkerCommand = { type: "start", entry: copy, flag, consoleToStderr: consoleIsOnStderr() }
+      // Until Bun 1.5.1, concurrent first imports can race on a stale directory listing.
+      await start(0, message)
+      await Promise.all(Array.from({ length: workers - 1 }, (_, index) => start(index + 1, message)))
+    })
+    if (failure) throw failure
   } catch (error) {
     close()
     throw error

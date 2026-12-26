@@ -6,7 +6,7 @@ import { HAMUR_E2153 } from "../shared/diagnostics/server/HAMUR_E2153.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
-import { isText, platformCalls } from "./lambda-shared.ts"
+import { finish, platformCalls, wireBody } from "./lambda-shared.ts"
 
 type Values = Record<string, string | undefined | null>
 type MultiValues = Record<string, string[] | undefined | null>
@@ -137,12 +137,12 @@ function plainHeaders(headers: Headers): Record<string, string> {
 export async function fromResponse(response: Response, version: EventVersion): Promise<LambdaResult> {
   const cookies = response.headers.getSetCookie()
   const bytes = new Uint8Array(await response.arrayBuffer())
-  const text = isText(response.headers)
+  const { body, bodyEncoding } = wireBody(response.headers, bytes)
   const result: LambdaResult = {
     statusCode: response.status,
     headers: plainHeaders(response.headers),
-    body: !bytes.length ? "" : text ? new TextDecoder().decode(bytes) : Buffer.from(bytes).toString("base64"),
-    isBase64Encoded: bytes.length > 0 && !text,
+    body,
+    isBase64Encoded: bodyEncoding === "base64",
   }
   if (cookies.length) {
     if (version === "2.0") result.cookies = cookies
@@ -165,28 +165,32 @@ function streamed(handler: AppHandler) {
   if (!lambda) throw new DiagnosticError(HAMUR_E2153, {})
   return lambda.streamifyResponse(async (event: LambdaEvent, responseStream: NodeJS.WritableStream) => {
     const call = answered(handler, event)
-    const response = await call.response
-    const cookies = response.headers.getSetCookie()
-    const metadata: LambdaMetadata = {
-      statusCode: response.status,
-      headers: plainHeaders(response.headers),
-      ...(cookies.length ? { cookies } : {}),
-    }
-    const out = lambda.HttpResponseStream.from(responseStream, metadata)
-    // Lambda sends the metadata with the first write and never on `end`, so an answer without a body needs one.
-    out.write("")
-    if (response.body) await pipeline(Readable.fromWeb(response.body as never), out as never)
-    else out.end()
-    await call.settle()
+    return finish(
+      call.response.then(async (response) => {
+        const cookies = response.headers.getSetCookie()
+        const metadata: LambdaMetadata = {
+          statusCode: response.status,
+          headers: plainHeaders(response.headers),
+          ...(cookies.length ? { cookies } : {}),
+        }
+        const out = lambda.HttpResponseStream.from(responseStream, metadata)
+        // Lambda sends the metadata with the first write and never on `end`, so an answer without a body needs one.
+        out.write("")
+        if (response.body) await pipeline(Readable.fromWeb(response.body as never), out as never)
+        else out.end()
+      }),
+      call.settle,
+    )
   })
 }
 
 function buffered(handler: AppHandler) {
   return async (event: LambdaEvent, _context?: LambdaContext): Promise<LambdaResult> => {
     const call = answered(handler, event)
-    const result = await fromResponse(await call.response, call.version)
-    await call.settle()
-    return result
+    return finish(
+      call.response.then((response) => fromResponse(response, call.version)),
+      call.settle,
+    )
   }
 }
 

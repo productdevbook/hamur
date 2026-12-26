@@ -48,7 +48,7 @@ Unset, the preset writes no server maps, and the function holds none. `build.sou
 - Runs: streamed answers, private `app/env.ts` entries read at run time.
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, `server.metrics`, image transforms at run time, Durable Object classes.
 - Platform image service: `netlify` (what `provider: "auto"` picks).
-- `scheduledTasks` run as scheduled functions; `tasks.queue` and `tasks.runOnStart` do not apply. The request body limit is 6 MB.
+- `scheduledTasks` run as scheduled functions; `tasks.queue` and `tasks.runOnStart` do not apply. A scheduled function waits for `ctx.waitUntil` work, including work added while other promises settle. The request body limit is 6 MB.
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 

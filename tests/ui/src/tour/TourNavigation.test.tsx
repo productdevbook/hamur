@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { Tour } from '@base-ui/react/tour'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import {
   ControlledTour,
+  Page,
   TourDemo,
   byId,
   closeButton,
@@ -21,6 +23,34 @@ import {
   waitForClosed,
   waitForStep,
 } from './fixtures'
+
+function NavigationTour(props: {
+  steps: ReturnType<typeof steps>
+  rootProps: Record<string, any>
+  pageProps?: { form: boolean }
+}) {
+  return (
+    <div>
+      <Page {...props.pageProps} />
+      <Tour.Root steps={props.steps} {...props.rootProps}>
+        <Tour.Trigger data-testid="trigger">Start tour</Tour.Trigger>
+        <Tour.Portal>
+          <Tour.Backdrop />
+          <Tour.Spotlight />
+          <Tour.Positioner>
+            <Tour.Popup data-testid="popup">
+              <Tour.Title>Tour</Tour.Title>
+              <Tour.Progress data-testid="progress" />
+              <Tour.Previous />
+              <Tour.Next />
+              <Tour.Close />
+            </Tour.Popup>
+          </Tour.Positioner>
+        </Tour.Portal>
+      </Tour.Root>
+    </div>
+  )
+}
 
 /**
  * Moving between steps: Tour.Previous and Tour.Next, `actionsRef.next`, `previous` and `goTo`,
@@ -70,6 +100,27 @@ describe('Tour navigation', () => {
       await settle()
       expect(progress()).toHaveTextContent('1 of 3')
       expect(title()).toHaveTextContent('Welcome')
+    })
+
+    it('skips backwards when the controlled step moves to a missing target', async () => {
+      const onStepChange = vi.fn()
+      const rootProps = {
+        defaultOpen: true,
+        missingTarget: 'skip' as const,
+        targetTimeout: 0,
+        onStepChange,
+      }
+      const { setProps } = await render(
+        <NavigationTour
+          steps={steps({ two: { target: '#missing' } })}
+          rootProps={{ ...rootProps, step: 'three' }}
+        />,
+      )
+      await waitForStep('3 of 3')
+      await setProps({ rootProps: { ...rootProps, step: 'two' } })
+      await settle()
+      expect(onStepChange.mock.calls[0][0]).toBe('one')
+      expect(onStepChange.mock.calls[0][1].reason).toBe('target-missing')
     })
 
     it('does not move a controlled step until step changes', async () => {
@@ -384,13 +435,15 @@ describe('Tour navigation', () => {
 
     it.each([
       { name: 'an input', testId: 'text-input' },
+      { name: 'a radio', testId: 'radio' },
+      { name: 'a range', testId: 'range' },
       { name: 'a textarea', testId: 'textarea' },
       { name: 'a contenteditable', testId: 'editable' },
       { name: 'a listbox', testId: 'listbox' },
     ])('ignores the arrows in $name inside the target', async ({ testId }) => {
       const onStepChange = vi.fn()
       const { user } = await render(
-        <TourDemo
+        <NavigationTour
           steps={steps({ one: { target: '#form-target' } })}
           rootProps={{ onStepChange, modal: 'trap-focus' }}
           pageProps={{ form: true }}

@@ -1,13 +1,13 @@
 import { statSync } from "node:fs"
 import { stat } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { importsPlugin } from "../build/imports.ts"
 import { loaderGuard, preprocessorGuard } from "../build/assets.ts"
 import { pageScriptChanged, queryDependents, queryGuard } from "../build/query.ts"
 import { isIconName } from "../build/icons.ts"
 import { isMetadataImageName } from "../build/metadata-images.ts"
 import { runDevAnalyze } from "./analyze.ts"
-import { createContext, rescanSources, type DevChange, type HamurContext } from "../build/context.ts"
+import { createContext, rescanSources, scanTools, type DevChange, type HamurContext } from "../build/context.ts"
 import { chainSignatures, doorRoots, doorTable } from "../build/functions.ts"
 import { refreshGraphQL } from "../build/graphql.ts"
 import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
@@ -19,15 +19,7 @@ import { publicPath } from "../build/asset-name.ts"
 import { fileLibraries, libraryPlugins } from "../build/island-plugins.ts"
 import { islandOfFile, standaloneHydrateChanged } from "../build/islands.ts"
 import { peerPlugin } from "../build/peers.ts"
-import {
-  hasNoPages,
-  pagesDirs,
-  pagesLabel,
-  publicDirs,
-  REMOVED_APP_CONFIG_FILES,
-  scanLayeredTools,
-  sourceDirs,
-} from "../build/layers.ts"
+import { hasNoPages, pagesDirs, pagesLabel, publicDirs, REMOVED_APP_CONFIG_FILES, sourceDirs } from "../build/layers.ts"
 import { routeTableFile } from "../build/route-table.ts"
 import { fromRealPath } from "../build/paths.ts"
 import { REROUTE_FILES } from "../build/modules/reroute.ts"
@@ -252,10 +244,26 @@ export interface RunDevHooks {
   onSignals?(): void
 }
 
-export async function runDev(
+export async function runDev(options: RunnerOptions, start: DevStart, hooks: RunDevHooks = {}): Promise<DevParts> {
+  /** What the run added to the process, taken back by its `close` or by a start that failed. */
+  const added: (() => void)[] = []
+  const release = () => {
+    for (const remove of added.splice(0)) remove()
+  }
+  try {
+    return await startDev(options, start, hooks, added, release)
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
+async function startDev(
   options: RunnerOptions,
   { config, files: restartFiles }: DevStart,
-  { embedded = false, onSignals }: RunDevHooks = {},
+  { embedded = false, onSignals }: RunDevHooks,
+  added: (() => void)[],
+  release: () => void,
 ): Promise<DevParts> {
   const startedAt = Date.now()
   const devToken = process.env[DEV_TOKEN_ENV] || createDevToken()
@@ -302,7 +310,9 @@ export async function runDev(
       resolve(dirs.srcDir, hamur.options.dir.layouts),
       join(dirs.srcDir, "documents"),
       join(dirs.srcDir, "plugins"),
-      join(dirs.srcDir, "components", "content"),
+      join(dirs.srcDir, "components"),
+      join(dirs.srcDir, "islands"),
+      join(dirs.srcDir, "server-islands"),
       join(dirs.serverDir, "index.ts"),
       join(dirs.serverDir, "utils"),
       join(dirs.serverDir, "graphql"),
@@ -323,6 +333,12 @@ export async function runDev(
     routeTable,
   ])
   await structure.scan()
+  // of app/components a scan finds only .server and .client files, and all of content/
+  const componentDirs = layered.map((dirs) => join(dirs.srcDir, "components"))
+  const unscanned = (path: string) =>
+    componentDirs.some((dir) => isInside(path, dir) && !isInside(path, join(dir, "content"))) &&
+    extname(path) !== "" &&
+    !/\.(?:server|client)\.[^.]+$/.test(path)
   const moduleEventFiles = new Set(kitState(hamur).appEvents.map(({ file }) => file))
   // Compared with the files once the watcher reports: a save made while the server starts must not be missed.
   const modulePolicyDirs = kitState(hamur).policies.map(({ dir }) => dir)
@@ -386,7 +402,7 @@ export async function runDev(
         ...importMapExternals(hamur),
         guard.plugin,
         virtual.plugin,
-        markdownPagePlugin(hamur),
+        markdownPagePlugin(hamur, "client"),
         ...[
           cssModulesPlugin(hamur, "client"),
           ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, "client", true, adapter)),
@@ -424,7 +440,7 @@ export async function runDev(
   const shell = (await import(shellFile)).default
 
   const logs = createLogBuffer()
-  addBuildLogSink({ write: (record) => logs.add(toWire(record)) })
+  added.push(addBuildLogSink({ write: (record) => logs.add(toWire(record)) }))
   const logEnv = readLogEnv(process.env)
   const logFormat = logEnv.format === undefined ? "pretty" : logEnv.format
   const plain = options.format === "agent"
@@ -479,7 +495,10 @@ export async function runDev(
   kitState(hamur).devServerRoutes = { read: () => ssr.serverRoutes() }
   kitState(hamur).devServerHooks = { read: () => ssr.hooks() }
   kitState(hamur).devAnalyze = {
-    run: () => runDevAnalyze({ rootDir: options.rootDir, dotenv: options.dotenv, mode: options.mode }),
+    run: () => {
+      const { rootDir, dotenv, mode, configFile, set, overrides } = options
+      return runDevAnalyze({ rootDir, dotenv, mode, configFile, set, overrides })
+    },
   }
   const processes = createDevProcesses(kitState(hamur).devProcesses, {
     line: (name, line) => buildLogger(name).info(line),
@@ -491,7 +510,9 @@ export async function runDev(
     },
   })
   kitState(hamur).devProcessRunner = processes
-  process.on("exit", () => processes.killNow())
+  const killProcesses = () => processes.killNow()
+  process.on("exit", killProcesses)
+  added.push(() => process.off("exit", killProcesses))
   let builtAt = Date.now()
   const started = performance.now()
   const debuggerLine = options.inspect ? "Debugger: " + inspectorUrl(options.inspect) : undefined
@@ -742,7 +763,10 @@ export async function runDev(
     if (firstRequest) {
       firstRequest = false
       served(server.url)
-      void hamur.hooks.callHook("dev:ready", { url: server.url.href }).catch(report)
+      void hamur.hooks
+        .callHook("dev:ready", { url: server.url.href })
+        .catch(report)
+        .then(() => processes.start())
     }
     const blocked = blockedHost(incoming, hosts)
     if (blocked !== undefined) {
@@ -966,7 +990,11 @@ export async function runDev(
         } finally {
           // The returned promise stays pending while a handler awaits its own `fetch(shellUrl)`, and nothing else holds the event loop, so awaiting it exits 0.
           void server?.stop(true)
-          await ssr.close()
+          try {
+            await ssr.close()
+          } finally {
+            release()
+          }
         }
       }
     })()
@@ -1207,7 +1235,7 @@ export async function runDev(
 
     if (files.some(inTools)) {
       try {
-        hamur.tools = await scanLayeredTools(hamur.options)
+        Object.assign(hamur, await scanTools(hamur, hamur.routes))
       } catch (error) {
         report(error)
         return
@@ -1247,13 +1275,13 @@ export async function runDev(
     }
 
     const appPages = pagesDirs(hamur.options, srcDir)
-    if (
-      files.some(
-        (file) =>
-          (dirname(file) === srcDir && (isIconName(basename(file)) || isMetadataImageName(basename(file)))) ||
-          (appPages.some((dir) => isInside(file, dir)) && isMetadataImageName(basename(file))),
-      )
-    ) {
+    const images = files.filter(
+      (file) =>
+        (dirname(file) === srcDir && (isIconName(basename(file)) || isMetadataImageName(basename(file)))) ||
+        (appPages.some((dir) => isInside(file, dir)) && isMetadataImageName(basename(file))),
+    ).length
+    // with other files in the batch, the images are part of the full rescan below
+    if (images && images === files.length) {
       await virtual.write()
       await rebuildServer("Icon or image files changed")
       await virtual.reload()
@@ -1262,10 +1290,11 @@ export async function runDev(
 
     const workerEdit = [webWorkers, serviceWorker].map((workers) => workers.changed(files)).includes(true)
     const globs = await refreshGlobs(hamur, files)
-    const structural = await structure.update(files)
-    if (structural.length && structural.every((path) => publicFolders.some((dir) => isInside(path, dir)))) {
+    const structural = (await structure.update(files)).filter((path) => !unscanned(path))
+    if (!images && structural.length && structural.every((path) => publicFolders.some((dir) => isInside(path, dir)))) {
       await virtual.write()
     } else if (
+      images ||
       structural.length ||
       files.includes(routeTable) ||
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
@@ -1274,6 +1303,7 @@ export async function runDev(
       (await pageReadsChanged(hamur, files)) ||
       (await standaloneHydrateChanged(hamur, files))
     ) {
+      if (images) await virtual.write()
       await rescan(structural.length ? undefined : [...files, ...globs])
       await typegen(hamur)
       await rewriteStubs()
@@ -1284,7 +1314,9 @@ export async function runDev(
             ? `${slashPath(relative(rootDir, routeTable))} changed`
             : files.some((file) => documentDirs.some((dir) => isInside(file, dir)))
               ? "Document changed"
-              : "Page meta or reads changed",
+              : images
+                ? "Icon or image files changed"
+                : "Page meta or reads changed",
       )
       await virtual.reload()
       log("Reloading the browser")
@@ -1500,7 +1532,8 @@ export async function runDev(
     extras,
   )
 
-  const outside = [...watchedFiles, ...moduleEventFiles].filter((file) => !isWatched(file, rootDirs))
+  const envFile = options.dotenv === undefined ? [] : [resolve(rootDir, options.dotenv)]
+  const outside = [...watchedFiles, ...moduleEventFiles, ...envFile].filter((file) => !isWatched(file, rootDirs))
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
@@ -1523,7 +1556,6 @@ export async function runDev(
   const parts: DevParts = { hamur, shell, fetch: respond, websocket, stale: () => stale, close }
   if (embedded || !server) {
     if (kitState(hamur).restartRequested && !stale) await kitState(hamur).restart!()
-    processes.start()
     return parts
   }
   const url = isWildcardHost(hostname) ? `${server.url.protocol}//localhost:${server.port}/` : server.url.href

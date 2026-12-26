@@ -123,7 +123,7 @@ export function ApiReference({
           <details key={part.name} className="u-details cp-part" data-api-part={part.name}>
             <summary>
               <h3 id={`api-${part.name}`}>
-                {part.name} <code>{partTitle(data.component, part.name, fw, part.element)}</code>
+                {part.name} <code>{partTitle(data.component, part.name, fw, part)}</code>
               </h3>
               <span className="u-muted">
                 {props.length === 1 ? '1 prop' : `${props.length} props`}

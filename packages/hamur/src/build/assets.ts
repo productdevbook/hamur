@@ -7,6 +7,7 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { mapImport } from "./imports.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
+import { noteRead } from "./build-reads.ts"
 import { readImageMeta } from "./image-size.ts"
 import { namespaceFile, namespacePath } from "./paths.ts"
 import { importUses, isTyped } from "./import-attributes.ts"
@@ -121,6 +122,7 @@ export function svgModules(hamur: HamurContext) {
     return path
   }
   return (file: string): Promise<string> => {
+    noteRead(hamur, file)
     const mtimeMs = statSync(file).mtimeMs
     const cached = modules.get(file)
     if (cached && cached.mtimeMs === mtimeMs) return cached.path
@@ -197,6 +199,7 @@ export function assetPlugin(
       }
       build.onLoad({ filter: /.*/, namespace: ASSET_NAMESPACE }, async (args) => {
         const path = namespaceFile(hamur.options.rootDir, args.path)
+        noteRead(hamur, path.replace(/\?(?:meta|placeholder)$/, ""))
         if (path.endsWith("?placeholder"))
           return {
             contents: `export default ${JSON.stringify(await placeholder(path.slice(0, -"?placeholder".length)))};`,
@@ -230,6 +233,7 @@ export function assetPlugin(
  */
 export function buildAssetUrl(hamur: HamurContext): (file: string) => Promise<string> {
   return async (file) => {
+    noteRead(hamur, file)
     const bytes = await Bun.file(file).bytes()
     if (hamur.options.build.clientBundle === "inline") return dataURI(file, bytes)
     const fileName = assetName(file, sha256Hex(bytes))
@@ -252,7 +256,10 @@ export function cssAssetUrl(
   url: (file: string) => Promise<string>,
 ): (file: string) => Promise<string | undefined> {
   const limit = hamur.options.build.assetsInlineLimit
-  return async (file) => (limit > 0 && Bun.file(file).size <= limit ? undefined : url(file))
+  return async (file) => {
+    noteRead(hamur, file)
+    return limit > 0 && Bun.file(file).size <= limit ? undefined : url(file)
+  }
 }
 
 export function buildAssetPlugin(hamur: HamurContext): Bun.BunPlugin {
@@ -262,7 +269,7 @@ export function buildAssetPlugin(hamur: HamurContext): Bun.BunPlugin {
 
 /** Dev: `<baseURL><buildAssetsDir><name>-<hash of the path below rootDir>.<ext>`, stable across edits of the file. */
 export function devAssetUrl(hamur: HamurContext, file: string): string {
-  return `${publicPath(hamur)}${assetName(file, sha256Hex(relative(hamur.options.rootDir, file)))}`
+  return `${publicPath(hamur)}${encodeURIComponent(assetName(file, sha256Hex(relative(hamur.options.rootDir, file))))}`
 }
 
 const PREPROCESSORS: Record<string, [language: string, library: string]> = {

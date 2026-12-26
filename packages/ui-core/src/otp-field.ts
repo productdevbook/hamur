@@ -98,8 +98,9 @@ export function replaceOTPValue(
   normalizeValue?: ((value: string) => string) | undefined,
 ) {
   const normalizedValue = normalizeOTPValue(nextValue, length, validationType, normalizeValue)
-  const prefix = currentValue.slice(0, index)
-  const suffix = currentValue.slice(index + normalizedValue.length)
+  const slots = Array.from(currentValue)
+  const prefix = slots.slice(0, index).join('')
+  const suffix = slots.slice(index + Array.from(normalizedValue).length).join('')
 
   return normalizeOTPValue(
     `${prefix}${normalizedValue}${suffix}`,
@@ -110,11 +111,10 @@ export function replaceOTPValue(
 }
 
 export function removeOTPCharacter(currentValue: string, index: number) {
-  if (index < 0 || index >= currentValue.length) {
-    return currentValue
-  }
-
-  return `${currentValue.slice(0, index)}${currentValue.slice(index + 1)}`
+  const slots = Array.from(currentValue)
+  if (index < 0 || index >= slots.length) return currentValue
+  slots.splice(index, 1)
+  return slots.join('')
 }
 
 export interface OTPFieldConfig {
@@ -199,8 +199,8 @@ export function resolveOTPValue(options: OTPSetValueOptions): OTPSetValueResult 
   const canComplete = reason === 'input-change' || reason === 'input-paste'
   const completes =
     canComplete &&
-    value.length === length &&
-    (currentValue.length !== length || reason === 'input-paste')
+    Array.from(value).length === length &&
+    (Array.from(currentValue).length !== length || reason === 'input-paste')
 
   return { value, unchanged: value === currentValue, completes }
 }
@@ -266,7 +266,7 @@ export function getOTPInputCommit(options: OTPInputCommitOptions): OTPInputCommi
     action: {
       type: 'replace',
       value: replaceOTPValue(value, index, nextDigits, length, validationType, normalizeValue),
-      focusIndex: Math.min(index + nextDigits.length, length - 1),
+      focusIndex: Math.min(index + Array.from(nextDigits).length, length - 1),
     },
   }
 }
@@ -302,7 +302,7 @@ export function getOTPKeyDownAction(options: OTPKeyDownOptions): OTPKeyDownActio
 
   const firstIndex = 0
   const lastIndex = Math.max(length - 1, firstIndex)
-  const endTargetIndex = Math.min(value.length, lastIndex)
+  const endTargetIndex = Math.min(Array.from(value).length, lastIndex)
   const hasBoundaryModifier = (options.ctrlKey || options.metaKey) && !options.altKey
   const previousKey = rtl ? 'ArrowRight' : 'ArrowLeft'
   const nextKey = rtl ? 'ArrowLeft' : 'ArrowRight'
@@ -344,7 +344,7 @@ export function getOTPKeyDownAction(options: OTPKeyDownOptions): OTPKeyDownActio
   const fullSelection =
     options.selectionStart === 0 && options.selectionEnd === options.inputValue.length
 
-  if (key.length === 1 && fullSelection && slotValue === key) {
+  if (Array.from(key).length === 1 && fullSelection && slotValue === key) {
     return { type: 'focus', index: index < length - 1 ? index + 1 : null }
   }
 

@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { basename, join } from "node:path"
@@ -19,6 +20,7 @@ const CACHE = join(ROOT, "node_modules/.cache/hamur-published")
 const SHIPPED = ["src", "bin", "templates", "migrations", "skills"]
 const INPUTS = ["bun.lock", "scripts/release.ts", "scripts/published.ts", "scripts/lib/source.ts"]
 const STALE_LOCK_MS = 15 * 60_000
+const UNUSED_MS = 3 * 24 * 60 * 60_000
 const WITH_TYPES = process.env.HAMUR_PUBLISHED_TYPES !== "0"
 
 type Json = Record<string, any>
@@ -150,19 +152,46 @@ export async function layPackages(
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
+/** The `node_modules` of `target`, marked as used now; `undefined` when it is not built. */
+export function modulesOf(target: string): string | undefined {
+  const modules = join(target, "node_modules")
+  if (!existsSync(modules)) return undefined
+  const now = new Date()
+  utimesSync(target, now, now)
+  return modules
+}
+
+/** Removes the builds of `cache` that no command asked for in the last three days; a command still running may read a newer one. */
+export function pruneUnused(cache: string): void {
+  for (const entry of readdirSync(cache)) {
+    if (!/^[0-9a-f]{16}$/.test(entry)) continue
+    const used = statSync(join(cache, entry), { throwIfNoEntry: false })
+    if (used && Date.now() - used.mtimeMs > UNUSED_MS) rmSync(join(cache, entry), { recursive: true, force: true })
+  }
+}
+
+/** Takes `lock`, or gives `false` while another build holds it; one held too long is removed, for the next try. */
+export function takeLock(lock: string): boolean {
+  try {
+    mkdirSync(lock)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+  }
+  const held = statSync(lock, { throwIfNoEntry: false })
+  if (held && Date.now() - held.mtimeMs > STALE_LOCK_MS) rmSync(lock, { recursive: true, force: true })
+  return false
+}
+
 async function ensure(root: string): Promise<string> {
   const hash = inputHash(root)
   const target = join(CACHE, hash)
-  const modules = join(target, "node_modules")
   const lock = `${target}.lock`
   mkdirSync(CACHE, { recursive: true })
   for (;;) {
-    if (existsSync(modules)) return modules
-    try {
-      mkdirSync(lock)
-    } catch {
-      const held = statSync(lock, { throwIfNoEntry: false })
-      if (held && Date.now() - held.mtimeMs > STALE_LOCK_MS) rmSync(lock, { recursive: true, force: true })
+    const modules = modulesOf(target)
+    if (modules) return modules
+    if (!takeLock(lock)) {
       await sleep(500)
       continue
     }
@@ -171,8 +200,7 @@ async function ensure(root: string): Promise<string> {
       rmSync(scratch, { recursive: true, force: true })
       await build(root, scratch)
       renameSync(scratch, target)
-      for (const entry of readdirSync(CACHE))
-        if (entry !== hash && /^[0-9a-f]{16}$/.test(entry)) rmSync(join(CACHE, entry), { recursive: true, force: true })
+      pruneUnused(CACHE)
     } finally {
       rmSync(scratch, { recursive: true, force: true })
       rmSync(lock, { recursive: true, force: true })

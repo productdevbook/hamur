@@ -32,6 +32,58 @@ const pointerAt = (clientX: number) => ({
 describe('<Slider.Root /> range variables', () => {
   const { render, renderToString } = createRenderer()
 
+  it('updates the native bounds of thumbs that cannot cross or push', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{
+          defaultValue: [20, 60],
+          minStepsBetweenValues: 5,
+          thumbCollisionBehavior: 'none',
+        }}
+      />,
+    )
+    expect(inputs()[0].max).toBe('55')
+    expect(inputs()[1].min).toBe('25')
+    await key(inputs()[1], 'ArrowRight')
+    expect(inputs()[0].max).toBe('56')
+    await key(inputs()[0], 'End')
+    expect(inputs()[0].value).toBe('56')
+    expect(inputs()[1].min).toBe('61')
+  })
+
+  it('keeps values that start closer than the minimum distance inside their own bounds', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{
+          defaultValue: [2, 4],
+          minStepsBetweenValues: 5,
+          thumbCollisionBehavior: 'none',
+        }}
+      />,
+    )
+    expect(inputs().map((input) => input.value)).toEqual(['2', '4'])
+    expect(inputs()[0].max).toBe('2')
+    expect(inputs()[1].min).toBe('4')
+  })
+
+  it('accepts a decimal step that leaves exactly the minimum distance', async () => {
+    await render(
+      <RangeSlider
+        rootProps={{
+          defaultValue: [0.1, 0.3],
+          min: 0,
+          max: 1,
+          step: 0.1,
+          minStepsBetweenValues: 1,
+        }}
+      />,
+    )
+    await key(inputs()[0], 'ArrowRight')
+    expect(inputs()[0].value).toBe('0.2')
+    await key(inputs()[0], 'ArrowRight')
+    expect(inputs()[0].value).toBe('0.2')
+  })
+
   it.each([
     { name: 'one value', rootProps: { defaultValue: 30 }, expected: ['0%', '30%'] },
     { name: 'two values', rootProps: { defaultValue: [20, 60] }, expected: ['20%', '60%'] },

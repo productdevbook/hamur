@@ -259,18 +259,13 @@ export class TopicMap {
   }
 
   /** Sends to every subscriber of `topic` but `sender`: `json()` (else `data`'s JSON form) to a peer of a route with `schema`, `data` to the others. */
-  publish(
-    topic: string,
-    data: WebSocketData,
-    sender?: PlatformSocket,
-    json: JsonForm = once(() => asJson(data)),
-    value = false,
-  ): void {
+  publish(topic: string, data: WebSocketData, sender?: PlatformSocket, json?: JsonForm, value = false): void {
+    const form = json ?? topicForm(data, value)
     this.readers?.deliver(topic, { frame: data, value })
     for (const socket of this.#subscribers.get(topic) ?? []) {
       if (socket === sender) continue
       try {
-        socket.send(hasSchema(socket.data.hooks) ? json() : data)
+        socket.send(hasSchema(socket.data.hooks) ? form() : data)
       } catch {
         // workerd throws on a send to a socket that is closing; that subscriber must not stop the others.
       }
@@ -280,7 +275,7 @@ export class TopicMap {
 
 /** The value's form for the peers of a route with `schema`, computed on first call: JSON text, or the bytes as they are. */
 export type JsonForm = () => WebSocketData
-type Publisher = (topic: string, data: WebSocketData, json: JsonForm) => unknown
+type Publisher = (topic: string, data: WebSocketData, json: JsonForm, value: boolean) => unknown
 const publishers = new Set<Publisher>()
 /** The `subscribe` readers of this process, which `publish`, `peer.publish` and messages from other instances reach. */
 const readers = new TopicReaders()
@@ -364,15 +359,7 @@ export async function publishTopic(topic: string, data: unknown): Promise<void> 
   if (refused) throw refused
   const payload = frameOf(data)
   const value = !isFrame(data)
-  const [local] = await Promise.allSettled([
-    sendLocal(
-      topic,
-      payload,
-      once(() => jsonForm(data)),
-      value,
-    ),
-    relay?.send(topic, payload, value),
-  ])
+  const [local] = await Promise.allSettled([deliverLocal(topic, payload, value), relay?.send(topic, payload, value)])
   if (local.status === "rejected") throw local.reason
 }
 
@@ -390,30 +377,13 @@ function once(make: JsonForm): JsonForm {
 }
 const hasSchema = (hooks: WebSocketOptions): boolean => hooks.schema !== undefined
 
-/** A frame that arrived without its value (from another instance, or the socket object's RPC): bytes and JSON text stay as they are, any other string becomes its JSON. */
-function asJson(frame: WebSocketData): WebSocketData {
-  if (typeof frame !== "string") return frame
-  try {
-    JSON.parse(frame)
-    return frame
-  } catch {
-    return JSON.stringify(frame)
-  }
-}
+const topicForm = (frame: WebSocketData, value: boolean): JsonForm => once(() => (value ? frame : jsonForm(frame)))
 
 /** Sends to the subscribers of `topic` in this process only, as a message from another instance arrives; rejects with the first publisher's error. */
-export function deliverLocal(topic: string, payload: WebSocketData, value = false): Promise<void> {
-  return sendLocal(
-    topic,
-    payload,
-    once(() => (value ? payload : asJson(payload))),
-    value,
-  )
-}
-
-async function sendLocal(topic: string, payload: WebSocketData, json: JsonForm, value: boolean): Promise<void> {
+export async function deliverLocal(topic: string, payload: WebSocketData, value = false): Promise<void> {
+  const json = topicForm(payload, value)
   readers.deliver(topic, { frame: payload, value })
-  const sent = await Promise.allSettled([...publishers].map(async (send) => send(topic, payload, json)))
+  const sent = await Promise.allSettled([...publishers].map(async (send) => send(topic, payload, json, value)))
   const failed = sent.find((result) => result.status === "rejected")
   if (failed) throw failed.reason
 }
@@ -873,7 +843,7 @@ function createPeer(socket: PlatformSocket, topics: TopicMap, registry: PeerRegi
       checkAppTopic(topic)
       const payload = frameOf(data)
       const value = !isFrame(data)
-      const json = once(() => jsonForm(data))
+      const json = topicForm(payload, value)
       if (socket.publish) socket.publish(topic, hasJsonSubscriber(topic) ? json() : payload)
       else topics.publish(topic, payload, socket, json, value)
       readers.deliver(topic, { frame: payload, value })

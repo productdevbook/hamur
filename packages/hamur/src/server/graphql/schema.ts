@@ -43,6 +43,7 @@ export interface InputValueDef {
   readonly type: TypeRef
   readonly hasDefault: boolean
   readonly defaultValue?: unknown
+  readonly defaultLiteral?: ConstValueNode
   readonly deprecationReason?: string
 }
 
@@ -114,6 +115,7 @@ export interface DirectiveDef {
 }
 
 export interface GraphQLSchema {
+  readonly description?: string
   readonly roots: { readonly query: ObjectType; readonly mutation?: ObjectType; readonly subscription?: ObjectType }
   readonly types: ReadonlyMap<string, NamedType>
   readonly directives: ReadonlyMap<string, DirectiveDef>
@@ -130,6 +132,7 @@ export interface CompactInputValue {
   d?: string
   r?: string
   dv?: unknown
+  dl?: ConstValueNode
 }
 export interface CompactAppliedDirective {
   n: string
@@ -164,6 +167,7 @@ export interface CompactDirective {
 }
 export interface CompactSchema {
   v: 1
+  d?: string
   roots: { query: string; mutation?: string; subscription?: string }
   types: CompactType[]
   directives: CompactDirective[]
@@ -238,6 +242,7 @@ function inputValueDef(value: CompactInputValue): InputValueDef {
     type: typeRefFromString(value.t),
     hasDefault: value.dv !== undefined,
     defaultValue: value.dv,
+    defaultLiteral: value.dl,
     deprecationReason: value.r,
   }
 }
@@ -371,6 +376,7 @@ export function loadSchema(compact: CompactSchema): GraphQLSchema {
   }
 
   return {
+    description: compact.d,
     roots: {
       query: rootType(compact.roots.query),
       mutation: compact.roots.mutation === undefined ? undefined : rootType(compact.roots.mutation),
@@ -416,7 +422,7 @@ function withoutDescription<T extends { d?: string }>(value: T): T {
 export function stripDescriptions(compact: CompactSchema): CompactSchema {
   const input = (value: CompactInputValue) => withoutDescription(value)
   return {
-    ...compact,
+    ...withoutDescription(compact),
     types: compact.types.map((entry): CompactType => {
       switch (entry.k) {
         case "O":
@@ -1441,15 +1447,14 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
       roots.set(entry.operation, { name: entry.type.name.value, file, at: entry })
     }
   }
-  if (hasSchemaDefinition) {
-    const [definition] = schemaDefinitions
-    addRoots(definition!.file, definition!.node.operationTypes)
-    checkDirectives(located(definition!.file, definition!.node.directives), "SCHEMA")
-  }
-  for (const extension of schemaExtensions) {
-    addRoots(extension.file, extension.node.operationTypes)
-    checkDirectives(located(extension.file, extension.node.directives), "SCHEMA")
-  }
+  const [definition] = schemaDefinitions
+  if (definition) addRoots(definition.file, definition.node.operationTypes)
+  for (const extension of schemaExtensions) addRoots(extension.file, extension.node.operationTypes)
+  const schemaParts = definition ? [definition, ...schemaExtensions] : schemaExtensions
+  checkDirectives(
+    schemaParts.flatMap(({ file, node }) => located(file, node.directives)),
+    "SCHEMA",
+  )
   if (!hasSchemaDefinition) {
     for (const operation of ROOT_OPERATIONS) {
       const name = DEFAULT_ROOT_NAMES[operation]
@@ -1505,7 +1510,13 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
     if (node.description) value.d = node.description.value
     const reason = deprecationOf(node.directives)
     if (reason !== undefined) value.r = reason
-    if (node.defaultValue !== undefined) value.dv = defaultOf(node, label)
+    if (node.defaultValue !== undefined) {
+      value.dv = defaultOf(node, label)
+      const named = namedTypeOf(typeRefFromNode(node.type))
+      if (value.dv !== null && (typeof value.dv === "object" || types.get(named)?.kind === "scalar")) {
+        value.dl = node.defaultValue
+      }
+    }
     return value
   }
 
@@ -1619,6 +1630,8 @@ export function buildSchema(sources: ReadonlyArray<SchemaSource>): BuildSchemaRe
   if (mutation) compact.roots.mutation = mutation.name
   const subscription = roots.get("subscription")
   if (subscription) compact.roots.subscription = subscription.name
+  const described = schemaDefinitions[0]?.node.description
+  if (described) compact.d = described.value
   return { errors, compact, schema: loadSchema(compact) }
 }
 

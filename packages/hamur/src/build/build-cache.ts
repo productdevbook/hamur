@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import pkg from "../../package.json" with { type: "json" }
 import { findConfigFile } from "../config/load.ts"
 import { namedDirs } from "../dev/named-dirs.ts"
-import { isInside, PROBE_FILE } from "../dev/watch.ts"
+import { isInside, isProbeFile } from "../dev/watch.ts"
 import { publicSources } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -12,9 +12,10 @@ import { buildLogger } from "../log/index.ts"
 import { moduleFiles } from "../kit/module.ts"
 import { getPreset, presetSource } from "../presets/index.ts"
 import type { HamurContext } from "./context.ts"
+import { buildReads, scanFiles, type FileMatch } from "./build-reads.ts"
 import type { OnDemandCall } from "./file-only.ts"
 import { listFiles, type FileRules, type Listing } from "./list-files.ts"
-import { realPath } from "./paths.ts"
+import { fromRealPath, realPath } from "./paths.ts"
 import type { PrecacheExclusion } from "./precache-exclude.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { queryInputs } from "./query.ts"
@@ -44,6 +45,8 @@ interface StoredInputs {
   parts: Record<string, string>
   files: string[]
   inputs: Record<string, string>
+  /** Each pattern the build listed files for, with what it found; paths are relative to `rootDir`. */
+  matches: Array<{ match: FileMatch; found: string[] }>
   /** The real `rootDir` of a build whose output holds it, which restores only there. */
   root?: string
   /** The call of the stored server build that renders prerendered pages at request time; a page served as a file only needs it to be `null`. */
@@ -227,7 +230,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
     ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
   ])
   const generated = [options.outputDir, options.buildDir, options.cacheDir]
-  const kept = (file: string) => basename(file) !== PROBE_FILE && !generated.some((dir) => isInside(file, dir))
+  const kept = (file: string) => !isProbeFile(basename(file)) && !generated.some((dir) => isInside(file, dir))
   const listing: Listing = { files: new Set(), links: new Map() }
   const own: FileRules = {
     enters(dir) {
@@ -240,7 +243,7 @@ async function listedFiles(hamur: HamurContext): Promise<Listing> {
   const named = namedDirs(kitState(hamur).watchDirs, generated)
   const rules: FileRules = {
     enters: (dir) => named.enters(dir),
-    counts: (file) => basename(file) !== PROBE_FILE && named.counts(file),
+    counts: (file) => !isProbeFile(basename(file)) && named.counts(file),
   }
   for (const dir of named.dirs) await listFiles(dir, rules, listing)
   for (const source of (await publicSources(hamur)).values())
@@ -262,7 +265,8 @@ function builtInputs(hamur: HamurContext, metafiles: Array<Bun.BuildMetafile | u
       if (found) files.add(found)
     }
   }
-  for (const file of [...workerInputs(hamur), ...queryInputs(hamur)]) if (existsSync(file)) files.add(file)
+  const read = [...buildReads(hamur).files].map(fromRealPath([rootDir]))
+  for (const file of [...workerInputs(hamur), ...queryInputs(hamur), ...read]) if (existsSync(file)) files.add(file)
   const manifests = new Map<string, string | undefined>()
   const nearest = (dir: string): string | undefined => {
     if (manifests.has(dir)) return manifests.get(dir)
@@ -276,6 +280,31 @@ function builtInputs(hamur: HamurContext, metafiles: Array<Bun.BuildMetafile | u
     if (manifest) files.add(manifest)
   }
   return [...files]
+}
+
+const mapMatch = (match: FileMatch, path: (file: string) => string): FileMatch => ({
+  ...match,
+  parts: match.parts.map(({ cwd, glob }) => ({ cwd: path(cwd), glob })),
+  without: match.without.map(path),
+  skipDirs: match.skipDirs.map(path),
+})
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string")
+
+function isStoredMatch(value: unknown): value is StoredInputs["matches"][number] {
+  if (typeof value !== "object" || value === null) return false
+  const { match, found } = value as Record<string, unknown>
+  if (typeof match !== "object" || match === null || !isStrings(found)) return false
+  const { parts, without, dot, skipNames, skipDirs } = match as Record<string, unknown>
+  return (
+    Array.isArray(parts) &&
+    parts.every((part) => isHashes(part) && "cwd" in part && "glob" in part) &&
+    isStrings(without) &&
+    typeof dot === "boolean" &&
+    isStrings(skipNames) &&
+    isStrings(skipDirs)
+  )
 }
 
 const isHashes = (value: unknown): value is Record<string, string> =>
@@ -297,12 +326,13 @@ function isExclusion(value: unknown): value is PrecacheExclusion {
 
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs, root, onDemand, precacheExclusion } = value as Record<string, unknown>
+  const { parts, files, inputs, matches, root, onDemand, precacheExclusion } = value as Record<string, unknown>
   return (
     isHashes(parts) &&
-    Array.isArray(files) &&
-    files.every((file) => typeof file === "string") &&
+    isStrings(files) &&
     isHashes(inputs) &&
+    Array.isArray(matches) &&
+    matches.every(isStoredMatch) &&
     (root === undefined || typeof root === "string") &&
     (onDemand === null || onDemand === "useDraftMode" || onDemand === "bypassCache") &&
     (precacheExclusion === undefined || isExclusion(precacheExclusion))
@@ -397,21 +427,31 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
   const archive = join(dir, `${key}.tar`)
   const index = join(dir, `${key}.inputs.json`)
   const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
+  const snapshot = async () => {
+    const { files, links, unread } = await listedFiles(hamur)
+    const listed = [...files].toSorted()
+    const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+    for (const [link, target] of links) known.set(link, `link:${target}`)
+    return { listed, known, unread }
+  }
   const hashed: TraceArgs = {}
   const { listed, known, unread } = await hamur.trace.step(
     "cache/inputs",
     async () => {
-      const { files, links, unread } = await listedFiles(hamur)
-      const listed = [...files].toSorted()
-      const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
-      for (const [link, target] of links) known.set(link, `link:${target}`)
-      hashed.files = known.size
-      return { listed, known, unread }
+      const inputs = await snapshot()
+      hashed.files = inputs.known.size
+      return inputs
     },
     hashed,
   )
   const generated = [options.outputDir, options.buildDir, options.cacheDir]
   const isGenerated = (file: string) => generated.some((dir) => file === dir || file.startsWith(`${dir}${sep}`))
+  const portable = (file: string) => shown(fromRealPath([options.rootDir])(file))
+  const counted = (found: Iterable<string>) =>
+    [...found]
+      .filter((file) => !isGenerated(file) && !isProbeFile(basename(file)))
+      .map(portable)
+      .toSorted()
   const miss = (reason: string) => ({ restored: false as const, reason })
   return {
     key,
@@ -435,6 +475,13 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         const now = known.get(file) ?? (await hashFile(file))
         if (now !== hash) return miss(now === "" ? `the input ${name} is gone` : `the input ${name} changed`)
       }
+      for (const { match, found } of stored.matches) {
+        const now = counted((await scanFiles(mapMatch(match, (path) => resolve(options.rootDir, path)))).keys())
+        const added = now.find((file) => !found.includes(file))
+        if (added) return miss(`${added} was added`)
+        const removed = found.find((file) => !now.includes(file))
+        if (removed) return miss(`${removed} was removed`)
+      }
       try {
         const extracted: TraceArgs = {}
         await hamur.trace.step(
@@ -456,6 +503,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       return { restored: true as const, onDemand: stored.onDemand }
     },
     async store(metafiles, onDemand) {
+      const current = await snapshot()
+      if (
+        unread ||
+        current.unread ||
+        listed.length !== current.listed.length ||
+        listed.some((file, index) => file !== current.listed[index]) ||
+        known.size !== current.known.size ||
+        [...known].some(([file, hash]) => current.known.get(file) !== hash)
+      ) {
+        buildLogger("hamur").debug(
+          "Build cache: inputs changed or could not be read during the build, skipping storage",
+        )
+        return
+      }
       const hashes = new Map(known)
       const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
@@ -493,6 +554,10 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
           parts,
           files: listed.map(shown),
           inputs,
+          matches: [...buildReads(hamur).matches.values()].map(({ match, found }) => ({
+            match: mapMatch(match, portable),
+            found: counted(found),
+          })),
           ...(root ? { root } : {}),
           onDemand,
           ...(precacheExclusion ? { precacheExclusion } : {}),

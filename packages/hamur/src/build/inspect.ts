@@ -19,21 +19,24 @@ export async function inspectModule(
   flags: ConfigFlags = {},
 ): Promise<string | undefined> {
   const outputDir = await mkdtemp(join(tmpdir(), "hamur-inspect-"))
-  const hamur = await createContext({ rootDir, overrides: { outputDir }, ...flags })
-  const store = enableInspect(hamur)
   try {
-    await hamur.hooks.callHook("build:before")
-    const client = await buildClient(hamur)
-    hamur.manifest = client.manifest
-    if (target === "server") {
-      await hamur.hooks.callHook("build:manifest", hamur.manifest, { metafile: client.output.metafile! })
-      await buildServer(hamur)
+    const hamur = await createContext({ rootDir, overrides: { outputDir }, ...flags })
+    const store = enableInspect(hamur)
+    try {
+      await hamur.hooks.callHook("build:before")
+      const client = await buildClient(hamur)
+      hamur.manifest = client.manifest
+      if (target === "server") {
+        await hamur.hooks.callHook("build:manifest", hamur.manifest, { metafile: client.output.metafile! })
+        await buildServer(hamur)
+      }
+      const entry = store.get(inspectKey(target, realPath(resolve(hamur.options.rootDir, file))))
+      return entry && inspectFinal(entry)
+    } finally {
+      await contentMemo(hamur).finish()
+      await hamur.hooks.callHook("close")
     }
-    const entry = store.get(inspectKey(target, realPath(resolve(hamur.options.rootDir, file))))
-    return entry && inspectFinal(entry)
   } finally {
-    await contentMemo(hamur).finish()
-    await hamur.hooks.callHook("close")
     await rm(outputDir, { recursive: true, force: true })
   }
 }

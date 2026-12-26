@@ -112,8 +112,7 @@ function takesList(code: string, source: string): boolean {
 }
 const MODULE = /^(?:@hamur\/|#hamur(?:\/|$))/
 
-const has = (text: string, name: string): boolean =>
-  new RegExp(`(?<![\\w$.])${name.replaceAll("$", "\\$")}(?![\\w$])`).test(text)
+const has = (text: string, name: string): boolean => usesOf(text, name).length > 0
 
 /** The statements that `spans` reach, through one another. */
 function reached({ masked, statements }: LoadFile, spans: Span[]): Statement[] {

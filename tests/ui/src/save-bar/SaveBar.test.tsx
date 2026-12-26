@@ -26,6 +26,7 @@ import {
   status,
   type,
 } from './fixtures'
+import { LINES, Repeater, RepeaterFixture } from '../repeater/fixtures'
 import type { ControlCase } from './fixtures'
 
 const reasons = (spy: { mock: { calls: any[][] } }) =>
@@ -206,6 +207,75 @@ describe('<SaveBar />', () => {
   })
 
   describe('prop: saveAction', () => {
+    it('keeps pending save errors with the submitted rows after a move', async () => {
+      const action = deferred<{ errors: Record<string, string> }>()
+      const saveAction = vi.fn(() => action.promise)
+      await render(
+        <div>
+          <Form id="profile">
+            {customElements.get('hamur-repeater') ? (
+              <Repeater.Root name="lines" defaultValue={LINES}>
+                <Repeater.List>
+                  <template
+                    dangerouslySetInnerHTML={{
+                      __html: `<hamur-repeater-item>
+                        <hamur-field data-field="price">
+                          <hamur-input><input required /></hamur-input>
+                          <hamur-field-error></hamur-field-error>
+                        </hamur-field>
+                        <hamur-repeater-move-button to="previous">
+                          <button type="button">Up</button>
+                        </hamur-repeater-move-button>
+                      </hamur-repeater-item>`,
+                    }}
+                  />
+                </Repeater.List>
+              </Repeater.Root>
+            ) : (
+              <RepeaterFixture />
+            )}
+          </Form>
+          <Bar forms={['profile']} saveAction={saveAction} />
+        </div>,
+      )
+      await settle()
+      for (const row of document.querySelectorAll('hamur-repeater-item')) {
+        const { id } = (row as HTMLElement & { value: { id: string } }).value
+        row.querySelector('input')!.dataset.testid = `price-${id}`
+        row.querySelector('button')!.dataset.testid = `previous-${id}`
+      }
+      await type('price-a', '1')
+      await type('price-b', '2')
+      await type('price-c', '3')
+      await click(saveButton())
+      expect(saveAction).toHaveBeenCalledTimes(1)
+      await click(byTestId('previous-b'))
+      expect(input('price-b').name).toBe('lines.0.price')
+      await run(() => action.resolve({ errors: { 'lines.1.price': 'Too high' } }))
+      expect(input('price-b')).toHaveAttribute('aria-invalid', 'true')
+      expect(input('price-a')).not.toHaveAttribute('aria-invalid', 'true')
+    })
+
+    it('validates untouched forms included in a combined save', async () => {
+      const saveAction = vi.fn()
+      await render(
+        <div>
+          <form id="profile">
+            <input name="name" data-testid="name" />
+          </form>
+          <form id="billing">
+            <input name="city" data-testid="city" required />
+          </form>
+          <Bar forms={['profile', 'billing']} saveAction={saveAction} />
+        </div>,
+      )
+      await settle()
+      await type('name', 'Grace')
+      await click(saveButton())
+      expect(saveAction).not.toHaveBeenCalled()
+      expect(bar()).toHaveAttribute('data-failed')
+    })
+
     it('is called once with the values of every form, and is pending until it settles', async () => {
       const action = deferred()
       const saveAction = vi.fn(

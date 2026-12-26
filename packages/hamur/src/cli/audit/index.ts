@@ -101,6 +101,13 @@ async function buildReport(root: string): Promise<BuildReport> {
   return report as BuildReport
 }
 
+/** `app.baseURL` of the build, which the paths of a sitemap start with and a page's path does not; `/` without a report. */
+async function builtBaseURL(root: string): Promise<string> {
+  const file = Bun.file(join(root, ".output/report.json"))
+  const report = (await file.json().catch(() => undefined)) as Partial<BuildReport> | undefined
+  return report?.audit?.baseURL ?? "/"
+}
+
 /** The selected rules over every prerendered page of `<root>/.output/public`; reads files only, and with `network` asks the third-party URLs the pages name. */
 export async function auditSite(root: string, options: AuditOptions = {}): Promise<AuditReport> {
   const named = options.rules === undefined ? undefined : flagRules(options.rules)
@@ -125,7 +132,7 @@ export async function auditSite(root: string, options: AuditOptions = {}): Promi
   const add: AddFinding = (rule, code, path, message) => {
     if (rules.has(rule)) findings.push({ rule, code, path, message })
   }
-  if (SEO_RULES.some((rule) => rules.has(rule))) await seoFindings(pages, publicDir, add)
+  if (SEO_RULES.some((rule) => rules.has(rule))) await seoFindings(pages, publicDir, await builtBaseURL(root), add)
   const read =
     report && perf(rules)
       ? await perfFindings({ pages, publicDir, files: new Set(files), report, rules, network }, add)

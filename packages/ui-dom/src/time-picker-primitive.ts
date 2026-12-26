@@ -24,6 +24,7 @@ import {
   resolveTimePickerPreset,
   resolveTimeRangeInputs,
   syncTimeRangeInputs,
+  valueFromParts,
 } from '@hamur/ui-core'
 import type {
   DateFieldLabels,
@@ -194,11 +195,12 @@ function timeFieldProps(
   const model = pickerModel(state, options)
   const name = type ? (state.field.name ?? options.name) : options.name
   const value = (type ? model.inputs![type] : model.value) as string | null
+  const unavailable = isTimeRuledOut(options, value)
   const invalid =
     options.invalid ||
     (type !== undefined && state.field.valid === false) ||
     (type === 'end' && model.error !== null) ||
-    isTimeRuledOut(options, value)
+    unavailable
   return remember(
     box,
     `field ${type ?? ''}`,
@@ -208,6 +210,7 @@ function timeFieldProps(
       model.disabled,
       model.labels,
       invalid,
+      unavailable,
       name,
       options.min,
       options.max,
@@ -248,7 +251,9 @@ function timeFieldProps(
         placeholderValue: options.placeholderValue,
         autoAdvance: options.autoAdvance,
         segmentRole: options.segmentRole,
-        labels: options.labels,
+        labels: unavailable
+          ? { ...options.labels, unavailableTime: (model.labels as TimePickerLabels).unavailable }
+          : options.labels,
         disabled: model.disabled,
         readOnly: options.readOnly,
         required: options.required,
@@ -788,6 +793,15 @@ export function defineTimePicker(name: string, range: boolean) {
         const config = timePickerConfigOf(state, options)
         const key = fieldKeyOf(state)
         const next = applyTimeColumnPick(columnPartsOf(state, options, config), type, value)
+        if (config.granularity === 'millisecond' && next.millisecond === null) {
+          const time = valueFromParts(config, { ...next, millisecond: 0 })
+          if (time) {
+            const min = options.min && partsFromValue(config, options.min)
+            const sameSecond = options.min?.slice(0, 8) === time.slice(0, 8)
+            next.millisecond =
+              min && sameSecond && !isTimeAllowed(time, options) ? min.millisecond : 0
+          }
+        }
         const controller =
           key === 'single' ? getSegmentFieldController(state.control) : box.controllers[key]
         highlight(type, String(value))

@@ -171,6 +171,20 @@ describe("extractAsyncDataHandlers", () => {
     expect(result.code).not.toContain("/api/todos")
   })
 
+  test("a handler is read past the commas between its type arguments", () => {
+    const code = [
+      'import { useAsyncData } from "@hamur/adapter-html";',
+      'import { $fetch } from "hamur/app";',
+      'useAsyncData("todos", () => $fetch<Todo, Problem>("/api/todos"), { lazy: true });',
+    ].join("\n")
+    const result = extractAsyncDataHandlers(code, OPTIONS)!
+    expect(result.refused).toEqual([])
+    expect(result.chunks.map((chunk) => chunk.source)).toEqual([
+      'import { $fetch } from "hamur/app";\nexport default () => $fetch<Todo, Problem>("/api/todos");\n',
+    ])
+    expect(result.code).toEndWith("m.default(...args)), { lazy: true });")
+  })
+
   test("a handler that closes over a component local stays and gives the log line", () => {
     const code = [
       'import { useAsyncData } from "@hamur/adapter-html";',

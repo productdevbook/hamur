@@ -650,9 +650,11 @@ declare module "hamur" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -5800,6 +5802,14 @@ declare module "hamur/server" {
     serverHTML?: Map<string, string[]>
   }
   type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
+  export type AppEventInput<N> = N extends keyof HamurAppEventInputs
+    ? unknown extends HamurAppEventInputs[N]
+      ? AppEventPayload<N>
+      : HamurAppEventInputs[N]
+    : AppEventPayload<N>
+  export type AppEventInputs<A extends AppEvents> = {
+    [K in keyof A["events"] & string]: StandardSchemaV1.InferInput<A["events"][K]>
+  }
   export type AppEventName = keyof HamurAppEvents extends never ? string : keyof HamurAppEvents & string
   export type AppEventPayload<N> = N extends keyof HamurAppEvents ? HamurAppEvents[N] : unknown
   export type AppEventPayloads<A extends AppEvents> = {
@@ -6737,6 +6747,7 @@ declare module "hamur/server" {
     text?(text: RewriterText): void | Promise<void>
   }
   export const HTML_LIMITED_BOTS: RegExp
+  export interface HamurAppEventInputs {}
   export interface HamurAppEvents {}
   interface HamurAppProvides {}
   export class HamurError<D = unknown> extends Error {
@@ -9286,6 +9297,7 @@ declare module "hamur/server" {
     options?: Omit<CookieOptions, "maxAge" | "expires">,
   ): void
   export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+  export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
   export function enqueue<N extends TaskName>(
     name: N,
     payload: TaskPayload<N>,
@@ -10431,9 +10443,11 @@ declare module "hamur/kit" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -13693,6 +13707,12 @@ declare module "hamur/kit" {
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -14212,6 +14232,12 @@ declare module "hamur/kit" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -16040,6 +16066,12 @@ declare module "hamur/kit" {
       readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
+    }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -18968,6 +19000,12 @@ declare module "hamur/kit" {
       readonly message: "{name} was defined by another copy of hamur. Make the handler and the server resolve hamur to the same installation"
       readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
       readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
+    }
+    readonly HAMUR_W2492: {
+      readonly title: "Two metrics have the same Prometheus name"
+      readonly message: 'metrics: "{skipped}" is left out of the Prometheus endpoint, because "{kept}" is already written there as {name}'
+      readonly cause: "Two instruments of `useMetrics()` have names that come out the same in the Prometheus format, such as `orders.created` and `orders_created`, so only the first is written."
+      readonly fix: "Rename one of the two instruments."
     }
   }
   const DIR_CONFIG: {
@@ -23394,9 +23432,11 @@ declare module "hamur/adapter" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -26737,6 +26777,12 @@ declare module "hamur/adapter" {
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -27256,6 +27302,12 @@ declare module "hamur/adapter" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -29084,6 +29136,12 @@ declare module "hamur/adapter" {
       readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
+    }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -32012,6 +32070,12 @@ declare module "hamur/adapter" {
       readonly message: "{name} was defined by another copy of hamur. Make the handler and the server resolve hamur to the same installation"
       readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
       readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
+    }
+    readonly HAMUR_W2492: {
+      readonly title: "Two metrics have the same Prometheus name"
+      readonly message: 'metrics: "{skipped}" is left out of the Prometheus endpoint, because "{kept}" is already written there as {name}'
+      readonly cause: "Two instruments of `useMetrics()` have names that come out the same in the Prometheus format, such as `orders.created` and `orders_created`, so only the first is written."
+      readonly fix: "Rename one of the two instruments."
     }
   }
   const DIR_CONFIG: {
@@ -36040,6 +36104,7 @@ declare module "hamur/adapter" {
   export function isHeld(value: unknown): boolean
   export function isIslandReference(component: unknown): component is IslandComponent
   export function isOnline(): boolean
+  export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
   export function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
   export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boolean
   export function isQueryLocation(to: unknown): to is QueryLocation
@@ -39411,9 +39476,11 @@ declare module "hamur/test" {
     d?: string
     r?: string
     dv?: unknown
+    dl?: ConstValueNode
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string

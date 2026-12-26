@@ -1239,10 +1239,18 @@ function asyncDataArguments(
 
 ### `fetchKey`
 
-The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it.
+The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it. A `URLSearchParams` or `FormData` body is written as its pairs; a `Blob`, a stream or a buffer throws [HAMUR_E3087](/errors/HAMUR_E3087).
 
 ```ts
 function fetchKey(url: string, options?: FetchOptions): string
+```
+
+### `isOpaqueBody`
+
+`true` for a body `fetchKey` cannot read: a `Blob`, a stream or a buffer. An adapter that watches the request of a call with its own key compares such a body by identity.
+
+```ts
+function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
 ```
 
 ### `timeView`, `watchTime`, `timeAttributes`, `TIME_PROPS`, `TimeInput`, `TimeView`
@@ -1399,7 +1407,7 @@ interface LevelSource {
 
 ### `matchesOf`, `MatchedRoute`
 
-What `useMatches()` of every adapter is built on. `matchesOf(route, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload.
+What `useMatches()` of every adapter is built on. `matchesOf(route, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data`, the values of `reads[name]`, where `reads` is that of the render's payload. An omitted optional parameter stays absent even if its name matches a property of `Object.prototype`.
 
 ```ts
 function matchesOf(route: Pick<ResolvedRoute, "matched" | "params">, reads?: Record<string, unknown>): MatchedRoute[]
@@ -1753,7 +1761,7 @@ interface OptimisticSource {
 
 ### `runFunctionForm`, `linkActionRunner`
 
-`<Form action={fn}>` with JavaScript: `runFunctionForm(app, fn, input, formData, refresh, form?, options?)` calls the handler through its stub with `input` (the form's fields as `formToObject` makes them), one call after another per function and app, and refreshes the page as `useAction` does. The value lands in `state`, or the error in `error`, of the runners of the `useAction(fn)` called **below that form** (`form.owner`, which `useAction` finds through the form's context), else of the runners outside any form, linked with `linkActionRunner(app, fn.id, runner, instance?)` (the returned function unlinks). `options.instance` keys the post by (id, instance): its queue and its result stay with that instance, and only the runners linked with the same `instance` get it, through `form.owner.link(fn.id, runner, instance)` below a form. As the post's turn comes, their `failure` and `error` are cleared, as a `run` clears its own. The runners are taken when the post starts: one that was unlinked, mounted later or `reset()` since does not get the result (`ActionRunner.epoch()` and `adopt(result, epoch)`), and a result with no runner goes nowhere but the form's own callbacks. `form.track` hears the post, which is how `useFormStatus` is pending for it. It resolves `true` after a success, `"invalid"` after a `fail()` or an error whose data holds `issues`, and `false` after any other end, a redirect included (the stub follows the redirect). `ActionRunner.adopt` leaves `pending` and the queue alone, and `adopt({})` clears `failure` and `error` only.
+`<Form action={fn}>` with JavaScript: `runFunctionForm(app, fn, input, formData, refresh, form?, options?)` calls the handler through its stub with `input` (the form's fields as `formToObject` makes them), one call after another per function and app, and refreshes the page as `useAction` does. Each post keeps the `refresh` and the `options` it was called with, also while it waits behind the post of another form. The value lands in `state`, or the error in `error`, of the runners of the `useAction(fn)` called **below that form** (`form.owner`, which `useAction` finds through the form's context), else of the runners outside any form, linked with `linkActionRunner(app, fn.id, runner, instance?)` (the returned function unlinks). `options.instance` keys the post by (id, instance): its queue and its result stay with that instance, and only the runners linked with the same `instance` get it, through `form.owner.link(fn.id, runner, instance)` below a form. As the post's turn comes, their `failure` and `error` are cleared, as a `run` clears its own. The runners are taken when the post starts: one that was unlinked, mounted later or `reset()` since does not get the result (`ActionRunner.epoch()` and `adopt(result, epoch)`), and a result with no runner goes nowhere but the form's own callbacks. `form.track` hears the post, which is how `useFormStatus` is pending for it. It resolves `true` after a success, `"invalid"` after a `fail()` or an error whose data holds `issues`, and `false` after any other end, a redirect included (the stub follows the redirect). `ActionRunner.adopt` leaves `pending` and the queue alone, and `adopt({})` clears `failure` and `error` only.
 
 ```ts
 function runFunctionForm<I, O>(
@@ -1854,7 +1862,7 @@ type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>> // Without
 
 ### `createFormStatus`, `FormStatus`, `FormStatusStore`, `IDLE_FORM_STATUS`
 
-What `useFormStatus` reads: `createFormStatus()` makes the store of one `Form`. The `Form` passes the `FormData` of each submit it starts to `submitted(formData)` (from the `onSubmit` it registers with `enhance`). `runFunctionForm` reports the post with `track(done, action)`, and `get()` is `{ pending: true, data, action }`, with the form's data and the handler's url as `action`, until it settles, and `IDLE_FORM_STATUS` otherwise. `get()` returns the same object until the status changed. `owner` is where the `useAction` runners called below the form link themselves (`owner.link(id, runner)`, `owner.runners(id)`). `subscribe` hears the tracked posts.
+What `useFormStatus` reads: `createFormStatus()` makes the store of one `Form`. The `Form` passes the `FormData` of each submit it accepted to `submitted(formData)` (from the `call` it registers with `enhance`, which a submit `onSubmit` cancels never reaches); the store drops it when the last running post settles. `runFunctionForm` reports the post with `track(done, action)`, and `get()` is `{ pending: true, data, action }`, with the form's data and the handler's url as `action`, until it settles, and `IDLE_FORM_STATUS` otherwise. `get()` returns the same object until the status changed. `owner` is where the `useAction` runners called below the form link themselves (`owner.link(id, runner)`, `owner.runners(id)`). `subscribe` hears the tracked posts.
 
 ```ts
 function createFormStatus(): FormStatusStore

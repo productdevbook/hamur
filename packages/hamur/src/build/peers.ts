@@ -238,6 +238,7 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
           : base
       const external = new Set(config.external ?? [])
       const key = JSON.stringify([rootDir, config.target, config.conditions, config.define])
+      const manifests = new Map<string, string>()
       let queue: Map<string, (file: string | undefined) => void> | undefined
 
       async function flush(): Promise<void> {
@@ -247,8 +248,14 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
         for (const [specifier, done] of batch) done(files[specifier] ?? undefined)
       }
 
-      function fromRoot(specifier: string): Promise<string | undefined> {
-        const id = `${key}\0${specifier}`
+      function manifestHash(dir: string): string {
+        let hash = manifests.get(dir)
+        if (hash === undefined) manifests.set(dir, (hash = String(Bun.hash(readFileSync(join(dir, "package.json"))))))
+        return hash
+      }
+
+      function fromRoot(specifier: string, appDir: string): Promise<string | undefined> {
+        const id = `${key}\0${manifestHash(appDir)}\0${specifier}`
         const known = probed.get(id)
         if (known) return known
         if (!queue) {
@@ -271,7 +278,7 @@ export function peerPlugin(hamur: HamurContext, fallback: PeerBuild, devClient =
           packageDir(name, importer && isAbsolute(importer) ? dirname(importer) : rootDir) === appDir
         )
           return undefined
-        return fromRoot(path).then((file) => (file ? { path: file } : undefined))
+        return fromRoot(path, appDir).then((file) => (file ? { path: file } : undefined))
       })
     },
   }

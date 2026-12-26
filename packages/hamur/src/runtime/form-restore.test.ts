@@ -84,6 +84,14 @@ test("a select gets selected on the option whose value or text matches; a multip
   )
 })
 
+test("the word selected in a label or an attribute value of a select is not a selection", () => {
+  const select = (marked: string) =>
+    form(
+      `<select name="plan"><option value="">No plan selected yet</option><option value="pro" data-note="not selected "${marked}>Pro</option></select>`,
+    )
+  expect(restoreFormValues(select(""), { plan: "pro" })).toBe(select(" selected"))
+})
+
 test("only data-hamur-form forms are restored, and data-hamur-restore=false opts a form out", () => {
   const plain = '<form method="post"><input name="email"></form>'
   const out = `<form method="post" data-hamur-form="" data-hamur-restore="false"><input name="email"></form>`

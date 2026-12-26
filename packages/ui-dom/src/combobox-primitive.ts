@@ -557,7 +557,8 @@ export function comboboxSlots(slot: (def: any) => any, kind: ComboboxKind) {
     reference(state, options, autoCompleteOf(state, options), state.inputTag)[key]
   const formValue = (state: ComboboxView, options: Flags) => {
     const mode = kind.selectionMode(options)
-    const raw = mode === 'none' ? kind.input(state, options) : kind.selected(state, options)
+    if (mode === 'none') return kind.input(state, options)
+    const raw = kind.selected(state, options)
     const toString =
       options.inputQuery === undefined && !kind.detached ? options.itemToStringValue : undefined
     return Array.isArray(raw) ? '' : stringifyAsValue(raw, toString)

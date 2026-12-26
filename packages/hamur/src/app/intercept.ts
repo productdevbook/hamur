@@ -49,7 +49,7 @@ export interface InterceptContext {
   paths?: ClientPaths
   /** The page for a path below `baseURL`; without it the checks that need a page are skipped. */
   matchPage?: PageProbe
-  /** `app.history: "hash"`: only an `href` of `#/<path>` is a page of the app; `current` is the app URL. */
+  /** `app.history: "hash"`: only an `href` or a form's `action` of `#/<path>` is a page of the app; `current` is the app URL. */
   hash?: boolean
 }
 
@@ -184,11 +184,12 @@ export function decideSubmit(
   ctx: InterceptContext,
 ): SubmitDecision {
   if (event.defaultPrevented) return pass("default-prevented")
+  const method = methodOf(submitter?.formMethod ?? form.method)
+  // Before the rest: a dialog submit unloads nothing, whatever else the form says.
+  if (method === "dialog") return pass("method")
   if (form.reload || submitter?.reload) return pass("reload")
   const target = submitter?.formTarget ?? form.target
   if (target && target.toLowerCase() !== "_self") return pass("target")
-  const method = methodOf(submitter?.formMethod ?? form.method)
-  if (method === "dialog") return pass("method")
   if (method === "post") return pass("post")
   const encType = (submitter?.formEnctype ?? form.enctype)?.trim().toLowerCase()
   if (encType === "multipart/form-data") return pass("get-multipart")
@@ -196,6 +197,11 @@ export function decideSubmit(
 
   const from = new URL(ctx.current)
   const raw = submitter?.formAction || form.action
+  if (ctx.hash) {
+    if (raw && !raw.startsWith("#/")) return pass("hash-history")
+    const action = raw ? new URL(withBase(raw.slice(1), ctx.baseURL), from).href : from.href
+    return { intercept: true, action, replace: form.replace }
+  }
   let url: URL
   try {
     url = new URL(raw || from.href, from)

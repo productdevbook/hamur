@@ -3,7 +3,7 @@ import { HAMUR_E2172, HAMUR_E2178, HAMUR_E2179 } from "../../../shared/diagnosti
 import { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { namedDriver, type StorageDriver } from "../index.ts"
+import { leasedDriver, namedDriver, type StorageDriver } from "../index.ts"
 
 export interface SqliteDriverOptions {
   /** Database file, resolved against the working directory; `":memory:"` for a private in-memory database. */
@@ -13,6 +13,7 @@ export interface SqliteDriverOptions {
 }
 
 const SELECT_KEYS = 500
+const encoder = new TextEncoder()
 
 interface Row {
   value: Uint8Array
@@ -34,7 +35,16 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
     const memory = options.path === ":memory:"
     const file = memory ? options.path : resolve(options.path)
     if (!memory) mkdirSync(dirname(file), { recursive: true })
-    db = new Database(file, { create: true, strict: true })
+    const handle = new Database(file, { create: true, strict: true })
+    try {
+      setUp(handle, memory)
+    } catch (error) {
+      handle.close()
+      throw error
+    }
+    return (db = handle)
+  }
+  const setUp = (db: Database, memory: boolean): void => {
     db.run("PRAGMA busy_timeout = 5000")
     // SQLite answers BUSY at once, without the busy timeout, while another connection switches the journal mode
     for (let attempt = 1; !memory; attempt++) {
@@ -58,13 +68,15 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
         if (!/duplicate column name/i.test((error as Error).message)) throw error
       }
     }
-    return db
   }
   const under = `(?1 = '' OR key = ?1 OR substr(key, 1, length(?1) + 1) = ?1 || ':' OR (substr(?1, -1) = ':' AND substr(key, 1, length(?1)) = ?1))`
   const live = `(expires IS NULL OR expires > ?2)`
   const expired = `(expires IS NOT NULL AND expires <= ?4)`
-  const integer = `CAST(CAST(CAST(value AS TEXT) AS INTEGER) AS TEXT) = CAST(value AS TEXT)`
-  const safe = `abs(CAST(CAST(value AS TEXT) AS INTEGER) + CAST(?2 AS INTEGER)) <= ${Number.MAX_SAFE_INTEGER}`
+  const current = `CAST(CAST(value AS TEXT) AS INTEGER)`
+  const integer = `CAST(${current} AS TEXT) = CAST(value AS TEXT)`
+  const limit = Number.MAX_SAFE_INTEGER
+  // BETWEEN, not abs(): abs of the smallest 64-bit integer raises "integer overflow"
+  const safe = `${current} BETWEEN -${limit} AND ${limit} AND ${current} + CAST(?2 AS INTEGER) BETWEEN -${limit} AND ${limit}`
 
   function read(key: string): Uint8Array | undefined {
     const row = open().query<Row, [string]>(`SELECT value, expires FROM "${table}" WHERE key = ?1`).get(key)
@@ -83,7 +95,7 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
       )
       .run(key, value, expires ?? null, Date.now())
 
-  return namedDriver("sqlite", {
+  const driver: StorageDriver & { dispose(): Promise<void> } = namedDriver("sqlite", {
     getItem: async (key) => read(key),
     async setItem(key, value, expires) {
       upsert(key, value, expires)
@@ -154,6 +166,30 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
       disposed = true
       db?.close()
       db = undefined
+    },
+  })
+  return leasedDriver(driver, {
+    shared: true,
+    async acquire(key, holder, expires) {
+      return (
+        open()
+          .query<{ held: number }, [string, Uint8Array, number, number]>(
+            `INSERT INTO "${table}" (key, value, expires, mtime) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires = excluded.expires, mtime = excluded.mtime
+             WHERE ${expired}
+             RETURNING 1 AS held`,
+          )
+          .get(key, encoder.encode(holder), expires, Date.now()) !== null
+      )
+    },
+    async release(key, holder) {
+      return (
+        open()
+          .query<{ gone: number }, [string, Uint8Array]>(
+            `DELETE FROM "${table}" WHERE key = ?1 AND value = ?2 RETURNING 1 AS gone`,
+          )
+          .get(key, encoder.encode(holder)) !== null
+      )
     },
   })
 }

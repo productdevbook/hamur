@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, cp, link, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
+import { chmod, cp, link, mkdtemp, readFile, stat, utimes, writeFile } from "node:fs/promises"
 import { X509Certificate } from "node:crypto"
 import { networkInterfaces, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -155,7 +155,10 @@ test("a save made right after Local: is applied", async () => {
 
 test("starting hamur dev removes probe files a previous run left in the watched directories", async () => {
   const stale = [".hamur-probe", "app/.hamur-probe", "server/.hamur-probe"]
-  const { root } = await start(Object.fromEntries(stale.map((file) => [file, ""])))
+  const root = await app(Object.fromEntries(stale.map((file) => [file, ""])))
+  const old = new Date(Date.now() - 120_000)
+  for (const file of stale) await utimes(join(root, file), old, old)
+  await localOf(spawnDev(root, { port: 0 }))
   expect(stale.filter((file) => existsSync(join(root, file)))).toEqual([])
 }, 60_000)
 
@@ -717,6 +720,41 @@ test("hamur dev --mode staging reads the mode files, restarts once after an edit
   expect(output().split(".env.staging changed, restarting").length - 1).toBe(1)
 }, 60_000)
 
+test("a --dotenv file outside the app restarts hamur dev, also after a failed start", async () => {
+  const outside = await mkdtemp(join(tmpdir(), "hamur-dev-dotenv-"))
+  roots.push(outside)
+  const file = join(outside, ".env.ci")
+  await writeFile(file, "HAMUR_TEST_BROKEN=0\n")
+  const { base, output } = await start(
+    {
+      "hamur.config.ts": `import { defineConfig } from "hamur"
+export default defineConfig(() => {
+  if (process.env.HAMUR_TEST_BROKEN === "1") throw new Error("broken by the dotenv file")
+  return { framework: "html" }
+})
+`,
+    },
+    { args: ["--dotenv", file] },
+  )
+  await writeFile(file, "HAMUR_TEST_BROKEN=1\n")
+  await until(
+    async () => output(),
+    (text) => text.includes("fix the error and save"),
+    "the restart into the broken config",
+    output,
+    30_000,
+  )
+  await writeFile(file, "HAMUR_TEST_BROKEN=0\n")
+  await until(
+    async () => output().split("Local: ").length - 1,
+    (count) => count === 2,
+    "the server after the file is fixed",
+    output,
+    45_000,
+  )
+  expect(await hello(base)).toBe(200)
+}, 100_000)
+
 test("a broken hamur.config.ts after start keeps hamur dev alive, and the next good save serves on the same port", async () => {
   const { root, base, output, proc } = await start({})
   const config = join(root, "hamur.config.ts")
@@ -861,6 +899,19 @@ test("with --debug a scan error in a running dev server prints its stack", async
     async () => output(),
     (text) => text.includes("load files are gone") && /at (?:async )?(?:checkPageFiles|scanPages)/.test(text),
     "the scan error with its stack",
+    output,
+  )
+}, 60_000)
+
+test("a server island added while hamur dev runs is served", async () => {
+  const { root, base, output } = await start({
+    "hamur.config.ts": `import { defineConfig } from "hamur"\nexport default defineConfig(() => ({ framework: "html", islands: true }))\n`,
+  })
+  await Bun.write(join(root, "app/server-islands/Cart.ts"), `export default () => "<p>your cart</p>";\n`)
+  await until(
+    () => fetch(`${base}/_hamur/islands/Cart`).then((response) => response.text()),
+    (text) => text.includes("your cart"),
+    "the new server island",
     output,
   )
 }, 60_000)

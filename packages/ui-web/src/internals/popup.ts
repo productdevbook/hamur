@@ -17,6 +17,26 @@ import type { DefineOptions, Elements, PartHooks, Tags } from './primitive'
 import { ELEMENT_PREFIX } from './prefix'
 
 type Props = Record<string, any>
+
+export function bindPickerOpen(picker: HTMLElement, instance: AnyInstance, refresh: () => void) {
+  Object.defineProperty(picker, 'open', {
+    configurable: true,
+    get: () => Boolean((instance.state as Props).open),
+    set(open: boolean) {
+      instance.wake()
+      ;(instance.api as Props).store.set('open', Boolean(open))
+    },
+  })
+  const stop = instance.watch((tracker) => {
+    void (instance.view(tracker).state as Props).open
+    refresh()
+  })
+  return () => {
+    stop()
+    delete (picker as Props).open
+  }
+}
+
 interface Handle {
   attach(instance: AnyInstance): () => void
 }

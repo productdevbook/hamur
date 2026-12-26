@@ -298,8 +298,6 @@ const NON_TEXT_INPUT_TYPES = [
   'file',
   'hidden',
   'image',
-  'radio',
-  'range',
   'reset',
   'submit',
 ]
@@ -679,6 +677,9 @@ export class TourController {
     }
     if (requestedStepId === this.failedId) {
       return
+    }
+    if (params.controlled && view.shownStepId != null) {
+      this.travel = index < getTourStepIndex(steps, view.shownStepId) ? -1 : 1
     }
     this.resolve(index)
   }

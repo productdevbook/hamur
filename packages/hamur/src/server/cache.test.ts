@@ -30,7 +30,8 @@ import {
   type CdnPurge,
 } from "./cache.ts"
 import { sharedRequestContext, useEvent, withEvent, type RequestStore } from "./context.ts"
-import { getCookie } from "./cookie.ts"
+import { getCookie, getSignedCookie, setCookie } from "./cookie.ts"
+import { flushSessions, useSession } from "./session.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventSettings, requestEvent, type HamurEvent } from "./event.ts"
 import { eventHandler, runHandler, type EventHandler } from "./handler.ts"
@@ -235,6 +236,25 @@ describe("cachedHandler", () => {
     expect(await useStorage(base).getKeys()).toEqual([])
   })
 
+  for (const status of [204, 205]) {
+    test(`a cached ${status} has a null body on both miss and hit`, async () => {
+      let calls = 0
+      const handler = cachedHandler(
+        () => {
+          calls++
+          return new Response(null, { status })
+        },
+        { maxAge: 60, base: freshBase() },
+      )
+      for (let i = 0; i < 2; i++) {
+        const response = await runHandler(handler, event())
+        expect(response.status).toBe(status)
+        expect(response.body).toBeNull()
+      }
+      expect(calls).toBe(1)
+    })
+  }
+
   test("caches status, headers and body of GET; other methods run every time", async () => {
     at(0)
     let calls = 0
@@ -374,6 +394,73 @@ describe("cachedHandler", () => {
     const bodies = await Promise.all([1, 2, 3].map(async () => (await runHandler(handler, event())).text()))
     expect(bodies).toEqual(["shared", "shared", "shared"])
     expect(calls).toBe(1)
+  })
+
+  test("each caller receives the signed cookie written on its cache fork", async () => {
+    const signed = "a".repeat(32)
+    let calls = 0
+    const handler = cachedHandler(
+      (fork) => {
+        setCookie(fork, "visit", String(++calls), { signed })
+        return new Response("ok")
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    for (const visit of ["1", "2"]) {
+      const response = await runHandler(handler, event())
+      const cookie = response.headers.getSetCookie()[0]!.split(";")[0]!
+      expect(await getSignedCookie(event("/", { headers: { cookie } }), "visit", signed)).toBe(visit)
+    }
+  })
+
+  test("each cache miss persists the session before returning its cookie", async () => {
+    const storage = freshBase()
+    const options = { storage, password: "p".repeat(32), maxAge: 60 }
+    let calls = 0
+    const handler = cachedHandler(
+      async (fork) => {
+        const session = await useSession(fork, options)
+        await session.update({ visit: ++calls })
+        return session.id
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    for (const visit of [1, 2]) {
+      const response = await runHandler(handler, event())
+      expect(response.headers.has("set-cookie")).toBe(true)
+      const keys = await useStorage(storage).getKeys()
+      expect(keys).toHaveLength(visit)
+      expect(keys).toContain(`__Host-hamur-session:${await response.text()}`)
+    }
+  })
+
+  test("a read-only storage session can share an answer for the same cookie", async () => {
+    const options = { storage: freshBase(), password: "p".repeat(32), maxAge: 60 }
+    const issue = async (visit: number) => {
+      const owner = event()
+      await (await useSession(owner, options)).update({ visit })
+      const [line] = await flushSessions(owner)
+      return line![1].split(";")[0]!
+    }
+    const first = await issue(1)
+    const second = await issue(2)
+    let calls = 0
+    const handler = cachedHandler(
+      async (fork) => {
+        const session = await useSession(fork, options)
+        return `${session.data.visit}/${++calls}`
+      },
+      { maxAge: 60, base: freshBase(), varies: ["cookie"] },
+    )
+    for (const [cookie, value] of [
+      [first, "1/1"],
+      [first, "1/1"],
+      [second, "2/2"],
+    ] as const) {
+      const response = await runHandler(handler, event("/", { headers: { cookie } }))
+      expect(response.headers.has("set-cookie")).toBe(false)
+      expect(await response.text()).toBe(value)
+    }
   })
 
   test("errors, set-cookie and no-store responses are not cached or shared", async () => {
@@ -888,6 +975,36 @@ describe("maxResolveTime", () => {
     expect(await useStorage(base).getKeys()).toEqual([])
   })
 
+  test("a function whose tag versions arrive after the deadline is not called", async () => {
+    const index = memoryDriver()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    mountStorage("cache:tags", {
+      getItem: async (key) => (await held, index.getItem(key)),
+      setItem: (key, value, expires) => index.setItem(key, value, expires),
+      hasItem: (key) => index.hasItem(key),
+      removeItem: (key) => index.removeItem(key),
+      getKeys: (prefix) => index.getKeys(prefix),
+      clear: (prefix) => index.clear(prefix),
+      increment: (key, by, expires) => index.increment!(key, by, expires),
+    })
+    try {
+      let calls = 0
+      const fn = defineCachedFunction(async () => ++calls, {
+        maxAge: 60,
+        tags: ["slow"],
+        maxResolveTime: 0.01,
+        base: freshBase(),
+      })
+      await expect(fn()).rejects.toMatchObject({ status: 504 })
+      release()
+      await Bun.sleep(5)
+      expect(calls).toBe(0)
+    } finally {
+      await unmountStorage("cache:tags")
+    }
+  })
+
   test("the default deadline is 30 seconds; 0 waits indefinitely", async () => {
     jest.useFakeTimers()
     const standard = hanging()
@@ -1198,7 +1315,50 @@ describe("cache tags", () => {
     expect(await get()).toBe("outer 3 inner 2")
   })
 
-  test("a fill revalidated during its run is not stored, and neither is a fill that joined it later", async () => {
+  for (const declared of [true, false]) {
+    test(`readers after expiry share a new fill for a ${declared ? "declared" : "late"} tag`, async () => {
+      sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())
+      const started = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      const second = Promise.withResolvers<void>()
+      let runs = 0
+      const fn = defineCachedFunction(
+        async () => {
+          const run = ++runs
+          if (run === 1) {
+            started.resolve()
+            await release.promise
+          } else second.resolve()
+          if (!declared) await cacheTag(useEvent(), "posts")
+          return run
+        },
+        { maxAge: 60, base: freshBase(), tags: declared ? ["posts"] : [] },
+      )
+      const read = () => withEvent(event(), () => fn())
+      const first = read()
+      await started.promise
+      const early = read()
+      await Bun.sleep(5)
+      await revalidateTag("posts")
+      const late = [read(), read()]
+      try {
+        if (declared) await second.promise
+        else {
+          await Bun.sleep(5)
+          expect(runs).toBe(1)
+          await revalidateTag("posts")
+        }
+      } finally {
+        release.resolve()
+      }
+      expect(await Promise.all([first, early])).toEqual([1, 1])
+      expect(await Promise.all(late)).toEqual([2, 2])
+      expect(await read()).toBe(2)
+      expect(runs).toBe(2)
+    })
+  }
+
+  test.each(["stale" as const, "expire" as const])("nested reads after %s share only valid fills", async (mode) => {
     sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())
     await revalidateTag("posts")
     const store = memoryDriver()
@@ -1240,12 +1400,18 @@ describe("cache tags", () => {
     })
     const first = withEvent(event("/f"), () => posts())
     await running
-    await revalidateTag("posts")
+    await revalidateTag("posts", { mode })
     const joined = text(pageOf, event("/j"))
     await joining
     await Bun.sleep(0)
     release()
     expect(await first).toBe(1)
+    if (mode === "expire") {
+      expect(await joined).toBe("outer 1 inner 2")
+      expect(await text(pageOf, event("/j"))).toBe("outer 1 inner 2")
+      expect(runs).toEqual({ outer: 1, inner: 2 })
+      return
+    }
     expect(await joined).toBe("outer 1 inner 1")
     expect(await text(pageOf, event("/j"))).toBe("outer 2 inner 2")
     expect(await text(pageOf, event("/j"))).toBe("outer 2 inner 2")
@@ -3649,6 +3815,196 @@ describe("multi-tier bases and integrity", () => {
     ).not.toThrow()
   })
 
+  const builtPage = (): CacheSeed => ({
+    status: 200,
+    headers: [],
+    body: new TextEncoder().encode("seed"),
+    mtime: Date.now() - 1000,
+    tags: ["posts"],
+  })
+
+  for (const paused of ["time read", "version write"]) {
+    test(`a tag revalidation overlapping the seed's ${paused} prevents a stale hit`, async () => {
+      const index = memoryDriver()
+      const reached = gate()
+      const resume = gate()
+      mountStorage("cache:tags", {
+        ...index,
+        async getItem(key) {
+          const value = await index.getItem(key)
+          if (paused === "time read" && key.endsWith(":at")) {
+            reached.open()
+            await resume.opened
+          }
+          return value
+        },
+        async increment(key, by, expires) {
+          const version = await index.increment!(key, by, expires)
+          if (paused === "version write" && by === 1) {
+            reached.open()
+            await resume.opened
+          }
+          return version
+        },
+      })
+      try {
+        const page = cachedHandler(
+          () => "live",
+          { maxAge: 60, base: freshBase() },
+          () => [],
+          async () => builtPage(),
+        )
+        const get = async () => (await runHandler(page, event())).text()
+        if (paused === "time read") {
+          const first = get()
+          await reached.opened
+          await revalidateTag("posts")
+          resume.open()
+          expect(await first).toBe("live")
+        } else {
+          const change = revalidateTag("posts")
+          await reached.opened
+          const first = await get()
+          resume.open()
+          await change
+          expect(first).toBe("live")
+        }
+        expect(await get()).toBe("live")
+      } finally {
+        resume.open()
+        await unmountStorage("cache:tags")
+      }
+    })
+  }
+
+  test("a failed revalidation timestamp still expires the stored entry", async () => {
+    const index = memoryDriver()
+    const failure = new Error("timestamp failed")
+    mountStorage("cache:tags", {
+      ...index,
+      async setItem(key, value, expires) {
+        if (key.endsWith(":at")) throw failure
+        await index.setItem(key, value, expires)
+      },
+    })
+    try {
+      let calls = 0
+      const get = defineCachedFunction(() => ++calls, { base: freshBase(), maxAge: 60, tags: ["posts"] })
+      expect(await get()).toBe(1)
+      expect(await get()).toBe(1)
+      await expect(revalidateTag("posts")).rejects.toBe(failure)
+      expect(await get()).toBe(2)
+    } finally {
+      await unmountStorage("cache:tags")
+    }
+  })
+
+  for (const change of ["invalidate", "live fill"]) {
+    test(`a concurrent ${change} waits for a pending seed write`, async () => {
+      const reached = gate()
+      const resume = gate()
+      const store = memoryDriver()
+      const base = `cache-seed-${++mounts}`
+      let hold = true
+      mountStorage(base, {
+        ...store,
+        async setItem(key, value, expires) {
+          if (hold) {
+            hold = false
+            reached.open()
+            await resume.opened
+          }
+          await store.setItem(key, value, expires)
+        },
+      })
+      let calls = 0
+      const page = cachedHandler(
+        () => `live${++calls}`,
+        { maxAge: 60, base },
+        () => [],
+        async () => builtPage(),
+      )
+      const get = async () => (await runHandler(page, event())).text()
+      const first = get()
+      await reached.opened
+      let done = false
+      const next = (change === "invalidate" ? page.invalidate("http://localhost/x") : get()).then(() => {
+        done = true
+      })
+      await Bun.sleep(5)
+      resume.open()
+      expect(done).toBe(false)
+      expect(await first).toBe("seed")
+      await next
+      expect(await get()).toBe("live1")
+    })
+  }
+
+  test("a live response stored while the seed loads wins on this request and the next", async () => {
+    const reached = gate()
+    const resume = gate()
+    let calls = 0
+    const page = cachedHandler(
+      () => `live${++calls}`,
+      { maxAge: 60, base: freshBase() },
+      () => [],
+      async () => {
+        reached.open()
+        await resume.opened
+        return builtPage()
+      },
+    )
+    const get = async () => (await runHandler(page, event())).text()
+    const first = get()
+    await reached.opened
+    expect(await get()).toBe("live1")
+    resume.open()
+    expect(await first).toBe("live1")
+    expect(await get()).toBe("live1")
+    expect(calls).toBe(1)
+  })
+
+  test("invalidating the key while a seed loads prevents planting it", async () => {
+    const reached = gate()
+    const resume = gate()
+    const page = cachedHandler(
+      () => "live",
+      { maxAge: 60, base: freshBase() },
+      () => [],
+      async () => {
+        reached.open()
+        await resume.opened
+        return builtPage()
+      },
+    )
+    const first = runHandler(page, event())
+    await reached.opened
+    await page.invalidate("http://localhost/x")
+    resume.open()
+    expect(await (await first).text()).toBe("live")
+  })
+
+  test("query variants and missing seed files leave no permanent markers", async () => {
+    const base = freshBase()
+    const page = cachedHandler(
+      () => "live",
+      { maxAge: 60, base },
+      () => [],
+      async (fork) => (fork.url.search || fork.url.pathname !== "/page" ? undefined : builtPage()),
+    )
+    const get = async (path: string) => (await runHandler(page, event(path))).text()
+    const markers = () => useStorage(base).getKeys("seeded")
+    expect(await get("/page?a=1")).toBe("live")
+    expect(await get("/page?a=2")).toBe("live")
+    expect(await get("/missing")).toBe("live")
+    expect(await markers()).toEqual([])
+    expect(await get("/page")).toBe("seed")
+    expect(await markers()).toHaveLength(1)
+    await page.invalidate("http://localhost/page")
+    expect(await get("/page")).toBe("live")
+    expect(await markers()).toHaveLength(1)
+  })
+
   test("the isr seed marker lives in the last tier: after invalidate, an instance with an empty first tier does not seed again", async () => {
     const { redis } = tiers()
     const first = `cache-mem-${++mounts}`
@@ -4769,6 +5125,23 @@ describe("staleIfError", () => {
     at(50)
     expect(await useStorage(kept.base).getKeys()).toEqual([])
     await expect(kept.fn(request("/"))).rejects.toThrow("down")
+  })
+
+  test("with staleIfError 0 an expire()d entry does not answer a failed fill", async () => {
+    at(0)
+    let failing = false
+    const fn = defineCachedFunction(
+      async () => {
+        if (failing) throw new Error("down")
+        return "first"
+      },
+      { maxAge: 10, swr: false, staleIfError: 0, base: freshBase() },
+    )
+    expect(await fn()).toBe("first")
+    await fn.expire()
+    failing = true
+    at(1)
+    await expect(fn()).rejects.toThrow("down")
   })
 
   test("without swr the window starts at maxAge, and an expire()d entry is served on error", async () => {

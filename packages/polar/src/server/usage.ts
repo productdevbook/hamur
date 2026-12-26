@@ -265,7 +265,7 @@ export function createUsage({ server, names, database, call, asked, later, log, 
           list: "polar.meters",
           known: names.meters.join(", "),
         })
-      const { id: callId, amount = 1, at: usedAt = at() } = options
+      const { id: callId, amount = 1, at: date = at() } = options
       if (typeof amount !== "number" || !(amount > 0 && amount <= Number.MAX_SAFE_INTEGER))
         throw wrong(
           "amount",
@@ -274,9 +274,11 @@ export function createUsage({ server, names, database, call, asked, later, log, 
         )
       if (callId !== undefined && (typeof callId !== "string" || callId === ""))
         throw wrong("id", "a non-empty string", callId === "" ? "an empty string" : typeof callId)
-      if (!(usedAt instanceof Date) || Number.isNaN(usedAt.getTime()))
-        throw wrong("at", "a Date", usedAt instanceof Date ? "an invalid Date" : typeof usedAt)
-      if (usedAt.getTime() > now() + AHEAD) throw wrong("at", "a time that has been", usedAt.toISOString())
+      if (!(date instanceof Date)) throw wrong("at", "a Date", typeof date)
+      const time = date.getTime()
+      if (Number.isNaN(time)) throw wrong("at", "a Date", "an invalid Date")
+      const usedAt = new Date(time)
+      if (time > now() + AHEAD) throw wrong("at", "a time that has been", usedAt.toISOString())
       const buyer = await asked("trackUsage", who)
       const customer = buyer?.id
       const db = database()
@@ -284,7 +286,7 @@ export function createUsage({ server, names, database, call, asked, later, log, 
       if (customer === undefined || (await isDeleted(customer))) throw unauthorized()
       // Of a text of its own for each customer, meter and `id`, however long they are and whatever stands in them.
       const id = callId === undefined ? crypto.randomUUID() : await sha256Hex(JSON.stringify([customer, meter, callId]))
-      const due = new Date(Math.max(now(), usedAt.getTime()))
+      const due = new Date(Math.max(now(), time))
       if (db.dialect === "mysql")
         await db.run`insert into polar_usage (server, id, call_id, customer_id, polar_id, meter, amount, used_at, due_at) values (${server}, ${id}, ${callId ?? null}, ${customer}, ${buyer?.polarId ?? null}, ${meter}, ${amount}, ${usedAt}, ${due}) on duplicate key update id = values(id)`
       else

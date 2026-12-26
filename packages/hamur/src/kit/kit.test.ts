@@ -1,5 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
 import { mkdir, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -518,6 +520,12 @@ test("createResolver takes a file URL, a file or a directory", () => {
   expect(kit.createResolver(pathToFileURL(file).href).resolve("./x", "y.ts")).toBe(join(import.meta.dir, "x/y.ts"))
   expect(kit.createResolver(file).resolve("a.ts")).toBe(join(import.meta.dir, "a.ts"))
   expect(kit.createResolver(import.meta.dir).resolvePath("./kit.ts")).toBe(file)
+  const dotted = mkdtempSync(join(tmpdir(), "shop.v2-"))
+  try {
+    expect(kit.createResolver(dotted).resolve("a.ts")).toBe(join(dotted, "a.ts"))
+  } finally {
+    rmSync(dotted, { recursive: true, force: true })
+  }
 })
 
 test("extendPages edits the scanned routes; addPage appends with children", async () => {
@@ -1581,6 +1589,36 @@ test("useServerPlugins gives a frozen server plugin count and files; the registr
     expect(kit).not.toHaveProperty(name)
 })
 
+test("useServerPlugins gives no files when the count is unknown", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "server/index.ts": `import { defineServer } from "hamur/server";\nimport { list } from "./p.ts";\nexport default defineServer({ plugins: list });\n`,
+    "server/p.ts": `export const list = [() => {}];\n`,
+    "modules/one/server.ts": `import { defineServer } from "hamur/server";\nimport { a } from "./p.ts";\nexport default defineServer({ plugins: [a] });\n`,
+    "modules/one/p.ts": `export const a = () => {};\n`,
+  })
+  apps.push(app)
+  let registry: kit.DevtoolsRegistry | undefined
+  await createContext({
+    rootDir: app.root,
+    dev: true,
+    overrides: {
+      use: [
+        kit.defineModule({
+          meta: { name: "reader" },
+          setup() {
+            kit.addServer(join(app.root, "modules/one/server.ts"))
+            kit.extendDevtoolsRpc("reader:read", () => kit.useServerPlugins())
+            registry = kit.useDevtoolsRegistry()
+          },
+        })(),
+      ],
+    },
+  })
+  const seen = (await registry!.rpc.get("reader:read")!.call(undefined)) as kit.ServerPlugins
+  expect(seen).toEqual({ count: undefined, files: [] })
+})
+
 test("useDevServerConfig and setDevRuntimeConfig reach the runner's bridge with a public path and a JSON value", async () => {
   const calls: Array<[string[], unknown]> = []
   const server = { runtimeConfig: { public: { greeting: "hello" }, apiSecret: "s" } }
@@ -1900,6 +1938,35 @@ test("a server-only type template is referenced from the server tsconfig and its
   expect(server).toContain("types-server")
   expect(node).toContain("./types/everywhere.d.ts")
   expect(node).not.toContain("only-server.d.ts")
+})
+
+test("a type template outside the app context in a folder is kept, and removed once it is no longer added", async () => {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";` })
+  apps.push(app)
+  const typegen = (filenames: string[]) =>
+    createContext({
+      rootDir: app.root,
+      overrides: {
+        use: [
+          kit.defineModule({
+            meta: { name: "test" },
+            setup: () => {
+              for (const filename of filenames)
+                kit.addTypeTemplate({ filename, getContents: () => "export {};\n" }, { context: ["server"] })
+            },
+          })(),
+        ],
+      },
+    })
+  const exists = (filename: string) => Bun.file(join(app.root, ".hamur/types-templates", filename)).exists()
+  await typegen(["billing/events.d.ts", "billing/old.d.ts", "gone/all.d.ts"])
+  expect(await exists("billing/events.d.ts")).toBe(true)
+  await typegen(["billing/events.d.ts"])
+  expect(await Promise.all(["billing/events.d.ts", "billing/old.d.ts", "gone/all.d.ts"].map(exists))).toEqual([
+    true,
+    false,
+    false,
+  ])
 })
 
 test("addTypeTemplate refuses a context that is not app, server, shared or node", async () => {

@@ -24,6 +24,21 @@ test("socketKeys reads the top-level keys of the websocket literal with their va
   ])
 })
 
+test("socketKeys reads past the comments beside the options and the hooks", () => {
+  const keys = socketKeys(
+    define(
+      `/* the hooks */ {\n // of every message\n schema: { message: text }, // seconds\n ping: /* often */ 20, // last\n close() {} }`,
+    ),
+    "chat",
+    false,
+  )
+  expect([...keys!]).toEqual([
+    ["schema", "{ message: text }"],
+    ["ping", "20"],
+    ["close", ""],
+  ])
+})
+
 test("socketKeys reads nothing when websocket is not a literal or the definition is not found", () => {
   expect(socketKeys(define("hooks"), "chat", false)).toBeUndefined()
   expect(socketKeys(define("{ ...hooks } as Hooks"), "chat", false)).toBeUndefined()

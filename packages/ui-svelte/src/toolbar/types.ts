@@ -34,7 +34,7 @@ export interface ToolbarGroupState extends ToolbarRootState {}
 
 export interface ToolbarGroupProps extends PartProps<ToolbarGroupState> {
   /**
-   * When `true` all toolbar items in the group are disabled.
+   * Disables the buttons and inputs in the group. Links remain usable.
    * @default false
    */
   disabled?: boolean | undefined

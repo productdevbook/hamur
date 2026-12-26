@@ -24,9 +24,10 @@ The rules, limits and error messages behind the [Server](/server) guide. The sig
 - `handlerMiddleware` and `middleware` must be array literals, and every entry of `handlerMiddleware` an imported name, because the client stub embeds its client part.
 - `export { a, b as c } from "./x.ts"` and `export * from "./x/index.ts"` are followed to any depth.
 - A handler is `const a = defineHandler({ … })` at the top level of its file, with any name, in any folder; `server/index.ts` itself defines nothing.
+- When a file exports one handler under several names, as in `export { save, save as oldSave }`, both names share one client stub.
 - A constant, a class or a factory call in the chain fails: `server/index.ts: export "a" is not defined with defineHandler: the build reads \`const a = defineHandler({ … })\` at its definition and runs nothing`.
 - A star over a file with helpers therefore fails; name the handlers instead.
-- Two stars that provide one name fail: `server/index.ts: export "same" comes from both ./a.ts and ./b.ts; JavaScript would drop it. Name one: export { same } from "./a.ts"`.
+- An explicit export wins over stars. Two stars may lead to the same definition. If they give one name different definitions, even inside a named re-export, the build fails with `server/index.ts: export "same" comes from both ./a.ts and ./b.ts; JavaScript would drop it. Name one: export { same } from "./a.ts"`.
 - A package name fails: `a package joins with addServer` (see [Modules](/modules#the-kit)).
 - `exports` is for what the host imports from the built entry by name, such as a Durable Object class on Cloudflare (see [Deploy](/deploy/presets/cloudflare#durable-objects)). It is an object literal of names imported in this file: anything else fails with `server/index.ts: exports must be an object literal of imported names; the build reads it`.
 - A name the built entry already exports (`default`, `fetch`, `port`, `websocket`, `handler`, `close`, `listen`, `renderPage`, `middleware`, `scheduled`, `queue`, `email`, `tail`, `HamurWebSocket`) fails with `server/index.ts: exports.fetch collides with an entry export of the built server; rename it`.
@@ -493,6 +494,7 @@ The sample guards the document only. The page of `server.openapi.ui` still opens
 
 - On the `cloudflare` preset, `createFetch({ binding: "API" })` makes a client whose `/` URLs call `env.API.fetch` of a [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/), so one Worker calls another without a public request.
 - Declare the binding in `services` of the wrangler config.
+- Request memoization and `serverCache` keep a separate answer for each binding and for the local app, even when they use the same path.
 - Method, headers, body, `query`, JSON handling, `retry` and `FetchError` are those of `$fetch`; the request's host is `http://localhost`, or the origin of `event` when you pass one, and a URL that is absolute still goes to the network.
 - A name that is not in the env throws `createFetch binding "API" is not in the env`, and on any other preset the call throws `createFetch binding needs the cloudflare preset`.
 - `binding` is a `hamur/server` option only; `createFetch` of `hamur/app` does not take it.

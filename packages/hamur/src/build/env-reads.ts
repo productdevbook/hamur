@@ -90,6 +90,12 @@ function boundaryBefore(source: string, index: number): number {
   )
 }
 
+/** Whether `process` at `at` is the global, not a property of another object. */
+function globalProcess(text: string, at: number): boolean {
+  const before = text.slice(0, at).trimEnd()
+  return !before.endsWith(".") || before.endsWith("...") || /\bglobalThis\s*\??\.$/.test(before)
+}
+
 /** True when the statement holding `index`, or the head of a block around it, tests `typeof process` (and, with `server`, `import.meta.server`). */
 function guarded(source: string, index: number, server: boolean): boolean {
   const test = (text: string) => TYPEOF_PROCESS.test(text) || (server && SERVER_BRANCH.test(text))
@@ -114,7 +120,8 @@ export function scanEnvReads(source: string, options: { server?: boolean } = {})
     const open = found[2] === undefined ? -1 : found.index + found[0].indexOf(found[2], "process.env".length)
     const name = open === -1 ? found[1]! : source.slice(open + 1, open + 1 + found[3]!.length)
     if (open !== -1 && !KEY.test(name)) continue
-    if (name === "NODE_ENV" || guarded(text, found.index, options.server ?? false)) continue
+    if (name === "NODE_ENV" || !globalProcess(text, found.index)) continue
+    if (guarded(text, found.index, options.server ?? false)) continue
     const before = text.slice(0, found.index)
     const lineStart = before.lastIndexOf("\n") + 1
     reads.push({ name, line: before.split("\n").length, column: found.index - lineStart + 1 })
@@ -162,6 +169,11 @@ export async function findEnvReads(
 export const leftEnvReads = async (inputs: Iterable<string>, text: string): Promise<EnvRead[]> =>
   text.includes("process.env") ? readsLeftIn([...inputs].map((input) => [input, [text]])) : []
 
+function holdsRead(text: string, form: string): boolean {
+  for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + 1)) if (globalProcess(text, at)) return true
+  return false
+}
+
 /** `built` holds each input with the texts it was built into. */
 async function readsLeftIn(built: Iterable<readonly [input: string, texts: readonly string[]]>): Promise<EnvRead[]> {
   const reads: EnvRead[] = []
@@ -174,7 +186,7 @@ async function readsLeftIn(built: Iterable<readonly [input: string, texts: reado
     if (source === undefined) continue
     for (const read of scanEnvReads(source)) {
       const forms = [`process.env.${read.name}`, `process.env["${read.name}"]`, `process.env['${read.name}']`]
-      if (texts.some((text) => forms.some((form) => text.includes(form)))) reads.push({ file, ...read })
+      if (texts.some((text) => forms.some((form) => holdsRead(text, form)))) reads.push({ file, ...read })
     }
   }
   return reads.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)
