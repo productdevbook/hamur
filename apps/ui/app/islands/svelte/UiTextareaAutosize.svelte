@@ -3,7 +3,7 @@
   import { TextareaAutosize } from '@hamur/ui/svelte/textarea-autosize/index.js'
 </script>
 
-<Field class="w-80">
+<Field class="w-80 max-w-full">
   <FieldLabel>Message</FieldLabel>
   <TextareaAutosize
     name="message"

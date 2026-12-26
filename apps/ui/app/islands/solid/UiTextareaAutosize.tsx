@@ -3,7 +3,7 @@ import { TextareaAutosize } from '@hamur/ui/solid/textarea-autosize'
 
 export default function TextareaAutosizeDemo() {
   return (
-    <Field class="w-80">
+    <Field class="w-80 max-w-full">
       <FieldLabel>Message</FieldLabel>
       <TextareaAutosize
         name="message"

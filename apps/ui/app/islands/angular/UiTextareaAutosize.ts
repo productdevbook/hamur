@@ -6,7 +6,7 @@ import { TextareaAutosize } from '@hamur/ui/angular/textarea-autosize/textarea-a
   selector: 'ui-textarea-autosize-demo',
   imports: [Field, FieldDescription, FieldLabel, TextareaAutosize],
   template: `
-    <div uiField class="w-80">
+    <div uiField class="w-80 max-w-full">
       <label uiFieldLabel>Message</label>
       <textarea
         uiTextareaAutosize
