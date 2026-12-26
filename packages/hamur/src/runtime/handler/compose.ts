@@ -98,7 +98,7 @@ export function compose<C>(steps: readonly PlanStep<C>[], end: Composed<C> = toT
         return wait.then((value) =>
           value === undefined ? resume(ctx, tail, i + 1) : value === NEXT_STAGE ? end(ctx, tail) : value,
         )
-      return answer
+      return answer as Response
     }
     return end(ctx, tail)
   }
