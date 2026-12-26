@@ -5,7 +5,7 @@ import { bodyBytes, declaredAbove } from "../server/body.ts"
 import { inputOf, eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
-import { toRecord } from "../shared/entries.ts"
+import { readQuery, type QueryRecord } from "../shared/query.ts"
 import type { MaybePromise } from "../shared/ready.ts"
 import type { TaintCheck } from "../shared/stringify.ts"
 
@@ -94,11 +94,11 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
-function queryOf(url: string): Record<string, unknown> | undefined {
+function queryOf(url: string, read?: QueryRecord): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
   if (start === -1 || (hash !== -1 && hash < start)) return undefined
-  return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
+  return readQuery(url.slice(start, hash === -1 ? undefined : hash), read)
 }
 
 function refused(event: HamurEvent): never {
@@ -159,11 +159,17 @@ export class RouteInput implements SourcedInput {
   /** Neither the path nor the query gave a field. */
   readonly #bare: boolean
 
-  constructor(event: HamurEvent, params: Record<string, string | string[]>, route: string, body: boolean) {
+  constructor(
+    event: HamurEvent,
+    params: Record<string, string | string[]>,
+    route: string,
+    body: boolean,
+    read?: QueryRecord,
+  ) {
     const fields: Record<string, unknown> = {}
     this.input = fields
     this.#params = params
-    this.#query = queryOf(inputOf(event).url)
+    this.#query = queryOf(inputOf(event).url, read)
     this.#route = route
     this.#body = body
     const placed = !isEmpty(params)
