@@ -1867,7 +1867,7 @@ function createMenuFiltering({
   store: MenuRuntimeStore
   effects: Effects
   options(): Props
-  renderer(): MenuRenderer
+  renderer(): MenuRenderer & { stashedText?(element: Element): string | undefined }
   parent: MenuParentState
   parentRuntime: MenuParentRuntime | null
   local: { pointerModality: boolean; openToLast: boolean; virtualPress: boolean }
@@ -2149,7 +2149,8 @@ function createMenuFiltering({
         getText: () => {
           const label = part.props.label as string | undefined
           if (label != null) return label
-          if (created.element) created.text = created.element.textContent ?? ''
+          if (!created.element) return renderer().stashedText?.(element) ?? created.text
+          created.text = created.element.textContent ?? ''
           return created.text
         },
       })

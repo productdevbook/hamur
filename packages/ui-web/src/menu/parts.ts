@@ -9,7 +9,7 @@ import { awakeApi } from '@hamur/ui-core/primitive/index'
 import { afterAnimations } from '@hamur/ui-dom/popups/animations'
 import type { MenubarApi } from '@hamur/ui-dom/menubar'
 import { keyOf } from '../internals/composite'
-import { instanceOf, parentOf } from '../internals/primitive'
+import { instanceOf, parentOf, stashes } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 
@@ -61,6 +61,7 @@ function linkOf(host: Element): MenuParentLink | null {
 /** What the root's renderer carries: its id, the menu or menubar it is nested in. */
 export const menuRenderer = (kind: 'menu' | 'context-menu') => (host: Element) => ({
   rootId: host.id || keyOf(host),
+  stashedText: (element: Element) => stashes.get(element)?.textContent,
   get parent() {
     return kind === 'menu' || host.localName === SUBMENU_ROOT ? linkOf(host) : null
   },
@@ -126,15 +127,9 @@ const item = (control?: boolean): PartHooks => ({
     key: keyed(host, control ? host.firstElementChild : null),
     filterGroup: groupKey(host),
   }),
-  bind(element, instance, { host }) {
-    const key = keyed(host, control ? host.firstElementChild : null)
-    const api = instance.api as unknown as { itemChildrenText?(key: string, text: string): void }
-    api?.itemChildrenText?.(key, host.textContent?.trim() ?? '')
-  },
 })
 
 const checkbox: PartHooks = {
-  ...item(),
   options: (host) => ({
     ...item().options!(host),
     onCheckedChange: change(host as never, 'onCheckedChange', 'checkedchange'),
@@ -151,7 +146,6 @@ const radioItem: PartHooks = {
       group: group ? keyed(group) : undefined,
     }
   },
-  bind: item().bind,
 }
 
 const group = (radio: boolean): PartHooks => ({
