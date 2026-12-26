@@ -1,6 +1,7 @@
 // The Image and Fallback call the primitive's api over their life, after the part was evaluated with its props.
 import { untrack } from 'svelte'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
+import { useEffectOn } from '../internals/effects.svelte'
 import { useInstance } from '../internals/primitive.svelte'
 
 type Props = Record<string | symbol, any>
@@ -29,12 +30,21 @@ export function useAvatarImage(slotProps: () => Props, restProps: () => Props) {
   }
 
   $effect(() => api().mountImage())
-  $effect(() => {
-    const own = slot()
-    void [own.src, own.srcSet, own.sizes, own.crossOrigin, own.referrerPolicy, own.keepMounted]
-    void restProps().render
-    return untrack(() => api().image())
-  })
+  useEffectOn(
+    () => {
+      const { src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted } = slot()
+      return [
+        src,
+        srcSet,
+        sizes,
+        crossOrigin,
+        referrerPolicy,
+        keepMounted,
+        keepMounted ? restProps().render : undefined,
+      ]
+    },
+    () => api().image(),
+  )
   return { slot, rest }
 }
 
