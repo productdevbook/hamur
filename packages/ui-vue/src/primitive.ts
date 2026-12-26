@@ -62,6 +62,7 @@ import {
   isHeld,
   slotEventTypes as typesOf,
 } from '@hamur/ui-dom/primitive/index'
+import { textareaContent } from '@hamur/ui-dom/primitive/attributes'
 import type { Unbind } from '@hamur/ui-dom/primitive/index'
 import { controls as fullControls } from '@hamur/ui-dom/primitive/controls'
 import type { PartControls } from '@hamur/ui-dom/primitive/controls'
@@ -707,9 +708,7 @@ export const makePart = (controls?: PartControls) =>
           ].join(' ')
         }
       }
-      if (id !== undefined) {
-        element.id = id
-      }
+      if (id !== undefined) element.id = id
       // The same object while nothing it holds changes (a `render` function may compare it).
       const state = (
         lastState && same(lastState, result.state as Props) ? lastState : result.state
@@ -735,6 +734,7 @@ export const makePart = (controls?: PartControls) =>
       // A component given by `render` that shows or hides itself updates alone: its ref is not called.
       if (render) element.onVnodeUpdated = () => (setRef(), attach())
       if (!render && tagName === 'button') element.type ??= 'button'
+      if (server && !render && tagName === 'textarea') element.value = textareaContent(element.value)
       const content = children?.({ state })
       const node =
         typeof render === 'function'
