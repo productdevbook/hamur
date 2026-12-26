@@ -845,9 +845,9 @@
     "to": 13095
   },
   "next-react/scheduler": {
-    "decision": "183",
-    "from": 28748,
-    "to": 40158
+    "decision": "819",
+    "from": 39617,
+    "to": 40062
   },
   "next-react/scroll-area": {
     "decision": "183",
@@ -866,8 +866,8 @@
   },
   "next-react/select": {
     "decision": "819",
-    "from": 76349,
-    "to": 77209
+    "from": 77209,
+    "to": 78001
   },
   "next-react/signature-pad": {
     "decision": "183",
@@ -2515,9 +2515,9 @@
     "to": 12873
   },
   "solid/scheduler": {
-    "decision": "183",
-    "from": 30131,
-    "to": 40801
+    "decision": "819",
+    "from": 40898,
+    "to": 41314
   },
   "solid/scroll-area": {
     "decision": "183",
@@ -2555,9 +2555,9 @@
     "to": 31636
   },
   "solid/sortable-list": {
-    "decision": "210",
-    "from": 32127,
-    "to": 32582
+    "decision": "819",
+    "from": 32582,
+    "to": 32916
   },
   "solid/splitter": {
     "decision": "819",
@@ -3633,5 +3633,15 @@
     "decision": "819",
     "from": 52667,
     "to": 53488
+  },
+  "solid/repeater": {
+    "decision": "819",
+    "from": 33493,
+    "to": 33832
+  },
+  "solid/wheel-picker": {
+    "decision": "819",
+    "from": 23383,
+    "to": 23629
   }
 }
