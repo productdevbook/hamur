@@ -235,6 +235,7 @@ describe('build-registry', () => {
       'emoji-picker',
       'image-compare',
       'animated-image',
+      'camera-capture',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

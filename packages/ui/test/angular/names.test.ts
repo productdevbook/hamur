@@ -88,6 +88,7 @@ const hamurUiOnly = [
   'skip-nav-link',
   'overflow-list',
   'animated-image',
+  'camera-capture',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1548,6 +1549,10 @@ describe('Angular names', () => {
     {
       file: 'angular/animated-image/animated-image.ts',
       selectors: ['[uiAnimatedImage]', '[uiAnimatedImagePlayControl]', '[uiAnimatedImageImage]', '[uiAnimatedImageStill]', '[uiAnimatedImagePicture]', '[uiAnimatedImageSource]'],
+    },
+    {
+      file: 'angular/camera-capture/camera-capture.ts',
+      selectors: ['[uiCameraCapture]', '[uiCameraCaptureVideo]', '[uiCameraCapturePreview]', '[uiCameraCaptureStartTrigger]', '[uiCameraCaptureCaptureTrigger]', '[uiCameraCaptureConfirmTrigger]', '[uiCameraCaptureRetakeTrigger]', '[uiCameraCaptureStopTrigger]', '[uiCameraCaptureDeviceSelect]', '[uiCameraCaptureErrorMessage]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

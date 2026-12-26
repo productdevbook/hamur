@@ -2035,6 +2035,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'camera-capture',
+    title: 'Camera Capture',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['capture-trigger', 'confirm-trigger', 'device-select', 'error-message', 'preview', 'retake-trigger', 'start-trigger', 'stop-trigger', 'video'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

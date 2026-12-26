@@ -141,6 +141,13 @@
         "0.1.0": "20d722a654b5ed973817747df8acb4c7908ef1adc67a9a915db4d8f0727d7563"
       }
     },
+    "camera-capture": {
+      "version": "0.1.0",
+      "hash": "11cce32d3986089c8eccf8b435e8755bd546b41986896f35520090b75975623e",
+      "versions": {
+        "0.1.0": "11cce32d3986089c8eccf8b435e8755bd546b41986896f35520090b75975623e"
+      }
+    },
     "card": {
       "version": "0.1.0",
       "hash": "44af304254e7797bfe622bdc2b364f465f7c7ef47a1b4059858de682013823c3",
@@ -1457,6 +1464,13 @@
       "hash": "536cc728edf6d1f4b59ad27965fedf5e57c8b2f365fa443209301b427e25920b",
       "versions": {
         "0.1.0": "536cc728edf6d1f4b59ad27965fedf5e57c8b2f365fa443209301b427e25920b"
+      }
+    },
+    "camera-capture": {
+      "version": "0.1.0",
+      "hash": "cfaa113dae6b2ca3ebd57005876a4a9c975f7fc6521090b818205731cdf9fae0",
+      "versions": {
+        "0.1.0": "cfaa113dae6b2ca3ebd57005876a4a9c975f7fc6521090b818205731cdf9fae0"
       }
     },
     "card": {
@@ -2777,6 +2791,13 @@
         "0.1.0": "28ea0e91472e3ed2cbdc9229945d56a9c3260f2c0a83bc496e7bef5547e1137c"
       }
     },
+    "camera-capture": {
+      "version": "0.1.0",
+      "hash": "d6fcf99ac9db7f66f0209204030a59844a61be5264f2eafb3382d55c45ce2e33",
+      "versions": {
+        "0.1.0": "d6fcf99ac9db7f66f0209204030a59844a61be5264f2eafb3382d55c45ce2e33"
+      }
+    },
     "card": {
       "version": "0.1.0",
       "hash": "b9f99069537ef459cc1976f4273bcb26a20ea580fd9c54a889bcdaf2f60785e7",
@@ -4095,6 +4116,13 @@
         "0.1.0": "05446f47556b47f67dbfee8bd5a513249656092a6f478351e5e3915d51e09e8a"
       }
     },
+    "camera-capture": {
+      "version": "0.1.0",
+      "hash": "09805b2c85c3cfc9b6b24e7d7ef15ed5e56a43a3cd9c1aac711d46df1a66718b",
+      "versions": {
+        "0.1.0": "09805b2c85c3cfc9b6b24e7d7ef15ed5e56a43a3cd9c1aac711d46df1a66718b"
+      }
+    },
     "card": {
       "version": "0.1.0",
       "hash": "24ad96fb1c09f8afe162125dd2ddf037193f7825b4cc35346f9196dc981204fc",
@@ -5411,6 +5439,13 @@
       "hash": "339742da2b33337047fc867bac27346aa5730420f7c22773d2f033f7147f7d88",
       "versions": {
         "0.1.0": "339742da2b33337047fc867bac27346aa5730420f7c22773d2f033f7147f7d88"
+      }
+    },
+    "camera-capture": {
+      "version": "0.1.0",
+      "hash": "c7017a66c11c8a2062cd7db3dce2dbef8036f753d374b4e815145325773fa5c9",
+      "versions": {
+        "0.1.0": "c7017a66c11c8a2062cd7db3dce2dbef8036f753d374b4e815145325773fa5c9"
       }
     },
     "card": {

@@ -99,6 +99,7 @@ const baseUiOnly = [
   'skip-nav-link',
   'overflow-list',
   'animated-image',
+  'camera-capture',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
