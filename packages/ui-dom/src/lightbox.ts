@@ -663,9 +663,19 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     if (!target.disabled) goTo(target.value, reason, event, trigger)
   }
 
+  function requestZoom(next: number, reason: string, event?: Event) {
+    const before = zoom()
+    const slide = index()
+    if (!changeZoom(next, reason, event)) return
+    context.timeout(() => {
+      if (isOpen() && index() === slide && zoom() !== before) {
+        liveStatus.announce(getLightboxZoomText(labels(), zoom()))
+      }
+    }, 0)
+  }
+
   function zoomStep(direction: 1 | -1, reason: string, event?: Event) {
-    const next = zoom() + direction * options().zoomStep
-    if (changeZoom(next, reason, event)) liveStatus.announce(getLightboxZoomText(labels(), zoom()))
+    requestZoom(zoom() + direction * options().zoomStep, reason, event)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -996,9 +1006,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       case 'zoom': {
         event.preventDefault()
         if (action.to === 'fit') {
-          if (changeZoom(1, REASONS.keyboard, event)) {
-            liveStatus.announce(getLightboxZoomText(labels(), 1))
-          }
+          requestZoom(1, REASONS.keyboard, event)
         } else if (currentIsLoadedImage(state(), options())) {
           zoomStep(action.to === 'in' ? 1 : -1, REASONS.keyboard, event)
         }

@@ -298,6 +298,21 @@ describe('Lightbox', () => {
   })
 
   describe('zoom', () => {
+    it('announces the zoom chosen by the app after a zoom step', async () => {
+      function Controlled() {
+        const [zoom, setZoom] = React.useState(1)
+        const rootProps = { defaultOpen: true, zoom, onZoomChange: () => setZoom(2) }
+        return <Gallery rootProps={rootProps} />
+      }
+      const { user } = await render(<Controlled />)
+      await loaded(0)
+      await user.click(byId('zoom-in'))
+      expect(byId('image-0').style.getPropertyValue('--lightbox-zoom')).toBe('2')
+      await waitFor(() => {
+        expect(byId('popup').querySelector('[role="status"]')).toHaveTextContent('200%')
+      })
+    })
+
     it('updates the image transform when the controlled zoom changes', async () => {
       let setZoom!: (zoom: number) => void
       function Controlled() {
