@@ -271,7 +271,10 @@ export function bindPart(
   unbind.update = (next) => {
     const changed = current !== next
     current = next
-    if (changed && watchers && instance.awake) for (const fn of [...watchers]) fn()
+    if (changed && watchers && instance.awake) {
+      const snapshot = [...watchers]
+      for (const fn of snapshot) fn()
+    }
     if (instance.awake) writeLive()
   }
   const cancelWake = instance.whenAwake(() => {
