@@ -45,6 +45,7 @@ import type { PublicPatch } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
 import { devKeyWarnedFile, inspectorTarget, type DevInspector } from "./runner-protocol.ts"
 import {
+  COMPILE_HEADER,
   PUBLIC_PATCH_FILE,
   type DevServerRoutes,
   type DevtoolsMessage,
@@ -125,9 +126,9 @@ export interface SsrProcessOptions {
   onBrkSpawned?: () => void
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
-  onRender?: (url: string, error: WorkerResponse["error"]) => void
-  /** Called with each read that ended in a render of `url` (`compile_route`). */
-  onRead?: (url: string, run: ReadRun) => void
+  onRender?: (url: string, error: WorkerResponse["error"], compile?: string) => void
+  /** Called with each read that ended in the `compile_route` render `compile`. */
+  onRead?: (compile: string, run: ReadRun) => void
   /**
    * Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches;
    * `quiet` resolves when its background build may take the thread.
@@ -730,7 +731,7 @@ export function createSsrWorkers(
         if ("taskRunCancelled" in data)
           return taskRuns.answer(data.taskRunCancelled.id, data.taskRunCancelled.cancelled)
         if ("spans" in data) return kitState(hamur).devSpans?.add(data.spans)
-        if ("read" in data) return processOptions.onRead?.(data.url, data.read)
+        if ("read" in data) return processOptions.onRead?.(data.compile, data.read)
         if ("hooks" in data) {
           for (const done of generation.hooks.splice(0)) done(data.hooks)
           return
@@ -1028,7 +1029,7 @@ export function createSsrWorkers(
         if (request.signal.aborted) leave()
         else request.signal.addEventListener("abort", leave, { once: true })
       }
-      processOptions.onRender?.(request.url, response.error)
+      processOptions.onRender?.(request.url, response.error, request.headers.get(COMPILE_HEADER) ?? undefined)
       return new Response(request.method === "HEAD" ? null : answer, {
         status: response.status,
         headers: response.headers,

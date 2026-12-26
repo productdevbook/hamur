@@ -24,6 +24,7 @@ const server = Bun.serve({
     ...dev.routes,
     "/health": new Response("ok"),
     "/host/results": () => Response.json(results),
+    "/host/exit-listeners": () => new Response(String(process.listenerCount("exit"))),
     "/host/close": async () => {
       await dev.close();
       return new Response("closed");
@@ -248,7 +249,10 @@ test.skipIf(!linux)(
     expect(await (await fetch(origin + "/health")).text()).toBe("ok")
 
     expect((await marked(marker, host.pid)).length).toBeGreaterThan(0)
+    const listeners = async () => Number(await (await fetch(origin + "/host/exit-listeners")).text())
+    const held = await listeners()
     expect(await (await fetch(origin + "/host/close")).text()).toBe("closed")
+    expect(await listeners()).toBeLessThan(held)
     await until(
       () => marked(marker, host.pid),
       (left) => left.length === 0,

@@ -244,10 +244,26 @@ export interface RunDevHooks {
   onSignals?(): void
 }
 
-export async function runDev(
+export async function runDev(options: RunnerOptions, start: DevStart, hooks: RunDevHooks = {}): Promise<DevParts> {
+  /** What the run added to the process, taken back by its `close` or by a start that failed. */
+  const added: (() => void)[] = []
+  const release = () => {
+    for (const remove of added.splice(0)) remove()
+  }
+  try {
+    return await startDev(options, start, hooks, added, release)
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
+async function startDev(
   options: RunnerOptions,
   { config, files: restartFiles }: DevStart,
-  { embedded = false, onSignals }: RunDevHooks = {},
+  { embedded = false, onSignals }: RunDevHooks,
+  added: (() => void)[],
+  release: () => void,
 ): Promise<DevParts> {
   const startedAt = Date.now()
   const devToken = process.env[DEV_TOKEN_ENV] || createDevToken()
@@ -424,7 +440,7 @@ export async function runDev(
   const shell = (await import(shellFile)).default
 
   const logs = createLogBuffer()
-  addBuildLogSink({ write: (record) => logs.add(toWire(record)) })
+  added.push(addBuildLogSink({ write: (record) => logs.add(toWire(record)) }))
   const logEnv = readLogEnv(process.env)
   const logFormat = logEnv.format === undefined ? "pretty" : logEnv.format
   const plain = options.format === "agent"
@@ -494,7 +510,9 @@ export async function runDev(
     },
   })
   kitState(hamur).devProcessRunner = processes
-  process.on("exit", () => processes.killNow())
+  const killProcesses = () => processes.killNow()
+  process.on("exit", killProcesses)
+  added.push(() => process.off("exit", killProcesses))
   let builtAt = Date.now()
   const started = performance.now()
   const debuggerLine = options.inspect ? "Debugger: " + inspectorUrl(options.inspect) : undefined
@@ -969,7 +987,11 @@ export async function runDev(
         } finally {
           // The returned promise stays pending while a handler awaits its own `fetch(shellUrl)`, and nothing else holds the event loop, so awaiting it exits 0.
           void server?.stop(true)
-          await ssr.close()
+          try {
+            await ssr.close()
+          } finally {
+            release()
+          }
         }
       }
     })()

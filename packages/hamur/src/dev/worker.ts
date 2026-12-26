@@ -46,6 +46,7 @@ import {
 } from "./overlay.ts"
 import {
   applyPublicPatches,
+  COMPILE_HEADER,
   PUBLIC_PATCH_FILE,
   type RunnerMessage,
   type SocketCommand,
@@ -141,7 +142,7 @@ export function listen(
 ): void {
   const hookStats = createHookStats()
   const hooks = createHooks<ServerHooks & AppHooks>({ wrap: hookStats.wrap })
-  const clientTags = new AsyncLocalStorage<{ tags: string; url: string; error?: unknown }>()
+  const clientTags = new AsyncLocalStorage<{ tags: string; url: string; compile?: string; error?: unknown }>()
   hooks.hook("render:html", (parts) => {
     const tags = clientTags.getStore()?.tags
     if (tags) parts.head.push(tags)
@@ -223,8 +224,8 @@ export function listen(
     devLinkCheck,
     ...(devFetchLog ? { devFetchLog } : {}),
     devReads(run) {
-      const url = clientTags.getStore()?.url
-      if (url !== undefined) post({ url, read: "input" in run ? { ...run, input: jsonOf(run.input) } : run })
+      const compile = clientTags.getStore()?.compile
+      if (compile !== undefined) post({ compile, read: "input" in run ? { ...run, input: jsonOf(run.input) } : run })
     },
     devScripts: [OVERLAY_HOOK_SOURCE],
     asyncContext: () => new AsyncLocalStorage(),
@@ -305,7 +306,12 @@ export function listen(
       body: data.body,
       signal: gone.signal,
     })
-    const store: { tags: string; url: string; error?: unknown } = { tags: data.clientTags, url: data.url }
+    const compile = request.headers.get(COMPILE_HEADER) ?? undefined
+    const store: { tags: string; url: string; compile?: string; error?: unknown } = {
+      tags: data.clientTags,
+      url: data.url,
+      compile,
+    }
     let upgrade: WorkerResponse["upgrade"]
     const platform = {
       address: data.address,
