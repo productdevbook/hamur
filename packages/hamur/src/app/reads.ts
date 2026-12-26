@@ -5,7 +5,7 @@ import { decided } from "./deciding.ts"
 import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
 import { watchSlowRead } from "./dev-warn.ts"
 import { createError } from "./error.ts"
-import { createReadCache, type ReadCacheEntry } from "./read-cache.ts"
+import { createReadCache, READ_CACHE_LIMIT, type ReadCacheEntry } from "./read-cache.ts"
 import { pastCache } from "./function-page.ts"
 import type { ReadContext, Reads } from "./read.ts"
 import {
@@ -540,8 +540,11 @@ export function createPageReads({
     }
     run.value.then(
       (data) => {
-        if (run.answered && (answered.get(key)?.order ?? 0) < run.order)
+        if (run.answered && (answered.get(key)?.order ?? 0) < run.order) {
+          answered.delete(key)
           answered.set(key, { key, drops: run.drops, order: run.order })
+          if (answered.size > READ_CACHE_LIMIT) answered.delete(answered.keys().next().value!)
+        }
         if (!leaves(data)) run.given = true
         ended(leaves(data) ? "left" : undefined)
       },
