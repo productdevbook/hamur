@@ -596,6 +596,13 @@
         "0.1.0": "a7a945e205fc0a4249100fb43b8d984474f552c7c07f35cc22b08bab9f06f5ed"
       }
     },
+    "link-card": {
+      "version": "0.1.0",
+      "hash": "22d0b9b7a4c60fd6bb5203fe21beacfa2b80855cfcf5fa1e42101475ae9dedd5",
+      "versions": {
+        "0.1.0": "22d0b9b7a4c60fd6bb5203fe21beacfa2b80855cfcf5fa1e42101475ae9dedd5"
+      }
+    },
     "listbox": {
       "version": "0.1.2",
       "hash": "4916f6be108904b3ce4a85d8d2cc31a98d685f2de9cfaabe39e5d9277df2f362",
@@ -1940,6 +1947,13 @@
       "hash": "3b4f120755f5d1118e08e4bae9980410a48de4c882a01fe824d7d980c3ac3304",
       "versions": {
         "0.1.0": "3b4f120755f5d1118e08e4bae9980410a48de4c882a01fe824d7d980c3ac3304"
+      }
+    },
+    "link-card": {
+      "version": "0.1.0",
+      "hash": "fbb9f69b7185c30bd244a0a26bfe96791b8b877d4fe3355c690a9a3f802cbe17",
+      "versions": {
+        "0.1.0": "fbb9f69b7185c30bd244a0a26bfe96791b8b877d4fe3355c690a9a3f802cbe17"
       }
     },
     "listbox": {
@@ -3288,6 +3302,13 @@
         "0.1.0": "1a5984c0576eeaaeb0259756d7ef185d56e861e44edd620d2026e2a1b86c4bba"
       }
     },
+    "link-card": {
+      "version": "0.1.0",
+      "hash": "8f84f7f6ceab2e7d85226d08d3e04a43d86338e46a8c8d384efdb1d1c0626b94",
+      "versions": {
+        "0.1.0": "8f84f7f6ceab2e7d85226d08d3e04a43d86338e46a8c8d384efdb1d1c0626b94"
+      }
+    },
     "listbox": {
       "version": "0.1.2",
       "hash": "09db76d29806b7003851e1da348f6054dce0b2cea61477cbc1b48e60c0afcda4",
@@ -4634,6 +4655,13 @@
         "0.1.0": "0ddf7063f1bf899ce6702322e85c08195d973974f781d75f3c4d1af0b4d6927d"
       }
     },
+    "link-card": {
+      "version": "0.1.0",
+      "hash": "f525eef90b68ed51dca1d5dd3bfc114402421e43f38e41e4774e42f56952207d",
+      "versions": {
+        "0.1.0": "f525eef90b68ed51dca1d5dd3bfc114402421e43f38e41e4774e42f56952207d"
+      }
+    },
     "listbox": {
       "version": "0.1.2",
       "hash": "e6dc33522600ed50722b3290ee8e94141e223783aaee68893b26d25b65f885cc",
@@ -5978,6 +6006,13 @@
       "hash": "bc13b971cab2ed711154ca4ea97d78cb11a12291ed32b89d136cb1f7ec0e33f3",
       "versions": {
         "0.1.0": "bc13b971cab2ed711154ca4ea97d78cb11a12291ed32b89d136cb1f7ec0e33f3"
+      }
+    },
+    "link-card": {
+      "version": "0.1.0",
+      "hash": "7b8d3cca601a1d3b374072dd85da24d0113a61c5012da925cb1d0b6546c2b80d",
+      "versions": {
+        "0.1.0": "7b8d3cca601a1d3b374072dd85da24d0113a61c5012da925cb1d0b6546c2b80d"
       }
     },
     "listbox": {

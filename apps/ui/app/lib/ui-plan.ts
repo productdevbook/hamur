@@ -131,6 +131,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'bottom-navigation',
       'drill-down-menu',
       'header',
+      'link-card',
       'infinite-scroll',
     ],
   },
