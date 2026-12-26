@@ -359,6 +359,7 @@ export class SplitterController {
    */
   sync() {
     const params = this.getParams()
+    if (this.drag && !this.getSeparatorValues(this.drag.element)) this.endDrag()
     const { panels, value } = params
     const keys = panels.map((panel) => panel.key)
     const size = this.metrics?.size ?? null
@@ -718,8 +719,7 @@ export class SplitterController {
     }
   }
 
-  /** Ends a drag and commits what it applied, if anything. */
-  private endDrag(event: Event) {
+  private endDrag(event?: Event) {
     const drag = this.drag!
     this.drag = null
     this.dragWindow?.removeEventListener('blur', this.handleWindowBlur)
@@ -733,7 +733,7 @@ export class SplitterController {
     }
     const params = this.getParams()
     params.setDragging(null)
-    if (drag.value) {
+    if (event && drag.value) {
       params.commit(drag.value, this.details(drag.value, REASONS.drag, event, drag.element))
     }
   }
