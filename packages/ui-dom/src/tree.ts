@@ -63,6 +63,7 @@ import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
+import { watchItemMoves } from './document-order'
 import { LiveStatus } from './live-status'
 import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
@@ -2609,6 +2610,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
     },
     attachRoot(element) {
       controller.setRootElement(element)
+      const stopMoves = watchItemMoves(element, () => controller.itemChanged())
       context.set('mounted', true)
       let highlighted = options().highlightedValue
       controller.highlightValue(highlighted)
@@ -2653,6 +2655,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
         }
       })
       return () => {
+        stopMoves?.()
         stop()
         setActionsRef(ref, null)
         controller.setRootElement(null)

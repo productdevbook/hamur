@@ -394,6 +394,18 @@ describe('<Tree />', () => {
   const { render } = createRenderer()
 
   describe('roles and ARIA', () => {
+    it('updates positions and navigation for keyed siblings reordered below focus', async () => {
+      const { user, setProps } = await render(<Files />)
+
+      await user.tab()
+      expect(item('docs')).toHaveFocus()
+      await setProps({ roots: ['docs', 'readme', 'reports'] })
+      await settle()
+      expect(item('readme')).toHaveAttribute('aria-posinset', '2')
+      await user.keyboard('{ArrowDown}')
+      expect(item('readme')).toHaveFocus()
+    })
+
     it('the tree has role="tree", is named by its Field.Label, and every item has role="treeitem", aria-level, aria-posinset and aria-setsize matching its place', async () => {
       await render(
         <Field.Root>
