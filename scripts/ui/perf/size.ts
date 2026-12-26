@@ -51,19 +51,19 @@ export interface Column {
 }
 
 export const columns: Column[] = [
-  { id: 'next-react', label: 'Next React', pkg: '@hamur/ui-react', plugins: () => [react()] },
+  { id: 'next-react', label: 'Next React', pkg: '@hamur/ui-react', plugins: () => react() },
   { id: 'vue', label: 'Vue', pkg: '@hamur/ui-vue', plugins: () => [] },
-  { id: 'svelte', label: 'Svelte', pkg: '@hamur/ui-svelte', plugins: () => [svelte()] },
+  { id: 'svelte', label: 'Svelte', pkg: '@hamur/ui-svelte', plugins: () => svelte() },
   {
     id: 'angular',
     label: 'Angular',
     pkg: '@hamur/ui-angular',
     plugins: () => [
-      angular({
+      ...angular({
         jit: false,
         tsconfig: resolve(DIR, 'tsconfig.json'),
         workspaceRoot: DIR,
-      }) as Plugin,
+      }),
     ],
   },
   // The client build: the plugin resolves the `solid` condition (the shipped sources) and compiles
@@ -141,7 +141,7 @@ function runtimeEntries(): Record<string, { code: string; plugins: Plugin[] }> {
   return {
     react: {
       code: `import { createRoot } from 'react-dom/client'\nimport { createElement } from 'react'\ncreateRoot(document.body).render(createElement('div'))\n`,
-      plugins: [react()],
+      plugins: react(),
     },
     vue: {
       code: `import { createApp, h } from 'vue'\ncreateApp({ render: () => h('div') }).mount(document.body)\n`,
@@ -149,16 +149,16 @@ function runtimeEntries(): Record<string, { code: string; plugins: Plugin[] }> {
     },
     svelte: {
       code: `import { mount } from 'svelte'\nimport Empty from './Empty.svelte'\nmount(Empty, { target: document.body })\n`,
-      plugins: [svelte()],
+      plugins: svelte(),
     },
     angular: {
       code: `import { Component, provideZonelessChangeDetection } from '@angular/core'\nimport { bootstrapApplication } from '@angular/platform-browser'\n@Component({ selector: 'app-root', template: '<div></div>' })\nclass Root {}\nbootstrapApplication(Root, { providers: [provideZonelessChangeDetection()] })\n`,
       plugins: [
-        angular({
+        ...angular({
           jit: false,
           tsconfig: resolve(DIR, 'tsconfig.json'),
           workspaceRoot: DIR,
-        }) as Plugin,
+        }),
       ],
     },
     solid: {

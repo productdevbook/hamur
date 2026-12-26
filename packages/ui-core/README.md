@@ -182,23 +182,20 @@ that no option gives switches of the state space.
 
 ## Agent bridge
 
-`src/agent/` (BN-455) is the bridge's logic over the instance registry, with no DOM read:
-`createBridge({ reader, allow, timeout })` gives `snapshot()`, `query({ text, within, kind })` and
-`act({ steps })`; the page's facts (visibility, the `data-agent-*` marks, accessible names, document
-order, a press) come from the `PageReader` dom's `createPageReader` implements. Actions come only
-from a primitive's `agent.actions`: a controlled key is `set<Key>` (the api's `~change`, run on
-`instance.as('agent')`), an api member keeps its name, and `actionSpecs` writes each one's argument
-schema from the descriptors (`descriptorSchema`: a `value` gives its own `schema`), which
-`checkSchema` checks before any call. `agentTools(primitives)` gives the three tools' input schemas.
-Each entry's `parts` (BN-545) lists its rendered parts with a role or an ARIA state, `{ slot, role,
-aria }`, evaluated from the slots' `attrs` through the kernel (`aria` keys without `aria-`; id
-references, `aria-label` and `aria-description` left out; a part with `aria-hidden="true"` left
-out; values redacted inside `data-agent-secret`). `actFor(agent)` runs `act` with a caller's
-`allow` after the agent's own and a `signal` that cancels a waiting step, for dom's
-`registerTools`.
-While a step runs, `realm.source` is `'agent'`, so a change that does not go through the agent's
-context carries the source too. Nothing a component imports reaches `src/agent/`; it is reached
-through `@hamur/ui-core/agent/index` and dom's `createAgent`.
+`@hamur/ui-core/agent/index` provides `createBridge({ reader, allow, timeout })`. A page reader supplies
+visibility, marks, accessible names, document order and presses. The bridge tracks live instances,
+checks the manifest, validates steps and returns only bounded public data. A change runs with
+`realm.source` set to `'agent'`. The bridge checks the resulting value after rendering.
+
+Declare each component and child in `src/agent/manifest.ts`. Use the shared `none` policy until a
+component has reviewed actions. Only Switch and Checkbox expose `setChecked({ checked: boolean })`
+and only Popover exposes `setOpen({ open: boolean })`. Presses are limited to their declared slots.
+`agentTools()` describes all three tools before any component mounts. A primitive's inline
+`agent` field grants no authority.
+
+`bun scripts/ui/check-agent.ts` runs in `test-all` and compares policies with public entries,
+documentation and primitive exports. Run `agent-size.ts` from `scripts/ui/perf` with the same
+preloads as the size suite to compare production pages with and without the bridge export.
 
 ## Defaults
 
