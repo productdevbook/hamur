@@ -648,7 +648,9 @@ function matchesTarget(pattern: string, path: string, caseSensitive: boolean): b
 
 /** The `redirect` and `rewrite` of a key that matches their target only because case is ignored, where it would answer again without end. */
 function ownPathProblems(key: string, rule: RuleEntry, baseURL: unknown): string[] {
-  const { pattern } = splitRuleKey(key)
+  const { method, pattern } = splitRuleKey(key)
+  // A 303 turns the request into a GET, which a key of another method does not match.
+  const seeOther = method !== undefined && method !== "GET" && method !== "HEAD"
   const base = typeof baseURL === "string" ? `/${baseURL}/`.replace(/\/{2,}/g, "/") : "/"
   const { redirect, rewrite, when } = rule
   const readsQuery = [...(when?.has ?? []), ...(when?.missing ?? [])].some(({ type }) => type === "query")
@@ -658,6 +660,7 @@ function ownPathProblems(key: string, rule: RuleEntry, baseURL: unknown): string
   ] as const
   return targets.flatMap(([name, to, below]) => {
     if (typeof to !== "string" || !/^\/(?![\\/])/.test(to)) return []
+    if (name === "redirect" && seeOther && isObject(redirect) && redirect.status === 303) return []
     const changesQuery = to.includes("?") || (name === "redirect" && !keepsQuery(to))
     if (readsQuery && changesQuery) return []
     const path = stripBase(to.replace(/[?#].*$/s, ""), below)
