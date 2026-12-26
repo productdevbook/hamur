@@ -257,6 +257,20 @@ describe.skipIf(!ported || isJSDOM)('<Virtualizer /> in the hosts', () => {
   })
 
   describe('Select', () => {
+    it('keeps the selection when navigation replaces the visible options', async () => {
+      const { user } = await render(<SelectHost />)
+      await HOSTS[2].start(user)
+      await expectActive(HOSTS[2], () => queryItem(0))
+      expect(byId('trigger')).toHaveTextContent(LABELS[0])
+      await user.keyboard('{ArrowDown}')
+      await expectActive(HOSTS[2], () => queryItem(1))
+      await user.keyboard('{End}')
+      await expectActive(HOSTS[2], () => queryItem(COUNT - 1))
+      await settle()
+      expect(queryItem(0)).toBeNull()
+      expect(byId('trigger')).toHaveTextContent(LABELS[0])
+    })
+
     it('turns alignItemWithTrigger off while a Virtualizer is registered', async () => {
       const { user } = await render(
         <div style={{ paddingTop: 100 }}>
