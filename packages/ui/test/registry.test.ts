@@ -337,7 +337,9 @@ describe('build-registry', () => {
     // Sidebar's context file is Svelte's alone (`only`): the other folders have no such part.
     expect(targetsOf('svelte', 'sidebar')).toContain('@ui/sidebar/sidebar-context.svelte')
     expect(targetsOf('vue', 'sidebar')).not.toContain('@ui/sidebar/SidebarContext.vue')
-    expect(targetsOf('vue', 'sidebar')).toHaveLength(28)
+    expect(targetsOf('vue', 'sidebar')).toContain('@ui/sidebar/SidebarResizeHandle.vue')
+    expect(targetsOf('vue', 'sidebar')).toContain('@ui/sidebar/SidebarSwipeArea.vue')
+    expect(targetsOf('vue', 'sidebar')).toHaveLength(30)
     // Chart's root is shadcn-vue's ChartContainer.vue and chart-container.svelte, not chart.*.
     expect(targetsOf('vue', 'chart')[0]).toBe('@ui/chart/ChartContainer.vue')
     expect(targetsOf('svelte', 'chart')).toContain('@ui/chart/chart-container.svelte')
