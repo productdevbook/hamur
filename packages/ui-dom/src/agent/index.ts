@@ -73,15 +73,15 @@ function accessibleName(
   read: (node: Element | null | undefined) => string,
 ): string {
   const labelledBy = element.getAttribute('aria-labelledby')
+  const label = fold(element.getAttribute('aria-label'))
   if (labelledBy) {
     const text = labelledBy
       .split(/\s+/)
-      .map((id) => id && read(byId(element, id)))
+      .map((id) => id && (id === element.id && label ? label : read(byId(element, id))))
       .filter(Boolean)
       .join(' ')
     if (text) return text
   }
-  const label = fold(element.getAttribute('aria-label'))
   if (label) return label
   const labels = (element as HTMLInputElement).labels
   if (labels && labels.length) {
@@ -208,6 +208,7 @@ export function createPageReader(
       const marks = inspect(node)
       if (marks.hidden || marks.secret || node.matches('script,style,textarea,input,video,audio'))
         return
+      if (node.matches('td,th,[role=cell],[role=gridcell]')) result += ' '
       for (const child of Array.from(node.childNodes)) {
         if (result.length >= 1000) break
         if (child.nodeType === 3) result += (child.nodeValue ?? '').slice(0, 1000)
@@ -310,7 +311,12 @@ export function createPageReader(
         return flags
       return { hidden: true, secret: true, confirm: undefined, privateEntry: true }
     },
-    label: ({ el }) => accessibleName(el, read),
+    label({ el, instance }) {
+      const name = accessibleName(el, read)
+      if (name || instance.primitive.name !== 'search-field') return name
+      const input = searchInput(instance)
+      return input ? accessibleName(input, read) : ''
+    },
     text: ({ el }) => read(el),
     contains: (outer, inner) => path(inner.el).has(outer.el),
     compare(a, b) {
