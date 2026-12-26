@@ -8,7 +8,7 @@ import { mapImport } from "./imports.ts"
 import { fileHash } from "./assets.ts"
 import { sha256Hex, publicPath } from "./asset-name.ts"
 import { parseFirst, position } from "./asset-url.ts"
-import { WORKER_PLACEHOLDER, withoutTrailer } from "./chunks.ts"
+import { editShifts, WORKER_PLACEHOLDER, withoutTrailer } from "./chunks.ts"
 import type { HamurContext } from "./context.ts"
 import { importScanOf } from "./import-guard.ts"
 import { fromRealPath, metafilePath, realPath } from "./paths.ts"
@@ -16,7 +16,7 @@ import { SCRIPT_EXTENSIONS } from "./query.ts"
 import { basePublicPath, runBuild } from "./shared.ts"
 import { applyEdits, closing, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import { chainPlugin, type ChainStep } from "./transform-chain.ts"
-import { throughInlineMaps, withIgnoreList, type SourceMapV3 } from "../shared/sourcemap.ts"
+import { shiftMappings, throughInlineMaps, withIgnoreList, type SourceMapV3 } from "../shared/sourcemap.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
@@ -304,11 +304,28 @@ export function urlWorkerFiles(hamur: HamurContext, code: string): string[] {
   return workerKeys(code).flatMap((key) => (inline.has(key) ? [] : (keys.get(key) ?? [])))
 }
 
+/** Each placeholder of `code` that `urls` holds a URL for, as the edit that writes it. */
+function workerEdits(code: string, urls: ReadonlyMap<string, string>): Edit[] {
+  return [...code.matchAll(WORKER_PLACEHOLDER)].flatMap((found) => {
+    const url = urls.get(found[2]!)
+    return url === undefined
+      ? []
+      : [{ start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) }]
+  })
+}
+
 /** `code` with each placeholder replaced by the URL `urls` holds for its key. */
 export function replaceWorkerPlaceholders(code: string, urls: ReadonlyMap<string, string>): string {
-  return code.replace(WORKER_PLACEHOLDER, (whole, _quote, key: string) =>
-    urls.has(key) ? JSON.stringify(urls.get(key)) : whole,
-  )
+  return applyEdits(code, workerEdits(code, urls))
+}
+
+/** The map of `code`, moved by the URLs written into it. */
+function shiftedMap(map: string, code: string, urls: ReadonlyMap<string, string>): string {
+  const parsed = JSON.parse(map) as SourceMapV3
+  return JSON.stringify({
+    ...parsed,
+    mappings: shiftMappings(parsed.mappings, editShifts(code, workerEdits(code, urls))),
+  })
 }
 
 /**
@@ -350,6 +367,7 @@ export async function buildWorkers(
     for (const nested of workerKeys(built.code)) await visit(nested, [...stack, key])
     const body = replaceWorkerPlaceholders(built.code, urls)
     const name = workerChunkName(body, hamur.options.build.hashSalt)
+    const map = !embedded && maps && built.map ? shiftedMap(built.map, built.code, urls) : undefined
     await mkdir(client.outdir, { recursive: true })
     await Promise.all([
       ...(embedded
@@ -357,10 +375,10 @@ export async function buildWorkers(
         : [
             writeFile(
               join(client.outdir, name),
-              linked && built.map ? `${body.replace(/\n*$/, "\n")}//# sourceMappingURL=${base}${name}.map\n` : body,
+              linked && map ? `${body.replace(/\n*$/, "\n")}//# sourceMappingURL=${base}${name}.map\n` : body,
             ),
           ]),
-      ...(!embedded && maps && built.map ? [writeFile(join(client.outdir, `${name}.map`), built.map)] : []),
+      ...(map ? [writeFile(join(client.outdir, `${name}.map`), map)] : []),
       ...built.assets.map(async (asset) => {
         await mkdir(dirname(join(client.outdir, asset.path)), { recursive: true })
         await writeFile(join(client.outdir, asset.path), asset.bytes)
