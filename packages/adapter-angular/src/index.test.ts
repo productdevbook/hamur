@@ -211,9 +211,11 @@ describe("render", () => {
     const body = await bodyOf([{ id: "error", component: ErrorPage, props: { error, clearError: () => {} } }])
     expect(body).toContain("404 Page not found")
     expect(body).toContain("clearError: function")
-    const fallback = await bodyOf([
-      { id: "error", component: DefaultErrorPage, props: { error, clearError: () => {} } },
-    ])
+    const fallback = await bodyOf(
+      [{ id: "error", component: DefaultErrorPage, props: { error, clearError: () => {} } }],
+      { baseURL: "/shop/", href: (to) => withBase(to as string, "/shop/") },
+    )
+    expect(fallback).toContain('href="/shop/"')
     expect(fallback).toMatch(/<h1[^>]*>404<\/h1>[\s\S]*<p[^>]*>Page not found<\/p>/)
   })
 
@@ -1404,6 +1406,7 @@ describe("client parts", () => {
     expect(body).toContain("Settled: late value")
     expect(body).not.toContain("Settled pending")
     expect(body).toContain("Known: 5")
+    expect(body).toContain("Empty: false false")
     expect(body).toContain("Failed: deferred no")
   })
 
@@ -1781,13 +1784,15 @@ describe("generated modules", () => {
 
   test("readDefinition reads the selectors and the public input names the compiler wrote, and nothing from a file with no component", async () => {
     const { readDefinition } = await import("./definition.ts")
+    const { default: ts } = await import("typescript")
     const code = `class A {}
 A.ɵcmp = /*@__PURE__*/ i0.ɵɵdefineComponent({ type: A, selectors: [["a-b"], ["", "aBc", ""]], inputs: { first: [1, "first", "first"], second: "second", third: [2, "alias", "third", i0.numberAttribute] }, decls: 1, vars: 0, template: function A_Template(rf, ctx) { if (rf & 1) { i0.ɵɵtext(0, "x, y: { z }") } }, encapsulation: 2 });`
-    expect(readDefinition(code)).toEqual({
+    expect(readDefinition(`${code}\nexport { A as default }`, ts)).toEqual({
       selectors: '[["a-b"], ["", "aBc", ""]]',
       inputs: ["first", "second", "alias"],
     })
-    expect(readDefinition("export const x = 1")).toBeUndefined()
+    expect(readDefinition(`${code}\nexport default A`, ts)?.inputs).toEqual(["first", "second", "alias"])
+    expect(readDefinition("export const x = 1", ts)).toBeUndefined()
   })
 
   test("a wrapper whose selector holds :not() is HAMUR_E4609", async () => {
