@@ -145,8 +145,6 @@ function planned(
   const counted = warmup ? undefined : setupContext.metrics
   const start = log.requestLog || setupContext.serverTiming || setupContext.metrics ? performance.now() : 0
   counted?.begin()
-  const event = eventOf(facts, call, trace)
-  if (store) store.event = event
   const state: AnswerState = {
     pageAsk,
     prepared: facts.prepared,
@@ -162,6 +160,8 @@ function planned(
     finish: 0,
     foreign: EMPTY_FOREIGN,
   }
+  const event = eventOf(facts, call, state)
+  if (store) store.event = event
   const internals = eventInternals(event)
   internals.notes = state
   internals.masks = state
@@ -180,19 +180,21 @@ function planned(
     : finished(ctx, routed)
 }
 
-function eventOf(
-  facts: PlanFacts,
-  { request, platform, mode, pageAsk }: Call,
-  trace: TraceState | undefined,
-): HamurEvent {
+function eventOf(facts: PlanFacts, { request, platform, mode, pageAsk }: Call, state: AnswerState): HamurEvent {
+  const { trace } = state
   const { setupContext, settings, matchContext, serverFunctionContext } = facts
-  const event = requestEvent(request, settings(), {
-    runtime: platformRuntime(facts, platform),
-    upgrade: platform.upgrade,
-    waitUntil: platform.waitUntil,
-    address: platform.address,
-    native: platform.native,
-  })
+  const event = requestEvent(
+    request,
+    settings(),
+    {
+      runtime: platformRuntime(facts, platform),
+      upgrade: platform.upgrade,
+      waitUntil: platform.waitUntil,
+      address: platform.address,
+      native: platform.native,
+    },
+    state,
+  )
   if (pageAsk) Object.assign(event.context, pageAsk.context)
   const internals = eventInternals(event)
   if (trace) internals.trace = trace

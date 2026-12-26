@@ -397,7 +397,7 @@ class RequestEvent {
   #response: HamurEvent["response"] | undefined = undefined
   #waitUntil: WaitUntil | undefined = undefined
 
-  constructor(request: RequestInput, settings: EventSettings, call: EventCall) {
+  constructor(request: RequestInput, settings: EventSettings, call: EventCall, answer: AnswerMarks) {
     this.#input = request
     this.method = request.method
     this.runtime = call.runtime ?? { name: "unknown" }
@@ -411,7 +411,7 @@ class RequestEvent {
       maxBodySize: settings.maxBodySize,
       upgrade: call.upgrade,
       platformWaitUntil: call.waitUntil !== undefined,
-      answer: {},
+      answer,
     }
   }
 
@@ -501,8 +501,13 @@ export function inputOf(event: HamurEvent): RequestInput {
 }
 
 /** The event of `request` for a handler that keeps its `settings`. */
-export function requestEvent(request: RequestInput, settings: EventSettings, call: EventCall): HamurEvent {
-  return new RequestEvent(request, settings, call) as unknown as HamurEvent
+export function requestEvent(
+  request: RequestInput,
+  settings: EventSettings,
+  call: EventCall,
+  answer: AnswerMarks = {},
+): HamurEvent {
+  return new RequestEvent(request, settings, call, answer) as unknown as HamurEvent
 }
 
 export function createEvent(request: Request, options: CreateEventOptions = {}): HamurEvent {
