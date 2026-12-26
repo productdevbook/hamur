@@ -70,7 +70,7 @@ export function focusFirstInvalidWithin(
     return null
   }
   first.focus()
-  if (first.ownerDocument.activeElement !== first) {
+  if ((first.getRootNode() as Document | ShadowRoot).activeElement !== first) {
     return null
   }
   if (first instanceof first.ownerDocument.defaultView!.HTMLInputElement) {
