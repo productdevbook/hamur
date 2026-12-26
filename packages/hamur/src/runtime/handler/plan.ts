@@ -70,7 +70,7 @@ import { buildDevTaskContext, devTaskStep } from "./dev-task.ts"
 import { responseHooks } from "./document.ts"
 import { buildEntriesContext, entriesStep } from "./entries.ts"
 import { buildErrorMarkContext, errorMarkStep } from "./error-mark.ts"
-import { FALL_THROUGH, rendered, failed } from "./errors.ts"
+import { FALL_THROUGH, rendered, failed, defaultMiss } from "./errors.ts"
 import { MODES, type Mode, type PlanFacts, type PlanRoute } from "./facts.ts"
 import { post } from "./form.ts"
 import type { Found, PlanEntry, Terminal } from "./find.ts"
@@ -1028,6 +1028,8 @@ export const STEP_ROWS: readonly StepRow[] = [
         const { event, input: request, url, rule } = ctx
         if (!concrete(ctx) && !pageMayAnswer(matchContext, request, url)) {
           ctx.api = true
+          const answer = defaultMiss(ctx)
+          if (answer) return answer
           throw createError({ status: 404 })
         }
         if (request.method !== "GET" && request.method !== "HEAD") throw createError({ status: 404 })

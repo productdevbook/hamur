@@ -187,7 +187,9 @@ export function startServerIslands(app: AppContext, ready: Promise<unknown> = Pr
     }
 
     attributeChangedCallback(_name: string, before: string | null, now: string | null): void {
-      if (this.#started && before !== now && this.isConnected) this.#swap()
+      if (!this.#started || before === now) return
+      if (this.isConnected) this.#swap()
+      else this.#shown = false
     }
 
     #swap(): void {

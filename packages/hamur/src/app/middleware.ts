@@ -1,5 +1,7 @@
 import type { PageMeta, ResolvedRoute } from "../adapter/types.ts"
 import type { AppContext } from "./app.ts"
+import { visitOnceNavigation } from "./once-context.ts"
+import type { OnceNavigation } from "./once.ts"
 import { deciding } from "./deciding.ts"
 import { createError, type CreateErrorOptions, type HamurError } from "./error.ts"
 import { inMiddleware, isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "./redirect.ts"
@@ -184,7 +186,9 @@ export async function runMiddleware(
   from: ResolvedRoute | undefined,
   ctx: MiddlewareContext,
   caught?: BoundaryCatch,
+  once?: OnceNavigation,
 ): Promise<HamurRedirect | HamurRewrite | false | undefined> {
+  const leave = once && visitOnceNavigation(ctx.app, once)
   return choosingLayout(ctx, to.meta, async () => {
     for (const step of await steps(records, modules, to, ctx.app)) {
       if (caught?.failure && !step.global && step.owner >= caught.failure.index) continue
@@ -203,5 +207,5 @@ export async function runMiddleware(
       if (isRedirect(result) || isRewrite(result) || result === false) return result
     }
     return undefined
-  })
+  }).finally(leave)
 }

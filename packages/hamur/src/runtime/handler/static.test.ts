@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
+import { siteBase } from "../../shared/site.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import type { RouteRule } from "../../config/types.ts"
-import type { StaticFile, StaticOptions } from "../../shared/static.ts"
+import { embeddedFile, type StaticFile, type StaticOptions } from "../../shared/static.ts"
 import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
 
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
@@ -43,7 +44,7 @@ function setup(routeRules: Record<string, RouteRule> = RULES, options: Partial<A
     ...options,
   })
   return (path: string, headers: HeadersInit = {}, method = "GET") =>
-    handler.fetch(new Request(`http://localhost${path}`, { headers, method }))
+    handler.fetch(new Request(new URL(path, "http://localhost"), { headers, method }))
 }
 
 const AUTH = { authorization: basic("a:b") }
@@ -294,4 +295,35 @@ test("app.trailingSlash gives the address of a prerendered page its form before 
   )
   expect(await answers(guarded, ["/about/"])).toEqual([401])
   expect(await answers(guarded, ["/about/"], "GET", AUTH)).toEqual(["/about"])
+})
+
+test("a tenant skips a warm embedded page and payload but can still read a public download", async () => {
+  const text = "base only"
+  const files = new Map(
+    ["index.html", "_payload.json", "manual.txt"].map((path) => [
+      path,
+      embeddedFile(path, { size: text.length, mtimeMs: 0, encodings: [] }, () => new Blob([text])),
+    ]),
+  )
+  const get = setup(
+    {},
+    {
+      site: siteBase(
+        { url: "https://base.test", tenants: [{ id: "docs", hosts: ["docs.test"], url: "https://docs.test" }] },
+        "production",
+      ),
+      siteEnv: {},
+      files: {
+        table: Object.fromEntries([...files.keys()].map((path) => [path, {}])),
+        read: async (path) => files.get(path),
+      },
+      guardedFiles: undefined,
+    },
+  )
+  for (const path of ["/", "/_payload.json"]) {
+    expect(await (await get("http://base.test" + path)).text()).toBe(text)
+    expect(await (await get("http://docs.test" + path)).text()).not.toContain(text)
+    expect(await (await get("http://base.test" + path)).text()).toBe(text)
+  }
+  expect(await (await get("http://docs.test/manual.txt")).text()).toBe(text)
 })

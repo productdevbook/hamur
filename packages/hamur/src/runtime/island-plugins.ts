@@ -54,7 +54,7 @@ export async function runIslandPlugins(
         : { name: before.find(({ file }) => file !== undefined && file === record.file)?.name ?? record.name },
     )
     // A plugin's `navigateTo` throws its redirect, as in the client entry of a full page.
-    await inMiddleware(() => runAppPlugins(kept, wholeApp(app), before.length === 0))
+    await inMiddleware(() => runAppPlugins(kept, wholeApp(app)))
   } catch (raw) {
     let error = raw
     if (isRedirect(raw))

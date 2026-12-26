@@ -102,7 +102,8 @@ export function createShallow(host: NavigatorHost): Shallow {
     state.rendered = pageOf(url.href)
     state.shownDuringUpdate = undefined
     const headChanged = syncHead(url, metaHeads(route), false, match.chain.at(-1)?.files)
-    if (state.interception) pageReads()?.uncovered()
+    const closing = state.interception
+    if (closing) pageReads()?.uncovered()
     state.interception = undefined
     try {
       const tree = outlets(
@@ -136,6 +137,7 @@ export function createShallow(host: NavigatorHost): Shallow {
         })())
       if (view) features.viewTransitions!.startViewTransition(document, paintOnce, view.types, direction!)
       await paintOnce()
+      if (closing && !stale() && !state.destroyed) host.settleStyles(id, [], true)
     } catch (error) {
       const deliberate = error === state.shownDuringUpdate
       state.shownDuringUpdate = undefined

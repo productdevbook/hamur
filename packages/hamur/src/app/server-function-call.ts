@@ -22,7 +22,7 @@ import {
 } from "./function-page.ts"
 import type { FormNavigation } from "./forms.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
-import { followHref, hrefRedirect, isRedirect, madeByPage, type AnswerFlags } from "./redirect.ts"
+import { followHref, hrefRedirect, middlewareStep, isRedirect, madeByPage, type AnswerFlags } from "./redirect.ts"
 import {
   BATCH_HEADER,
   BRAND,
@@ -95,6 +95,7 @@ const reportNavigation = (error: unknown): void => {
 interface Follow extends FormNavigation {
   /** The call may write: its method is not `GET`. */
   written: boolean
+  middleware: ReturnType<typeof middlewareStep>
   navigations: number
 }
 
@@ -105,12 +106,13 @@ const startedNavigations = (): number => getFunctionPage()?.navigations?.() ?? 0
  * only refreshes the page. Where nothing navigates `followHref` throws the redirect, which the caller gets from the call; any
  * other failure is logged.
  */
-function follow(to: string, { document, replace, external }: AnswerFlags, call: Follow): void {
-  const { written, navigations, ...how } = call
+function follow(to: string, { document, replace, external }: AnswerFlags, call: Follow): boolean {
+  const { written, navigations, middleware, ...how } = call
   if (written) dropCachedData()
+  if (middleware?.active) return false
   if (startedNavigations() !== navigations) {
     if (written) void getFunctionPage()?.refreshAfterNavigation?.().catch(reportNavigation)
-    return
+    return true
   }
   try {
     void followHref(to, {
@@ -123,6 +125,7 @@ function follow(to: string, { document, replace, external }: AnswerFlags, call: 
   } catch (error) {
     reportNavigation(error)
   }
+  return true
 }
 
 /** Reads the answer by its `x-hamur-fn` header. */
@@ -256,7 +259,12 @@ export function clientChain(
   const parts = (options.middleware ?? []).flatMap((middleware) =>
     middleware.client ? [middleware.client.bind(middleware)] : [],
   )
-  const call: Follow = { ...how, written: options.method !== "GET", navigations: startedNavigations() }
+  const call: Follow = {
+    ...how,
+    middleware: middlewareStep(),
+    written: options.method !== "GET",
+    navigations: startedNavigations(),
+  }
   const headers = new Headers(init.headers)
   let sendContext: Record<string, unknown> | undefined
   const step = async (index: number): Promise<unknown> => {
@@ -360,15 +368,16 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
   if (!calls.length) return
   const controller = new AbortController()
   let open = calls.length
+  const cleanups: Array<() => void> = []
   for (const call of calls) {
-    call.signal?.addEventListener(
-      "abort",
-      () => {
-        call.reject(call.signal!.reason)
-        if (--open === 0) controller.abort(call.signal!.reason)
-      },
-      { once: true },
-    )
+    const { signal } = call
+    if (!signal) continue
+    const abort = () => {
+      call.reject(signal.reason)
+      if (--open === 0) controller.abort(signal.reason)
+    }
+    signal.addEventListener("abort", abort, { once: true })
+    cleanups.push(() => signal.removeEventListener("abort", abort))
   }
   const headers = new Headers(init)
   headers.set(BATCH_HEADER, String(calls.length))
@@ -397,15 +406,16 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     let navigated = false
     calls.forEach((call, index) => {
       const result = results[index]
+      if (call.signal?.aborted) {
+        if (call.follow.written && typeof result?.redirect === "string") dropCachedData()
+        return
+      }
       if (!result)
         return call.reject(createError({ status: 500, message: "The batch answer has fewer results than calls" }))
       if ("error" in result) return call.reject(toHamurError(result.error))
       if (result.status !== undefined) return call.resolve(fail(result.status, result.failure))
       if (typeof result.redirect === "string") {
-        if (!call.hold?.(result.redirect) && !navigated) {
-          navigated = true
-          follow(result.redirect, result, call.follow)
-        }
+        if (!call.hold?.(result.redirect) && !navigated) navigated = follow(result.redirect, result, call.follow)
         return call.reject(hrefRedirect(result.redirect, result))
       }
       call.note?.(response.status)
@@ -413,6 +423,8 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     })
   } catch (error) {
     for (const call of calls) call.reject(error)
+  } finally {
+    for (const cleanup of cleanups) cleanup()
   }
 }
 

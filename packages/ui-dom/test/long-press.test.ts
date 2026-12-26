@@ -45,6 +45,8 @@ const click = (target: EventTarget, detail: number, pointerType?: string) => {
 }
 const keydown = (key: string, init: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  // A browser ignores `which` in the init.
+  if (init.which) Object.defineProperty(event, 'which', { value: init.which })
   document.body.dispatchEvent(event)
   return event
 }

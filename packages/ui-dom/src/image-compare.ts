@@ -163,6 +163,7 @@ function getAriaValueText(
 }
 
 export interface ImageCompareApi {
+  changeInput(next: number, reason: ImageCompareChangeReason, event: Event): void
   attachRoot(element: Element, part: PartContext): () => void
   attachHandle(element: Element): () => void
   attachInput(element: Element, part: PartContext): () => void
@@ -303,6 +304,7 @@ function createImageCompareRuntime(context: {
   }
 
   const api: ImageCompareApi = {
+    changeInput,
     attachRoot(el, part) {
       root = el as HTMLElement
       const sync = () => {

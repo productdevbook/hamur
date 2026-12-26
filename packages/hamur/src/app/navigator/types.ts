@@ -294,6 +294,7 @@ export interface PaintedPage {
 
 /** One navigation from its `go` to its end; `to` is set once its route is resolved. */
 export interface Attempt {
+  once: import("../once.ts").OnceNavigation
   nav: Navigation
   to?: ResolvedRoute
   from: ResolvedRoute

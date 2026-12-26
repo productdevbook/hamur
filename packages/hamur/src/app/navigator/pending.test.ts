@@ -7,6 +7,7 @@ import {
   assigned,
   bindNavigator,
   install,
+  installHead,
   makeNavigator,
   page,
   pop,
@@ -99,6 +100,32 @@ describe("pending components", () => {
     jest.useFakeTimers()
     return { updates, navigator }
   }
+
+  test("pending CSS is fetched while a guard waits, before pendingMs", async () => {
+    const dom = installHead([])
+    const { navigator } = await pendingSetup({
+      cssURL: async (key) => (key === "pending/dash-blocked" ? "/pending.css" : undefined),
+    })
+    const gate = Promise.withResolvers<false>()
+    navigator.beforeEach(() => gate.promise)
+    const going = navigator.navigate("/dash/blocked")
+    await advance(50)
+    const links = dom.hrefs()
+    gate.resolve(false)
+    await going
+    expect(links).toEqual(["prefetch:/pending.css (global)"])
+    expect(dom.hrefs()).toEqual(links)
+  })
+
+  test("a guard refusing before pendingMs leaves no pending stylesheet on the page", async () => {
+    const dom = installHead([])
+    const { navigator } = await pendingSetup({
+      cssURL: async (key) => (key === "pending/dash-blocked" ? "/pending.css" : undefined),
+    })
+    navigator.beforeEach(() => false)
+    await navigator.navigate("/dash/blocked")
+    expect(dom.head.filter((link) => link.rel === "stylesheet")).toEqual([])
+  })
 
   test("a 2 s read shows the pending tree inside the parent at 1 s, with the route on screen, then the page at 2 s", async () => {
     const { updates, navigator } = await pendingSetup()

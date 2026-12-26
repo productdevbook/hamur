@@ -142,3 +142,11 @@ test("mergeMappings counts unmapped columns, sorts backwards deltas and drops tr
     'Invalid source map mapping "A?A"',
   )
 })
+
+test("a generated span stops the previous mapping until the next source segment", () => {
+  const at = createSourceMapper({ sources: ["page.ts"], mappings: "AAAA,K,EAAC" })
+  expect(at(1, 5)?.column).toBe(1)
+  expect(at(1, 6)).toBeUndefined()
+  expect(at(1, 7)).toBeUndefined()
+  expect(at(1, 8)?.column).toBe(2)
+})

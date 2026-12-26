@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
+import { cacheDrops } from "./data.ts"
 import { stringify } from "../shared/serialize.ts"
 import { setFunctionPage } from "./function-page.ts"
-import { isRedirect, setNavigateTarget } from "./redirect.ts"
+import { inMiddleware, isRedirect, setNavigateTarget } from "./redirect.ts"
 import { asyncDataArguments, type StubOptions } from "./server-function.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
+import { serverLiveStub } from "./server-function-live.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const handler = (() => 1) as () => number
@@ -60,10 +62,11 @@ describe("the redirect of an answer", () => {
     setNavigateTarget(undefined)
   })
 
-  function page(kind: string, body: object, hold?: (to: string) => boolean) {
+  function page(kind: string, body: object, hold?: (to: string) => boolean, sent?: () => void) {
     const calls: unknown[][] = []
     const started = { navigations: 3 }
     const fetched = spyOn(globalThis, "fetch").mockImplementation((async () => {
+      sent?.()
       await Promise.resolve()
       return new Response(stringify(body), { headers: { "x-hamur-fn": kind } })
     }) as unknown as typeof fetch)
@@ -87,6 +90,52 @@ describe("the redirect of an answer", () => {
   }
   const call = (options: Partial<StubOptions> = {}): Promise<any> =>
     serverFunctionStub("fn", { method: "POST", url: "/_hamur/fn/fn", ...options })("x").catch((error) => error)
+
+  test("only a handler called by middleware leaves its redirect to the step", async () => {
+    const { calls } = page("redirect", { redirect: "/posts" })
+    const outside = call()
+    await inMiddleware(async () => {
+      await outside
+      await call()
+    })
+    expect(calls).toEqual([["openRedirect", "/posts", { external: false, replace: false }]])
+  })
+
+  for (const batch of [false, true]) {
+    test("a page call follows a redirect after the suspended step ends, batch " + batch, async () => {
+      const { calls } = batch
+        ? page("batch", { results: [{ redirect: "/posts" }] })
+        : page("redirect", { redirect: "/posts" })
+      const gate = Promise.withResolvers<void>()
+      const step = inMiddleware(() => gate.promise)
+      const pending = call({ batch })
+      gate.resolve()
+      await step
+      await inMiddleware(async () => {
+        await pending
+      })
+      expect(calls).toEqual([["openRedirect", "/posts", { external: false, replace: false }]])
+    })
+  }
+
+  test("a batched middleware write invalidates reads without following its redirect", async () => {
+    const { calls } = page("batch", { results: [{ redirect: "/login" }] })
+    const before = cacheDrops()
+    await inMiddleware(() => call({ batch: true }))
+    expect(calls).toEqual([])
+    expect(cacheDrops()).toBe(before + 1)
+  })
+
+  test("a batch redirect claimed by middleware leaves the next one to the browser", async () => {
+    const { calls } = page("batch", { results: [{ redirect: "/a" }, { redirect: "/b" }] })
+    const first = inMiddleware(() => call({ batch: true }))
+    let second!: Promise<unknown>
+    await inMiddleware(async () => {
+      second = call({ batch: true })
+    })
+    await Promise.all([first, second])
+    expect(calls).toEqual([["openRedirect", "/b", { external: false, replace: false }]])
+  })
 
   test("opens the page for a call that may write, and navigates for a GET call", async () => {
     const { calls } = page("redirect", { redirect: "/posts", replace: true })
@@ -120,6 +169,54 @@ describe("the redirect of an answer", () => {
     started.navigations++
     expect(isRedirect(await read)).toBe(true)
     expect(calls).toEqual([])
+  })
+
+  test("an aborted batch call leaves the redirect to the next caller", async () => {
+    const controller = new AbortController()
+    const { calls } = page("batch", { results: [{ redirect: "/a" }, { redirect: "/b" }] }, undefined, () =>
+      controller.abort(),
+    )
+    const run = serverFunctionStub("fn", { method: "POST", url: "/_hamur/fn/fn", batch: true })
+    const results = await Promise.allSettled([run("a", { signal: controller.signal }), run("b")])
+    expect(results[0]).toMatchObject({ status: "rejected", reason: controller.signal.reason })
+    expect(calls).toEqual([["openRedirect", "/b", { external: false, replace: false }]])
+  })
+
+  test("an aborted batch write still invalidates reads when it returns a redirect", async () => {
+    const controller = new AbortController()
+    const { calls } = page("batch", { results: [{ redirect: "/a" }, { value: 1 }] }, undefined, () =>
+      controller.abort(),
+    )
+    const run = serverFunctionStub("fn", { method: "POST", url: "/fn", batch: true })
+    const before = cacheDrops()
+    await Promise.allSettled([run("a", { signal: controller.signal }), run("b")])
+    expect(calls).toEqual([])
+    expect(cacheDrops()).toBe(before + 1)
+  })
+
+  test("a settled batch releases the caller's abort listener", async () => {
+    page("batch", { results: [{ value: 1 }] })
+    const { signal } = new AbortController()
+    const removed = spyOn(signal, "removeEventListener")
+    await serverFunctionStub("fn", { method: "POST", url: "/fn", batch: true })("x", { signal })
+    expect(removed).toHaveBeenCalledWith("abort", expect.any(Function))
+  })
+
+  test("live requests share only matching headers and send the snapshot from the call", async () => {
+    const sent: string[] = []
+    const fetched = spyOn(globalThis, "fetch").mockImplementation((async (_url, init) => {
+      sent.push(new Headers(init?.headers).get("accept-language")!)
+      return Response.json({}, { status: 400 })
+    }) as typeof fetch)
+    restores.push(() => fetched.mockRestore())
+    const feed = serverLiveStub("feed", { url: "/feed", method: "GET", live: true })
+    const headers = new Headers({ "Accept-Language": "en" })
+    const en = feed("a", { headers })
+    headers.set("accept-language", "fr")
+    const fr = feed("a", { headers })
+    expect(en).toBe(feed("a", { headers: { "accept-language": "en" } }))
+    await Promise.allSettled([en, fr])
+    expect(sent.sort()).toEqual(["en", "fr"])
   })
 
   test("in a batch is followed once, for the first call that has one", async () => {

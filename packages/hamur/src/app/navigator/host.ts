@@ -37,6 +37,7 @@ import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import type { createHref, RouteLocation, withBase } from "../location.ts"
 import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
+import type { commitOnceNavigation, visitOnceNavigation } from "../once-context.ts"
 import type { Navigation, setNavigationTiming } from "../navigation.ts"
 import type { EntryState } from "./history.ts"
 import type {
@@ -61,7 +62,8 @@ import type {
 } from "../redirect.ts"
 import type { reloadApp, saveReloadState } from "../reload.ts"
 import type { createRouteContextValues } from "../route-context.ts"
-import type { NavigationFailure, NavigationGuard } from "../router-api.ts"
+import type { Outcome } from "./types.ts"
+import type { NavigationGuard } from "../router-api.ts"
 import type {
   appRootOf,
   boundaryCatch,
@@ -123,6 +125,8 @@ export interface BaseFunctions {
   reloadApp: typeof reloadApp
   createRouteContextValues: typeof createRouteContextValues
   runMiddleware: typeof runMiddleware
+  commitOnceNavigation: typeof commitOnceNavigation
+  visitOnceNavigation: typeof visitOnceNavigation
   asyncDataKeys: typeof asyncDataKeys
   functionsOf: typeof functionsOf
   pastCache: typeof pastCache
@@ -249,7 +253,7 @@ export interface NavigatorHost extends BaseFunctions {
   resumeShown(record?: Attempt): Promise<void>
   pageFailed(raw: unknown): void
   needsNoFile(match: TableMatch): boolean | Promise<boolean> | undefined
-  waitsForCode(): boolean
+  navigationUnderway(): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
   pageShown(page?: string): void
@@ -287,9 +291,10 @@ export interface NavigatorHost extends BaseFunctions {
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void
   beforeNavigate(record: Attempt, hashOnly?: boolean): boolean
   blocked(record: Attempt, stale: () => boolean, pop: undefined): Promise<boolean>
-  settle(nav: Attempt, outcome: { commit: true } | { failure: NavigationFailure }): void
+  settle(nav: Attempt, outcome: Outcome): void
   addStyles(id: number, urls: string[]): Promise<Element[]>
   dropStyles(id: number, added: Element[]): void
+  settleStyles(id: number, urls: string[], overlay?: boolean): void
   targetCss(chain: LazyRoute[], layout: string | undefined, slots?: string[]): Promise<string[]>
   writeEntry(href: string, replace: boolean | undefined, state?: Record<string, unknown>, extra?: EntryState): void
   afterNavigate(nav: Navigation): void

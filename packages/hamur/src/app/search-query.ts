@@ -18,7 +18,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function equalSearch(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime()
   if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (!Array.isArray(a)) {
+    for (const value of [a, b]) {
+      const prototype = Object.getPrototypeOf(value)
+      if (prototype !== Object.prototype && prototype !== null) return false
+    }
+  }
   const left = Object.keys(a)
   if (left.length !== Object.keys(b).length) return false
   return left.every(

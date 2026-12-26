@@ -51,7 +51,9 @@ const files = {
 const COMPILED_READER = `import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isPrerenderServer as staticReaderPrerender } from PRERENDER_MODULE;
+import { embeddedFile } from ${q(join(import.meta.dir, "../shared/static.ts"))};
 const embedded = globalThis[Symbol.for(EMBEDDED_KEY)];
+const embeddedFiles = embedded && new Map();
 const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
 const table = embedded
   ? embedded.table
@@ -84,8 +86,13 @@ const files = {
     if (table === undefined ? !staticReaderPrerendering : !listed(path)) return undefined;
     if (embedded) {
       if (!Object.hasOwn(embedded.files, path)) return undefined;
-      const [source, size, mtimeMs] = embedded.files[path];
-      return { size, mtimeMs, ...known(path, size), open: (range) => (range ? Bun.file(source).slice(range.start, range.end + 1) : Bun.file(source)) };
+      let file = embeddedFiles.get(path);
+      if (!file) {
+        const [source, size, mtimeMs] = embedded.files[path];
+        file = embeddedFile(path, { size, mtimeMs, ...known(path, size) }, () => Bun.file(source));
+        embeddedFiles.set(path, file);
+      }
+      return file;
     }
     try {
       const file = publicDir + path;
