@@ -319,6 +319,7 @@ export class DateFieldController {
     config: FieldConfig,
     external: string | null,
   ) {
+    if (process.env.NODE_ENV === 'production') return
     const unit = isFieldUnitKind(params.kind)
     if (
       params.value != null &&

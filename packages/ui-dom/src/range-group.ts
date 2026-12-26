@@ -253,6 +253,7 @@ export function defineRangeGroup<const Name extends 'meter-group' | 'progress-gr
         return () => context.set('labels', context.state.labels - 1)
       },
       registerItem(index) {
+        if (process.env.NODE_ENV === 'production') return () => {}
         const { items } = registryOf(context.instance)
         items.set(index, (items.get(index) ?? 0) + 1)
         scheduleWarnings(component, context.instance)
