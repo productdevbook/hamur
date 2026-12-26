@@ -371,11 +371,15 @@ describe("the after work of a cache fill", () => {
     const log: string[] = []
     const started = Promise.withResolvers<void>()
     const hold = Promise.withResolvers<void>()
+    const first = Promise.withResolvers<void>()
     let runs = 0
     const read = defineCachedFunction(
       async (event: HamurEvent) => {
         const run = ++runs
-        after(event, () => void log.push(`after ${run}`))
+        after(event, () => {
+          log.push(`after ${run}`)
+          first.resolve()
+        })
         onDispose(event, () => void log.push(`dispose ${run}`))
         if (run === 2) {
           started.resolve()
@@ -391,6 +395,7 @@ describe("the after work of a cache fill", () => {
     await read.expire(createEvent(new Request("http://localhost/")))
     expect(await (await get("/api/a")).text()).toBe("run 1")
     await started.promise
+    await first.promise
     expect(log).toEqual(["dispose 1", "after 1"])
     const closed = handler.close()
     hold.resolve()
