@@ -65,6 +65,7 @@ import {
 } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { FormResetListener } from './colorPicker'
+import { getControlById } from './label'
 import { LiveStatus } from './live-status'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
@@ -229,7 +230,7 @@ export class SignaturePadController {
   /** Follows the Field label: a press on it focuses the Control. */
   private syncLabel() {
     const { labelId } = this.getParams()
-    const label = labelId && this.root ? ownerDocument(this.root).getElementById(labelId) : null
+    const label = labelId && this.root ? getControlById(this.root, labelId) : null
     this.setLabelElement(label)
   }
 

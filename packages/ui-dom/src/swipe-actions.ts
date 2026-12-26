@@ -532,7 +532,9 @@ function createSwipeActionsRuntime(context: {
       if (ref) ref.current = actions
       const stops = [
         instance.watch((tracker) => {
-          const next = (instance.view(tracker).state as unknown as SwipeActionsView).openSide
+          const view = instance.view(tracker)
+          if ((view.options as SwipeActionsOptions).disabled && press) cancelPress()
+          const next = (view.state as unknown as SwipeActionsView).openSide
           if (next !== shown) show(next)
         }),
         instance.watch((tracker) => {

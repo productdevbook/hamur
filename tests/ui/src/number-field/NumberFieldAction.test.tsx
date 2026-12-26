@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { act, screen } from '@mui/internal-test-utils'
+import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import { NumberField } from '@base-ui/react/number-field'
 import { createRenderer } from '#test-utils'
 
@@ -63,6 +63,19 @@ function Parts() {
 
 describe('<NumberField.Root /> prop: valueCommittedAction', () => {
   const { render } = createRenderer()
+
+  it('leaves IME candidate navigation alone even without key code 229', async () => {
+    const onValueChange = vi.fn()
+    await render(
+      <NumberField.Root defaultValue={42} onValueChange={onValueChange}>
+        <Parts />
+      </NumberField.Root>,
+    )
+    await act(async () => field().focus())
+    await fireEvent.keyDown(field(), { key: 'ArrowDown', isComposing: true })
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(field()).toHaveValue('42')
+  })
 
   it('rejects compact suffixes on paste without changing the amount', async () => {
     const onValueChange = vi.fn()

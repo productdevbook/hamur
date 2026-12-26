@@ -1981,6 +1981,7 @@ describe('<Tree />', () => {
         parent: () => user.click(content('reports')),
         leaf: () => user.click(item('readme')),
         update: () => setProps({ rootProps: { ...rootProps, value: ['readme'] } }),
+        disable: () => setProps({ rootProps: { ...rootProps, disabled: true } }),
         finish: async () => {
           await act(async () => {
             gate.resolve(['q3'])
@@ -1999,6 +2000,15 @@ describe('<Tree />', () => {
       await pending.finish()
       await waitFor(() => expect(pending.onValueChange).toHaveBeenCalledTimes(2))
       expect(pending.onValueChange.mock.lastCall?.[0]).toEqual(['q3', 'readme'])
+    })
+
+    it('does not select leaves when disabled during loading', async () => {
+      const pending = await lazySelection()
+      await pending.parent()
+      expect(pending.load).toHaveBeenCalledTimes(1)
+      await pending.disable()
+      await pending.finish()
+      expect(pending.onValueChange).not.toHaveBeenCalled()
     })
 
     it('adds loaded leaves to the latest controlled selection', async () => {

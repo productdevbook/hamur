@@ -72,6 +72,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { autoScrollOnDrag, getDragScrollport } from './drag-auto-scroll'
 import { FormReset } from './form-reset'
+import { getControlById } from './label'
 import { HoldDrag } from './hold-drag'
 import type { HoldDragGesture } from './hold-drag'
 import { LiveStatus } from './live-status'
@@ -276,7 +277,7 @@ export class AvailabilityGridController {
 
   /** The Field label names the Grid by id, so a press on it does not focus by itself. */
   syncLabel(id: string | undefined) {
-    this.setLabelElement(id && this.root ? ownerDocument(this.root).getElementById(id) : null)
+    this.setLabelElement(id && this.root ? getControlById(this.root, id) : null)
   }
 
   private setLabelElement(element: HTMLElement | null) {

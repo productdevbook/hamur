@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { shadowContainer } from '../neutral/shadow'
 import { OTPField } from '@base-ui/react/otp-field'
 import { createRenderer } from '#test-utils'
 import { act, fireEvent, screen } from '@mui/internal-test-utils'
@@ -18,6 +19,32 @@ const first = () => screen.getByTestId<HTMLInputElement>('first')
 
 describe('OTPField composition', () => {
   const { render } = createRenderer()
+
+  it('submits the local shadow form when the document repeats its id', async () => {
+    const { container } = shadowContainer()
+    const outside = document.createElement('form')
+    outside.id = 'verify'
+    document.body.append(outside)
+    onTestFinished(() => outside.remove())
+    const wrongSubmit = vi.fn((event: Event) => event.preventDefault())
+    outside.addEventListener('submit', wrongSubmit)
+    await render(
+      <div>
+        <form id="verify" />
+        <OTPField.Root length={1} name="code" form="verify" autoSubmit>
+          <OTPField.Input data-testid="digit" />
+        </OTPField.Root>
+      </div>,
+      { container },
+    )
+    const submit = vi.fn((event: Event) => event.preventDefault())
+    container.querySelector('form')!.addEventListener('submit', submit)
+    await fireEvent.input(container.querySelector('[data-testid="digit"]')!, {
+      target: { value: '3' },
+    })
+    expect(wrongSubmit).not.toHaveBeenCalled()
+    expect(submit).toHaveBeenCalledTimes(1)
+  })
 
   it('counts each unrestricted Unicode code point as one slot', async () => {
     const onValueComplete = vi.fn()

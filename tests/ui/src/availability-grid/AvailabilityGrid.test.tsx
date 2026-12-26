@@ -5,6 +5,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { createRenderer, isJSDOM } from '#test-utils'
+import { shadowContainer } from '../neutral/shadow'
 import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import { afterReset } from '../neutral/formReset'
 import { frames, reasons, tick, useWarningClock, values } from '../neutral/timing'
@@ -929,6 +930,19 @@ describe('<AvailabilityGrid />', () => {
 
       expect(root()).toHaveAttribute('data-filled')
       expect(root()).toHaveAttribute('data-dirty')
+    })
+
+    it('focuses the control from a Field label inside a shadow root', async () => {
+      const { shadow, container } = shadowContainer()
+      const { user } = await render(
+        <Field.Root>
+          <Field.Label data-testid="label">Free times</Field.Label>
+          <Schedule />
+        </Field.Root>,
+        { container },
+      )
+      await user.click(container.querySelector<HTMLElement>('[data-testid="label"]')!)
+      expect(shadow.activeElement).toBe(container.querySelector('[role="gridcell"][tabindex="0"]'))
     })
 
     it('focuses the tab stop on a press of the Field label', async () => {
