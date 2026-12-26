@@ -84,7 +84,7 @@ export function collection(target: Target, reader: PageReader) {
         : (options.itemToStringLabel?.(value) ??
           options.rowToStringLabel?.(value) ??
           (typeof row === 'object' ? (row.label ?? row.textValue ?? row.name) : row))
-      add(value, label, disabled)
+      add(value, label, disabled || values.has(value))
       const children = options.getItemChildren?.(row) ?? row.children
       if (Array.isArray(children)) items(children, depth + 1)
     }

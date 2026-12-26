@@ -31,6 +31,26 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('omits ambiguous choices with the same value', async () => {
+    await render(
+      <Select.Root
+        items={[
+          { value: 'a', label: 'Oslo' },
+          { value: 'a', label: 'Paris' },
+          { value: 'b', label: 'Rome' },
+        ]}
+      >
+        <Select.Trigger aria-label="City" />
+      </Select.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'select' }).entries[0]
+      expect(entry.choices?.map((choice) => choice.label)).toEqual(['Rome'])
+    } finally {
+      agent.destroy()
+    }
+  })
   it('respects field confirmation when validating through the form', async () => {
     let calls = 0
     await render(
