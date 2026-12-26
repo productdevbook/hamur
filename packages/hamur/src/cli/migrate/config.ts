@@ -161,6 +161,13 @@ function row(context: Context, at: number, reason: string): void {
   context.rows.push({ file: context.file, line: lineOf(context.source, at), reason })
 }
 
+/** The closing `]` of `value` when it is one array literal and nothing more, else -1. */
+function arrayClose(masked: string, value: { start: number; end: number }): number {
+  if (masked[value.start] !== "[") return -1
+  const close = closing(masked, value.start)
+  return close !== -1 && masked.slice(close + 1, value.end).trim() === "" ? close : -1
+}
+
 function bind(context: Context, wanted: string, specifier: string): string {
   const known = context.added.find((item) => item.specifier === specifier)
   if (known) return known.name
@@ -388,12 +395,12 @@ export function rewriteConfig(
   for (const m of spans) {
     if (m.key !== "extends" || !m.value) continue
     const at = m.start + masked.slice(m.start, m.end).search(/\S/)
-    if (masked[m.value.start] !== "[") {
+    const close = arrayClose(masked, m.value)
+    if (close === -1) {
       row(context, at, "extends is not an array literal; rewrite it by hand")
       continue
     }
     consumed.add(m)
-    const close = closing(masked, m.value.start)
     for (const entry of members(masked, m.value.start, close)) {
       const string = stringValue(source, masked, entry)
       const entryAt = entry.start + masked.slice(entry.start, entry.end).search(/\S/)
@@ -423,10 +430,10 @@ export function rewriteConfig(
   const modules = spans.find((m) => m.key === "modules")
   if (modules?.value) {
     const at = modules.start + masked.slice(modules.start, modules.end).search(/\S/)
-    if (masked[modules.value.start] !== "[") row(context, at, "modules is not an array literal; rewrite it by hand")
+    const close = arrayClose(masked, modules.value)
+    if (close === -1) row(context, at, "modules is not an array literal; rewrite it by hand")
     else {
       consumed.add(modules)
-      const close = closing(masked, modules.value.start)
       for (const span of members(masked, modules.value.start, close)) {
         const entry = entryOf(context, span)
         if (entry.key !== undefined) {
@@ -513,15 +520,29 @@ export function rewriteConfig(
     consumed.add(m)
     return inner
   }
+  const parameters = located.fn ? masked.slice(masked.lastIndexOf("defineConfig", located.open), located.open) : ""
+  /** Whether the config function binds every name `condition` reads, after a row for the block `m` when it does not. */
+  const takes = (m: Member, condition: string): boolean => {
+    if (!located.fn) return true
+    const missing = ["mode", "dev", "test"].filter(
+      (name) =>
+        new RegExp("\\b" + name + "\\b").test(condition) &&
+        !new RegExp("[{,]\\s*" + name + "\\s*(?=[,}=])").test(parameters),
+    )
+    if (!missing.length) return true
+    const names = missing.join(" and ")
+    row(context, startOf(m), "the config function does not take " + names + "; move " + m.key + " by hand")
+    return false
+  }
   for (const m of spans) {
-    if (!m.key || !(m.key in BLOCKS) || !m.value) continue
+    if (!m.key || !(m.key in BLOCKS) || !m.value || !takes(m, BLOCKS[m.key]!)) continue
     const inner = blockOf(m)
     if (inner) apply(BLOCKS[m.key]!, inner)
   }
   // The kind blocks exclude each other, an $env block applies over one of them: it is checked against them, and written after them.
   for (const run of pending.splice(0)) run()
   for (const m of spans) {
-    if (m.key !== "$env" || !m.value) continue
+    if (m.key !== "$env" || !m.value || !takes(m, "mode")) continue
     const inner = blockOf(m)
     for (const item of inner ?? []) {
       const envInner = item.key && item.value ? objectMembers(source, masked, item.value) : undefined

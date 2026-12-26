@@ -29,7 +29,7 @@ import { cspNonce } from "../shared/csp.ts"
 import { parse } from "../shared/parse.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
-import { serverMarked, type SwapHost } from "./islands.ts"
+import { serverMarked, type SwapHost, type SwapKind } from "./islands.ts"
 import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
 import { withoutHash } from "../app/reload.ts"
 
@@ -185,6 +185,19 @@ export function followingSheet<T>(keys: readonly string[], at: number, present: 
   return key === undefined ? undefined : present.get(key)
 }
 
+/** Puts `sheets`, listed in the order of the next page, in that order, moving only one that stands behind a later one: a moved `link` loads again. */
+export function orderSheets<T extends { compareDocumentPosition(other: T): number; before(sheet: T): void }>(
+  sheets: readonly T[],
+): void {
+  let following = sheets.at(-1)
+  for (let at = sheets.length - 2; at >= 0; at--) {
+    const sheet = sheets[at]!
+    // 2 is `DOCUMENT_POSITION_PRECEDING`: `following` comes before `sheet`.
+    if (sheet.compareDocumentPosition(following!) & 2) following!.before(sheet)
+    following = sheet
+  }
+}
+
 /** On the stylesheet of a document's component, which stays for the life of the document. */
 const COMPONENT_SHEET = "data-hamur-component"
 
@@ -251,8 +264,6 @@ const PLAIN_CLICK: ClickLike = {
   shiftKey: false,
   altKey: false,
 }
-
-type SwapKind = "push" | "replace" | "pop"
 
 type SwapOptions = Pick<NavigateOptions, "scroll" | "keepFocus" | "viewTransition">
 
@@ -384,7 +395,7 @@ export default function startSwaps(host: SwapHost): void {
       commit(request)
       pageScripts.adopt()
       try {
-        entering = apply(next!, wanted, keys, sent)
+        entering = apply(next!, wanted, keys, sent, request.kind)
       } catch (error) {
         logClient("error", error)
         fullLoad({ ...request, kind: request.kind === "pop" ? "pop" : "replace" })
@@ -434,6 +445,7 @@ export default function startSwaps(host: SwapHost): void {
     wanted: ReadonlySet<string>,
     keys: ReadonlyMap<Element, string>,
     sent: number,
+    action: SwapKind,
   ): Element[] {
     const oldRegions = regionsOf(document.querySelectorAll(PARTIAL_ELEMENT), trusted)
     const newRegions = regionsOf(next.querySelectorAll(PARTIAL_ELEMENT), () => true)
@@ -459,7 +471,7 @@ export default function startSwaps(host: SwapHost): void {
     const region = document.getElementById(ROUTE_ANNOUNCER_ID)
     const own = region?.parentNode === document.body ? region : undefined
     for (const element of serverMarked(next)) marked.add(element)
-    host.adopt(next.getElementById(payloadId())?.textContent, sent)
+    host.adopt(next.getElementById(payloadId())?.textContent, sent, action)
     oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
     for (const [old, marker] of moves) {
       move(old, marker)
@@ -499,6 +511,12 @@ export default function startSwaps(host: SwapHost): void {
       if (keys.has(key)) have.add(key)
       else element.remove()
     }
+    const served = new Map<string, Element>()
+    for (const element of [...document.head.children]) {
+      if (!marked.has(element) || !isStylesheet(element) || element.hasAttribute(COMPONENT_SHEET)) continue
+      served.set(stylesheets.get(element) ?? stylesheetKey(element, document.baseURI), element)
+    }
+    orderSheets<Element>([...wanted].flatMap((key) => served.get(key) ?? []))
     for (const element of incoming) if (!have.has(headKey(element))) document.head.append(imported(element))
   }
 

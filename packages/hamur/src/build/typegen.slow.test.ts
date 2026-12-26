@@ -7,11 +7,15 @@ import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { addLayout, addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { declaredPluginName, graphqlOperationTypes, isSolutionTsconfig, providedKeys } from "./typegen.ts"
+import {
+  declaredPluginName,
+  graphqlOperationTypes,
+  isSolutionTsconfig,
+  providedKeys,
+  transportKeys,
+} from "./typegen.ts"
 import { parse } from "../server/graphql/parser.ts"
 import { buildSchema } from "../server/graphql/schema.ts"
-
-import { declaredPluginName, isSolutionTsconfig, providedKeys, transportKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
 import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 

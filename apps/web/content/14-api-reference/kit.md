@@ -1417,7 +1417,7 @@ function buildHamur(
 
 ### `createDevServer`
 
-`createDevServer(options?)` starts the dev server of `hamur dev`, its restarts on a config change included, and resolves once it serves. `url` is the `Local:` URL; `port: 0` picks a free port, which a restart keeps. `close()` resolves once the dev server and every server process it started have stopped; a dev server that has not stopped 5 s after `close()` is killed. A start that fails rejects with the error's message, such as `Port 3000 is in use; pick another with --port`, also when it follows a restart requested before the server first served. It never ends the calling process, and it does not listen for `SIGINT` or `SIGTERM`: the caller closes it.
+`createDevServer(options?)` starts the dev server of `hamur dev`, its restarts on a config change included, and resolves once it serves. `url` is the `Local:` URL; `port: 0` picks a free port, which a restart keeps. `close()` resolves once the dev server and every server process it started have stopped; a dev server that has not stopped 5 s after `close()` is killed. A start that fails rejects with the error's message, such as `Port 3000 is in use; pick another with --port`, also when it follows a restart requested before the server first served. The dev server runs in a process of its own and reads `overrides` as JSON, apart from the modules of `overrides.use`: a function, a `RegExp`, a `Map`, a `Set`, another class instance without `toJSON` or a number that is not finite rejects before the start with [`HAMUR_E1279`](/errors/HAMUR_E1279), naming each path. Put such a value in `hamur.config.ts`. It never ends the calling process, and it does not listen for `SIGINT` or `SIGTERM`: the caller closes it.
 
 ```ts
 function createDevServer(options?: {

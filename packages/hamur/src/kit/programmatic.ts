@@ -1,5 +1,6 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { join, resolve } from "node:path"
+import { isPlainObject } from "../shared/merge.ts"
 import type { BuildOutputs, HamurContext } from "../build/context.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 
@@ -105,16 +106,43 @@ async function jsonUses(uses: NonNullable<HamurConfig["use"]>): Promise<HamurCon
   return (await usesToJson(uses, "overrides.use")) as HamurConfig["use"]
 }
 
+/** The paths under `path` of the values that JSON, which carries the options to another process, drops or changes. */
+function lostInJson(value: unknown, path: string, above = new Set<object>()): string[] {
+  if (value === null || value === undefined || typeof value === "string" || typeof value === "boolean") return []
+  if (typeof value === "number") return Number.isFinite(value) ? [] : [path]
+  if (typeof value !== "object" || above.has(value)) return [path]
+  const list = Array.isArray(value)
+  if (!list && !isPlainObject(value)) return "toJSON" in value ? [] : [path]
+  above.add(value)
+  const lost = Object.entries(value).flatMap(([key, item]) =>
+    lostInJson(item, list ? `${path}[${key}]` : `${path}.${key}`, above),
+  )
+  above.delete(value)
+  return lost
+}
+
 /** The dev server of `hamur dev`, restarts included; resolves once it serves, rejects with the startup error's message. */
 export async function createDevServer(options: DevServerOptions = {}): Promise<HamurServer> {
   checkPort("createDevServer", options.port)
   const { devSession } = await import("../dev/index.ts")
   const { overrides } = options
+  const passed = overrides?.use === undefined ? overrides : { ...overrides, use: await jsonUses(overrides.use) }
+  const lost = lostInJson(passed, "overrides")
+  if (lost.length)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "createDevServer()",
+        subject: lost.join(", "),
+        problem:
+          "cannot be handed to the dev server, which runs in a process of its own: a function, or a value JSON changes, belongs in hamur.config.ts",
+      }),
+    )
   const session = devSession({
     rootDir: options.rootDir ?? ".",
     port: options.port,
     host: options.host,
-    overrides: overrides?.use === undefined ? overrides : { ...overrides, use: await jsonUses(overrides.use) },
+    overrides: passed,
   })
   let closing: Promise<void> | undefined
   const close = () =>

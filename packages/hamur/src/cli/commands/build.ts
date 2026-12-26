@@ -62,10 +62,18 @@ export async function buildWith(
 ): Promise<number | void> {
   if (ctx.values.archive && ctx.values.watch) throw new CliError("HAMUR_E0075", diagnostic("HAMUR_E0075", {}))
   sourceDateEpoch(process.env)
-  return ctx.values.watch ? watchBuild(ctx, overrides, generate) : buildOnce(ctx, overrides, generate)
+  if (ctx.values.watch) return watchBuild(ctx, overrides, generate)
+  // A rebuild of `--watch` is a child process: its parent skips what this build writes.
+  return buildOnce(ctx, overrides, generate, (hamur) => void process.send?.({ generated: generatedDirs(hamur) }))
 }
 
 const WATCH_ARM_MS = 2000
+
+interface RebuildMessage {
+  generated: string[]
+}
+
+const generatedDirs = ({ options }: HamurContext): string[] => [options.outputDir, options.buildDir, options.cacheDir]
 
 async function watchBuild(
   ctx: CommandContext<BuildOptions>,
@@ -86,6 +94,7 @@ async function watchBuild(
     }
   }
   await first()
+  const generated = new Set(latest ? generatedDirs(latest) : [])
   let child: Bun.Subprocess | undefined
   const rerun = async () => {
     const started = performance.now()
@@ -108,6 +117,9 @@ async function watchBuild(
       stdin: "ignore",
       stdout: "inherit",
       stderr: "inherit",
+      ipc: (message: RebuildMessage) => {
+        for (const dir of message.generated) generated.add(dir)
+      },
     })
     const code = await child.exited
     child = undefined
@@ -116,8 +128,7 @@ async function watchBuild(
   const queue = rebuilds(rerun)
   const root = resolve(ctx.root)
   const dirs = [...new Set([root, ...(latest?.options.layers ?? []).map((layer) => layer.rootDir)])]
-  const generated = latest ? [latest.options.outputDir, latest.options.buildDir, latest.options.cacheDir] : []
-  const named = namedDirs(latest ? kitState(latest).watchDirs : [], generated)
+  const named = namedDirs(latest ? kitState(latest).watchDirs : [], [...generated])
   const shownFrom = latest?.options.rootDir ?? root
   warnMissing(named, shownFrom, (dir) => isWatched(dir, dirs))
   if (!latest)
@@ -129,8 +140,8 @@ async function watchBuild(
     () => queue.trigger(),
     undefined,
     (file, directory) =>
-      latest !== undefined &&
-      (generated.some((dir) => isInside(file, dir)) || ignoreOf(latest.options).ignored(file, directory)),
+      [...generated].some((dir) => isInside(file, dir)) ||
+      (latest !== undefined && ignoreOf(latest.options).ignored(file, directory)),
     undefined,
     { named, unread: unreadWarner(shownFrom) },
   )
@@ -277,6 +288,7 @@ async function buildOnce(
       await writeDockerFiles(hamur.options.rootDir, docker, out.line, {
         http3: flag(process.env, "HAMUR_HTTP3", hamur.options.server.http3),
         https: configuresHttps(hamur.options.server.https),
+        outputDir: slashPath(outputDir),
       })
     if (values.archive) {
       const { file, size } = await archiveOutput(hamur.options.outputDir)

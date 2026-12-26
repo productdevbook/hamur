@@ -669,7 +669,7 @@ test("Bun storage discards a silent Redis pipeline, without replay or timing out
     expect(commands).toEqual([
       ["GET", "a"],
       ["SET", "b", "v"],
-      ["INCRBY", "c", "1"],
+      ["EVAL", expect.stringContaining("INCRBY"), "1", "c", "1"],
       ["GET", "d"],
       ["GET", "e"],
     ])

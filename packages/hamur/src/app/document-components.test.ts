@@ -232,6 +232,47 @@ test("a navigation's names get their stylesheets linked and wait for them; the n
   })
 })
 
+test("a stylesheet that did not load is taken away and linked again by the next use of the loaded component", async () => {
+  type Link = { href: string; listeners: Record<string, () => void> }
+  const links: Link[] = []
+  const createElement = () => {
+    const listeners: Record<string, () => void> = {}
+    const link = {
+      href: "",
+      listeners,
+      setAttribute() {},
+      addEventListener: (type: string, fn: () => void) => void (listeners[type] = fn),
+      remove: () => void links.splice(links.indexOf(link), 1),
+    }
+    return link
+  }
+  const head = { append: (link: Link) => void links.push(link) }
+  Object.assign(globalThis, {
+    document: { head, createElement, querySelector: () => null, querySelectorAll: () => [] },
+  })
+  const { files, loads } = list(["alert"])
+  const styles = {
+    cssURL: async (key: string) => `/${key}.css`,
+    loadGraph: async () => ({ graph: { css: {}, styles: [] }, folder: "", query: "" }),
+  } as unknown as ChunkStyles
+  documentBridge().styles = () => styles
+  const first = documentComponents<string>(undefined, doc("alert"), files, undefined)
+  await Bun.sleep(5)
+  links[0]!.listeners.error!()
+  await first.loading
+  expect(links).toEqual([])
+  const again = documentComponents<string>(undefined, doc("alert"), files, undefined)
+  expect(again).toEqual({ components: { alert: "file:alert" } })
+  await Bun.sleep(5)
+  expect(links.map((link) => link.href)).toEqual(["/component/alert.css"])
+  links[0]!.listeners.load!()
+  await Bun.sleep(5)
+  documentComponents<string>(undefined, doc("alert"), files, undefined)
+  await Bun.sleep(5)
+  expect(links).toHaveLength(1)
+  expect(loads).toEqual(["alert"])
+})
+
 test("a file the start cannot load rejects the start, and a part that hydrates later neither waits for it nor fails", async () => {
   browser()
   const { files, loads, fail } = list(["alert", "badge"], new Set(["alert"]))

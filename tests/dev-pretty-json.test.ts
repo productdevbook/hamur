@@ -36,7 +36,29 @@ export const apiBuilt = defineHandler({
 });
 `,
   )
-  await appendFile(join(root, "server/index.ts"), `export { apiBuilt } from "./api/built.ts";\n`)
+  await writeFile(
+    join(root, "server/api/open.ts"),
+    `import { defineHandler } from "hamur/server";
+
+export const apiOpen = defineHandler({
+  route: "/api/open",
+  method: "GET",
+  raw: true,
+  handler() {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("<p>first</p>"));
+      },
+    });
+    return new Response(body, { headers: { "content-type": "text/html; charset=utf-8" } });
+  },
+});
+`,
+  )
+  await appendFile(
+    join(root, "server/index.ts"),
+    `export { apiBuilt } from "./api/built.ts";\nexport { apiOpen } from "./api/open.ts";\n`,
+  )
   await linkPackages(root)
   const port = freePort()
   base = `http://localhost:${port}`
@@ -77,4 +99,14 @@ test("hamur dev indents a JSON answer 2 spaces for ?pretty or Accept: text/html,
 test("a Response the handler built passes through byte for byte, ?pretty and Accept: text/html included", async () => {
   expect(await (await fetch(`${base}/api/built?pretty`)).text()).toBe('{"a":1}')
   expect(await (await fetch(`${base}/api/built`, { headers: { accept: "text/html" } })).text()).toBe('{"a":1}')
+})
+
+test("a text/html stream of a handler that stays open sends its first bytes", async () => {
+  const stop = new AbortController()
+  const response = await fetch(`${base}/api/open`, {
+    signal: AbortSignal.any([stop.signal, AbortSignal.timeout(4000)]),
+  })
+  const { value } = await response.body!.getReader().read()
+  expect(new TextDecoder().decode(value)).toBe("<p>first</p>")
+  stop.abort()
 })

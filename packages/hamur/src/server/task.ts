@@ -171,7 +171,8 @@ export function drainTasks(): void {
 /** Also covers a programmatic close without a shutdown signal. */
 export async function closeTasks(): Promise<void> {
   drainTasks()
-  await Promise.allSettled([...background])
+  // A run that finishes may add work; the host's deadline is the limit.
+  while (background.size) await Promise.allSettled([...background])
 }
 
 function processWaitUntil(log: Logger): (promise: Promise<unknown>) => void {
@@ -378,8 +379,7 @@ function begin(name: string, payload: unknown, options: TaskRunOptions, pending?
   const joinable = key === undefined ? undefined : pendingOf()
   const joined = key === undefined ? undefined : joinable?.get(key)
   if (joined) return joined
-  const event = store?.event
-  const waitUntil = event && eventInternals(event).platformWaitUntil ? event.waitUntil : options.waitUntil
+  const waitUntil = platformWaitUntil(store) ?? options.waitUntil
   const record = pending ?? (onRun ? newRecord(crypto.randomUUID(), name, options, copy.text, "running") : undefined)
   const run = () =>
     execute(entry, copy.payload, options, waitUntil, copy.key === undefined ? chain : [...chain, copy.key])
@@ -631,8 +631,7 @@ function delayRefusal(runtime: string): string | undefined {
 }
 
 /** The platform's `waitUntil` of the request or of the task run this call is in; none on bun and node. */
-function platformWaitUntil(): ((promise: Promise<unknown>) => void) | undefined {
-  const store = requestStore()
+function platformWaitUntil(store = requestStore()): ((promise: Promise<unknown>) => void) | undefined {
   const event = store?.event
   return event && eventInternals(event).platformWaitUntil ? event.waitUntil : store?.taskWaitUntil
 }

@@ -421,10 +421,14 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     const { event, request, failed } = call
     if (isRedirect(value)) return redirectResponse(answerable(value, event, new URL(request.url)), new Headers(init))
     if (isActionFailure(value)) return answerOf(call, value.data, value.status, init)
-    if (value instanceof Response) return toResponse(value, event)
+    // `init` also holds what a cache fill wrote, which the request's event does not.
+    if (value instanceof Response) return init ? withWrittenHeaders(value, init) : toResponse(value, event)
     if (isHtmlString(value)) {
       event.response.status = status
-      return toResponse(value, event)
+      const answer = toResponse(value, event)
+      const type = init?.get("content-type")
+      if (type) answer.headers.set("content-type", type)
+      return withWrittenHeaders(answer, init)
     }
     if (value === null || value === undefined)
       return new Response(null, { status: status === success ? 204 : status, headers: init })
