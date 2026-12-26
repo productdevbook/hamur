@@ -4,9 +4,9 @@
 export const progressClassName = 'flex flex-wrap gap-3'
 
 export const progressTrackClassName =
-  'relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted'
+  'relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted forced-colors:outline-1'
 
-export const progressIndicatorClassName = 'h-full bg-primary transition-all'
+export const progressIndicatorClassName = 'h-full bg-primary transition-all forced-colors:bg-[Highlight]'
 
 export const progressLabelClassName = 'text-sm font-medium'
 

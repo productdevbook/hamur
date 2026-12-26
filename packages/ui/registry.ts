@@ -664,7 +664,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'progress',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Progress',
     base: true,
     parts: ['indicator', 'label', 'track', 'value'],

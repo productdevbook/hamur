@@ -944,12 +944,13 @@
       }
     },
     "progress": {
-      "version": "0.1.2",
-      "hash": "fc15fc2ad2842495867374d69188fc2ebc781997ecbaa4c3a3f49505a988ced1",
+      "version": "0.1.3",
+      "hash": "1253cca0085ac9303eaf14e82fbe67c3b3ddb92a940e43bd2d21811f929e3856",
       "versions": {
         "0.1.0": "a1f166f6082af9be8b39bd46314b7b9b47fd570bfd0cf0c7b857cd3389a8f162",
         "0.1.1": "33a9953e06429adc7d63be961b3f0a1878861cf981e47a606951db800d7d14be",
-        "0.1.2": "fc15fc2ad2842495867374d69188fc2ebc781997ecbaa4c3a3f49505a988ced1"
+        "0.1.2": "fc15fc2ad2842495867374d69188fc2ebc781997ecbaa4c3a3f49505a988ced1",
+        "0.1.3": "1253cca0085ac9303eaf14e82fbe67c3b3ddb92a940e43bd2d21811f929e3856"
       }
     },
     "progress-group": {
@@ -2555,12 +2556,13 @@
       }
     },
     "progress": {
-      "version": "0.1.2",
-      "hash": "794b86095f9bc920c935d44c3ade7f8f0126b5a4fba320e3a79a4814ebe84029",
+      "version": "0.1.3",
+      "hash": "eeae530c8eea0438fc8b23312427f0039782a567c6f83313ee416881a2d15bc2",
       "versions": {
         "0.1.0": "a9b539371e7e6cb4ded9baa788afcee57ca59139f1515e4aba25c7c868447ef2",
         "0.1.1": "70580db8209a2d19bc71095e6e979ee9177d05a77bf833ec70a41e1185f3bb3b",
-        "0.1.2": "794b86095f9bc920c935d44c3ade7f8f0126b5a4fba320e3a79a4814ebe84029"
+        "0.1.2": "794b86095f9bc920c935d44c3ade7f8f0126b5a4fba320e3a79a4814ebe84029",
+        "0.1.3": "eeae530c8eea0438fc8b23312427f0039782a567c6f83313ee416881a2d15bc2"
       }
     },
     "progress-group": {
@@ -4166,12 +4168,13 @@
       }
     },
     "progress": {
-      "version": "0.1.2",
-      "hash": "71c2d3cf74a021b7547ccd3338f30740b92ce5cfdc35214d6b230b3ef9e72952",
+      "version": "0.1.3",
+      "hash": "dc70008f676822797258f9da2563ce455878da64d520fa952ea6dde5ae57ca94",
       "versions": {
         "0.1.0": "4afdc1625462802226822c55652dadb029f1b8e61e2b820298866ccecd08a8b8",
         "0.1.1": "b667af3625289b4caafe3585646a1ac44090b945f802fc614190a61a954c4ead",
-        "0.1.2": "71c2d3cf74a021b7547ccd3338f30740b92ce5cfdc35214d6b230b3ef9e72952"
+        "0.1.2": "71c2d3cf74a021b7547ccd3338f30740b92ce5cfdc35214d6b230b3ef9e72952",
+        "0.1.3": "dc70008f676822797258f9da2563ce455878da64d520fa952ea6dde5ae57ca94"
       }
     },
     "progress-group": {
@@ -5777,12 +5780,13 @@
       }
     },
     "progress": {
-      "version": "0.1.2",
-      "hash": "9368259daab64e74aba8f716df17a56bcb2a4cf0bf10a37cc086b5099f66aaa8",
+      "version": "0.1.3",
+      "hash": "50cb8f59d75f5fd590dd624737a5448552389c6bc2f5f0e393408c590585ed6b",
       "versions": {
         "0.1.0": "2fe518e3be47500680dc85333f5069fe97c3d4f4f4798d1a1a19bc49baf1e100",
         "0.1.1": "9ca906e875ed70625fd60b2acc4a870487f9f53fa562e4b7b71afa5193b07b54",
-        "0.1.2": "9368259daab64e74aba8f716df17a56bcb2a4cf0bf10a37cc086b5099f66aaa8"
+        "0.1.2": "9368259daab64e74aba8f716df17a56bcb2a4cf0bf10a37cc086b5099f66aaa8",
+        "0.1.3": "50cb8f59d75f5fd590dd624737a5448552389c6bc2f5f0e393408c590585ed6b"
       }
     },
     "progress-group": {
@@ -7388,12 +7392,13 @@
       }
     },
     "progress": {
-      "version": "0.1.2",
-      "hash": "a02ca13892f4077ca2c1602408f19b3e6eebe39c0e925ccb9d2a92f717768cd6",
+      "version": "0.1.3",
+      "hash": "16459c00743bca54c0627bafd806efb3c751d59f859b0df945a425eb7230c8fe",
       "versions": {
         "0.1.0": "6c3d3f6115be10ab0de2983d8314f6effb1f164a70f838134404e72f38a78afc",
         "0.1.1": "193e89f04c1c0bd52579abc57bc735db554f749ee4a4c24a715bddc67a61de07",
-        "0.1.2": "a02ca13892f4077ca2c1602408f19b3e6eebe39c0e925ccb9d2a92f717768cd6"
+        "0.1.2": "a02ca13892f4077ca2c1602408f19b3e6eebe39c0e925ccb9d2a92f717768cd6",
+        "0.1.3": "16459c00743bca54c0627bafd806efb3c751d59f859b0df945a425eb7230c8fe"
       }
     },
     "progress-group": {
