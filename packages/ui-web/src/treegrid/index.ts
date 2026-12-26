@@ -74,16 +74,6 @@ function tableLabels(host: HTMLElement) {
   )
 }
 
-/** A row group: its rows' order is read again when its rows change. */
-const section: PartHooks = {
-  bind(element, instance) {
-    const { controller } = instance.api as unknown as TreegridApi
-    const observer = new MutationObserver(() => controller.invalidateOrder())
-    observer.observe(element, { childList: true })
-    return () => observer.disconnect()
-  },
-}
-
 /** Whether two visible rows show the same: the row part a Row hands its parts changes only when it does. */
 const sameRow = (a: TreeRow | undefined, b: TreeRow) =>
   a !== undefined &&
@@ -213,9 +203,6 @@ const parts: Elements<typeof treegridPrimitive, typeof treegridTags> = definePar
           }
         },
       },
-      header: section,
-      body: section,
-      footer: section,
       rowToggle: inRow,
       sortTrigger: inHeader,
       sortIndicator: inHeader,
