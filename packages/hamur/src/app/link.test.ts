@@ -109,6 +109,13 @@ describe("the exact-active state counts the query", () => {
   })
 })
 
+test("an encoded slash is part of its segment, not a separator", () => {
+  const current = route("/items/a%2Fb")
+  expect(linkState("/items/a/b", current)).toEqual({ active: false, exact: false })
+  expect(linkState("/items/a%2fb", current)).toEqual({ active: true, exact: true })
+  expect(linkState("/caf%C3%A9", route("/café"))).toEqual({ active: true, exact: true })
+})
+
 test("another path is neither, and / is not a parent of everything", () => {
   expect(linkState("/", route("/about"))).toEqual({ active: false, exact: false })
   expect(linkState("/about", route("/"))).toEqual({ active: false, exact: false })
