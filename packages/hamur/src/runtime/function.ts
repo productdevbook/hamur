@@ -44,7 +44,8 @@ import { signalOwner, type Deadline } from "../server/deadline.ts"
 import { isTimeout } from "../shared/rule-values.ts"
 import { inputOf, eventInternals, reportError, type HamurEvent } from "../server/event.ts"
 import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
-import { clearMemo, memoized } from "../server/memo.ts"
+import { transport } from "../shared/payload-types.ts"
+import { clearMemo, memoized, readKeys } from "../server/memo.ts"
 import { readMultipart } from "../server/multipart.ts"
 import type { StandardSchemaV1, StandardTypedV1 } from "../server/standard-schema.ts"
 import { pumpEventStream } from "../server/stream.ts"
@@ -472,11 +473,16 @@ export function defineHandler(
         })
       throw new DiagnosticError(HAMUR_E2097, { handler: label, how: "called on the server", fix: "pass { event }" })
     }
-    if (live) return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => firstValue(input, event))
+    const key = () => {
+      const bound = readKeys.get(init)
+      return bound && bound.fn === call && Object.is(bound.input, input) && !transport.reducers.size
+        ? bound.key
+        : stringify(input, "input")
+    }
+    if (live) return memoized(event, state.meta?.id ?? call, key(), () => firstValue(input, event))
     if (state.meta && isPrerender(inputOf(event)))
       recordFunctionCall(state.meta.id, input, new URL(event.request.url).pathname)
-    if (options.method === "GET")
-      return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => invoke(input, event))
+    if (options.method === "GET") return memoized(event, state.meta?.id ?? call, key(), () => invoke(input, event))
     clearMemo(event)
     try {
       return await invoke(input, event)

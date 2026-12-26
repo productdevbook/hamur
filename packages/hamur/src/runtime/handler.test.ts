@@ -6760,6 +6760,27 @@ describe("kept imports", () => {
     }
   }
 
+  test("a prepared read calls the current handler export", async () => {
+    keepImports(true)
+    let rows = async () => "first rows"
+    const handler = createAppHandler({
+      routes: [
+        {
+          ...route("home", "/"),
+          reads: { rows: { h: "rows" } },
+          readHandlers: { rows: async () => rows },
+        },
+      ],
+      adapter: stringAdapter,
+      manifest: ENTRY_MANIFEST,
+      rootId: "r",
+    })
+    const get = async () => (await handler.fetch(new Request("http://localhost/"))).text()
+    expect(await get()).toContain("first rows")
+    rows = async () => "second rows"
+    expect(await get()).toContain("second rows")
+  })
+
   test("two requests import a server route once, kept or not", async () => {
     const off = counted()
     await twice(off.handler)
