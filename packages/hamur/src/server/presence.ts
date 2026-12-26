@@ -58,9 +58,9 @@ interface Remote {
   cancel: () => void
 }
 
-/** The instances that answered the last `sync` of a topic, and how many were asked: `Infinity` until the relay says. */
+/** Only an active sync needs instance ids. An unknown count still makes readers wait for their timeout. */
 interface Answers {
-  heard: Set<string>
+  heard?: Set<string>
   asked: number
 }
 
@@ -77,7 +77,7 @@ const newState = (): TopicState => ({
   sessions: new Set(),
   remote: new Map(),
   shown: [],
-  answers: { heard: new Set(), asked: Infinity },
+  answers: { asked: Infinity },
   readers: new Set(),
 })
 
@@ -178,8 +178,10 @@ export class PresenceTopics {
     } else state.remote.delete(instance)
     if (sync) this.#announce(topic, state, false)
     this.#changed(state)
-    state.answers.heard.add(instance)
-    this.#settle(state)
+    if (state.answers.heard) {
+      state.answers.heard.add(instance)
+      this.#settle(state)
+    }
   }
 
   /**
@@ -188,7 +190,7 @@ export class PresenceTopics {
    */
   async members(topic: string): Promise<PresenceMember[]> {
     const held = this.#topics.get(topic)
-    if (!this.#relay || (held && this.#isWhole(held))) return held ? this.#list(held) : []
+    if (!this.#relay || held?.answers.asked === 0) return held ? this.#list(held) : []
     const state = held ?? newState()
     const whole = new Promise<void>((resolve) => {
       const done = () => {
@@ -220,7 +222,7 @@ export class PresenceTopics {
     for (const [topic, state] of this.#topics) {
       for (const { cancel } of state.remote.values()) cancel()
       state.remote.clear()
-      state.answers = { heard: new Set(), asked: next ? Infinity : 0 }
+      state.answers = { asked: next ? Infinity : 0 }
       this.#settle(state)
       next?.use(topic, true)
       this.#changed(state)
@@ -235,7 +237,11 @@ export class PresenceTopics {
     const answers: Answers = { heard: new Set(), asked: Infinity }
     state.answers = answers
     void Promise.resolve(this.#announce(topic, state, true)).then((others) => {
-      if (others === undefined) return
+      if (state.answers !== answers || !answers.heard) return
+      if (others === undefined) {
+        answers.heard = undefined
+        return
+      }
       answers.asked = others
       this.#settle(state)
     })
@@ -252,12 +258,12 @@ export class PresenceTopics {
     this.#drop(topic, state)
   }
 
-  #isWhole({ answers }: TopicState): boolean {
-    return answers.heard.size >= answers.asked
-  }
-
   #settle(state: TopicState): void {
-    if (this.#isWhole(state)) for (const done of [...state.readers]) done()
+    const { answers } = state
+    if ((answers.heard?.size ?? 0) < answers.asked) return
+    answers.heard = undefined
+    answers.asked = 0
+    for (const done of [...state.readers]) done()
   }
 
   #drop(topic: string, state: TopicState): void {
