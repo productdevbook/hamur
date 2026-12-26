@@ -10,7 +10,6 @@ import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
-import { literalHandler } from "./literal-handler.ts"
 import { layerName } from "../config/layers.ts"
 import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
@@ -194,8 +193,10 @@ export interface DoorTable {
   inputs: Set<string>
 }
 
+type InspectLiteral = (code: string) => string | undefined
+
 /** Every door followed to its definitions, with no user code run. One definition has one id, its owner's, whichever doors export it. */
-export function doorTable(hamur: HamurContext): DoorTable {
+export function doorTable(hamur: HamurContext, inspect?: InspectLiteral): DoorTable {
   const roots = doorRoots(hamur)
   const { rootDir } = hamur.options
   const shown = (file: string) => shownPath(rootDir, file)
@@ -247,8 +248,7 @@ export function doorTable(hamur: HamurContext): DoorTable {
       entries.map(({ local }) => local),
       hamur.options.experimental.mcp,
     )
-    const literal =
-      parsed.length === 1 && parsed[0]?.route && parsed[0].method === "GET" ? literalHandler(code) : undefined
+    const literal = parsed.length === 1 && parsed[0]?.route && parsed[0].method === "GET" ? inspect?.(code) : undefined
     const rows = entries.map((entry, index): ServerFunctionExport => {
       const owner = roots.find(({ specifier }) => specifier === entry.owner)!
       const prefix = owner.kind === "app" ? "" : `${owner.name}/`
@@ -1060,8 +1060,8 @@ export function middlewareFileCheck(source: string, jsx: boolean): boolean | num
 }
 
 /** The files of every door's definitions; two handlers with one id throw. */
-export function doorFiles(hamur: HamurContext): ServerFunctionFile[] {
-  const files = [...doorTable(hamur).files.values()]
+export function doorFiles(hamur: HamurContext, inspect?: InspectLiteral): ServerFunctionFile[] {
+  const files = [...doorTable(hamur, inspect).files.values()]
   const byId = new Map<string, string>()
   const shown = (file: string) => posix(relative(hamur.options.rootDir, file))
   for (const found of files) {
@@ -1105,9 +1105,9 @@ export async function chainSignatures(hamur: HamurContext): Promise<Map<string, 
 }
 
 /** A record per handler with `route`, read from the definition with nothing imported; `"*"` gives a method-less record. */
-export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
+export function handlerRouteRecords(hamur: HamurContext, inspect?: InspectLiteral): ServerRouteRecord[] {
   const records: ServerRouteRecord[] = []
-  for (const found of doorFiles(hamur)) {
+  for (const found of doorFiles(hamur, inspect)) {
     for (const {
       export: name,
       id,
@@ -1214,7 +1214,7 @@ export function serverNaming(
   found: ServerFunctionFile,
   baseURL: string,
   entries: ReadonlyMap<string, EntriesHandler> = new Map(),
-  code?: string,
+  literalName?: string,
 ): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
@@ -1223,13 +1223,13 @@ export function serverNaming(
   return [
     "",
     `import { nameServerFunction as __hamurName } from ${q(importPath(found.file, NAMING))};`,
-    ...found.exports.map(({ export: exported, local, id, label, source, chain, literal }) => {
+    ...found.exports.map(({ export: exported, local, id, label, source, chain }) => {
       const name = local ?? exported
       const meta = q({
         id,
         label,
         url: functionURL(baseURL, id),
-        ...(literal && !chain && code && literalHandler(code) === name ? { literal: true } : {}),
+        ...(!chain && literalName === name ? { literal: true } : {}),
         ...(source ? { source } : {}),
         ...(entries.has(id) ? { entries: entries.get(id) } : {}),
       })

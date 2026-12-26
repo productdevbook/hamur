@@ -40,6 +40,7 @@ import {
 import { addConfigPublicAssets } from "../kit/assets.ts"
 import { installModules, moduleRuleKeys, modulePackages } from "../kit/module.ts"
 import { doorOf, doorRoots, handlerRouteRecords } from "./functions.ts"
+import { literalHandler } from "./literal-handler.ts"
 import { checkServerRoutes, type ServerRouteRecord } from "../scan/server.ts"
 import type {
   AppPlugin,
@@ -522,7 +523,7 @@ async function scanAgain(hamur: HamurContext) {
   const islands = await scanIslandFiles(options, adapter, hamur.islandLibraries)
   const plugins = await scanLayeredPlugins(options)
   const { tools, pageTools } = await scanTools(hamur, routes)
-  const serverRoutes = handlerRouteRecords(hamur)
+  const serverRoutes = handlerRouteRecords(hamur, literalHandler)
   await hooks.callHook("server:extend", serverRoutes)
   checkRoutes(hamur, serverRoutes)
   const appEvents = await scanAppEventsOf(hamur)
@@ -850,7 +851,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
             buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))
         await writeDoorTemplates(hamur)
         hamur.authz = await compileAuthz(resolved, kitState(hamur).policies)
-        const serverRoutes = handlerRouteRecords(hamur)
+        const serverRoutes = handlerRouteRecords(hamur, literalHandler)
         await hooks.callHook("server:extend", serverRoutes)
         checkRoutes(hamur, serverRoutes)
         serverCounts.serverRoutes = serverRoutes.length

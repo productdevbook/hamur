@@ -1426,3 +1426,35 @@ test("protected and changing GET answers never populate the literal table", asyn
   expect(await (await fetch(get("/count"))).json()).toEqual({ value: 2 })
   expect(serving.facts!.literals.size).toBe(0)
 })
+
+test("both the route scan and the server transform must confirm a literal", async () => {
+  for (const scanned of [true, false]) {
+    const rows = [{ title: "before" }]
+    const path = "/api/rows"
+    const id = "0123456789abcdef"
+    const fn = defineHandler({ method: "GET", route: path, handler: () => rows })
+    nameServerFunction(fn, { id, label: "rows", url: path, ...(!scanned ? { literal: true as const } : {}) })
+    const { serving, fetch } = await served({
+      serverRoutes: [
+        {
+          name: "rows",
+          path,
+          method: "GET",
+          fn: {
+            id,
+            name: "rows",
+            file: "server/rows.ts",
+            export: "rows",
+            raw: false,
+            ...(scanned ? { literal: true as const } : {}),
+          },
+          handler: async () => ({ default: fn }),
+        },
+      ],
+    })
+    expect(await (await fetch(get(path))).json()).toEqual([{ title: "before" }])
+    rows[0]!.title = "after"
+    expect(await (await fetch(get(path))).json()).toEqual([{ title: "after" }])
+    expect(serving.facts!.literals.has(path)).toBe(false)
+  }
+})
