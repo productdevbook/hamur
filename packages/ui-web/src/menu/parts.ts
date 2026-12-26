@@ -122,6 +122,10 @@ const isNamed = (host: Element) => host.hasAttribute('aria-label')
 
 const refreshers = new WeakMap<Element, () => void>()
 
+export function refreshFilter(provider: Element) {
+  for (const child of provider.children) refreshers.get(child)?.()
+}
+
 const item = (control?: boolean): PartHooks => ({
   options: (host) => ({
     key: keyed(host, control ? host.firstElementChild : null),
@@ -286,13 +290,17 @@ export const menuHooks: Record<string, PartHooks> = {
       return { filter: filterOf(host) }
     },
     // The five unmount a submenu with the popup it is in: its element stays here, so it unmounts with it.
-    bind(_element, instance, { host }) {
+    bind(_element, instance, { host, refresh }) {
       const parent = host.localName === SUBMENU_ROOT ? parentMenu(host) : undefined
-      if (!parent) return
-      return parent.watch((tracker) => {
+      if (parentOf(host)?.localName === FILTER_PROVIDER) refreshers.set(host, refresh)
+      const stop = parent?.watch((tracker) => {
         if (!(parent.view(tracker).state as Props).mounted)
           (awakeApi(instance) as Props | undefined)?.actions.unmount()
       })
+      return () => {
+        refreshers.delete(host)
+        stop?.()
+      }
     },
   },
   trigger,
