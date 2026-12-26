@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NumberField } from '@base-ui/react/number-field'
 import { createRenderer } from '#test-utils'
 import { fireEvent, screen } from '@mui/internal-test-utils'
+import { tick, useWarningClock } from '../neutral/timing'
 
 const touch = { pointerId: 7, pointerType: 'touch', button: 0 }
 
@@ -38,6 +39,20 @@ describe('Number Field scrubbing', () => {
     await setProps({ readOnly: false })
     await fireEvent.pointerUp(document.body, touch)
     expect(onValueCommitted).not.toHaveBeenCalled()
+  })
+
+  describe('unmount', () => {
+    useWarningClock()
+
+    it('does not click a removed scrub area after release', async () => {
+      const { unmount } = await start()
+      const click = vi.fn()
+      screen.getByTestId('area').addEventListener('click', click)
+      await fireEvent.pointerUp(document.body, touch)
+      await unmount()
+      await tick(1)
+      expect(click).not.toHaveBeenCalled()
+    })
   })
 
   it('ends a canceled scrub without committing', async () => {

@@ -418,6 +418,7 @@ export class NumberFieldScrubController {
    * state so it doesn't stay stuck. No commit: there's no pointer release here.
    */
   dispose() {
+    this.syntheticClickTimeout.clear()
     if (this.isScrubbing) {
       const params = this.getParams()
       this.isScrubbing = false
