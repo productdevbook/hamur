@@ -70,14 +70,12 @@
   setContext(FORM_STATUS_KEY, status)
   onMount(() =>
     enhance(element!, {
-      onSubmit: (args) => {
-        status.submitted(args.formData)
-        onSubmit?.(args)
-      },
+      onSubmit: (args) => onSubmit?.(args),
       ...(typeof action === "function" && source
         ? {
-            call: (input: Record<string, unknown>, formData: FormData) =>
-              runFunctionForm(
+            call: (input: Record<string, unknown>, formData: FormData) => {
+              status.submitted(formData)
+              return runFunctionForm(
                 source.get().app,
                 action as never,
                 input,
@@ -85,7 +83,8 @@
                 () => routerFrom(source.get().router).refresh(),
                 status,
                 { refresh, instance },
-              ),
+              )
+            },
           }
         : {}),
     }),
