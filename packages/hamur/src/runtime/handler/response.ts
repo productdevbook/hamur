@@ -162,7 +162,10 @@ export function mergedVary(
 export function withHeaders(response: Response, added: Array<[string, string | false]>): Response {
   if (!added.length) return response
   const apply = (headers: Headers) => {
-    for (const [name, value] of added) {
+    for (let i = 0; i < added.length; i++) {
+      const field = added[i]!
+      const name = field[0]
+      const value = field[1]
       if (value === false) headers.delete(name)
       else headers.set(name, value)
     }
@@ -191,17 +194,17 @@ export const withStepHeaders = (response: Response, event: HamurEvent): Response
 export function withAddedHeaders(response: Response, event: HamurEvent, before: Headers | undefined): Response {
   const headers = writtenHeaders(event)
   if (!headers || headers === before) return response
-  const added: [string, string][] = []
-  const cookies: string[] = []
+  let added: [string, string][] | undefined
+  let cookies: string[] | undefined
   let previous: Set<string> | undefined
   headers.forEach((value, name) => {
     if (name === "set-cookie") {
       previous ??= new Set(before?.getSetCookie())
-      if (!previous.has(value)) cookies.push(value)
-    } else if (before?.get(name) !== value) added.push([name, value])
+      if (!previous.has(value)) (cookies ??= []).push(value)
+    } else if (before?.get(name) !== value) (added ??= []).push([name, value])
   })
-  const answer = withHeaders(response, added)
-  if (!cookies.length) return answer
+  const answer = added ? withHeaders(response, added) : response
+  if (!cookies) return answer
   try {
     for (const cookie of cookies) answer.headers.append("set-cookie", cookie)
     return answer
