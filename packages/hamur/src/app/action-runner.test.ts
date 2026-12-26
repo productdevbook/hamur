@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test"
 import {
   createActionRunner,
   createFormOwner,
+  keptRunners,
   linkActionRunner,
   restoredResult,
   runFunctionForm,
@@ -348,6 +349,69 @@ test("two form posts of one function reach it one after another", async () => {
   expect(calls.map((call) => call.input)).toEqual(["1", "2"])
   calls[1]!.resolve("b")
   expect(await two).toBe(true)
+})
+
+test("two forms of one function keep their own refresh and refresh option, whichever post waits behind the other", async () => {
+  const app = {}
+  const { fn, calls } = handlerOf<string, string>("two-forms")
+  const refreshed: string[] = []
+  const post = (name: string, refresh?: boolean) =>
+    runFunctionForm(app, fn, name, new FormData(), async () => void refreshed.push(name), undefined, {
+      ...(refresh === undefined ? {} : { refresh }),
+    })
+  const first = post("first")
+  await tick()
+  const silent = post("silent", false)
+  const last = post("last")
+  expect(calls.map((call) => call.input)).toEqual(["first"])
+  calls[0]!.resolve("a")
+  expect(await first).toBe(true)
+  expect(refreshed).toEqual(["first"])
+  await tick()
+  expect(calls.map((call) => call.input)).toEqual(["first", "silent"])
+  calls[1]!.resolve("b")
+  expect(await silent).toBe(true)
+  expect(refreshed).toEqual(["first"])
+  await tick()
+  expect(calls.map((call) => call.input)).toEqual(["first", "silent", "last"])
+  calls[2]!.resolve("c")
+  expect(await last).toBe(true)
+  expect(refreshed).toEqual(["first", "last"])
+})
+
+test("nothing is kept of a function and instance once its last post ended and its last runner was unlinked", async () => {
+  const app = {}
+  const { fn, calls } = handlerOf<string, string>("kept")
+  const refresh = () => Promise.resolve()
+  const post = (input: string, instance: number) =>
+    runFunctionForm(app, fn, input, new FormData(), refresh, undefined, { instance })
+  const one = post("a", 1)
+  const two = post("b", 1)
+  const other = post("c", 2)
+  await tick()
+  expect(keptRunners(app).posting).toBe(2)
+  calls[0]!.resolve("done")
+  await one
+  await tick()
+  expect(keptRunners(app).posting).toBe(2)
+  calls[1]!.reject(createError({ status: 409, message: "Taken" }))
+  expect(await other).toBe(false)
+  expect(keptRunners(app).posting).toBe(1)
+  calls[2]!.resolve("done")
+  expect(await two).toBe(true)
+  expect(keptRunners(app).posting).toBe(0)
+
+  const link = () => linkActionRunner(app, "kept", createActionRunner(fn, { options: () => ({}), refresh }), 1)
+  const [stop, stopOther] = [link(), link()]
+  stop()
+  expect(keptRunners(app).linked).toBe(1)
+  stopOther()
+  expect(keptRunners(app).linked).toBe(0)
+  const again = link()
+  stopOther()
+  expect(keptRunners(app).linked).toBe(1)
+  again()
+  expect(keptRunners(app).linked).toBe(0)
 })
 
 test("refresh: false and a failed call leave the reads alone", async () => {

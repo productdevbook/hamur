@@ -243,13 +243,21 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
 }
 
 const linked = new WeakMap<object, Map<string, Set<ActionRunner<any, any>>>>()
-const formRunners = new WeakMap<
-  object,
-  Map<
-    string,
-    { runner: ActionRunner<any, any>; refresh: () => Promise<void>; options: { refresh?: boolean } | undefined }
-  >
->()
+/** One runner per function and `instance`, whose posts run one after another; `refresh` and `options` are those of the running post. */
+interface FormRunner {
+  runner: ActionRunner<any, any>
+  refresh: () => Promise<void>
+  options: { refresh?: boolean } | undefined
+  /** The posts that run or wait; the last one that ends removes the entry. */
+  posts: number
+}
+const formRunners = new WeakMap<object, Map<string, FormRunner>>()
+
+/** How many functions and instances of `app` have a linked runner, and how many a post that has not ended; for tests. */
+export const keptRunners = (app: object) => ({
+  linked: linked.get(app)?.size ?? 0,
+  posting: formRunners.get(app)?.size ?? 0,
+})
 
 /** The `useAction` runners called below one `Form`; a post of that form lands in them and in no other. */
 export interface FormOwner {
@@ -293,7 +301,10 @@ export function linkActionRunner(
   let runners = byKey.get(key)
   if (!runners) byKey.set(key, (runners = new Set()))
   runners.add(runner)
-  return () => void runners.delete(runner)
+  return () => {
+    runners.delete(runner)
+    if (!runners.size && byKey.get(key) === runners) byKey.delete(key)
+  }
 }
 
 /** What a `Form action={fn}` post came to: `true` a success, `"invalid"` a `fail()` or an error whose data holds `issues`, `false` any other end, a redirect included. */
@@ -309,7 +320,7 @@ const hasIssues = (data: unknown): boolean =>
  * `Form action={fn}` with JavaScript. The form's fields go through the function stub, one post after another per
  * function and app, with the refresh of any call; `input` is `formToObject` of the fields. The value or the error lands in the runners of the `useAction(fn)` of `options.instance` called
  * below that form, else in the ones outside any form of this app, whose last error and failure the post clears as it starts; the runners are taken when the post starts, and a runner
- * that was reset or unlinked since does not get it. `options.refresh` is the form's `refresh`, read as `useAction` reads its own. `form.track` hears the post for `useFormStatus`. Resolves `true`
+ * that was reset or unlinked since does not get it. `options.refresh` is the form's `refresh`, read as `useAction` reads its own; it and `refresh` stay with this post while others wait. `form.track` hears the post for `useFormStatus`. Resolves `true`
  * after a success, `"invalid"` after a failure or an error with issues, `false` otherwise (a redirect included).
  */
 export function runFunctionForm<I, O>(
@@ -327,7 +338,7 @@ export function runFunctionForm<I, O>(
   if (!byKey) formRunners.set(app, (byKey = new Map()))
   let entry = byKey.get(key)
   if (!entry) {
-    const created = { refresh, options, runner: undefined as unknown as ActionRunner<any, any> }
+    const created: FormRunner = { refresh, options, posts: 0, runner: undefined as never }
     created.runner = createActionRunner(fn as never, {
       app,
       instance,
@@ -336,8 +347,7 @@ export function runFunctionForm<I, O>(
     })
     byKey.set(key, (entry = created))
   }
-  entry.refresh = refresh
-  entry.options = options
+  entry.posts++
   const own = form?.owner.runners(fn.id, instance) ?? []
   const targets = (own.length ? own : [...(linked.get(app)?.get(key) ?? [])]).map(
     (runner) => [runner, runner.epoch()] as const,
@@ -352,7 +362,11 @@ export function runFunctionForm<I, O>(
       const value = await runner.post(
         input as never,
         { fn, ...(instance === undefined ? {} : { instance }), input, formData },
-        () => publish({}),
+        () => {
+          entry.refresh = refresh
+          entry.options = options
+          publish({})
+        },
       )
       if (isActionFailure(value)) {
         publish({ failure: value })
@@ -366,6 +380,7 @@ export function runFunctionForm<I, O>(
       publish({ error })
       return hasIssues(error.data) ? "invalid" : false
     } finally {
+      if (--entry.posts === 0) byKey.delete(key)
       for (const release of releases) release()
     }
   })()
