@@ -108,32 +108,28 @@ export async function documentPolicy(
   const { dev, csp, cspHeader, manifest, importMapSource, earlyText, devScripts } = context
   if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
   const registration = registered ? registrationOf(manifest) : undefined
-  const integrity = [
-    ...new Set([
-      ...[...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])].flatMap((url) =>
-        manifest.integrity?.[url] ? [`'${manifest.integrity[url]}'`] : [],
-      ),
-      ...scriptDigestsOf(head),
-    ]),
-  ]
-  const hashes = new Set<string>()
-  if (importMapSource && !bare) hashes.add(await (context.importMapHash ??= cspHash(importMapSource)))
+  const integrity: string[] = []
+  for (const url of [...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])]) {
+    if (manifest.integrity?.[url]) integrity.push(`'${manifest.integrity[url]}'`)
+  }
+  for (const digest of scriptDigestsOf(head)) integrity.push(digest)
+  const hashes: string[] = []
+  if (importMapSource && !bare) hashes.push(await (context.importMapHash ??= cspHash(importMapSource)))
   if (registration?.importMapSource && bare)
-    hashes.add(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
-  if (earlyText && !bare) hashes.add(await (context.earlyHash ??= cspHash(earlyText)))
-  for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
-  for (const hash of adapterHashes) hashes.add(hash)
-  const listed = [...hashes]
+    hashes.push(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
+  if (earlyText && !bare) hashes.push(await (context.earlyHash ??= cspHash(earlyText)))
+  for (const text of inlineScriptsOf(head)) hashes.push(await cspHash(text))
+  for (const hash of adapterHashes) hashes.push(hash)
   const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
   if (isPrerender(inputOf(event)))
     return csp!.reportOnly
       ? { path }
-      : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, styleHashes, integrity }, true)), path }
+      : { meta: cspMetaTag(cspPolicy(csp!, { hashes, styleHashes, integrity }, true)), path }
   const recorded = dev
-    ? new Set([...listed, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
+    ? new Set([...hashes, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
     : undefined
   return {
-    header: [cspHeader!, cspPolicy(csp!, { hashes: listed, styleHashes, integrity })],
+    header: [cspHeader!, cspPolicy(csp!, { hashes, styleHashes, integrity })],
     ...(recorded ? { recorded } : {}),
     path,
   }
