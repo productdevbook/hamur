@@ -18,7 +18,7 @@ import { corsPlan } from "../../shared/cors-plan.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
 import { readDraftMode } from "../../server/draft.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
-import { inputOf, eventInternals, eventStage, type HamurEvent } from "../../server/event.ts"
+import { inputOf, eventInternals, eventStage, type EventStage, type HamurEvent } from "../../server/event.ts"
 import { acceptsHtml, toResponse } from "../../server/handler.ts"
 import { SAFE_METHODS } from "../../server/origin.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
@@ -171,7 +171,7 @@ export interface TargetPass {
 }
 
 /** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's, `NO_RULE` until its plan has it. */
-export interface AnswerState extends RequestNotes, AnswerMasks {
+export interface AnswerState extends RequestNotes, AnswerMasks, EventStage {
   matched: RouteRuleMatch
   platform: Platform
   trace: TraceState | undefined

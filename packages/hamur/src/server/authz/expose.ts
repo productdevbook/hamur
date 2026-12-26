@@ -130,6 +130,7 @@ function nextRequest(event: HamurEvent, lines: readonly string[]): HamurEvent {
     bodyUse: undefined,
     deadline: undefined,
     functionFailure: undefined,
+    stage: undefined,
     masks: undefined,
     notes: undefined,
     sessionsEnded: undefined,
