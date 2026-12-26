@@ -76,30 +76,29 @@ const parentMenu = (host: Element) => {
 }
 
 const modalWarned = new WeakSet<Element>()
-const providers = new WeakMap<Element, { key: string; value: Props }>()
-/** The options of the filter provider directly around a root, one object while they hold. */
+const providers = new WeakMap<Element, Props>()
 function filterOf(host: Element) {
   const provider = parentOf(host) as (Element & Props) | null
   if (provider?.localName !== FILTER_PROVIDER) return undefined
-  const { filter, value, defaultValue, autoHighlight, locale } = provider
-  const key = JSON.stringify([value, defaultValue, autoHighlight, String(locale)])
-  const kept = providers.get(provider)
-  if (kept && kept.key === key && kept.value.filter === filter) return kept.value
-  const next = withMenuFilter({
-    filter,
-    value,
-    defaultValue,
-    autoHighlight: autoHighlight ?? false,
-    locale,
-    onValueChange: (text: string, details: unknown) => {
-      provider.onValueChange?.(text, details)
-      provider.dispatchEvent(
-        new CustomEvent('valuechange', { detail: { value: text, details }, composed: true }),
-      )
-    },
-  })
-  providers.set(provider, { key, value: next })
-  return next
+  if (!providers.has(provider)) {
+    const options = withMenuFilter(provider as Props)
+    options.onValueChange = change(provider, 'onValueChange', 'valuechange')
+    providers.set(provider, options)
+    for (const key of ['filter', 'value', 'defaultValue', 'autoHighlight', 'locale']) {
+      let current = provider[key]
+      Object.defineProperty(provider, key, {
+        configurable: true,
+        get: () => current,
+        set(value) {
+          if (Object.is(current, value)) return
+          current = value
+          providers.set(provider, { ...providers.get(provider), [key]: value })
+          for (const child of provider.children) refreshers.get(child)?.()
+        },
+      })
+    }
+  }
+  return providers.get(provider)
 }
 
 const handlers = new WeakMap<Element, Map<string, (value: unknown, details: unknown) => void>>()
@@ -121,10 +120,6 @@ function change(host: Element & Props, handler: string, event: string) {
 const isNamed = (host: Element) => host.hasAttribute('aria-label')
 
 const refreshers = new WeakMap<Element, () => void>()
-
-export function refreshFilter(provider: Element) {
-  for (const child of provider.children) refreshers.get(child)?.()
-}
 
 const item = (control?: boolean): PartHooks => ({
   options: (host) => ({
@@ -293,14 +288,10 @@ export const menuHooks: Record<string, PartHooks> = {
     bind(_element, instance, { host, refresh }) {
       const parent = host.localName === SUBMENU_ROOT ? parentMenu(host) : undefined
       if (parentOf(host)?.localName === FILTER_PROVIDER) refreshers.set(host, refresh)
-      const stop = parent?.watch((tracker) => {
+      return parent?.watch((tracker) => {
         if (!(parent.view(tracker).state as Props).mounted)
           (awakeApi(instance) as Props | undefined)?.actions.unmount()
       })
-      return () => {
-        refreshers.delete(host)
-        stop?.()
-      }
     },
   },
   trigger,

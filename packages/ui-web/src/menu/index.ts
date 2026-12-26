@@ -4,7 +4,7 @@ import { definePopup } from '../internals/popup'
 import type { PopupEntry } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { Separator } from '../separator/index'
-import { menuHooks, menuRenderer, refreshFilter, SUBMENU_ROOT } from './parts'
+import { menuHooks, menuRenderer, SUBMENU_ROOT } from './parts'
 
 const FILTER_PROVIDER = `${ELEMENT_PREFIX}-menu-filter-provider`
 const Base = (typeof HTMLElement === 'undefined' ? Object : HTMLElement) as typeof HTMLElement
@@ -18,23 +18,6 @@ class MenuFilterProvider extends Base {
   autoHighlight: boolean | 'always' | undefined
   locale: Intl.LocalesArgument | undefined
   onValueChange: ((value: string, details: unknown) => void) | undefined
-
-  constructor() {
-    super()
-    for (const key of ['filter', 'value', 'defaultValue', 'autoHighlight', 'locale']) {
-      let current: unknown
-      Object.defineProperty(this, key, {
-        configurable: true,
-        enumerable: true,
-        get: () => current,
-        set: (value) => {
-          if (Object.is(current, value)) return
-          current = value
-          refreshFilter(this)
-        },
-      })
-    }
-  }
 
   connectedCallback() {
     this.style.display = 'contents'
