@@ -99,7 +99,7 @@ export default function UiComponentPage() {
             </div>
             {hasUiExample(fw.id, main) && (
               <div className="ds-wide">
-                <UiPreviewCode fw={fw} id={main} onFramework={setFramework} />
+                <UiPreviewCode fw={fw} id={main} install={{ item, tools: page.tools }} onFramework={setFramework} />
               </div>
             )}
             <Article toc={toc} links={railLinks(page)}>
@@ -155,6 +155,7 @@ export default function UiComponentPage() {
                       </p>
                     ) : (
                       <UiExample
+                        install={{ item, tools: page.tools }}
                         fw={fw}
                         id={e.id}
                         shape={page.shapes[e.id]}

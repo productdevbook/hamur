@@ -14,7 +14,9 @@ import { runtimeVersion } from '../lib/runtimes'
 import { hasUiExample, readUiExample } from '../lib/ui-examples'
 import { Code } from './Code'
 import { Keyboard } from './Keyboard'
-import { CodeBlock, CopyButton } from './parts'
+import type { ProofTools, ShownItem } from '../lib/ui-code'
+import { addCommand } from './UiLayout'
+import { CodeBlock, Command, CopyButton } from './parts'
 import { UiMount } from './UiMount'
 import '../lib/component-page.css'
 import '../lib/ui-tailwind.css'
@@ -127,20 +129,42 @@ export function UiPreview({
   )
 }
 
+type Install = { item?: ShownItem; tools: ProofTools }
+
+function ExampleCommand({ code, fw, install }: { code: string; fw: FrameworkInfo; install: Install }) {
+  const { item, tools } = install
+  if (!item) return null
+  const extra = new Set<string>()
+  for (const [, name] of code.matchAll(/from ['"](?:@|#lib)\/components\/ui\/([\w-]+)/g)) {
+    if (!item.installed.includes(name)) extra.add(name)
+  }
+  if (!extra.size) return null
+  const urls = Array.from(extra, (name) => new URL(name + '.json', item.url).href)
+  return (
+    <div className="u-prose">
+      <p>Also needed for this example</p>
+      <Command command={addCommand(fw.id, urls.join(' '), tools)} label="Example command" />
+    </div>
+  )
+}
+
 /** The first preview's code, under the framework tabs. */
 export function UiPreviewCode({
+  install,
   fw,
   id,
   onFramework,
 }: {
   fw: FrameworkInfo
   id: string
+  install: Install
   onFramework: (id: string) => void
 }) {
   const code = useUiSource(fw, id)
   return (
     <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && onFramework(String(v))}>
       <Tabs.Panel value={fw.id} className="ui-preview-code">
+        <ExampleCommand fw={fw} code={code} install={install} />
         <CodeBlock
           code={code}
           lang={fw.lang}
@@ -162,6 +186,7 @@ export function UiPreviewCode({
 
 /** An example of a page, with its code clamped to Show code. */
 export function UiExample({
+  install,
   fw,
   id,
   label,
@@ -171,6 +196,7 @@ export function UiExample({
   id: string
   label: string
   shape?: readonly string[]
+  install: Install
 }) {
   const code = useUiSource(fw, id)
   const codeId = useId()
@@ -178,6 +204,7 @@ export function UiExample({
   const fileName = `${id}.${fw.ext}`
   return (
     <section className="cp-example" aria-label={`${label} preview`} data-ui-example={id}>
+      <ExampleCommand fw={fw} code={code} install={install} />
       <Stage fw={fw} id={id} label={label} shape={shape} className="cp-stage-example" />
       {hasUiExample(fw.id, id) && (
         <div className="cp-example-code">

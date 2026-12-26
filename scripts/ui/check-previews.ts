@@ -353,6 +353,27 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'extras') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['tabs','dropdown-menu','button']) {
+        await visit(fw, id)
+        const panel = page.locator('.ui-preview-code')
+        const command = panel.locator('[data-ui-command] code')
+        const expected = id === 'tabs' ? ['button','card','input','label'] : id === 'button' ? [] : ['button']
+        const urls = (await command.allTextContents()).join(' ').split(' ').filter(x => x.endsWith('.json'))
+        const folder = fw === 'svelte' ? 'shadcn-svelte' : fw
+        if (urls.length !== expected.length || expected.some(name => !urls.some(url => url.endsWith('/r/' + folder + '/' + name + '.json')))) failures.push(fw + ' ' + id + ' ' + urls)
+        if (id === 'dropdown-menu' && await page.locator('.cp-example [data-ui-command]').count() < 2) failures.push(fw + ' secondary')
+        if (process.env.PICTURES && id === 'tabs') {
+          await panel.evaluate(n => n.scrollIntoView())
+          const {x,y,width} = (await panel.boundingBox())!
+          console.log('PIC ' + (await page.screenshot({clip:{x,y,width,height:128},type:'jpeg'})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

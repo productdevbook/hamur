@@ -205,8 +205,16 @@ export function shownItem(name: string, baseUrl: string) {
   for (const fw of frameworks) {
     const item = build.items[fw]?.[name]
     if (!item) continue
+    const installed = new Set<string>()
+    function collect(id: string) {
+      if (installed.has(id)) return
+      installed.add(id)
+      for (const dep of build.items[fw]?.[id]?.registryDependencies ?? []) collect(nameOf(dep))
+    }
+    collect(name)
     const svelte = fw === 'svelte'
     out[fw] = {
+      installed: [...installed],
       dependencies: item.dependencies ?? [],
       registryDependencies: (item.registryDependencies ?? []).map(nameOf),
       files: (item.files ?? []).map((file) => ({ target: file.target, content: file.content })),

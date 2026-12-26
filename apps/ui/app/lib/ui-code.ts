@@ -63,6 +63,7 @@ export interface ShownItem {
   dependencies: string[]
   /** Registry dependencies by name (`utils`, `button`). */
   registryDependencies: string[]
+  installed: string[]
   files: ShownFile[]
   url: string
 }
