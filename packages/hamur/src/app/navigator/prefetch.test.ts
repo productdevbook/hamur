@@ -943,3 +943,33 @@ describe("speculated", () => {
     }
   })
 })
+
+test("a hover prefetch that finishes after destroy leaves the anchor alone", async () => {
+  const gate = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  const { hoverOn, cleanup } = prefetchSetup(undefined, {
+    routes: [
+      page("index", "/"),
+      {
+        ...page("late", "/late"),
+        component: async () => {
+          started.resolve()
+          await gate.promise
+          return { default: "late" }
+        },
+      },
+    ],
+  })
+  try {
+    const anchor = new ClassedAnchor("/late")
+    anchor.current = "/late"
+    hoverOn(anchor)
+    await started.promise
+    navigator!.destroy()
+    gate.resolve()
+    await Bun.sleep(0)
+    expect([...anchor.classes]).toEqual([])
+  } finally {
+    cleanup()
+  }
+})

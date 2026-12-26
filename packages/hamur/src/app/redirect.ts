@@ -257,6 +257,10 @@ export function setNavigateTarget(target: NavigateTarget | undefined): void {
   navigateTarget = target
 }
 
+export function clearNavigateTarget(navigator: Navigator): void {
+  if (navigateTarget?.navigator === navigator) navigateTarget = undefined
+}
+
 /** The start trigger's `__<appId>_start()` of a resumed document while no navigator exists. */
 function triggeredStart(): Promise<void> | undefined {
   if (navigateTarget || middlewareRuns > 0) return undefined

@@ -31,8 +31,11 @@ const runOf = new WeakMap<object, Run>()
 let target: LayoutTarget | undefined
 
 /** Set by the client entry, then by the navigator with `show`; `undefined` on the server. */
-export function setLayoutTarget(next: LayoutTarget | undefined): void {
+export function setLayoutTarget(next: LayoutTarget | undefined): () => void {
   target = next
+  return () => {
+    if (target === next) target = undefined
+  }
 }
 
 /**
