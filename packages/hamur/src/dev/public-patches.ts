@@ -36,7 +36,7 @@ export function createPublicPatches(rebuild: () => Promise<unknown>, served: () 
   let batch: Pending[] = []
   let chain = Promise.resolve()
 
-  const changed = () => (snapshot = { version: snapshot.version + 1, entries: [...patches.values()] })
+  const changed = (): PatchSnapshot => (snapshot = { version: snapshot.version + 1, entries: [...patches.values()] })
 
   async function flush(): Promise<void> {
     const taken = batch
