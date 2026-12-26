@@ -1,3 +1,4 @@
+import { useSourceValue } from "./source-value.ts"
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState as useLocalState } from "preact/hooks"
 import type {
   Handler,
@@ -51,11 +52,13 @@ export function useAsyncDataEntry<T = unknown>(
 ): { data: T | undefined; setData(data: T): void } {
   const key = typeof target === "string" ? target : asyncDataKey(target, input)
   const app = useHeldApp()
-  const [data, setLocal] = useLocalState(() => asyncDataOf(app).get<T>(key)?.data)
-  useEffect(() => {
-    setLocal(asyncDataOf(app).get<T>(key)?.data)
-    return asyncDataOf(app).subscribe(key, () => setLocal(asyncDataOf(app).get<T>(key)?.data))
-  }, [app, key])
+  const store = asyncDataOf(app)
+  const data = useSourceValue(
+    store,
+    key,
+    () => store.get<T>(key)?.data,
+    (sync) => store.subscribe(key, sync),
+  )
   const setData = useCallback((next: T) => asyncDataOf(app).setData(key, next), [app, key])
   return { data, setData }
 }
