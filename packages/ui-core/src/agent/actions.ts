@@ -292,7 +292,7 @@ export function prepare(
     return
   const execute = () => {
     const api = instance.api as Record<string, any>
-    if (key && same(before, next)) return false
+    if (key && same(before, next)) return true
     if (action.name === 'scrollToIndex') return api.controller.scrollToIndex(args.index)
     if (kind === 'repeater' && action.name === 'move')
       return api.controller.move(getRepeaterKey(moving, options.getItemKey), args.to)

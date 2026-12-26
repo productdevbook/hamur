@@ -94,12 +94,9 @@ function registerOne(
     signal.throwIfAborted()
     call?.throwIfAborted()
     try {
-      const result = await tool.execute(input, { signal: call, app })
-      signal.throwIfAborted()
-      call?.throwIfAborted()
-      return result
+      return await tool.execute(input, { signal: call, app })
     } catch (error) {
-      if (!call?.aborted && !signal.aborted) logClient("error", error)
+      if (!call?.aborted || error !== call.reason) logClient("error", error)
       throw error
     }
   }

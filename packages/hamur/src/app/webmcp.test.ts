@@ -346,6 +346,20 @@ test("leaving a page cancels pending tool work and rejects calls to the old regi
   expect(calls).toBe(1)
 })
 
+test("a page tool that leaves its page still returns its result", async () => {
+  globals.document.modelContext = modelContext()
+  const app = makeApp()
+  const tool = pageTool("open", {
+    async execute() {
+      await app.hooks.callHook("page:start", route("b"))
+      return "opened"
+    },
+  })
+  registerPageTools(app, [], pageModules({ a: [tool] }))
+  await visit(app, route("a"))
+  expect(await registered[0]!.tool.execute({})).toBe("opened")
+})
+
 test("page tools: /a to /b unregisters a's tools and registers b's, a navigation within one page keeps them", async () => {
   globals.document.modelContext = modelContext()
   const app = makeApp()
