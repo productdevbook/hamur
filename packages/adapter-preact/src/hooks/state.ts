@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useState as useLocalState } from "preact/hooks"
+import { useSourceValue } from "./source-value.ts"
+import { useCallback, useContext } from "preact/hooks"
 import { stateArguments, requireApp } from "hamur/adapter"
 import type { StateKey } from "hamur/app"
 import { clearState as clearStateOf } from "hamur/app"
@@ -17,11 +18,12 @@ export function useState<T>(...args: unknown[]): [T, (value: T | ((previous: T) 
   const state = useContext(StateContext)
   if (!state) requireApp("useState", HAMUR_E4401)
   state.use(key, init)
-  const [value, setValue] = useLocalState(() => state.get<T>(key) as T)
-  useEffect(() => {
-    setValue(state.get<T>(key) as T)
-    return state.subscribe(key, () => setValue(state.get<T>(key) as T))
-  }, [state, key])
+  const value = useSourceValue(
+    state,
+    key,
+    () => state.get<T>(key) as T,
+    (sync) => state.subscribe(key, sync),
+  )
   const set = useCallback(
     (next: T | ((previous: T) => T)) =>
       state.set(key, typeof next === "function" ? (next as (previous: T) => T)(state.get<T>(key) as T) : next),
