@@ -105,6 +105,9 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  }
  if(key==='sort'&&next&&!parts.some(p=>(p.props as any).column===next.column&&!reader.held(p)))return
  if(kind==='json-tree-view'&&next.some((path:string)=>!parts.some(p=>(p.props as any).value===path)))return
+ if(kind==='media-player'&&args.time<0)return
+ if(key==='zoom'&&(next<=0||next<options.minZoom||next>options.maxZoom))return
+ if(key==='value'&&['stories','lightbox','carousel'].includes(kind)&&(next<0||next>=(options.count??options.items?.length??state.pageCount)))return
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(action.name==='scrollToIndex')return api.controller.scrollToIndex(args.index)
@@ -152,6 +155,22 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='pagination')return key==='pageSize'?api.changePageSize(next,details.event):api.commit(next,REASONS.none,details.event)
  if(key==='sort')return api.controller.getParams().commitSort(next,details.event)
  if(key==='expanded')return api.controller.getParams().commitExpanded(next,REASONS.none,details.event,{})
+ if(kind==='media-player'){
+ const reason=REASONS.imperativeAction
+ if(action.name==='seek')return api.controller.seekTo(args.time,reason)
+ return api.controller[action.name](reason,details.event)
+ }
+ if(kind==='lightbox'){
+ if(key==='value')return api.actions.goTo(next)
+ if(key==='open')return next?api.actions.open():api.actions.close()
+ if(key==='zoom')return api.actions.zoomTo(next)
+ return next?api.actions.play():api.actions.stop()
+ }
+ if(kind==='carousel'&&key==='value')return api.controller.scrollTo(next)
+ if(kind==='marquee')return next?api.controller.actions.play():api.controller.actions.pause()
+ if(kind==='stories'&&key!=='value')return next===before||api[action.name==='setMuted'?'toggleMuted':'togglePlaying'](details.event)
+ if(kind==='animated-image')return before===next||api.press(details.event,main.el)
+ if(kind==='zoomable-view')return key==='zoom'?api.actions.zoomTo(next):api.actions.panBy(args.x,args.y)
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open'){
  const trigger=parts.find(p=>p.slot==='trigger')??main

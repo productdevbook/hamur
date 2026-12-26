@@ -2,6 +2,8 @@ import {choice,number,record,one,array,nullable,text,integer,command,value,allow
 const none:Policy={reason:'none yet',actions:[],press:[]}
 const checked:Policy={...allow(set('checked',bool)),press:['root']}
 const selection=value(one(nullable(text),array(text)))
+const zoom=set('zoom',number)
+const playing=set('playing',bool)
 const sort=set('sort',nullable(record({column:text,direction:choice('ascending','descending')})))
 const expand=set('expanded',array(text))
 const date=value(nullable(text))
@@ -20,7 +22,7 @@ export const manifest = {
   'alert-dialog': review,
   'alphabet-index': none,
   'angle-slider': allow(value(number)),
-  'animated-image': none,
+  'animated-image': allow(playing),
   'announcement-banner': allow(set('dismissed',array(text))),
   autocomplete: allow(open,value(text)),
   'availability-grid': allow(value(array(record({day:one(text,integer),start:text,end:text})))),
@@ -31,7 +33,7 @@ export const manifest = {
   calendar: allow(dates,view),
   'calendar-heatmap': allow(value(nullable(one(text,range)))),
   'camera-capture': none,
-  carousel: none,
+  carousel: allow(value(integer),playing),
   cascader: allow(open,selection,set('inputValue',text)),
   'checkbox-group': allow(value(array(text))),
   citation: {...disclosure,press:['previous','next']},
@@ -73,16 +75,16 @@ export const manifest = {
   'inline-completion': none,
   input: allow(value(text)),
   'json-tree-view': allow(expand),
-  lightbox: none,
+  lightbox: allow(open,value(integer),playing,zoom),
   'link-card': none,
   'list-detail': allow(value(nullable(text))),
   listbox: allow(selection),
   'live-announcer': none,
   'loading-overlay': none,
   log: none,
-  marquee: none,
+  marquee: allow(playing),
   'masked-input': allow(value(text)),
-  'media-player': none,
+  'media-player': allow(command('play'),command('pause'),command('seek',{time:number})),
   'mention-input': allow(value(text),command('insertTrigger',{trigger:text})),
   menu: disclosure,
   menubar: none,
@@ -135,7 +137,7 @@ export const manifest = {
   spotlight: allow(open,value(text)),
   stepper: allow(value(text)),
   sticky: none,
-  stories: none,
+  stories: allow(value(integer),playing,set('muted',bool)),
   'swipe-actions': none,
   'table-of-contents': none,
   tabs: allow(value(text)),
@@ -169,7 +171,7 @@ export const manifest = {
   'year-picker': allow(open,date,view),
   'year-range-calendar': allow(period),
   'year-range-picker': allow(open,period,view),
-  'zoomable-view': none,
+  'zoomable-view': allow(zoom,command('panBy',{x:number,y:number})),
 } as const
 
 export const children = {
