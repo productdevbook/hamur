@@ -631,8 +631,8 @@ describe.skipIf(!ported)('<LiveAnnouncer />', () => {
         )
         const frame = byTestId('frame') as HTMLIFrameElement
         const doc = frame.contentDocument!
-        const container = doc.body.appendChild(doc.createElement('div'))
-        await render(<Basic />, { container })
+        const { container } = await render(<LiveAnnouncer data-testid="inside-announcer" />)
+        doc.body.append(container)
         const button = doc.body.appendChild(doc.createElement('button'))
         await tick(1000)
         button.focus()
