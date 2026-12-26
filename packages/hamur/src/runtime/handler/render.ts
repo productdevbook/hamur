@@ -1,3 +1,4 @@
+import { keepsImports } from "../../shared/memo-import.ts"
 import type {
   AdapterServerEntry,
   Payload,
@@ -399,6 +400,24 @@ function routeAssetTags(
   return tags
 }
 
+/** A match reuses the table's chain. Cache only successful build loads, never a match, its params or a tree. */
+function chainImports<T>(load: (chain: LazyRoute[]) => Promise<T>) {
+  const values = new WeakMap<LazyRoute[], T>()
+  return (chain: LazyRoute[]) => {
+    if (!keepsImports()) return load(chain)
+    const held = values.get(chain)
+    if (held !== undefined) return held
+    return load(chain).then((value) => {
+      values.set(chain, value)
+      return value
+    })
+  }
+}
+
+const pageModules = chainImports(loadModules)
+const pageBoundaries = chainImports(loadBoundaries)
+const pageTemplates = chainImports(loadTemplates)
+
 /** What answers a URL no page matches; a marked request (the static 404 page) gets the root not-found component. */
 function notFoundMatch(context: PageRenderContext, url: URL, marked: boolean): NotFoundMatch | undefined {
   const { rootNotFound, baseURL, notFoundTable } = context
@@ -559,7 +578,7 @@ export async function pageResponse(
   const full = isFullPayload(inputOf(event))
   const base = rule.ssr ?? (ssr || isFullRender(inputOf(event)))
   const shell = island || full ? undefined : knownShell(base, chain)
-  const modules = shell ?? (await loadModules(chain))
+  const modules = shell ?? (await pageModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
   if (dev) {
     for (const line of emptySlots(match)) {
@@ -902,14 +921,15 @@ export async function pageResponse(
           log.hamur.warn(line)
         }
       }
-      const [layout, root, boundaries, templates, slots, placeholder] = await Promise.all([
+      const [layout, root, covering, templates, slots, placeholder] = await Promise.all([
         loadLayout(meta, layouts),
         loadAppRoot(appRootOf(appRoot, meta)),
-        loadBoundaries(chain),
-        loadTemplates(chain),
-        loadSlots(match),
+        pageBoundaries(chain),
+        pageTemplates(chain),
+        match.slots?.length ? loadSlots(match) : [],
         dataOnlyAt === undefined ? undefined : loadPending(chain[dataOnlyAt]!),
       ])
+      const boundaries = covering.map((boundary) => boundary && { ...boundary })
       if (dataOnlyAt !== undefined) payload.dataOnly = chain[dataOnlyAt]!.name
       const tree = withOutlets(
         markKeepAlive(
