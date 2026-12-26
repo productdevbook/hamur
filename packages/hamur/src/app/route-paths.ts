@@ -1,13 +1,14 @@
 import { createRouter, expandOptional, MalformedPathError, type Router } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
-import { routeBase, setRouteBase } from "./page-base.ts"
+import { matching, strictMismatch, routeBase, setRouteBase } from "./page-base.ts"
 import { locationHref, type NamedRoute, type RouteLocation, type HamurRoutes } from "./location.ts"
 
 /** A record of `#hamur/route-paths`: every route's name and pattern, no page import. */
 export interface RoutePath {
   name: string
   path: string
+  aliases?: readonly string[]
   /** Param name → matcher name. */
   matchers?: Record<string, string>
   /** A child that ends in an optional param answers the path. */
@@ -36,12 +37,14 @@ const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 
 let paths: Array<RoutePath & { children: [] }> = []
 let router: Router<string> | undefined
+let options = matching
 
 /** Called by `#hamur/route-paths` with the build's routes; the base comes from `setRouteBase`. */
 export function setRoutePaths(list: RoutePath[], baseURL = routeBase): void {
   paths = list.map((route) => ({
     name: route.name,
     path: route.path,
+    aliases: route.aliases,
     ...(route.matchers ? { matchers: route.matchers } : {}),
     ...(route.optionalChild ? { optionalChild: true as const } : {}),
     children: [],
@@ -57,14 +60,18 @@ export function routePathList(): NamedRoute[] {
 
 /** A parent whose index child has its path is matched only through that child, which follows it in the list; one with `optionalChild` through that child. */
 function matchable(): Router<string> {
-  if (router) return router
+  if (router && options === matching) return router
+  options = matching
   const byPath = new Map<string, string>()
   for (const route of paths) byPath.set(trimSlash(route.path), route.name)
-  router = createRouter<string>()
-  for (const route of inMatcherOrder(paths, (entry) => entry.matchers))
-    if (!route.optionalChild && byPath.get(trimSlash(route.path)) === route.name)
-      for (const path of expandOptional(route.path))
-        router.insert(path, route.name, { matchers: matchersOf(route.matchers) })
+  router = createRouter<string>({ caseSensitive: options.caseSensitive })
+  for (const route of inMatcherOrder(paths, (entry) => entry.matchers)) {
+    if (byPath.get(trimSlash(route.path)) !== route.name) continue
+    const patterns = route.optionalChild ? [] : [route.path]
+    const matchers = matchersOf(route.matchers)
+    for (const pattern of [...patterns, ...(route.aliases ?? [])])
+      for (const path of expandOptional(pattern)) router.insert(path, route.name, { matchers })
+  }
   return router
 }
 
@@ -94,7 +101,12 @@ export function matchRoute(url: string | URL): MatchedRoute | undefined {
     return undefined
   }
   const path = stripBase(pathname, routeBase)
-  if (path === undefined) return undefined
+  return path === undefined ? undefined : matchRoutePath(path)
+}
+
+/** The page for a path already below the app base, including pages in unread manifests. */
+export function matchRoutePath(path: string): MatchedRoute | undefined {
+  if (strictMismatch(path, matching.strict)) return undefined
   try {
     const match = matchable().match(path)
     return match && { name: match.data, params: match.params }
