@@ -313,3 +313,15 @@ test("a reader waits for an instance that does not answer 500 ms at most (fake c
   ada.stop.abort()
   eve.stop.abort()
 })
+
+test("a refresh keeps an instance's place, so an id two others hold keeps its data", () => {
+  const topics = new PresenceTopics(fakeClock().delay)
+  const lists: PresenceMember[][] = []
+  const leave = topics.join("room", { id: "bob" }, (list) => void lists.push(list))
+  topics.receive("b", "room", [{ id: "ada", data: "b" }], false)
+  topics.receive("c", "room", [{ id: "ada", data: "c" }], false)
+  topics.receive("b", "room", [{ id: "ada", data: "b" }], false)
+  expect(lists.at(-1)).toEqual([{ id: "ada", data: "b" }, { id: "bob" }])
+  expect(lists).toHaveLength(2)
+  leave()
+})

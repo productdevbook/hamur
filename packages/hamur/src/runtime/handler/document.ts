@@ -397,6 +397,10 @@ export async function responseHooks(
     if (!next || next === answer) return
     if (answer.body && next.body !== answer.body && !answer.bodyUsed && !answer.body.locked)
       void answer.body.cancel().catch(() => {})
+    else {
+      const cancel = answerSources.get(answer)
+      if (cancel && next.body) answerSources.set(next, cancel)
+    }
     if (isStreamBody(answer) && next.body) markStreamBody(next)
     if (hasNonce(answer)) markNonce(next)
     answer = next

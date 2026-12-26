@@ -24,7 +24,10 @@ test("an island's dev module names the islands of its library it imports, direct
   }))
   for (const [name, source] of Object.entries(files)) await Bun.write(join(rootDir, `${name}.tsx`), source)
   const helper = join(rootDir, "_help.ts")
-  await Bun.write(helper, `import Part from "./Part.tsx"\nexport default (panel: unknown) => [panel, Part]\n`)
+  await Bun.write(
+    helper,
+    `// import Alone from "./Alone.tsx"\nimport Part from "./Part.tsx"\nexport default (panel: unknown) => [panel, Part]\n`,
+  )
   const step = islandHotStep({ islands } as unknown as HamurContext)
   const run = (name: keyof typeof files) =>
     step.transform(files[name], { path: islands.find((entry) => entry.name === `solid/${name}`)!.file } as never)

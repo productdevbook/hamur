@@ -22,13 +22,12 @@ import {
 import type { ResolvedConfig } from "../config/types.ts"
 import { suggest } from "../shared/suggest.ts"
 import { defaultCall, memberKey } from "../scan/default-call.ts"
-import { stringLiteral } from "../scan/events.ts"
 import { ScanError } from "../scan/pages.ts"
 import { files as serverFiles, shownTaskFile } from "../scan/tasks.ts"
 import { DiagnosticError, diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
-import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members, stringLiteral } from "./source-scan.ts"
 
 /** The server-only module of the compiled policy set. */
 export const AUTHZ_POLICIES_MODULE = "#hamur/authz/policies"

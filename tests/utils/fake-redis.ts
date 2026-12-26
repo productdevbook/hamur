@@ -71,12 +71,15 @@ export function fakeRedis() {
         return encoder.encode(next === undefined ? `-${NOT_INTEGER}\r\n` : `:${next}\r\n`)
       }
       case "EVAL": {
-        // the redis driver's one script: INCRBY, then PEXPIREAT when INCRBY created the key
+        // the redis driver's one script: the safe range check, INCRBY, then PEXPIREAT when INCRBY created the key
         const [, , key, by, expires] = rest.map(text)
-        const created = !live(key!)
+        const entry = live(key!)
+        const current = entry ? Number(text(entry.value)) : 0
+        if (Math.abs(current) > Number.MAX_SAFE_INTEGER || Math.abs(current + Number(by)) > Number.MAX_SAFE_INTEGER)
+          return bulk(null)
         const next = incrby(key!, by!)
         if (next === undefined) return encoder.encode(`-ERR Error running script: @user_script:2: ${NOT_INTEGER}\r\n`)
-        if (created) data.get(key!)!.expires = Number(expires)
+        if (!entry && expires !== undefined) data.get(key!)!.expires = Number(expires)
         return encoder.encode(`:${next}\r\n`)
       }
       case "PTTL": {

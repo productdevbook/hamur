@@ -5,6 +5,7 @@ import { analyzeTarget, type AnalyzeTarget } from "../build/analyze.ts"
 import { buildClient, clientOutDir } from "../build/client.ts"
 import { createContext } from "../build/context.ts"
 import { clientSizes, createReport } from "../build/route-report.ts"
+import type { RunnerOptions } from "./runner-protocol.ts"
 
 /** `api/analyze`: one page route's first-load JS, the same figure `hamur build` prints. */
 export interface DevAnalyzeRoute {
@@ -21,22 +22,21 @@ export interface DevAnalyzeReport {
   routes: DevAnalyzeRoute[]
 }
 
-export interface DevAnalyzeOptions {
-  rootDir: string
-  dotenv?: string
-  mode?: string
-}
+export type DevAnalyzeOptions = Pick<RunnerOptions, "rootDir" | "dotenv" | "mode" | "configFile" | "set" | "overrides">
 
 /** One production client build in its own temp directory, with its own context, so `.output`, `.hamur/` and the dev build stay as they are. */
-export async function runDevAnalyze({ rootDir, dotenv, mode }: DevAnalyzeOptions): Promise<DevAnalyzeReport> {
+export async function runDevAnalyze({ overrides, ...flags }: DevAnalyzeOptions): Promise<DevAnalyzeReport> {
   const dir = await mkdtemp(join(tmpdir(), "hamur-analyze-"))
   try {
     const hamur = await createContext({
-      rootDir,
+      ...flags,
       dev: false,
-      dotenv,
-      mode,
-      overrides: { outputDir: join(dir, "output"), buildDir: join(dir, "build"), cacheDir: join(dir, "cache") },
+      overrides: {
+        ...overrides,
+        outputDir: join(dir, "output"),
+        buildDir: join(dir, "build"),
+        cacheDir: join(dir, "cache"),
+      },
     })
     try {
       const client = await buildClient(hamur)

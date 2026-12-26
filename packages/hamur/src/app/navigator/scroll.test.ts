@@ -8,6 +8,7 @@ import {
   bindNavigator,
   container,
   entry,
+  fakeForm,
   goes,
   install,
   makeNavigator,
@@ -17,6 +18,7 @@ import {
   routes,
   scrollBehaviors,
   scrolled,
+  submitForm,
   testApp,
   uninstall,
   until,
@@ -386,4 +388,7 @@ test("under the hash history of a file:// page, navigate stays in the hash and a
   expect(assigned).toEqual(["https://other.example/x", "replace https://other.example/y"])
   expect(goes).toEqual([])
   expect(paths).toEqual(["/site/plain", "/site/login"])
+  submitForm(fakeForm({ action: "#/plain" }, [["q", "x"]]))
+  await until(() => paths.length === 3)
+  expect(href).toBe("file:///site/index.html#/plain?q=x")
 })

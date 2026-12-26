@@ -610,7 +610,7 @@ async function startApp(
     (import.meta.dev !== false ? createFixedSource : features.fixedParams?.createFixedSource)?.(
       baseURL,
       buildAssetsDir ?? "/_hamur/",
-      typeof payload.buildId === "string" ? payload.buildId : import.meta.dev !== false ? DEV_PARAMS_ID : undefined,
+      typeof payload.paramsId === "string" ? payload.paramsId : import.meta.dev !== false ? DEV_PARAMS_ID : undefined,
     ) ?? (() => undefined)
   const discovery =
     discoverRoutes &&

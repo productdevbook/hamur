@@ -29,6 +29,7 @@ import type { HamurEvent } from "../server/event.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import { createEventStream } from "../server/stream.ts"
 import { captureError, createEvent } from "../server/event.ts"
+import { after, onDispose } from "../server/after.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
@@ -1610,6 +1611,22 @@ test("a redirect to a named route answers its URL from middleware and a read, un
     expect([moved.status, moved.headers.get("location")]).toEqual([301, `${prefix}/blog/from%20read?a=1`])
     expect((await get("/thrown")).headers.get("location")).toBe(`${prefix}/blog/t`)
   }
+})
+
+test("a prerendered rewrite keeps the params hash in its document", async () => {
+  const handler = createAppHandler({
+    routes: [route("list", "/list")],
+    routeRules: { "/shown": { rewrite: "/list" } },
+    adapter: stringAdapter,
+    rootId: "r",
+    manifest: { entry: "/_hamur/e.js", css: [], routes: {} },
+  })
+  const request = markPrerender(new Request("http://localhost/shown", { headers: { accept: "text/html" } }), "p1")
+  const html = await (await handler.fetch(request)).text()
+  expect(parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).toMatchObject({
+    prerendered: true,
+    paramsId: "p1",
+  })
 })
 
 test("a redirect to a { query } location stays on the URL asked for, under baseURL and after a rewrite", async () => {
@@ -5446,6 +5463,17 @@ describe("answer hooks", () => {
     await stopped()
   })
 
+  test("a render:response hook that throws after locking the body of an earlier hook's Response cancels the adapter's stream", async () => {
+    const { handler, get, stopped } = leakProbe()
+    handler.hooks.hook("render:response", (response) => new Response(response.body, response))
+    handler.hooks.hook("render:response", (response) => {
+      response.body!.getReader()
+      throw new Error("hook locked and failed")
+    })
+    expect((await get()).status).toBe(500)
+    await stopped()
+  })
+
   test("a render:stream hook that returns a stream not built from its input cancels the input: the adapter's stream is cancelled and the deferred timers stop", async () => {
     const { handler, get, stopped } = leakProbe()
     handler.hooks.hook("render:stream", () => streamOf(["<p>own</p>"]))
@@ -5754,6 +5782,8 @@ describe("shells", () => {
       late?: string
       rule?: RouteRule
       document?: string
+      island?: () => unknown
+      streamTimeout?: number
     } = {},
   ) {
     const greeting = options.greeting ?? ((event: HamurEvent) => delay(300, `Hello ${who(event)}`))
@@ -5776,13 +5806,16 @@ describe("shells", () => {
         [
           "User",
           async () => ({
-            default: (props: Record<string, unknown>, ctx: RenderContext) =>
-              `<p>${String(props.tone)} ${who(useRequestEvent(ctx.app))}</p>`,
+            default:
+              options.island ??
+              ((props: Record<string, unknown>, ctx: RenderContext) =>
+                `<p>${String(props.tone)} ${who(useRequestEvent(ctx.app))}</p>`),
           }),
         ],
       ]),
       writeLine: () => {},
       ...(options.shells ? { shells: options.shells } : {}),
+      ...(options.streamTimeout === undefined ? {} : { streamTimeout: options.streamTimeout }),
       ...(options.scripts === false ? { scripts: false } : {}),
     })
   }
@@ -5851,6 +5884,31 @@ describe("shells", () => {
       expect(rest.indexOf(island)).toBeLessThan(rest.indexOf(script))
       expect(rest.endsWith(`${script}</body></html>`)).toBe(true)
       expect(rest).not.toContain(user === "Ada" ? "Grace" : "Ada")
+    }
+  })
+
+  test("the next server island is not started once the stream timed out or was cancelled", async () => {
+    const shell = await builtShell()
+    const island = shell.holes.find((hole) => hole.kind === "server-island")!
+    const twice = { ...shell, holes: [...shell.holes, { ...island, uid: "s1" }] }
+    for (const end of ["timeout", "cancel"] as const) {
+      const first = gate<string>()
+      let renders = 0
+      const handler = shellApp({
+        shells: { "/product": twice },
+        greeting: () => "Hello",
+        island: () => (renders++, first.promise),
+        ...(end === "timeout" ? { streamTimeout: 30 } : {}),
+      })
+      const response = await handler.fetch(
+        new Request("http://localhost/product", { headers: { accept: "text/html" } }),
+      )
+      await Bun.sleep(10)
+      if (end === "timeout") await response.text()
+      else await response.body!.cancel()
+      first.resolve("<p>one</p>")
+      await Bun.sleep(10)
+      expect([end, renders]).toEqual([end, 1])
     }
   })
 
@@ -8182,4 +8240,44 @@ describe("site head on the error page", () => {
     expect(body).toContain('property="og:url" content="https://example.com/own"')
     expect(body).not.toContain("https://example.com/missing")
   })
+})
+
+test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
+  const seen: string[] = []
+  let sent: (() => void) | undefined
+  const handler = createAppHandler({ routes: [route("home", "/")], adapter: stringAdapter, rootId: "r" })
+  handler.hooks.hook("request", (event) => {
+    onDispose(event, () => void seen.push("disposed"))
+    after(event, () => void seen.push("after"))
+  })
+  const response = await handler.fetch(new Request("http://localhost/nope"), {
+    fallthrough: true,
+    afterSend: (end) => (sent = end),
+  })
+  expect(response).toBeUndefined()
+  expect(seen).toEqual([])
+  sent!()
+  await Bun.sleep(0)
+  expect(seen).toEqual(["disposed", "after"])
+})
+
+test("the payload of an error page holds the state its server render wrote, scripted and with islands", async () => {
+  for (const errorPageMeta of [undefined, { hydrate: "islands" as const }]) {
+    const handler = createAppHandler({
+      routes: [route("home", "/")],
+      adapter: {
+        render: async ({ app }: { app: { state: import("../app/state.ts").State } }) => {
+          app.state.set("locale", "fr")
+          return { body: "<p>error</p>" }
+        },
+        renderComponent: async () => ({ html: "" }),
+      } as never,
+      rootId: "r",
+      errorPage: () => "x",
+      errorPageMeta,
+    })
+    const page = await handler.renderPage(new Request("http://localhost/nope"))
+    expect(page.status).toBe(404)
+    expect((page.payload as { state: unknown }).state).toEqual({ locale: "fr" })
+  }
 })

@@ -140,6 +140,25 @@ describe("addModule", () => {
     )
   })
 
+  test("a shorthand use is refused: a second use key would be overridden by it", () => {
+    const source = wrap("{ framework: 'html', use }")
+    expect(() => addModule(source, "./modules/audit.ts", false, "audit")).toThrow("use is not an array literal")
+  })
+
+  test("an import inside a comment binds no name", () => {
+    const source = `/*\nimport audit from "./modules/audit.ts"\n*/\n${wrap("{ use: [] }")}`
+    expect(addModule(source, "./modules/audit.ts", false, "audit")).toContain(
+      'from "hamur";\nimport audit from "./modules/audit.ts";\n',
+    )
+  })
+
+  test("the new import goes after the attributes of the last one", () => {
+    const source = `import data from "./data.json" with { type: "json" };\n\nexport default defineConfig(() => ({ use: [] }))\n`
+    expect(addModule(source, "./modules/audit.ts", false, "audit")).toContain(
+      'with { type: "json" };\nimport audit from "./modules/audit.ts";\n',
+    )
+  })
+
   test("a config it cannot edit names the call and the import to write", () => {
     expect(() => addModule(call("base"), "@hamur/db", false)).toThrow(
       'add db() (import db from "@hamur/db") to use in hamur.config.ts yourself',

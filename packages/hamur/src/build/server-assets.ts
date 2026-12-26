@@ -88,7 +88,9 @@ export async function serverAssetsModule(hamur: HamurContext): Promise<string> {
         entries.push(`${q(file.key)}: () => import(${q(id)}).then((module) => module.default)`)
       } else {
         copied = true
-        entries.push(`${q(file.key)}: () => readFile(new URL(${q(copyPath(mount, file).split(sep).join("/"))}, root))`)
+        entries.push(
+          `${q(file.key)}: () => readFile(new URL(${q(copyPath(mount, file).split(sep).map(encodeURIComponent).join("/"))}, root))`,
+        )
       }
     }
     body.push(

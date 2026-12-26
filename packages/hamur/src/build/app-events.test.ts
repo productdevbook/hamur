@@ -8,6 +8,7 @@ import { createAppHandler } from "../runtime/handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { emitAppEvent } from "../server/app-events.ts"
 import { readEventNames, readListener } from "../scan/events.ts"
+import { readTaskDescription } from "../scan/tasks.ts"
 import { createContext } from "./context.ts"
 import { tasksModule } from "./tasks.ts"
 
@@ -98,9 +99,10 @@ test("typegen writes HamurAppEvents from events.ts and the payload type of each 
   await run()
   expect(await Bun.file(join(app.root, ".hamur/types/app-events.d.ts")).text()).toBe(
     [
-      `import type { AppEventPayloads } from "hamur/server";`,
+      `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
       `declare module "hamur/server" {`,
       `  interface HamurAppEvents extends AppEventPayloads<typeof import("../../server/events").default> {}`,
+      `  interface HamurAppEventInputs extends AppEventInputs<typeof import("../../server/events").default> {}`,
       "}",
       "",
     ].join("\n"),
@@ -127,6 +129,10 @@ test("event names and listener options are read beside comments", () => {
   ).toEqual(["user.registered", "user.left", "ping"])
   const listener = `export default defineListener({ /* a */ on /* b */: "user.left", queue /* c */: true, run() {} })`
   expect(readListener(listener, "server/listeners/a.ts")).toEqual({ on: "user.left", queue: true })
+  const before = `export default defineListener({ on: /* note */ "user.left" /* after */, run() {} })`
+  expect(readListener(before, "server/listeners/a.ts").on).toBe("user.left")
+  const task = `export default defineTask({ description: /* note */ "Prunes", run() {} })`
+  expect(readTaskDescription(task, "server/tasks/a.ts")).toBe("Prunes")
 })
 
 test("every app events file error has its message", async () => {
@@ -215,9 +221,10 @@ test("a module's addAppEvents file joins the app's after it: #hamur/tasks regist
   )
   expect(await Bun.file(join(app.root, ".hamur/types/app-events.d.ts")).text()).toBe(
     [
-      `import type { AppEventPayloads } from "hamur/server";`,
+      `import type { AppEventInputs, AppEventPayloads } from "hamur/server";`,
       `declare module "hamur/server" {`,
       `  interface HamurAppEvents extends AppEventPayloads<typeof import("../../server/events").default>, AppEventPayloads<typeof import("../../modules/shop/events").default> {}`,
+      `  interface HamurAppEventInputs extends AppEventInputs<typeof import("../../server/events").default>, AppEventInputs<typeof import("../../modules/shop/events").default> {}`,
       "}",
       "",
     ].join("\n"),

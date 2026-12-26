@@ -63,14 +63,12 @@ export function Form<N extends string = string>({
   useLayoutEffect(
     () =>
       enhance(element.current!, {
-        onSubmit: (args) => {
-          status.submitted(args.formData)
-          callback.current?.(args)
-        },
+        onSubmit: (args) => callback.current?.(args),
         ...(fn && app
           ? {
-              call: (input: Record<string, unknown>, formData: FormData) =>
-                runFunctionForm(
+              call: (input: Record<string, unknown>, formData: FormData) => {
+                status.submitted(formData)
+                return runFunctionForm(
                   app,
                   fn as never,
                   input,
@@ -78,7 +76,8 @@ export function Form<N extends string = string>({
                   () => router?.refresh() ?? Promise.resolve(),
                   status,
                   { refresh, instance },
-                ),
+                )
+              },
             }
           : {}),
       }),
