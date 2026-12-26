@@ -8201,6 +8201,27 @@ describe("site head on the error page", () => {
   })
 })
 
+test("the payload of an error page holds the state its server render wrote, scripted and with islands", async () => {
+  for (const errorPageMeta of [undefined, { hydrate: "islands" as const }]) {
+    const handler = createAppHandler({
+      routes: [route("home", "/")],
+      adapter: {
+        render: async ({ app }: { app: { state: import("../app/state.ts").State } }) => {
+          app.state.set("locale", "fr")
+          return { body: "<p>error</p>" }
+        },
+        renderComponent: async () => ({ html: "" }),
+      } as never,
+      rootId: "r",
+      errorPage: () => "x",
+      errorPageMeta,
+    })
+    const page = await handler.renderPage(new Request("http://localhost/nope"))
+    expect(page.status).toBe(404)
+    expect((page.payload as { state: unknown }).state).toEqual({ locale: "fr" })
+  }
+})
+
 test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
   const seen: string[] = []
   let sent: (() => void) | undefined
