@@ -128,6 +128,47 @@ try {
     await stage.locator('#phone').fill('4155551234')
     assert.equal(await stage.locator('input[name=phone]').inputValue(), '+14155551234')
   }
+  if (!process.argv[2] || process.argv[2] === 'copy-loading') {
+    const slow = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const pending = Promise.withResolvers<void>()
+    const source = Promise.withResolvers<void>()
+    await slow.route('**/*.js', async (route) => {
+      const response = await route.fetch()
+      const text = await response.text()
+      if (text.includes('@hamur/ui/react/button') && text.includes('export default function Button')) {
+        source.resolve()
+        await pending.promise
+      }
+      await route.fulfill({ contentType: 'text/javascript', body: text })
+    })
+    try {
+      await slow.goto(site.url + '/ui/components/button?framework=react', { waitUntil: 'domcontentloaded' })
+      await Promise.race([
+        source.promise,
+        slow.waitForTimeout(10000).then(() => assert.fail('No request for example code')),
+      ])
+      const copy = slow.locator('.ui-preview-code .u-copy')
+      await slow.locator('.cp-stage-main [data-slot=button]').first().waitFor({ timeout: 10000 })
+      const panel = slow.locator('.cp-example-code').last()
+      const example = panel.locator('.u-copy')
+      const code = slow.locator('.ui-preview-code pre')
+      assert.equal(await code.textContent(), '')
+      assert.ok(await copy.isDisabled(), 'Main preview offers empty code')
+      assert.ok(await example.isDisabled(), 'Secondary preview offers empty code')
+      pending.resolve()
+      await copy.click({ timeout: 5000 })
+      assert.match(await slow.evaluate(() => navigator.clipboard.readText()), /ButtonLooks/)
+      await example.click({ timeout: 5000 })
+      assert.equal(
+        (await slow.evaluate(() => navigator.clipboard.readText())).trim(),
+        (await panel.locator('pre').textContent())?.trim(),
+      )
+    } finally {
+      pending.resolve()
+      await slow.unrouteAll({ behavior: 'wait' })
+      await slow.close()
+    }
+  }
   if (!process.argv[2] || process.argv[2] === 'edges') {
     const failures: string[] = []
     for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
