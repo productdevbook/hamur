@@ -39,7 +39,7 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { scrollToInstantly } from './follow'
-import { RootFormReset, onFormSubmit } from './form-reset'
+import { RootFormReset, formOwner, onFormSubmit } from './form-reset'
 import { TYPEAHEAD_RESET_MS } from './popups/constants'
 import { Frame, Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
@@ -672,7 +672,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         true,
       ),
     )
-    gestureStops.push(onFormSubmit(input ?? column, options.form, settle))
+    const control = input ?? column
+    gestureStops.push(onFormSubmit(control, () => formOwner(control, options.form), settle))
   }
 
   /** The reader took over the column's own scroll. */

@@ -131,7 +131,7 @@ export class PasswordInputController {
       toggle.addEventListener('keydown', this.handleKeyDown, { signal })
       toggle.addEventListener('click', this.handleClick, { signal })
     }
-    if (input) signal.onabort = onFormSubmit(input, undefined, this.handleSubmit)
+    if (input) signal.onabort = onFormSubmit(input, () => input.form, this.handleSubmit)
     this.formReset.sync(input)
     if (input) {
       ownerWindow(input).addEventListener('pageshow', this.handlePageShow, { signal })
