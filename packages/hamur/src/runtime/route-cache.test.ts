@@ -2300,3 +2300,93 @@ test("a cached GET route keeps the headers its handler wrote when it answers wit
     expect([answer.status, answer.headers.get("retry-after"), await answer.text()]).toEqual([503, "5", text])
   }
 })
+
+describe("a cached GET route that answers with an html value", () => {
+  const HTML = "text/html; charset=utf-8"
+  const JSON_ANSWER = "application/json; charset=utf-8"
+
+  function cachedApp(
+    respond: (count: number) => unknown,
+    { type, status, swr }: { type?: string; status?: number; swr?: boolean } = {},
+    routeRules: Record<string, RouteRule> = {},
+  ) {
+    mountStorage("cache", memoryDriver())
+    const calls = { count: 0 }
+    const waits: Promise<unknown>[] = []
+    const fn = defineHandler({
+      method: "GET",
+      cache: { maxAge: 60, ...(swr ? { swr } : {}) },
+      handler: (_input, { event }) => {
+        if (type) event.response.headers.set("content-type", type)
+        if (status) event.response.status = status
+        return respond(++calls.count)
+      },
+    })
+    const handler = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      server: { logLevel: "silent" },
+      serverRoutes: rawRoutes([{ name: "card", path: "/api/card", handler: async () => ({ default: fn }) }]),
+      routeRules,
+    })
+    const ask = async (init?: RequestInit) => {
+      const response = await handler.fetch(new Request("http://localhost/api/card", init), {
+        waitUntil: (promise) => void waits.push(promise),
+      })
+      return { response, seen: [response.status, response.headers.get("content-type"), await response.text()] }
+    }
+    return { ask, calls, waits }
+  }
+
+  test.each([
+    ["the html type", undefined, HTML],
+    ["the type its handler set", "application/xhtml+xml", "application/xhtml+xml"],
+  ])("a miss, a hit and HEAD have %s, and a match is a 304 without one", async (_name, type, sent) => {
+    const { ask, calls } = cachedApp((n) => html`<p>${n} & ${"<b>"}</p>`, type ? { type } : {})
+    const answer = [200, sent, "<p>1 & &lt;b&gt;</p>"]
+    expect((await ask()).seen).toEqual(answer)
+    const hit = await ask()
+    expect(hit.seen).toEqual(answer)
+    expect((await ask({ method: "HEAD" })).seen).toEqual([200, sent, ""])
+    const etag = hit.response.headers.get("etag")!
+    expect((await ask({ headers: { "if-none-match": etag } })).seen).toEqual([304, null, ""])
+    expect(calls.count).toBe(1)
+  })
+
+  test("a stale answer and the one after its refresh have the type too", async () => {
+    const { ask, waits } = cachedApp((n) => html`<p>${n}</p>`, { swr: true })
+    try {
+      expect((await ask()).seen).toEqual([200, HTML, "<p>1</p>"])
+      await Promise.all(waits)
+      setSystemTime(new Date(Date.now() + 61_000))
+      expect((await ask()).seen).toEqual([200, HTML, "<p>1</p>"])
+      await Promise.all(waits)
+      expect((await ask()).seen).toEqual([200, HTML, "<p>2</p>"])
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  test("a rule's cache in front keeps the markup and the type", async () => {
+    const { ask, calls } = cachedApp((n) => html`<p>${n}</p>`, {}, { "/api/card": { cache: { maxAge: 60 } } })
+    expect((await ask()).seen).toEqual([200, HTML, "<p>1</p>"])
+    expect((await ask()).seen).toEqual([200, HTML, "<p>1</p>"])
+    expect(calls.count).toBe(1)
+  })
+
+  test("a status without a body answers none and is not stored", async () => {
+    const { ask, calls } = cachedApp(() => html`<p>gone</p>`, { status: 204 })
+    for (const count of [1, 2]) {
+      const { response, seen } = await ask()
+      expect([response.status, seen[2], calls.count]).toEqual([204, "", count])
+    }
+  })
+
+  test("a stored JSON answer stays JSON, whatever type its handler set", async () => {
+    const { ask, calls } = cachedApp((n) => ({ n }), { type: "text/plain" })
+    expect((await ask()).seen).toEqual([200, JSON_ANSWER, '{"n":1}'])
+    expect((await ask()).seen).toEqual([200, JSON_ANSWER, '{"n":1}'])
+    expect(calls.count).toBe(1)
+  })
+})

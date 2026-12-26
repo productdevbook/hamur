@@ -39,11 +39,13 @@ import { isHtmlString } from "../../server/html.ts"
 import {
   answerHeaders,
   eventHandler,
+  HTML_TYPE,
   holdBody,
   markBufferedBody,
   markJsonText,
   markReadyBody,
   markSerializedJson,
+  NULL_BODY_STATUS,
   toResponse,
   withWrittenHeaders,
   type EventHandler,
@@ -682,7 +684,8 @@ export function untilFirstValue(
   return wrapsStream(bounded, source)
 }
 
-type FilledAnswer = { status: number; headers: [string, string][]; body: string }
+/** A stored answer; `html` marks the markup of a route's `html` value, else the body is JSON. */
+type FilledAnswer = { status: number; headers: [string, string][]; body: string; html?: true }
 type LiveAnswer = { live: unknown; status: number; headers: Headers; sent: SessionHeader[] | undefined }
 const isLiveAnswer = (value: FilledAnswer | LiveAnswer): value is LiveAnswer => "live" in value
 const isFilledAnswer = (value: unknown): value is FilledAnswer => {
@@ -754,21 +757,26 @@ async function cachedFunction(
     if (fill?.noStore) markNoStore(event)
     const { status, headers } = fork.response
     const answered = route ? route.status(status) : status
+    const markup = route && isHtmlString(value) ? value.value : undefined
     const plain =
       !isRedirect(value) &&
       !isActionFailure(value) &&
       !(value instanceof Response) &&
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
-      !(route && (value === null || value === undefined))
+      !(route && (value === null || value === undefined)) &&
+      !(markup !== undefined && NULL_BODY_STATUS.has(answered))
     if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
-      const body = route
-        ? route.encode(value, fork)
-        : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))
+      const body =
+        markup ??
+        (route
+          ? route.encode(value, fork)
+          : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev)))
       return {
         status: answered,
         headers: await withValidators([...headers], new TextEncoder().encode(body), Date.now()),
         body,
+        ...(markup === undefined ? {} : { html: true }),
       }
     }
     const live: LiveAnswer = { live: value, status: answered, headers, sent }
@@ -835,7 +843,8 @@ async function cachedFunction(
   }
   setAnswerTags(event, answer.tags ?? [])
   ask(event, "cdn cache control")
-  headers.set("content-type", JSON_TYPE)
+  if (!filled.html) headers.set("content-type", JSON_TYPE)
+  else if (!headers.has("content-type")) headers.set("content-type", HTML_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
   const personal = varies.includes("cookie") || varies.includes("authorization") || cdnMixesHosts(event)
