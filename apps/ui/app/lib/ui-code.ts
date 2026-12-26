@@ -88,7 +88,8 @@ export const landsAt = (target: string, fw: string) =>
  */
 export function exportedNames(files: ShownFile[]) {
   const index = files.find((f) => f.target.endsWith('/index.ts'))
-  const text = (index ? [index] : files).map((f) => f.content).join('\n')
+  const entry = index ?? files.find((f) => !f.target.includes('.client.'))
+  const text = entry?.content ?? ''
   const names: string[] = []
   for (const m of text.matchAll(/export\s*\{([^}]*)\}/g)) {
     for (const part of m[1].split(',')) {
