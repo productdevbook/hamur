@@ -37,6 +37,8 @@ export type {
 }
 
 const searchHighlightRoot: RootCapability = {
+  // Moving the pending Suspense branch into the document collapses live ranges.
+  late: true,
   props: {},
   setup(instance) {
     const status = usePart(instance, 'status', 'div')
