@@ -648,12 +648,12 @@ test("bun-compile runs the features bun runs", () => {
   expect(resolveFeatures(getPreset("netlify")).websockets).toBe("unsupported")
 })
 
-/** The `__hamurServeOptions` line of the server entry, which a debug build writes under `.hamur/virtual`. */
+/** The `__hamurServeOptions` declaration of the server entry, which a debug build writes under `.hamur/virtual`. */
 async function serveOptions(root: string): Promise<string> {
   const dir = join(root, ".hamur/virtual")
   for await (const name of new Bun.Glob("**/*").scan({ cwd: dir })) {
     const text = await Bun.file(join(dir, name)).text()
-    const line = text.split("\n").find((candidate) => candidate.includes("const __hamurServeOptions"))
+    const line = text.match(/const __hamurServeOptions = \{[^]*?\};/)?.[0]
     if (line) return line
   }
   throw new Error("no server entry under .hamur/virtual")

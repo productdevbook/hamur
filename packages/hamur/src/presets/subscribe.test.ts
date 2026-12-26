@@ -8,7 +8,7 @@ import { createAppHandler } from "../runtime/handler.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { publish, subscribe } from "../server/websocket.ts"
 import { parse, stringify } from "../shared/serialize.ts"
-import { bunServe } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
 import { listenNode, nodeListener } from "./node.ts"
 
 const ID = "0123456789c20350"

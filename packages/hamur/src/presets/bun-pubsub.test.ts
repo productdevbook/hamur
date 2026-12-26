@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { createApp, serveOutput } from "../../../../tests/utils/app.ts"
+import { createContext } from "../build/context.ts"
+import { build } from "../build/build.ts"
 import { join } from "node:path"
 
 const encoder = new TextEncoder()
@@ -112,7 +115,8 @@ function respServer() {
 const SRC = join(import.meta.dir, "..")
 const script = `
 import { createAppHandler } from ${JSON.stringify(join(SRC, "runtime/handler.ts"))};
-import { bunRedis, bunServe } from ${JSON.stringify(join(SRC, "presets/bun.ts"))};
+import { bunRedis } from ${JSON.stringify(join(SRC, "presets/bun-pubsub.ts"))};
+import { bunServe } from ${JSON.stringify(join(SRC, "presets/bun-sockets.ts"))};
 import { startPubsub } from ${JSON.stringify(join(SRC, "server/pubsub.ts"))};
 import { defineCachedFunction, revalidateTag } from ${JSON.stringify(join(SRC, "server/cache.ts"))};
 import { publish } from ${JSON.stringify(join(SRC, "server/websocket.ts"))};
@@ -264,3 +268,25 @@ describe("server.pubsub between two Bun.serve instances through Bun.redis", () =
     }
   })
 })
+
+test("the Bun entry starts the remote relay even without socket routes", async () => {
+  const resp = respServer()
+  const app = await createApp({ "GET /": 'export default () => "ok";' })
+  try {
+    const hamur = await createContext({
+      rootDir: app.root,
+      overrides: { server: { pubsub: { driver: "redis", channelPrefix: "relay:" } } },
+    })
+    expect(await hamur.vfs.source("#hamur/server-entry", "server")).toContain("startRelay(")
+    await build(hamur)
+    const served = await serveOutput(app.root, "bun", { REDIS_URL: resp.url })
+    try {
+      await resp.until(() => resp.subscribers("relay:cache:invalidate") === 1)
+    } finally {
+      await served.stop()
+    }
+  } finally {
+    resp.stop()
+    await app.cleanup()
+  }
+}, 30000)

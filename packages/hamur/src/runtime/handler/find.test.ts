@@ -9,7 +9,6 @@ import { fromNodeHandler } from "../../server/node-handler.ts"
 import { createServerRouter } from "../../server/routes.ts"
 import { setReroute } from "../../shared/reroute.ts"
 import type { TrailingSlash } from "../../shared/url.ts"
-import "../../presets/node-handler.ts"
 import { createAppHandler } from "../handler.ts"
 import { createFinder } from "./find.ts"
 

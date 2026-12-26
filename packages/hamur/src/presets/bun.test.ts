@@ -1,3 +1,4 @@
+import { socketHandlers } from "../server/socket-peers.ts"
 import { afterAll, describe, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { build } from "../build/build.ts"
@@ -14,22 +15,16 @@ import { getRequestIP, setHeader } from "../server/utils.ts"
 import { createEventStream } from "../server/stream.ts"
 import {
   publish,
-  socketHandlers,
   type PlatformSocket,
   type SocketBinding,
   type WebSocketHooks,
   type WebSocketOptions,
   type WebSocketPeer,
 } from "../server/websocket.ts"
-import {
-  bunServe,
-  entryExports,
-  eventStreamTimeout,
-  platformSteps,
-  startCron,
-  unpublishServer,
-  type CronRuntime,
-} from "./bun.ts"
+import { compressionSteps } from "./encode.ts"
+import { bunServe, bunSockets } from "./bun-sockets.ts"
+import { startCron, type CronRuntime } from "./bun-cron.ts"
+import { entryExports, eventStreamTimeout, platformSteps, unpublishServer } from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
@@ -331,7 +326,7 @@ describe("WebSocket topics on Bun.serve", () => {
 })
 
 test("publish reaches a live embedded server without keeping it alive after stop", async () => {
-  const { fetch } = entryExports(handler, { maxBodySize: 1024 })
+  const { fetch } = entryExports(handler, { maxBodySize: 1024, sockets: () => bunSockets({ maxPayloadLength: 1024 }) })
   const { websocket } = bunServe(handler, { maxPayloadLength: 1024 })
   const start = () => {
     const host = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch, websocket })
@@ -577,7 +572,7 @@ describe("idle timeout", () => {
             }),
           },
         ]),
-        platformSteps: platformSteps({ compress: { threshold: 0, encodings: ["gzip"] } }),
+        platformSteps: platformSteps(compressionSteps({ threshold: 0, encodings: ["gzip"] })),
       })
       return bunServe({ fetch: answer }, { maxPayloadLength: 1024 })
     }
@@ -663,7 +658,7 @@ describe("the platform object of a server", () => {
         routes: [],
         adapter: { render: async () => ({ body: "" }) } as unknown as AdapterServerEntry,
         rootId: "r",
-        platformSteps: platformSteps({ compress }),
+        platformSteps: platformSteps(compress && compressionSteps(compress)),
         serverRoutes: [
           {
             name: "late",
@@ -825,12 +820,12 @@ describe("early hints on the bun preset", () => {
   })
 })
 
-/** The `__hamurServeOptions` line of the server entry, which a debug build writes under `.hamur/virtual`. */
+/** The `__hamurServeOptions` declaration of the server entry, which a debug build writes under `.hamur/virtual`. */
 async function serveOptions(root: string): Promise<string> {
   const dir = join(root, ".hamur/virtual")
   for await (const name of new Bun.Glob("**/*").scan({ cwd: dir })) {
     const text = await Bun.file(join(dir, name)).text()
-    const line = text.split("\n").find((candidate) => candidate.includes("const __hamurServeOptions"))
+    const line = text.match(/const __hamurServeOptions = \{[^]*?\};/)?.[0]
     if (line) return line
   }
   throw new Error("no server entry under .hamur/virtual")
