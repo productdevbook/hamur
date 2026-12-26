@@ -528,7 +528,13 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     const all = found()
     if (step.ref !== undefined) return all.filter((item) => refs.get(item.instance) === step.ref)
     const label = pageText(step.label ?? '').toLowerCase()
-    return label ? all.filter((item) => labelOf(item).toLowerCase() === label) : []
+    if (!label) return []
+    const matches = all.filter((item) => labelOf(item).toLowerCase() === label)
+    return matches.filter(({ instance }) => {
+      if (instance.primitive.name !== 'search-field-input') return true
+      const { root } = instance.state as { root?: { instance: AnyInstance } }
+      return !matches.some((item) => item.instance === root?.instance)
+    })
   }
   async function runStep(
     input: AgentStep,

@@ -101,7 +101,13 @@ export function collection(target: Target, reader: PageReader) {
           reader.contains(main, p),
       )
     : []
-  for (const p of realm.parts.keys()) {
+  const candidates =
+    kind === 'data-table' || kind === 'treegrid'
+      ? Array.from(realm.parts.keys())
+          .filter((p) => p.instance === instance && p.slot === 'row')
+          .sort(reader.compare)
+      : realm.parts.keys()
+  for (const p of candidates) {
     const child = groups[kind] === p.instance.primitive.name
     if (child && nested.some((root) => reader.contains(root, p))) continue
     if (
