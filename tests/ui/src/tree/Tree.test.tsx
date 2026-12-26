@@ -1405,7 +1405,9 @@ describe('<Tree />', () => {
   describe('selection', () => {
     it('starts at focus after removing the range anchor', async () => {
       const roots = ['reports', 'readme', 'a', 'notes']
-      const { user, setProps } = await render(<Files roots={roots} rootProps={{ multiple: true }} />)
+      const { user, setProps } = await render(
+        <Files roots={roots} rootProps={{ multiple: true }} />,
+      )
       await user.click(content('notes'))
       await user.keyboard(' {Home}')
       expect(item('reports')).toHaveFocus()

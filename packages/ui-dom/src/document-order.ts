@@ -1,11 +1,9 @@
 import { compareItemEquality } from '@hamur/ui-core'
 import type { ItemEqualityComparer } from '@hamur/ui-core'
 
-export function registeredByValue<T extends { element: HTMLElement; getMeta(): { value: unknown } }>(
-  items: Iterable<T>,
-  value: unknown,
-  comparer: ItemEqualityComparer,
-) {
+export function registeredByValue<
+  T extends { element: HTMLElement; getMeta(): { value: unknown } },
+>(items: Iterable<T>, value: unknown, comparer: ItemEqualityComparer) {
   for (const item of items) {
     if (item.element.isConnected && compareItemEquality(item.getMeta().value, value, comparer)) {
       return item
