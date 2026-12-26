@@ -1373,7 +1373,10 @@ export async function pageResponse(
       app && serverRendered && streaming && hasHook(hooks, "render:stream")
         ? (stream: ReadableStream<Uint8Array>) => streamHooks(pageContext, stream, event, route)
         : undefined
-    const preloaded = { tags: preloads, script: () => modulePreloadScript(preloadURLs, nonce, subresources) }
+    const preloaded =
+      typeof result.body === "string"
+        ? undefined
+        : { tags: preloads, script: () => modulePreloadScript(preloadURLs, nonce, subresources) }
     const held = result.deferred ?? []
     if (building) {
       const unfilled = readEntries.find((_, id) => deferred?.unsettled().has(id) && !pending.includes(id))
@@ -1382,7 +1385,7 @@ export async function pageResponse(
         return new Response(null, { status: 500 })
       }
       const late = tail()
-      const html = `${documentStart(parts, rootId, root, template)}${parts.body}${documentEnd(late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts, result.teleports, teleport, root, template, false)}`
+      const html = `${documentStart(parts, rootId, root, template)}${parts.body}${documentEnd(parts, result.teleports, teleport, root, template, false, late)}`
       const end = documentClose(template)
       building.shell = {
         html,
@@ -1598,13 +1601,23 @@ async function inPlace(
 function keptByHeaders(context: PageRenderContext, event: HamurEvent, rule: RouteRule): boolean {
   const { cdnCacheHeader, ruleHeaders } = context
   if (calledNoStore(event)) return false
-  const cdn = [...CDN_CACHE_HEADERS, cdnCacheHeader?.toLowerCase()]
-  return [...event.response.headers, ...ruleHeaders(rule)].some(
-    ([name, value]) =>
-      value !== false &&
-      (cdn.includes(name.toLowerCase()) ||
-        (name.toLowerCase() === "cache-control" && /public|s-maxage|max-age=[1-9]/i.test(value))),
-  )
+  const headers = event.response.headers
+  const kept = /public|s-maxage|max-age=[1-9]/i
+  if (kept.test(headers.get("cache-control") ?? "")) return true
+  for (const name of CDN_CACHE_HEADERS) if (headers.has(name)) return true
+  if (cdnCacheHeader && headers.has(cdnCacheHeader)) return true
+  if (!rule.headers) return false
+  for (const [name, value] of ruleHeaders(rule)) {
+    if (value === false) continue
+    const key = name.toLowerCase()
+    if (
+      CDN_CACHE_HEADERS.includes(key) ||
+      key === cdnCacheHeader?.toLowerCase() ||
+      (key === "cache-control" && kept.test(value))
+    )
+      return true
+  }
+  return false
 }
 
 /** The answers sent whole although the adapter streams: the adapter renders as it would stream and the core reads it to the end, so the document is the streamed one. */
