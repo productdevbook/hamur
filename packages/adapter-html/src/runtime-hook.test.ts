@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 import { createAppContext, createHead, createState } from "hamur/adapter"
-import { renderTree } from "./context.ts"
+import { renderTree, RERUN_STATE_KEY } from "./context.ts"
 import { onAppReady, useRuntimeHook } from "./index.ts"
 
 const g = globalThis as Record<string, unknown>
@@ -37,6 +37,7 @@ test("on the server onAppReady does nothing", async () => {
   const app = makeApp()
   let ran = 0
   paint(app, () => (onAppReady(() => void ran++), "page"))
+  expect(app.state.get(RERUN_STATE_KEY)).toBe(true)
   await app.hooks.callHook("app:mounted", app)
   await Bun.sleep(10)
   expect(ran).toBe(0)
