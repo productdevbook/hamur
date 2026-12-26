@@ -265,6 +265,11 @@ export class HoldDrag<Data extends object = object> {
   }
 
   private readonly handleTouchMove = (event: TouchEvent) => {
-    if (this.isHoldingTouch() && event.cancelable) event.preventDefault()
+    if (
+      event.cancelable &&
+      this.isHoldingTouch() &&
+      event.composedPath().includes(this.gesture!.capture)
+    )
+      event.preventDefault()
   }
 }
