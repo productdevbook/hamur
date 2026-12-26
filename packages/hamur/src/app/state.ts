@@ -41,16 +41,17 @@ export function stateArguments(args: readonly unknown[]): { key: string; init: u
 }
 
 export function createState(initial?: Record<string, unknown>): State {
-  const values = new Map<string, unknown>(initial ? Object.entries(initial) : [])
-  const inits = new Map<string, unknown>()
-  const listeners = new Map<string, Set<(value: unknown) => void>>()
+  const values = new Map<string, unknown>(initial && Object.entries(initial))
+  let inits: Map<string, unknown> | undefined
+  let listeners: Map<string, Set<(value: unknown) => void>> | undefined
 
   const set = (key: string, value: unknown) => {
     const had = values.has(key)
     const prev = values.get(key)
     values.set(key, value)
     if (had && Object.is(prev, value)) return
-    for (const listener of [...(listeners.get(key) ?? [])]) listener(value)
+    const subscribed = listeners?.get(key)
+    if (subscribed) for (const listener of [...subscribed]) listener(value)
   }
 
   return {
@@ -58,21 +59,22 @@ export function createState(initial?: Record<string, unknown>): State {
     get: (key) => values.get(key) as never,
     set,
     reset(key) {
-      const init = inits.get(key)
+      const init = inits?.get(key)
       set(key, typeof init === "function" ? (init as () => unknown)() : init)
     },
     use(key, init) {
-      if (init !== undefined && !inits.has(key)) inits.set(key, init)
+      if (init !== undefined && !inits?.has(key)) (inits ??= new Map()).set(key, init)
       if (!values.has(key)) values.set(key, typeof init === "function" ? (init as () => unknown)() : init)
       return values.get(key) as never
     },
     subscribe(key, listener) {
-      let set = listeners.get(key)
-      if (!set) listeners.set(key, (set = new Set()))
+      const groups = (listeners ??= new Map())
+      let set = groups.get(key)
+      if (!set) groups.set(key, (set = new Set()))
       set.add(listener)
       return () => {
         set.delete(listener)
-        if (!set.size) listeners.delete(key)
+        if (!set.size) groups.delete(key)
       }
     },
     dump() {
