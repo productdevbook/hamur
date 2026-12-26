@@ -506,6 +506,10 @@ export function createPopupRuntime<State extends AnyState>(
     if (!store.state.mounted) return
     if (isOpen()) {
       pendingUnmount = true
+      // Only a close batched with this request may consume it.
+      queueMicrotask(() => {
+        pendingUnmount = false
+      })
       return
     }
     if (closeDone) closeDone()
