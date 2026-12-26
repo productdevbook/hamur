@@ -320,7 +320,7 @@ export const registry: RegistryEntry[] = [
     title: 'Dialog',
     type: 'registry:ui',
     // 0.1.2: DialogFooter's close button keeps the Button's `data-slot` over Base UI's (decision 90).
-    version: '0.1.5',
+    version: '0.1.6',
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue'],
