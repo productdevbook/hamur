@@ -123,6 +123,11 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'phone-input') {
+    const stage = await visit('react', 'phone-input')
+    await stage.locator('#phone').fill('4155551234')
+    assert.equal(await stage.locator('input[name=phone]').inputValue(), '+14155551234')
+  }
   if (!process.argv[2] || process.argv[2] === 'edges') {
     const failures: string[] = []
     for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
