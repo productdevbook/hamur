@@ -2044,6 +2044,12 @@ export const registry: RegistryEntry[] = [
     parts: ['list', 'item', 'link', 'icon', 'label', 'badge'],
   }),
   styleItem({
+    name: 'drill-down-menu',
+    title: 'Drill Down Menu',
+    base: true,
+    parts: ['viewport', 'level', 'back', 'title', 'list', 'item', 'link', 'trigger'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
