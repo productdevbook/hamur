@@ -31,6 +31,9 @@ export interface TransformOptions {
   transform(code: string, ctx: TransformContext): TransformResult | Promise<TransformResult>
 }
 
+export const onTarget = (target: TransformOptions["target"], side: BuildTarget): boolean =>
+  target === undefined || target === "both" || target === side
+
 export interface StepContext extends TransformContext {
   /** The loader’s original inline source map, before the chain splits it off. */
   inlineMap?: string

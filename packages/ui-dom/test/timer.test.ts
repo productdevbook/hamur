@@ -312,6 +312,20 @@ describe('TimerController', () => {
     expect(text()).toBe('4:46')
   })
 
+  it('keeps a paused target frozen when the display interval changes', () => {
+    const { controller, params } = setup({ duration: undefined, target: START + 10000 })
+    controller.actions.pause()
+    const paused = controller.getSnapshot()
+    vi.advanceTimersByTime(2000)
+    params.interval = 100
+    controller.sync()
+    expect(controller.getSnapshot().status).toBe('paused')
+    expect(controller.getSnapshot().time.total).toBe(paused.time.total)
+    expect(controller.getSnapshot().formatted).toBe('0:10.0')
+    controller.actions.resume()
+    expect(controller.getSnapshot().status).toBe('running')
+  })
+
   it('freezes a paused target countdown and completes at the instant', () => {
     const { controller, text, onComplete, onValueChange } = setup({
       duration: undefined,

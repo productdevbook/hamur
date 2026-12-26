@@ -1,7 +1,7 @@
 import type { HamurContext } from "./context.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { type BuildTarget } from "./vfs.ts"
-import { scanMetadataImages, pageKeyOf, metadataImageMeta } from "./metadata-images.ts"
+import { scanMetadataImages, pageKeyOf, pageImageMeta } from "./metadata-images.ts"
 import { type ServerBundles } from "./server-bundles.ts"
 import { isFileOnly, FILE_ONLY_MODULE, trimsServer } from "./file-only.ts"
 import { pageComponentFile, wrapsServerPage } from "./server-only-pages.ts"
@@ -107,7 +107,7 @@ function routeValue(
     const handlers = target === "server" ? readHandlersOf(route) : []
     if (handlers.length) value.readHandlers = handlerLoads(handlers)
   }
-  const meta = metadataImageMeta(images, pageKeyOf(hamur, route.file))
+  const meta = pageImageMeta(hamur, images, route.file)
   if (meta.length) value.files = { meta }
   value.children = routeValues(hamur, route.children, target, rootDir, images, bundles, chain)
   return value

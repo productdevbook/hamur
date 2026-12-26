@@ -3,10 +3,10 @@ import { envDefines } from "../build/env.ts"
 import { realPath } from "../build/paths.ts"
 import {
   SERVICE_WORKER_FILE,
-  UNREGISTER_WORKER,
   runServiceWorkerBuild,
   serviceWorkerConfig,
   serviceWorkerOf,
+  unregisterWorker,
   unregistersServiceWorker,
   writeGeneratedEntry,
 } from "../build/service-worker.ts"
@@ -58,7 +58,7 @@ export function createDevServiceWorker(hamur: HamurContext, plugins: Bun.BunPlug
           status,
           headers: status === 200 ? headers : { ...headers, "content-type": "text/plain; charset=utf-8" },
         })
-      if (entry === undefined || !serviceWorker.dev) return answer(UNREGISTER_WORKER)
+      if (entry === undefined || !serviceWorker.dev) return answer(unregisterWorker(hamur))
       if (!built) {
         const current = compile(entry)
         built = current

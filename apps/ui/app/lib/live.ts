@@ -133,8 +133,9 @@ export function anatomyCode(data: ComponentData, tree: { part: string; depth: nu
     const indent = '  '.repeat(depth)
     const hasChildren = (tree[i + 1]?.depth ?? -1) > depth
     if (fw === 'angular') {
-      const tag = ngTag(data.parts.find((p) => p.name === part))
-      out.push(`${indent}<${tag} ${partTitle(data.component, part, fw)}>`)
+      const info = data.parts.find((p) => p.name === part)
+      const tag = ngTag(info)
+      out.push(`${indent}<${tag} ${partTitle(data.component, part, fw, info)}>`)
       stack.push({ depth, close: VOID.has(tag) ? null : `${indent}</${tag}>` })
       return
     }
@@ -143,9 +144,9 @@ export function anatomyCode(data: ComponentData, tree: { part: string; depth: nu
     stack.push({ depth, close: hasChildren ? `${indent}</${name}>` : null })
   })
   closeTo(0)
-  const rest = data.parts.map((p) => p.name).filter((n) => !tree.some((t) => t.part === n))
+  const rest = data.parts.filter((p) => !tree.some((t) => t.part === p.name))
   if (rest.length) {
-    const names = rest.map((n) => partTitle(data.component, n, fw)).join(', ')
+    const names = rest.map((p) => partTitle(data.component, p.name, fw, p)).join(', ')
     out.push(
       '',
       fw === 'react' || fw === 'solid'

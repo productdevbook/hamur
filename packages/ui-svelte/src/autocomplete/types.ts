@@ -43,6 +43,8 @@ type Shared<Value> = Omit<
   | 'value'
   | 'defaultValue'
   | 'onValueChange'
+  | 'valueChangeAction'
+  | 'onActionError'
   | 'inputValue'
   | 'defaultInputValue'
   | 'onInputValueChange'

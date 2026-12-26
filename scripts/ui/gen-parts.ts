@@ -3766,15 +3766,19 @@ function segmentFieldRoot(
     value: string
     limit: string
     predicate?: { name: string; arg: string }
+    standalone?: boolean
     step?: boolean
     time?: boolean
     autoComplete?: boolean
   },
 ) {
   const declares = from === SEGMENT_FIELD_OWN
-  const transforms: Record<string, ReturnType<typeof segmentTransform>> = declares
+  const transforms: Record<string, ReturnType<typeof segmentTransform>> = declares ||
+  kind.standalone
     ? {
-        forceLeadingZeros: segmentTransform(from, 'toOptionalBoolean', 'boolean | undefined'),
+        ...(declares && {
+          forceLeadingZeros: segmentTransform(from, 'toOptionalBoolean', 'boolean | undefined'),
+        }),
         locale: segmentTransform(from, 'toLocale', 'string', 'string | undefined'),
         autoAdvance: segmentTransform(from, 'toAutoAdvance', 'boolean'),
         segmentRole: segmentTransform(
@@ -3795,9 +3799,25 @@ function segmentFieldRoot(
       "'off' | 'bday' | 'cc-exp' | undefined",
     )
   }
+  const sharedInputs = {
+    ...ID_INPUT,
+    inputRef: {
+      type: 'RefInput<HTMLInputElement>',
+      initial: 'undefined',
+      doc: 'Receives the hidden input element.',
+    },
+    isFocusInside: {
+      type: '((element: Element | null) => boolean) | undefined',
+      initial: 'undefined',
+      doc: "Whether an element focus moves to still counts as inside the field, so leaving for it neither touches nor validates the field (a picker's popup).",
+    },
+  }
   return {
     hooks: segmentHook(hook, from),
-    ...(!declares && { extends: segmentHook('SegmentFieldRootBase', '../../date-field/parts') }),
+    ...(!declares &&
+      !kind.standalone && {
+        extends: segmentHook('SegmentFieldRootBase', '../../date-field/parts'),
+      }),
     providers: [{ ...segmentHook('provideSegmentFieldRoot', from), spread: 'PRIMITIVE' }],
     types: {
       value: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
@@ -3807,26 +3827,17 @@ function segmentFieldRoot(
       ...(declares && { today: coreType('DateString') }),
     },
     transforms,
-    shared: {
-      options: SEGMENT_FIELD_SHARED,
-      ...(declares && {
-        declare: 'SegmentFieldRootBase',
-        inputs: {
-          ...ID_INPUT,
-          inputRef: {
-            type: 'RefInput<HTMLInputElement>',
-            initial: 'undefined',
-            doc: 'Receives the hidden input element.',
-          },
-          isFocusInside: {
-            type: '((element: Element | null) => boolean) | undefined',
-            initial: 'undefined',
-            doc: "Whether an element focus moves to still counts as inside the field, so leaving for it neither touches nor validates the field (a picker's popup).",
-          },
-        },
-      }),
-    },
+    ...(!kind.standalone && {
+      shared: {
+        options: SEGMENT_FIELD_SHARED,
+        ...(declares && {
+          declare: 'SegmentFieldRootBase',
+          inputs: sharedInputs,
+        }),
+      },
+    }),
     inputs: {
+      ...(kind.standalone && sharedInputs),
       ariaLabelledBy: {
         type: 'string | undefined',
         initial: 'undefined',
@@ -9463,6 +9474,7 @@ const ANGULAR_NAMES: Record<
   },
   'duration-field': {
     root: segmentFieldRoot('injectDurationFieldRoot', SEGMENT_FIELD_PARTS, {
+      standalone: true,
       value: 'string',
       limit: 'string',
       step: true,

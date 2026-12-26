@@ -2,8 +2,9 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { buildFixture } from "../../../../tests/utils/app.ts"
 import type { HamurContext } from "./context.ts"
-import { scanServerAssets, serverAssetMounts, serverAssetsWarning } from "./server-assets.ts"
+import { INLINE_LIMIT, scanServerAssets, serverAssetMounts, serverAssetsWarning } from "./server-assets.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -40,6 +41,26 @@ test("the app's server/assets wins over a layer's by path; keys turn / into :", 
   ])
   expect(files[0]!.file).toBe(join(hamur.options.rootDir, "server/assets/a.txt"))
 })
+
+test("copied server assets retain literal URL characters in their names", async () => {
+  const data = new Uint8Array(INLINE_LIMIT + 1).fill(42)
+  const fixture = await buildFixture("server-assets", {
+    preset: "node",
+    async prepare(root) {
+      await writeFile(join(root, "server/assets/Issue#2.pdf"), data)
+      await writeFile(join(root, "server/assets/100%23.pdf"), data)
+    },
+  })
+  try {
+    for (const name of ["Issue#2.pdf", "100%23.pdf"]) {
+      const response = await fixture.fetch(`/api/asset/server/${encodeURIComponent(name)}`)
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(data)
+    }
+  } finally {
+    await fixture.close()
+  }
+}, 60_000)
 
 test("a cloudflare build warns once past 32 MiB of server assets, naming the total", async () => {
   const hamur = await context("cloudflare")

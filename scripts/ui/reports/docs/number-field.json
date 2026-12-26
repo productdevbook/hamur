@@ -754,7 +754,10 @@
               "name": "aria-roledescription",
               "via": "attribute"
             },
-            "web": null
+            "web": {
+              "name": "aria-roledescription",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -785,7 +788,10 @@
               "name": "className",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -816,7 +822,10 @@
               "name": "style",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -847,7 +856,10 @@
               "name": "render",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
           }
         }
       ],
@@ -881,7 +893,7 @@
           }
         ]
       },
-      "element": null,
+      "element": "hamur-number-field-control",
       "dataAttributes": [
         {
           "name": "data-scrubbing",
@@ -1503,7 +1515,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -2395,24 +2410,6 @@
   "otherExports": [],
   "parity": [
     {
-      "id": "web:Input",
-      "message": "web has no Input part",
-      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:extra",
-      "message": "angular Root declares `onActionError`, which React does not",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
-    {
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
@@ -2422,12 +2419,6 @@
       "id": "web:Root:renderer:extra",
       "message": "web Root declares `renderer`, which React does not",
       "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
-      "tracked": null
-    },
-    {
-      "id": "web:Control:extra",
-      "message": "web has a Control part, React does not",
-      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
       "tracked": null
     }
   ],

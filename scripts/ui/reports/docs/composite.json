@@ -452,7 +452,10 @@
               "name": "onLoop",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onLoop",
+              "via": "input"
+            },
             "solid": {
               "name": "onLoop",
               "via": "prop"
@@ -989,12 +992,6 @@
             "reason": "bindable element ref"
           }
         ],
-        "angular": [
-          {
-            "name": "onLoop",
-            "reason": "inherited from @types/react, undocumented upstream"
-          }
-        ],
         "solid": [
           {
             "name": "class",
@@ -1025,13 +1022,6 @@
     }
   ],
   "otherExports": [],
-  "parity": [
-    {
-      "id": "angular:Root:onLoop:missing",
-      "message": "angular Root lacks `onLoop` (expected `loop`)",
-      "allowed": "Root's `onLoop` is a function input in Angular, not a `loop` output: it returns the index a wrap lands on, and an output cannot return a value.",
-      "tracked": null
-    }
-  ],
+  "parity": [],
   "upstream": []
 }

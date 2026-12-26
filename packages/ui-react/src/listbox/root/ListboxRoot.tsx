@@ -309,8 +309,7 @@ export interface ListboxRootProps<Value, Multiple extends boolean | undefined = 
    */
   itemToStringLabel?: ((itemValue: Value) => string) | undefined
   /**
-   * Whether an item of `items` is disabled, for items that are not mounted. A mounted
-   * `Listbox.Item` uses its own `disabled`. Only used with `virtualized`.
+   * Disables virtualized items, including mounted items. An Item can also set `disabled`.
    */
   isItemDisabled?: ((itemValue: Value) => boolean) | undefined
   /**

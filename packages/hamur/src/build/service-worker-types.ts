@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { PageAddresses } from "../app/service-worker-pages.ts"
+import { assetsBase } from "./asset-name.ts"
 import type { HamurContext } from "./context.ts"
 import { SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
 
@@ -28,6 +29,8 @@ export interface ServiceWorkerManifest {
   staticOutput?: true
   /** The URL of `app.manifest`'s answer on a server preset, which no list can hold. For `precache()` alone. */
   webManifest?: string
+  /** `<baseURL><app.buildAssetsDir>`, absent when the directory is the root. For `precache()` alone. */
+  assets?: string
 }
 
 /** The types of `.hamur/types-sw/service-worker.d.ts`. */
@@ -48,6 +51,7 @@ export const SERVICE_WORKER_DECLARATION = `declare module "${SERVICE_WORKER_MODU
 
 /** `hamur dev` caches nothing, so the lists are empty and the revision is `"dev"`. */
 export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerManifest {
+  const assets = assetsBase(hamur)
   return {
     buildId: "dev",
     baseURL: hamur.options.app.baseURL,
@@ -55,12 +59,23 @@ export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerMani
     immutable: [],
     publicFiles: [],
     prerendered: [],
+    ...(assets ? { assets } : {}),
   }
 }
 
 export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
-  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback, staticOutput, webManifest } =
-    manifest
+  const {
+    buildId,
+    baseURL,
+    revision,
+    immutable,
+    publicFiles,
+    prerendered,
+    fallback,
+    staticOutput,
+    webManifest,
+    assets,
+  } = manifest
   const shell =
     fallback &&
     `{ url: ${JSON.stringify(fallback.document.url)}, ${fallback.payloads ? `payloads: ${JSON.stringify(fallback.payloads.url)}, ` : ""}answers: createPageTest(${JSON.stringify(fallback.addresses)}, baseURL) }`
@@ -73,7 +88,7 @@ export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): stri
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { buildId, baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""}${webManifest ? `, webManifest: ${JSON.stringify(webManifest)}` : ""} })(options);`,
+    `export const precache = (options) => createPrecache(self, { buildId, baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""}${webManifest ? `, webManifest: ${JSON.stringify(webManifest)}` : ""}${assets ? `, assets: ${JSON.stringify(assets)}` : ""} })(options);`,
     "",
   ].join("\n")
 }

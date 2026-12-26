@@ -13,7 +13,7 @@ import { createHooks, type Hooks } from "../hooks/index.ts"
 import { addBuildLogSink } from "../log/index.ts"
 import { globalCssImports } from "./module-parts.ts"
 import { addHighlightLanguage } from "../kit/markdown.ts"
-import { withHamur } from "../kit/context.ts"
+import { kitState, withHamur } from "../kit/context.ts"
 import {
   checkHighlightLanguages,
   COMPONENT_CHUNKS,
@@ -422,6 +422,32 @@ test("a frontmatter error names the file", async () => {
   )
 })
 
+test("a Markdown transform takes the import only on its own target", async () => {
+  const { hamur, root } = await imported({
+    "post.md": POST,
+    "entry.ts": 'export { headings } from "./post.md"',
+  })
+  const transform = () => 'export const headings = ["custom-heading"]'
+  kitState(hamur).transforms.push({ name: "custom", filter: { id: /\.md$/ }, target: "client", transform })
+  for (const target of ["server", "client"] as const) {
+    const result = await Bun.build({
+      entrypoints: [join(root, "entry.ts")],
+      target: target === "client" ? "browser" : "bun",
+      plugins: [
+        markdownPagePlugin(hamur, target),
+        {
+          name: "custom",
+          setup(build) {
+            build.onLoad({ filter: /\.md$/ }, () => ({ contents: transform(), loader: "js" }))
+          },
+        },
+      ],
+    })
+    const code = await result.outputs.find((output) => output.kind === "entry-point")!.text()
+    expect(code).toContain(target === "client" ? "custom-heading" : "hello-post")
+  }
+})
+
 test("Bun.build loads an .md import through the plugin, ?raw gives the source and type text keeps it", async () => {
   const { hamur, root } = await imported({
     "post.md": POST,
@@ -437,7 +463,7 @@ test("Bun.build loads an .md import through the plugin, ?raw gives the source an
     entrypoints: [join(root, "entry.ts")],
     outdir: join(root, "out"),
     target: "bun",
-    plugins: [queryPlugin(hamur, async (file) => file, "server"), markdownPagePlugin(hamur)],
+    plugins: [queryPlugin(hamur, async (file) => file, "server"), markdownPagePlugin(hamur, "server")],
   })
   expect(result.success).toBe(true)
   const output = await Bun.$`${process.execPath} ${join(root, "out/entry.js")}`.text()
@@ -533,7 +559,7 @@ async function run(hamur: HamurContext, entry: string): Promise<unknown> {
     plugins: [
       queryPlugin(hamur, async (file) => file, "server"),
       assetPlugin(hamur, "test-assets", async (file) => `/assets/${basename(file)}`),
-      markdownPagePlugin(hamur),
+      markdownPagePlugin(hamur, "server"),
     ],
   })
   expect(result.success).toBe(true)
@@ -758,7 +784,7 @@ test("a Markdown page under a symlinked root, which Bun loads by its real path, 
     entrypoints: [join(root, "entry.ts")],
     outdir: join(root, "out"),
     target: "bun",
-    plugins: [markdownPagePlugin(hamur)],
+    plugins: [markdownPagePlugin(hamur, "server")],
   })
   expect(result.success).toBe(true)
   expect(JSON.parse(await Bun.$`${process.execPath} ${join(root, "out/entry.js")}`.text())).toEqual(["function", {}])

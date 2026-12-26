@@ -68,3 +68,19 @@ describe('AngleSlider form', () => {
     expect(submitted(form)).toEqual([['angle', '30']])
   })
 })
+
+it('resets to the angle declared in markup', async () => {
+  document.body.innerHTML = `<form><hamur-angle-slider name="angle" value="120" aria-label="Angle">
+    <hamur-angle-slider-control><hamur-angle-slider-thumb></hamur-angle-slider-thumb></hamur-angle-slider-control>
+  </hamur-angle-slider></form>`
+  const form = document.querySelector('form')!
+  await tick()
+  expect(submitted(form)).toEqual([['angle', '120']])
+  input(form).focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await tick()
+  expect(submitted(form)).toEqual([['angle', '121']])
+  form.reset()
+  await tick()
+  expect(submitted(form)).toEqual([['angle', '120']])
+})

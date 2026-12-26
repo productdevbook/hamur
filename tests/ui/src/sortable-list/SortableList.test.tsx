@@ -1411,6 +1411,24 @@ describe.skipIf(!ported)('<SortableList />', () => {
       expect(announced()).toBe('')
     })
 
+    it('rechecks canMove when dropping an unchanged list', async () => {
+      const onValueChange = vi.fn()
+      let allowed = true
+      const canMove = () => allowed
+      await render(<Basic staticOrder="forward" rootProps={{ canMove, onValueChange }} />)
+      await grabAndStep(BANANAS, ['ArrowDown'])
+      expect(root()).toHaveAttribute('data-sorting')
+      allowed = false
+      await pressKey(' ')
+      await settle()
+      expect(onValueChange).not.toHaveBeenCalled()
+      const names = Array.from(list().querySelectorAll('[data-name]'), (element) =>
+        element.getAttribute('data-name'),
+      )
+      expect(names).toEqual(FRUITS)
+      expectNotGrabbed()
+    })
+
     it('calls canMove with the item, from, to and the committed value', async () => {
       const canMove = vi.fn(() => true)
       await render(<Basic rootProps={{ canMove }} />)
@@ -3134,6 +3152,19 @@ describe.skipIf(!ported)('<SortableList /> in a layout', () => {
         await fromHandle.release()
       },
     )
+
+    it.each(['disabled', 'readOnly'])('cancels a drag when %s becomes true', async (flag) => {
+      const onValueChange = vi.fn()
+      const { setProps } = await render(
+        <Basic staticOrder="forward" rootProps={{ onValueChange }} />,
+      )
+      const gesture = await press(handle(BANANAS))
+      await gesture.move(0, Math.round(PITCH * 2.2))
+      expect(root()).toHaveAttribute('data-sorting')
+      await setProps({ rootProps: { onValueChange, [flag]: true } })
+      await gesture.release()
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
 
     it.skipIf(isJSDOM)('does not start a drag when the Root is disabled or read-only', async () => {
       const onValueChange = vi.fn()

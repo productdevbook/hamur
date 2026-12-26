@@ -61,7 +61,10 @@
               "name": "className",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -92,7 +95,10 @@
               "name": "style",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -123,7 +129,10 @@
               "name": "render",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
           }
         }
       ],
@@ -171,9 +180,16 @@
             "name": "children",
             "reason": "inherited from @types/react, undocumented upstream"
           }
+        ],
+        "web": [
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
         ]
       },
-      "element": null,
+      "element": "hamur-otp-field-slot",
+      "angularSelector": "hamurOtpFieldInput",
       "dataAttributes": [
         {
           "name": "data-complete",
@@ -1001,6 +1017,7 @@
         ]
       },
       "element": "hamur-otp-field",
+      "angularSelector": "hamurOtpFieldRoot",
       "dataAttributes": [
         {
           "name": "data-complete",
@@ -1210,6 +1227,7 @@
         ]
       },
       "element": null,
+      "angularSelector": "hamurSeparator",
       "dataAttributes": [
         {
           "name": "data-orientation",
@@ -1226,12 +1244,6 @@
   "otherExports": [],
   "parity": [
     {
-      "id": "web:Input",
-      "message": "web has no Input part",
-      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
       "id": "web:Root:renderer:extra",
       "message": "web Root declares `renderer`, which React does not",
       "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -1241,12 +1253,6 @@
       "id": "web:Separator",
       "message": "web has no Separator part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "web:Slot:extra",
-      "message": "web has a Slot part, React does not",
-      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
       "tracked": null
     }
   ],

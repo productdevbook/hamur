@@ -155,7 +155,10 @@
               "name": "onHiddenItemsChange",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onHiddenItemsChange",
+              "via": "input"
+            },
             "solid": {
               "name": "onHiddenItemsChange",
               "via": "prop"
@@ -384,12 +387,6 @@
           {
             "name": "aria-description",
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
-          }
-        ],
-        "angular": [
-          {
-            "name": "onHiddenItemsChange",
-            "reason": "inherited from @types/react, undocumented upstream"
           }
         ],
         "solid": [
@@ -926,12 +923,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onHiddenItemsChange:missing",
-      "message": "angular Root lacks `onHiddenItemsChange` (expected `hiddenItemsChange`)",
-      "allowed": "Root's `onHiddenItemsChange` is a function input in Angular, as Infinite Scroll's `onLoadMore` is, not a `hiddenItemsChange` output (log/overflow-list.md, As built: Angular).",
-      "tracked": null
-    },
     {
       "id": "angular:HiddenItems",
       "message": "angular has no HiddenItems part",

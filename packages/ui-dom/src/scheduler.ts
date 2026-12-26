@@ -414,7 +414,11 @@ export class SchedulerController {
     if (!this.mounted) {
       return
     }
-    if (this.grab && !this.getParams().model.eventsById.has(this.grab.event.id)) {
+    const gesture = this.gesture
+    if (gesture && !gesture.canceled && !this.canContinue(gesture.event)) {
+      this.cancelGesture()
+    }
+    if (this.grab && !this.canContinue(this.grab.event)) {
       this.cancelGrab()
     }
     this.tryRestore(false)
@@ -1385,8 +1389,15 @@ export class SchedulerController {
     }
   }
 
+  private canContinue(event: SchedulerEvent | null) {
+    const { model } = this.getParams()
+    if (!event) return !model.disabled && !model.readOnly
+    const current = model.eventsById.get(event.id)
+    return Boolean(current && canMoveSchedulerEvent(model, current, this.getDisabledEvents()))
+  }
+
   private releaseGesture(gesture: Gesture, event: PointerEvent) {
-    if (gesture.canceled) {
+    if (gesture.canceled || !this.canContinue(gesture.event)) {
       return
     }
     const { model } = this.getParams()

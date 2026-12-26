@@ -1,4 +1,11 @@
-import { compareItemEquality } from '@hamur/ui-core'
+import {
+  compareItemEquality,
+  getTreeUnloadedChecked,
+  toggleTreeChecked,
+  toggleTreeCheckedAll,
+  type TreeCascadeValue,
+  type TreeModel,
+} from '@hamur/ui-core'
 import type { ItemEqualityComparer, TreeAnnouncement, TreeNode } from '@hamur/ui-core'
 
 /**
@@ -33,7 +40,36 @@ export class ValueList {
   }
 }
 
+interface Selection {
+  model: TreeModel
+  value: unknown[]
+  cascadeValue: TreeCascadeValue
+}
+
+type SelectionAction = (current: Selection, loaded: boolean) => unknown[] | undefined
+
+export function toggleBranch(itemValue: unknown, force?: boolean): SelectionAction {
+  return (current, loaded) => toggleTreeChecked({ ...current, itemValue, force: loaded || force })
+}
+
+export function checkRange(items: unknown[], base: unknown[]): SelectionAction {
+  return (current, loaded) => {
+    let value = loaded ? current.value : base
+    for (const itemValue of items) {
+      value = toggleTreeChecked({ ...current, value, itemValue, force: true }) ?? value
+    }
+    return value.slice()
+  }
+}
+
+export const selectAllBranches: SelectionAction = (current, loaded) => {
+  if (!loaded) return toggleTreeCheckedAll(current)
+  const roots = current.model.roots.map((root) => root.value)
+  return checkRange(roots, current.value)(current, true)
+}
+
 export interface ChildLoaderParams {
+  getSelection(): Selection
   isItemEqualToValue: ItemEqualityComparer
   loadChildren?:
     | ((
@@ -54,7 +90,11 @@ export interface ChildLoaderParams {
 }
 
 export class ChildLoader {
-  private loads: Array<{ value: unknown; controller: AbortController }> = []
+  private loads: Array<{
+    value: unknown
+    controller: AbortController
+    result?: Promise<number | null>
+  }> = []
   readonly errors: ValueList
   readonly emptied: ValueList
   readonly loaded: ValueList
@@ -81,6 +121,48 @@ export class ChildLoader {
       node.children === null &&
       !this.loaded.has(node.value)
     )
+  }
+
+  private lifetime = 0
+
+  select(
+    compute: SelectionAction,
+    commit: (next: unknown[]) => void,
+    needsLoad = (node: TreeNode) => this.canLoad(node),
+  ) {
+    const lifetime = this.lifetime
+    const apply = (loaded: boolean): boolean => {
+      const current = this.getParams().getSelection()
+      const next = compute(current, loaded)
+      if (!next) return false
+      if (current.cascadeValue === 'leaves' && this.getParams().loadChildren) {
+        const { model, value } = current
+        const previous = new Set(getTreeUnloadedChecked(model, value))
+        const pending = getTreeUnloadedChecked(model, next).filter(
+          (node) => !previous.has(node) && needsLoad(node),
+        )
+        if (pending.length) {
+          const loads = pending.map((node) => {
+            const active = this.loads.find((load) => this.matches(load.value, node.value))
+            return active?.result ?? this.load(node)
+          })
+          void Promise.all(loads).then((counts) => {
+            if (counts.includes(null)) return
+            // Wait for the application to render the loaded children.
+            setTimeout(() => {
+              if (lifetime !== this.lifetime) return
+              const latest = this.getParams().getSelection().model
+              if (pending.some((node) => latest.find(node.value)?.children === null)) return
+              apply(true)
+            }, 0)
+          })
+          return true
+        }
+      }
+      commit(next)
+      return true
+    }
+    return apply(false)
   }
 
   isLoading(value: unknown) {
@@ -112,7 +194,8 @@ export class ChildLoader {
     const value = node.value
     this.abort(value)
     const controller = new AbortController()
-    this.loads = [...this.loads, { value, controller }]
+    const load: (typeof this.loads)[number] = { value, controller }
+    this.loads = [...this.loads, load]
     this.errors.delete(value)
     params.onChange()
     const name = params.getName(node)
@@ -123,7 +206,7 @@ export class ChildLoader {
     } catch (error) {
       result = Promise.reject(error)
     }
-    return Promise.resolve(result).then(
+    load.result = Promise.resolve(result).then(
       (children) => {
         if (controller.signal.aborted) {
           return null
@@ -154,6 +237,7 @@ export class ChildLoader {
         return null
       },
     )
+    return load.result
   }
 
   /** Announces a load that opened its parent; `-1` counts the children once they render. */
@@ -172,6 +256,7 @@ export class ChildLoader {
 
   /** Aborts every load. */
   dispose() {
+    this.lifetime += 1
     for (const load of this.loads) {
       load.controller.abort()
     }

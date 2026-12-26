@@ -21,6 +21,7 @@ export interface MetadataImage {
   kind: MetadataImageKind
   /** The folder below `app/pages/` the file sits in (`""` for the pages folder itself), or `"."` for `app/`. */
   folder: string
+  pagesDir?: string
   file: string
   bytes: Uint8Array<ArrayBuffer>
   url: string
@@ -52,7 +53,7 @@ function hiddenPath(path: string, ignore: Ignore, pagesDir: string): boolean {
 export function scanMetadataImages(hamur: HamurContext): MetadataImage[] {
   const { srcDir, rootDir } = hamur.options
   const ignore = ignoreOf(hamur.options)
-  const found: Array<{ folder: string; directory: string; name: string }> = []
+  const found: Array<{ folder: string; pagesDir?: string; directory: string; name: string }> = []
   try {
     for (const name of readdirSync(srcDir))
       if (IMAGE_FILE.test(name)) found.push({ folder: APP_FOLDER, directory: srcDir, name })
@@ -70,6 +71,7 @@ export function scanMetadataImages(hamur: HamurContext): MetadataImage[] {
       if (!IMAGE_FILE.test(name) || hiddenPath(entry, ignore, pagesDir) || !statSync(join(pagesDir, entry)).isFile())
         continue
       found.push({
+        pagesDir,
         folder: slash === -1 ? "" : entry.slice(0, slash).split(sep).join("/"),
         directory: join(pagesDir, entry.slice(0, Math.max(slash, 0))),
         name,
@@ -77,7 +79,7 @@ export function scanMetadataImages(hamur: HamurContext): MetadataImage[] {
     }
   }
   found.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name))
-  return found.map(({ folder, directory, name }) => {
+  return found.map(({ folder, pagesDir, directory, name }) => {
     const file = join(directory, name)
     const shown = shownPath(rootDir, file)
     const [, kind, extension] = IMAGE_FILE.exec(name) as unknown as [string, MetadataImageKind, string]
@@ -90,6 +92,7 @@ export function scanMetadataImages(hamur: HamurContext): MetadataImage[] {
     const image: MetadataImage = {
       kind,
       folder,
+      ...(pagesDir ? { pagesDir } : {}),
       file,
       bytes,
       url: `${publicPath(hamur)}${assetName(file, sha256Hex(bytes))}`,
@@ -178,17 +181,32 @@ export function metadataImageMeta(images: MetadataImage[], key: string | undefin
   return meta
 }
 
-/** The key of a page file below one of the app's `dir.pages` folders (`blog/[slug]`), or `undefined` for a file elsewhere (a layer's page, a module's route). */
-export function pageKeyOf(hamur: HamurContext, file: string): string | undefined {
+function pageLocation(hamur: HamurContext, file: string) {
   for (const pagesDir of pagesDirs(hamur.options, hamur.options.srcDir)) {
     const path = relative(pagesDir, file)
     if (path === "" || path.startsWith("..") || isAbsolute(path)) continue
-    return path
-      .slice(0, path.length - extname(path).length)
-      .split(sep)
-      .join("/")
+    return {
+      pagesDir,
+      key: path
+        .slice(0, path.length - extname(path).length)
+        .split(sep)
+        .join("/"),
+    }
   }
   return undefined
+}
+
+export function pageKeyOf(hamur: HamurContext, file: string): string | undefined {
+  return pageLocation(hamur, file)?.key
+}
+
+export function pageImageMeta(hamur: HamurContext, images: MetadataImage[], file: string): MetadataMeta[] {
+  if (!images.length) return []
+  const page = pageLocation(hamur, file)
+  return metadataImageMeta(
+    images.filter(({ pagesDir }) => pagesDir === undefined || pagesDir === page?.pagesDir),
+    page?.key,
+  )
 }
 
 /** Writes each image into the client assets of the build output, once per URL. */
