@@ -2,7 +2,7 @@ import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
-import { stubReducedMotion } from '../neutral/media'
+import { setReducedMotion, stubReducedMotion } from '../neutral/media'
 import { Gallery, ITEMS, byId, drag, key, loaded, reasons } from './fixtures'
 
 /**
@@ -190,6 +190,18 @@ describe('Lightbox', () => {
 
       await user.click(byId('trigger-0'))
       expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
+    })
+
+    it('stops a running slideshow when reduced motion turns on', async () => {
+      stubReducedMotion(false)
+      onTestFinished(() => vi.unstubAllGlobals())
+      const onPlayingChange = vi.fn()
+      const rootProps = { defaultOpen: true, defaultPlaying: true, onPlayingChange }
+      await render(<Gallery rootProps={rootProps} />)
+
+      await setReducedMotion(true)
+      expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
+      expect(byId('popup')).not.toHaveAttribute('data-playing')
     })
 
     it('goes on after onValueChange cancels a change', async () => {

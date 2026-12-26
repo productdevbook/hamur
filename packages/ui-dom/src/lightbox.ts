@@ -47,7 +47,7 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
-import { prefersCarouselReducedMotion } from './carousel'
+import { createMediaQuerySource } from './media-query'
 import { DialogHandle, dialogPrimitive, dialogSlots, dialogState } from './dialog'
 import type { DialogRuntime } from './dialog'
 import { LiveStatus } from './live-status'
@@ -942,11 +942,12 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
 
   let hidden = false
   let checkedMotion = false
+  let reducedMotion: ReturnType<typeof createMediaQuerySource> | undefined
 
   function startOnReducedMotion() {
     if (!popup || !isOpen() || checkedMotion) return
     checkedMotion = true
-    if (state().playing && prefersCarouselReducedMotion(popup)) {
+    if (state().playing && reducedMotion?.getSnapshot()) {
       changePlaying(false, REASONS.reducedMotion)
     }
   }
@@ -1665,12 +1666,22 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       { signal: listeners.signal },
     )
     const stopWatcher = watchClose(element)
+    const win = ownerWindow(element)
+    const motion = createMediaQuerySource('(prefers-reduced-motion: reduce)', {
+      matchMedia: win.matchMedia?.bind(win),
+    })
+    reducedMotion = motion
+    const stopMotion = motion.subscribe(() => {
+      if (isOpen() && motion.getSnapshot()) stopPlaying(REASONS.reducedMotion)
+    })
     startOnReducedMotion()
     if (process.env.NODE_ENV !== 'production' && hasLightboxMissingAlt(items())) {
       warnOnce(LIGHTBOX_MISSING_ALT_WARNING)
     }
     return () => {
       stopWatcher()
+      stopMotion()
+      if (reducedMotion === motion) reducedMotion = undefined
       listeners.abort()
       liveStatus.setStatusElement(null)
       release?.()
