@@ -1,3 +1,4 @@
+import { RegistrationOrder, sectionOf } from './document-order'
 import {
   REASONS,
   compareItemEquality,
@@ -246,8 +247,6 @@ interface Snapshot {
   isExpanded(node: TreeNode): boolean
 }
 
-const SECTION_ORDER: Record<TreegridSection, number> = { header: 0, body: 1, footer: 2 }
-
 const SELECTION_MOVES = new Set<TreegridKeyMove>([
   'up',
   'down',
@@ -270,12 +269,10 @@ export class TreegridController {
   private cellTargets = new Map<HTMLElement, boolean>()
   private listeners = new Set<() => void>()
   private changeCount = 0
-  private registryRevision = 0
+  private order = new RegistrationOrder(this.registrations, () => this.scheduleNotify(), sectionOf)
   private modelRevision = 0
   private focusRevision = 0
   private notifyScheduled = false
-  private ordered: RowRegistration[] = []
-  private orderedRevision = -1
   private snapshot: Snapshot | null = null
   private snapshotKey: unknown[] = []
   private tabStopNode: { key: unknown[]; node: TreeNode | null } | null = null
@@ -405,7 +402,7 @@ export class TreegridController {
   /** Registers a mounted row; returns the cleanup for when it unmounts. */
   registerRow = (element: HTMLElement, getMeta: () => TreegridRowMeta) => {
     this.registrations.set(element, { element, getMeta })
-    this.registryRevision += 1
+    this.order.invalidate()
     if (this.pending) {
       this.pendingTimeout.start(0, () => this.flushPending())
     }
@@ -415,7 +412,7 @@ export class TreegridController {
       const wasFocused = contains(element, activeElement(doc)) || this.focusedRow === element
       const meta = getMeta()
       this.registrations.delete(element)
-      this.registryRevision += 1
+      this.order.invalidate()
       if (wasFocused) {
         const column = this.remembered?.column ?? null
         this.focusedRow = null
@@ -432,13 +429,13 @@ export class TreegridController {
 
   /** A mounted row's meta changed: read it again. */
   rowChanged() {
-    this.registryRevision += 1
+    this.order.invalidate()
     this.scheduleNotify()
   }
 
   /** Rows may have moved in the DOM: the order is read again when next needed. */
   invalidateOrder() {
-    this.orderedRevision = -1
+    this.order.invalidate()
   }
 
   /** Registers a ColumnHeader, for the column name the sort announcement reads. */
@@ -478,31 +475,8 @@ export class TreegridController {
     )
   }
 
-  private getOrdered() {
-    if (this.orderedRevision === this.registryRevision) {
-      return this.ordered
-    }
-    const list = Array.from(this.registrations.values()).filter(
-      (entry) => entry.element.isConnected,
-    )
-    list.sort((a, b) => {
-      const section = SECTION_ORDER[a.getMeta().section] - SECTION_ORDER[b.getMeta().section]
-      if (section !== 0) {
-        return section
-      }
-      return a.element === b.element
-        ? 0
-        : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
-          ? -1
-          : 1
-    })
-    this.ordered = list
-    this.orderedRevision = this.registryRevision
-    return list
-  }
-
   private getSection(section: TreegridSection) {
-    return this.getOrdered().filter((entry) => entry.getMeta().section === section)
+    return this.order.read().filter((entry) => entry.getMeta().section === section)
   }
 
   private findRow(target: EventTarget | null): RowRegistration | undefined {
@@ -652,7 +626,7 @@ export class TreegridController {
 
   /** The mounted body rows, by node. */
   private getBodyElements(snapshot: Snapshot) {
-    const key = [this.registryRevision, snapshot]
+    const key = [this.order.revision, snapshot]
     if (this.elements && key.every((entry, index) => entry === this.elements!.key[index])) {
       return this.elements.map
     }
@@ -909,6 +883,7 @@ export class TreegridController {
       this.root.removeEventListener('focusout', this.handleFocusOut)
       this.tabEntry.setRoot(null)
     }
+    this.order.invalidate()
     this.root = element
     if (element) {
       element.addEventListener('focusin', this.handleFocusIn)
@@ -928,7 +903,6 @@ export class TreegridController {
   }
 
   private handleFocusIn = (event: FocusEvent) => {
-    this.invalidateOrder()
     const target = getTarget(event) as Element | null
     if (this.tabEntry.isRedirected(target) || !target || this.isInNested(target)) {
       return
@@ -1343,7 +1317,6 @@ export class TreegridController {
 
   /** A click on a row: focus it, toggle it with `expandOnPress`, then select or run `onAction`. */
   onRowClick(element: HTMLElement, rawEvent: any) {
-    this.invalidateOrder()
     const event = toNativeEvent(rawEvent) as MouseEvent
     const entry = this.registrations.get(element)
     const target = (getTarget(event) ?? rawEvent.target) as Element | null
@@ -1538,7 +1511,6 @@ export class TreegridController {
 
   /** The grid's keyboard, for a key on a row, a cell or a control inside one. */
   onKeyDown = (event: TreegridKeyboardEvent) => {
-    this.invalidateOrder()
     const root = this.root
     const target = event.target as Element | null
     if (event.defaultPrevented || !root || !target || !contains(root, target)) {
@@ -1901,7 +1873,7 @@ export class TreegridController {
     if (process.env.NODE_ENV === 'production' || !this.root) {
       return
     }
-    const ordered = this.getOrdered()
+    const ordered = this.order.read()
     const counts = new Set(ordered.map((entry) => getRowCells(entry.element).length))
     if (counts.size > 1 && this.getParams().getColumnCount?.() == null) {
       warn(

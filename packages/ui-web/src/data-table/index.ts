@@ -68,16 +68,6 @@ function tableLabels(host: HTMLElement) {
   )
 }
 
-/** A row group: its rows' order is read again when its rows change. */
-const section: PartHooks = {
-  bind(element, instance) {
-    const { controller } = instance.api as unknown as DataTableApi
-    const observer = new MutationObserver(() => controller.invalidateOrder())
-    observer.observe(element, { childList: true })
-    return () => observer.disconnect()
-  },
-}
-
 const parts: Elements<typeof dataTablePrimitive, typeof dataTableTags> = defineParts(
   dataTablePrimitive,
   dataTableTags,
@@ -121,9 +111,6 @@ const parts: Elements<typeof dataTablePrimitive, typeof dataTableTags> = defineP
           return controller.registerRow(element, () => ({ ...row, getRowHeader: () => null }))
         },
       },
-      header: section,
-      body: section,
-      footer: section,
       sortTrigger: inHeader,
       sortIndicator: inHeader,
       rowCheckbox: inRow,

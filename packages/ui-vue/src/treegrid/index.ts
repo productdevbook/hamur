@@ -301,14 +301,11 @@ const keyed: PartLife = (_instance, props) => {
   return { props: withProps(props, { partKey: () => key }) }
 }
 
-/** A row group: its Rows are in its section, and the order of the rows is read again after each update. */
 const sectionLife =
   (section: TreegridSection): PartLife =>
-  (instance, props) => {
+  (_instance, props) => {
     const key = useId()
     provide(SectionKey, section)
-    const { controller } = instance.api as unknown as TreegridApi
-    onUpdated(() => controller.invalidateOrder())
     return { props: withProps(props, { partKey: () => key }) }
   }
 
@@ -324,9 +321,7 @@ const bodyLife: PartLife<{}, { default?: (slot: { rows: TreeRow[] }) => VNode[] 
   const key = useId()
   const vm = getCurrentInstance()!
   provide(SectionKey, 'body')
-  const { controller } = instance.api as unknown as TreegridApi
   const rows = useRows(instance)
-  onUpdated(() => controller.invalidateOrder())
   const renderRows = (render: (row: TreeRow, index: number) => unknown) => {
     const { itemToStringValue } = instance.options as unknown as TreegridOptions
     return rows.value.map((row, index) =>
