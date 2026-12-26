@@ -13,7 +13,7 @@
     class: className,
     variant = 'ghost',
     size = 'icon-sm',
-    ...restProps,
+    ...restProps
   }: StoriesMuteButtonProps & {
     class?: ClassValue
   } & ButtonVariants = $props()

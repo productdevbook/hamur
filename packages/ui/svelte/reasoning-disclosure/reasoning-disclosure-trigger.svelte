@@ -16,7 +16,7 @@
     class: className,
     variant = 'ghost',
     size = 'default',
-    ...restProps,
+    ...restProps
   }: ReasoningDisclosureTriggerProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

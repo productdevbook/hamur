@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: CameraCaptureDeviceSelectProps & {
     ref?: HTMLElementTagNameMap['select'] | null
     class?: ClassValue

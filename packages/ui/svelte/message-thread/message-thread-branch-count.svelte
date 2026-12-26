@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: MessageThreadBranchCountProps & {
     class?: ClassValue
   } = $props()

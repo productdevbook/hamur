@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: ZoomableViewRootProps & {
     ref?: HTMLElementTagNameMap['div'] | null
     class?: ClassValue

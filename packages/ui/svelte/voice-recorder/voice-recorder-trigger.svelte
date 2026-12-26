@@ -16,7 +16,7 @@
     class: className,
     variant = 'default',
     size = 'icon-sm',
-    ...restProps,
+    ...restProps
   }: VoiceRecorderTriggerProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

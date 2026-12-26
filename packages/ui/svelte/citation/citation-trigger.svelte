@@ -13,7 +13,7 @@
     class: className,
     variant = 'secondary',
     size = 'xs',
-    ...restProps,
+    ...restProps
   }: CitationTriggerProps & {
     class?: ClassValue
   } & ButtonVariants = $props()

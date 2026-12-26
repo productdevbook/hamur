@@ -16,7 +16,7 @@
     class: className,
     variant = 'outline',
     size = 'icon-sm',
-    ...restProps,
+    ...restProps
   }: ZoomableViewZoomInProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

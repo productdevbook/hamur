@@ -13,7 +13,7 @@
     class: className,
     variant = 'outline',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: CitationNextProps & {
     class?: ClassValue
   } & ButtonVariants = $props()

@@ -16,7 +16,7 @@
     class: className,
     variant = 'outline',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: CameraCaptureStopTriggerProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

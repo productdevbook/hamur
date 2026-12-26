@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: ZoomableViewValueProps & {
     ref?: HTMLElementTagNameMap['span'] | null
     class?: ClassValue

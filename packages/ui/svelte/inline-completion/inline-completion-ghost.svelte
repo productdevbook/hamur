@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: InlineCompletionGhostProps & {
     ref?: HTMLDivElement | null
     class?: ClassValue

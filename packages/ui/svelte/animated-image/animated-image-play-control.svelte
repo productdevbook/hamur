@@ -16,7 +16,7 @@
     class: className,
     variant = 'ghost',
     size = 'icon-sm',
-    ...restProps,
+    ...restProps
   }: AnimatedImagePlayControlProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

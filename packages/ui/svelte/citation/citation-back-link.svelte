@@ -7,7 +7,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: CitationBackLinkProps & {
     class?: ClassValue
   } = $props()

@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: VoiceRecorderAudioProps & {
     ref?: HTMLElementTagNameMap['audio'] | null
     class?: ClassValue

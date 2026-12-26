@@ -13,7 +13,7 @@
     class: className,
     variant = 'default',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: LogJumpToEndProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

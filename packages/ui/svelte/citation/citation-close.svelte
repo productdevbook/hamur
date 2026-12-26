@@ -13,7 +13,7 @@
     class: className,
     variant = 'ghost',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: CitationCloseProps & {
     class?: ClassValue
   } & ButtonVariants = $props()

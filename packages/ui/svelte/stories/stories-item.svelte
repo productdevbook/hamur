@@ -7,7 +7,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: StoriesItemProps & {
     class?: ClassValue
   } = $props()

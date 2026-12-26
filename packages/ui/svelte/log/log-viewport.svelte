@@ -7,7 +7,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: LogViewportProps & {
     ref?: HTMLDivElement | null
     class?: ClassValue

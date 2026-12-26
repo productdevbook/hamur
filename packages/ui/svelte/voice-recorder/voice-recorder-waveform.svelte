@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: VoiceRecorderWaveformProps & {
     ref?: SVGElement | null
     class?: ClassValue

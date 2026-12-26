@@ -16,7 +16,7 @@
     class: className,
     variant = 'default',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: CameraCaptureConfirmTriggerProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

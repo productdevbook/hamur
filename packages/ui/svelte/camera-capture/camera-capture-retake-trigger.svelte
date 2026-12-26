@@ -16,7 +16,7 @@
     class: className,
     variant = 'outline',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: CameraCaptureRetakeTriggerProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

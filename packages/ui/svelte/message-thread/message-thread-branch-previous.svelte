@@ -16,7 +16,7 @@
     class: className,
     variant = 'ghost',
     size = 'xs',
-    ...restProps,
+    ...restProps
   }: MessageThreadBranchPreviousProps & {
     class?: ClassValue
   } & ButtonVariants = $props()

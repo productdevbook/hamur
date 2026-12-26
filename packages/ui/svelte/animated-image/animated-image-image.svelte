@@ -10,7 +10,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: AnimatedImageImageProps & {
     ref?: HTMLElementTagNameMap['img'] | null
     class?: ClassValue
