@@ -2089,6 +2089,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'stories',
+    title: 'Stories',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['autoplay-control', 'item', 'mute-button', 'next', 'previous', 'progress', 'progress-segment', 'viewport'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

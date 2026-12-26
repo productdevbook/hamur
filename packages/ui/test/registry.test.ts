@@ -241,6 +241,7 @@ describe('build-registry', () => {
       'log',
       'message-thread',
       'reasoning-disclosure',
+      'stories',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

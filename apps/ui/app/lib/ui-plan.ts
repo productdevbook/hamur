@@ -114,6 +114,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'progress-group',
       'timer',
       'marquee',
+      'stories',
       'media-player',
       'animated-image',
       'image-compare',

@@ -94,6 +94,7 @@ const hamurUiOnly = [
   'log',
   'message-thread',
   'reasoning-disclosure',
+  'stories',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1578,6 +1579,10 @@ describe('Angular names', () => {
     {
       file: 'angular/reasoning-disclosure/reasoning-disclosure.ts',
       selectors: ['[uiReasoningDisclosure]', '[uiReasoningDisclosureTrigger]', '[uiReasoningDisclosureTime]', '[uiReasoningDisclosurePanel]', '[uiReasoningDisclosureViewport]', '[uiReasoningDisclosureStatus]'],
+    },
+    {
+      file: 'angular/stories/stories.ts',
+      selectors: ['[uiStories]', '[uiStoriesProgress]', '[uiStoriesProgressSegment]', '[uiStoriesAutoplayControl]', '[uiStoriesMuteButton]', '[uiStoriesViewport]', '[uiStoriesItem]', '[uiStoriesPrevious]', '[uiStoriesNext]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',
