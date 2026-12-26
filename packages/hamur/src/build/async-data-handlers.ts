@@ -11,6 +11,7 @@ import {
   mask,
   members,
   parseImports,
+  typeArgumentsEnd,
   type Edit,
   type ImportBinding,
   type ImportStatement,
@@ -354,6 +355,24 @@ export type HandlerVerdict =
   { inline: false } | { inline: true; moved: true; free: string[] } | { inline: true; moved: false; reason: string }
 
 const INLINE = /^(?:async(?:\s+|(?=\()))?(?:function(?![\w$])|\(|[A-Za-z_$][\w$]*\s*=>)/
+
+/** What may follow type arguments: nothing that reads as the right side of a comparison. */
+const AFTER_TYPE_ARGUMENTS = /^(?:\s*(?:[(),[\].;{|&>:?`]|=>|$)|\s+=(?!=))/
+
+/** Where the argument that starts at `from` ends; `members` also splits at the commas between type arguments. */
+function argumentEnd(masked: string, from: number, close: number): number {
+  let depth = 0
+  for (let i = from; i < close; i++) {
+    const c = masked[i]!
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if (c === ")" || c === "]" || c === "}") depth--
+    else if (c === "<" && /[\w$]/.test(masked[i - 1] ?? "")) {
+      const end = typeArgumentsEnd(masked, i)
+      if (end !== -1 && end <= close && AFTER_TYPE_ARGUMENTS.test(masked.slice(end, close + 1))) i = end - 1
+    } else if (c === "," && depth === 0) return i
+  }
+  return close
+}
 
 /**
  * Whether the text of `useAsyncData`'s second argument is an inline function whose every identifier is its
@@ -787,7 +806,7 @@ export function extractAsyncDataHandlers(code: string, options: ExtractOptions):
     const first = trimmed(args[0]!)
     const key = parseFirst(code.slice(first.start, first.end), masked.slice(first.start, first.end))
     if (!key || key.quasis.length !== 1) continue
-    const range = trimmed(args[1]!)
+    const range = trimmed({ start: args[1]!.start, end: argumentEnd(masked, args[1]!.start, call.close) })
     const text = code.slice(range.start, range.end)
     const verdict = analyzeHandler(text, scope)
     if (!verdict.inline) continue
