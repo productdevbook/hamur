@@ -44,13 +44,17 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 function sameInput(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
   if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
-  return [...keys].every((key) => sameInput(a[key], b[key]))
+  const left = Object.keys(a)
+  const right = Object.keys(b)
+  for (const key of left) if (!sameInput(a[key], b[key])) return false
+  if (left.length === right.length && left.every((key, i) => right[i] === key)) return true
+  const seen = new Set(left)
+  for (const key of right) if (!seen.has(key) && !sameInput(a[key], b[key])) return false
+  return true
 }
 
-function sameReads(reads: Reads, records: RenderEntry["reads"]): boolean {
+function sameReads(names: string[], reads: Reads, records: RenderEntry["reads"]): boolean {
   if (!records) return false
-  const names = Object.keys(reads)
   return (
     names.length === Object.keys(records).length &&
     names.every((name) => {
@@ -99,7 +103,7 @@ export function dataOfLevel<R extends Reads>(
     return isObject(values) && names.every((read) => Object.hasOwn(values, read)) ? values : undefined
   }
   const level = (covering ? path.slice(0, -1) : path).findLast(
-    (entry) => sameReads(reads, entry.reads) && valuesOf(entry),
+    (entry) => sameReads(names, reads, entry.reads) && valuesOf(entry),
   )
   if (!level) {
     const page = route.matched.at(-1)?.path ?? route.path
