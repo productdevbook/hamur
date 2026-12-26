@@ -574,10 +574,8 @@ export const headerRowPrimitive = /* @__PURE__ */ definePrimitive({
 export const headerRowTags = { root: 'div' } as const
 
 const length = (description: string) => ({ description, type: 'length' })
-const STICKY_VARIABLES = stickyDocs.parts.Sticky.cssVariables
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const headerDocs = {
+const createHeaderDocs = () => ({
   component: 'Header',
   source: 'packages/ui-dom/src/header.ts',
   parts: {
@@ -597,7 +595,7 @@ export const headerDocs = {
         [HEADER_EXPANDED_HEIGHT]: length(
           "The header's height with every Row expanded, set while a Row is compact. As the\n`min-block-size` it keeps the page from moving.",
         ),
-        ...STICKY_VARIABLES,
+        ...stickyDocs.parts.Sticky.cssVariables,
       },
     },
     Row: {
@@ -621,7 +619,10 @@ export const headerDocs = {
       },
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const headerDocs = /* @__PURE__ */ createHeaderDocs()
 
 export const headerTree: PartTree = {
   component: 'Header',

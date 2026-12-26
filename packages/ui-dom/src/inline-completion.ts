@@ -973,7 +973,7 @@ const SHOWN = { 'data-suggestion': 'Present while a suggestion is shown.' }
 
 const caretVariable = (description: string) => ({ description, type: 'length' })
 
-export const inlineCompletionDocs = {
+const createInlineCompletionDocs = () => ({
   component: 'InlineCompletion',
   source: 'packages/ui-dom/src/inline-completion.ts',
   parts: {
@@ -1054,7 +1054,9 @@ export const inlineCompletionDocs = {
       attributes: SHOWN,
     },
   },
-}
+})
+
+export const inlineCompletionDocs = /* @__PURE__ */ createInlineCompletionDocs()
 
 export const inlineCompletionSamples = {
   suggestion: [undefined, ' world'],

@@ -1365,8 +1365,7 @@ const part = (
 
 const UNIT = { type: 'TimerUnit' }
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const timerDocs = {
+const createTimerDocs = () => ({
   component: 'Timer',
   source: 'packages/ui-dom/src/timer.ts',
   parts: {
@@ -1467,7 +1466,10 @@ export const timerDocs = {
       accepted: ['aria-label', 'aria-labelledby'],
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const timerDocs = /* @__PURE__ */ createTimerDocs()
 
 export const timerTree: PartTree = {
   component: 'Timer',

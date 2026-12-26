@@ -1012,7 +1012,7 @@ const PENDING = 'Present while a save is running.'
 const FAILED = 'Present after a save failed, until the next save, discard or change.'
 const length = (description: string) => ({ description, type: 'length' })
 
-export const saveBarDocs = {
+const createSaveBarDocs = () => ({
   component: 'SaveBar',
   source: 'packages/ui-dom/src/save-bar.ts',
   parts: {
@@ -1082,7 +1082,9 @@ export const saveBarDocs = {
       attributes: { 'data-dirty': DIRTY, 'data-pending': PENDING },
     },
   },
-}
+})
+
+export const saveBarDocs = /* @__PURE__ */ createSaveBarDocs()
 
 export const saveBarTree: PartTree = {
   component: 'SaveBar',

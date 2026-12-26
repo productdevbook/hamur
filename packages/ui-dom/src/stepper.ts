@@ -2163,8 +2163,7 @@ const itemChild = (slot: string, name: string, description: string, accepted?: s
   accepted,
 })
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const stepperDocs = {
+const createStepperDocs = () => ({
   component: 'Stepper',
   source: 'packages/ui-dom/src/stepper.ts',
   parts: {
@@ -2306,7 +2305,10 @@ export const stepperDocs = {
       attributes: {},
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const stepperDocs = /* @__PURE__ */ createStepperDocs()
 
 /** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
 export const stepperSamples = {

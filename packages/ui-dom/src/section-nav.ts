@@ -483,8 +483,7 @@ const length = (description: string) => ({ description, type: 'length' })
 const side = (name: string) =>
   length(`The distance from the ${name} of the List to the active Link.`)
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const sectionNavDocs = {
+const createSectionNavDocs = () => ({
   component: 'SectionNav',
   source: 'packages/ui-dom/src/section-nav.ts',
   parts: {
@@ -541,7 +540,10 @@ export const sectionNavDocs = {
       },
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const sectionNavDocs = /* @__PURE__ */ createSectionNavDocs()
 
 const section = (href: string, children: string[], active?: boolean) => ({
   part: 'Item',
