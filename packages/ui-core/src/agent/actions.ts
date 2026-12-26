@@ -1,3 +1,11 @@
+import { validateSplitterLayout } from '../splitter'
+import {
+  compareDecimal,
+  createCurrencyInputChangeDetails,
+  fitCurrencyInputValue,
+  formatCurrencyInput,
+  readCurrencyInputBound,
+} from '../currency-input'
 import { parseColor } from '../color'
 import { runTagPipeline, createTagsInputChangeDetails } from '../tags-input'
 import { temporal, acceptsTemporal, commitTemporal } from './temporal'
@@ -85,6 +93,10 @@ const nativeText = new Set([
 export function readKey(instance: AnyInstance, key: string) {
   const state = instance.state as Record<string, any>
   const options = instance.options as Record<string, any>
+  if (instance.primitive.name === 'sidebar' && key === 'open' && state.drawer)
+    return options.drawerOpen ?? state.drawerOpenState
+  if (instance.primitive.name === 'image-cropper' && key === 'value')
+    return (instance.api as any).controller.getSnapshot().model.value
   if (key === 'open') return state.open ?? options.open
   if (key === 'value' && instance.primitive.name === 'mention-input')
     return options.value ?? state.ownValue
@@ -113,6 +125,8 @@ function popupTrigger(target: Target, reader: PageReader) {
 }
 export function applicable(target: Target, action: Action, reader: PageReader) {
   const kind = target.instance.primitive.name
+  if (kind === 'carousel' && action.key === 'playing')
+    return !!(target.instance.options as any).autoplay
   if (kind === 'color-picker' && action.key === 'open') return !!popupTrigger(target, reader)
   if (kind === 'masked-input' && reader.marks(target.main).confirm === undefined) return false
   if (kind === 'phone-input' && reader.marks(target.main).confirm === undefined) return false
@@ -183,14 +197,7 @@ export function prepare(
   const details = createChangeEventDetails(REASONS.none, undefined, main.el)
   const control = key === 'value' && nativeText.has(kind) ? reader.control?.(main) : undefined
   if (
-    [
-      'slider',
-      'number-field',
-      'rating',
-      'image-compare',
-      'angle-slider',
-      'currency-input',
-    ].includes(kind) &&
+    ['slider', 'number-field', 'rating', 'image-compare', 'angle-slider'].includes(kind) &&
     next !== null
   ) {
     const values = Array.isArray(next) ? next : [Number(next)]
@@ -213,6 +220,16 @@ export function prepare(
     )
       return
   }
+  if (kind === 'currency-input' && next !== null) {
+    const min = readCurrencyInputBound(options.min)
+    const max = readCurrencyInputBound(options.max)
+    if (
+      fitCurrencyInputValue(next, (instance.api as any).model().config) !== next ||
+      (min !== null && compareDecimal(next, min) < 0) ||
+      (max !== null && compareDecimal(next, max) > 0)
+    )
+      return
+  }
   if (kind === 'image-cropper' && (next.width <= 0 || next.height <= 0 || next.x < 0 || next.y < 0))
     return
   if (
@@ -220,6 +237,13 @@ export function prepare(
     (!before ||
       Object.keys(next).length !== Object.keys(before).length ||
       Object.keys(next).some((k) => !Object.hasOwn(before, k) || next[k] < 0))
+  )
+    return
+  const splitter = kind === 'splitter' ? (instance.api as any).runtime.controller : undefined
+  const sizes = splitter?.getParams().panels.map((panel: { key: string }) => next[panel.key])
+  if (
+    splitter &&
+    (!sizes.length || !same(sizes, validateSplitterLayout(sizes, splitter.getConstraints())))
   )
     return
   if (key === 'snapPoint' && !options.snapPoints?.includes(next)) return
@@ -268,7 +292,27 @@ export function prepare(
     if (['add', 'undo'].includes(action.name) && kind === 'repeater')
       return api.controller[action.name]()
     if (key === 'selection') return api.setSelection(next, REASONS.none, details.event)
-    if (kind === 'tree-select' && key === 'inputValue')
+    if (kind === 'sidebar') {
+      if (key === 'width') return api.actions.setWidth(next)
+      return next ? api.actions.open() : api.actions.close()
+    }
+    if (kind === 'image-cropper') return api.controller.actions.setValue(next)
+    if (splitter) return splitter.apply(sizes, REASONS.imperativeAction, { commit: true })
+    if (kind === 'currency-input') {
+      const formatted = formatCurrencyInput(next, options as any)
+      return state.runtime.handlers.request(
+        next,
+        createCurrencyInputChangeDetails(REASONS.inputChange, details.event, formatted),
+      )
+    }
+    if (kind === 'cascader' && key === 'value') {
+      const params = api.controller.getParams()
+      const chosen = Array.isArray(next) ? next : next == null ? [] : [next]
+      if (chosen.some((v) => !api.controller.isValueSelectable(v, api.controller.getModel())))
+        return false
+      return params.commit(next, REASONS.itemPress, details.event, { item: next })
+    }
+    if ((kind === 'tree-select' || kind === 'cascader') && key === 'inputValue')
       return api.setInputValue(next, details.event, REASONS.inputChange)
     if (kind === 'phone-input' && key === 'country')
       return api.rootController.setSelectedValue(next, details)
@@ -346,13 +390,13 @@ export function prepare(
       api.syncText()
       return
     }
-    if (['slider', 'angle-slider', 'image-compare'].includes(kind)) {
-      const applied = api['~change']('value', next, {
-        reason: REASONS.inputChange,
-        event: details.event,
-        details: { activeThumbIndex: 0 },
-      })
-      if (applied) options.onValueCommitted?.(next, details)
+    if (kind === 'angle-slider' || kind === 'image-compare')
+      return api.changeInput(next, REASONS.inputChange, details.event)
+    if (kind === 'slider') {
+      const index = Array.isArray(next) ? next.findIndex((v, i) => v !== before[i]) : 0
+      const applied = api.setValue(next, REASONS.inputChange, details.event, index)
+      api.fieldScope()?.setTouched(true)
+      if (applied) api.commit(next, REASONS.inputChange, details.event)
       return applied
     }
     if (key === 'snapPoint') return api.setActiveSnapPoint(next, details)
@@ -382,7 +426,10 @@ export function prepare(
       if (key === 'zoom') return api.actions.zoomTo(next)
       return next ? api.actions.play() : api.actions.stop()
     }
-    if (kind === 'carousel' && key === 'value') return api.controller.scrollTo(next)
+    if (kind === 'carousel')
+      return key === 'value'
+        ? api.controller.scrollTo(next)
+        : api.dispatchRotation({ type: next ? 'play' : 'stop' }, details.event)
     if (kind === 'marquee')
       return next ? api.controller.actions.play() : api.controller.actions.pause()
     if (kind === 'stories' && key !== 'value')

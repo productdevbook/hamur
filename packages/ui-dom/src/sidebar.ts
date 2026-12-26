@@ -299,6 +299,7 @@ const NAV_ITEMS =
   '[data-slot="sidebar-menu-item-button"],[data-slot="sidebar-menu-item-submenu-trigger"],[data-slot="sidebar-group-trigger"]'
 
 export interface SidebarApi {
+  readonly actions: SidebarActions
   toggle(event?: Event, trigger?: Element): void
   setOpen(open: boolean, details: ChangeEventDetails<any>): void
   setDrawerOpen(open: boolean, details: ChangeEventDetails<any>): void
@@ -529,6 +530,7 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
   }
 
   const api: SidebarApi = {
+    actions,
     toggle: (event, trigger) => toggle(event, trigger),
     setOpen,
     setDrawerOpen,

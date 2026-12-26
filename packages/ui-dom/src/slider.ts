@@ -1093,6 +1093,13 @@ const focusWithVisible = (element: HTMLElement) =>
   element.focus({ focusVisible: true } as FocusOptions)
 
 export interface SliderApi {
+  setValue(
+    value: number | number[],
+    reason: SliderChangeReason,
+    event: Event,
+    index: number,
+  ): boolean
+  commit(value: number | readonly number[], reason: string, event: Event): void
   attachRoot(element: Element, part: PartContext): () => void
   attachControl(element: Element, part: PartContext): () => void
   attachThumb(element: Element, part: PartContext): () => void
@@ -1266,6 +1273,8 @@ function createSliderRuntime(context: {
   }
 
   const api: SliderApi = {
+    setValue,
+    commit,
     attachRoot(el, part) {
       const rootCommit = () => {
         if (process.env.NODE_ENV !== 'production' && options.min >= options.max) {
