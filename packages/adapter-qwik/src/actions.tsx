@@ -46,7 +46,8 @@ export type QwikForm<I, O> = HandlerFormInstance<I, O> & {
 type Result = ActionSnapshot<any> & { run?: QRL<ActionRunner<any, any>["run"]>; reset?: QRL<() => Promise<void>> }
 
 /** The arguments of the component's latest call, which `run` and `reset` act on. */
-interface Latest {
+interface Binding {
+  id: string
   handler: QRL<Handler<any, any>>
   options: QwikActionOptions<any>
 }
@@ -57,33 +58,34 @@ function handlerOf<I, O>(handler: QRL<Handler<I, O>>): Handler<I, O> {
   return handler.resolved
 }
 
-const runners = new WeakMap<object, ActionRunner<any, any>>()
+const runners = new WeakMap<Binding, { runner: ActionRunner<any, any>; stop: () => void }>()
 
 /** The runner behind `result`, made at the first call from what the page shows. */
-async function runnerOf(result: Result, latest: Latest): Promise<ActionRunner<any, any>> {
-  const [{ app, navigator }, fn] = await Promise.all([clientContext(), latest.handler.resolve()])
-  let runner = runners.get(result)
-  if (!runner) {
-    const { state, error, failure } = result
-    const restored: RestoredResult<any> = error ? { error } : failure ? { failure } : { state }
-    runner = createActionRunner(fn, {
-      app,
-      instance: latest.options.instance,
-      options: () => {
-        const { initial, refresh, onSuccess, onError } = latest.options
-        return {
-          initial,
-          refresh,
-          onSuccess: (value) => void onSuccess?.(value),
-          onError: (error) => void onError?.(error),
-        }
-      },
-      refresh: () => navigator.refresh(),
-      restored,
-    })
-    const made = runner
-    made.subscribe(() => Object.assign(result, made.get()))
-    runners.set(result, made)
+async function runnerOf(result: Result, latest: { current: Binding }): Promise<ActionRunner<any, any>> {
+  const binding = latest.current
+  const { state, error, failure } = result
+  const [{ app, navigator }, fn] = await Promise.all([clientContext(), binding.handler.resolve()])
+  const existing = runners.get(binding)
+  if (existing) return existing.runner
+  const restored: RestoredResult<any> = error ? { error } : failure ? { failure } : { state }
+  const runner = createActionRunner(fn, {
+    app,
+    instance: binding.options.instance,
+    options: () => {
+      const { initial, refresh, onSuccess, onError } = binding.options
+      return {
+        initial,
+        refresh,
+        onSuccess: (value) => void onSuccess?.(value),
+        onError: (error) => void onError?.(error),
+      }
+    },
+    refresh: () => navigator.refresh(),
+    restored,
+  })
+  if (latest.current === binding) {
+    const stop = runner.subscribe(() => Object.assign(result, runner.get()))
+    runners.set(binding, { runner, stop })
   }
   return runner
 }
@@ -100,20 +102,23 @@ export function useAction<I, O>(
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
   const fn = handlerOf(handler)
-  const latest = useConstant((): Latest => ({ handler, options }))
-  Object.assign(latest, { handler, options })
-  const result = useStore<Result>(
-    () => {
-      const restored = restoredResult<O>(handlerStateOf(ctx), fn.id, options.instance)
-      return {
-        state: restored && "state" in restored ? restored.state : options.initial,
-        pending: false,
-        error: restored?.error,
-        failure: restored?.failure,
-      }
-    },
-    { deep: false },
-  )
+  const latest = useConstant(() => ({ current: { id: fn.id, handler, options } as Binding }))
+  const initial = () => {
+    const restored = restoredResult<O>(handlerStateOf(ctx), fn.id, options.instance)
+    return {
+      state: restored && "state" in restored ? restored.state : options.initial,
+      pending: false,
+      error: restored?.error,
+      failure: restored?.failure,
+    }
+  }
+  const result = useStore<Result>(initial, { deep: false })
+  const binding = latest.current
+  if (binding.id !== fn.id || binding.options.instance !== options.instance) {
+    runners.get(binding)?.stop()
+    latest.current = { id: fn.id, handler, options }
+    Object.assign(result, initial())
+  } else Object.assign(binding, { handler, options })
   if (!result.run) {
     result.run = $(async (...args: unknown[]) => (await runnerOf(result, latest)).run(...args))
     result.reset = $(async () => (await runnerOf(result, latest)).reset())
@@ -124,15 +129,14 @@ export function useAction<I, O>(
 /** The result of the post the page was rendered for. */
 const handlerStateOf = (ctx: Context): unknown => ("payload" in ctx ? ctx.payload?.handlerState : undefined)
 
-const forms = new WeakMap<object, HandlerForm<any, any>>()
+const forms = new WeakMap<object, { id: string; form: HandlerForm<any, any> }>()
 
 /** The form behind the component whose changes `version` counts; it reads no more of the handler than its id. */
 function formOf<I, O>(version: object, id: string, app: AppContext, handlerState: unknown): HandlerForm<I, O> {
-  let form = forms.get(version)
-  if (!form) {
-    form = createForm({ id } as Handler<I, O>, { app, submitted: () => ({ handlerState }) })
-    forms.set(version, form)
-  }
+  const existing = forms.get(version)
+  if (existing?.id === id) return existing.form
+  const form = createForm({ id } as Handler<I, O>, { app, submitted: () => ({ handlerState }) })
+  forms.set(version, { id, form })
   return form
 }
 
@@ -157,12 +161,15 @@ const serializable = <I, O>(form: HandlerFormInstance<I, O>): HandlerFormInstanc
 export function useForm<I, O>(handler: QRL<Handler<I, O>>): QwikForm<I, O> {
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
-  const id = useConstant(() => handlerOf(handler).id)
+  const id = handlerOf(handler).id
+  const current = useSignal(id)
+  current.value = id
   const version = useSignal(0)
   const started = useStarted()
   void version.value
   const form = formOf<I, O>(version, id, ctx.app, handlerStateOf(ctx))
   useTask$(({ track, cleanup }) => {
+    const id = track(() => current.value)
     const client = track(() => started.value) ? startedClientContext() : undefined
     if (isServer || !client) return
     const form = formOf(version, id, client.app, handlerStateOf(client))
