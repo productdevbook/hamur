@@ -141,16 +141,22 @@ function write(announcer: Announcer, region: Region) {
 function findAnnouncer() {
   let best: Announcer | undefined
   let bestDepth = -1
-  let bestFocused = false
+  let doc = document
+  let focused = activeElement(doc)
+  while (focused?.localName === 'iframe') {
+    const child = (focused as HTMLIFrameElement).contentDocument
+    if (!child) break
+    doc = child
+    focused = activeElement(doc)
+  }
+  const chain = getAncestors(focused)
+  const depths = new Map(chain.map((node, index) => [node, chain.length - index]))
   for (const announcer of announcers) {
-    if (!announcer.element.isConnected || closest(announcer.element, HIDDEN_SELECTOR)) {
+    const { element } = announcer
+    if (element.ownerDocument !== doc || !element.isConnected || closest(element, HIDDEN_SELECTOR))
       continue
-    }
-    const doc = ownerDocument(announcer.element)
-    const focused = doc.hasFocus() && activeElement(doc)?.localName !== 'iframe'
-    const depth = getSharedDepth(announcer.element)
-    if (focused === bestFocused ? depth >= bestDepth : focused) {
-      bestFocused = focused
+    const depth = getSharedDepth(element, depths)
+    if (depth >= bestDepth) {
       best = announcer
       bestDepth = depth
     }
@@ -159,9 +165,7 @@ function findAnnouncer() {
 }
 
 /** The depth of the deepest ancestor `element` shares with the focused element of its document. */
-function getSharedDepth(element: HTMLElement) {
-  const chain = getAncestors(activeElement(ownerDocument(element)))
-  const depths = new Map(chain.map((node, index) => [node, chain.length - index]))
+function getSharedDepth(element: HTMLElement, depths: Map<Node, number>) {
   for (const node of getAncestors(element)) {
     const depth = depths.get(node)
     if (depth !== undefined) {

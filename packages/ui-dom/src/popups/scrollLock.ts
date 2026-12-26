@@ -3,6 +3,7 @@ import { isOverflowElement } from '@floating-ui/utils/dom'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { platform } from '@hamur/ui-utils/platform'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { once, perDocument } from './documentState'
 import { Frame, Timeout } from './timeout'
 
 // The viewport's overflow comes from <html> when it establishes its own scroll container, and
@@ -231,18 +232,13 @@ class ScrollLocker {
   acquire(referenceElement: Element | null): () => void {
     const doc = ownerDocument(referenceElement)
     if (this === SCROLL_LOCKER && doc !== document) {
-      let locker = lockers.get(doc)
-      if (!locker) {
-        locker = new ScrollLocker()
-        lockers.set(doc, locker)
-      }
-      return locker.acquire(referenceElement)
+      return lockers(doc).acquire(referenceElement)
     }
     this.lockCount += 1
     if (this.lockCount === 1 && this.restore === null) {
       this.timeoutLock.start(0, () => this.lock(referenceElement))
     }
-    return this.release
+    return once(this.release)
   }
 
   release = () => {
@@ -307,6 +303,6 @@ class ScrollLocker {
   }
 }
 
-const lockers = new WeakMap<Document, ScrollLocker>()
+const lockers = /* @__PURE__ */ perDocument(() => new ScrollLocker())
 
 export const SCROLL_LOCKER = new ScrollLocker()

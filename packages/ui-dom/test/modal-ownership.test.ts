@@ -25,9 +25,8 @@ it.each(['aria-hidden', 'inert'])('releases %s once per acquisition', (attribute
   const popup = document.body.appendChild(document.createElement('div'))
   const sibling = document.body.appendChild(document.createElement('section'))
   sibling.setAttribute('data-base-ui-inert', 'original')
-  const acquire = () => attribute === 'inert'
-    ? markOthersInert([popup])
-    : markOthers([popup], { ariaHidden: true })
+  const acquire = () =>
+    attribute === 'inert' ? markOthersInert([popup]) : markOthers([popup], { ariaHidden: true })
   const first = acquire()
   const second = acquire()
   second()

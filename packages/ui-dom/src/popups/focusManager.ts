@@ -10,13 +10,13 @@ import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '
 import { enqueueFocus } from './enqueueFocus'
 import {
   addPreviouslyFocusedElement,
-  clearDisconnectedPreviouslyFocusedElements,
+  clearHistory,
   focusReturnTarget,
   getFirstTabbableElement,
   getInitialFocusTarget,
   getInteractionType,
-  getPreviouslyFocusedElement,
-  getReturnFocusTarget,
+  previousFocus,
+  returnFocusIn,
   isEmptyTrapTab,
   resolveFocusOption,
   resolveRef,
@@ -428,7 +428,7 @@ export class FocusManager {
           // focused again. Otherwise, the popup remains open on the second Tab sequence:
           // click input -> Tab (closes) -> click input -> Tab.
           // Allow closing when `isUntrappedTypeableCombobox` regardless of the previously focused element.
-          (isUntrappedTypeableCombobox || relatedTarget !== getPreviouslyFocusedElement())
+          (isUntrappedTypeableCombobox || relatedTarget !== previousFocus(doc))
         ) {
           this.preventReturnFocusRef.current = true
           store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event))
@@ -720,7 +720,7 @@ export class FocusManager {
         const previous = contains(floating, elementFocusedBeforeOpen)
           ? null
           : elementFocusedBeforeOpen
-        return getReturnFocusTarget(domReference, previous, preferPreviousFocus)
+        return returnFocusIn(doc, domReference, previous, preferPreviousFocus)
       }
 
       return resolvedReturnFocusValue
@@ -758,13 +758,16 @@ export class FocusManager {
         }
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all).
+        if (returnFocusValueOrFn === true) {
+          returnElement = returnFocusIn(doc, returnElement, null, false)
+        }
         let tabbableReturnElement = getFirstTabbableElement(returnElement)
         // A hidden element, such as an item in a closed Select or `keepMounted` Menu, can't take
         // focus. Use the newest visible element focused before it instead, unless the closing
         // commit already moved focus (e.g. `autoFocus`).
         if (tabbableReturnElement?.isConnected && closest(tabbableReturnElement, '[hidden]')) {
           tabbableReturnElement = [activeEl, doc.body].includes(activeElement(doc))
-            ? getPreviouslyFocusedElement(true) || null
+            ? previousFocus(doc, true) || null
             : null
         }
         // Read in the cleanup on purpose: the latest `explicitReturnFocus` decides.
@@ -786,6 +789,7 @@ export class FocusManager {
           returnFocusValueOrFn &&
           !this.preventReturnFocusRef.current &&
           isHTMLElement(tabbableReturnElement) &&
+          tabbableReturnElement.ownerDocument === doc &&
           // If the focus moved somewhere else after mount, avoid returning focus
           // since it likely entered a different element which should be
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
@@ -825,7 +829,7 @@ export class FocusManager {
     }
     handleTabIndex(floatingFocusElement)
     return () => {
-      queueMicrotask(clearDisconnectedPreviouslyFocusedElements)
+      queueMicrotask(() => clearHistory(ownerDocument(floatingFocusElement)))
     }
   }
 

@@ -1,6 +1,7 @@
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { getNodeName } from '@floating-ui/utils/dom'
+import { perDocument } from './documentState'
 import { isVirtualClick } from './event'
 import { focusable, isTabbable, tabbable } from './tabbable'
 import type { FocusableElement } from './tabbable'
@@ -28,40 +29,39 @@ export function resolveRef<T extends Element>(target: T | RefLike<T | null> | nu
 // Focus history
 // ---------------------------------------------------------------------------------------------
 
-const LIST_LIMIT = 20
-let previouslyFocusedElements: WeakRef<Element>[] = []
+const historyOf = /* @__PURE__ */ perDocument((): WeakRef<Element>[] => [])
 
 export function clearDisconnectedPreviouslyFocusedElements() {
-  previouslyFocusedElements = previouslyFocusedElements.filter((entry) => {
-    return entry.deref()?.isConnected
-  })
+  if (typeof document !== 'undefined') clearHistory(document)
 }
 
-export function addPreviouslyFocusedElement(element: Element | null | undefined) {
-  clearDisconnectedPreviouslyFocusedElements()
-  if (element && getNodeName(element) !== 'body') {
-    previouslyFocusedElements.push(new WeakRef(element))
-    if (previouslyFocusedElements.length > LIST_LIMIT) {
-      previouslyFocusedElements = previouslyFocusedElements.slice(-LIST_LIMIT)
-    }
+export function clearHistory(doc: Document) {
+  const entries = historyOf(doc)
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const element = entries[i].deref()
+    if (!element?.isConnected || element.ownerDocument !== doc) entries.splice(i, 1)
   }
 }
 
-export function getPreviouslyFocusedElement(skipHidden?: boolean) {
-  return previousFocus(skipHidden)
+export function addPreviouslyFocusedElement(element: Element | null | undefined) {
+  if (!element || getNodeName(element) === 'body') return
+  const doc = element.ownerDocument
+  clearHistory(doc)
+  const entries = historyOf(doc)
+  entries.push(new WeakRef(element))
+  if (entries.length > 20) entries.shift()
 }
 
-function previousFocus(skipHidden?: boolean, doc?: Document) {
-  clearDisconnectedPreviouslyFocusedElements()
-  for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
-    const element = previouslyFocusedElements[i].deref()
-    if (!element || (doc && element.ownerDocument !== doc) || element.matches(':disabled')) {
-      continue
-    }
-    // The marker skips elements outside an open popup, such as behind a modal.
-    if (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')) {
+export function getPreviouslyFocusedElement(skipHidden?: boolean) {
+  return typeof document === 'undefined' ? undefined : previousFocus(document, skipHidden)
+}
+
+export function previousFocus(doc: Document, skipHidden = false) {
+  const entries = historyOf(doc)
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const element = availableReturnTarget(entries[i].deref(), doc)
+    if (element && (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')))
       return element
-    }
   }
   return undefined
 }
@@ -173,8 +173,11 @@ export function getFirstTabbableElement(container: Element | null) {
   return tabbable(container)[0] || container
 }
 
-function availableReturnTarget(element: Element | null | undefined) {
-  return element?.isConnected && !element.matches(':disabled') && getNodeName(element) !== 'body'
+function availableReturnTarget(element: Element | null | undefined, doc: Document) {
+  return element?.isConnected &&
+    element.ownerDocument === doc &&
+    !element.matches(':disabled') &&
+    getNodeName(element) !== 'body'
     ? element
     : null
 }
@@ -188,14 +191,27 @@ export function getReturnFocusTarget(
   previous: Element | null | undefined,
   preferPrevious: boolean,
 ): Element | null {
-  const preferredElement = availableReturnTarget(preferred)
-  const previousElement = availableReturnTarget(previous)
+  const doc =
+    preferred?.ownerDocument ??
+    previous?.ownerDocument ??
+    (typeof document === 'undefined' ? null : document)
+  return doc && returnFocusIn(doc, preferred, previous, preferPrevious)
+}
+
+export function returnFocusIn(
+  doc: Document,
+  preferred: Element | null | undefined,
+  previous: Element | null | undefined,
+  preferPrevious: boolean,
+): Element | null {
+  const preferredElement = availableReturnTarget(preferred, doc)
+  const previousElement = availableReturnTarget(previous, doc)
 
   const target = preferPrevious
     ? previousElement || preferredElement
     : preferredElement || previousElement
 
-  return target || previousFocus(false, preferred?.ownerDocument ?? previous?.ownerDocument) || null
+  return target || previousFocus(doc) || null
 }
 
 /** Returns focus without scrolling, showing the focus ring after a keyboard action. */
