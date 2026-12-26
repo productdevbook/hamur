@@ -176,7 +176,8 @@ export function prepare(
       return
     if ((options.required || options.disallowEmptySelection) && !selected.length) return
     const current = readKey(instance, key!)
-    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item))) return
+    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item)))
+      return 'A person must change this selection because it contains an unavailable choice.'
     next = many
       ? selected.map((k) => keyed.byKey.get(k))
       : requested === null
@@ -260,18 +261,19 @@ export function prepare(
     const pages = options.totalPages ?? Math.ceil(options.itemCount / state.pageSize)
     if (next < 1 || (key === 'value' && next > pages)) return
   }
-  if (
-    key === 'sort' &&
-    next &&
-    !parts.some(
-      (p) =>
-        p.slot === 'sortTrigger' &&
-        (p.props as any).header?.column === next.column &&
-        !reader.held(p) &&
-        reader.marks(p).confirm === reader.marks(main).confirm,
-    )
-  )
-    return
+  if (key === 'sort' && next) {
+    const columns = parts
+      .filter(
+        (p) =>
+          p.slot === 'sortTrigger' &&
+          !reader.held(p) &&
+          reader.marks(p).confirm === reader.marks(main).confirm,
+      )
+      .map((p) => (p.props as any).header?.column)
+      .filter((column): column is string => typeof column === 'string')
+    if (!columns.includes(next.column))
+      return columns.length ? 'Choose a sortable column: ' + columns.join(', ') : 'No column can be sorted now.'
+  }
   if (
     kind === 'json-tree-view' &&
     next.some((path: string) => !parts.some((p) => (p.props as any).value === path))
@@ -513,7 +515,8 @@ export function prepare(
           return false
         if (selected.some((k) => choices?.byKey.get(k) !== keyed?.byKey.get(k))) return false
       }
-      return !!prepare(current, action, args, reader, catalog)
+      const prepared = prepare(current, action, args, reader, catalog)
+      return !!prepared && typeof prepared !== 'string'
     },
     accepted: () =>
       !key ||

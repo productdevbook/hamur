@@ -581,7 +581,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     const part = partOf(item)
     let key = name === 'popover' ? 'open' : ['switch', 'checkbox'].includes(name) ? 'checked' : ''
     let before = stateOf(item)[key]
-    let plan: ReturnType<typeof prepare> | undefined
+    let plan: Exclude<ReturnType<typeof prepare>, string> | undefined
     let expected: unknown
     let run: () => unknown
     if ('press' in step) {
@@ -602,7 +602,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const error = checkSchema(spec.args, args, 'args')
       if (error) return fail(spec.name + ': ' + pageText(error))
       try {
-        plan = prepare(item, spec, args, reader, catalog)
+        const prepared = prepare(item, spec, args, reader, catalog)
+        if (typeof prepared === 'string') return fail(pageText(prepared))
+        plan = prepared
       } catch {
         return fail('Invalid or unavailable value')
       }
