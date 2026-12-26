@@ -24,7 +24,12 @@ describe('ListDetail', () => {
   itRendersParts([
     {
       name: 'ListDetail',
-      Component: ListDetail,
+      Component: (props: Parameters<typeof ListDetail>[0]) => (
+        <ListDetail {...props}>
+          <ListDetailList />
+          <ListDetailDetail />
+        </ListDetail>
+      ),
       slot: 'list-detail',
       tag: 'div',
       className: listDetailClassName,
@@ -32,7 +37,12 @@ describe('ListDetail', () => {
     {
       name: 'ListDetailList',
       Component: ListDetailList,
-      wrap: (child) => <ListDetail>{child}</ListDetail>,
+      wrap: (child) => (
+        <ListDetail>
+          {child}
+          <ListDetailDetail />
+        </ListDetail>
+      ),
       slot: 'list-detail-list',
       tag: 'div',
       className: listDetailListClassName,
@@ -41,7 +51,12 @@ describe('ListDetail', () => {
       name: 'ListDetailItem',
       Component: ListDetailItem,
       props: { value: 'a' },
-      wrap: (child) => <ListDetail>{child}</ListDetail>,
+      wrap: (child) => (
+        <ListDetail>
+          <ListDetailList>{child}</ListDetailList>
+          <ListDetailDetail />
+        </ListDetail>
+      ),
       slot: 'list-detail-item',
       tag: 'button',
       className: listDetailItemClassName,
@@ -49,7 +64,12 @@ describe('ListDetail', () => {
     {
       name: 'ListDetailDetail',
       Component: ListDetailDetail,
-      wrap: (child) => <ListDetail>{child}</ListDetail>,
+      wrap: (child) => (
+        <ListDetail>
+          <ListDetailList />
+          {child}
+        </ListDetail>
+      ),
       slot: 'list-detail-detail',
       tag: 'div',
       className: listDetailDetailClassName,
@@ -57,7 +77,12 @@ describe('ListDetail', () => {
     {
       name: 'ListDetailTitle',
       Component: ListDetailTitle,
-      wrap: (child) => <ListDetail>{child}</ListDetail>,
+      wrap: (child) => (
+        <ListDetail>
+          <ListDetailList />
+          <ListDetailDetail>{child}</ListDetailDetail>
+        </ListDetail>
+      ),
       slot: 'list-detail-title',
       tag: 'h2',
       className: listDetailTitleClassName,
@@ -65,7 +90,12 @@ describe('ListDetail', () => {
     {
       name: 'ListDetailBack',
       Component: ListDetailBack,
-      wrap: (child) => <ListDetail>{child}</ListDetail>,
+      wrap: (child) => (
+        <ListDetail>
+          <ListDetailList />
+          <ListDetailDetail>{child}</ListDetailDetail>
+        </ListDetail>
+      ),
       slot: 'list-detail-back',
       tag: 'button',
       className: listDetailBackClassName,

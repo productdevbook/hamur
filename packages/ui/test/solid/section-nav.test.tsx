@@ -21,6 +21,7 @@ describe('SectionNav', () => {
     {
       name: 'SectionNav',
       Component: SectionNav,
+      props: { 'aria-label': 'Guide' },
       slot: 'section-nav',
       tag: 'nav',
       className: sectionNavClassName,
@@ -28,7 +29,7 @@ describe('SectionNav', () => {
     {
       name: 'SectionNavList',
       Component: SectionNavList,
-      wrap: (child) => <SectionNav>{child()}</SectionNav>,
+      wrap: (child) => <SectionNav aria-label="Guide">{child()}</SectionNav>,
       slot: 'section-nav-list',
       tag: 'ul',
       className: sectionNavListClassName,
@@ -36,7 +37,7 @@ describe('SectionNav', () => {
     {
       name: 'SectionNavItem',
       Component: SectionNavItem,
-      wrap: (child) => <SectionNav>{child()}</SectionNav>,
+      wrap: (child) => <SectionNav aria-label="Guide">{child()}</SectionNav>,
       slot: 'section-nav-item',
       tag: 'li',
       className: sectionNavItemClassName,
@@ -44,7 +45,7 @@ describe('SectionNav', () => {
     {
       name: 'SectionNavIndicator',
       Component: SectionNavIndicator,
-      wrap: (child) => <SectionNav>{child()}</SectionNav>,
+      wrap: (child) => <SectionNav aria-label="Guide">{child()}</SectionNav>,
       slot: 'section-nav-indicator',
       tag: 'li',
       className: sectionNavIndicatorClassName,

@@ -22,7 +22,12 @@ describe('SaveBar', () => {
     {
       name: 'SaveBarBar',
       Component: SaveBarBar,
-      wrap: (child) => <SaveBar>{child()}</SaveBar>,
+      wrap: (child) => (
+        <SaveBar>
+          {child()}
+          <SaveBarStatus />
+        </SaveBar>
+      ),
       slot: 'save-bar-bar',
       tag: 'div',
       className: saveBarBarClassName,
@@ -38,7 +43,12 @@ describe('SaveBar', () => {
     {
       name: 'SaveBarSave',
       Component: SaveBarSave,
-      wrap: (child) => <SaveBar>{child()}</SaveBar>,
+      wrap: (child) => (
+        <SaveBar>
+          {child()}
+          <SaveBarStatus />
+        </SaveBar>
+      ),
       slot: 'save-bar-save',
       tag: 'button',
       className: saveBarSaveClassName,
@@ -46,7 +56,12 @@ describe('SaveBar', () => {
     {
       name: 'SaveBarDiscard',
       Component: SaveBarDiscard,
-      wrap: (child) => <SaveBar>{child()}</SaveBar>,
+      wrap: (child) => (
+        <SaveBar>
+          {child()}
+          <SaveBarStatus />
+        </SaveBar>
+      ),
       slot: 'save-bar-discard',
       tag: 'button',
       className: saveBarDiscardClassName,
