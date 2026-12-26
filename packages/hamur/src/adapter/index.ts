@@ -8,6 +8,8 @@ export { activation, detach, later, setHidden, shown } from "./activation.ts"
 export { clientFallbackIds } from "./client-fallback.ts"
 export {
   askCached,
+  asyncDataSlot,
+  asyncDataWatch,
   callHandler,
   defaultGetCachedData,
   fetchSlots,

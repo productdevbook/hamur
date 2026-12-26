@@ -35990,6 +35990,16 @@ declare module "hamur/adapter" {
   ): [first: unknown, second: unknown, options: unknown]
   export function asyncDataKey(fn: Pick<HandlerReference, "id">, input?: unknown): string
   export const asyncDataOf: (app: AppContext) => AsyncData
+  export function asyncDataSlot<R>(
+    make: () => {
+      keyOf: () => string
+      handlerFor: (key: string) => AsyncDataHandler<R>
+    },
+  ): {
+    keyOf: () => string
+    handlerFor: () => AsyncDataHandler<R>
+  }
+  export function asyncDataWatch(): (key: string, values: readonly unknown[], started: boolean) => boolean
   export const callHandler: <R>(app: AppContext, fn: HandlerReference, input: unknown) => AsyncDataHandler<R>
   export function canonicalURL(
     site: SiteConfig,

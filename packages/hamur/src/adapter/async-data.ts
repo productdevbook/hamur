@@ -143,3 +143,30 @@ export const callHandler =
       signal,
       event: app.event,
     })
+
+/** Compare the key and watch list in the same update. A read started for a new key already uses the new inputs. */
+export function asyncDataWatch() {
+  let previous: { key: string; values: readonly unknown[] } | undefined
+  return (key: string, values: readonly unknown[], started: boolean): boolean => {
+    const seen = previous
+    previous = { key, values }
+    if (!seen || (seen.key !== key && started)) return false
+    return seen.values.length !== values.length || values.some((value, index) => !Object.is(value, seen.values[index]))
+  }
+}
+
+/** Only the active key can be refreshed. Runs already started hold their own handler. */
+export function asyncDataSlot<R>(
+  make: () => { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> },
+): { keyOf: () => string; handlerFor: () => AsyncDataHandler<R> } {
+  let handler: AsyncDataHandler<R>
+  return {
+    keyOf() {
+      const slot = make()
+      const key = slot.keyOf()
+      handler = slot.handlerFor(key)
+      return key
+    },
+    handlerFor: () => handler,
+  }
+}

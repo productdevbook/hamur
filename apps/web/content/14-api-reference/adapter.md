@@ -1170,6 +1170,25 @@ function handlerSlots<R>(
 ): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }
 ```
 
+### `asyncDataSlot`
+
+For a component with one active key, pass a factory for `fetchSlots` or `handlerSlots`. Each call to `keyOf()` captures the current request. Call `handlerFor()` after reading the key to get that request's handler. A subsequent key replaces the handler while any run already in progress keeps its own inputs.
+
+```ts
+function asyncDataSlot<R>(make: () => { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }): {
+  keyOf: () => string
+  handlerFor: () => AsyncDataHandler<R>
+}
+```
+
+### `asyncDataWatch`
+
+Create one comparator per component read. Call it with the key, watched values and whether the initial fetch for that key started a read. It requests a watch refresh only when the values change and the new key has yet to start its own read. A watch change with the same key still refreshes.
+
+```ts
+function asyncDataWatch(): (key: string, values: readonly unknown[], started: boolean) => boolean
+```
+
 ### `defaultGetCachedData`, `askCached`, `refreshCached`, `keepCached`
 
 The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `askCached(app, key, getCachedData, cause)` is what `getCachedData` has for the key; its `app` has no `head` by type, and under `hamur dev` a read of it throws. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.

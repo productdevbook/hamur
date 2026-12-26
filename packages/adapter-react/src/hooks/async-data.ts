@@ -17,6 +17,7 @@ import {
   callHandler,
   defaultGetCachedData,
   askCached,
+  asyncDataWatch,
   keepCached,
   refreshCached,
   requestOf,
@@ -161,6 +162,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
   let pending = mounting.get(store)
   if (!pending) mounting.set(store, (pending = new Map()))
   const mounted = useRef<string | undefined>(undefined)
+  const startedRead = useRef(false)
   const initial = mounted.current !== key && !pending.has(key)
   if (initial) {
     pending.set(key, undefined)
@@ -171,6 +173,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     handler,
     initial ? { ...settings, cached: askCached(app, key, getCachedData, "initial") } : settings,
   )
+  if (mounted.current !== key) startedRead.current = entry.status === "pending"
   useEffect(() => {
     mounted.current = key
     mounting.get(store)?.delete(key)
@@ -195,16 +198,11 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     refreshCached(app, key, latest.current.handler, latest.current.settings, latest.current.getCachedData, cause)
   const refresh = useCallback(() => again("refresh:manual"), [app, key])
   useEffect(() => store.onRefresh(key, () => again("refresh:hook")), [store, key])
-  const watched = useRef<readonly unknown[] | undefined>(undefined)
+  const watched = useRef<ReturnType<typeof asyncDataWatch> | undefined>(undefined)
   useEffect(() => {
-    const seen = watched.current
-    watched.current = watch || []
-    if (
-      seen &&
-      (seen.length !== watched.current.length || watched.current.some((value, index) => !Object.is(value, seen[index])))
-    )
-      void again("watch")
-  }, watch || [])
+    const changed = (watched.current ??= asyncDataWatch())
+    if (changed(key, watch || [], startedRead.current)) void again("watch")
+  }, [key, ...(watch || [])])
   const clear = () => clearAsyncData(app, key)
   return {
     data: current.data as PickFrom<T, K> | D,

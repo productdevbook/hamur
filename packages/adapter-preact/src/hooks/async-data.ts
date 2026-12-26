@@ -18,6 +18,7 @@ import {
   callHandler,
   defaultGetCachedData,
   askCached,
+  asyncDataWatch,
   keepCached,
   refreshCached,
   requestOf,
@@ -158,6 +159,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
   }
   const read = (): AsyncDataEntry<T> =>
     store.get<T>(key) ?? { data: init?.() as T | undefined, error: undefined, status: "idle", promise: undefined }
+  const startedRead = useRef(false)
   const created = useRef<string | undefined>(undefined)
   if (created.current !== key) {
     created.current = key
@@ -166,6 +168,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
       ...settings,
       cached: askCached(app, key, getCachedData, "initial"),
     })
+    startedRead.current = started.status === "pending"
     if (isServer && started.status === "pending") markWaiting(store)
   }
   const [state, setState] = useLocalState(() => ({ key, entry: read() }))
@@ -186,11 +189,11 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     refreshCached(app, key, latest.current.handler, latest.current.settings, latest.current.getCachedData, cause)
   const refresh = useCallback(() => again("refresh:manual"), [app, key])
   useEffect(() => store.onRefresh(key, () => again("refresh:hook")), [store, key])
-  const first = useRef(true)
+  const watched = useRef<ReturnType<typeof asyncDataWatch> | undefined>(undefined)
   useEffect(() => {
-    if (first.current) first.current = false
-    else void again("watch")
-  }, watch || [])
+    const changed = (watched.current ??= asyncDataWatch())
+    if (changed(key, watch || [], startedRead.current)) void again("watch")
+  }, [key, ...(watch || [])])
   const clear = () => clearAsyncData(app, key)
   return {
     data: entry.data as PickFrom<T, K> | D,
