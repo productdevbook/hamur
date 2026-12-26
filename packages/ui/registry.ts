@@ -550,7 +550,7 @@ export const registry: RegistryEntry[] = [
   // its Menu; Sheet is a Dialog, and Menubar is built from `dropdown-menu`'s parts.
   styleItem({
     name: 'alert-dialog',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Alert Dialog',
     base: true,
     parts: [
