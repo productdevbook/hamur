@@ -29,6 +29,7 @@ import type { HamurEvent } from "../server/event.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import { createEventStream } from "../server/stream.ts"
 import { captureError, createEvent } from "../server/event.ts"
+import { after, onDispose } from "../server/after.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
@@ -8198,4 +8199,23 @@ describe("site head on the error page", () => {
     expect(body).toContain('property="og:url" content="https://example.com/own"')
     expect(body).not.toContain("https://example.com/missing")
   })
+})
+
+test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
+  const seen: string[] = []
+  let sent: (() => void) | undefined
+  const handler = createAppHandler({ routes: [route("home", "/")], adapter: stringAdapter, rootId: "r" })
+  handler.hooks.hook("request", (event) => {
+    onDispose(event, () => void seen.push("disposed"))
+    after(event, () => void seen.push("after"))
+  })
+  const response = await handler.fetch(new Request("http://localhost/nope"), {
+    fallthrough: true,
+    afterSend: (end) => (sent = end),
+  })
+  expect(response).toBeUndefined()
+  expect(seen).toEqual([])
+  sent!()
+  await Bun.sleep(0)
+  expect(seen).toEqual(["disposed", "after"])
 })
