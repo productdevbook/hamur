@@ -703,6 +703,18 @@ describe('<FocusTrap />', () => {
       expect(isMarked(carousel)).toBe(true)
     })
 
+    it.each(['status', 'alert', 'log'])(
+      'keeps an implicit live region with role %s',
+      async (role) => {
+        const region = addToBody('messages')
+        region.setAttribute('role', role)
+        await render(<Page />)
+        await waitFor(() => expect(isMarked(byId('before'))).toBe(true))
+
+        expect(isUnmarked(region)).toBe(true)
+      },
+    )
+
     it('leaves a live region alone', async () => {
       await render(<Page />)
       await waitFor(() => {

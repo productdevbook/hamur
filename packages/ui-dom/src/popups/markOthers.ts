@@ -13,7 +13,9 @@ interface MarkOthersOptions {
 }
 
 const markerName = 'data-base-ui-inert'
-const liveSelector = '[aria-live="polite" i], [aria-live="assertive" i]'
+const liveSelector =
+  '[aria-live="polite" i], [aria-live="assertive" i], ' +
+  ':is([role="status"], [role="alert"], [role="log"]):not([aria-live])'
 
 let ariaHiddenCounterMap = new WeakMap<Element, number>()
 let originalAriaHidden = new WeakMap<Element, string>()
