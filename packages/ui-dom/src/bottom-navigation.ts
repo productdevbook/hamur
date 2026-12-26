@@ -181,8 +181,9 @@ function createRootApi(context: {
         const virtual = (
           win.navigator as { virtualKeyboard?: { boundingRect?: DOMRect | undefined } }
         ).virtualKeyboard
+        const field = resolveKeyboardInputTarget(focused)
         const open = isBottomNavigationKeyboardOpen({
-          editable: resolveKeyboardInputTarget(focused) !== null,
+          editable: field !== null && !field.matches('[readonly]'),
           layoutHeight: win.innerHeight,
           largestLayoutHeight: largest,
           visualHeight: viewport ? viewport.height : null,

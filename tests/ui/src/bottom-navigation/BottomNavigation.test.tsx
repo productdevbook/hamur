@@ -809,6 +809,19 @@ describe('<BottomNavigation />', () => {
       expect(keyboardOpen()).toBe(false)
     })
 
+    it('does not infer a keyboard from a shorter viewport for a read-only field', async () => {
+      const viewport = mockViewport()
+      await render(
+        <div>
+          <Bar />
+          <input readOnly data-testid="readonly" value="Invoice" />
+        </div>,
+      )
+      await focus(byTestId('readonly'))
+      await viewport.resize({ visualHeight: 450 })
+      expect(keyboardOpen()).toBe(false)
+    })
+
     it('clears a reported keyboard when it closes while zoomed', async () => {
       const viewport = mockViewport()
       viewport.withVirtualKeyboard()
