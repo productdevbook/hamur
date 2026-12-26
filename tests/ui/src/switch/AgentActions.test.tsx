@@ -9,6 +9,7 @@ import {Input} from '#controls/input'
 import {Slider} from '#controls/slider'
 import {Popover} from '#controls/popover'
 import {Listbox} from '#controls/listbox'
+import {DateField} from '#controls/date-field'
 describe('agent actions',()=>{
  const {render}=createRenderer()
  async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
@@ -38,4 +39,5 @@ it('selects by a scoped key',async()=>{
  expect(agent.query({kind:'listbox'}).entries[0].state.value).toBe(value)
  }finally{agent.destroy()}
 })
+it('sets a local date',()=>change(<DateField.Root aria-label="Birthday"><DateField.Input/></DateField.Root>,'date-field','value','2028-02-29'))
 })

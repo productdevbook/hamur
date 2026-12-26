@@ -1,3 +1,6 @@
+import {isValidDate,isValidMonth,isValidYear} from '../date'
+import {isValidTime,isValidDateTime} from '../dateField'
+import {durationToMilliseconds} from '../duration'
 import { createChangeEventDetails,REASONS } from '../events'
 import {catalogs} from './collection'
 import type {PageReader} from './bridge'
@@ -30,7 +33,7 @@ export const nullable=(schema:Schema)=>one(schema,{type:'null'})
 export const record=(properties:Record<string,Schema>):Schema=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const choice=(...values:string[]):Schema=>({type:'string',enum:values})
 export const value=(schema:Schema)=>set('value',schema)
-export const same=(a:unknown,b:unknown):boolean=>Object.is(a,b)||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i])))
+export const same=(a:unknown,b:unknown):boolean=>Object.is(a,b)||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i])))||!!(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([k,v])=>Object.hasOwn(b,k)&&same(v,(b as any)[k])))
 export type Target={instance:AnyInstance,main:BoundPart,parts:BoundPart[]}
 
 const nativeText=new Set(['input','textarea-autosize','inline-completion-input','prompt-input-input','search-field','masked-input','mention-input','phone-input'])
@@ -80,6 +83,22 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(key==='snapPoint'&&!options.snapPoints?.includes(next))return
  if(key==='width'&&(next<=0||next<options.minWidth||next>options.maxWidth))return
  if(kind.startsWith('color-')&&key==='value'&&next!==null&&!/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(next))return
+ const temporal=/^(date|week|year|month|duration|time)(-time)?(-range)?-(field|picker|calendar)$/.test(kind)||['range-calendar','calendar','calendar-heatmap','availability-grid','scheduler'].includes(kind)
+ if(temporal){
+ if(key==='view'&&((kind.startsWith('month')&&next==='day')||options.views&&!options.views.includes(next)))return
+ if(key==='date'&&!isValidDate(next))return
+ if(key==='value'){
+ if(options.selectionMode==='none'||next===null&&options.required)return
+ const range=kind.includes('range')||kind==='scheduler'||options.selectionMode==='range'
+ const valid=kind.startsWith('month')?isValidMonth:kind.startsWith('year')?isValidYear:kind.startsWith('date-time')?isValidDateTime:kind.startsWith('time')?isValidTime:kind.startsWith('duration')?(v:string)=>durationToMilliseconds(v)!==null:kind==='scheduler'?(v:string)=>isValidDate(v)||isValidDateTime(v):isValidDate
+ const accepts=(v:string)=>valid(v)&&!(v<options.min||v>options.max||options.isDateDisabled?.(v)||options.isDateUnavailable?.(v))
+ if(kind==='availability-grid'){
+ if(next.some((v:any)=>!(isValidDate(v.day)||Number.isInteger(v.day)&&v.day>=0&&v.day<=6)||!isValidTime(v.start)||!isValidTime(v.end)||v.start>=v.end))return
+ }else if(options.multiple){
+ if(!Array.isArray(next)||!next.every(accepts)||new Set(next).size!==next.length)return
+ }else if(next!==null&&(range?!(accepts(next.start)&&accepts(next.end)&&next.start<=next.end&&next.start.length===next.end.length&&(kind!=='scheduler'||next.start!==next.end)):!accepts(next)))return
+ }
+ }
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(action.name==='scrollToIndex')return api.controller.scrollToIndex(args.index)
@@ -115,6 +134,15 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='autocomplete'&&key==='value')return api.rootController.setInputValue(next,details)
  if(kind==='color-picker'&&key==='value')return api.setRaw(next,REASONS.none,details.event)
  if(kind==='color-swatch-picker')return api.select(next,REASONS.none,details.event)
+ if(temporal&&key!=='open'){
+ if(kind==='week-picker')return api.pick(next,details)
+ if(kind.endsWith('-picker'))return api[action.name](next,details)
+ const params=api.controller.getParams()
+ if(kind==='scheduler')return params[action.name](next,details)
+ if(kind.endsWith('-field'))return params.commit(next,details)
+ if(kind==='availability-grid')return params.setValue(next,REASONS.none,details.event)
+ return key==='view'?params.setView(next,REASONS.none,details.event):params.commit(next,REASONS.none,details.event)
+ }
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open'){
  const trigger=parts.find(p=>p.slot==='trigger')??main
