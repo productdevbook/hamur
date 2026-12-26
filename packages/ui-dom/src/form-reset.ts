@@ -1,4 +1,3 @@
-import { isElement } from '@floating-ui/utils/dom'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
 
@@ -76,13 +75,13 @@ class ResetBinding {
 export class FormReset extends ResetBinding {
   /** Watches the form that owns `input`; `null` lets go. */
   sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
-    this.watch(input?.form ?? null, input)
+    this.watch(input?.form ?? null, input, input as HTMLInputElement | null | undefined)
   }
 
   /** Watches `form`; another form, or `null`, drops the reset that waits. */
-  watch(form: HTMLFormElement | null, control?: object | null) {
-    if (isElement(control) && 'form' in control && control.hasAttribute('form')) {
-      this.listen(control.getRootNode(), control, () => (control as HTMLInputElement).form)
+  watch(form: HTMLFormElement | null, control?: object | null, owned?: HTMLInputElement | null) {
+    if (owned?.hasAttribute?.('form')) {
+      this.listen(owned.getRootNode(), control, () => owned.form)
     } else {
       this.listen(form, control)
     }
@@ -91,9 +90,9 @@ export class FormReset extends ResetBinding {
 
 export function formOwner(root: Element, id?: string) {
   const native = (root as HTMLInputElement).form
-  if (!id) return native ?? closest(root, 'form')
+  if (!id) return native?.tagName === 'FORM' ? native : closest(root, 'form')
   const scope = root.getRootNode() as Document | ShadowRoot
-  const form = native?.getRootNode?.() === scope ? native : scope.getElementById?.(id)
+  const form = native?.tagName === 'FORM' && native.getRootNode() === scope ? native : scope.getElementById?.(id)
   return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
 }
 
