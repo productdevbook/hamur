@@ -66,6 +66,7 @@ type ClassValue = Parameters<typeof cn>[number]
         'isItemEqualToValue',
         'valueChangeAction',
         'onActionError',
+        'isItemDisabled',
       ],
       outputs: ['valueChange', 'openChange', 'openChangeComplete'],
     },

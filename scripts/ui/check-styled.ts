@@ -70,3 +70,13 @@ if (!check || check === 'actions') {
   }
   assert.deepEqual(failures, [])
 }
+
+if (!check || check === 'bindings') {
+  const missing: string[] = []
+  for (const [id, directive, keys] of [["select","SelectRootPrimitive","isItemDisabled"],["combobox","ComboboxRootPrimitive","isItemDisabled"],["command","AutocompleteRootPrimitive","isItemDisabled"],["popover","PopoverRootPrimitive","announce"],["file-upload","FileUploadRootPrimitive","actionsRef"]]) {
+    const source: string = item('angular', id).files[0].content
+    const host = source.split('directive: ' + directive + ',')[1]?.split('}')[0] ?? ''
+    for (const key of keys.split(' ')) if (!host.includes("'" + key + "'")) missing.push(id + ' ' + directive + ' ' + key)
+  }
+  assert.deepEqual(missing, [])
+}

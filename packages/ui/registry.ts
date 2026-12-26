@@ -467,7 +467,7 @@ export const registry: RegistryEntry[] = [
     title: 'Select',
     // 0.1.1: Angular's SelectContent gives the positioner React's sideOffset of 4 through
     // provideDefaultInputs.
-    version: '0.1.6',
+    version: '0.1.7',
     base: true,
     parts: [
       'content',
@@ -490,7 +490,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.9',
+    version: '0.1.10',
     base: true,
     parts: [
       'chip',
@@ -574,7 +574,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Popover',
     base: true,
     parts: ['content', 'description', 'header', 'title', 'trigger'],
@@ -745,7 +745,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'command',
     title: 'Command',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['dialog', 'empty', 'group', 'input', 'item', 'list', 'separator', 'shortcut'],
     registryDependencies: ['dialog', 'input-group'],
@@ -906,7 +906,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'file-upload',
     title: 'File Upload',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: [

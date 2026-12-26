@@ -108,6 +108,7 @@ interface ComboboxAnchor {
         'autoComplete',
         'valueChangeAction',
         'onActionError',
+        'isItemDisabled',
       ],
       outputs: [
         'valueChange',

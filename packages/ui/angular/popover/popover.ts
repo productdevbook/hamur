@@ -33,6 +33,7 @@ type ClassValue = Parameters<typeof cn>[number]
         'handle',
         'triggerId',
         'defaultTriggerId',
+        'announce',
       ],
       outputs: ['openChange', 'openChangeComplete'],
     },

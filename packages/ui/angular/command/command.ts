@@ -100,6 +100,7 @@ type ClassValue = Parameters<typeof cn>[number]
         'limit',
         'locale',
         'submitOnItemClick',
+        'isItemDisabled',
       ],
       outputs: ['valueChange', 'openChange', 'openChangeComplete', 'itemHighlighted'],
     },
