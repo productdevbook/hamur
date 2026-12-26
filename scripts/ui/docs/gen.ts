@@ -743,10 +743,12 @@ if (verbose)
     console.log(
       `docs: ${id}: ${fromPrimitive.has(id) ? `primitive (${fromPrimitive.get(id)!.source})` : 'react-next source and upstream'}`,
     )
+import { agentRows } from './agents'
 const files = new Map<string, string>()
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 for (const r of results) files.set(`scripts/ui/reports/docs/${r.id}.json`, json(r.data))
 if (!only) {
+  files.set('scripts/ui/reports/agents.json',json(agentRows()))
   files.set(
     'scripts/ui/reports/docs/index.json',
     json({
