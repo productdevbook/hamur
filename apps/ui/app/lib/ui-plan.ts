@@ -121,6 +121,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'scroll-area',
       'separator',
       'toolbar',
+      'swipe-actions',
       'tree',
       'treegrid',
       'json-tree-view',

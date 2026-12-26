@@ -2120,4 +2120,12 @@ export const registry: RegistryEntry[] = [
     base: true,
     parts: ['brand', 'cvc', 'expiry', 'number'],
   }),
+  styleItem({
+    name: 'swipe-actions',
+    title: 'Swipe Actions',
+    base: true,
+    cva: true,
+    parts: ['action', 'actions', 'content', 'trigger'],
+    registryDependencies: ['button'],
+  }),
 ]

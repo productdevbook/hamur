@@ -100,6 +100,7 @@ const baseUiOnly = [
   'duration-field',
   'loading-overlay',
   'payment-card',
+  'swipe-actions',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in

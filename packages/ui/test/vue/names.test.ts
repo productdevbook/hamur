@@ -101,6 +101,7 @@ const baseUiOnly = [
   'duration-field',
   'loading-overlay',
   'payment-card',
+  'swipe-actions',
 ]
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
 // so their names are checked against the React file alone, as in test/react/names.test.ts.

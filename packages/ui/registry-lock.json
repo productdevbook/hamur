@@ -1025,6 +1025,13 @@
         "0.1.3": "19ffee269f72e120942896015a1e92e6b9b2f2cb5c2316451e0f984605d50617"
       }
     },
+    "swipe-actions": {
+      "version": "0.1.0",
+      "hash": "bf0bc6171706084aa092773df5b5daccfb0ef0ef7bfdc736bddd2b34696c0f5a",
+      "versions": {
+        "0.1.0": "bf0bc6171706084aa092773df5b5daccfb0ef0ef7bfdc736bddd2b34696c0f5a"
+      }
+    },
     "switch": {
       "version": "0.1.3",
       "hash": "03d48a38898c1b841ca6698b89042a75861c64d68926ced40b1d3f45132ca772",
@@ -2355,6 +2362,13 @@
         "0.1.1": "c24d8f55740532d859b10f06e989ea77da025e88db67cf0bc60fe06e50f35d0a",
         "0.1.2": "2f6389e76e5f14f00501fb970db5f13eb6312948a90608874c19a9b8a0a003b4",
         "0.1.3": "aaf2c28dbbfd29e0eb7fbbac379498128ca4539d7f2f989c16a78bde7142614b"
+      }
+    },
+    "swipe-actions": {
+      "version": "0.1.0",
+      "hash": "fcb9362dbd3e8859dfcba58909f0d84d7a0e5e0fb0d31b9bb40baaea541c0b57",
+      "versions": {
+        "0.1.0": "fcb9362dbd3e8859dfcba58909f0d84d7a0e5e0fb0d31b9bb40baaea541c0b57"
       }
     },
     "switch": {
@@ -3689,6 +3703,13 @@
         "0.1.3": "61d2bcbe13f1ea4730ad71b426b5ad008fb4c9ea833259bc181dfca43a71bfda"
       }
     },
+    "swipe-actions": {
+      "version": "0.1.0",
+      "hash": "0737b624a4e5a800c19776c281c75862e3683ae96721d9db62a94a9952e95d8d",
+      "versions": {
+        "0.1.0": "0737b624a4e5a800c19776c281c75862e3683ae96721d9db62a94a9952e95d8d"
+      }
+    },
     "switch": {
       "version": "0.1.3",
       "hash": "fd6ad99e254cb2f99f2f27304d27dc1c9d2cf0f8600dd7538d5c547548aa72a3",
@@ -5021,6 +5042,13 @@
         "0.1.3": "b25845808063e7ad0b6b6f77f2765ceb3be383fae4d238208a9fab362849cbe3"
       }
     },
+    "swipe-actions": {
+      "version": "0.1.0",
+      "hash": "1ead3f0df9bc86ffc3deeeca62f8f7d6efd5fbf91326285ce7f9d8995b797bb4",
+      "versions": {
+        "0.1.0": "1ead3f0df9bc86ffc3deeeca62f8f7d6efd5fbf91326285ce7f9d8995b797bb4"
+      }
+    },
     "switch": {
       "version": "0.1.3",
       "hash": "8447f416c9ed82831c25a077028a8ca398ce7fe5e250249f32f598207b563e46",
@@ -6351,6 +6379,13 @@
         "0.1.1": "20ad3940abf093cf50104201e5d385c3817836cd3cc2d69532bfdb3004a41580",
         "0.1.2": "173f9dbb306f9b16d401b62cb32145213fa7cb3b0d5a011e8d842c07ba37535d",
         "0.1.3": "d50e77e2173029ae047f776afbf5277d05fb1321d6df906a2a8facc02b3699dc"
+      }
+    },
+    "swipe-actions": {
+      "version": "0.1.0",
+      "hash": "235d80cedca363b1d0adc7ba739374fba5da9aa47b1bed41feffe90650cd01bb",
+      "versions": {
+        "0.1.0": "235d80cedca363b1d0adc7ba739374fba5da9aa47b1bed41feffe90650cd01bb"
       }
     },
     "switch": {
