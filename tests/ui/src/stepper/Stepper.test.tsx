@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { shadowContainer } from '../neutral/shadow'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Stepper } from '@base-ui/react/stepper'
 import { Form } from '@base-ui/react/form'
@@ -947,6 +948,17 @@ describe('<Stepper />', () => {
       await waitFor(() => {
         expect(control(first)).toHaveFocus()
       })
+    })
+
+    it('selects the invalid text in a shadow root', async () => {
+      const { shadow, container } = shadowContainer()
+      const address = requiredField('street', { validate: onlyOk }, { defaultValue: 'bad' })
+      await render(<Checkout options={{ content: { address } }} />, { container })
+      const input = container.querySelector<HTMLInputElement>('[data-testid="control-street"]')!
+      input.setSelectionRange(1, 1)
+      await fireEvent.click(container.querySelector('[data-testid="next"]')!)
+      expect(shadow.activeElement).toBe(input)
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 3])
     })
 
     it("selects a text input's text", async () => {

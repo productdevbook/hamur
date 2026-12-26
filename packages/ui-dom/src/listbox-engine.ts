@@ -8,7 +8,7 @@ import {
 import type { ItemEqualityComparer, ListboxMove, ListboxOrientation } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
 import type { Behavior, KeyedInit, PartContext } from '@hamur/ui-core/primitive/index'
-import { RegistrationOrder } from './document-order'
+import { RegistrationOrder, registeredByValue } from './document-order'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { enqueueFocus } from './popups/enqueueFocus'
 import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
@@ -177,7 +177,7 @@ interface Anchor {
 
 /** A move of real focus that waits for an item to mount: a navigation target, or a remounting row. */
 interface PendingFocus {
-  index: number
+  value: unknown
   restore: boolean
 }
 
@@ -271,7 +271,7 @@ export class ListboxEngine {
         this.highlighted = null
         // A move that is waiting for its target comes first: that row left because of it.
         if (data && !this.pending && !this.isVirtualFocus()) {
-          this.pending = { index: this.highlightedAt, restore: true }
+          this.pending = { value: getMeta().value, restore: true }
         }
       }
       this.getParams().onItemsChange?.(this.items.size)
@@ -403,8 +403,8 @@ export class ListboxEngine {
     return undefined
   }
 
-  private setAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
-    this.effects.anchor = {
+  private createAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
+    return {
       element: view.element(index),
       index,
       value: view.value(index),
@@ -478,13 +478,14 @@ export class ListboxEngine {
     from = targetIndex,
   ) {
     const params = this.getParams()
+    let anchor = this.effects.anchor
     let anchorIndex = this.anchorIndex(view)
     if (anchorIndex === -1) {
-      this.setAnchor(view, from, toArray(params.getValue()))
+      anchor = this.createAnchor(view, from, toArray(params.getValue()))
       anchorIndex = from
     }
     const next = getListboxRangeValue({
-      baseValue: this.effects.anchor?.baseValue ?? toArray(params.getValue()),
+      baseValue: anchor?.baseValue ?? toArray(params.getValue()),
       itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
       disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
       anchorIndex,
@@ -492,7 +493,7 @@ export class ListboxEngine {
       comparer: params.isItemEqualToValue,
     })
     params.commit(next, reason, event)
-    this.effects.stage(next, this.effects.anchor)
+    this.effects.stage(next, anchor)
   }
 
   /** The index the keys start from: the item the event is in (real focus), else the highlight. */
@@ -555,9 +556,6 @@ export class ListboxEngine {
     if (key === ' ' && event.shiftKey && params.multiple && ranges && from !== -1) {
       event.preventDefault()
       if (!params.readOnly && !view.disabled(from)) {
-        if (!this.effects.anchor) {
-          this.setAnchor(view, from, toArray(params.getValue()))
-        }
         this.selectRange(from, 'keyboard', native, view)
       }
       return
@@ -706,7 +704,7 @@ export class ListboxEngine {
       return
     }
     // Set before the app is asked: its scroll may mount the item right away.
-    this.pending = !element && data ? { index, restore: false } : null
+    this.pending = !element && data ? { value: view.value(index), restore: false } : null
     if (data) {
       this.getParams().onItemHighlighted?.(view.value(index), { reason, index, event })
     }
@@ -753,10 +751,13 @@ export class ListboxEngine {
   /** Focuses the mounted item that a pending move waits for, if it is there. */
   private flushPending() {
     const pending = this.pending
-    const entry = Array.from(this.items.values()).find(
-      (item) => item.element.isConnected && this.resolveIndex(item) === pending?.index,
+    if (!pending) return
+    const entry = registeredByValue(
+      this.items.values(),
+      pending.value,
+      this.getParams().isItemEqualToValue,
     )
-    if (!pending || !entry) {
+    if (!entry) {
       return
     }
     this.pending = null

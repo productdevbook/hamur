@@ -740,7 +740,7 @@
     },
     "combobox": {
       "min": 337687,
-      "gzip": 97664
+      "gzip": 98646
     },
     "composite": {
       "min": 73380,
@@ -960,7 +960,7 @@
     },
     "phone-input": {
       "min": 388035,
-      "gzip": 110620
+      "gzip": 111783
     },
     "popconfirm": {
       "min": 224341,
@@ -968,7 +968,7 @@
     },
     "popover": {
       "min": 219818,
-      "gzip": 63927
+      "gzip": 64569
     },
     "presence": {
       "min": 32539,
@@ -1248,7 +1248,7 @@
     },
     "voice-recorder": {
       "min": 98684,
-      "gzip": 31353
+      "gzip": 31670
     },
     "announcement-banner": {
       "min": 59443,
@@ -2682,7 +2682,7 @@
     },
     "combobox": {
       "min": 322344,
-      "gzip": 92920
+      "gzip": 93871
     },
     "composite": {
       "min": 73943,
@@ -3264,7 +3264,7 @@
     },
     "autocomplete": {
       "min": 317244,
-      "gzip": 90044
+      "gzip": 90977
     },
     "avatar": {
       "min": 47583,
@@ -3332,7 +3332,7 @@
     },
     "combobox": {
       "min": 323908,
-      "gzip": 91920
+      "gzip": 92909
     },
     "composite": {
       "min": 77946,

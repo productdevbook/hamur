@@ -3,6 +3,7 @@
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 
+import { getComposedParent } from '../surface-press'
 import { once } from './documentState'
 
 type Undo = () => void
@@ -55,12 +56,9 @@ const mark = /* @__PURE__ */ attribute(markerName, '')
 function getOpenShadowRoots(targets: Element[]): ShadowRoot[] {
   const roots = new Set<ShadowRoot>()
   targets.forEach((target) => {
-    let root = target.getRootNode()
-    while (isShadowRoot(root)) {
-      if (root.mode === 'open') {
-        roots.add(root)
-      }
-      root = root.host.getRootNode()
+    for (let node: Element | null = target; node; node = getComposedParent(node)) {
+      const root = node.parentNode
+      if (root && isShadowRoot(root) && root.mode === 'open') roots.add(root)
     }
   })
   return Array.from(roots)
@@ -71,9 +69,9 @@ function outside(root: ParentNode, targets: Element[], keepLive: boolean) {
   const stop = new Set<Node>()
   function protect(element: Element) {
     while (!root.contains(element)) {
-      const tree = element.getRootNode()
-      if (!isShadowRoot(tree)) return
-      element = tree.host
+      const parent = getComposedParent(element)
+      if (!parent) return
+      element = parent
     }
     stop.add(element)
     for (let node: Node | null = element; node && !keep.has(node); node = node.parentNode)

@@ -255,6 +255,7 @@ export function Windowed(props: {
   const { first = 0, footer = false, onHighlighted, rootProps = {} } = props
   const [requested, setRequested] = React.useState<number | null>(null)
   const start = requested ?? first
+  const data: typeof MANY = rootProps.rows ?? MANY
   const columns = ['name', 'role', 'email']
   return (
     <DataTable.Root
@@ -283,7 +284,7 @@ export function Windowed(props: {
         </DataTable.Row>
       </DataTable.Header>
       <DataTable.Body>
-        {MANY.slice(start, start + WINDOW).map((value, offset) => (
+        {data.slice(start, start + WINDOW).map((value, offset) => (
           <DataTable.Row
             key={value}
             value={value}

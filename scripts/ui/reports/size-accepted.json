@@ -90,9 +90,9 @@
     "to": 113378
   },
   "vue/popover": {
-    "decision": "183",
-    "from": 58068,
-    "to": 64665
+    "decision": "819",
+    "from": 63927,
+    "to": 64569
   },
   "vue/switch": {
     "decision": "210",
@@ -1046,8 +1046,8 @@
   },
   "vue/combobox": {
     "decision": "819",
-    "from": 96601,
-    "to": 97664
+    "from": 97664,
+    "to": 98646
   },
   "vue/composite": {
     "decision": "819",
@@ -2281,8 +2281,8 @@
   },
   "solid/combobox": {
     "decision": "819",
-    "from": 91916,
-    "to": 92920
+    "from": 92920,
+    "to": 93871
   },
   "solid/composite": {
     "decision": "183",
@@ -2760,9 +2760,9 @@
     "to": 22719
   },
   "web/combobox": {
-    "decision": "210",
-    "from": 89722,
-    "to": 91520
+    "decision": "819",
+    "from": 91920,
+    "to": 92909
   },
   "web/select": {
     "decision": "210",
@@ -3688,5 +3688,20 @@
     "decision": "819",
     "from": 22970,
     "to": 23203
+  },
+  "vue/phone-input": {
+    "decision": "819",
+    "from": 110620,
+    "to": 111783
+  },
+  "vue/voice-recorder": {
+    "decision": "819",
+    "from": 31353,
+    "to": 31670
+  },
+  "web/autocomplete": {
+    "decision": "819",
+    "from": 90044,
+    "to": 90977
   }
 }

@@ -14,6 +14,17 @@ export function comesBeforeInSameTree(element: Node, reference: Node) {
   )
 }
 
+function focusInvalid(control: HTMLElement) {
+  control.focus()
+  const root = control.getRootNode?.() as Document | ShadowRoot | undefined
+  if (root?.activeElement !== control) return null
+  if (control.tagName === 'INPUT') {
+    const input = control as HTMLInputElement
+    input.select()
+  }
+  return control
+}
+
 /** Focuses the first invalid control. Returns whether any field is invalid. */
 export function focusFirstInvalid(form: FormRegistry) {
   let hasInvalid = false
@@ -28,13 +39,7 @@ export function focusFirstInvalid(form: FormRegistry) {
       firstControl = control
     }
   }
-  if (firstControl) {
-    firstControl.focus()
-    if (firstControl instanceof HTMLInputElement) {
-      firstControl.select()
-    }
-    return true
-  }
+  if (firstControl) focusInvalid(firstControl)
   return hasInvalid
 }
 
@@ -66,17 +71,7 @@ export function focusFirstInvalidWithin(
       first = control
     }
   }
-  if (!first) {
-    return null
-  }
-  first.focus()
-  if (first.ownerDocument.activeElement !== first) {
-    return null
-  }
-  if (first instanceof first.ownerDocument.defaultView!.HTMLInputElement) {
-    first.select()
-  }
-  return first
+  return first && focusInvalid(first)
 }
 
 export function validateFormFields(form: FormRegistry, fieldName?: string) {

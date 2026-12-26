@@ -1,3 +1,4 @@
+import { composingKey } from './popups/event'
 import { contains } from '@hamur/ui-utils/shadowDom'
 import { isEditableTarget } from './editable-target'
 import { getItemControls } from './item-controls'
@@ -79,6 +80,7 @@ export function handleCellControlKey(
     moveVertical(down: boolean): void
   },
 ) {
+  if (composingKey(event)) return
   const { key } = event
   const { cell, target, controls } = options
   const anyModifier = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey

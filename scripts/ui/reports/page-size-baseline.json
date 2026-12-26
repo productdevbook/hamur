@@ -53,8 +53,8 @@
           "gzip": 26345
         },
         "ceiling": {
-          "min": 143414,
-          "gzip": 41882
+          "min": 145559,
+          "gzip": 42313
         }
       },
       "form": {
@@ -350,6 +350,13 @@
       "set": "page",
       "from": 225314,
       "to": 227747
+    },
+    {
+      "decision": "819",
+      "column": "vue",
+      "set": "dialog",
+      "from": 41882,
+      "to": 42313
     }
   ]
 }

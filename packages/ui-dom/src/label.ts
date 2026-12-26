@@ -23,7 +23,8 @@ export function handleLabelInteraction(
 }
 
 export function isLabelPress(event: MouseEvent) {
-  if ((getTarget(event) as Element | null)?.closest?.('button,input,select,textarea')) return false
+  const target = getTarget(event) as Element | null
+  if (target?.closest?.('button,input,select,textarea,a[href]')) return false
   if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
   return true
 }
