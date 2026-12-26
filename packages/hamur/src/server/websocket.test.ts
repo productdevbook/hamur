@@ -1,3 +1,4 @@
+import { socketHandlers } from "./socket-peers.ts"
 import { expect, spyOn, test } from "bun:test"
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -14,7 +15,6 @@ import {
   publish,
   setTopicRelay,
   socketBinding,
-  socketHandlers,
   subscribe,
   upgradeSocket,
   type PlatformSocket,

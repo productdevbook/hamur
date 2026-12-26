@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import type { AppContext } from "../../app/app.ts"
 import type { LazyRoute } from "../../app/routes.ts"
-import { bunServe } from "../../presets/bun.ts"
+import { bunServe } from "../../presets/bun-sockets.ts"
 import { createAppHandler, type AppHandlerOptions } from "../../runtime/handler.ts"
 import type { HamurEvent } from "../event.ts"
 import { eventHandler } from "../handler.ts"

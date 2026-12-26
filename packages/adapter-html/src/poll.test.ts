@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { RenderContext } from "hamur/adapter"
 import { useOnline, usePoll } from "./index.ts"
+import { RERUN_STATE_KEY } from "./context.ts"
 import { render } from "./runtime/server.ts"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 
@@ -84,7 +85,9 @@ describe("usePoll and useOnline", () => {
   })
 
   test("on the server usePoll starts nothing and useOnline is true", async () => {
-    const result = await render(context(() => (usePoll(1000), `online=${useOnline().value}`)))
+    const state = new Map()
+    const result = await render(context(() => (usePoll(1000), `online=${useOnline().value}`), { state }))
+    expect(state.get(RERUN_STATE_KEY)).toBe(true)
     expect(result.body).toBe("<!--hamur-page-->online=true<!--/hamur-page-->")
     await wait(80)
     expect(refreshed).toEqual([])
@@ -130,6 +133,9 @@ describe("usePoll and useOnline", () => {
     expect(stops[0]).toBe(stops[1]!)
     await render(context(() => (stops.push(usePoll(1000)), ""), {}))
     expect(stops[2]).not.toBe(stops[0]!)
+    const next = context(() => (stops.push(usePoll(1000)), ""), app)
+    await render({ ...next, route: { ...next.route, name: "other" } })
+    expect(stops[3]).not.toBe(stops[0]!)
     for (const stop of stops) stop()
   })
 

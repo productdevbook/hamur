@@ -47,6 +47,18 @@ const guardedFilesModule: Bun.BunPlugin = withImportHooks(
   "server",
 )
 
+/** Workers have no node:http. Keep the unsupported-preset diagnostic without importing the bridge. */
+export const workerBridge: Bun.BunPlugin = {
+  name: "hamur-worker-bridge",
+  setup(build) {
+    if (build.config.target !== "browser") return
+    build.onLoad({ filter: /\/presets\/node-bridge\.ts$/, namespace: "file" }, ({ path }) => {
+      if (path === join(import.meta.dir, "../presets/node-bridge.ts"))
+        return { contents: "export const runNodeHandler = undefined", loader: "js" }
+    })
+  },
+}
+
 export const dropCss: Bun.BunPlugin = {
   name: "hamur-server-drop-css",
   setup(build) {
@@ -86,6 +98,7 @@ export const serverPlugins = (
   ...styles,
   ...(runtimeName(hamur.options.preset) === "cloudflare" ? [workersModules] : []),
   guardedFilesModule,
+  workerBridge,
   ...plugins(hamur, "server", assetUrl, styleMarks),
   removedAliasPlugin(hamur.options.rootDir),
 ]

@@ -14,7 +14,6 @@ import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/
 import { buildElement, installKeepAlive, islandElement } from "../context.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
 import * as keepAlive from "../keepalive.ts"
-import { lazyModules } from "../lazy-hydration.ts"
 
 installKeepAlive(keepAlive)
 
@@ -26,7 +25,6 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     app: ctx.app,
     head: ctx.head,
     render: async (head) => {
-      await lazyModules()
       const element = buildElement({ ...ctx, head })
       if (!ctx.stream) {
         const pending: Promise<void>[] = []
@@ -57,7 +55,6 @@ export async function renderComponent(
 ): Promise<{ html: string }> {
   // `renderIsland` calls this inside the page's synchronous render, whose renderer state a nested render would overwrite.
   await Promise.resolve()
-  await lazyModules()
   return { html: await renderSettled(() => renderToString(islandElement(component, props, ctx))) }
 }
 

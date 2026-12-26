@@ -8,13 +8,13 @@ defineSlots<{
   error?(props: { error: Error }): unknown
 }>()
 
-const keys = new WeakMap<object, number>()
-let count = 0
-const keyOf = (value: unknown): string | number => {
-  if (typeof value !== "object" && typeof value !== "function") return String(value)
-  if (value === null) return "null"
-  let key = keys.get(value)
-  if (key === undefined) keys.set(value, (key = count++))
+let previous: unknown
+let key = 0
+const keyOf = (value: unknown) => {
+  if (!Object.is(previous, value)) {
+    previous = value
+    key++
+  }
   return key
 }
 </script>

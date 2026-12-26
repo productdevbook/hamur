@@ -86,6 +86,8 @@ interface Current {
   linkStates?: Map<string, LinkEntry>
   /** The removers of what this client render registered (guards, blockers, snapshots); they run before the next paint. */
   scoped?: Array<() => void>
+  /** Data read between paints also belongs to the page on screen. App hooks registered then outlive it. */
+  dataScope?: Array<() => void>
   /** The placeholders of a streamed server render, whose values the core renders when they settle. */
   deferred?: DeferredPart[]
   /** Shared by the copies `renderIn` makes, so a deferred part continues the ids of the page. */
@@ -268,19 +270,6 @@ export function takeAnnouncerRendered(): boolean {
   return rendered
 }
 
-let announcerClaims: Array<() => void> = []
-
-/** html has no unmount: every paint starts by releasing the `RouteAnnouncer` claims of the one before. */
-export function keepAnnouncerClaim(release: () => void): void {
-  announcerClaims.push(release)
-}
-
-export function releaseAnnouncerClaims(): void {
-  const releases = announcerClaims
-  announcerClaims = []
-  for (const release of releases) release()
-}
-
 const followed = new WeakSet<object>()
 
 /** Binds the loading indicator of `app` to `navigator` for the life of the app; html has no component lifecycle to remove it from. */
@@ -299,8 +288,9 @@ export function currentRoute(): RouteValue | undefined {
   return current?.route
 }
 
-export function setCurrent(ctx: TreeContext | undefined): void {
+export function setCurrent(ctx: TreeContext | undefined, scoped?: Current["scoped"]): void {
   current = ctx ? currentOf(ctx) : undefined
+  if (current) current.dataScope = scoped
 }
 
 /** Runs `render` in a copy of `state` taken during a render that has ended; it collects no deferred parts of its own. */
@@ -367,7 +357,7 @@ export function renderTree(
   const previous = current
   const state = currentOf(ctx)
   if (out?.linkStates) state.linkStates = out.linkStates
-  if (out?.scoped) state.scoped = out.scoped
+  if (out?.scoped) state.scoped = state.dataScope = out.scoped
   if (out?.deferred) state.deferred = out.deferred
   state.entries = entries
   if (completesNavigation) state.completesNavigation = true

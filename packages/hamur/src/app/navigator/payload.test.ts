@@ -1192,3 +1192,22 @@ describe("a payload key the list names empty", () => {
     })
   })
 })
+
+test("a rejected static payload prefetch resolves with an error and can be retried", async () => {
+  try {
+    let calls = 0
+    const { navigator } = staticSetup(
+      () => {},
+      async () => {
+        if (++calls === 1) throw new TypeError("offline")
+        if (calls === 2) throw new DOMException("cancelled", "AbortError")
+        return payloadAnswer("plain")
+      },
+    )
+    expect((await navigator.prefetch("/plain")).type).toBe("error")
+    expect((await navigator.prefetch("/plain")).type).toBe("skipped")
+    expect((await navigator.prefetch("/plain")).type).toBe("loaded")
+  } finally {
+    staticCleanup()
+  }
+})

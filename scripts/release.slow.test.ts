@@ -369,7 +369,7 @@ test("the published hamur generates server entries that read the public files ne
   )
   const texts = files.map((file) => readFileSync(join(dir, "dist", file), "utf8"))
   expect(texts.some((text) => /new URL\(\\?"\.\.\/public\/\\?", import\.meta\.url\)/.test(text))).toBe(true)
-  expect(texts.some((text) => /new URL\(\\?"\.\/public-assets\.json\\?", import\.meta\.url\)/.test(text))).toBe(true)
+  expect(texts.some((text) => /diskFiles\(import\.meta\.url,/.test(text))).toBe(true)
 })
 
 test("published packages have no dependencies, no devDependencies and an exact peer range on hamur", () => {

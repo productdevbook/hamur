@@ -1,4 +1,5 @@
-import { runtimeConfigOf, type AppContext } from "./app.ts"
+import { runtimeConfigOf } from "./app-context.ts"
+import type { AppContext } from "./app.ts"
 import { buildHeaders, noteBuildHeader } from "./app-update.ts"
 import type { Fetcher } from "./data.ts"
 import { createError } from "./error.ts"
@@ -12,6 +13,8 @@ import { HAMUR_E3065 } from "../shared/diagnostics/client/HAMUR_E3065.ts"
 
 /** The endpoint of the server-only components, below `app.baseURL`. */
 export const SERVER_COMPONENTS_PATH = "_hamur/components/"
+/** The endpoint of the server islands, below `app.baseURL`. */
+export const SERVER_ISLANDS_PATH = "_hamur/islands/"
 /** A request whose URL would pass this many bytes goes as `POST`. */
 export const PROPS_URL_LIMIT = 2048
 

@@ -18,7 +18,6 @@ import { originalOf, redirectOf, serializableError } from "../errors.ts"
 import { IslandRoot, islandState } from "../island-state.ts"
 import * as keepAlive from "../keepalive.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
-import { lazyModules } from "../lazy-hydration.ts"
 import type { TeleportSink } from "./portal.ts"
 
 installKeepAlive(keepAlive)
@@ -82,7 +81,6 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
       app: ctx.app,
       head: base.head,
       async render(tracked) {
-        await lazyModules()
         const teleports: TeleportSink = {}
         const app = () => {
           maskRejections(ctx.app)
@@ -121,7 +119,6 @@ export async function renderComponent(
 ): Promise<{ html: string; head: string }> {
   // `renderIsland` calls this inside the page's synchronous render, and Solid keeps one render context at a time.
   await Promise.resolve()
-  await lazyModules()
   const state = islandState(component, props, ctx)
   try {
     const html = await renderSettled(() =>

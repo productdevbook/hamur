@@ -1,3 +1,4 @@
+import { socketHandlers } from "../server/socket-peers.ts"
 import { createHash } from "node:crypto"
 import { STATUS_CODES, type IncomingMessage } from "node:http"
 import type { Duplex } from "node:stream"
@@ -9,7 +10,6 @@ import {
   addPublisher,
   CLOSE_TIMEOUT,
   MAX_BACKPRESSURE,
-  socketHandlers,
   type PlatformSocket,
   type SocketBinding,
   type WebSocketData,

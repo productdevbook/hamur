@@ -6,7 +6,7 @@ export interface MarkdownRendererProps {
   value: MdNode | MdNode[] | MarkdownDocument
   /** Components by Markdown component name (kebab case), each in place of its file `app/components/content/<PascalName>.<ext>`; each gets the node's props as written, a `children` snippet and a snippet per named slot. `false` renders with no component. */
   components?: Record<string, Component<any>> | false
-  /** Renders `html` nodes, written as they are; without it they are left out. */
+  /** Renders `html` nodes, writing the returned string as inner HTML; without it they are left out. */
   raw?: (html: string) => string
 }
 

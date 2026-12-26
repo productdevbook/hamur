@@ -2784,6 +2784,14 @@ describe("RouteAnnouncer and Announcer in the client runtime", () => {
   const find = (dom: ReturnType<typeof createFakeDom>, id: string) =>
     dom.root.descendants().find((node) => node.attrs.get("id") === id)!
 
+  test("a client paint never releases a server render's claim", async () => {
+    const { app, ctx } = setup(() => RouteAnnouncer())
+    const store = createRouteAnnouncer(app)
+    await render(context([{ id: "index", component: () => RouteAnnouncer() }], { app }))
+    await mount(setup(() => "").ctx)
+    expect(store.claim(ctx)).toBe(false)
+  })
+
   test("the region is hidden through element.style and holds the text 50 ms after a call, and a repaint writes it again", async () => {
     jest.useFakeTimers()
     try {

@@ -1,1 +1,1 @@
-export { addNote, checkNote } from "./notes.ts"
+export { addNote, checkNote, updateNote } from "./notes.ts"

@@ -5,7 +5,11 @@
   import MarkdownSlots from "./MarkdownSlots.svelte"
 
   // The `nodes` snippet calls itself: in hamur dev a module that imports itself can read `null` for its own exports.
-  let { views, components }: { views: MdView[]; components: Record<string, Component<any>> } = $props()
+  let {
+    views,
+    components,
+    raw,
+  }: { raw?: (html: string) => string; views: MdView[]; components: Record<string, Component<any>> } = $props()
   const VOID = new Set(["hr", "br", "img", "input"])
   const resolve = (view: MdViewComponent) =>
     Object.hasOwn(components, view.component) ? components[view.component] : undefined
@@ -20,7 +24,7 @@
       typeof view === "object" && "component" in view
         ? resolve(view)
         : undefined}{#if typeof view === "string"}{view}{:else if "html" in view}<hamur-html style="display:contents"
-        >{@html view.html}</hamur-html
+        >{@html raw?.(view.html) ?? ""}</hamur-html
       >{:else if "component" in view}{#if target}<MarkdownSlots
           component={target}
           {view}

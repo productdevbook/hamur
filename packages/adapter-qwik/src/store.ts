@@ -267,3 +267,28 @@ export function refreshLinks(store: Pick<HamurQwikStore, "links" | "route">): vo
     if (store.links[path] !== match) store.links[path] = match
   }
 }
+
+const owners = new WeakMap<object, Map<string, number>>()
+
+/** Links in the resumed document can still read their matches without ever rendering in the browser. */
+export function linkOwners(links: Record<string, number>): Map<string, number> {
+  let counts = owners.get(links)
+  if (!counts) {
+    counts = new Map(Object.keys(links).map((path) => [path, 1]))
+    owners.set(links, counts)
+  }
+  return counts
+}
+
+export function holdLink(links: Record<string, number>, path: string): () => void {
+  const counts = linkOwners(links)
+  counts.set(path, (counts.get(path) ?? 0) + 1)
+  return () => {
+    const left = counts.get(path)! - 1
+    if (left) counts.set(path, left)
+    else {
+      counts.delete(path)
+      delete links[path]
+    }
+  }
+}

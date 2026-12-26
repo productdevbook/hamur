@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { readFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
-import { diagnostic } from "hamur/kit"
+import { diagnostic, mask } from "hamur/kit"
 import type { RouteRecord } from "hamur/kit"
 import { setPageFiles, setSourceDirs, stateOf } from "./build-state.ts"
 import { routeFiles } from "./segments.ts"
@@ -508,7 +508,7 @@ test("the dev client compiles Qwik's own core with its experiments replaced and 
   const root = await app()
   const file = "node_modules/@qwik.dev/core/dist/core.qwik.mjs"
   const code = await codeOf(root, file, await readFile(join(root, file), "utf8"), "client", true)
-  expect(code).not.toMatch(/__EXPERIMENTAL__\.\w/)
+  expect(mask(code, { jsx: false, keepStrings: true })).not.toMatch(/__EXPERIMENTAL__\.\w/)
   const symbols = [...hoistedSymbols(code).keys()]
   expect(
     symbols.some((symbol) => /^run_qrl_run_\w+$/.test(symbol)),
@@ -516,4 +516,13 @@ test("the dev client compiles Qwik's own core with its experiments replaced and 
   ).toBe(true)
   expect(code).toMatch(REGISTER)
   expect(code).not.toContain(RELOAD)
+})
+
+test("experiment reads leave examples, comments and other objects intact", () => {
+  const name = "__EXPERIMENTAL__.catchBoundary"
+  const example = ['"' + name + '"', "`" + name + "`", "other." + name, "/* " + name + " */ 0"].join(",")
+  expect(withExperiments("[" + example + "," + name + "]")).toBe("[" + example + ",true]")
+  expect(withExperiments("const p = <p>" + name + "{" + name + "}</p>", true)).toBe(
+    "const p = <p>" + name + "{true}</p>",
+  )
 })

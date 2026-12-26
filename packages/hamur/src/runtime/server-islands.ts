@@ -1,6 +1,5 @@
 import { createError } from "../app/error.ts"
-import { parseServerComponentProps } from "../app/server-component.ts"
-import { SERVER_ISLANDS_PATH } from "../app/server-island.ts"
+import { SERVER_ISLANDS_PATH, parseServerComponentProps } from "../app/server-component.ts"
 import { readBodyBytes } from "../server/body.ts"
 import { sealFor, unsealFor, type HamurPurpose } from "../server/crypto/seal.ts"
 import type { HamurEvent } from "../server/event.ts"

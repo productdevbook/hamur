@@ -6,7 +6,7 @@ import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { CLOSE_TIMEOUT, MAX_BACKPRESSURE, type WebSocketPeer } from "../server/websocket.ts"
-import { bunServe, bunSocketSettings } from "./bun.ts"
+import { bunServe, bunSocketSettings } from "./bun-sockets.ts"
 import { listenNode, nodeListener, nodeUpgradeListener } from "./node.ts"
 import { nodeWebSockets } from "./node-ws.ts"
 

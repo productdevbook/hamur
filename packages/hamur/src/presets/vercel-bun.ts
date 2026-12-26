@@ -1,6 +1,7 @@
 import type { SocketBinding } from "../server/websocket.ts"
 import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
-import { bunServe, eventStreamTimeout, type AppHandler } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
+import { eventStreamTimeout, type AppHandler } from "./bun.ts"
 import { firstAddress, vercelHandler, type VercelEntryOptions } from "./vercel.ts"
 
 export interface VercelBunEntryOptions extends VercelEntryOptions {

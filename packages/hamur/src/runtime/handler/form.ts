@@ -56,46 +56,54 @@ export interface FormContext {
 }
 
 /** A page path answers `GET` and `HEAD` by rendering, a `POST` with `_fn` by running that handler, anything else with 405. */
-export async function post(context: FormContext, event: HamurEvent, rule: RouteRule): Promise<Response> {
-  const { matchRoute } = context
-  const url = new URL(event.request.url)
-  const called = event.request.method === "POST" ? url.searchParams.get(FORM_KEY) : null
-  if (called !== null) return formCall(context, event, rule, url, called)
-  matchRoute(url)
-  event.response.headers.set("allow", "GET, HEAD")
-  throw createError({ status: 405 })
-}
-
-/** `POST <page>?_fn=<id>`: the handler runs and the page renders in one answer; a `Response`, file, stream or redirect answers instead of the page. */
-async function formCall(
+export async function post(
   context: FormContext,
   event: HamurEvent,
   rule: RouteRule,
-  url: URL,
-  called: string,
+  submit: typeof submitForm | undefined,
+): Promise<Response> {
+  const { matchRoute } = context
+  const url = new URL(event.request.url)
+  const called = event.request.method === "POST" ? url.searchParams.get(FORM_KEY) : null
+  const match = matchRoute(url)
+  if (called === null) {
+    event.response.headers.set("allow", "GET, HEAD")
+    throw createError({ status: 405 })
+  }
+  if (context.metrics) eventStage(event).route = match.chain.at(-1)!.path
+  const colon = called.indexOf(":")
+  const id = colon === -1 ? called : called.slice(0, colon)
+  const entry = context.serverFunctions.get(id)
+  if (!entry || !submit) throw createError({ status: 404 })
+  return submit(context, event, rule, { url, called, colon, id, entry })
+}
+
+/** A form submission to a known function renders the page again unless the function gives a direct response. */
+export async function submitForm(
+  context: FormContext,
+  event: HamurEvent,
+  rule: RouteRule,
+  {
+    url,
+    called,
+    colon,
+    id,
+    entry,
+  }: { url: URL; called: string; colon: number; id: string; entry: ServerFunctionEntry },
 ): Promise<Response> {
   const {
     dev,
     routes,
     baseURL,
-    serverFunctions,
-    metrics,
     serverFunctionContext,
     documentContext,
     apiErrors,
-    matchRoute,
     at,
     redirectResponse,
     shownURL,
     rendered,
     render,
   } = context
-  const match = matchRoute(url)
-  if (metrics) eventStage(event).route = match.chain[match.chain.length - 1]!.path
-  const colon = called.indexOf(":")
-  const id = colon === -1 ? called : called.slice(0, colon)
-  const entry = serverFunctions.get(id)
-  if (!entry) throw createError({ status: 404 })
   if (entry.method !== "POST") {
     event.response.headers.set("allow", "GET, HEAD")
     throw createError({ status: 405 })

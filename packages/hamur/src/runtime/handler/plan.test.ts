@@ -38,8 +38,12 @@ import type { HamurServer } from "../../server/plugin.ts"
 import { getRouteRules } from "../../server/route-rules.ts"
 import { setReroute } from "../../shared/reroute.ts"
 import type { ServerDefinition } from "../server-root.ts"
-import "../../presets/node-handler.ts"
 import { createAppHandler } from "../handler.ts"
+import { shellStep } from "./shell.ts"
+import { submitForm } from "./form.ts"
+import { createPages } from "./pages.ts"
+import { componentHandlers } from "./server-component.ts"
+import { composeEndpoint, createRoute } from "./server-function.ts"
 import { buildContexts } from "./contexts.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 import { noteFile, noteKeptByCdnAlone, noteNegotiated, noteProxied, noteShell } from "./notes.ts"
@@ -343,7 +347,16 @@ const get = (path: string, init?: RequestInit) => new Request(`http://localhost$
 
 /** A served app, with the plan of a path as its requests get it. */
 async function served(options: Partial<AppHandlerOptions> = {}) {
-  const contexts = buildContexts(derivedOptions(handlerOptions({ ...OPTIONS(), ...options })))
+  const app = { ...OPTIONS(), ...options }
+  const contexts = buildContexts(derivedOptions(handlerOptions(app)), {
+    createPages,
+    adapter: app.adapter,
+    shellStep,
+    submitForm,
+    composeEndpoint,
+    createRoute,
+    componentHandlers,
+  })
   await (await contexts.fetch(get("/api/item"))).text()
   const planAt = (path: string, method = "GET", mode: Mode = MODES.request.first) => {
     const facts = contexts.serving.facts!

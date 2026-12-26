@@ -3,7 +3,6 @@ import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/
 import { renderTree, type DeferredPart } from "../context.ts"
 import { inIslandRoot } from "../island.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
-import { lazyModules } from "../lazy-hydration.ts"
 import { isPage, serverComponentHTML, serverComponentId } from "../server-component.ts"
 import { HAMUR_E4502 } from "../diagnostics/HAMUR_E4502.ts"
 import { HAMUR_E4503 } from "../diagnostics/HAMUR_E4503.ts"
@@ -14,7 +13,6 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     app: ctx.app,
     head: ctx.head,
     render: async (head) => {
-      await lazyModules()
       const deferred: DeferredPart[] = []
       const pending: Promise<void>[] = []
       const body = collectingIslands(pending, () => renderTree({ ...ctx, head }, undefined, false, { deferred }))

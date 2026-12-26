@@ -251,31 +251,36 @@ function refusal(label: string, what: string, path: string): TypeError {
 /** What `JSON.stringify` would lose or throw on, refused before it runs; the type check sees only the declared type. */
 export function checkJsonValue(value: unknown, root: string, label: string, taint?: TaintCheck): void {
   const keys: Array<string | number> = []
-  // A flat answer has just one ancestor. Allocate the set only for nested objects and arrays.
-  let first: object | undefined
-  let parents: Set<object> | undefined
+  // Reuse a short stack across siblings. Bound the scan even for deeply nested answers.
+  const parents: object[] = []
+  let deep: Set<object> | undefined
   const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
   const check = (item: unknown): void => {
-    if (typeof item === "string") taint?.(item, path)
-    if (item === null || typeof item === "boolean" || typeof item === "string") return
+    if (item === null || typeof item === "boolean") return
+    if (typeof item === "string") return taint?.(item, path)
     if (typeof item === "number") {
       if (!Number.isFinite(item)) throw refusal(label, String(item), path())
       return
     }
     if (typeof item !== "object") throw refusal(label, item === undefined ? "undefined" : `a ${typeof item}`, path())
+    visit(item)
+  }
+  const visit = (item: object): void => {
     taint?.(item, path)
     if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
       const json = (item as { toJSON(): unknown }).toJSON()
       if (json !== item && json !== undefined) check(json)
       return
     }
-    if (item === first || parents?.has(item)) throw refusal(label, "a cycle", path())
+    if (parents.includes(item) || deep?.has(item)) throw refusal(label, "a cycle", path())
     const prototype = Object.getPrototypeOf(item)
-    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
+    const array = Array.isArray(item)
+    if (!array && prototype !== Object.prototype && prototype !== null)
       throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
-    if (first === undefined) first = item
-    else (parents ??= new Set()).add(item)
-    if (Array.isArray(item)) item.forEach((one, index) => checkAt(one, index))
+    const shallow = parents.length < 16
+    if (shallow) parents.push(item)
+    else (deep ??= new Set()).add(item)
+    if (array) item.forEach((one, index) => checkAt(one, index))
     else {
       for (const key of Object.keys(item)) {
         const one = (item as Record<string, unknown>)[key]
@@ -284,8 +289,8 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
         checkAt(one, key)
       }
     }
-    if (item === first) first = undefined
-    else parents!.delete(item)
+    if (shallow) parents.pop()
+    else deep!.delete(item)
   }
   const checkAt = (item: unknown, key: string | number): void => {
     keys.push(key)
