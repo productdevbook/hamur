@@ -719,7 +719,10 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
     windowedItems = data
     const values = data
       ? getSelectCollection(data).map((item) => item.value)
-      : host.listbox().getOrderedItems().map((item) => item.getMeta().value)
+      : host
+          .listbox()
+          .getOrderedItems()
+          .map((item) => item.getMeta().value)
     itemsSize = values.length
     const change = resolveItemsChange({
       previousSize,
