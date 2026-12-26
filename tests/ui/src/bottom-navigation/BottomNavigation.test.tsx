@@ -809,6 +809,23 @@ describe('<BottomNavigation />', () => {
       expect(keyboardOpen()).toBe(false)
     })
 
+    it('clears a reported keyboard when it closes while zoomed', async () => {
+      const viewport = mockViewport()
+      viewport.withVirtualKeyboard()
+      await render(
+        <div>
+          <Bar />
+          <Fields />
+        </div>,
+      )
+      await focus(byTestId('text'))
+      await viewport.resize({ scale: 2, visualHeight: 400 })
+      await viewport.geometryChange(300)
+      expect(keyboardOpen()).toBe(true)
+      await viewport.geometryChange(0)
+      expect(keyboardOpen()).toBe(false)
+    })
+
     it('ignores a pinch zoom', async () => {
       const viewport = mockViewport({ visualHeight: 450 })
       await render(
