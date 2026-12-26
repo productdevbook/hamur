@@ -16,6 +16,7 @@ import {
   documentStart,
   importMapTag,
   nonceMeta,
+  rootOpen,
   type RenderHtmlParts,
   startTriggerScript,
   withImportMap,
@@ -208,19 +209,14 @@ export async function respond(
   const headers = new Headers(extra)
   headers.set("content-type", HTML_HEADERS["content-type"])
   if (parts.nonce) headers.set("cache-control", "no-store")
-  if (policy?.header && !headers.has("content-security-policy") && !headers.has(policy.header[0]))
-    for (const [name, value] of [policy.header, ...reportingHeader]) headers.set(name, value)
-  const start = documentStart(parts, rootId, root, template)
+  if (policy?.header && !headers.has("content-security-policy") && !headers.has(policy.header[0])) {
+    headers.set(policy.header[0], policy.header[1])
+    for (const [name, value] of reportingHeader) headers.set(name, value)
+  }
+  const start = documentStart(parts, rootId, root, template, (context.rootOpening ??= rootOpen(rootId, root)))
   const end = (close = true) => {
     const late = tail?.()
-    return documentEnd(
-      late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts,
-      result.teleports,
-      teleport,
-      root,
-      template,
-      close,
-    )
+    return documentEnd(parts, result.teleports, teleport, root, template, close, late)
   }
   const mark = (response: Response) => (parts.nonce ? markNonce(response) : response)
   const init = { status, ...(text ? { statusText: text } : {}), headers }

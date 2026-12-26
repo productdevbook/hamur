@@ -27,6 +27,7 @@ export interface DocumentContext {
   scripts: boolean
   rootId: string
   root: RootElement
+  rootOpening?: string
   teleport: TeleportElement
   manifest: Manifest
   importMap: string

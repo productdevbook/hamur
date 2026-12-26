@@ -520,14 +520,15 @@ export function documentStart(
   rootId: string,
   root: RootElement = DEFAULT_ROOT,
   template?: DocumentTemplate,
+  opening = rootOpen(rootId, root),
 ): string {
   if (template) {
     const html = template.htmlAttrs === undefined ? "" : `<html${mergeAttributes(template.htmlAttrs, parts.htmlAttrs)}>`
-    return `${template.start}${html}${template.beforeHead}${parts.head.join("")}${template.afterHead}<body${mergeAttributes(template.bodyAttrs, parts.bodyAttrs)}>${template.beforeBody}${parts.bodyPrepend.join("")}${rootOpen(rootId, root)}`
+    return `${template.start}${html}${template.beforeHead}${parts.head.join("")}${template.afterHead}<body${mergeAttributes(template.bodyAttrs, parts.bodyAttrs)}>${template.beforeBody}${parts.bodyPrepend.join("")}${opening}`
   }
   const html = parts.htmlAttrs ? `<html ${parts.htmlAttrs}>` : "<html>"
   const body = parts.bodyAttrs ? `<body ${parts.bodyAttrs}>` : "<body>"
-  return `<!DOCTYPE html>${html}<head>${parts.head.join("")}</head>${body}${parts.bodyPrepend.join("")}${rootOpen(rootId, root)}`
+  return `<!DOCTYPE html>${html}<head>${parts.head.join("")}</head>${body}${parts.bodyPrepend.join("")}${opening}`
 }
 
 export interface TeleportElement {
@@ -546,10 +547,11 @@ export function documentEnd(
   root: RootElement = DEFAULT_ROOT,
   template?: DocumentTemplate,
   close = true,
+  late = "",
 ): string {
   const html = teleports?.[`#${id}`]
   const element = html === undefined ? "" : `<${tag} id="${escapeHtml(id)}"${attributeList(attrs)}>${html}</${tag}>`
-  return `</${root.tag}>${element}${parts.bodyAppend.join("")}${teleports?.body ?? ""}${close ? documentClose(template) : ""}`
+  return `</${root.tag}>${element}${parts.bodyAppend.join("")}${late}${teleports?.body ?? ""}${close ? documentClose(template) : ""}`
 }
 
 /** The end of a document after its last body tag; the resolve scripts go before it. */
