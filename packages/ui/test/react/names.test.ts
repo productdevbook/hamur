@@ -104,6 +104,7 @@ const baseUiOnly = [
   'truncated-text',
   'wheel-picker',
   'repeater',
+  'availability-grid',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no

@@ -2156,4 +2156,22 @@ export const registry: RegistryEntry[] = [
     parts: ['add', 'handle', 'item', 'list', 'move-button', 'remove', 'undo'],
     registryDependencies: ['button'],
   }),
+  styleItem({
+    name: 'availability-grid',
+    title: 'Availability Grid',
+    base: true,
+    parts: [
+      'active-cell',
+      'caption',
+      'cell',
+      'day-header',
+      'grid',
+      'grid-body',
+      'grid-header',
+      'grid-row',
+      'legend',
+      'legend-item',
+      'time-header',
+    ],
+  }),
 ]

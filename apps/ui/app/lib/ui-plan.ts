@@ -165,6 +165,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'calendar-heatmap',
       'sortable-list',
       'scheduler',
+      'availability-grid',
       'resizable',
     ],
   },
