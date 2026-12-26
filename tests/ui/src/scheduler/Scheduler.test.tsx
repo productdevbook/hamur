@@ -2421,8 +2421,8 @@ describe.skipIf(!ported)('<Scheduler />', () => {
     it('keeps the placing pointer when another pointer releases', async () => {
       const onEventChange = vi.fn()
       await render(<Week rootProps={{ onEventChange }} />)
-      await pickUp(moveHandle('lunch'))
-      const target = slot('2026-11-12T10:00')
+      await pickUp(screen.getByRole('button', { name: `Move event ${eventName(LUNCH)}` }))
+      const target = screen.getByRole('gridcell', { name: slotName('2026-11-12T10:00') })
       await fireEvent.pointerDown(target, { pointerId: 7, button: 0 })
       await fireEvent.pointerUp(target, { pointerId: 8 })
       expect(onEventChange).not.toHaveBeenCalled()
