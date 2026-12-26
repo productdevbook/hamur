@@ -90,3 +90,10 @@ if (!check || check === 'panels') {
   }
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'carousel') {
+  const source = readFileSync('apps/ui/app/islands/angular/UiCarousel.ts', 'utf8')
+  assert.match(source, /uiCarousel[^>]*\[actionsRef\]="actions"[^>]*\(setApi\)="api = \$event"/)
+  assert.match(source, /readonly actions = \{ current: null \}/)
+  assert.match(readFileSync('packages/ui/docs/carousel.md','utf8'), /Angular.*actionsRef.*setApi/)
+}

@@ -6,6 +6,8 @@ A row of slides that the reader scrolls through, by swiping, dragging, with the 
 
 Put `CarouselItem`s in a `CarouselContent` inside `Carousel`, with a `CarouselPrevious` and a `CarouselNext` beside them, and give the `Carousel` a name (`aria-label`): it is a landmark, and a carousel on a page needs one to tell it from the next. Each item is a full-width slide; give it a `basis-1/2` or `basis-1/3` class to show several at once. `orientation` is `horizontal` or `vertical` (give a vertical `CarouselContent` a height). The options are the Carousel's own props: `align`, `loop`, `slidesPerMove`, `snapType`, `defaultValue` (the first slide), `autoplay` and the rest of the headless Root's. `opts` takes the [Embla options](https://www.embla-carousel.com/api/options/) that map onto them (`align`, `loop`, `startIndex`, `slidesToScroll`, `axis`, `dragFree`, `watchDrag`). `setApi` receives a handle when the carousel has rendered: `scrollTo(index)`, `next()`, `previous()`, `play()`, `stop()`, `value` (the current slide, 0-based), `pageCount`, and `on`/`off` for `'select'` and `'settle'`. A carousel with `autoplay` rotates until the reader stops it, so render a `CarouselAutoplayControl` too; it is named by what pressing it does. The carousel is hamur's Carousel: the viewport is a native scroll container with scroll snapping, so touch, trackpad and keyboard scrolling are the browser's, and the mouse drags it.
 
+In Angular, bind `[actionsRef]="actions"` alongside `(setApi)="api = $event"` on `uiCarousel`. Give each carousel its own `readonly actions = { current: null }`. The handle uses that reference to move slides and control playback.
+
 ## Examples
 
 | Example | Shows                                              |
