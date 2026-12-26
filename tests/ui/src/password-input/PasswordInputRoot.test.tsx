@@ -244,6 +244,27 @@ describe('<PasswordInput.Root />', () => {
       },
     )
 
+    it('hides on submit after the named form is replaced', async () => {
+      const onVisibleChange = vi.fn()
+      await render(
+        <div>
+          <form id="login" />
+          <Password
+            rootProps={{ defaultVisible: true, onVisibleChange }}
+            inputProps={{ form: 'login' }}
+          />
+        </div>,
+      )
+      const replacement = document.createElement('form')
+      replacement.id = 'login'
+      input().form!.replaceWith(replacement)
+      expect(input().form).toBe(replacement)
+      replacement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+      await waitFor(() => expect(input()).toHaveAttribute('type', 'password'))
+      expect(onVisibleChange.mock.calls[0][1].reason).toBe('form-submit')
+    })
+
     it('hides on the submit of the form the Input names with the form attribute', async () => {
       const onVisibleChange = vi.fn()
       const { user } = await render(
