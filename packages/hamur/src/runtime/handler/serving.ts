@@ -18,7 +18,7 @@ import type { PageAsk } from "./notes.ts"
 import type { RenderedPage, RenderPageOptions } from "./options.ts"
 import type { HandlerParts } from "./parts.ts"
 import { runAnswer, runFinish } from "./answer-steps.ts"
-import type { MaybePromise } from "./compose.ts"
+import { goOn, type MaybePromise } from "./compose.ts"
 import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
 import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
 import { afterSent, type Platform } from "./response.ts"
@@ -219,8 +219,7 @@ function passed({ state, event, input }: PlanContext, error: unknown): Response 
 
 /** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */
 function finished(ctx: PlanContext, routed: Response): MaybePromise<Response> {
-  const dressed = runAnswer(ctx, routed)
-  return dressed instanceof Promise ? dressed.then((response) => runFinish(ctx, response)) : runFinish(ctx, dressed)
+  return goOn(ctx, runAnswer(ctx, routed), runFinish)
 }
 
 function platformRuntime({ runtime }: PlanFacts, platform: Platform): RuntimeInfo {
