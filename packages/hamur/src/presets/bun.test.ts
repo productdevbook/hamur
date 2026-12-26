@@ -21,7 +21,15 @@ import {
   type WebSocketOptions,
   type WebSocketPeer,
 } from "../server/websocket.ts"
-import { bunServe, eventStreamTimeout, platformSteps, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import {
+  bunServe,
+  entryExports,
+  eventStreamTimeout,
+  platformSteps,
+  startCron,
+  unpublishServer,
+  type CronRuntime,
+} from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
@@ -137,8 +145,9 @@ afterAll(() => server.stop(true))
 
 function connect(
   path: string,
+  host = base,
 ): Promise<{ ws: WebSocket; messages: unknown[]; next(): Promise<unknown>; closed: Promise<CloseEvent> }> {
-  const ws = new WebSocket(`ws://${base}${path}`)
+  const ws = new WebSocket(`ws://${host}${path}`)
   ws.binaryType = "arraybuffer"
   const messages: unknown[] = []
   const waiting: ((value: unknown) => void)[] = []
@@ -319,6 +328,34 @@ describe("WebSocket topics on Bun.serve", () => {
       await client.closed
     }
   })
+})
+
+test("publish reaches a live embedded server without keeping it alive after stop", async () => {
+  const { fetch } = entryExports(handler, { maxBodySize: 1024 })
+  const { websocket } = bunServe(handler, { maxPayloadLength: 1024 })
+  const start = () => {
+    const host = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch, websocket })
+    return { ref: new WeakRef(host), address: host.url.host }
+  }
+  const { ref, address } = start()
+  try {
+    const client = await connect("/topics/ada", address)
+    client.ws.send("join")
+    expect(await client.next()).toBe("joined")
+    Bun.gc(true)
+    expect(ref.deref()).toBeDefined()
+    await publish("room", "hello")
+    expect(await client.next()).toBe("hello")
+    client.ws.close()
+    await client.closed
+  } finally {
+    await ref.deref()?.stop(true)
+  }
+  for (let i = 0; i < 5 && ref.deref(); i++) {
+    await Bun.sleep(0)
+    Bun.gc(true)
+  }
+  expect(ref.deref()).toBeUndefined()
 })
 
 test("publish reaches the server a bunServe fetch saw until unpublishServer, which the preset's stop calls", async () => {
