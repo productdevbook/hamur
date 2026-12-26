@@ -753,7 +753,8 @@ function socketOptions(options: WebSocketHandlerOptions<any>): HandlerOptions<un
   return {
     ...options,
     method: "GET",
-    handler: (_: unknown, { event }: HandlerContext) => upgradeSocket(event, websocket, rule),
+    handler: async (_: unknown, { event }: HandlerContext) =>
+      upgradeSocket(event, websocket, rule, (await import("../server/socket-peers.ts")).socketHandlers),
   } as unknown as HandlerOptions<unknown, unknown, any>
 }
 

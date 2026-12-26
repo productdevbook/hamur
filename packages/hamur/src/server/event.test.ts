@@ -15,7 +15,7 @@ import { clientOf, linkTenant } from "./tenant-source.ts"
 import { expect, test } from "bun:test"
 import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
-import { bunServe } from "../presets/bun.ts"
+import { bunServe } from "../presets/bun-sockets.ts"
 import { after } from "./after.ts"
 import {
   createEvent,

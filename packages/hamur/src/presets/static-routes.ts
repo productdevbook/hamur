@@ -1,14 +1,12 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { createRouteRules, type RouteRuleTable } from "../shared/route-rules.ts"
-import { answerFile, staticHeaders } from "../shared/static.ts"
+import { staticHeaders } from "../shared/static.ts"
 import type { Manifest } from "../build/context.ts"
-import type { CompressOptions } from "../config/types.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { PublicAssets } from "./public-assets.ts"
 import type { SocketBinding } from "../server/websocket.ts"
-import type { CompressCoding } from "../config/types.ts"
-import { COMPRESSIBLE, compressing, compressSync, negotiate } from "./encode.ts"
+import type { staticEncoder } from "./encode.ts"
 
 /** What the bun entry needs to register the shared client files as `Bun.serve` `routes`. */
 export interface StaticRoutesOption {
@@ -29,9 +27,6 @@ export interface StaticRoutesOption {
   /** `app.caseSensitive`, by which the rules match. */
   caseSensitive: boolean
 }
-
-const revalidates = (request: Request) =>
-  request.headers.has("if-none-match") || request.headers.has("if-modified-since")
 
 const METHODS = ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"] as const
 const SAFE_PATH = /^[A-Za-z0-9._~/-]+$/
@@ -68,7 +63,7 @@ export function sharedClientFiles(manifest: Manifest, assetsPath: string): strin
 export function staticRoutes(
   option: StaticRoutesOption,
   fallback: Fallback,
-  compress?: false | CompressOptions,
+  encode?: ReturnType<typeof staticEncoder>,
 ): StaticRoutes {
   const routes: StaticRoutes = {}
   if (option.max <= 0 || !option.files.length) return routes
@@ -115,38 +110,7 @@ export function staticRoutes(
     headers.set("content-length", String(asset.size))
     for (const [name, value] of Object.entries(option.securityHeaders)) if (!headers.has(name)) headers.set(name, value)
     const response = new Response(bytes, { headers })
-    const compressed =
-      compress && asset.size >= compress.threshold && COMPRESSIBLE.test(headers.get("content-type") ?? "")
-    let answer: Response | Fallback = response
-    if (compress && compressed) {
-      const slow = compressing(
-        {
-          fetch: (request) =>
-            answerFile(request, { size: asset.size, mtimeMs: 0, open: () => bytes }, new Headers(headers)),
-        },
-        compress,
-      )
-      const variants = new Map<CompressCoding, { body: Uint8Array; headers: Headers }>()
-      answer = (request) => {
-        const coding =
-          request.method === "GET" && !request.headers.has("range") && !revalidates(request)
-            ? negotiate(request.headers.get("accept-encoding"), compress.encodings)
-            : undefined
-        if (coding === undefined) return slow.fetch(request)
-        let variant = variants.get(coding)
-        if (!variant) {
-          const body = compressSync(bytes, coding)
-          const sent = new Headers(headers)
-          sent.set("vary", "Accept-Encoding")
-          sent.set("content-encoding", coding)
-          sent.set("content-length", String(body.byteLength))
-          sent.delete("accept-ranges")
-          sent.set("etag", `${asset.etag.slice(0, -1)}-${coding}"`)
-          variants.set(coding, (variant = { body, headers: sent }))
-        }
-        return new Response(variant.body as BodyInit, { headers: variant.headers })
-      }
-    }
+    const answer = encode?.(bytes, headers, asset.etag) ?? response
     const methods: Partial<Record<Bun.Serve.HTTPMethod, Response | Fallback>> = { GET: answer, HEAD: answer }
     for (const method of METHODS) methods[method] = fallback
     routes[`${prefix}${path}`] = methods

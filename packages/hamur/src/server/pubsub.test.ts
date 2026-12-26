@@ -1,3 +1,4 @@
+import { socketHandlers } from "./socket-peers.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { runHandler } from "./handler.ts"
@@ -19,7 +20,6 @@ import { mountStorage, namedDriver, useStorage } from "./storage/index.ts"
 import {
   addPublisher,
   publish,
-  socketHandlers,
   subscribe,
   type PlatformSocket,
   type WebSocketData,

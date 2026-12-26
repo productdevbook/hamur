@@ -10,7 +10,9 @@ import type { HamurEvent } from "../server/event.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
 import { parse } from "../shared/serialize.ts"
-import { bunServe, platformSteps as bunSteps } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
+import { compressionSteps } from "./encode.ts"
+import { platformSteps as bunSteps } from "./bun.ts"
 import { listenNode, nodeListener, platformSteps as nodeSteps } from "./node.ts"
 
 const compress = { threshold: 1024, encodings: ["gzip" as const] }
@@ -50,7 +52,7 @@ async function expectLengths(origin: string) {
 }
 
 test("the bun server sends a whole answer with its content-length, under the threshold and at it", async () => {
-  const { answer } = app(bunSteps({ compress }))
+  const { answer } = app(bunSteps(compressionSteps(compress)))
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -152,7 +154,7 @@ async function withServer(
   run: (get: (path: string, init?: RequestInit) => Promise<Response>, release: () => void) => Promise<void>,
 ) {
   if (preset === "bun") {
-    const { handler, release } = kept(bunSteps({ compress: negotiated }))
+    const { handler, release } = kept(bunSteps(compressionSteps(negotiated)))
     const server = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",

@@ -3,7 +3,8 @@ import { setCdnPurge, type CdnPurge } from "../server/cache.ts"
 import { runScheduled } from "../server/task.ts"
 import { servesTenants } from "../server/tenant-source.ts"
 import { requireNode } from "../shared/runtimes.ts"
-import type { AppHandler, EntryOptions } from "./bun.ts"
+import type { ScheduledTask } from "../server/cron.ts"
+import type { AppHandler } from "./bun.ts"
 import { backgroundWork, finish } from "./lambda-shared.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 
@@ -47,7 +48,7 @@ export function netlifyPurge(options: CdnPurgeConfig["netlify"] = {}): CdnPurge 
 /** The netlify preset entry: a Functions v2 handler `(request, context) => Response`, with `fetch` for imports. `context.ip` is the client address. `scheduled(n)` runs the tasks of the `n`th `scheduledTasks` expression once and returns when the work they gave `ctx.waitUntil` has settled and the log is flushed; the `hamur-cron-<n>.mjs` functions call it. */
 export default function serve(
   handler: AppHandler,
-  options: Pick<EntryOptions, "scheduledTasks"> & { cdnPurge?: CdnPurgeConfig["netlify"] } = {},
+  options: { scheduledTasks?: ScheduledTask[]; cdnPurge?: CdnPurgeConfig["netlify"] } = {},
 ) {
   requireNode()
   setCdnPurge(netlifyPurge(options.cdnPurge), () => {
