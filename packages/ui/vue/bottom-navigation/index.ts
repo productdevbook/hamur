@@ -1,0 +1,7 @@
+export { default as BottomNavigation } from './BottomNavigation.vue'
+export { default as BottomNavigationList } from './BottomNavigationList.vue'
+export { default as BottomNavigationItem } from './BottomNavigationItem.vue'
+export { default as BottomNavigationLink } from './BottomNavigationLink.vue'
+export { default as BottomNavigationIcon } from './BottomNavigationIcon.vue'
+export { default as BottomNavigationLabel } from './BottomNavigationLabel.vue'
+export { default as BottomNavigationBadge } from './BottomNavigationBadge.vue'
