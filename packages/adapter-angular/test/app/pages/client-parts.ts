@@ -27,6 +27,7 @@ const later = <T>(value: T, ms: number) => new Promise<T>((resolve) => setTimeou
     @if (known.hasValue()) {
       <p>Known: {{ known.value() }}</p>
     }
+    <p>Empty: {{ empty.hasValue() }} {{ laterEmpty.hasValue() }}</p>
     @if (failed.hasValue()) {
       <p>Failed value</p>
     } @else if (failed.error()) {
@@ -44,6 +45,8 @@ export default class ClientParts {
   readonly old = "2020-01-01T00:00:00Z"
   readonly settled = injectDeferred(later("late value", 20))
   readonly known = injectDeferred(5)
+  readonly empty = injectDeferred(undefined)
+  readonly laterEmpty = injectDeferred(Promise.resolve(undefined))
   readonly failed = injectDeferred<string>(later("x", 5).then(() => Promise.reject(new Error("deferred no"))))
   readonly hydrated = injectHydrated()
   readonly first = injectId()
