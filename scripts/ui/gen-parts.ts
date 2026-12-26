@@ -11709,6 +11709,10 @@ const targetOf = (id: string) =>
     ? builtIn(id as (typeof BUILT_IN)[number])
     : component(id)
 
+export async function componentTarget(id: string) {
+  return targets.has(id) ? targetOf(id) : undefined
+}
+
 const OXFMT = JSON.parse(readFileSync(resolve(ROOT, 'scripts/ui/oxfmt.config.json'), 'utf8'))
 
 /** The files a target's framework output holds, by path from the repository root. */

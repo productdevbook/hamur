@@ -46,11 +46,12 @@ import { readWeb, type WebName } from './web'
 import { primitiveComponents } from '../lib/primitive-components'
 import { DATA_SLOT, loadPrimitives, readPrimitive, type PrimitiveRead } from './primitive'
 
+const surface = process.argv.includes('--surface')
 const started = performance.now()
 const ROOT = resolve(import.meta.dirname, '../../..')
 const at = (path: string) => resolve(ROOT, path)
 const rel = (path: string) => relative(ROOT, path)
-const check = process.argv.includes('--check')
+const check = surface || process.argv.includes('--check')
 const verbose = process.argv.includes('--verbose')
 const onlyArg = process.argv.indexOf('--only')
 const only = onlyArg === -1 ? null : new Set(process.argv[onlyArg + 1]?.split(','))
@@ -808,7 +809,7 @@ for (const [path, text] of files) {
 
 const open = results.reduce((n, r) => n + r.open.length, 0)
 const unused = results.reduce((n, r) => n + r.unused.length, 0) + unusedComponents.length
-const ms = Math.round(performance.now() - started)
+const elapsed = () => Math.round(performance.now() - started)
 const count = (key: 'allowed' | 'tracked') =>
   results.reduce(
     (n, r) => n + [...r.data.parity, ...r.data.upstream].filter((d) => d[key]).length,
@@ -816,8 +817,34 @@ const count = (key: 'allowed' | 'tracked') =>
   )
 const summary = `${results.length} components, ${open} open, ${count('tracked')} tracked, ${count('allowed')} allowed, ${unused} unused entries`
 if (check) {
-  const ok = stale === 0 && open === 0 && unused === 0
-  console.log(`docs --check: ${ok ? 'ok' : 'failed'} (${summary}, ${stale} stale) in ${ms}ms`)
+  let failed = 0
+  if (surface) {
+    const { inspectSurface } = await import('./surface')
+    const nuxt = Bun.spawnSync(['bun', 'scripts/ui/nuxt-exports.ts', '--check'], {
+      cwd: ROOT,
+      stdout: 'inherit',
+      stderr: 'inherit',
+    })
+    if (!nuxt.success) failed++
+    for (const { id, next } of components) {
+      if (!next.parts.length) continue
+      const problems = await inspectSurface(
+        ROOT,
+        id,
+        next,
+        read(indexOf('react-next', id), id),
+        namespaces,
+        fromPrimitive.has(id),
+      )
+      for (const problem of problems) console.error('surface: ' + problem)
+      failed += problems.length
+    }
+    console.log(`surface: ${components.length} components, ${failed} differences`)
+  }
+  const ok = stale === 0 && open === 0 && unused === 0 && failed === 0
+  console.log(
+    `docs --check: ${ok ? 'ok' : 'failed'} (${summary}, ${stale} stale) in ${elapsed()}ms`,
+  )
   process.exit(ok ? 0 : 1)
 }
-console.log(`docs: wrote ${stale} of ${files.size} files (${summary}) in ${ms}ms`)
+console.log(`docs: wrote ${stale} of ${files.size} files (${summary}) in ${elapsed()}ms`)
