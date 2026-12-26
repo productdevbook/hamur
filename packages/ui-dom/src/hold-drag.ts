@@ -4,9 +4,14 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { Frame, Timeout } from './popups/timeout'
 import { isTouchLikePointerType } from './press-and-hold'
 
-export class DragOwner extends AbortController {
-  constructor(readonly pointerId: number) {
-    super()
+export class DragOwner {
+  private readonly controller = new AbortController()
+  readonly signal = this.controller.signal
+
+  constructor(readonly pointerId: number) {}
+
+  abort() {
+    this.controller.abort()
   }
 
   owns(event: Pick<PointerEvent, 'pointerId'>) {
