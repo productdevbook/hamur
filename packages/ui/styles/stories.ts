@@ -17,7 +17,7 @@ export const storiesViewportClassName = 'absolute inset-0'
 export const storiesItemClassName = 'flex size-full flex-col justify-end gap-1 p-5 text-sm'
 
 export const storiesPreviousClassName =
-  'z-10 rounded-full bg-black/80 text-white hover:bg-black hover:text-white focus-visible:ring-white motion-reduce:transition-none absolute start-3 top-1/2 -translate-y-1/2 rtl:[&_svg]:rotate-180'
+  'z-10 rounded-full bg-black/80 text-white hover:bg-black hover:text-white focus-visible:ring-white motion-reduce:transition-none absolute start-3 inset-y-0 my-auto rtl:[&_svg]:rotate-180'
 
 export const storiesNextClassName =
-  'z-10 rounded-full bg-black/80 text-white hover:bg-black hover:text-white focus-visible:ring-white motion-reduce:transition-none absolute end-3 top-1/2 -translate-y-1/2 rtl:[&_svg]:rotate-180'
+  'z-10 rounded-full bg-black/80 text-white hover:bg-black hover:text-white focus-visible:ring-white motion-reduce:transition-none absolute end-3 inset-y-0 my-auto rtl:[&_svg]:rotate-180'

@@ -1055,9 +1055,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "1cd8e6b181a5894c4cf095e744935706e5caaef9523725be32d5ad12d9d37686",
+      "hash": "ab53d14729b2c4aa914f9e5a3f1c176698fff7e967988501c506f0ff9d390462",
       "versions": {
-        "0.1.0": "1cd8e6b181a5894c4cf095e744935706e5caaef9523725be32d5ad12d9d37686"
+        "0.1.0": "ab53d14729b2c4aa914f9e5a3f1c176698fff7e967988501c506f0ff9d390462"
       }
     },
     "switch": {
@@ -2436,9 +2436,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "9095a551972259020c4cf49acc9ce3b26786010d23bb1f7e3e22e7c847601f69",
+      "hash": "06cd193b552775a8d71101f353d824c0abaf03a78e53c7ad95c984e2e91f11f8",
       "versions": {
-        "0.1.0": "9095a551972259020c4cf49acc9ce3b26786010d23bb1f7e3e22e7c847601f69"
+        "0.1.0": "06cd193b552775a8d71101f353d824c0abaf03a78e53c7ad95c984e2e91f11f8"
       }
     },
     "switch": {
@@ -3817,9 +3817,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "b7fa8b05e319c385bdc8d67abf442908433b64375d3bb04131ca47fd695c8f6b",
+      "hash": "4b48815ca1839d1832eaa4894dd0ecd07174ba66206c6e5479d3167c95d0b6c7",
       "versions": {
-        "0.1.0": "b7fa8b05e319c385bdc8d67abf442908433b64375d3bb04131ca47fd695c8f6b"
+        "0.1.0": "4b48815ca1839d1832eaa4894dd0ecd07174ba66206c6e5479d3167c95d0b6c7"
       }
     },
     "switch": {
@@ -5198,9 +5198,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "16c009c96cd94ef87f70ac16fc82b22cf0afab5f2e2705ab1e56a57e01ae1238",
+      "hash": "2da12ea2cff11dc09926a25adbaa07d874276b36bcc6f8c7719dbb3dc8616362",
       "versions": {
-        "0.1.0": "16c009c96cd94ef87f70ac16fc82b22cf0afab5f2e2705ab1e56a57e01ae1238"
+        "0.1.0": "2da12ea2cff11dc09926a25adbaa07d874276b36bcc6f8c7719dbb3dc8616362"
       }
     },
     "switch": {
@@ -6579,9 +6579,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "c35120d58120928a5e7e0be396b5fde5c6ed05a405b3af653503c0d5c5dd350a",
+      "hash": "689ccf67832d2a73374690e20ecd9dcdaa8232001c5e9fe815f21927df89abc7",
       "versions": {
-        "0.1.0": "c35120d58120928a5e7e0be396b5fde5c6ed05a405b3af653503c0d5c5dd350a"
+        "0.1.0": "689ccf67832d2a73374690e20ecd9dcdaa8232001c5e9fe815f21927df89abc7"
       }
     },
     "switch": {
