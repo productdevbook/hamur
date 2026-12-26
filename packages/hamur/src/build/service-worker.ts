@@ -12,7 +12,8 @@ import { queryGuard, queryPlugin } from "./query.ts"
 import { serviceWorkerModulePlugin, type ServiceWorkerManifest } from "./service-worker-types.ts"
 import { clientOutDir } from "./client.ts"
 import { defines } from "./shared.ts"
-import { publicPath } from "./asset-name.ts"
+import { assetsBase, publicPath } from "./asset-name.ts"
+import { cachePrefix, deleteCaches } from "../app/service-worker-precache.ts"
 import { clientSourcemap } from "./sourcemap.ts"
 import { wasmPlugin } from "./wasm.ts"
 import { runWorkerBuild, workerBuildConfig, type BuiltWorker } from "./workers.ts"
@@ -25,14 +26,19 @@ export const REGISTER_SW_CHUNK = "register-sw"
 
 export const REGISTER_SW = join(import.meta.dir, "../runtime/register-sw.ts")
 
-/** What `hamur dev` answers `sw.js` with under `serviceWorker.dev: false`, so a worker `hamur preview` left on the origin removes itself. */
-export const UNREGISTER_WORKER = [
-  `self.addEventListener("install", () => self.skipWaiting());`,
-  `self.addEventListener("activate", (event) => {`,
-  `  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith("hamur-")).map((name) => caches.delete(name)))).then(() => self.registration.unregister()));`,
-  `});`,
-  "",
-].join("\n")
+/** The `sw.js` of `generate: "unregister"`, and what `hamur dev` answers under `serviceWorker.dev: false`, so a worker `hamur preview` left on the origin removes itself. */
+export function unregisterWorker(hamur: HamurContext): string {
+  const assets = assetsBase(hamur)
+  const absolute = assets === undefined ? "undefined" : `new URL(${JSON.stringify(assets)}, self.location.origin).href`
+  return [
+    `const deleteCaches = ${deleteCaches.toString()};`,
+    `self.addEventListener("install", () => self.skipWaiting());`,
+    `self.addEventListener("activate", (event) => {`,
+    `  event.waitUntil(deleteCaches(self.caches, ${JSON.stringify(cachePrefix(hamur.options.app.baseURL))}, ${absolute}, []).then(() => self.registration.unregister()));`,
+    `});`,
+    "",
+  ].join("\n")
+}
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 const SCRIPT_LOADERS: Record<string, Bun.JavaScriptLoader> = {
@@ -223,7 +229,7 @@ export async function buildServiceWorker(hamur: HamurContext, pages: readonly Pr
   const { options } = hamur
   if (options.serviceWorker.generate === "unregister" && serviceWorkerEntry(options.srcDir) === undefined) {
     await mkdir(join(options.outputDir, "public"), { recursive: true })
-    await writeFile(join(options.outputDir, "public", SERVICE_WORKER_FILE), UNREGISTER_WORKER)
+    await writeFile(join(options.outputDir, "public", SERVICE_WORKER_FILE), unregisterWorker(hamur))
     return
   }
   const entry = serviceWorkerOf(hamur)
