@@ -20,6 +20,14 @@ export class DragOwner {
 
   capture(element: Element, cancel: (event: PointerEvent) => void) {
     const { pointerId, signal } = this
+    const doc = ownerDocument(element)
+    doc.addEventListener(
+      'lostpointercapture',
+      (event) => {
+        if (event.target === doc && !element.isConnected && this.owns(event)) cancel(event)
+      },
+      { signal },
+    )
     element.addEventListener(
       'lostpointercapture',
       (event) => {
