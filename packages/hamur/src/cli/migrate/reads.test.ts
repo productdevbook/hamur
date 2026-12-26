@@ -2161,6 +2161,27 @@ load()
     },
     left: ["app/pages/me.load.ts:1 handler: test/x.test.ts imports it"],
   },
+  ...["test/x.test.ts", "app/lib/x.ts"].map((importer) => ({
+    name: `an import of it by an alias of package.json in ${importer}`,
+    files: {
+      "package.json": JSON.stringify({ imports: { "#me": "./app/pages/me.load.ts" } }),
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      [importer]: `import { load } from "#me"
+load()
+`,
+    },
+    left: [`app/pages/me.load.ts:1 handler: ${importer} imports it`],
+  })),
   {
     name: "a name an export * of the door has",
     files: {
