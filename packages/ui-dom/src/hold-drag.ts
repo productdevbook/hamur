@@ -34,18 +34,25 @@ export class DragOwner extends AbortController {
   }
 }
 
-export function followDrag(
+export function followDrag<E extends PointerEvent | TouchEvent>(
   target: Document | Element | Window,
   signal: AbortSignal,
-  move: (event: PointerEvent) => void,
-  release: (event: PointerEvent) => void,
+  move: (event: E) => void,
+  release: (event: E) => void,
   cancel = release,
-  capture = false,
+  capture: boolean | 'touch' = false,
 ) {
-  const options = { signal, capture }
-  target.addEventListener('pointermove', move as EventListener, options)
-  target.addEventListener('pointerup', release as EventListener, options)
-  target.addEventListener('pointercancel', cancel as EventListener, options)
+  const touch = capture === 'touch'
+  const options = touch ? { passive: true } : capture
+  const listen = (type: string, handler: (event: E) => void) => {
+    signal.addEventListener(
+      'abort',
+      addEventListener(target, type, handler as EventListener, options),
+    )
+  }
+  listen(touch ? 'touchmove' : 'pointermove', move)
+  listen(touch ? 'touchend' : 'pointerup', release)
+  listen(touch ? 'touchcancel' : 'pointercancel', cancel)
 }
 
 /** A finger that moves farther than this before the hold is over scrolls instead. */

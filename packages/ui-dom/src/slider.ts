@@ -508,10 +508,14 @@ export class SliderControlController {
 
     const doc = ownerDocument(params.control)
     this.drag ??= new DragOwner(touch.identifier)
-    const options = { passive: true, signal: this.drag.signal }
-    doc.addEventListener('touchmove', this.handleTouchMove, options)
-    doc.addEventListener('touchend', this.handleTouchEnd, options)
-    doc.addEventListener('touchcancel', this.handleTouchEnd, options)
+    followDrag(
+      doc,
+      this.drag.signal,
+      this.handleTouchMove,
+      this.handleTouchEnd,
+      this.handleTouchEnd,
+      'touch',
+    )
   }
 
   /** Removes the document listeners and forgets the session. */
