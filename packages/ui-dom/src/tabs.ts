@@ -42,6 +42,7 @@ import { Frame, flushStyles } from './popups/timeout'
 import { rovingFocusRoot, rovingFocusSlots } from './roving-focus'
 import type { RovingFocus, RovingFocusRootApi, RovingFocusSlotsApi } from './roving-focus'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
+import * as optionDocs from '@hamur/ui-utils/optionDocs'
 
 export { getElementTransform, getIndicatorGeometry as getTabIndicatorGeometry }
 
@@ -171,12 +172,12 @@ export const tabsOptions = /* @__PURE__ */ defineOptions({
     ChangeAction<TabValue, ChangeDetails<typeof REASONS.none, TabsChangeExtra>>
   >({
     action: true,
-    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. It runs for a change the user makes, not for an automatic fallback. While its promise is pending, the tabs show the new value and their parts have `data-pending`; when it rejects, the tabs show the last confirmed value again.',
+    doc: optionDocs.tabChange,
   }),
   onActionError: /* @__PURE__ */ opt.value<
     (error: unknown, details: ChangeDetails<typeof REASONS.none, TabsChangeExtra>) => void
   >({
-    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
+    doc: optionDocs.changeError,
   }),
   orientation: /* @__PURE__ */ opt.enum(['horizontal', 'vertical'], {
     default: 'horizontal',

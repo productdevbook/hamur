@@ -31,6 +31,7 @@ import type {
 import { createAnimationsFinished, getAnimationsBatched } from './popups/animations'
 import { Frame } from './popups/timeout'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
+import * as optionDocs from '@hamur/ui-utils/optionDocs'
 
 /**
  * Keeps the hidden input's `indeterminate` property in line with the state. Call it after every
@@ -129,7 +130,7 @@ const checkboxOptions = /* @__PURE__ */ defineOptions({
     ChangeAction<boolean, ChangeDetails<typeof REASONS.none>>
   >({
     action: true,
-    doc: 'An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again.',
+    doc: optionDocs.checkedChange,
   }),
   onActionError: /* @__PURE__ */ opt.value<
     (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
