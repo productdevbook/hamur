@@ -790,3 +790,34 @@ test(
   },
   LOAD_TIMEOUT,
 )
+
+test(
+  "compiled GETs keep request data, query conflicts, async errors and response checks",
+  async () => {
+    const { app } = await built({
+      "server/index.ts": 'export { count, item, failure, invalid, contextual } from "./routes.ts"',
+      "server/routes.ts": `import { defineHandler } from "hamur/server"
+let version = 0
+export const count = defineHandler({method:"GET", route:"/api/count/:id", handler: () => ({ version: ++version })})
+export const item = defineHandler({method:"GET", route:"/api/item/:id", handler: async input => input})
+export const failure = defineHandler({method:"GET", route:"/api/failure", handler: async () => { throw new Error("never expose this") }})
+export const invalid = defineHandler({method:"GET", route:"/api/invalid", handler: () => ({ n: Infinity })})
+export const contextual = defineHandler({method:"GET", route:"/api/context", handler: (_, ctx) => ({ method: ctx.event.method })})`,
+    })
+    const base = await listen(app)
+    const get = (path: string) => fetch(base + "/api/" + path)
+    const first = await get("count/1")
+    expect(first.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(await first.json()).toEqual({ version: 1 })
+    expect((await get("count/1?id=2")).status).toBe(400)
+    expect(await (await get("count/1")).json()).toEqual({ version: 2 })
+    expect(await (await get("item/7?q=a&q=b")).json()).toEqual({ id: "7", q: ["a", "b"] })
+    expect((await get("item/7?id=8")).status).toBe(400)
+    const failure = await get("failure")
+    expect(failure.status).toBe(500)
+    expect(await failure.text()).not.toContain("never expose this")
+    expect((await get("invalid")).status).toBe(500)
+    expect(await (await get("context")).json()).toEqual({ method: "GET" })
+  },
+  LOAD_TIMEOUT,
+)

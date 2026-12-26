@@ -307,6 +307,11 @@ type WithEvents<F, Ev> = [Ev] extends [StandardTypedV1]
 
 /** What the build tells a server function about itself. */
 export interface HandlerBuildMeta {
+  /** A server-only GET adapter emitted for an arrow that cannot read the handler context. */
+  bindGet?: (
+    handler: (input?: unknown) => unknown,
+    read: (event: HamurEvent) => unknown,
+  ) => (event: HamurEvent, url: string) => unknown
   id: string
   /** `<file below its root's server/>#<export>` */
   label: string
@@ -1048,7 +1053,7 @@ export function wrapsStream<T extends object>(wrapper: T, source: object): T {
 }
 
 /** A stream runs after the middleware of its call returned, so it keeps the identity that call had. */
-function identityStream(value: unknown): unknown {
+export function identityStream(value: unknown): unknown {
   const identity = requestStore()?.identity
   if (!identity || !isStreamResult(value)) return value
   const within = <R>(fn: () => R) => inIdentity(identity, fn)

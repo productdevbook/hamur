@@ -7,6 +7,7 @@ import { PlacedError, placeOf } from "./error-place.ts"
 import { mapImport, type ScopeCache } from "./imports.ts"
 import { packageNames } from "./call-sites.ts"
 import { sourceDirs, type SourceRoots } from "./layers.ts"
+import { compileServerRoutes } from "./server-compiler.ts"
 import { DEFINE } from "./door.ts"
 import {
   clientStubModule,
@@ -1087,7 +1088,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!found) return undefined
     return target === "client"
       ? clientStubModule(found, baseURL, entries)
-      : `${code}${serverNaming(found, baseURL, entries)}`
+      : `${code}${serverNaming(found, baseURL, entries, compileServerRoutes(found, code))}`
   }
 
   const functions: ChainStep = {

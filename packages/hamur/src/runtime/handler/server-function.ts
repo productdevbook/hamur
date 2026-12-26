@@ -4,7 +4,8 @@ import type { AppHooks } from "../../app/hooks.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import { hookResults, type Hooks } from "../../hooks/index.ts"
 import { createError, isHamurError, type HamurError } from "../../app/error.ts"
-import { isRedirect, answerFlags, type HamurRedirect } from "../../app/redirect.ts"
+import { withoutRewrite } from "../../app/handler-rewrite.ts"
+import { isRedirect, isRewrite, answerFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { inputOf, eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
@@ -70,6 +71,7 @@ import {
   abortCalls,
   fileAnswer,
   functionInternals,
+  identityStream,
   isServerFunction,
   jsonRpcMethodName,
   isStreamResult,
@@ -294,6 +296,7 @@ export function routeHandler(context: ServerFunctionContext, route: LazyServerRo
 
 /** What a route's definition settles for all of its requests. */
 interface RouteProgram {
+  get?: (call: RouteCall) => MaybePromise<Response>
   timeout: number | undefined
   /** The answer once the input is whole. */
   answer(call: RouteCall): MaybePromise<Response>
@@ -358,6 +361,8 @@ class RouteCall implements FunctionRequest {
     const { event } = this
     const { route } = this.#record
     if (program.timeout !== undefined) armDeadline(event, program.timeout)
+    if (program.get && this.request.method === "GET" && !eventInternals(event).deadline)
+      return this.#guarded(program.get(this))
     const body = takesBody(event, route.fn.raw)
     this.sent = new RouteInput(event, event.params ?? {}, route.path, body)
     const bytes = body ? sentBytes(event) : undefined
@@ -420,7 +425,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   const statusOf = (current: number) => (current === 200 ? success : current)
   const encode = (value: unknown, on: HamurEvent) => routeJson(value, label, taintCheck(on, dev))
   const answerOf = (call: FunctionRequest, value: unknown, status: number, init: Headers | undefined): Response => {
-    const { event, request, failed } = call
+    const { event, request } = call
     if (isRedirect(value)) return redirectResponse(answerable(value, event, new URL(request.url)), new Headers(init))
     if (isActionFailure(value)) return answerOf(call, value.data, value.status, init)
     // `init` also holds what a cache fill wrote, which the request's event does not.
@@ -437,7 +442,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     if (isStreamResult(value)) {
       const taint = taintCheck(event, dev)
       const answer = streamAnswer(event, value, {
-        fail: (thrown) => failed(thrown, false),
+        fail: (thrown) => call.failed(thrown, false),
         encode: (item, root) => (root === "chunk" ? routeJson(item, label, taint) : JSON.stringify(item)),
       })
       const headers = new Headers(init)
@@ -490,7 +495,52 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     markCacheBypass(event, options.statusHeader)
     return ran(call, await run(event))
   }
+  // Check the loaded definition as well as the generated adapter. Hooks, rules and response
+  // processing stay on the normal plan. No context signal is exposed by these arrows.
+  const compiled =
+    !dev &&
+    meta?.bindGet &&
+    !meta.shared &&
+    !raw &&
+    !route.fn.middleware &&
+    !route.fn.authorize &&
+    options.method === "GET" &&
+    !options.middleware &&
+    !options.authorize &&
+    !options.input &&
+    !options.output &&
+    options.timeout === undefined &&
+    !cache &&
+    !context.serverTiming &&
+    !context.tracing
+      ? meta.bindGet(
+          options.handler as (input?: unknown) => unknown,
+          (event) => new RouteInput(event, event.params ?? {}, route.path, false).input,
+        )
+      : undefined
+  const refused = (error: unknown) => answeringThrow(withoutRewrite(error, label))
+  const returned = (value: unknown) => {
+    if (isRewrite(value)) throw withoutRewrite(value, label)
+    return identityStream(value)
+  }
+  const get =
+    compiled &&
+    ((call: RouteCall) => {
+      let value: unknown
+      try {
+        value = compiled(call.event, call.request.url)
+        if (isThenable(value))
+          return Promise.resolve(value)
+            .then(returned, refused)
+            .then((result) => ran(call, result))
+        value = returned(value)
+      } catch (error) {
+        value = refused(error)
+      }
+      return ran(call, value)
+    })
   return {
+    get,
     timeout: options.timeout,
     answer(call) {
       const sent = call.sent!

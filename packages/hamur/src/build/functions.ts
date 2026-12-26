@@ -1207,6 +1207,7 @@ export function serverNaming(
   found: ServerFunctionFile,
   baseURL: string,
   entries: ReadonlyMap<string, EntriesHandler> = new Map(),
+  compiled?: ReadonlyMap<string, string>,
 ): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
@@ -1225,7 +1226,9 @@ export function serverNaming(
         ...(entries.has(id) ? { entries: entries.get(id) } : {}),
       })
       const load = loader(chain)
-      return `__hamurName(${name}, ${load ? `{ ...${meta}, shared: ${load} }` : meta});`
+      const get = compiled?.get(name)
+      const extra = load ? `shared: ${load}` : get ? `bindGet: ${get}` : undefined
+      return `__hamurName(${name}, ${extra ? `{ ...${meta}, ${extra} }` : meta});`
     }),
     "",
   ].join("\n")

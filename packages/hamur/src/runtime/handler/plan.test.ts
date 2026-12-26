@@ -32,7 +32,7 @@ import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../../server/event.ts"
 import { eventHandler } from "../../server/handler.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
-import { defineHandler, type HandlerContext } from "../function.ts"
+import { defineHandler, nameServerFunction, type HandlerContext } from "../function.ts"
 import { fromNodeHandler } from "../../server/node-handler.ts"
 import type { HamurServer } from "../../server/plugin.ts"
 import { getRouteRules } from "../../server/route-rules.ts"
@@ -1356,4 +1356,48 @@ test("only JSON reaches a JSON route and cross-origin forms still stop at the or
   for (const type of ["text/plain", "multipart/form-data; boundary=a", "application/x-www-form-urlencoded"]) {
     expect((await send(type)).status).toBe(403)
   }
+})
+
+test("the compiled GET binds once, honors hooks and defers to middleware on the loaded definition", async () => {
+  const bound: string[] = []
+  const ran: string[] = []
+  const guard = defineMiddleware({ server: () => ({ allowed: false }) })
+  const { fetch, setupContext } = await served({
+    serverRoutes: ["open", "guarded"].map((name) => {
+      const path = "/api/" + name
+      const fn = defineHandler({
+        method: "GET",
+        route: path,
+        ...(name === "guarded" ? { middleware: [guard] } : {}),
+        handler: () => ({ allowed: true }),
+      })
+      nameServerFunction(fn, {
+        id: name,
+        label: name,
+        url: path,
+        bindGet: (handler) => {
+          bound.push(name)
+          return () => {
+            ran.push(name)
+            return handler()
+          }
+        },
+      })
+      return {
+        name,
+        path,
+        method: "GET",
+        fn: { id: name, name, file: "server/routes.ts", export: name, raw: false },
+        handler: async () => ({ default: fn }),
+      }
+    }),
+  })
+  expect(await (await fetch(get("/api/open"))).json()).toEqual({ allowed: true })
+  setupContext.hooks.hook("beforeResponse", (_, response) => {
+    response.headers.set("x-hook", "active")
+  })
+  expect((await fetch(get("/api/open"))).headers.get("x-hook")).toBe("active")
+  expect(await (await fetch(get("/api/guarded"))).json()).toEqual({ allowed: false })
+  expect(bound).toEqual(["open"])
+  expect(ran).toEqual(["open", "open"])
 })
