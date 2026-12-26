@@ -4,7 +4,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { Dialog } from '@base-ui/react/dialog'
 import { createRenderer } from '#test-utils'
-import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 
 /**
  * The behavior tests of TreeSelect. Upstream has no tree select, so this file is the spec
@@ -510,6 +510,16 @@ describe('<TreeSelect />', () => {
       const order = visible()
       expect(order.indexOf(valueOf(next))).toBe(order.indexOf(valueOf(highlighted)) + 1)
       expect(highlighted).not.toHaveAttribute('data-highlighted')
+      expect(input()).toHaveFocus()
+    })
+
+    it('keeps the query when Escape cancels an IME candidate', async () => {
+      const { user } = await render(<Picker input />)
+      await open(user)
+      await waitFor(() => expect(input()).toHaveFocus())
+      await user.keyboard('api')
+      await fireEvent.keyDown(input(), { key: 'Escape', isComposing: true })
+      expect(input().value).toBe('api')
       expect(input()).toHaveFocus()
     })
 
