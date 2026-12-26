@@ -1,11 +1,20 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2173 } from "../../../shared/diagnostics/texts/server.ts"
+import { stringifyBuiltIn } from "../../../shared/stringify.ts"
+import type { CacheEntry, CachedResponse } from "../../cache.ts"
 import { MemoryCacheIndex } from "../../cache-generation.ts"
 import { evictsEntries, inProcessLease, leasedDriver, namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 
+export type MemoryResponse = CacheEntry<CachedResponse> & { memoryGeneration?: number }
+
+interface ResponseRecord {
+  entry: MemoryResponse
+  byteLength: number
+}
+
 interface Entry {
-  value: Uint8Array
+  value: Uint8Array | ResponseRecord
   expires?: number
   mtime: number
 }
@@ -41,7 +50,31 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
   return memoryStore(options).driver
 }
 
-/** Only the implicit mount keeps the private reader. Driver calls always copy bytes out. */
+function raw(value: ResponseRecord): Uint8Array {
+  return encoder.encode(stringifyBuiltIn(value.entry))
+}
+
+function snapshot(entry: MemoryResponse): ResponseRecord {
+  const { value, tags, life } = entry
+  // Charge the owned buffer, two bytes per code unit and space for the fixed fields and tuple slots.
+  let byteLength = value.body.byteLength + 256 + value.statusText.length * 2
+  for (const [name, text] of value.headers) byteLength += 96 + (name.length + text.length) * 2
+  if (tags) for (const [tag] of tags) byteLength += 96 + tag.length * 2
+  if (life) byteLength += 64
+  return { entry: copyResponse(entry), byteLength }
+}
+
+/** The miss and each hit can expose their bytes through the held response body. */
+function copyResponse(entry: MemoryResponse): MemoryResponse {
+  const { value, tags, life } = entry
+  const copy = { ...entry, value: { ...value, body: new Uint8Array(value.body) } }
+  copy.value.headers = value.headers.map(([name, text]) => [name, text])
+  if (tags) copy.tags = tags.map(([tag, expire, stale]) => [tag, expire, stale])
+  if (life) copy.life = [...life]
+  return copy
+}
+
+/** Only the implicit mount keeps the private operations. Driver calls always copy bytes out. */
 export function memoryStore(options: MemoryDriverOptions) {
   const max = options?.max
   if (max !== undefined && (!Number.isInteger(max) || max < 1))
@@ -75,7 +108,7 @@ export function memoryStore(options: MemoryDriverOptions) {
     swept = now
     for (const [key, entry] of entries) if (entry.expires !== undefined && entry.expires <= now) drop(key)
   }
-  const store = (key: string, value: Uint8Array, expires: number | undefined) => {
+  const store = (key: string, value: Entry["value"], expires: number | undefined) => {
     sweep()
     if (maxBytes !== undefined && value.byteLength > maxBytes) return drop(key)
     // Retain before dropping the old copy so a rewrite keeps its expiration generation.
@@ -100,7 +133,7 @@ export function memoryStore(options: MemoryDriverOptions) {
     },
     async getItem(key) {
       const entry = live(key)
-      return entry && entry.value.slice()
+      return entry && (entry.value instanceof Uint8Array ? entry.value.slice() : raw(entry.value))
     },
     async setItem(key, value, expires) {
       // `slice()` of a Node `Buffer` shares its memory; the constructor copies.
@@ -123,13 +156,15 @@ export function memoryStore(options: MemoryDriverOptions) {
       if (!entry) return undefined
       return {
         mtime: new Date(entry.mtime),
-        size: entry.value.byteLength,
+        size: entry.value instanceof Uint8Array ? entry.value.byteLength : raw(entry.value).byteLength,
         ...(entry.expires === undefined ? {} : { expires: entry.expires }),
       }
     },
     async increment(key, by, expires) {
       const entry = live(key)
-      const text = entry && decoder.decode(entry.value)
+      const value = entry?.value
+      if (value && !(value instanceof Uint8Array)) return undefined
+      const text = value && decoder.decode(value)
       if (text !== undefined && !INTEGER.test(text)) return undefined
       const next = (text === undefined ? 0 : Number(text)) + by
       if (!Number.isSafeInteger(next) || (text !== undefined && !Number.isSafeInteger(Number(text)))) return undefined
@@ -142,9 +177,13 @@ export function memoryStore(options: MemoryDriverOptions) {
       max === undefined && maxBytes === undefined
         ? leasedDriver(driver, inProcessLease(driver))
         : evictsEntries(driver),
-    counter(key: string) {
+    async write(key: string, entry: MemoryResponse, expires: number | undefined) {
+      store(key, snapshot(entry), expires)
+    },
+    read(key: string) {
       const entry = live(key)
       if (!entry) return undefined
+      if (!(entry.value instanceof Uint8Array)) return copyResponse(entry.value.entry)
       // Only canonical integers can skip the payload decoder. A raw write may contain any payload.
       if (entry.value.byteLength > 17) return null
       const text = decoder.decode(entry.value)

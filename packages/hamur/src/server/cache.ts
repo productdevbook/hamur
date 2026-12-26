@@ -59,7 +59,15 @@ import {
   withSessionHeaders,
   type SessionHeader,
 } from "./session.ts"
-import { memoryCounters, memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
+import {
+  memoryValues,
+  memoryResponse,
+  writeMemoryResponse,
+  memoryMountHalfCap,
+  namedMount,
+  storageMountDriver,
+  useStorage,
+} from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
 import { askerOf, callerChain, callerOf, linkRequest, runningFor } from "./telemetry/request-id.ts"
@@ -573,7 +581,7 @@ async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   })
   if (pending) await Promise.all(pending)
   const base = providerMount("cache:tags")
-  const local = memoryCounters(base, keys)
+  const local = memoryValues(base, keys)
   const items = local ? undefined : await useStorage(base).getItems(keys)
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
@@ -1323,10 +1331,10 @@ export function createCache<T>(
 
   /** Runs `work` on every tier, or on `only`; a failed tier does not stop the others, and the first failure is thrown once all have settled. */
   async function everyTier(
-    work: (storage: ReturnType<typeof useStorage>) => Promise<unknown>,
+    work: (storage: ReturnType<typeof useStorage>, base: string) => Promise<unknown>,
     only?: string[],
   ): Promise<void> {
-    const results = await Promise.allSettled((only ?? tiers()).map((base) => work(useStorage(base))))
+    const results = await Promise.allSettled((only ?? tiers()).map((base) => work(useStorage(base), base)))
     const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected")
     if (failed) throw failed.reason
   }
@@ -1413,14 +1421,45 @@ export function createCache<T>(
       : entry
   }
 
+  // Multiple tiers can pass the stored object to another driver. Hooks can retain or change the graph.
+  const http = valid === isCachedResponse && !getMaxAge
+  function canUseRecords() {
+    if (!http || (fixed && fixed.length !== 1)) return false
+    try {
+      return !("serialize" in options || "deserialize" in options || "validate" in options)
+    } catch {
+      return false
+    }
+  }
+
+  function write(base: string, key: string, entry: Entry<unknown>, ttl: number | undefined, serialized?: true) {
+    const storage = useStorage(base)
+    const value = forTier(base, key, entry)
+    const lifetime = ttl === undefined ? undefined : { ttl }
+    if (
+      !serialized &&
+      canUseRecords() &&
+      isCachedResponse(entry.value) &&
+      (entry.tags === undefined || storedTags(entry.tags)) &&
+      (entry.life === undefined || storedLife(entry.life)) &&
+      Number.isFinite(entry.mtime)
+    ) {
+      const writing = writeMemoryResponse(base, key, value as Entry<CachedResponse>, lifetime)
+      if (writing) return writing
+    }
+    return storage.setItem(key, value, lifetime)
+  }
+
   type Found = { entry: Entry<T>; tier: number; stored: unknown }
 
   /** The entry of the first tier that holds a valid one; a tier that fails to read is a `cache` error and the next is read. */
   async function read(key: string, fail: Fail): Promise<Found | undefined> {
     for (const [tier, base] of tiers().entries()) {
       let stored: unknown
+      let record
       try {
-        stored = await useStorage(base).getItem(key)
+        record = canUseRecords() ? memoryResponse(base, key) : undefined
+        stored = record ?? (await useStorage(base).getItem(key))
       } catch (error) {
         fail(error)
         continue
@@ -1432,7 +1471,7 @@ export function createCache<T>(
         expiredSince(key, (stored as { memoryGeneration?: number }).memoryGeneration ?? 0)
       )
         stored = { ...stored, expired: true }
-      const entry = check(stored, fail)
+      const entry = check(stored, fail, record !== undefined)
       if (entry) return { entry, tier, stored }
     }
     return undefined
@@ -1479,24 +1518,28 @@ export function createCache<T>(
     }
   }
 
-  function check(entry: unknown, fail: Fail): Entry<T> | undefined {
-    if (typeof entry !== "object" || entry === null || !Object.hasOwn(entry, "value")) return undefined
+  function check(entry: unknown, fail: Fail, trusted: boolean): Entry<T> | undefined {
+    if (!trusted && (typeof entry !== "object" || entry === null || !Object.hasOwn(entry, "value"))) return undefined
     const { value, mtime, tags, life, expired } = entry as Entry<unknown>
-    if (tags !== undefined && !storedTags(tags)) return undefined
-    if (life !== undefined && !storedLife(life)) return undefined
-    if (expired !== undefined && expired !== true) return undefined
-    if (typeof mtime !== "number" || !Number.isFinite(mtime)) return undefined
+    if (!trusted) {
+      if (tags !== undefined && !storedTags(tags)) return undefined
+      if (life !== undefined && !storedLife(life)) return undefined
+      if (expired !== undefined && expired !== true) return undefined
+      if (typeof mtime !== "number" || !Number.isFinite(mtime)) return undefined
+    }
+    // A proxy can supply a hook even if the property check missed it.
     let revived: unknown = value
     if (options.deserialize) {
       try {
         revived = options.deserialize(value)
+        trusted = false
       } catch (error) {
         fail(error)
         return undefined
       }
     }
-    if (!valid(revived)) return undefined
-    const found: Entry<T> = { value: revived, mtime, tags, life, ...(expired ? { expired } : {}) }
+    if (!trusted && !valid(revived)) return undefined
+    const found: Entry<T> = { value: revived as T, mtime, tags, life, ...(expired ? { expired } : {}) }
     if (options.validate) {
       let ok: unknown
       try {
@@ -1564,15 +1607,7 @@ export function createCache<T>(
       if (watcher.moved() || skipsCaches(event)) return undefined
       const entry: Entry<T> = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
       const ttl = lifeTtl(s, undefined)
-      await lateWrite(
-        Promise.all(
-          tiers().map((base) =>
-            useStorage(base)
-              .setItem(key, forTier(base, key, entry), ttl === undefined ? undefined : { ttl })
-              .catch(fail),
-          ),
-        ),
-      )
+      await lateWrite(Promise.all(tiers().map((base) => write(base, key, entry, ttl).catch(fail))))
       return entry
     } catch (error) {
       fail(error)
@@ -1613,10 +1648,10 @@ export function createCache<T>(
   }
 
   /** What storage gets for `value`; `undefined` when `serialize` throws, which is a `cache` error and leaves the fill unstored. */
-  function stash(value: T, fail: Fail): { value: unknown } | undefined {
+  function stash(value: T, fail: Fail): { value: unknown; serialized?: true } | undefined {
     if (!options.serialize) return { value }
     try {
-      return { value: options.serialize(value) }
+      return { value: options.serialize(value), serialized: true }
     } catch (error) {
       fail(error)
       return undefined
@@ -1745,13 +1780,7 @@ export function createCache<T>(
             const change = beginChange((other) => other === key)
             run.writing = Promise.all(
               tiers().map((base) =>
-                useStorage(base)
-                  .setItem(
-                    key,
-                    forTier(base, key, { ...written, value: stored.value }),
-                    ttl === undefined ? undefined : { ttl },
-                  )
-                  .catch(fail),
+                write(base, key, { ...written!, value: stored.value }, ttl, stored.serialized).catch(fail),
               ),
             ).finally(() => endChange(change))
             await run.writing
@@ -2039,13 +2068,14 @@ export function createCache<T>(
     try {
       await lateWritesSettled()
       await detach(match)
-      await everyTier(async (storage) => {
+      await everyTier(async (storage, base) => {
         const keys = prefix ? await storage.getKeys(key) : [key]
         await Promise.all(
           keys.map(async (item) => {
             const seen = generation
             const open = [...removals].filter((removal) => !removal.done)
-            const entry = await storage.getItem(item)
+            const record = canUseRecords() ? memoryResponse(base, item, storage) : undefined
+            const entry = record ?? (await storage.getItem(item))
             if (typeof entry !== "object" || entry === null || !Object.hasOwn(entry, "value")) return
             const { life } = entry as Entry<unknown>
             const ttl = lifeTtl(s, storedLife(life) ? life : undefined)
@@ -2056,7 +2086,9 @@ export function createCache<T>(
               )
             )
               return
-            await lateWrite(storage.setItem(item, { ...entry, expired: true }, ttl === undefined ? undefined : { ttl }))
+            const lifetime = ttl === undefined ? undefined : { ttl }
+            const writing = record && writeMemoryResponse(base, item, { ...record, expired: true }, lifetime)
+            await lateWrite(writing ?? storage.setItem(item, { ...entry, expired: true }, lifetime))
           }),
         )
       })
