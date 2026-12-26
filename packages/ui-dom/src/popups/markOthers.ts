@@ -13,6 +13,7 @@ interface MarkOthersOptions {
 }
 
 const markerName = 'data-base-ui-inert'
+const liveSelector = '[aria-live="polite" i], [aria-live="assertive" i]'
 
 let ariaHiddenCounterMap = new WeakMap<Element, number>()
 let originalAriaHidden = new WeakMap<Element, string>()
@@ -104,7 +105,7 @@ function applyAttributeToOthers(
   const markedElements: Element[] = []
 
   if (ariaHidden) {
-    const ariaLiveElements = correctElements(body, Array.from(body.querySelectorAll('[aria-live]')))
+    const ariaLiveElements = correctElements(body, Array.from(body.querySelectorAll(liveSelector)))
     const controlElements = avoidElements.concat(ariaLiveElements)
     const controlTargets = collectOutsideElements(
       body,
@@ -212,7 +213,7 @@ function getOpenShadowRoots(targets: Element[]): ShadowRoot[] {
 /** The elements of `root`'s tree outside the kept ones, live regions left out. */
 function collectInertTargets(root: ParentNode, targets: Element[]): Element[] {
   const avoidElements = correctElementsDeep(root, targets)
-  const liveElements = correctElementsDeep(root, Array.from(root.querySelectorAll('[aria-live]')))
+  const liveElements = correctElementsDeep(root, Array.from(root.querySelectorAll(liveSelector)))
   const controlElements = avoidElements.concat(liveElements)
   return collectOutsideElements(root, buildKeepSet(controlElements), new Set<Node>(controlElements))
 }

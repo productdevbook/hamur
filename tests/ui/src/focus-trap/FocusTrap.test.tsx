@@ -693,6 +693,16 @@ describe('<FocusTrap />', () => {
       expect(isUnmarked(byId('name'))).toBe(true)
     })
 
+    it('marks a background carousel with announcements switched off', async () => {
+      const carousel = addToBody('carousel')
+      carousel.setAttribute('aria-live', 'off')
+      carousel.appendChild(document.createElement('button'))
+      await render(<Page />)
+      await waitFor(() => expect(isMarked(byId('before'))).toBe(true))
+
+      expect(isMarked(carousel)).toBe(true)
+    })
+
     it('leaves a live region alone', async () => {
       await render(<Page />)
       await waitFor(() => {
