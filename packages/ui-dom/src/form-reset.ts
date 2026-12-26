@@ -90,7 +90,7 @@ export class FormReset extends ResetBinding {
 
 export function formOwner(root: Element, id?: string) {
   const native = (root as HTMLInputElement).form
-  if (!id) return root.tagName === 'INPUT' ? native : (native ?? closest(root, 'form'))
+  if (!id) return native ?? closest(root, 'form')
   const scope = root.getRootNode() as Document | ShadowRoot
   const form = native?.getRootNode?.() === scope ? native : scope.getElementById?.(id)
   return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null

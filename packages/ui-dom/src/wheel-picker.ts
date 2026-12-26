@@ -463,7 +463,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   let settled: ScrollSettledWatch | null = null
   let repaired: { from: unknown; to: unknown } | null = null
   let scheduled: 'smooth' | 'instant' | null = null
-  let gestureStops: (() => void)[] = []
+  const gestureStops: (() => void)[] = []
   const frame = new Frame()
 
   // -------------------------------------------------------------------------------------------
@@ -648,7 +648,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   // The reader's scroll
 
   const endGesture = () => {
-    for (const stop of gestureStops.splice(0)) stop()
+    for (const stop of gestureStops) stop()
+    gestureStops.length = 0
     gesture = null
     if (drag.stop()) set('dragging', false)
     rest()
@@ -662,6 +663,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     restTop = null
     setScrolling(true)
     if (started || !column) return
+    const control = input ?? column
     gestureStops.push(
       addEventListener(
         ownerDocument(column),
@@ -671,9 +673,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         },
         true,
       ),
+      onFormSubmit(control, () => formOwner(control, options.form), settle),
     )
-    const control = input ?? column
-    gestureStops.push(onFormSubmit(control, () => formOwner(control, options.form), settle))
   }
 
   /** The reader took over the column's own scroll. */
