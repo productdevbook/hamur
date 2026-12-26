@@ -898,6 +898,13 @@
         "0.1.3": "8e78403fbb4ae8d1622650ea233fb193d38e2f72c8a688406909ee2da69b04c9"
       }
     },
+    "save-bar": {
+      "version": "0.1.0",
+      "hash": "19c4782451b0fbe197442352931c4064b8a7425f213c3c38b0d512f9aed84b95",
+      "versions": {
+        "0.1.0": "19c4782451b0fbe197442352931c4064b8a7425f213c3c38b0d512f9aed84b95"
+      }
+    },
     "scheduler": {
       "version": "0.1.3",
       "hash": "f5205aada901e455fb1869880d6a8ff2d673a216a5cd00bcb4fdc105ff7c5a61",
@@ -2256,6 +2263,13 @@
         "0.1.1": "945eef6e88d032f2fde2257ee36d1dfa66abbd26280fc19e6c7c0b2eb1b1e4d3",
         "0.1.2": "5f2faeea8ddc6d7f29e910d8db867f1168d76e91ed7d03e48b66a9c06abbb9d9",
         "0.1.3": "708d406fc4f895e1adb418506dfa25f2f24befcfd85d31b2834d8708ac5411b1"
+      }
+    },
+    "save-bar": {
+      "version": "0.1.0",
+      "hash": "5676101d24434a082b29704c06b1aeedea82fe94d30728448a36c89987b2e453",
+      "versions": {
+        "0.1.0": "5676101d24434a082b29704c06b1aeedea82fe94d30728448a36c89987b2e453"
       }
     },
     "scheduler": {
@@ -3618,6 +3632,13 @@
         "0.1.3": "1a8801235a8d2073659aa17a82f3fffbd87d06f07d0be44176cf1ad3f0dd813a"
       }
     },
+    "save-bar": {
+      "version": "0.1.0",
+      "hash": "107b04c051b045009c0ba2e9cacf22e312c09a2ef650ab3900f5e5ec9505ad75",
+      "versions": {
+        "0.1.0": "107b04c051b045009c0ba2e9cacf22e312c09a2ef650ab3900f5e5ec9505ad75"
+      }
+    },
     "scheduler": {
       "version": "0.1.3",
       "hash": "44f7b11464cc473d49aeb99127db1bc3d842f82c704fae85526358be50ef2ddb",
@@ -4978,6 +4999,13 @@
         "0.1.3": "85ec5f0e73b9e61ea667bd23f3f4488d399bacd0ce05099ac7ca1572a8da9aea"
       }
     },
+    "save-bar": {
+      "version": "0.1.0",
+      "hash": "088214e79668a0220b50bc155c479f934b472546859488d98f4b6bcd7e2d87fb",
+      "versions": {
+        "0.1.0": "088214e79668a0220b50bc155c479f934b472546859488d98f4b6bcd7e2d87fb"
+      }
+    },
     "scheduler": {
       "version": "0.1.3",
       "hash": "b55d82d452675662f61160e53ba3c0dfa0114cc12e2643582335833cd0c21c81",
@@ -6336,6 +6364,13 @@
         "0.1.1": "85966eeb494e69abcd5b6a3937ec7f7d15cd14109401b1728317648411b24449",
         "0.1.2": "a249fe14ba2c9765ba49047ece2a356cf3df00acbcde9fc3e7092eef2fff5c62",
         "0.1.3": "5d9e5838d788a858360eaac27712573ce265a96e87cbc83aeef55bddf92165ed"
+      }
+    },
+    "save-bar": {
+      "version": "0.1.0",
+      "hash": "6bb168f89cb780ca35cc0e9d08c1529f24cc361c4fab4f901c1f06def5c34dd5",
+      "versions": {
+        "0.1.0": "6bb168f89cb780ca35cc0e9d08c1529f24cc361c4fab4f901c1f06def5c34dd5"
       }
     },
     "scheduler": {
