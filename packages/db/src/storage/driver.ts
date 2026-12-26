@@ -54,7 +54,7 @@ function isDeadlock(error: unknown): boolean {
 const pause = (attempt: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.random() * 10 * attempt))
 
 /** Runs `work`, again after a deadlock the server broke (its transaction rolled back whole), up to `RETRIES` times. */
-async function retrying<T>(work: () => Promise<T>): Promise<T> {
+async function retrying<T>(work: () => PromiseLike<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await work()
