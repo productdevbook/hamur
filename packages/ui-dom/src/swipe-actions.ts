@@ -772,8 +772,6 @@ const button = (slot: 'action' | 'trigger') =>
   })
 
 const keyProp = () => /* @__PURE__ */ opt.value<string>({ internal: true })
-const sideProp = (doc: string) =>
-  /* @__PURE__ */ opt.enum(['start', 'end'] as const, { default: SWIPE_ACTIONS_DEFAULTS.side, doc })
 const buttonProps = () => ({
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,
@@ -840,7 +838,13 @@ export const swipeActionsPrimitive = /* @__PURE__ */ definePrimitive({
       state: rootState,
     }),
     actions: slot({
-      props: { key: keyProp(), side: sideProp('The side of the Content the Actions are on.') },
+      props: {
+        key: keyProp(),
+        side: /* @__PURE__ */ opt.enum(['start', 'end'] as const, {
+          default: SWIPE_ACTIONS_DEFAULTS.side,
+          doc: 'The side of the Content the Actions are on.',
+        }),
+      },
       attrs: {
         'data-side': (_, __, props) => props.side,
         'data-open': (state, _, props) => on(state.openSide === props.side),
@@ -882,7 +886,10 @@ export const swipeActionsPrimitive = /* @__PURE__ */ definePrimitive({
       props: {
         key: keyProp(),
         ...buttonProps(),
-        side: sideProp('The side the Trigger opens.'),
+        side: /* @__PURE__ */ opt.enum(['start', 'end'] as const, {
+          default: SWIPE_ACTIONS_DEFAULTS.side,
+          doc: 'The side the Trigger opens.',
+        }),
       },
       attrs: {
         'aria-expanded': (state, _, props) => String(state.openSide === props.side),

@@ -1,4 +1,5 @@
 /**
+ * The build omits static option descriptions from shipped JavaScript, as the size measurements do.
  * Shared tsdown settings for the packages that build with tsdown (core, dom, react-next, vue).
  *
  * Unbundled ESM: every source module becomes one `dist/<path>.js` plus its `.d.ts`, so a
@@ -7,6 +8,7 @@
  * `finalize.ts`, which also writes the publishable `dist/package.json`.
  */
 import type { UserConfig } from 'tsdown'
+import { optionDocs } from './option-docs.ts'
 
 export function packageConfig(options: {
   entry: string[]
@@ -14,6 +16,7 @@ export function packageConfig(options: {
 }): UserConfig {
   return {
     entry: options.entry,
+    plugins: [optionDocs],
     unbundle: true,
     format: 'esm',
     platform: 'neutral',

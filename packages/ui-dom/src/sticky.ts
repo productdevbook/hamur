@@ -257,8 +257,7 @@ export const stickyTags = { root: 'div' } as const
 const length = (description: string) => ({ description, type: 'length' })
 const ON_CONTAINER = 'Written on the scroll container, the document element\nfor the page.'
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const stickyDocs = {
+const createStickyDocs = () => ({
   component: 'Sticky',
   source: 'packages/ui-dom/src/sticky.ts',
   parts: {
@@ -293,7 +292,10 @@ export const stickyDocs = {
       },
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const stickyDocs = /* @__PURE__ */ createStickyDocs()
 
 /** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
 export const stickySamples = {

@@ -250,6 +250,7 @@ const ITEM: CollapsibleKind = {
     )
   },
   warn(state, _, props) {
+    if (process.env.NODE_ENV === 'production') return
     if (isKeepMountedIgnored(panelFlags(state, props).hiddenUntilFound, props.keepMounted)) {
       warn(
         'The `keepMounted={false}` prop on an `Accordion.Panel` is ignored when `hiddenUntilFound` is enabled on the panel or root, since the panel must remain mounted while closed.',

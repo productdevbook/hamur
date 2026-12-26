@@ -1236,8 +1236,7 @@ export const cameraCaptureSamples = {
   deviceId: [null, 'front'],
 }
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const cameraCaptureDocs = {
+const createCameraCaptureDocs = () => ({
   component: 'CameraCapture',
   source: 'packages/ui-dom/src/camera-capture.ts',
   parts: {
@@ -1341,7 +1340,10 @@ export const cameraCaptureDocs = {
       attributes: STATUS_ATTRIBUTES,
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const cameraCaptureDocs = /* @__PURE__ */ createCameraCaptureDocs()
 
 export const cameraCaptureTree: PartTree = {
   component: 'CameraCapture',

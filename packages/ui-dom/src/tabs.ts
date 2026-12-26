@@ -784,8 +784,7 @@ const cssVariable = (description: string) => ({ description, type: 'number' })
 const side = (name: string) =>
   `Indicates the distance on the ${name} side from the parent's container if the tab is active.`
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const tabsDocs = {
+const createTabsDocs = () => ({
   component: 'Tabs',
   source: 'packages/ui-dom/src/tabs.ts',
   parts: {
@@ -859,7 +858,10 @@ export const tabsDocs = {
       accepted: ['id'],
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const tabsDocs = /* @__PURE__ */ createTabsDocs()
 
 /** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
 export const tabsSamples = {

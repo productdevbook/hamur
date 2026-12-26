@@ -514,8 +514,7 @@ const part = (slot: string, name: string, description: string, accepted?: string
   accepted,
 })
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const clipboardDocs = {
+const createClipboardDocs = () => ({
   component: 'Clipboard',
   source: 'packages/ui-dom/src/clipboard.ts',
   parts: {
@@ -563,7 +562,10 @@ export const clipboardDocs = {
       'Shows the value as text; its children replace it.\nRenders a `<span>` element.',
     ),
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const clipboardDocs = /* @__PURE__ */ createClipboardDocs()
 
 /** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
 export const clipboardSamples = {

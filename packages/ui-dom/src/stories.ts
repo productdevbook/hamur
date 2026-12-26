@@ -876,8 +876,6 @@ const button = (slot: string) =>
     native: (_: unknown, props: { nativeButton?: boolean }) => props.nativeButton ?? true,
   })
 
-const indexProp = (doc: string) => /* @__PURE__ */ opt.number({ required: true, doc })
-
 const isCurrent = (state: StoriesView, options: StoriesOptions, props: IndexedPart) =>
   props.index === getStoriesIndex(state.value, options.count)
 
@@ -954,7 +952,12 @@ export const storiesPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     progress: slot({ attrs: { 'aria-hidden': 'true' } }),
     progressSegment: slot({
-      props: { index: indexProp('The index of the item the segment stands for, 0-based.') },
+      props: {
+        index: /* @__PURE__ */ opt.number({
+          required: true,
+          doc: 'The index of the item the segment stands for, 0-based.',
+        }),
+      },
       attrs: {
         'data-active': (state, options, props) => on(isCurrent(state, options, props)),
         'data-complete': (state, options, props) => on(isComplete(state, options, props)),
@@ -1010,7 +1013,10 @@ export const storiesPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     item: slot({
       props: {
-        index: indexProp('The index of the item, 0-based.'),
+        index: /* @__PURE__ */ opt.number({
+          required: true,
+          doc: 'The index of the item, 0-based.',
+        }),
         duration: /* @__PURE__ */ opt.number({
           doc: "The time the item is shown, in milliseconds. Overrides the Root's. A video or audio ends\nafter it, or at its own end if that comes first.",
         }),

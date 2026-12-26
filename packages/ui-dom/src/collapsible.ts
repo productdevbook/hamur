@@ -891,6 +891,7 @@ const COLLAPSIBLE: CollapsibleKind = {
   change: (context, open, reason, event, beforeWrite) =>
     context.change('open', open, { reason, event, beforeWrite }),
   warn(_, __, props) {
+    if (process.env.NODE_ENV === 'production') return
     if (props.hiddenUntilFound && props.keepMounted === false) {
       warn(
         'The `keepMounted={false}` prop on `Collapsible.Panel` is ignored when `hiddenUntilFound` is enabled, since the panel must remain mounted while closed.',

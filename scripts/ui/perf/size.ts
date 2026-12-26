@@ -1,4 +1,5 @@
 /**
+ * Every bundle uses the package build transform that omits static option descriptions.
  * Bundle size per component: min + gzip, framework runtime excluded (and measured separately).
  *
  * Every subpath of every column is bundled on its own (one Vite library build per subpath,
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { build, type Plugin } from 'vite'
 import { DEV_PREFIX } from '../../../packages/ui-core/src/primitive/dev'
+import { optionDocs } from '../release/option-docs'
 
 const DIR = dirname(fileURLToPath(import.meta.url))
 const OUT = resolve(DIR, '.size')
@@ -106,7 +108,7 @@ export async function bundle(
     root: DIR,
     configFile: false,
     logLevel: 'silent',
-    plugins,
+    plugins: [...plugins, optionDocs],
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
       __VUE_OPTIONS_API__: 'true',

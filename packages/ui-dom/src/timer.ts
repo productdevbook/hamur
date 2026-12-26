@@ -1068,8 +1068,6 @@ const isTriggerDisabled = (state: TimerView, options: TimerFlags, props: Trigger
   return !isTimerActionAvailable(props.action, snapshot.status, snapshot)
 }
 
-const unitProp = (doc: string) => /* @__PURE__ */ opt.value<TimerUnit>({ required: true, doc })
-
 const statusStyle = /* @__PURE__ */ styleToString(visuallyHidden as Record<string, unknown>)
 
 /**
@@ -1162,7 +1160,12 @@ export const timerPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     valueDrawn: slot({ attrs: { 'aria-hidden': 'true' } }),
     segment: slot({
-      props: { unit: unitProp('The unit the segment shows.') },
+      props: {
+        unit: /* @__PURE__ */ opt.value<TimerUnit>({
+          required: true,
+          doc: 'The unit the segment shows.',
+        }),
+      },
       attrs: {
         ...stateAttrs,
         'data-unit': (_, options, props) => (options.outside ? undefined : props.unit),
@@ -1189,7 +1192,10 @@ export const timerPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     segmentLabel: slot({
       props: {
-        unit: unitProp('The unit the label names.'),
+        unit: /* @__PURE__ */ opt.value<TimerUnit>({
+          required: true,
+          doc: 'The unit the label names.',
+        }),
         unitDisplay: /* @__PURE__ */ opt.enum(['long', 'short', 'narrow'] as const, {
           default: 'long',
           doc: 'The length of the word: "minutes", "min" or "m".',
@@ -1359,8 +1365,7 @@ const part = (
 
 const UNIT = { type: 'TimerUnit' }
 
-/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
-export const timerDocs = {
+const createTimerDocs = () => ({
   component: 'Timer',
   source: 'packages/ui-dom/src/timer.ts',
   parts: {
@@ -1461,7 +1466,10 @@ export const timerDocs = {
       accepted: ['aria-label', 'aria-labelledby'],
     },
   },
-}
+})
+
+/** The text of the docs data (`scripts/ui/docs/primitive.ts`): what the descriptors cannot hold. */
+export const timerDocs = /* @__PURE__ */ createTimerDocs()
 
 export const timerTree: PartTree = {
   component: 'Timer',

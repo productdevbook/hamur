@@ -1145,8 +1145,7 @@ const OVERFLOW = {
 const ORIENTATION = 'Indicates the orientation of the scrollbar.'
 const cssVariable = (description: string) => ({ description, type: 'number' })
 
-/** The docs data `scripts/ui/docs/primitive.ts` reads beside the descriptors (BN-445). */
-export const scrollAreaDocs = {
+const createScrollAreaDocs = () => ({
   component: 'ScrollArea',
   source: 'packages/ui-dom/src/scroll-area.ts',
   parts: {
@@ -1229,7 +1228,10 @@ export const scrollAreaDocs = {
       },
     },
   },
-}
+})
+
+/** The docs data `scripts/ui/docs/primitive.ts` reads beside the descriptors (BN-445). */
+export const scrollAreaDocs = /* @__PURE__ */ createScrollAreaDocs()
 
 /** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
 export const scrollAreaSamples = {
