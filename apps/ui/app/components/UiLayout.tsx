@@ -60,7 +60,7 @@ export function UiPager({
   next?: { href: string; label: string }
 }) {
   return (
-    <nav aria-label="Pagination" className="u-pager">
+    <nav aria-label="Styled component pages" className="u-pager">
       {prev && (
         <a href={prev.href} rel="prev">
           <span>Previous</span>

@@ -478,6 +478,24 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'landmarks') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['sidebar', 'pagination', 'data-table', 'toast']) {
+        const stage = await visit(fw, id, 1280)
+        if (id === 'sidebar') {
+          if (await stage.locator('main').count() || await stage.getByRole('navigation',{name:'Main',exact:true}).count()) failures.push(fw + ' sidebar')
+          if (process.env.PICTURES) {
+            const rect = (await stage.boundingBox())!
+            console.log('PIC ' + (await page.screenshot({clip:{...rect,height:130},type:'jpeg',quality:40})).toString('base64'))
+          }
+        }
+        if (id === 'toast' && !await page.locator('.cp-toasts[aria-label*="Site"]').count()) failures.push(fw + ' toast')
+        if (['pagination','data-table'].includes(id) && await page.locator('.u-pager[aria-label="Pagination"]').count()) failures.push(fw + ' ' + id)
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
