@@ -1,4 +1,4 @@
-import { namedDriver, DiagnosticError } from "hamur/server/internal"
+import { leasedDriver, namedDriver, DiagnosticError } from "hamur/server/internal"
 import { outsideTransaction } from "../runtime/database.ts"
 import type { Database, Dialect, Transaction } from "../types.ts"
 import { HAMUR_E5572 } from "../diagnostics/HAMUR_E5572.ts"
@@ -322,6 +322,27 @@ export function dbStorageDriver(
     }
   }
 
+  async function take(db: Database, key: string, holder: string, expires: number): Promise<boolean> {
+    const { t, key: k, value: v, expires: e, mtime: m } = names(db.dialect)
+    const now = Date.now()
+    const stored = rowKey(key)
+    const row = [stored, encoder.encode(holder), expires, now]
+    const insert = `INSERT INTO ${t} (${k}, ${v}, ${e}, ${m}) VALUES (?, ?, ?, ?)`
+    if (db.dialect !== "mysql")
+      return !!(await first(db, {
+        sql: `${insert} ON CONFLICT (${k}) DO UPDATE SET ${v} = EXCLUDED.${v}, ${e} = EXCLUDED.${e}, ${m} = EXCLUDED.${m} WHERE ${t}.${e} <= ? RETURNING 1 AS held`,
+        params: [...row, now],
+      }))
+    // MySQL assigns from left to right, so the expiry, which every part tests, changes last.
+    const sql = `${insert} ON DUPLICATE KEY UPDATE ${[v, m, e].map((column) => `${column} = IF(${e} <= ?, VALUES(${column}), ${column})`).join(", ")}`
+    await retrying(() => exec(db, { sql, params: [...row, now, now, now] }))
+    const kept = await first<{ value: unknown }>(db, {
+      sql: `SELECT ${v} AS value FROM ${t} WHERE ${k} = ?`,
+      params: [stored],
+    })
+    return !!kept && text(kept.value) === holder
+  }
+
   const driver: DbStorageDriver = {
     getItem: (key) => read(key),
     async setItem(key, value, expires) {
@@ -409,10 +430,26 @@ export function dbStorageDriver(
   }
 
   /** Every call runs outside the `db.transaction` its caller may be in (see `outsideTransaction`). */
-  const detached = {} as Record<string, unknown>
-  for (const [name, method] of Object.entries(driver)) {
-    detached[name] = (...args: unknown[]) =>
-      outsideTransaction(database(), () => (method as (...a: unknown[]) => Promise<unknown>)(...args))
-  }
-  return namedDriver("db", detached as unknown as DbStorageDriver)
+  const outside =
+    <A extends unknown[], R>(method: (...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> =>
+      outsideTransaction(database(), () => method(...args))
+  const detached = Object.fromEntries(
+    Object.entries(driver).map(([name, method]) => [name, outside(method as (...args: unknown[]) => Promise<unknown>)]),
+  ) as unknown as DbStorageDriver
+  return leasedDriver(namedDriver("db", detached), {
+    shared: true,
+    acquire: outside(async (key: string, holder: string, expires: number) => {
+      const db = await open()
+      const held = await take(db, key, holder, expires)
+      await sweep(db)
+      return held
+    }),
+    release: outside(async (key: string, holder: string) => {
+      const db = await open()
+      const { t, key: k, value: v } = names(db.dialect)
+      const sql = `DELETE FROM ${t} WHERE ${k} = ? AND ${v} = ?`
+      return (await exec(db, { sql, params: [base + key, encoder.encode(holder)] })).changes === 1
+    }),
+  })
 }

@@ -265,6 +265,57 @@ function locked<T>(driver: StorageDriver, key: string, work: () => Promise<T>): 
   return lock(key, work)
 }
 
+const warnedDrivers = new WeakSet<StorageDriver>()
+
+/** One `warn` per driver whose counters and leases hold in this process only. */
+function warnNotAtomic(driver: StorageDriver): void {
+  if (warnedDrivers.has(driver)) return
+  warnedDrivers.add(driver)
+  useLogger()
+    .child({ name: "hamur" })
+    .warn(diagnostic(HAMUR_W2032, { names: names.get(driver) ?? "a custom driver" }))
+}
+
+/** How a driver keeps a lease: the key holds a value of its holder, so nobody else removes it. Each call is one atomic step. */
+export interface StorageLease {
+  /** The lease holds for every process that uses the backend, not for this one only. */
+  shared: boolean
+  /** Writes `holder` at `key` until `expires`, unless a live item is there; true when it did. */
+  acquire(key: string, holder: string, expires: number): Promise<boolean>
+  /** Removes `key` when it holds `holder`; true when it did. */
+  release(key: string, holder: string): Promise<boolean>
+}
+
+const leases = new WeakMap<StorageDriver, StorageLease>()
+
+/** Gives a driver the lease `withLock` takes; a driver without one cannot hold a lock. */
+export function leasedDriver<D extends StorageDriver>(driver: D, lease: StorageLease): D {
+  leases.set(driver, lease)
+  return driver
+}
+
+/** The lease of a driver whose items only this process writes, under the lock of the driver and key. */
+export function inProcessLease(driver: StorageDriver): StorageLease {
+  return {
+    shared: false,
+    acquire(key, holder, expires) {
+      if (!driver.increment) warnNotAtomic(driver)
+      return locked(driver, key, async () => {
+        if ((await driver.getItem(key)) !== undefined) return false
+        await driver.setItem(key, encoder.encode(holder), expires)
+        return true
+      })
+    },
+    release: (key, holder) =>
+      locked(driver, key, async () => {
+        const bytes = await driver.getItem(key)
+        if (bytes === undefined || decoder.decode(bytes) !== holder) return false
+        await driver.removeItem(key)
+        return true
+      }),
+  }
+}
+
 /** What `<key>$` holds: the custom fields and the item's expiry, which it shares, so it ends with the item. */
 interface MetaRecord {
   fields: Record<string, unknown>
@@ -472,7 +523,6 @@ export function createStorage(driver: StorageDriver, mount?: string): Storage {
 }
 
 function buildStorage(driver: StorageDriver, mount?: string): Storage {
-  let warned = false
   const label = `storage${mount === undefined ? "" : ` ${JSON.stringify(mount)}`}`
 
   const readMany = (keys: string[]): Promise<Array<Uint8Array | undefined>> =>
@@ -556,12 +606,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
   }
 
   async function incrementInProcess(key: string, by: number, expires: number | undefined): Promise<number> {
-    if (!warned) {
-      warned = true
-      useLogger()
-        .child({ name: "hamur" })
-        .warn(diagnostic(HAMUR_W2032, { names: names.get(driver) ?? "a custom driver" }))
-    }
+    warnNotAtomic(driver)
     return locked(driver, key, async () => {
       const kept = await expiryOf(key)
       const bytes = kept === null ? undefined : await driver.getItem(key)
@@ -1051,6 +1096,33 @@ export async function storageMountDriver(
     encrypt: mounts.get(name)?.sealed === true,
     ...(evictingDrivers.has(driver) ? { evicts: true } : {}),
   }))
+}
+
+/** The lease of the driver mount `name` has now, over the keys of its `Storage`; `undefined` when the driver keeps none. Opens the mount; once the mount is retired the calls reject. */
+export async function mountLease(name: string): Promise<StorageLease | undefined> {
+  useStorage(name)
+  const { enter } = mounts.get(name)!
+  const lease = await enter?.(async (driver) => leases.get(driver))
+  if (!enter || !lease) return undefined
+  const run = (
+    operation: "acquire" | "release",
+    event: StorageEvent,
+    key: string,
+    work: (key: string) => Promise<boolean>,
+  ) =>
+    traced(name, operation, () =>
+      enter(async (driver) => {
+        const item = itemKey(key)
+        const done = await work(item)
+        if (done) announce(driver, event, item)
+        return done
+      }),
+    )
+  return {
+    shared: lease.shared,
+    acquire: (key, holder, expires) => run("acquire", "update", key, (item) => lease.acquire(item, holder, expires)),
+    release: (key, holder) => run("release", "remove", key, (item) => lease.release(item, holder)),
+  }
 }
 
 /** Half the `maxBytes` of mount `name` when its driver is a `memory` one with a byte cap, else `undefined`; opens the mount. */
