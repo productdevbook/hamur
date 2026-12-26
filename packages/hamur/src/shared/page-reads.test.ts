@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { missingParam, readInput, searchNames } from "./page-reads.ts"
+import { bindReadInput, missingParam, readInput, searchNames } from "./page-reads.ts"
 
 const p = (name: string) => ({ "~p": name })
 const s = (name: string) => ({ "~s": name })
@@ -46,4 +46,17 @@ test("searchNames gives each name the searchParam calls of the reads have once, 
     }),
   ).toEqual(["page", "tag", "after"])
   expect(searchNames(undefined)).toEqual([])
+})
+
+test("a read binding builds fresh records and identifies values borrowed from schemas", () => {
+  const bind = bindReadInput(JSON.parse('{"__proto__":{"~p":"id"},"nested":[{"~s":"tag"}]}'))
+  let borrowed = 0
+  const first = bind(place, () => borrowed++) as Record<string, unknown>
+  expect(Object.hasOwn(first, "__proto__")).toBe(true)
+  expect(first.__proto__).toBe("7")
+  expect(borrowed).toBe(1)
+  const second = bind({ params: { id: "8" }, search: { tag: "b" } }, () => borrowed++) as Record<string, unknown>
+  expect(second.nested).toEqual(["b"])
+  expect(second.nested).not.toBe(first.nested)
+  expect(borrowed).toBe(1)
 })

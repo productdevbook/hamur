@@ -160,15 +160,14 @@ async function steps(
   for (const [index, mod] of modules.entries()) {
     const match = to.matched[index]
     const page = () => pageNameOf(mod) ?? (match ? `route "${match.name}" (${match.path})` : "a page")
-    const metas = [
-      ...folderConfigsOf(mod)
-        .filter((config) => config.file === undefined || !rootFiles.has(config.file))
-        .map((config) => ({ meta: config.meta, where: () => config.file ?? page() })),
-      { meta: mod.meta, where: page },
-    ]
-    for (const { meta, where } of metas)
+    const append = (meta: unknown, where: () => string) => {
       for (const fn of metaMiddleware(meta, where))
         list.push({ name: fn.name || "inline", owner: index, load: async () => fn })
+    }
+    for (const config of folderConfigsOf(mod)) {
+      if (config.file === undefined || !rootFiles.has(config.file)) append(config.meta, () => config.file ?? page())
+    }
+    append(mod.meta, page)
   }
   return list
 }

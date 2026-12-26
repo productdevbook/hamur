@@ -1,3 +1,6 @@
+import { readKeys } from "../../server/memo.ts"
+import { transport } from "../../shared/payload-types.ts"
+import { keepsImports } from "../../shared/memo-import.ts"
 import { watchSlowRead } from "../../app/dev-warn.ts"
 import { createError } from "../../app/error.ts"
 import type { ReadContext, Reads } from "../../app/read.ts"
@@ -9,7 +12,7 @@ import { guardReadHeaders } from "../../server/read-headers.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
-import { missingParam, readInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
+import { missingParam, bindReadInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import type { Logger } from "../../log/logger.ts"
@@ -41,6 +44,7 @@ export interface ReadOwner {
   /** What each read calls, by its name. */
   calls: Readonly<Record<string, () => Promise<unknown>>>
   /** The name of the layout, when it is one. */
+  bindings: Record<string, ReturnType<typeof bindReadInput>>
   layout?: string
 }
 
@@ -88,27 +92,39 @@ const callsOf = (
   return calls
 }
 
-/** The layout, then the chain outermost first: each with reads. */
+const prepared = new WeakMap<object, ReadOwner>()
+
+/** The layout, then the chain outermost first. Only the descriptors live as long as their build records. */
 export function readOwners(chain: LazyRoute[], layout: string | undefined, layouts: LayoutMap): ReadOwner[] {
   const found: ReadOwner[] = []
+  const add = (
+    entry: LazyRoute | LayoutMap[string],
+    name: string,
+    component: () => Promise<unknown>,
+    layout?: string,
+  ) => {
+    if (!entry.reads) return
+    let owner = prepared.get(entry)
+    if (!owner || owner.name !== name) {
+      const calls = callsOf(entry.reads, entry.readHandlers, component)
+      const bindings: ReadOwner["bindings"] = Object.create(null)
+      for (const key of Object.keys(calls)) bindings[key] = bindReadInput(entry.reads[key]!.i)
+      owner = {
+        name,
+        file: layout === undefined ? pageFileOf(entry as LazyRoute) : "layout " + JSON.stringify(layout),
+        reads: entry.reads,
+        calls,
+        bindings,
+        layout,
+      }
+      if (keepsImports()) prepared.set(entry, owner)
+    }
+    if (Object.keys(owner.calls).length) found.push(owner)
+  }
   const shown = layout === undefined ? undefined : layouts[layout]
-  if (shown?.reads)
-    found.push({
-      name: `layout:${layout}`,
-      file: `layout ${JSON.stringify(layout)}`,
-      reads: shown.reads,
-      calls: callsOf(shown.reads, shown.readHandlers, shown),
-      layout: layout!,
-    })
-  for (const route of chain)
-    if (route.reads)
-      found.push({
-        name: route.name,
-        file: pageFileOf(route),
-        reads: route.reads,
-        calls: callsOf(route.reads, route.readHandlers, route.component),
-      })
-  return found.filter(({ calls }) => Object.keys(calls).length > 0)
+  if (shown) add(shown, "layout:" + layout, shown, layout)
+  for (const route of chain) add(route, route.name, route.component)
+  return found
 }
 
 /** The owners with the reads `picks` names alone; one left with none gives an empty outcome. */
@@ -181,17 +197,21 @@ export async function readsOf(
             param: JSON.stringify(missing),
             path: place.path,
           })
-    const input = readInput(record.i, place)
+    let owned = record.h !== undefined && !record.code && !transport.reducers.size
+    const input = owner.bindings[name]!(place, () => {
+      owned = false
+    })
     const called = stringify(input, "input")
     const key = `${record.h ?? `${owner.file}#${name}`}\0${called}`
     let pending = runs.get(key)
     const watch = context.devReads && watchRead(context.devReads, owner.name, name, input)
     const memoized = () => record.h !== undefined && internals.memo?.get(record.h)?.has(called) === true
-    const cache = pending || memoized() ? "hit" : "miss"
+    const cache = watch && (pending || memoized()) ? "hit" : "miss"
     if (!pending) {
       const init = record.h === undefined ? context.readContext(event) : { event }
       pending = watchSlowRead(name, owner.name, place.path, () =>
         owner.calls[name]!().then((fn) => {
+          if (owned) readKeys.set(init, { fn, input, key: called })
           const call = () => (fn as InProcess)(input, init)
           if (memoized()) return call()
           return context.tracedRead(event, { name, owner: owner.name, handler: (fn as InProcess).label }, call)
@@ -204,52 +224,55 @@ export async function readsOf(
   }
   const calls: { owner: ReadOwner; name: string; record: ReadRecord; value?: Promise<unknown> }[] = []
   for (const owner of owners)
-    for (const [name, record] of Object.entries(owner.reads))
-      if (Object.hasOwn(owner.calls, name)) calls.push({ owner, name, record })
+    for (const name of Object.keys(owner.calls)) calls.push({ owner, name, record: owner.reads[name]! })
   const release = guardStatic(context, event, () => owners.map(({ file }) => file))
   guardReadHeaders(event)
   const reading = startRun(event, true)
+  const eager: Promise<unknown>[] = []
+  const lazy: Promise<unknown>[] = []
+  let results: PromiseSettledResult<unknown>[]
   try {
     for (const call of calls) {
       if (call.record.lazy) continue
       call.value = withinPageRead(reading, false, async () => run(call.owner, call.name, call.record))
-      call.value.catch(() => {})
+      eager.push(call.value)
     }
     for (const call of calls) {
       if (!call.record.lazy) continue
       const done = guardLazyRead(context, event, () => call.owner.file)
       call.value = withinPageRead(reading, true, async () => run(call.owner, call.name, call.record))
       call.value.then(done, done)
+      lazy.push(call.value)
     }
-    const finished = Promise.allSettled(calls.map(({ value }) => value))
-    void finished.then(() => endRun(reading))
-    // Without lazy reads the page and the read guard wait for the same set of calls.
-    await (calls.some(({ record }) => record.lazy)
-      ? Promise.allSettled(calls.filter(({ record }) => !record.lazy).map(({ value }) => value))
-      : finished)
+    const holding = Promise.allSettled(eager)
+    if (lazy.length) void Promise.allSettled([...eager, ...lazy]).then(() => endRun(reading))
+    else void holding.then(() => endRun(reading))
+    results = await holding
   } finally {
     release()
   }
-  return Promise.all(
-    owners.map(async (owner): Promise<ReadOutcome> => {
-      const { name } = owner
-      const data: Record<string, unknown> = {}
-      for (const call of calls) {
-        if (call.owner !== owner) continue
-        let value: unknown = call.value
-        if (!call.record.lazy) {
-          try {
-            value = await call.value
-          } catch (error) {
-            if (!isRedirect(error) && !isRewrite(error)) return { name, type: "error", error }
-            value = error
-          }
-          if (isRedirect(value)) return { name, type: "redirect", redirect: value }
-          if (isRewrite(value)) return { name, type: "rewrite", rewrite: value }
-        }
-        data[call.name] = value
+  let index = 0
+  let next = 0
+  const outcomes: ReadOutcome[] = []
+  for (const owner of owners) {
+    const { name } = owner
+    const data: Record<string, unknown> = {}
+    let outcome: ReadOutcome | undefined
+    while (index < calls.length && calls[index]!.owner === owner) {
+      const call = calls[index++]!
+      const result = call.record.lazy ? undefined : results[next++]!
+      if (outcome) continue
+      if (!result) {
+        data[call.name] = call.value
+        continue
       }
-      return { name, type: "reads", data }
-    }),
-  )
+      const value = result.status === "rejected" ? result.reason : result.value
+      if (isRedirect(value)) outcome = { name, type: "redirect", redirect: value }
+      else if (isRewrite(value)) outcome = { name, type: "rewrite", rewrite: value }
+      else if (result.status === "rejected") outcome = { name, type: "error", error: value }
+      else data[call.name] = value
+    }
+    outcomes.push(outcome ?? { name, type: "reads", data })
+  }
+  return outcomes
 }

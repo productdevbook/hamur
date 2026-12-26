@@ -103,7 +103,9 @@ test("a route's chunk table is the table of its roots, for each chain, layout, n
   for (const [routes, layout, lost, slots] of cases) {
     const table = routeChunkTable(manifest, routes, layout, lost, slots, "shop")
     expect(table).toEqual(chunkTable(manifest, routeRoots(manifest, routes, layout, lost, slots).roots, [], "shop"))
-    expect(routeChunkTable(manifest, [...routes], layout, lost, [...slots], "shop")).toBe(table)
+    const again = routeChunkTable(manifest, [...routes], layout, lost, [...slots], "shop")
+    if (slots.length) expect(again).not.toBe(table)
+    else expect(again).toBe(table)
   }
   expect(routeChunkTable(manifest, chain, "guide", false, ["side"], "blog")).toEqual(
     chunkTable(manifest, routeRoots(manifest, chain, "guide", false, ["side"]).roots, [], "blog"),
@@ -353,4 +355,21 @@ test("an island page with a waiting island loads what preloads its imports, one 
   expect(js([])).not.toContain("/_hamur/island-waiting.js")
   expect(tableIslandKeys(keys, false, [], waits)).toContain("island-waiting")
   expect(tableIslandKeys(keys, false)).not.toContain("island-waiting")
+})
+
+test("only fixed route files are shared across requests", () => {
+  const chain = [route("docs")]
+  const base = routeAssets(manifest, chain, "guide")
+  expect(routeAssets(manifest, chain, "guide")).toBe(base)
+  expect(routeAssets({ ...manifest }, chain, "guide")).not.toBe(base)
+  expect(routeAssets(manifest, chain, "guide", true)).not.toBe(base)
+  expect(routeAssets(manifest, chain).js).not.toContain("/_hamur/layout.js")
+  const slots = () => routeAssets(manifest, chain, "guide", false, ["side"])
+  expect(slots()).not.toBe(slots())
+  const components = { js: ["/_hamur/page.js", "/_hamur/side.js"], css: ["page.css"] }
+  const page = () => routeAssets(manifest, chain, "guide", false, [], components)
+  expect(page()).not.toBe(page())
+  expect(page().js).toEqual(chunkClosure(manifest, [...routeRoots(manifest, chain, "guide").roots, ...components.js]))
+  expect(base.js).not.toContain("/_hamur/page.js")
+  expect(base.componentCss).toEqual([])
 })

@@ -314,47 +314,70 @@ function elementSlot(el: HeadElement): string | undefined {
   return slotOf(el.tagName.toLowerCase(), attrs)
 }
 
+type MetaInput = Pick<ReturnType<typeof split>, "key" | "priority" | "attrs"> & { group?: string }
+const fixedMeta = new WeakMap<HeadInput, MetaInput[]>()
+
+function metaInputs(entry: HeadInput): MetaInput[] {
+  const held = fixedMeta.get(entry)
+  if (held) return held.map((meta) => ({ ...meta, attrs: { ...meta.attrs } }))
+  const metas = (entry.meta ?? []).map((input) => {
+    const { key, priority, attrs } = split(input)
+    return { key, priority, attrs, group: key === undefined ? arrayableMetaKey(attrs) : undefined }
+  })
+  if (fixed.has(entry))
+    fixedMeta.set(
+      entry,
+      metas.map((meta) => ({ ...meta, attrs: { ...meta.attrs } })),
+    )
+  return metas
+}
+
+function metaGroups(metas: MetaInput[], fromServer: boolean) {
+  const groups = new Map<string, HeadTag[]>()
+  const rooted = new Set<string>()
+  for (const { attrs, group } of metas) {
+    if (group === undefined) continue
+    const name = (attrs.name ?? attrs.property)!
+    if (structuredRoot(name) === name) rooted.add(group)
+  }
+  for (const { attrs, priority, group } of metas) {
+    if (group === undefined) continue
+    const name = (attrs.name ?? attrs.property)!
+    const root = structuredRoot(name)
+    if (root !== undefined && !rooted.has(group)) {
+      ignoreStructured(name, root)
+      continue
+    }
+    const tags = groups.get(group)
+    const tag: HeadTag = { tag: "meta", attrs, priority }
+    if (fromServer) tag.server = true
+    if (tags) tags.push(tag)
+    else groups.set(group, [tag])
+  }
+  return groups
+}
+
 function resolveTags(entries: HeadInput[], server?: readonly boolean[]): HeadTag[] {
-  const slots = new Map<string, HeadTag[]>()
+  const slots = new Map<string, HeadTag | HeadTag[]>()
   let unkeyed = 0
   let fromServer = false
   const add = (kind: HeadTag["tag"], explicit: string | undefined, derived: string | undefined, value: HeadTag) => {
     const key = explicit ?? derived
     if (fromServer) value.server = true
-    slots.set(key === undefined ? `#${unkeyed++}` : `${kind}|${key}`, [value])
+    slots.set(key === undefined ? `#${unkeyed++}` : `${kind}|${key}`, value)
   }
   for (const [index, entry] of entries.entries()) {
     fromServer = server?.[index] === true
-    const metas = (entry.meta ?? []).map((input) => {
-      const { key, priority, attrs } = split(input)
-      return { key, priority, attrs, group: key === undefined ? arrayableMetaKey(attrs) : undefined }
-    })
-    const groups = new Map<string, HeadTag[]>()
-    const rooted = new Set<string>()
-    for (const { attrs, group } of metas) {
-      if (group === undefined) continue
-      const name = (attrs.name ?? attrs.property)!
-      if (structuredRoot(name) === name) rooted.add(group)
-    }
-    for (const { attrs, priority, group } of metas) {
-      if (group === undefined) continue
-      const name = (attrs.name ?? attrs.property)!
-      const root = structuredRoot(name)
-      if (root !== undefined && !rooted.has(group)) {
-        ignoreStructured(name, root)
-        continue
-      }
-      const tags = groups.get(group)
-      const tag: HeadTag = { tag: "meta", attrs, priority }
-      if (fromServer) tag.server = true
-      if (tags) tags.push(tag)
-      else groups.set(group, [tag])
-    }
+    const metas = metaInputs(entry)
+    const groups = metas.some((meta) => meta.group !== undefined) ? metaGroups(metas, fromServer) : undefined
     for (const { key, attrs, priority, group } of metas) {
       if (group === undefined) add("meta", key, metaKey(attrs), { tag: "meta", attrs, priority })
-      else if (groups.has(group)) {
-        slots.set(`meta|${group}`, groups.get(group)!)
-        groups.delete(group)
+      else {
+        const tags = groups?.get(group)
+        if (tags) {
+          slots.set("meta|" + group, tags)
+          groups!.delete(group)
+        }
       }
     }
     if (entry.base) {
@@ -404,7 +427,11 @@ function resolveTags(entries: HeadInput[], server?: readonly boolean[]): HeadTag
       })
     }
   }
-  return [...slots.values()].flat()
+  const tags: HeadTag[] = []
+  for (const slot of slots.values())
+    if (Array.isArray(slot)) tags.push(...slot)
+    else tags.push(slot)
+  return tags
 }
 
 const PARAM = /%([A-Za-z_][A-Za-z\d_]*)(?:\.([A-Za-z_][A-Za-z\d_]*))?/g
@@ -441,6 +468,7 @@ function paramsOf(entries: HeadInput[], site: SiteConfig | undefined): Params {
 
 /** The `%name` and `%name.sub` of `text`; every separator is left as a mark for `settleSeparators`. */
 function substitute(text: string, params: Params): { text: string; used: boolean } {
+  if (!text.includes("%")) return { text, used: false }
   let used = false
   const out = text.replace(PARAM, (whole, name: string, sub: string | undefined) => {
     if (name === "s") return whole
@@ -507,7 +535,12 @@ function paramTags(tags: HeadTag[], params: Params): HeadTag[] {
 }
 
 function resolveAttrs(entries: HeadInput[], field: "htmlAttrs" | "bodyAttrs"): Attrs {
-  return Object.assign({}, ...entries.map((entry) => entry[field] ?? {}))
+  const sources = []
+  for (const entry of entries) {
+    const given = entry[field]
+    if (given) sources.push(given)
+  }
+  return Object.assign({}, ...sources)
 }
 
 /** The attribute names only `server` entries set: the client never owns them, so they stay after hydration. */
@@ -587,8 +620,9 @@ function orderForDocument(tags: HeadTag[]): {
   }
   const byPriority = (list: HeadTag[]) => {
     if (list.length < 2) return list
-    const keys = new Map(list.map((t) => [t, orderKey(t)]))
-    return list.sort((a, b) => keys.get(a)! - keys.get(b)!)
+    const ranked = list.map((tag) => ({ tag, key: orderKey(tag) }))
+    ranked.sort((a, b) => a.key - b.key)
+    return ranked.map((item) => item.tag)
   }
   return {
     before: charset.concat(viewport, base),
@@ -776,7 +810,8 @@ function withSubresource(t: HeadTag, subresource: CreateHeadOptions["subresource
 /** A `script` with `src`, a `modulepreload` or a `preload` as `script`: what `script-src` governs. */
 function loadsScript(t: HeadTag): boolean {
   if (t.tag === "script") return !absent(t.attrs.src)
-  const rels = (linkRel(t) ?? "").toLowerCase().split(/\s+/)
+  if (t.tag !== "link") return false
+  const rels = linkRel(t)?.toLowerCase().split(/\s+/) ?? []
   return rels.includes("modulepreload") || (rels.includes("preload") && linkAs(t).trim().toLowerCase() === "script")
 }
 
@@ -785,18 +820,16 @@ export function scriptDigestsOf(render: HeadRender): readonly string[] {
   const found = written.get(render)
   if (!found) return []
   const { tags, subresource } = found
-  return [
-    ...new Set(
-      tags.flatMap((t) =>
-        loadsScript(t) &&
-        !absent(t.attrs.integrity) &&
-        (isPageScript(t) ||
-          subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity)
-          ? [`'${String(t.attrs.integrity)}'`]
-          : [],
-      ),
-    ),
-  ]
+  const digests = new Set<string>()
+  for (const t of tags) {
+    if (!loadsScript(t) || absent(t.attrs.integrity)) continue
+    if (
+      isPageScript(t) ||
+      subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity
+    )
+      digests.add(`'${String(t.attrs.integrity)}'`)
+  }
+  return [...digests]
 }
 
 /** The text of each executed inline `script` entry `render()` wrote, as written, for the hash policy. */
@@ -864,9 +897,9 @@ export function createHead({
 
   let originalTitle: string | undefined
   let documentNonce: string | undefined
-  const setAttrs: Record<"html" | "body", Map<string, string | null>> = { html: new Map(), body: new Map() }
+  const setAttrs: Partial<Record<"html" | "body", Map<string, string | null>>> = {}
   const adopted = { html: false, body: false }
-  const safeValues: Record<"html" | "body", Map<string, string>> = { html: new Map(), body: new Map() }
+  const safeValues: Partial<Record<"html" | "body", Map<string, string>>> = {}
   let last: AppliedState | undefined
   let scriptsApplied: (() => void) | undefined
 
@@ -901,7 +934,8 @@ export function createHead({
 
   function syncAttrs(which: "html" | "body", el: HeadElement | null, wanted: Attrs, safe: ReadonlySet<string>) {
     if (!el) return
-    const own = setAttrs[which]
+    const own = (setAttrs[which] ??= new Map())
+    const saved = (safeValues[which] ??= new Map())
     const fromServer = new Set<string>()
     if (!adopted[which]) {
       adopted[which] = true
@@ -911,7 +945,7 @@ export function createHead({
     }
     for (const [name, original] of [...own]) {
       if (name in wanted) continue
-      safeValues[which].delete(name.toLowerCase())
+      saved.delete(name.toLowerCase())
       if (original === null) el.removeAttribute(name)
       else el.setAttribute(name, trustedAttribute(which, name, original))
       own.delete(name)
@@ -921,8 +955,8 @@ export function createHead({
       if (!own.has(name)) own.set(name, el.getAttribute(name))
       const key = name.toLowerCase()
       if (safe.has(key)) {
-        const last = safeValues[which].get(key)
-        safeValues[which].set(key, value)
+        const last = saved.get(key)
+        saved.set(key, value)
         if (fromServer.has(key) || last === value) continue
       }
       if (el.getAttribute(name) !== value) el.setAttribute(name, trustedAttribute(which, name, value))
@@ -966,10 +1000,10 @@ export function createHead({
       const final = nonce ? tags.map((t) => (takesNonce(t) ? { ...t, attrs: { ...t.attrs, nonce } } : t)) : tags
       const { before, after, bodyOpen, bodyClose } = orderForDocument(final)
       const head = before.map(serialize)
-      const title = resolveTitle(clientInputs(), site)
-      const rest = after.map(serialize)
-      if (title !== undefined) rest.splice(titleIndex(after), 0, `<title>${escapeHtml(title)}</title>`)
-      head.push(...rest)
+      const title = resolveTitle(server.includes(true) ? clientInputs() : all, site)
+      for (const tag of after) head.push(serialize(tag))
+      if (title !== undefined)
+        head.splice(before.length + titleIndex(after), 0, "<title>" + escapeHtml(title) + "</title>")
       const result = {
         htmlAttrs: attrText(resolveAttrs(all, "htmlAttrs"), [], serverOnlyAttrs(all, server, "htmlAttrs")),
         head,

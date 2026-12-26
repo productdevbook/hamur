@@ -1,8 +1,16 @@
 import { expect, test } from "bun:test"
+import { keepImports, keepsImports } from "../shared/memo-import.ts"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
-import { definePlugin, pluginsRan, runAppPlugins, type AppPluginRecord, type ProvidesOf } from "./plugin.ts"
+import {
+  definePlugin,
+  pluginsRan,
+  runAppPlugins,
+  type AppPluginObject,
+  type AppPluginRecord,
+  type ProvidesOf,
+} from "./plugin.ts"
 import { createState } from "./state.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -348,4 +356,33 @@ test("an untyped plugin provides nothing, so it leaves the app context alone", (
   const merged = {} as AppContext & Merged
   same<Equal<typeof merged.state, AppContext["state"]>>()
   expect(typeof merged).toBe("object")
+})
+
+test("a prepared plugin reads hooks once for each app", async () => {
+  const prior = keepsImports()
+  let reads = 0
+  const created: number[] = []
+  const scheduled: number[] = []
+  const plugin: AppPluginObject = {
+    get parallel() {
+      scheduled.push(created.length)
+      return false
+    },
+    get hooks() {
+      const current = ++reads
+      return { "app:created": () => void created.push(current) }
+    },
+  }
+  const records = [record("live", plugin)]
+  keepImports(true)
+  try {
+    await runAppPlugins(records, app())
+    plugin.setup = () => void created.push(0)
+    await runAppPlugins(records, app())
+    expect(reads).toBe(2)
+    expect(created).toEqual([1, 0, 2])
+    expect(scheduled).toEqual([0, 1])
+  } finally {
+    keepImports(prior)
+  }
 })

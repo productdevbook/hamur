@@ -1,3 +1,4 @@
+import { keepsImports } from "../../shared/memo-import.ts"
 import type {
   AdapterServerEntry,
   Payload,
@@ -162,7 +163,6 @@ import {
   chunkTable,
   clientDocumentComponents,
   documentComponentAssets,
-  type DocumentComponentAssets,
   foreignIslandAssets,
   islandAssets,
   islandModules,
@@ -209,6 +209,8 @@ interface RouteTags {
   /** The scripts the document preloads, and `modulePreloads` of them. */
   modules: string[]
   preloads: string
+  entry: string
+  register: string
 }
 
 /** What a handler's form post leaves for the render of the page. */
@@ -271,7 +273,7 @@ export interface PageRenderContext {
   readonly metrics: ServerMetrics | undefined
   readonly serverTiming: boolean
   shellContext: (ShellContext & { step: typeof shellStep }) | undefined
-  assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
+  assetTagCache: WeakMap<ReturnType<typeof routeAssets>, Map<string, RouteTags>>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
   warnedSlots: Set<string>
   warnedSsr: Set<string>
@@ -364,21 +366,16 @@ const traceMeta = (trace: TraceState) =>
 /** A page's asset tags depend only on its route chain, layout and rendered islands unless they carry the request's nonce. */
 function routeAssetTags(
   context: PageRenderContext,
-  chain: LazyRoute[],
-  layout: string | undefined,
+  selected: ReturnType<typeof routeAssets>,
   nonce: string | undefined,
   bare: boolean,
-  lost = false,
-  slots: string[] = [],
   islandCss: string[] = [],
-  components?: DocumentComponentAssets,
   islandPage = false,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
-  const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
     const assets = {
-      ...routeAssets(manifest, chain, layout, lost, slots, components),
+      ...selected,
       islandCss,
       ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
     }
@@ -388,15 +385,27 @@ function routeAssetTags(
       assets: assetTags(assets, nonce, subresources),
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
+      entry: entryScript(manifest.entry, nonce, subresources),
+      register: entryScript(manifest.registerSW ?? "", nonce, subresources),
     }
   }
-  if (nonce || !leaf) return tagsOf()
-  let byLayout = assetTagCache.get(leaf)
-  if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
-  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}${components ? `\0components:${[...components.js, ...components.css].join("\0")}` : ""}`
-  let tags = byLayout.get(key)
-  if (!tags) byLayout.set(key, (tags = tagsOf()))
+  if (nonce || islandCss.length || !selected.fixed) return tagsOf()
+  let variants = assetTagCache.get(selected)
+  if (!variants) assetTagCache.set(selected, (variants = new Map()))
+  const key = islandPage ? "islands" : bare ? "bare" : "client"
+  let tags = variants.get(key)
+  if (!tags) variants.set(key, (tags = tagsOf()))
   return tags
+}
+
+const modulesByChain = new WeakMap<LazyRoute[], Awaited<ReturnType<typeof loadModules>>>()
+
+/** Keep only module namespaces. Loading folder configs also reads their current meta exports. */
+async function pageModules(chain: LazyRoute[]) {
+  if (!keepsImports() || chain.some((route) => route.folderConfig?.length)) return loadModules(chain)
+  let modules = modulesByChain.get(chain)
+  if (!modules) modulesByChain.set(chain, (modules = await loadModules(chain)))
+  return modules
 }
 
 /** What answers a URL no page matches; a marked request (the static 404 page) gets the root not-found component. */
@@ -559,7 +568,7 @@ export async function pageResponse(
   const full = isFullPayload(inputOf(event))
   const base = rule.ssr ?? (ssr || isFullRender(inputOf(event)))
   const shell = island || full ? undefined : knownShell(base, chain)
-  const modules = shell ?? (await loadModules(chain))
+  const modules = shell ?? (await pageModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
   if (dev) {
     for (const line of emptySlots(match)) {
@@ -764,9 +773,14 @@ export async function pageResponse(
     const done = () => void runningReads.delete(promise)
     promise.then(done, done)
   }
-  const deferred = loading
-    ? deferValues(readData, { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal })
-    : undefined
+  const deferred =
+    loading && readEntries.length
+      ? deferValues(
+          readData,
+          { timeout: streamTimeout, mask: maskRendered(event), signal: inputOf(event).signal },
+          readEntries,
+        )
+      : undefined
   let owned = false
   let unsettled: Set<number> | undefined
   try {
@@ -826,14 +840,15 @@ export async function pageResponse(
     if (formPost && !failure) event.response.status = formPost.status
     at(event, "render")
     const path = pathField(event, cached || cachesAnswers(rule) || undefined)
+    const hasReads = Object.keys(readData).length > 0
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
-      ...(Object.keys(readData).length ? { reads: readData } : {}),
+      ...(hasReads ? { reads: readData } : {}),
       state: {},
       config: configsOf(event).config,
       serverRendered,
-      ...(Object.keys(readData).length ? { loadedAt } : {}),
+      ...(hasReads ? { loadedAt } : {}),
       ...prerenderFields(inputOf(event)),
       ...(isDraftRequest(event) ? { draft: true } : {}),
       ...(await buildIdField()),
@@ -901,7 +916,7 @@ export async function pageResponse(
         loadAppRoot(appRootOf(appRoot, meta)),
         loadBoundaries(chain),
         loadTemplates(chain),
-        loadSlots(match),
+        match.slots?.length ? loadSlots(match) : [],
         dataOnlyAt === undefined ? undefined : loadPending(chain[dataOnlyAt]!),
       ])
       if (dataOnlyAt !== undefined) payload.dataOnly = chain[dataOnlyAt]!.name
@@ -1149,6 +1164,7 @@ export async function pageResponse(
     const components = documentNames.length
       ? documentComponentAssets(manifest, documentNames, !resumed && !unscripted && islandPage === undefined)
       : undefined
+    const selected = routeAssets(manifest, chain, layout, outlet, slotAssets, components)
     const pageChunks =
       unscripted || islandPage !== undefined
         ? undefined
@@ -1168,35 +1184,32 @@ export async function pageResponse(
           ? waitingOf(
               manifest,
               foreignRendered.lazy,
-              [
-                ...foreignAssets.js,
-                ...(triggered ? [] : routeAssets(manifest, chain, layout, outlet, slotAssets, components).js),
-              ],
+              [...foreignAssets.js, ...(triggered ? [] : selected.js)],
               true,
               subresources.crossOrigin,
             )
           : undefined
+    const fixedScripts = scriptHashes?.length === 0 ? ([] as string[]) : undefined
+    const addHash = (hash: string) => {
+      fixedScripts?.push(hash)
+      scriptHashes!.push(hash)
+    }
     const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
-    if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
-    if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
+    if (rulesText && scriptHashes) addHash(await (speculationHashes[kind] ??= cspHash(rulesText)))
+    if (triggered && scriptHashes) addHash(await (pageContext.triggerHash ??= cspHash(triggered)))
     // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
     const restoreText =
       serverRendered && !unscripted && islandPage === undefined && !triggered
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
-    if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    if (restoreText && scriptHashes) addHash(await scrollRestoreHash(restoreText))
     const tapsText =
       unscripted || triggered || !(serverRendered || islandPage)
         ? undefined
         : pageContext.heldTaps?.[islandPage ? "islands" : "page"]
-    if (tapsText && scriptHashes) scriptHashes.push(await scrollRestoreHash(tapsText))
-    const policyAssets = () => {
-      const { entry, js } = islandPage
-        ? (shipped ?? { entry: "", js: [] })
-        : routeAssets(manifest, chain, layout, outlet, slotAssets, components)
-      return { entry, js: foreignAssets?.entry ? [...js, foreignAssets.entry] : js }
-    }
+    if (tapsText && scriptHashes) addHash(await scrollRestoreHash(tapsText))
+    const sources = islandPage ? (shipped ?? { entry: "", js: [] }) : selected
     const policy =
       mode &&
       (await documentPolicy(
@@ -1207,19 +1220,16 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        policyAssets(),
+        foreignAssets?.entry ? { entry: sources.entry, js: [...sources.js, foreignAssets.entry] } : sources,
         !bare,
+        fixedScripts,
       ))
     const routeTags = routeAssetTags(
       pageContext,
-      chain,
-      layout,
+      selected,
       nonce,
       bare || islandPage !== undefined || triggered !== "",
-      outlet,
-      slotAssets,
       (shipped ?? foreignAssets)?.css,
-      components,
       islandPage !== undefined,
     )
     const registration = bare ? undefined : registrationOf(manifest)
@@ -1261,7 +1271,7 @@ export async function pageResponse(
             ...(registration
               ? [
                   ...(baseField.baseURL === undefined ? [] : [payloadTag(event, url, baseField, nonce, app)]),
-                  entryScript(manifest.registerSW!, nonce, subresources),
+                  routeTags.register,
                 ]
               : []),
             ...documentHead.bodyClose,
@@ -1298,7 +1308,7 @@ export async function pageResponse(
               envScript(env, nonce, taintCheck(event, dev), appId),
               ...(preloads ? [preloads] : []),
               entryScript(shipped.entry, nonce, subresources),
-              entryScript(manifest.registerSW ?? "", nonce, subresources),
+              routeTags.register,
               ...documentHead.bodyClose,
             ]
           : [
@@ -1322,9 +1332,9 @@ export async function pageResponse(
                       ? renderKeys(chain, layout)
                       : undefined,
                   )
-                : entryScript(manifest.entry, nonce, subresources),
+                : routeTags.entry,
               ...(foreignAssets?.entry ? [entryScript(foreignAssets.entry, nonce, subresources)] : []),
-              entryScript(manifest.registerSW ?? "", nonce, subresources),
+              routeTags.register,
               ...documentHead.bodyClose,
             ],
       ...(nonce ? { nonce } : {}),
@@ -1363,7 +1373,10 @@ export async function pageResponse(
       app && serverRendered && streaming && hasHook(hooks, "render:stream")
         ? (stream: ReadableStream<Uint8Array>) => streamHooks(pageContext, stream, event, route)
         : undefined
-    const preloaded = { tags: preloads, script: () => modulePreloadScript(preloadURLs, nonce, subresources) }
+    const preloaded =
+      typeof result.body === "string"
+        ? undefined
+        : { tags: preloads, script: () => modulePreloadScript(preloadURLs, nonce, subresources) }
     const held = result.deferred ?? []
     if (building) {
       const unfilled = readEntries.find((_, id) => deferred?.unsettled().has(id) && !pending.includes(id))
@@ -1372,7 +1385,7 @@ export async function pageResponse(
         return new Response(null, { status: 500 })
       }
       const late = tail()
-      const html = `${documentStart(parts, rootId, root, template)}${parts.body}${documentEnd(late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts, result.teleports, teleport, root, template, false)}`
+      const html = `${documentStart(parts, rootId, root, template)}${parts.body}${documentEnd(parts, result.teleports, teleport, root, template, false, late)}`
       const end = documentClose(template)
       building.shell = {
         html,
@@ -1588,13 +1601,23 @@ async function inPlace(
 function keptByHeaders(context: PageRenderContext, event: HamurEvent, rule: RouteRule): boolean {
   const { cdnCacheHeader, ruleHeaders } = context
   if (calledNoStore(event)) return false
-  const cdn = [...CDN_CACHE_HEADERS, cdnCacheHeader?.toLowerCase()]
-  return [...event.response.headers, ...ruleHeaders(rule)].some(
-    ([name, value]) =>
-      value !== false &&
-      (cdn.includes(name.toLowerCase()) ||
-        (name.toLowerCase() === "cache-control" && /public|s-maxage|max-age=[1-9]/i.test(value))),
-  )
+  const headers = event.response.headers
+  const kept = /public|s-maxage|max-age=[1-9]/i
+  if (kept.test(headers.get("cache-control") ?? "")) return true
+  for (const name of CDN_CACHE_HEADERS) if (headers.has(name)) return true
+  if (cdnCacheHeader && headers.has(cdnCacheHeader)) return true
+  if (!rule.headers) return false
+  for (const [name, value] of ruleHeaders(rule)) {
+    if (value === false) continue
+    const key = name.toLowerCase()
+    if (
+      CDN_CACHE_HEADERS.includes(key) ||
+      key === cdnCacheHeader?.toLowerCase() ||
+      (key === "cache-control" && kept.test(value))
+    )
+      return true
+  }
+  return false
 }
 
 /** The answers sent whole although the adapter streams: the adapter renders as it would stream and the core reads it to the end, so the document is the streamed one. */

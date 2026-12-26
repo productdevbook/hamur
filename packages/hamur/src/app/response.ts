@@ -58,14 +58,13 @@ export function snapshotResponse(app: object): () => void {
   const response = (app as Partial<AppContext>).event?.response
   if (!response) return () => {}
   const { status, statusText } = response
-  const entries = [...response.headers].filter(([name]) => name !== "set-cookie")
-  const cookies = response.headers.getSetCookie()
+  const snapshot = new Headers(response.headers)
   return () => {
     response.status = status
     response.statusText = statusText
     const headers = documentHeaders(response.headers)
     for (const name of [...response.headers.keys()]) headers.delete(name)
-    for (const [name, value] of entries) headers.append(name, value)
-    for (const cookie of cookies) headers.append("set-cookie", cookie)
+    for (const [name, value] of snapshot) if (name !== "set-cookie") headers.append(name, value)
+    for (const cookie of snapshot.getSetCookie()) headers.append("set-cookie", cookie)
   }
 }
