@@ -250,7 +250,7 @@ export interface NavigatorHost extends BaseFunctions {
   resumeShown(record?: Attempt): Promise<void>
   pageFailed(raw: unknown): void
   needsNoFile(match: TableMatch): boolean | Promise<boolean> | undefined
-  waitsForCode(): boolean
+  navigationUnderway(): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
   pageShown(page?: string): void
