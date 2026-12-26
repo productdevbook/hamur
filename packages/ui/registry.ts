@@ -650,7 +650,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tabs',
     title: 'Tabs',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     cva: true,
     parts: ['content', 'list', 'trigger'],
