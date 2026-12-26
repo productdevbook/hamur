@@ -10,4 +10,4 @@ Wrap a control in `Field` with a `FieldLabel`, a `FieldDescription` and a `Field
 
 | Example | Shows                                |
 | ------- | ------------------------------------ |
-| Default | An email field with its description. |
+| Default | Payment method, billing address and comments. |

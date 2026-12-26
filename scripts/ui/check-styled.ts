@@ -40,3 +40,20 @@ if (!check || check === 'views') {
   }
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'summaries') {
+  const summaries = {
+    field: /payment method.*billing address.*comments/i,
+    empty: /projects/i,
+    'native-select': /status/i,
+    slider: /75/,
+    toggle: /bookmark/i,
+    'toggle-group': /star.*heart.*bookmark/i,
+    'overflow-list': /width/i,
+  }
+  const missing = Object.entries(summaries).filter(([id, expected]) => {
+    const row = readFileSync('packages/ui/docs/' + id + '.md','utf8').split('\n').find(l => l.startsWith('| Default'))
+    return !expected.test(row ?? '')
+  })
+  assert.deepEqual(missing, [])
+}

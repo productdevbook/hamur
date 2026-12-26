@@ -12,4 +12,4 @@ Use `aria-label="Volume"` for one thumb or `getAriaLabel` to name each thumb by 
 
 | Example | Shows            |
 | ------- | ---------------- |
-| Default | One thumb at 50. |
+| Default | One thumb at 75. |
