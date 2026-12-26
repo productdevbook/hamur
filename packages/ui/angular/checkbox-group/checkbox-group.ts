@@ -11,7 +11,17 @@ type ClassValue = Parameters<typeof cn>[number]
   hostDirectives: [
     {
       directive: CheckboxGroupPrimitive,
-      inputs: ['value', 'defaultValue', 'allValues', 'disabled', 'id', 'className', 'styleFn'],
+      inputs: [
+        'value',
+        'defaultValue',
+        'allValues',
+        'disabled',
+        'id',
+        'className',
+        'styleFn',
+        'valueChangeAction',
+        'onActionError',
+      ],
       outputs: ['valueChange'],
     },
   ],

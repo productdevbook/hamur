@@ -63,7 +63,15 @@ class InputGroupAddon {
   hostDirectives: [
     {
       directive: ButtonPrimitive,
-      inputs: ['disabled', 'focusableWhenDisabled', 'nativeButton', 'className', 'styleFn'],
+      inputs: [
+        'disabled',
+        'focusableWhenDisabled',
+        'nativeButton',
+        'className',
+        'styleFn',
+        'clickAction',
+        'onActionError',
+      ],
     },
   ],
   host: { 'data-slot': 'button', '[attr.data-size]': 'size()', '[class]': 'computedClass()' },

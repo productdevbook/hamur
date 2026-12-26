@@ -26,6 +26,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'multiple',
         'className',
         'styleFn',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: ['valueChange'],
     },

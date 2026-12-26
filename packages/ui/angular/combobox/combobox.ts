@@ -106,6 +106,8 @@ interface ComboboxAnchor {
         'limit',
         'locale',
         'autoComplete',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: [
         'valueChange',

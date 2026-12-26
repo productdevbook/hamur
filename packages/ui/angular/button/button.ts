@@ -16,7 +16,15 @@ type ClassValue = Parameters<typeof cn>[number]
   hostDirectives: [
     {
       directive: ButtonPrimitive,
-      inputs: ['disabled', 'focusableWhenDisabled', 'nativeButton', 'className', 'styleFn'],
+      inputs: [
+        'disabled',
+        'focusableWhenDisabled',
+        'nativeButton',
+        'className',
+        'styleFn',
+        'clickAction',
+        'onActionError',
+      ],
     },
   ],
   host: {

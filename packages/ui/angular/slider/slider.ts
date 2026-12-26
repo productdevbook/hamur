@@ -55,6 +55,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'form',
         'className',
         'styleFn',
+        'valueCommittedAction',
+        'onActionError',
       ],
       outputs: ['valueChange', 'valueCommitted'],
     },

@@ -64,6 +64,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'itemToStringLabel',
         'itemToStringValue',
         'isItemEqualToValue',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: ['valueChange', 'openChange', 'openChangeComplete'],
     },

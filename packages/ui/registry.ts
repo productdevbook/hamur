@@ -288,7 +288,7 @@ export const registry: RegistryEntry[] = [
     name: 'button',
     title: 'Button',
     type: 'registry:ui',
-    version: '0.1.4',
+    version: '0.1.5',
     dependencies: {
       react: ['@hamur/ui-react', 'class-variance-authority'],
       vue: ['@hamur/ui-vue', 'class-variance-authority'],
@@ -422,7 +422,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'input-group',
     title: 'Input Group',
-    version: '0.1.3',
+    version: '0.1.4',
     cva: true,
     parts: ['addon', 'button', 'input', 'text', 'textarea'],
     // Angular's button puts the Base UI Angular Button on the host element.
@@ -433,22 +433,22 @@ export const registry: RegistryEntry[] = [
   // Group 2a, form controls (BN-320). Input and Textarea came with group 1. `checkbox-group` and
   // `number-field` have no shadcn item and take Base UI's IDs (BN-331).
   styleItem({ name: 'label', title: 'Label' }),
-  styleItem({ name: 'checkbox', version: '0.1.4', title: 'Checkbox', base: true }),
-  styleItem({ name: 'checkbox-group', version: '0.1.2', title: 'Checkbox Group', base: true }),
+  styleItem({ name: 'checkbox', version: '0.1.5', title: 'Checkbox', base: true }),
+  styleItem({ name: 'checkbox-group', version: '0.1.3', title: 'Checkbox Group', base: true }),
   styleItem({
     name: 'radio-group',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Radio Group',
     base: true,
     parts: ['item'],
   }),
-  styleItem({ name: 'switch', version: '0.1.4', title: 'Switch', base: true }),
+  styleItem({ name: 'switch', version: '0.1.5', title: 'Switch', base: true }),
   // 0.1.1: Angular's Slider defaults thumbAlignment to edge through provideDefaultInputs.
-  styleItem({ name: 'slider', title: 'Slider', version: '0.1.6', base: true }),
-  styleItem({ name: 'toggle', version: '0.1.2', title: 'Toggle', base: true, cva: true }),
+  styleItem({ name: 'slider', title: 'Slider', version: '0.1.7', base: true }),
+  styleItem({ name: 'toggle', version: '0.1.3', title: 'Toggle', base: true, cva: true }),
   styleItem({
     name: 'toggle-group',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Toggle Group',
     base: true,
     cva: true,
@@ -458,7 +458,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'segment-group',
     title: 'Segment Group',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['indicator', 'item'],
   }),
@@ -467,7 +467,7 @@ export const registry: RegistryEntry[] = [
     title: 'Select',
     // 0.1.1: Angular's SelectContent gives the positioner React's sideOffset of 4 through
     // provideDefaultInputs.
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     parts: [
       'content',
@@ -490,7 +490,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.8',
+    version: '0.1.9',
     base: true,
     parts: [
       'chip',
@@ -535,7 +535,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'number-field',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Number Field',
     base: true,
     parts: ['decrement', 'group', 'increment', 'input', 'scrub-area', 'scrub-area-cursor'],
@@ -643,7 +643,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tabs',
     title: 'Tabs',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: ['content', 'list', 'trigger'],
@@ -881,7 +881,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'rating',
     title: 'Rating',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['clear', 'item', 'value'],
   }),
@@ -896,7 +896,7 @@ export const registry: RegistryEntry[] = [
   // File Upload under Base UI's component ID, its items laid out with the attachment's styles.
   styleItem({
     name: 'attachment',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Attachment',
     base: true,
     cva: true,
@@ -1256,7 +1256,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'sortable-list',
     title: 'Sortable List',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     parts: ['handle', 'item', 'list', 'move-button'],
     registryDependencies: ['button'],
@@ -1572,7 +1572,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'tags-input',
     title: 'Tags Input',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: [
@@ -1627,7 +1627,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'editable',
     title: 'Editable',
-    version: '0.1.3',
+    version: '0.1.4',
     base: true,
     cva: true,
     parts: ['cancel-trigger', 'edit-trigger', 'input', 'preview', 'submit-trigger'],

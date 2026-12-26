@@ -119,7 +119,15 @@ class AttachmentActions {
   hostDirectives: [
     {
       directive: ButtonPrimitive,
-      inputs: ['disabled', 'focusableWhenDisabled', 'nativeButton', 'className', 'styleFn'],
+      inputs: [
+        'disabled',
+        'focusableWhenDisabled',
+        'nativeButton',
+        'className',
+        'styleFn',
+        'clickAction',
+        'onActionError',
+      ],
     },
   ],
   host: { 'data-slot': 'attachment-action', '[class]': 'computedClass()' },

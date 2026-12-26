@@ -57,3 +57,16 @@ if (!check || check === 'summaries') {
   })
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'actions') {
+  const failures: string[] = []
+  for (const id of 'button input-group checkbox checkbox-group radio-group switch slider toggle toggle-group segment-group select combobox number-field tabs rating attachment sortable-list tags-input editable'.split(' ')) {
+    const primitive = ['input-group','attachment'].includes(id) ? 'button' : id
+    const source = readFileSync('packages/ui-angular/src/' + primitive + '/parts/index.ts','utf8')
+    const inputs = Array.from(source.matchAll(/readonly (\w+Action|onActionError) = input/g), m => m[1])
+    assert.equal(inputs.length, 2, id)
+    const bindings = item('angular', id).files[0].content.match(/inputs:\s*\[([^\]]*)\]/)?.[1] ?? ''
+    for (const key of inputs) if (!bindings.includes("'" + key + "'")) failures.push(id + ' ' + key)
+  }
+  assert.deepEqual(failures, [])
+}

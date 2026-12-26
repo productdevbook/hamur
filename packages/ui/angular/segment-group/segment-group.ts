@@ -31,6 +31,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'id',
         'className',
         'styleFn',
+        'valueChangeAction',
+        'onActionError',
       ],
       outputs: ['valueChange'],
     },

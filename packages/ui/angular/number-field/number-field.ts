@@ -50,6 +50,8 @@ type ClassValue = Parameters<typeof cn>[number]
         'inputRef',
         'className',
         'styleFn',
+        'valueCommittedAction',
+        'onActionError',
       ],
       outputs: ['valueChange', 'valueCommitted'],
     },
