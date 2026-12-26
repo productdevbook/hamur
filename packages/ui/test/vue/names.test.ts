@@ -104,6 +104,16 @@ const baseUiOnly = [
   'save-bar',
   'section-nav',
   'table-of-contents',
+  'animated-image',
+  'camera-capture',
+  'citation',
+  'inline-completion',
+  'log',
+  'message-thread',
+  'reasoning-disclosure',
+  'stories',
+  'voice-recorder',
+  'zoomable-view',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -175,7 +185,7 @@ describe('Vue names', () => {
         'chart',
       ]),
     )
-    expect(all).toHaveLength(144)
+    expect(all).toHaveLength(154)
     expect(ownItems.map((item) => item.name)).toEqual(baseUiOnly)
     expect(unmatched.map((item) => item.name)).toEqual(noFixture)
     for (const { name, vue } of all) expect(vue).toBe(`vue/${name}/index.ts`)

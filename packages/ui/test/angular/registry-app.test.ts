@@ -26,7 +26,7 @@ describe('emitted Angular items in a blank app', () => {
   })
 
   it('places every item and utils at components/ui/<name>/<name>.ts', () => {
-    expect(angularUiItems()).toHaveLength(144)
+    expect(angularUiItems()).toHaveLength(154)
     expect(written.toSorted()).toEqual(
       [
         ...angularUiItems().map((name) => `src/components/ui/${name}/${name}.ts`),
