@@ -79,9 +79,9 @@ export function requestOTPFormSubmit(options: {
   formId: string | undefined
 }) {
   const formElement =
-    options.hiddenInput?.form ??
-    options.firstInput?.form ??
-    (options.formId && options.root && formOwner(options.root, options.formId))
+    options.formId && options.root
+      ? formOwner(options.root, options.formId)
+      : (options.hiddenInput?.form ?? options.firstInput?.form)
 
   if (formElement && typeof formElement.requestSubmit === 'function') {
     formElement.requestSubmit()

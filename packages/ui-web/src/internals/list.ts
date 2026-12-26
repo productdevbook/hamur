@@ -11,7 +11,7 @@ import {
   stringifyAsValue,
 } from '@hamur/ui-core'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { focusElementWithVisible, isLabelPress } from '@hamur/ui-dom/label'
+import { interactWithLabel } from '@hamur/ui-dom/label'
 import { markInitialLiveRegionText } from '@hamur/ui-dom/popups/filterDropdown'
 import { keyOf } from './composite'
 import { FIELD, FIELDSET, LABELABLE, contextOf, followContext } from './form'
@@ -230,10 +230,8 @@ export const labelHooks = (
     labelRuns.get(instance)?.()
     const press = (event: Event) => event.preventDefault()
     // A click on the label focuses the control, without opening it.
-    const focus = (event: Event) => {
-      const target = control?.(instance)
-      if (target && isLabelPress(event as MouseEvent)) focusElementWithVisible(target)
-    }
+    const focus = (event: Event) =>
+      interactWithLabel(event as MouseEvent, host, null, () => control?.(instance))
     host.addEventListener('pointerdown', press)
     host.addEventListener('click', focus)
     return () => {

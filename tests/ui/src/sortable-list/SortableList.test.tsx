@@ -2341,7 +2341,13 @@ describe.skipIf(!ported)('<SortableList />', () => {
       original.id = 'owner'
       cleanups.push(() => original.remove())
       const onValueChange = vi.fn()
-      await render(<Basic staticOrder="forward" rootProps={{ form: 'owner', onValueChange }} />)
+      await render(
+        <Controlled
+          staticOrder="forward"
+          rootProps={{ form: 'owner' }}
+          onValueChange={onValueChange}
+        />,
+      )
       await focus(handle(BANANAS))
       await altKey('ArrowDown')
       await settle()
