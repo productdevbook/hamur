@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
 import { createRenderer, isJSDOM } from '#test-utils'
-import { screen, waitFor } from '@mui/internal-test-utils'
+import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { afterReset, cancelledReset, realClick } from '../neutral/formReset'
 import {
   CAUSES,
@@ -243,6 +243,29 @@ describe('<PasswordInput.Root />', () => {
         expect(types).toEqual(['password'])
       },
     )
+
+    it('hides on submit after the named form is replaced', async () => {
+      const onVisibleChange = vi.fn()
+      await render(
+        <div>
+          <form id="login" />
+          <Password
+            rootProps={{ defaultVisible: true, onVisibleChange }}
+            inputProps={{ form: 'login' }}
+          />
+        </div>,
+      )
+      const replacement = document.createElement('form')
+      replacement.id = 'login'
+      input().form!.replaceWith(replacement)
+      expect(input().form).toBe(replacement)
+      await act(async () => {
+        replacement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      })
+
+      await waitFor(() => expect(input()).toHaveAttribute('type', 'password'))
+      expect(onVisibleChange.mock.calls[0][1].reason).toBe('form-submit')
+    })
 
     it('hides on the submit of the form the Input names with the form attribute', async () => {
       const onVisibleChange = vi.fn()

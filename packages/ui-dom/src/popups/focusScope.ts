@@ -48,9 +48,16 @@ export function addPreviouslyFocusedElement(element: Element | null | undefined)
 }
 
 export function getPreviouslyFocusedElement(skipHidden?: boolean) {
+  return previousFocus(skipHidden)
+}
+
+function previousFocus(skipHidden?: boolean, doc?: Document) {
   clearDisconnectedPreviouslyFocusedElements()
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref()
+    if (!element || (doc && element.ownerDocument !== doc) || element.matches(':disabled')) {
+      continue
+    }
     // The marker skips elements outside an open popup, such as behind a modal.
     if (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')) {
       return element
@@ -166,6 +173,12 @@ export function getFirstTabbableElement(container: Element | null) {
   return tabbable(container)[0] || container
 }
 
+function availableReturnTarget(element: Element | null | undefined) {
+  return element?.isConnected && !element.matches(':disabled') && getNodeName(element) !== 'body'
+    ? element
+    : null
+}
+
 /**
  * The default return focus target: the preferred element (a popup's reference) or the element
  * focused before, in the given order, each only while connected; else the focus history.
@@ -175,15 +188,14 @@ export function getReturnFocusTarget(
   previous: Element | null | undefined,
   preferPrevious: boolean,
 ): Element | null {
-  const preferredElement = preferred?.isConnected ? preferred : null
-  const previousElement =
-    previous?.isConnected && getNodeName(previous) !== 'body' ? previous : null
+  const preferredElement = availableReturnTarget(preferred)
+  const previousElement = availableReturnTarget(previous)
 
   const target = preferPrevious
     ? previousElement || preferredElement
     : preferredElement || previousElement
 
-  return target || getPreviouslyFocusedElement() || null
+  return target || previousFocus(false, preferred?.ownerDocument ?? previous?.ownerDocument) || null
 }
 
 /** Returns focus without scrolling, showing the focus ring after a keyboard action. */

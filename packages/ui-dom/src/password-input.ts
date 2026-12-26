@@ -131,8 +131,10 @@ export class PasswordInputController {
       toggle.addEventListener('keydown', this.handleKeyDown, { signal })
       toggle.addEventListener('click', this.handleClick, { signal })
     }
-    if (this.form) {
-      this.form.addEventListener('submit', this.handleSubmit, { signal })
+    if (input?.hasAttribute('form')) {
+      input.getRootNode().addEventListener('submit', this.handleSubmit, { signal, capture: true })
+    } else {
+      this.form?.addEventListener('submit', this.handleSubmit, { signal })
     }
     this.formReset.sync(input)
     if (input) {
@@ -215,6 +217,7 @@ export class PasswordInputController {
   }
 
   private handleSubmit = (event: Event) => {
+    if (event.target !== this.input?.form) return
     if (this.hide(REASONS.formSubmit, event)) {
       this.applyVisible(false)
     }
