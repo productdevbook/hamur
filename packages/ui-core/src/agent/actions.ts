@@ -1,5 +1,6 @@
 import { validateSplitterLayout } from '../splitter'
 import {
+  canonicalizeDecimal,
   compareDecimal,
   createCurrencyInputChangeDetails,
   fitCurrencyInputValue,
@@ -224,9 +225,11 @@ export function prepare(
       return
   }
   if (kind === 'currency-input' && next !== null) {
+    next = canonicalizeDecimal(next)
     const min = readCurrencyInputBound(options.min)
     const max = readCurrencyInputBound(options.max)
     if (
+      next === null ||
       fitCurrencyInputValue(next, (instance.api as any).model().config) !== next ||
       (min !== null && compareDecimal(next, min) < 0) ||
       (max !== null && compareDecimal(next, max) > 0)
@@ -491,7 +494,7 @@ export function prepare(
   return {
     key,
     before,
-    next: requested,
+    next: keyed ? requested : next,
     execute,
     valid: (current: Target): boolean => {
       if (
