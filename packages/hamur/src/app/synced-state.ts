@@ -1,3 +1,4 @@
+import { weakValues } from "../shared/weak-values.ts"
 import { createError, type HamurError } from "./error.ts"
 import { logClient } from "./client-log.ts"
 import { LIVE_RETRY } from "./live-query.ts"
@@ -43,7 +44,8 @@ interface Entry {
 
 const slotOf = (room: string, key: string) => JSON.stringify([room, key])
 
-const entries = new Map<string, Entry>()
+const entries = weakValues<Entry>()
+const subscribed = new Set<Entry>()
 const unsent = new Set<Entry>()
 let socket: WebSocketClient | undefined
 let open = false
@@ -51,7 +53,7 @@ let attempts = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let listening = false
 
-const wanted = () => unsent.size > 0 || [...entries.values()].some((entry) => entry.listeners.size > 0)
+const wanted = () => unsent.size > 0 || subscribed.size > 0
 
 function transmit(frame: Record<string, unknown>): void {
   socket?.send(JSON.stringify(frame) as never)
@@ -98,8 +100,7 @@ function connect(): void {
     if (socket !== ws) return
     open = true
     attempts = 0
-    for (const entry of entries.values())
-      if (entry.listeners.size) transmit({ t: "sub", room: entry.room, key: entry.key })
+    for (const entry of subscribed) transmit({ t: "sub", room: entry.room, key: entry.key })
     for (const entry of unsent) transmit({ t: "set", room: entry.room, key: entry.key, value: entry.value })
     unsent.clear()
     release()
@@ -181,10 +182,12 @@ export function syncedState<T>(key: string, initial: T, options: SyncedStateOpti
     subscribe(callback) {
       const listener = { callback }
       own.listeners.add(listener)
+      subscribed.add(own)
       if (own.listeners.size === 1 && open) transmit({ t: "sub", room, key })
       ensure()
       return () => {
         if (!own.listeners.delete(listener) || own.listeners.size) return
+        subscribed.delete(own)
         if (open) transmit({ t: "unsub", room, key })
         release()
       }

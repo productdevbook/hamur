@@ -9,6 +9,7 @@ import { devReads, setDevStaleTime } from "./dev-reads.ts"
 import { setDevWarnings } from "./dev-warn.ts"
 import { createError } from "./error.ts"
 import { asyncDataKey } from "./async-data.ts"
+import { isPastCache } from "./function-page.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "./read.ts"
 import {
   createPageReads,
@@ -23,6 +24,7 @@ import { hrefRedirect, redirect } from "./redirect.ts"
 import type { LayoutLoader, LazyRoute } from "./routes.ts"
 
 interface Call {
+  fresh: boolean
   input: unknown
   signal: AbortSignal
   answer(value: unknown): void
@@ -35,7 +37,13 @@ function setup() {
   const get = Object.assign(
     (input: unknown, init?: unknown) => {
       const { promise, resolve, reject } = Promise.withResolvers<unknown>()
-      calls.push({ input, signal: (init as { signal: AbortSignal }).signal, answer: resolve, fail: reject })
+      calls.push({
+        fresh: isPastCache(),
+        input,
+        signal: (init as { signal: AbortSignal }).signal,
+        answer: resolve,
+        fail: reject,
+      })
       return promise
     },
     { id: "get" },
@@ -1168,4 +1176,21 @@ describe("a read that runs long", () => {
     second.answer("two")
     expect(warnings).toEqual([])
   })
+})
+
+test("after a drop only recent server answers can use the browser cache again", async () => {
+  const { engine, called, request } = setup()
+  engine.drop()
+  let count = 0
+  async function visit(id: number) {
+    const group = engine.open(request(String(id)))!
+    const call = await called(++count)
+    statusNote(call.signal)!(200)
+    call.answer(id)
+    await group.join(NONE)
+    return call.fresh
+  }
+  for (let id = 0; id <= 100; id++) await visit(id)
+  expect(await visit(100)).toBe(false)
+  expect(await visit(0)).toBe(true)
 })
