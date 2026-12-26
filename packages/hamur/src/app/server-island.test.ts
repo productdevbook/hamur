@@ -3,6 +3,7 @@ import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
 import { parseServerComponentProps } from "./server-component.ts"
 import {
+  startServerIslands,
   beginServerIslands,
   renderedServerIslands,
   renderServerIsland,
@@ -94,4 +95,57 @@ test("the holes of a shell are the islands the render wrote, each uid once with 
     { kind: "server-island", uid: "s1", name: "User" },
   ])
   expect(await serverIslandHoles(appContext())).toEqual([])
+})
+
+test("an island refreshes once when its props changed while detached", async () => {
+  class ElementStub {
+    isConnected = true
+    innerHTML = ""
+    props = "one"
+    getAttribute(key: string) {
+      return key === "name" ? "Cart" : key === "props" ? this.props : null
+    }
+  }
+  let Island!: new () => ElementStub & {
+    connectedCallback(): void
+    disconnectedCallback(): void
+    attributeChangedCallback(name: string, before: string, now: string): void
+  }
+  const requests: string[] = []
+  const globals = {
+    HTMLElement: ElementStub,
+    document: { readyState: "complete" },
+    customElements: { get: () => undefined, define: (_: string, ctor: typeof Island) => (Island = ctor) },
+    fetch: async (url: string) => {
+      requests.push(url)
+      return Response.json({ html: String(requests.length) })
+    },
+  }
+  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+  try {
+    for (const [key, value] of Object.entries(globals))
+      Object.defineProperty(globalThis, key, { value, configurable: true })
+    startServerIslands(appContext())
+    const element = new Island()
+    element.connectedCallback()
+    await Bun.sleep(0)
+    expect(element.innerHTML).toBe("1")
+    element.isConnected = false
+    element.disconnectedCallback()
+    element.props = "two"
+    element.attributeChangedCallback("props", "one", "two")
+    expect(requests).toHaveLength(1)
+    element.isConnected = true
+    element.connectedCallback()
+    await Bun.sleep(0)
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toEndWith("?props=two")
+    expect(element.innerHTML).toBe("2")
+  } finally {
+    for (const key of Object.keys(globals)) {
+      const descriptor = saved.get(key)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
 })
