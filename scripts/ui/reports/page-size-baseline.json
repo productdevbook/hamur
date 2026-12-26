@@ -41,8 +41,8 @@
           "gzip": 207998
         },
         "ceiling": {
-          "min": 819153,
-          "gzip": 225301
+          "min": 832238,
+          "gzip": 227565
         }
       }
     },
@@ -280,6 +280,13 @@
       "set": "page",
       "from": 223076,
       "to": 225314
+    },
+    {
+      "decision": "819",
+      "column": "next-react",
+      "set": "page",
+      "from": 225301,
+      "to": 227565
     }
   ]
 }

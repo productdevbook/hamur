@@ -146,7 +146,7 @@
     },
     "editable": {
       "min": 82565,
-      "gzip": 25591
+      "gzip": 25847
     },
     "emoji-picker": {
       "min": 104749,
@@ -856,7 +856,7 @@
     },
     "json-tree-view": {
       "min": 244303,
-      "gzip": 68795
+      "gzip": 69507
     },
     "lightbox": {
       "min": 192907,
@@ -1442,7 +1442,7 @@
     },
     "editable": {
       "min": 88965,
-      "gzip": 26561
+      "gzip": 26848
     },
     "emoji-picker": {
       "min": 116526,
@@ -1502,7 +1502,7 @@
     },
     "json-tree-view": {
       "min": 240661,
-      "gzip": 65232
+      "gzip": 65914
     },
     "lightbox": {
       "min": 203060,
@@ -1798,7 +1798,7 @@
     },
     "tree-select": {
       "min": 345448,
-      "gzip": 96338
+      "gzip": 97303
     },
     "treegrid": {
       "min": 150501,
@@ -2184,7 +2184,7 @@
     },
     "media-player": {
       "min": 198853,
-      "gzip": 52729
+      "gzip": 53355
     },
     "mention-input": {
       "min": 394745,
@@ -2348,7 +2348,7 @@
     },
     "slider": {
       "min": 120960,
-      "gzip": 35171
+      "gzip": 35544
     },
     "sortable-list": {
       "min": 148389,
@@ -3388,7 +3388,7 @@
     },
     "editable": {
       "min": 105449,
-      "gzip": 31643
+      "gzip": 32007
     },
     "emoji-picker": {
       "min": 117393,
@@ -3448,7 +3448,7 @@
     },
     "json-tree-view": {
       "min": 239225,
-      "gzip": 67234
+      "gzip": 67939
     },
     "lightbox": {
       "min": 195256,

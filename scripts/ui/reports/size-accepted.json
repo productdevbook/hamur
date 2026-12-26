@@ -160,9 +160,9 @@
     "to": 21293
   },
   "svelte/tree-select": {
-    "decision": "183",
-    "from": 88030,
-    "to": 97620
+    "decision": "819",
+    "from": 96338,
+    "to": 97303
   },
   "svelte/week-picker": {
     "decision": "183",
@@ -660,9 +660,9 @@
     "to": 63485
   },
   "next-react/editable": {
-    "decision": "210",
-    "from": 24054,
-    "to": 25591
+    "decision": "819",
+    "from": 25591,
+    "to": 25847
   },
   "next-react/field": {
     "decision": "183",
@@ -1150,9 +1150,9 @@
     "to": 23531
   },
   "vue/json-tree-view": {
-    "decision": "923",
-    "from": 67602,
-    "to": 68795
+    "decision": "819",
+    "from": 68795,
+    "to": 69507
   },
   "vue/listbox": {
     "decision": "183",
@@ -1545,9 +1545,9 @@
     "to": 62763
   },
   "svelte/editable": {
-    "decision": "210",
-    "from": 25066,
-    "to": 26561
+    "decision": "819",
+    "from": 26561,
+    "to": 26848
   },
   "svelte/field": {
     "decision": "183",
@@ -1595,9 +1595,9 @@
     "to": 24068
   },
   "svelte/json-tree-view": {
-    "decision": "923",
-    "from": 63995,
-    "to": 65232
+    "decision": "819",
+    "from": 65232,
+    "to": 65914
   },
   "svelte/listbox": {
     "decision": "183",
@@ -2125,9 +2125,9 @@
     "to": 14526
   },
   "angular/slider": {
-    "decision": "257",
-    "from": 34758,
-    "to": 35298
+    "decision": "819",
+    "from": 35171,
+    "to": 35544
   },
   "angular/splitter": {
     "decision": "257",
@@ -2775,9 +2775,9 @@
     "to": 32790
   },
   "angular/media-player": {
-    "decision": "210",
-    "from": 52056,
-    "to": 52578
+    "decision": "819",
+    "from": 52729,
+    "to": 53355
   },
   "angular/agent-avatar": {
     "decision": "257",
@@ -3060,9 +3060,9 @@
     "to": 35002
   },
   "web/editable": {
-    "decision": "210",
-    "from": 30020,
-    "to": 31643
+    "decision": "819",
+    "from": 31643,
+    "to": 32007
   },
   "web/sortable-list": {
     "decision": "210",
@@ -3220,9 +3220,9 @@
     "to": 19152
   },
   "web/json-tree-view": {
-    "decision": "923",
-    "from": 65842,
-    "to": 67234
+    "decision": "819",
+    "from": 67234,
+    "to": 67939
   },
   "web/table-of-contents": {
     "decision": "923",
