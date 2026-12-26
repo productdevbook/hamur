@@ -217,11 +217,26 @@ type CallOptions<R, U extends string, M extends string, B> =
         : LooseOptions<M, B>
     : LooseOptions<M, B>
 type CallData<R, U extends string, M extends string, B> =
-  Uppercase<M> extends "HEAD"
-    ? unknown
-    : Checked<U, M, B> extends true
-      ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
+  Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
+type Decoded = {
+  text: string
+  blob: Blob
+  arrayBuffer: ArrayBuffer
+  stream: ReadableStream<Uint8Array<ArrayBuffer>>
+}
+type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+  ? unknown
+  : Mode extends keyof Decoded
+    ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+    : [Parse] extends [never]
+      ? Data
       : unknown
+/** A generic URL has no inferred path. Only literal routes can require options. */
+type CallArgs<Path, Options> = string extends Path
+  ? [options?: Options]
+  : {} extends Options
+    ? [options?: Options]
+    : [options: Options]
 type Unset = undefined
 type StreamData<R, U extends string, M extends string, B> =
   Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "events"> : unknown
@@ -239,7 +254,7 @@ export interface ServerSentEvent<T = unknown> {
 }
 
 /** `R` is the route table the calls are checked against; `$Fetch<{}>` checks none (a client with another `baseURL` or with defaults for the input). */
-export interface $Fetch<R = HamurFetchRoutes> {
+export interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
   /** With a type argument: no check, the result is `T`. Without one `T` is `never`, so `url` is `never` and the next signature applies. */
   <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
   <
@@ -247,10 +262,13 @@ export interface $Fetch<R = HamurFetchRoutes> {
     U extends string = string,
     M extends string = "GET",
     B extends string | undefined = undefined,
+    Mode extends FetchOptions["responseType"] = Default,
+    Parse = Parser,
+    Path extends string = string,
   >(
-    url: U,
-    options?: CallOptions<R, U, M, B>,
-  ): Promise<CallData<R, U, M, B>>
+    url: U | `${string}/${Path}`,
+    ...args: CallArgs<Path, CallOptions<R, U, M, B> & { responseType?: Mode; parseResponse?: (text: string) => Parse }>
+  ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
   raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
   /** The server-sent events of `url`, reconnecting with `Last-Event-ID` until `event: end`; `data` is typed by the route's `events`. */
   stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
@@ -263,10 +281,21 @@ export interface $Fetch<R = HamurFetchRoutes> {
     M extends string | undefined = Unset,
     Q extends FetchOptions["query"] = Unset,
     Bd = Unset,
+    BaseMode extends FetchOptions["responseType"] = Default,
+    BaseParse = Parser,
+    Mode extends FetchOptions["responseType"] = BaseMode,
+    Parse = BaseParse,
   >(
-    defaults?: FetchOptions & { baseURL?: B; method?: M; query?: Q; body?: Bd },
-    options?: { fetch?: $Fetch<any> },
-  ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    defaults?: FetchOptions & {
+      baseURL?: B
+      method?: M
+      query?: Q
+      body?: Bd
+      responseType?: Mode
+      parseResponse?: (text: string) => Parse
+    },
+    options?: { fetch?: $Fetch<any, BaseMode, BaseParse> },
+  ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
 }
 
 function joinURL(base: string | undefined, url: string): string {

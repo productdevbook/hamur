@@ -3269,17 +3269,26 @@ declare global {
 
 // hamur/app
 declare module "hamur/app" {
-  export interface $Fetch<R = HamurFetchRoutes> {
+  export interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -3293,17 +3302,23 @@ declare module "hamur/app" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   export const $fetch: $Fetch
   export function $graphql<Data, Variables>(
@@ -3522,12 +3537,13 @@ declare module "hamur/app" {
         : never
     ]: HamurRoutePaths[K]
   }
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   export type CallOnceMode = "render" | "navigation"
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
@@ -3652,6 +3668,12 @@ declare module "hamur/app" {
         readonly status: S
       }
     : never
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
+  }
   type Defined<T> = T extends undefined | void ? never : T
   type Depths = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   type DevEventData<K extends string> = K extends keyof HamurDevEvents ? HamurDevEvents[K] : unknown
@@ -4882,6 +4904,13 @@ declare module "hamur/app" {
     mask?: string
   }
   export type ResourceOf<A extends ActionName> = ActionPart<A, "resource", string>
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   interface RouteContext {
     get<T>(key: RouteContextKey<T>): T
@@ -5709,17 +5738,26 @@ declare module "hamur/client-only" {}
 
 // hamur/server
 declare module "hamur/server" {
-  export interface $Fetch<R = HamurFetchRoutes> {
+  export interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -5733,17 +5771,23 @@ declare module "hamur/server" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   export const $fetch: $Fetch
   const APP_PATH: unique symbol
@@ -6060,12 +6104,13 @@ declare module "hamur/server" {
     serialize?: (value: T) => unknown
     deserialize?: (stored: unknown) => T
   }
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   type CallInput<I, In> = unknown extends In ? I : In
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
@@ -6312,6 +6357,12 @@ declare module "hamur/server" {
         readonly status: S
       }
     : never
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
+  }
   type Defined<T> = T extends undefined | void ? never : T
   type Depths = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   type Depths = [never, 0, 1, 2, 3, 4, 5, 6, 7]
@@ -7977,6 +8028,13 @@ declare module "hamur/server" {
     event: HamurEvent
   }
   export type ResourceOf<A extends ActionName> = ActionPart<A, "resource", string>
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   export interface RewriterElement {
     readonly tagName: string
@@ -22348,17 +22406,26 @@ declare module "hamur/markdown/highlight" {
 
 // hamur/adapter
 declare module "hamur/adapter" {
-  interface $Fetch<R = HamurFetchRoutes> {
+  interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -22372,17 +22439,23 @@ declare module "hamur/adapter" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   export const ADAPTER_CONTRACT = 2
   export const ANNOUNCER_ASSERTIVE_ID: string
@@ -23261,12 +23334,13 @@ declare module "hamur/adapter" {
     maxEntrySize?: number
     streamFill?: boolean
   }
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
       ? [X] extends [never]
@@ -32094,6 +32168,12 @@ declare module "hamur/adapter" {
     maxAttempts?: number
   }
   type DeclaredStatus<E> = ToStatus<`${keyof E & (string | number)}`> & ErrorStatus
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
+  }
   type DefinitionNode = ExecutableDefinitionNode | TypeSystemDefinitionNode | TypeSystemExtensionNode
   type Depths = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   interface DevChange {
@@ -34604,6 +34684,13 @@ declare module "hamur/adapter" {
     readonly entityTypes: ReadonlyMap<string, ResolvedEntityType>
     readonly actions: ReadonlyMap<string, ResolvedAction>
   }
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   export interface RestoredResult<O> {
     state?: O
@@ -36406,17 +36493,26 @@ declare module "hamur/adapter" {
 
 // hamur/adapter/dev
 declare module "hamur/adapter/dev" {
-  interface $Fetch<R = HamurFetchRoutes> {
+  interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -36430,17 +36526,23 @@ declare module "hamur/adapter/dev" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   interface AdapterClientEntry {
     hydrate(ctx: ClientContext): void | Promise<void>
@@ -36608,12 +36710,13 @@ declare module "hamur/adapter/dev" {
     tagPosition?: TagPosition
   }
   export type BuildState = "ok" | "building" | "failed"
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
       ? [X] extends [never]
@@ -36701,6 +36804,12 @@ declare module "hamur/adapter/dev" {
     statusMessage?: never
   }
   export const DEVTOOLS_HOOK: string
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
+  }
   type EntryField<E, K extends "data" | "input" | "events"> = [E] extends [never]
     ? unknown
     : E extends {
@@ -37375,6 +37484,13 @@ declare module "hamur/adapter/dev" {
     navigationType?: "initial" | "push" | "replace" | "pop"
     mask?: string
   }
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   interface RouteContext {
     get<T>(key: RouteContextKey<T>): T
@@ -37739,17 +37855,26 @@ declare module "hamur/adapter/build" {
 
 // hamur/adapter/documents
 declare module "hamur/adapter/documents" {
-  interface $Fetch<R = HamurFetchRoutes> {
+  interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -37763,17 +37888,23 @@ declare module "hamur/adapter/documents" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   interface AppConfigs {
     public: Record<string, unknown>
@@ -37921,12 +38052,13 @@ declare module "hamur/adapter/documents" {
   type BodyOk = TagOptions & {
     tagPosition?: TagPosition
   }
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
       ? [X] extends [never]
@@ -37999,6 +38131,12 @@ declare module "hamur/adapter/documents" {
     cause?: unknown
     statusCode?: never
     statusMessage?: never
+  }
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
   }
   export interface DocumentComponents<Component> {
     components: Record<string, Component>
@@ -38463,6 +38601,13 @@ declare module "hamur/adapter/documents" {
     navigationType?: "initial" | "push" | "replace" | "pop"
     mask?: string
   }
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   interface RouteContext {
     get<T>(key: RouteContextKey<T>): T
@@ -38695,17 +38840,26 @@ declare module "hamur/adapter/server-html" {
 
 // hamur/test
 declare module "hamur/test" {
-  interface $Fetch<R = HamurFetchRoutes> {
+  interface $Fetch<R = HamurFetchRoutes, Default extends FetchOptions["responseType"] = Unset, Parser = never> {
     <T = never>(url: T extends unknown ? string : never, options?: FetchOptions): Promise<NoInfer<T>>
     <
       _ extends never = never,
       U extends string = string,
       M extends string = "GET",
       B extends string | undefined = undefined,
+      Mode extends FetchOptions["responseType"] = Default,
+      Parse = Parser,
+      Path extends string = string,
     >(
-      url: U,
-      options?: CallOptions<R, U, M, B>,
-    ): Promise<CallData<R, U, M, B>>
+      url: U | `${string}/${Path}`,
+      ...args: CallArgs<
+        Path,
+        CallOptions<R, U, M, B> & {
+          responseType?: Mode
+          parseResponse?: (text: string) => Parse
+        }
+      >
+    ): Promise<Uppercase<M> extends "HEAD" ? undefined : ResponseData<CallData<R, U, M, B>, Mode, Parse>>
     raw<T = unknown>(url: string, options?: FetchOptions): Promise<FetchResult<T>>
     stream<U extends string = string, M extends string = "GET", B extends string | undefined = undefined>(
       url: U,
@@ -38719,17 +38873,23 @@ declare module "hamur/test" {
       M extends string | undefined = Unset,
       Q extends FetchOptions["query"] = Unset,
       Bd = Unset,
+      BaseMode extends FetchOptions["responseType"] = Default,
+      BaseParse = Parser,
+      Mode extends FetchOptions["responseType"] = BaseMode,
+      Parse = BaseParse,
     >(
       defaults?: FetchOptions & {
         baseURL?: B
         method?: M
         query?: Q
         body?: Bd
+        responseType?: Mode
+        parseResponse?: (text: string) => Parse
       },
       options?: {
-        fetch?: $Fetch<any>
+        fetch?: $Fetch<any, BaseMode, BaseParse>
       },
-    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}>
+    ): $Fetch<[B, M, Q, Bd] extends [Unset, Unset, Unset, Unset] ? R : {}, Mode, Parse>
   }
   export const $fetch: $Fetch<HamurFetchRoutes>
   const APP_CONFIG: {
@@ -39363,12 +39523,13 @@ declare module "hamur/test" {
     maxEntrySize?: number
     streamFill?: boolean
   }
+  type CallArgs<Path, Options> = string extends Path
+    ? [options?: Options]
+    : {} extends Options
+      ? [options?: Options]
+      : [options: Options]
   type CallData<R, U extends string, M extends string, B> =
-    Uppercase<M> extends "HEAD"
-      ? unknown
-      : Checked<U, M, B> extends true
-        ? EntryField<FindRoute<R, U, Uppercase<M>>, "data">
-        : unknown
+    Checked<U, M, B> extends true ? EntryField<FindRoute<R, U, Uppercase<M>>, "data"> : unknown
   type CallOptions<R, U extends string, M extends string, B> =
     FetchCheckedInput<U, M, B, R> extends infer X
       ? [X] extends [never]
@@ -39697,6 +39858,12 @@ declare module "hamur/test" {
     table?: string
     concurrency?: number
     maxAttempts?: number
+  }
+  type Decoded = {
+    text: string
+    blob: Blob
+    arrayBuffer: ArrayBuffer
+    stream: ReadableStream<Uint8Array<ArrayBuffer>>
   }
   type DefinitionNode = ExecutableDefinitionNode | TypeSystemDefinitionNode | TypeSystemExtensionNode
   interface DevChange {
@@ -41430,6 +41597,13 @@ declare module "hamur/test" {
     readonly actions: ReadonlyMap<string, ResolvedAction>
   }
   type ResourceOf<A extends ActionName> = ActionPart<A, "resource", string>
+  type ResponseData<Data, Mode, Parse> = ResponseType extends Mode
+    ? unknown
+    : Mode extends keyof Decoded
+      ? Decoded[Mode] | (undefined extends Data ? undefined : never)
+      : [Parse] extends [never]
+        ? Data
+        : unknown
   type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
   interface RouteFilter {
     patterns: string[]

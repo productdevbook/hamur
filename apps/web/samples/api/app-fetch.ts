@@ -15,3 +15,6 @@ export async function loadPosts() {
 const api = createFetch()
 export const created = () =>
   api.raw<{ id: string }>("https://api.example.com/posts", { method: "POST", body: { title: "Hi" } })
+
+const text = $fetch.create({ responseType: "text" })
+export const loadFeed = () => text("/feed.xml")
