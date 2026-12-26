@@ -169,18 +169,6 @@ export interface RangeGroupItemApi {
   label(): () => void
 }
 
-const doc = (progress: boolean) => ({
-  value: progress
-    ? 'The amounts, in segment order. The group is indeterminate when value is `null`. An entry that\nis not a finite number, or is negative, counts as `0`.'
-    : 'The amounts, in segment order. An entry that is not a finite number, or is negative, counts\nas `0`.',
-  max: progress
-    ? 'The amount the task completes at.'
-    : 'The capacity every value is measured against.',
-  getAriaValueText: progress
-    ? 'A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` (`null` while indeterminate) and its index.'
-    : 'A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` and its index.',
-})
-
 /** Builds the group and item primitives of MeterGroup (`progress` false) or ProgressGroup. */
 export function defineRangeGroup<const Name extends 'meter-group' | 'progress-group'>(
   name: Name,
@@ -188,19 +176,38 @@ export function defineRangeGroup<const Name extends 'meter-group' | 'progress-gr
   defaults: { max: number },
 ) {
   const component = progress ? 'ProgressGroup' : 'MeterGroup'
-  const texts = doc(progress)
   const options = defineOptions({
-    value: opt.value<readonly number[] | null>({ required: true, doc: texts.value }),
-    max: opt.number({ default: defaults.max, doc: texts.max }),
+    value: opt.value<readonly number[] | null>(
+      progress
+        ? {
+            required: true,
+            doc: 'The amounts, in segment order. The group is indeterminate when value is `null`. An entry that\nis not a finite number, or is negative, counts as `0`.',
+          }
+        : {
+            required: true,
+            doc: 'The amounts, in segment order. An entry that is not a finite number, or is negative, counts\nas `0`.',
+          },
+    ),
+    max: opt.number(
+      progress
+        ? { default: defaults.max, doc: 'The amount the task completes at.' }
+        : { default: defaults.max, doc: 'The capacity every value is measured against.' },
+    ),
     format: opt.value<Intl.NumberFormatOptions>({
       doc: 'Options to format each value and the total.',
     }),
     locale: opt.value<Intl.LocalesArgument>({
       doc: "The locale used by `Intl.NumberFormat` when formatting the values.\nDefaults to the user's runtime locale.\nWhen server rendering, `en-US` is used until hydration.",
     }),
-    getAriaValueText: opt.callback<(formattedValue: string, value: any, index: number) => string>({
-      doc: texts.getAriaValueText,
-    }),
+    getAriaValueText: opt.callback<(formattedValue: string, value: any, index: number) => string>(
+      progress
+        ? {
+            doc: 'A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` (`null` while indeterminate) and its index.',
+          }
+        : {
+            doc: 'A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` and its index.',
+          },
+    ),
   })
 
   const statusAttr = (group: GroupOptions | undefined): Record<string, string | undefined> =>
@@ -337,10 +344,11 @@ export function defineRangeGroup<const Name extends 'meter-group' | 'progress-gr
     readonly labels: number
   }
   const itemOptions = defineOptions({
-    index: opt.number({
-      required: true,
-      doc: `The position in \`value\` of the amount this ${progress ? 'progress bar' : 'meter'} reads.`,
-    }),
+    index: opt.number(
+      progress
+        ? { required: true, doc: 'The position in `value` of the amount this progress bar reads.' }
+        : { required: true, doc: 'The position in `value` of the amount this meter reads.' },
+    ),
     /** The enclosing group's instance, which the item reads when it is made. */
     root: opt.value<AnyInstance | undefined>({ internal: true }),
   })

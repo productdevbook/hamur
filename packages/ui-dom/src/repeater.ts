@@ -975,11 +975,11 @@ const HANDLE_ATTRS = /* @__PURE__ */ (() => {
   }
 })()
 
-const NATIVE_DOC =
-  'Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).'
-
 const nativeProp = () => ({
-  nativeButton: /* @__PURE__ */ opt.boolean({ default: true, doc: NATIVE_DOC }),
+  nativeButton: /* @__PURE__ */ opt.boolean({
+    default: true,
+    doc: 'Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).',
+  }),
 })
 
 const inItemProps = () => ({
@@ -988,10 +988,6 @@ const inItemProps = () => ({
   inItem: /* @__PURE__ */ opt.boolean({ internal: true }),
   'aria-label': /* @__PURE__ */ opt.string({ internal: true }),
   'aria-labelledby': /* @__PURE__ */ opt.string({ internal: true }),
-})
-
-const focusableProp = (doc: string) => ({
-  focusableWhenDisabled: /* @__PURE__ */ opt.boolean({ default: true, doc }),
 })
 
 const isNative = (_: unknown, props: ButtonProps) => props.nativeButton ?? true
@@ -1250,7 +1246,10 @@ export const repeaterPrimitive = /* @__PURE__ */ definePrimitive({
       props: {
         ...inItemProps(),
         ...nativeProp(),
-        ...focusableProp('Whether the Handle stays focusable while it cannot move its Item.'),
+        focusableWhenDisabled: /* @__PURE__ */ opt.boolean({
+          default: true,
+          doc: 'Whether the Handle stays focusable while it cannot move its Item.',
+        }),
       },
       attrs: {
         'aria-label': (state, options, props) =>
@@ -1311,7 +1310,10 @@ export const repeaterPrimitive = /* @__PURE__ */ definePrimitive({
         }),
         ...inItemProps(),
         ...nativeProp(),
-        ...focusableProp('Whether the button stays focusable while its move does not apply.'),
+        focusableWhenDisabled: /* @__PURE__ */ opt.boolean({
+          default: true,
+          doc: 'Whether the button stays focusable while its move does not apply.',
+        }),
       },
       attrs: {
         'aria-label': (state, options, props) =>
