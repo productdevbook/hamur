@@ -43,20 +43,33 @@ const isTexts = (value: unknown): value is Record<string, string> =>
 const isThemeApp = (value: unknown): value is ThemeApp =>
   isObject(value) && isTexts(value.files) && isTexts(value.dependencies) && isTexts(value.devDependencies)
 
+/** The text of `response`, or undefined past `MAX_BYTES`, where the rest is not read. */
+async function boundedText(response: Response): Promise<string | undefined> {
+  const decoder = new TextDecoder()
+  let size = 0
+  let text = ""
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength
+    if (size > MAX_BYTES) return undefined
+    text += decoder.decode(chunk, { stream: true })
+  }
+  return text + decoder.decode()
+}
+
 /** The files and packages of `theme` for an app of `framework`. */
 export async function fetchTheme(theme: Theme, framework: string): Promise<ThemeApp> {
   const url = `${theme.origin}/r/${framework}/app/${theme.code}.json`
   const failed = (detail: string) => new CliError("HAMUR_E0269", diagnostic("HAMUR_E0269", { url, detail }))
   let response: Response
-  let text: string
+  let text: string | undefined
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
-    text = await response.text()
+    text = await boundedText(response)
   } catch (error) {
     throw failed(error instanceof Error ? error.message : String(error))
   }
   if (!response.ok) throw failed(`${response.status} ${response.statusText}`.trim())
-  if (text.length > MAX_BYTES) throw failed("the answer is larger than 1 MB")
+  if (text === undefined) throw failed("the answer is larger than 1 MB")
   let app: unknown
   try {
     app = JSON.parse(text)
