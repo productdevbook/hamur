@@ -197,8 +197,8 @@ const BUILDS: Record<string, Build> = {
     check: true,
     quick: true,
   },
-  // Adapter logic does not grow over scripts/ui/reports/logic-budget-baseline.json (BN-288): under a second.
   'agent-coverage': { cwd: '.', command: ['bun', 'scripts/ui/check-agent.ts'], check: true, quick: true },
+  // Adapter logic does not grow over scripts/ui/reports/logic-budget-baseline.json (BN-288): under a second.
   'logic-budget': {
     cwd: '.',
     command: ['bun', 'scripts/ui/logic-budget.ts'],
