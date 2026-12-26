@@ -71,8 +71,13 @@ export function fakeRedis() {
         return encoder.encode(next === undefined ? `-${NOT_INTEGER}\r\n` : `:${next}\r\n`)
       }
       case "EVAL": {
-        // the redis driver's one script: INCRBY, then PEXPIREAT when INCRBY created the key
-        const [, , key, by, expires] = rest.map(text)
+        const [script, , key, by, expires] = rest.map(text)
+        // the script that releases a lease: DEL when the key holds the value
+        if (script!.includes('"GET"')) {
+          const entry = live(key!)
+          return encoder.encode(`:${entry && text(entry.value) === by && data.delete(key!) ? 1 : 0}\r\n`)
+        }
+        // the script of increment: INCRBY, then PEXPIREAT when INCRBY created the key
         const created = !live(key!)
         const next = incrby(key!, by!)
         if (next === undefined) return encoder.encode(`-ERR Error running script: @user_script:2: ${NOT_INTEGER}\r\n`)

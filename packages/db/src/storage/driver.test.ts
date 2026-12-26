@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, setSystemTime, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -8,7 +8,7 @@ import openD1 from "../connectors/d1.ts"
 import { fakeD1 } from "../connectors/d1-fake.ts"
 import { createDatabase } from "../runtime/database.ts"
 import type { Database, Dialect } from "../types.ts"
-import { mountStorage, unmountStorage } from "hamur/server"
+import { mountStorage, unmountStorage, useStorage, withLock } from "hamur/server"
 import { storageMountDriver } from "hamur/server/internal"
 import { dbStorageDriver, MAX_KEY_BYTES } from "./driver.ts"
 
@@ -209,6 +209,49 @@ for (const target of targets) {
         expect(await drivers[0]!.getItem("count")).toEqual(encode("200"))
         expect(results.sort((a, b) => a - b)).toEqual(Array.from({ length: 200 }, (_, i) => i + 1))
         await closed(others)
+      })
+
+      test("a lock goes to one of 20 callers on two instances, only its holder removes it, and an ended lease is taken over", async () => {
+        const { db, table } = await fresh()
+        const other = await connect()
+        const mounts = ["lock-one", "lock-two"]
+        mountStorage(
+          mounts[0]!,
+          dbStorageDriver(() => db, { table }),
+        )
+        mountStorage(
+          mounts[1]!,
+          dbStorageDriver(() => other, { table }),
+        )
+        const storage = useStorage(mounts[0]!)
+        try {
+          const gate = Promise.withResolvers<void>()
+          const refused = Promise.withResolvers<void>()
+          let left = 19
+          const calls = Array.from({ length: 20 }, async (_, i) => {
+            const answer = await withLock("job", () => gate.promise, { storage: mounts[i % 2]! })
+            if (!answer.ran && --left === 0) refused.resolve()
+            return answer
+          })
+          await refused.promise
+          gate.resolve()
+          expect((await Promise.all(calls)).filter((answer) => answer.ran)).toHaveLength(1)
+          expect(await storage.hasItem("lock:job")).toBe(false)
+
+          const replaced = await withLock("job", () => storage.setItem("lock:job", 7, { ttl: 60 }), {
+            storage: mounts[1]!,
+          })
+          expect(replaced.ran).toBe(true)
+          expect(await storage.getItem("lock:job")).toBe(7)
+          expect(await withLock("job", async () => 1, { storage: mounts[0]! })).toEqual({ ran: false })
+          setSystemTime(new Date(Date.now() + 61_000))
+          expect(await withLock("job", async () => 2, { storage: mounts[0]! })).toEqual({ ran: true, value: 2 })
+          expect(await storage.hasItem("lock:job")).toBe(false)
+        } finally {
+          setSystemTime()
+          for (const name of mounts) await unmountStorage(name)
+          await closed([other])
+        }
       })
 
       test("two mounts on one table never see each other's rows", async () => {
