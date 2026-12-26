@@ -692,6 +692,10 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
   let itemsSize = 0
   let windowedItems: unknown
   let itemsQueued = false
+  const stopItems = kernel.instance.watch((tracker) => {
+    const items = kernel.instance.view(tracker).options.items
+    if (virtualized() && items !== windowedItems) itemsChanged()
+  })
   /** A selected item that left the list resets the value (upstream's positioner effect). */
   let previousSize = 0
   function itemsChanged() {
@@ -824,6 +828,7 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
     focusTrigger: () => local.trigger?.focus({ focusVisible: true } as FocusOptions),
     bindArrow: keep(positioner.bindArrow),
     destroy() {
+      stopItems()
       base.destroy()
       dismiss.dispose()
       triggerController.dispose()

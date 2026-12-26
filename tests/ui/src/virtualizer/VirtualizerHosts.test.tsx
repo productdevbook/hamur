@@ -9,9 +9,11 @@ import {
   GridListHost,
   LABELS,
   ListboxHost,
+  SELECT_ITEMS,
   SelectHost,
   TABLE_COLUMNS,
   TreeHost,
+  VALUES,
   ZEBRA,
   byId,
   dataCell,
@@ -269,6 +271,17 @@ describe.skipIf(!ported || isJSDOM)('<Virtualizer /> in the hosts', () => {
       await settle()
       expect(queryItem(0)).toBeNull()
       expect(byId('trigger')).toHaveTextContent(LABELS[0])
+    })
+
+    it('clears a removed selection even when the visible rows did not change', async () => {
+      const rootProps = { defaultValue: VALUES[COUNT - 1], items: SELECT_ITEMS }
+      const { user, setProps } = await render(<SelectHost rootProps={rootProps} />)
+      await user.click(byId('trigger'))
+      await waitFor(() => expect(item(0)).toBeVisible())
+      expect(queryItem(COUNT - 1)).toBeNull()
+      expect(byId('trigger')).toHaveTextContent(LABELS[COUNT - 1])
+      await setProps({ rootProps: { ...rootProps, items: SELECT_ITEMS.slice(0, -1) } })
+      await waitFor(() => expect(byId('trigger')).toHaveTextContent(/^$/))
     })
 
     it('turns alignItemWithTrigger off while a Virtualizer is registered', async () => {
