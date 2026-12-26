@@ -1,3 +1,4 @@
+import { composingKey } from './popups/event'
 import {
   REASONS,
   SEARCH_FIELD_CLEAR_IN_LABEL_WARNING,
@@ -239,13 +240,7 @@ export class SearchFieldController {
     if (platform.os.android) {
       return false
     }
-    const nativeEvent = toNativeEvent(event) as KeyboardEvent
-    return (
-      this.composing ||
-      this.compositionEndPending ||
-      nativeEvent.isComposing === true ||
-      (event.keyCode ?? nativeEvent.keyCode) === 229
-    )
+    return composingKey(event, this.composing || this.compositionEndPending)
   }
 
   // -------------------------------------------------------------------------------------------

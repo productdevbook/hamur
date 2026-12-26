@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { ownerWindow } from '@hamur/ui-utils/owner'
 import { visuallyHiddenInput } from '@hamur/ui-utils/visuallyHidden'
@@ -1480,12 +1481,13 @@ export function createComboboxRuntime(kernel: PopupKernel, host: ComboboxRuntime
 
   /** The input's keys: the controller's, then the list navigation (the engine's). */
   function inputKeyDown(event: KeyboardEvent, element: HTMLInputElement) {
+    if (composingKey(event)) return false
     const synthetic = at(event, element)
     // As upstream's merged props: the input's own handler runs before the reference's.
     inputController.handleKeyDown(synthetic)
     referenceProps.onKeyDown(synthetic)
     local.pointerModality = false
-    if (event.defaultPrevented || event.which === 229) return false
+    if (event.defaultPrevented) return false
     const a = aria()
     if (a.disabled) return false
     const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp'

@@ -1,3 +1,4 @@
+import { composingKey } from './popups/event'
 import { autoUpdate } from '@floating-ui/dom'
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom'
 import {
@@ -960,7 +961,7 @@ export class TourController {
       editable: isTourEditableTarget(eventTarget),
       composite: isTourCompositeTarget(eventTarget, boundary),
       defaultPrevented: event.defaultPrevented,
-      composing: event.isComposing,
+      composing: composingKey(event),
     })
     if (!action) {
       return

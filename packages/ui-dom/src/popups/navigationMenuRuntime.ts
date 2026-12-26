@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { isHTMLElement } from '@floating-ui/utils/dom'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -1163,6 +1164,7 @@ export function createNavigationMenuRuntime(kernel: PopupKernel) {
       }
       case 'keydown': {
         const keyEvent = event as KeyboardEvent
+        if (composingKey(keyEvent)) return
         if (!nested && !props.disabled) {
           const verticalOpenKey = renderer().rtl ? 'ArrowLeft' : 'ArrowRight'
           const orientation = options().orientation ?? 'horizontal'
@@ -1214,6 +1216,7 @@ export function createNavigationMenuRuntime(kernel: PopupKernel) {
   }
 
   function listEvent(type: string, event: Event, element: Element) {
+    if (type === 'keydown' && composingKey(event as KeyboardEvent)) return
     for (const name of ['onKeyDown', 'onPointerDown', 'onMouseDown'] as const) {
       if (`on${type}`.toLowerCase() === name.toLowerCase()) dismissFloating[name](event)
     }
@@ -1295,7 +1298,8 @@ export function createNavigationMenuRuntime(kernel: PopupKernel) {
     }
     const group = groups.get(element)
     if (type === 'keydown') {
-      if (!isNativeInputArrow(event as KeyboardEvent)) group?.onKeyDown(event as never)
+      if (!composingKey(event as KeyboardEvent) && !isNativeInputArrow(event as KeyboardEvent))
+        group?.onKeyDown(event as never)
     } else if (type === 'focusin') group?.onFocus(event as never)
     else if (type === 'focusout') group?.onBlur(event as never)
     else if (type === 'pointerdown') group?.onPointerDown(event as never)

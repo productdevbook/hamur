@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { getComputedStyle, isHTMLElement } from '@floating-ui/utils/dom'
 import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -378,6 +379,7 @@ export class CompositeRootController {
 
   /** The Root's `keydown`: ignores a key whose target is outside the Root's element. */
   onKeyDown = (event: CompositeKeyboardEvent) => {
+    if (composingKey(event)) return
     const root = this.getParams().getRootElement()
     if (!root || !contains(root, event.target as Element | null)) {
       return
