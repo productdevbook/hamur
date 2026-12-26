@@ -19,6 +19,8 @@ export interface ServerRouteRecord {
 
 /** What a route's record knows of its handler, read with nothing imported. */
 export interface FunctionRoute {
+  /** The scan found a JSON literal answer. The server transform verifies it again. */
+  literal?: true
   id: string
   name: string
   file: string

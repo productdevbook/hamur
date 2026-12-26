@@ -10,6 +10,8 @@ const objects = new WeakMap<object, string>()
 const processStrings = new Map<string, string>()
 const requestStrings = new WeakMap<object, Map<string, string>>()
 let anyTaint = false
+/** A new process-wide string can invalidate a previously checked literal. Objects are checked by identity. */
+export const processTaintCount = () => processStrings.size
 
 /**
  * The payload serializer refuses `value` from now on, failing with `message` and the path where it met it. An

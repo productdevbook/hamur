@@ -18,6 +18,7 @@ export interface LazyServerRoute {
   file?: string
   /** The handler this route answers. */
   fn: {
+    literal?: true
     id: string
     name: string
     file: string

@@ -251,10 +251,16 @@ function refusal(label: string, what: string, path: string): TypeError {
 /** What `JSON.stringify` would lose or throw on, refused before it runs; the type check sees only the declared type. */
 export function checkJsonValue(value: unknown, root: string, label: string, taint?: TaintCheck): void {
   const keys: Array<string | number> = []
-  // A flat answer has just one ancestor. Allocate the set only for nested objects and arrays.
-  let first: object | undefined
+  // Shallow lists of records reuse one stack. Deep trees switch to constant-time cycle checks.
+  const stack: object[] = []
   let parents: Set<object> | undefined
-  const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
+  // Strings cannot recurse. Append their key only when a diagnostic needs the path.
+  let leaf: string | number | undefined
+  const path = () =>
+    root +
+    (leaf === undefined ? keys : [...keys, leaf])
+      .map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`))
+      .join("")
   const check = (item: unknown): void => {
     if (typeof item === "string") taint?.(item, path)
     if (item === null || typeof item === "boolean" || typeof item === "string") return
@@ -269,14 +275,17 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
       if (json !== item && json !== undefined) check(json)
       return
     }
-    if (item === first || parents?.has(item)) throw refusal(label, "a cycle", path())
+    if (parents ? parents.has(item) : stack.includes(item)) throw refusal(label, "a cycle", path())
+    const array = Array.isArray(item)
     const prototype = Object.getPrototypeOf(item)
-    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
+    if (!array && prototype !== Object.prototype && prototype !== null)
       throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
-    if (first === undefined) first = item
-    else (parents ??= new Set()).add(item)
-    if (Array.isArray(item)) item.forEach((one, index) => checkAt(one, index))
-    else {
+    if (!parents && stack.length === 16) parents = new Set(stack)
+    if (parents) parents.add(item)
+    else stack.push(item)
+    if (array) {
+      for (let i = 0, n = item.length; i < n; i++) if (i in item) checkAt(item[i], i)
+    } else {
       for (const key of Object.keys(item)) {
         const one = (item as Record<string, unknown>)[key]
         if (one === undefined) continue
@@ -284,10 +293,17 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
         checkAt(one, key)
       }
     }
-    if (item === first) first = undefined
-    else parents!.delete(item)
+    if (parents) parents.delete(item)
+    else stack.pop()
   }
   const checkAt = (item: unknown, key: string | number): void => {
+    if (item === null || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item))) return
+    if (typeof item === "string") {
+      leaf = key
+      taint?.(item, path)
+      leaf = undefined
+      return
+    }
     keys.push(key)
     check(item)
     keys.pop()

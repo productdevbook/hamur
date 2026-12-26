@@ -270,3 +270,43 @@ test("JSON cycles name the edge back to the first or a deeper ancestor", () => {
   const shared = { items: [1, 2] }
   validate([shared, shared, { toJSON: () => [shared] }])
 })
+
+test("deep JSON checks reject ancestor cycles and allow shared sibling records", () => {
+  const root: unknown[] = []
+  let current = root
+  for (let i = 0; i < 24; i++) {
+    const child: unknown[] = []
+    current.push(child)
+    current = child
+  }
+  const row = { title: "shared" }
+  current.push(row, row)
+  root.push(row)
+  expect(() => checkJsonValue(root, "output", "nested")).not.toThrow()
+  current.push(root)
+  expect(() => checkJsonValue(root, "output", "nested")).toThrow("a cycle")
+})
+
+test("sparse arrays keep indices and string paths do not leak into adjacent fields", () => {
+  const values = new Array<unknown>(3)
+  values[1] = { title: "first", child: { name: "second" } }
+  values[2] = "last"
+  const seen: string[] = []
+  checkJsonValue(values, "output", "GET /x", (value, path) => {
+    if (typeof value === "string") seen.push(`${value} ${path()}`)
+  })
+  expect(seen).toEqual([
+    "title output[1]",
+    "first output[1].title",
+    "child output[1]",
+    "name output[1].child",
+    "second output[1].child.name",
+    "last output[2]",
+  ])
+})
+
+test("an array cannot skip JSON checks by overriding forEach", () => {
+  const values = [1, Infinity]
+  values.forEach = () => {}
+  expect(() => checkJsonValue(values, "output", "GET /x")).toThrow("Infinity at output[1]")
+})

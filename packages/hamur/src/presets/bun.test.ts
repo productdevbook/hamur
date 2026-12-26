@@ -3,13 +3,14 @@ import { join } from "node:path"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import type { AdapterServerEntry } from "../adapter/types.ts"
-import { defineHandler } from "../runtime/function.ts"
+import { nameServerFunction, defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import { after } from "../server/after.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { holdBody } from "../server/handler.ts"
+import { taint } from "../server/taint.ts"
 import { getRequestIP, setHeader } from "../server/utils.ts"
 import { createEventStream } from "../server/stream.ts"
 import {
@@ -22,6 +23,7 @@ import {
   type WebSocketPeer,
 } from "../server/websocket.ts"
 import {
+  bunRoutes,
   bunServe,
   entryExports,
   eventStreamTimeout,
@@ -622,6 +624,113 @@ describe("the platform object of a server", () => {
       publish: () => 0,
       ...over,
     }) as unknown as Bun.Server<SocketBinding>
+
+  test("a literal skips address lookup only on the exact GET and while no hook needs the event", async () => {
+    let calls = 0
+    const server = stubServer({
+      requestIP: () => {
+        calls++
+        return null
+      },
+    })
+    const app = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      platformSteps: platformSteps({ compress: { threshold: 1024, encodings: ["gzip"] } }),
+      serverRoutes: [
+        {
+          name: "value",
+          path: "/value",
+          method: "GET",
+          fn: {
+            id: "0123456789abcdef",
+            name: "value",
+            file: "server/value.ts",
+            export: "value",
+            raw: false,
+            literal: true,
+          },
+          handler: async () => {
+            const fn = defineHandler({ method: "GET", route: "/value", handler: () => ({ item: 1 }) })
+            nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/value", literal: true })
+            return { default: fn }
+          },
+        },
+      ],
+    })
+    const fallback = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 }).fetch
+    const fetch = bunRoutes(app, { maxBodySize: 1024 }, fallback)["/value"]
+    if (typeof fetch !== "function") throw new Error("Missing native route")
+    const ask = async (method = "GET", query = "") =>
+      (await fetch(new Request("http://localhost/value" + query, { method }), server))!
+    try {
+      expect(await (await ask()).text()).toBe('{"item":1}')
+      expect(await (await ask()).text()).toBe('{"item":1}')
+      expect(calls).toBe(1)
+      expect(await (await ask("HEAD")).text()).toBe("")
+      expect(await (await ask("GET", "?q=1")).text()).toBe('{"item":1}')
+      expect(calls).toBe(3)
+      app.hooks.hook("request", (event) => {
+        setHeader(event, "x-test", "hook")
+      })
+      expect((await ask()).headers.get("x-test")).toBe("hook")
+      expect(calls).toBe(4)
+    } finally {
+      unpublishServer(server)
+      await app.close()
+    }
+  })
+  test("a warmed JSON literal still negotiates compression and checks newly private strings", async () => {
+    const server = stubServer()
+    const app = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      platformSteps: platformSteps({ compress: { threshold: 24, encodings: ["gzip"] } }),
+      serverRoutes: [
+        {
+          name: "value",
+          path: "/value",
+          method: "GET",
+          fn: {
+            id: "0123456789abcdef",
+            name: "value",
+            file: "server/value.ts",
+            export: "value",
+            raw: false,
+            literal: true,
+          },
+          handler: async () => {
+            const fn = defineHandler({ method: "GET", route: "/value", handler: () => ({ key: "şşşşşşşşş" }) })
+            nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/value", literal: true })
+            return { default: fn }
+          },
+        },
+      ],
+      writeLine: () => {},
+    })
+    const fallback = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 }).fetch
+    const fetch = bunRoutes(app, { maxBodySize: 1024 }, fallback)["/value"]
+    if (typeof fetch !== "function") throw new Error("Missing native route")
+    const ask = async (encoding: string) =>
+      (await fetch(new Request("http://localhost/value", { headers: { "accept-encoding": encoding } }), server))!
+    try {
+      expect(await (await ask("identity")).text()).toBe('{"key":"şşşşşşşşş"}')
+      const compressed = await ask("gzip")
+      expect(compressed.headers.get("content-encoding")).toBe("gzip")
+      expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await compressed.arrayBuffer())))).toBe(
+        '{"key":"şşşşşşşşş"}',
+      )
+      taint("şşşşşşşşş", "private literal")
+      const refused = await ask("identity")
+      expect(refused.status).toBe(500)
+      expect(await refused.text()).not.toContain("şşşşşşşşş")
+    } finally {
+      unpublishServer(server)
+      await app.close()
+    }
+  })
 
   test("every request of a server gets the same methods, and an answer that is ready comes back without a promise", () => {
     const seen: unknown[] = []

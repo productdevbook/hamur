@@ -294,6 +294,8 @@ export function routeHandler(context: ServerFunctionContext, route: LazyServerRo
 
 /** What a route's definition settles for all of its requests. */
 interface RouteProgram {
+  /** A verified arrow with no consumer of input. A query still needs the path conflict checks. */
+  ignoresInput: boolean
   timeout: number | undefined
   /** The answer once the input is whole. */
   answer(call: RouteCall): MaybePromise<Response>
@@ -358,6 +360,13 @@ class RouteCall implements FunctionRequest {
     const { event } = this
     const { route } = this.#record
     if (program.timeout !== undefined) armDeadline(event, program.timeout)
+    if (
+      program.ignoresInput &&
+      this.request.method === "GET" &&
+      !this.request.url.includes("?") &&
+      !eventInternals(event).deadline
+    )
+      return this.#guarded(program.answer(this))
     const body = takesBody(event, route.fn.raw)
     this.sent = new RouteInput(event, event.params ?? {}, route.path, body)
     const bytes = body ? sentBytes(event) : undefined
@@ -411,11 +420,12 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   const { options, meta } = functionInternals(fn)
   if (dev) checkHandlerRoute(route, options.input)
   const label = meta?.label ?? name
+  const literal = !dev && !raw && meta?.literal && !meta.shared && route.fn.literal && !route.fn.middleware
   const cache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
-  const invoke = (on: HamurEvent, sent: RouteInput) => callFunction(fn, false, sent.input, on, {}, undefined, sent)
+  const invoke = (on: HamurEvent, sent?: RouteInput) => callFunction(fn, false, sent?.input, on, {}, undefined, sent)
   const execute =
     context.serverTiming || context.tracing
-      ? (on: HamurEvent, sent: RouteInput) => measuredRun(context, on, label, () => invoke(on, sent))
+      ? (on: HamurEvent, sent?: RouteInput) => measuredRun(context, on, label, () => invoke(on, sent))
       : invoke
   const statusOf = (current: number) => (current === 200 ? success : current)
   const encode = (value: unknown, on: HamurEvent) => routeJson(value, label, taintCheck(on, dev))
@@ -457,6 +467,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     const headers = prepared ?? answerHeaders(init, JSON_TYPE)
     const answer = markJsonText(new Response(text, { status, headers }), text)
     if (prepared) notes.made = answer
+    if (literal && prepared) notes.literal = text
     return answer
   }
   const ran = (call: FunctionRequest, value: unknown): Response => {
@@ -492,9 +503,17 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   }
   return {
     timeout: options.timeout,
+    ignoresInput:
+      !!meta?.noArgs &&
+      !meta.shared &&
+      !route.fn.middleware &&
+      !options.middleware &&
+      !options.input &&
+      !options.authorize &&
+      !cache,
     answer(call) {
-      const sent = call.sent!
-      if (cache) return kept(call, sent.input, cache, (on) => execute(on, sent))
+      const sent = call.sent
+      if (cache) return kept(call, sent!.input, cache, (on) => execute(on, sent))
       const value = execute(call.event, sent)
       return isThenable(value) ? Promise.resolve(value).then((late) => ran(call, late)) : ran(call, value)
     },

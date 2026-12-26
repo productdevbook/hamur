@@ -1,3 +1,4 @@
+import { installLiteral } from "./literal.ts"
 import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { watchHooks } from "../../hooks/index.ts"
 import { holdAfterWork } from "../../server/after.ts"
@@ -83,7 +84,27 @@ export function createServing(parts: HandlerParts): Serving {
   }
 
   function started(call: Call): MaybePromise<Response> {
-    return healthOf(parts, call) ?? scraped(parts, call) ?? reported(facts!, call) ?? inContext(facts!, call)
+    return (
+      healthOf(parts, call) ??
+      scraped(parts, call) ??
+      reported(facts!, call) ??
+      direct(facts!, call) ??
+      inContext(facts!, call)
+    )
+  }
+
+  function direct({ literals }: PlanFacts, { request, mode, url, platform }: Call) {
+    if (
+      !literals.size ||
+      mode !== MODES.request.first ||
+      request.method !== "GET" ||
+      platform.waitUntil ||
+      url.search ||
+      url.hash ||
+      callerOf(request)
+    )
+      return
+    return literals.get(url.pathname)?.answer(false)
   }
 
   watchHooks(hooks, (name) => {
@@ -219,6 +240,7 @@ function passed({ state, event, input }: PlanContext, error: unknown): Response 
 
 /** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */
 function finished(ctx: PlanContext, routed: Response): MaybePromise<Response> {
+  if (ctx.state.literal !== undefined) installLiteral(ctx, routed)
   const dressed = runAnswer(ctx, routed)
   return dressed instanceof Promise ? dressed.then((response) => runFinish(ctx, response)) : runFinish(ctx, dressed)
 }

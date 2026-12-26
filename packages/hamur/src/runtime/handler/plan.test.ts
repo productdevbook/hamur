@@ -32,7 +32,7 @@ import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../../server/event.ts"
 import { eventHandler } from "../../server/handler.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
-import { defineHandler, type HandlerContext } from "../function.ts"
+import { nameServerFunction, defineHandler, type HandlerContext } from "../function.ts"
 import { fromNodeHandler } from "../../server/node-handler.ts"
 import type { HamurServer } from "../../server/plugin.ts"
 import { getRouteRules } from "../../server/route-rules.ts"
@@ -1356,4 +1356,130 @@ test("only JSON reaches a JSON route and cross-origin forms still stop at the or
   for (const type of ["text/plain", "multipart/form-data; boundary=a", "application/x-www-form-urlencoded"]) {
     expect((await send(type)).status).toBe(403)
   }
+})
+
+test("a JSON literal installs a direct GET answer until hooks change the plan", async () => {
+  const { serving, fetch, setupContext } = await served({
+    serverRoutes: [
+      {
+        name: "value",
+        path: "/api/value",
+        method: "GET",
+        fn: {
+          id: "0123456789abcdef",
+          name: "value",
+          file: "server/value.ts",
+          export: "value",
+          raw: false,
+          literal: true,
+        },
+        handler: async () => {
+          const fn = defineHandler({
+            method: "GET",
+            route: "/api/value",
+            handler: () => ({ item: 1 }),
+          })
+          nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/api/value", literal: true })
+          return { default: fn }
+        },
+      },
+    ],
+  })
+  const first = await fetch(get("/api/value"))
+  expect(await first.text()).toBe('{"item":1}')
+  expect(serving.facts!.literals.has("/api/value")).toBe(true)
+  first.headers.set("x-mutated", "yes")
+  const second = await fetch(get("/api/value"))
+  expect(second.headers.has("x-mutated")).toBe(false)
+  expect(second.headers.get("x-content-type-options")).toBe("nosniff")
+  expect(await second.text()).toBe('{"item":1}')
+  expect(await (await fetch(get("/api/value", { method: "HEAD" }))).text()).toBe("")
+  setupContext.hooks.hook("beforeResponse", (_event, response) => {
+    response.headers.set("x-hook", "yes")
+  })
+  expect(serving.facts!.literals.size).toBe(0)
+  expect((await fetch(get("/api/value"))).headers.get("x-hook")).toBe("yes")
+})
+
+test("protected and changing GET answers never populate the literal table", async () => {
+  let counter = 0
+  const { serving, fetch } = await served({
+    routeRules: { "/secret": { basicAuth: { username: "admin", password: "pass" } } },
+    serverRoutes: ["/secret", "/count"].map((path) => ({
+      name: path.slice(1),
+      path,
+      method: "GET",
+      fn: { id: path, name: path.slice(1), file: "server/value.ts", export: "value", raw: false },
+      handler: async () => ({
+        default: defineHandler({
+          method: "GET",
+          route: path,
+          handler: path === "/secret" ? () => ({ value: 42 }) : () => ({ value: ++counter }),
+        }),
+      }),
+    })),
+  })
+  const authenticated = get("/secret", { headers: { authorization: "Basic " + btoa("admin:pass") } })
+  expect((await fetch(authenticated)).status).toBe(200)
+  expect((await fetch(get("/secret"))).status).toBe(401)
+  expect(await (await fetch(get("/count"))).json()).toEqual({ value: 1 })
+  expect(await (await fetch(get("/count"))).json()).toEqual({ value: 2 })
+  expect(serving.facts!.literals.size).toBe(0)
+})
+
+test("both the route scan and the server transform must confirm a literal", async () => {
+  for (const scanned of [true, false]) {
+    const rows = [{ title: "before" }]
+    const path = "/api/rows"
+    const id = "0123456789abcdef"
+    const fn = defineHandler({ method: "GET", route: path, handler: () => rows })
+    nameServerFunction(fn, { id, label: "rows", url: path, ...(!scanned ? { literal: true as const } : {}) })
+    const { serving, fetch } = await served({
+      serverRoutes: [
+        {
+          name: "rows",
+          path,
+          method: "GET",
+          fn: {
+            id,
+            name: "rows",
+            file: "server/rows.ts",
+            export: "rows",
+            raw: false,
+            ...(scanned ? { literal: true as const } : {}),
+          },
+          handler: async () => ({ default: fn }),
+        },
+      ],
+    })
+    expect(await (await fetch(get(path))).json()).toEqual([{ title: "before" }])
+    rows[0]!.title = "after"
+    expect(await (await fetch(get(path))).json()).toEqual([{ title: "after" }])
+    expect(serving.facts!.literals.has(path)).toBe(false)
+  }
+})
+
+test("a parameterless GET reads current data and still rejects conflicting query fields", async () => {
+  const path = "/api/rows/:id"
+  const id = "0123456789abcdef"
+  let calls = 0
+  const read = () => [{ version: ++calls }]
+  const fn = defineHandler({ method: "GET", route: path, handler: () => read() })
+  nameServerFunction(fn, { id, label: "rows", url: path, noArgs: true })
+  const { serving, fetch } = await served({
+    serverRoutes: [
+      {
+        name: "rows",
+        path,
+        method: "GET",
+        fn: { id, name: "rows", file: "server/rows.ts", export: "rows", raw: false },
+        handler: async () => ({ default: fn }),
+      },
+    ],
+  })
+  expect(await (await fetch(get("/api/rows/1"))).json()).toEqual([{ version: 1 }])
+  expect(await (await fetch(get("/api/rows/1"))).json()).toEqual([{ version: 2 }])
+  expect((await fetch(get("/api/rows/1?id=2"))).status).toBe(400)
+  expect(calls).toBe(2)
+  expect(serving.facts!.literals.size).toBe(0)
 })

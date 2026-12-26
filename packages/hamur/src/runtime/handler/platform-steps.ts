@@ -27,6 +27,8 @@ export class PlatformContext {
 
 /** What a preset runs around every answer of its server; an in-process request and `renderPage` run none of it. */
 export interface PlatformSteps {
+  /** Bun may serve a checked literal below this byte length without platform steps. */
+  literalThreshold?: number
   /** Before the app sees the request; an answer of one is sent as it is. */
   open?: readonly PlanStep<PlatformContext>[]
   /** On the finished answer, in order. */

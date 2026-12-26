@@ -42,6 +42,8 @@ export interface AppHandler {
 
 /** The app handler with the `fetch` that gives an answer which is ready as it is, with no promise around it. */
 export interface AnsweringHandler extends AppHandler {
+  literalRoutes?: readonly string[]
+  literalAnswer?(path: string, request: Request): Response | undefined
   answer(request: Request, platform?: Platform): MaybePromise<Response>
 }
 
@@ -109,9 +111,11 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
 /** What the server entry gives its app handler to run around every answer. */
 export function platformSteps({ compress }: Pick<EntryOptions, "compress">): PlatformSteps {
   const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
+  const hosts = previewHostSteps(globalThis.process?.env ?? {})
   return {
-    open: [...previewHostSteps(globalThis.process?.env ?? {}), ...open],
+    open: [...hosts, ...open],
     finish: [eventStreamTimeout, ...finish],
+    ...(hosts.length ? {} : { literalThreshold: compress ? compress.threshold : Infinity }),
   }
 }
 
@@ -150,7 +154,7 @@ export function serveBun(handler: AnsweringHandler, options: EntryOptions, main:
     startPubsub({ url: pubsubUrl(options.pubsub, env), channelPrefix: options.pubsub.channelPrefix, connect: bunRedis })
   const start = () => {
     const { port, hostname, ...rest } = config
-    const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
+    const routes = bunRoutes(handler, options, served.fetch)
     let server: Bun.Server<SocketBinding>
     try {
       server = bind({
@@ -204,7 +208,7 @@ export function entryExports(
       const tls = resolveHttps(env, options.https)
       const protocols = resolveProtocols(env, options, { tls, unix: undefined })
       const hostname = host ?? (env.HOST || undefined)
-      const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
+      const routes = bunRoutes(handler, options, served.fetch)
       const server = bind({
         port: port ?? (Number(env.PORT) || 3000),
         ...(hostname ? { hostname } : {}),
@@ -295,6 +299,24 @@ export function unpublishServer(server: Bun.Server<SocketBinding>): void {
   collected.unregister(server)
   servers.get(server)?.unpublish()
   servers.delete(server)
+}
+
+/** The native router owns exact paths. Recheck the request against the live plan before skipping fetch. */
+export function bunRoutes(
+  handler: AnsweringHandler,
+  options: EntryOptions,
+  fallback: ReturnType<typeof bunServe>["fetch"],
+) {
+  const routes: Record<string, ReturnType<typeof staticRoutes>[string] | typeof fallback> = options.staticRoutes
+    ? staticRoutes(options.staticRoutes, fallback, options.compress)
+    : {}
+  const answer = handler.literalAnswer
+  if (answer)
+    for (const path of handler.literalRoutes ?? []) {
+      if (!/^\/[A-Za-z0-9._~/-]*$/.test(path) || Object.hasOwn(routes, path)) continue
+      routes[path] = (request, server) => answer(path, request) ?? fallback(request, server)
+    }
+  return routes
 }
 
 const servedBy = (handler: AnsweringHandler, options: EntryOptions) =>

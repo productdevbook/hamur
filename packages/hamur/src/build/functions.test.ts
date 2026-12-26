@@ -1,7 +1,14 @@
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext } from "./context.ts"
-import { clientStubModule, parseFunctionExports, type ServerFunctionExport } from "./functions.ts"
+import { inspectHandler } from "./literal-handler.ts"
+import {
+  clientStubModule,
+  doorFiles,
+  serverNaming,
+  parseFunctionExports,
+  type ServerFunctionExport,
+} from "./functions.ts"
 
 const file = (options: string) =>
   `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ ${options}, handler: () => 1 });`
@@ -296,3 +303,25 @@ test("an option whose name the build cannot read is refused", () => {
       'export "y": the build reads the names of its options, so each is a plain name',
     )
 })
+
+test("only the server receives the literal marker and a transform can revoke it", async () => {
+  const definition = `import { defineHandler } from "hamur/server"
+export const hello = defineHandler({method:"GET", route:"/hello", handler: () => ({ hello: "world" })})`
+  const app = await createApp({
+    "app/pages/index.ts": 'export default () => "home"',
+    "server/index.ts": 'export { hello } from "./hello.ts"',
+    "server/hello.ts": definition,
+  })
+  apps.push(app)
+  const context = await createContext({ rootDir: app.root })
+  const file = doorFiles(context).find((file) => file.exports.some((entry) => entry.export === "hello"))!
+  expect(context.serverRoutes.find((route) => route.path === "/hello")?.fn.literal).toBe(true)
+  expect(clientStubModule(file, "/")).not.toContain('"literal":true')
+  expect(serverNaming(file, "/", new Map(), inspectHandler(definition))).toContain('"literal":true')
+  const binding = definition.replace('({ hello: "world" })', "rows")
+  const named = serverNaming(file, "/", new Map(), inspectHandler(binding))
+  expect(named).toContain('"noArgs":true')
+  expect(named).not.toContain('"literal":true')
+  const dynamic = definition.replace('"world"', "name()")
+  expect(serverNaming(file, "/", new Map(), inspectHandler(dynamic))).not.toContain('"literal":true')
+}, 30_000)

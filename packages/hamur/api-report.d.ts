@@ -1136,6 +1136,7 @@ declare module "hamur" {
   }
   type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
   interface FunctionRoute {
+    literal?: true
     id: string
     name: string
     file: string
@@ -7291,6 +7292,7 @@ declare module "hamur/server" {
     method?: string
     file?: string
     fn: {
+      literal?: true
       id: string
       name: string
       file: string
@@ -19457,6 +19459,7 @@ declare module "hamur/kit" {
   type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
   type FromConfig<T> = T | ((options: ResolvedConfig) => T)
   interface FunctionRoute {
+    literal?: true
     id: string
     name: string
     file: string
@@ -32535,6 +32538,7 @@ declare module "hamur/adapter" {
     track(done: Promise<unknown>, action: string): void
   }
   interface FunctionRoute {
+    literal?: true
     id: string
     name: string
     file: string
@@ -40065,6 +40069,7 @@ declare module "hamur/test" {
   }
   type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
   interface FunctionRoute {
+    literal?: true
     id: string
     name: string
     file: string
