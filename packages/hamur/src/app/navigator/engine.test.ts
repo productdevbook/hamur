@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
+import { navigateTo, setNavigateTarget } from "../redirect.ts"
+import { activeStore, setErrorStore } from "../error-store.ts"
+import { setPageLayout } from "../page-layout.ts"
+import { islandHost, setIslandHost } from "../island-host.ts"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator } from "./index.ts"
 import { startPreviewMode, type DraftPage } from "../preview.ts"
 import {
   actionSetup,
+  windowListeners,
   AnchorStub,
   documentListeners,
   entry,
@@ -169,4 +174,52 @@ test("Back and Forward supersede an immediate click while the navigation chunk l
     held.resolve()
     FEATURE_CHUNKS.navigate = original
   }
+})
+
+test("a late refresh chunk installs no reconnect listener after destroy", async () => {
+  const original = FEATURE_CHUNKS.refresh
+  const gate = Promise.withResolvers<void>()
+  FEATURE_CHUNKS.refresh = (async () => (await gate.promise, original())) as typeof original
+  try {
+    const { navigator } = setup(async () => routesAnswer({}), {
+      features: { refresh: undefined },
+      data: { refreshOnReconnect: true },
+    })
+    const pending = navigator.refresh()
+    navigator.destroy()
+    const before = windowListeners.get("online")?.length ?? 0
+    gate.resolve()
+    await pending
+    expect(windowListeners.get("online")?.length ?? 0).toBe(before)
+  } finally {
+    FEATURE_CHUNKS.refresh = original
+  }
+})
+
+test("destroy releases only the current navigator's global targets", async () => {
+  const key = Symbol.for("hamur.draftPage")
+  const mount = () => {
+    const app = testApp()
+    startPreviewMode(app, true)
+    const { navigator } = setup(async () => routesAnswer({}), { app })
+    setNavigateTarget({ navigator, href: String, origin: location.href })
+    setIslandHost({ navigator, route: () => navigator.currentRoute })
+    setErrorStore(app.error)
+    return { navigator, app }
+  }
+  const first = mount()
+  const second = mount()
+  first.navigator.destroy()
+  expect(first.app.error).toBeUndefined()
+  expect(activeStore).toBe(second.app.error)
+  expect(islandHost()?.navigator).toBe(second.navigator)
+  expect(Reflect.get(globalThis, key)).toBeDefined()
+  await navigateTo("/plain")
+  expect(second.navigator.currentRoute.name).toBe("plain")
+  second.navigator.destroy()
+  expect(activeStore).toBeUndefined()
+  expect(islandHost()).toBeUndefined()
+  expect(Reflect.get(globalThis, key)).toBeUndefined()
+  expect(() => setPageLayout(false)).toThrow()
+  expect(() => navigateTo("/plain")).toThrow()
 })

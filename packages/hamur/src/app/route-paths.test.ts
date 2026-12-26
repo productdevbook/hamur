@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test"
 import { setRouteBase } from "./page-base.ts"
 import { matchRoute, resolveRoute, setRoutePaths, type RoutePath } from "./route-paths.ts"
-import { createRouteTable, type LazyRoute } from "./routes.ts"
+import { createRouteTable, setRouteMatching, type LazyRoute } from "./routes.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const route = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
@@ -148,4 +148,26 @@ test("matchRoute is undefined outside the base and for a page that is not there"
   expect(matchRoute("/blog/a")).toBeUndefined()
   expect(matchRoute("/base/missing")).toBeUndefined()
   expect(matchRoute("/base/blog/a")).toEqual({ name: "blog-slug", params: { slug: "a" } })
+})
+
+test("matchRoute follows case and slash settings even after caching the router", () => {
+  setRoutePaths([{ name: "shop", path: "/shop" }])
+  expect(matchRoute("/SHOP")).toBeUndefined()
+  try {
+    setRouteMatching({ caseSensitive: false, trailingSlash: "strict" })
+    expect(matchRoute("/SHOP")?.name).toBe("shop")
+    expect(matchRoute("/shop/")).toBeUndefined()
+  } finally {
+    setRouteMatching()
+  }
+})
+
+test("a parent keeps its alias when an optional child answers its path", () => {
+  setRoutePaths([
+    { name: "sale", path: "/sale", aliases: ["/offers"], optionalChild: true },
+    { name: "detail", path: "/sale/:id?", aliases: ["/item/:id"] },
+  ])
+  expect(matchRoute("/offers")?.name).toBe("sale")
+  expect(matchRoute("/sale")?.name).toBe("detail")
+  expect(matchRoute("/item/42")).toEqual({ name: "detail", params: { id: "42" } })
 })

@@ -101,3 +101,11 @@ test("a server route builds links with app.baseURL and matches them", async () =
   })
   expect(await (await fetch(`http://localhost:${port}/base/blog/a`)).text()).toContain("post a")
 })
+
+test("route paths carry page aliases without loading the page", async () => {
+  const { root } = await app({
+    "app/pages/sale.ts": 'export const meta = { alias: "/offers" }; export default () => "sale"',
+  })
+  const source = await (await createContext({ rootDir: root })).vfs.source("#hamur/route-paths", "server")
+  expect(source).toContain('"aliases":["/offers"]')
+})

@@ -226,7 +226,6 @@ export const switchPrimitive = /* @__PURE__ */ definePrimitive({
     toggle: (event?: Event) =>
       context.change('checked', !context.state.checked, { reason: REASONS.none, event }),
   }),
-  agent: { actions: ['checked'] },
   slots: (slot) => ({
     root: slot({
       attrs: {

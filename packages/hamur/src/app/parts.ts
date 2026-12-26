@@ -5,6 +5,7 @@ import type { RouteLocation } from "./location.ts"
 
 /** What an island page's app takes from a module only when that module is on the page. */
 interface AppParts {
+  commitOnceNavigation(app: import("./app.ts").AppContext, scope?: import("./once.ts").OnceNavigation): void
   head: {
     create(options: { document?: HeadDocument; baseURL?: string }): Head
     scripts: typeof takePageScripts

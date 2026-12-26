@@ -136,7 +136,7 @@ jobs:
             workers: 2
           - name: 8
             jsdom: "neutral-vue neutral-web"
-            checks: "docs,logic-budget,gen-parts"
+            checks: "docs,agent-coverage,logic-budget,gen-parts"
           - name: 9
             checks: "ui,ui-tests"
             chromium: "neutral-web solid,web"

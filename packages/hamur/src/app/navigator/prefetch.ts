@@ -62,6 +62,7 @@ export function createPrefetch(context: PrefetchState) {
     visible = false,
   ): Promise<void> {
     const result = await prefetch(anchorTarget(href), options, anchor.hasAttribute("data-hamur-reload"), visible)
+    if (state.destroyed) return
     const wanted = anchor.getAttribute("data-hamur-prefetched-class")?.split(/\s+/).filter(Boolean)
     if (
       !wanted?.length ||

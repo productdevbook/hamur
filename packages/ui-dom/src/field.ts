@@ -87,6 +87,8 @@ export interface FieldApi {
   validity(state: unknown, options: unknown): FieldValidityValue
   /** `actionsRef`'s `validate`. */
   validate(): void
+  /** The same, settled with the validation. */
+  validateAsync(): Promise<void>
   /** Whether the root is disabled (a Field.Item's controls are, too). */
   isDisabled(state: unknown, options: unknown): boolean
   /**
@@ -459,7 +461,10 @@ function createFieldRuntime(context: Context<typeof fieldOptions, FieldStateInit
       }
       return lastValidity
     },
-    validate: registry.validate,
+    validate() {
+      void registry.validate()
+    },
+    validateAsync: registry.validate,
     isDisabled: (_, o) => disabledOf(o as O),
     errorMessage(key, match) {
       const s = state()

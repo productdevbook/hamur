@@ -120,6 +120,7 @@ export interface NavigateState extends BaseFunctions {
   startPending(match: TableMatch, gate: PendingGate): PendingStart | undefined
   holdPending(minMs: unknown, signal: AbortSignal): Promise<void> | undefined
   showPending(...args: Parameters<ShowPending>): Promise<void>
+  prefetchStyles(urls: string[]): void
   preloadRender(chain: LazyRoute[] | undefined, layout?: string): void
   preloadIslands(result: DataResult): void
   loadDocuments(result: DataResult & { type: "data" }, signal: AbortSignal): Promise<void>

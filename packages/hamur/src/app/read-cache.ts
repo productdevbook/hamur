@@ -22,9 +22,10 @@ export interface ReadCache {
   readonly size: number
 }
 
+export const READ_CACHE_LIMIT = 100
 const MAX_TIMER = 2 ** 31 - 1
 
-export function createReadCache({ max = 100 }: { max?: number } = {}): ReadCache {
+export function createReadCache({ max = READ_CACHE_LIMIT }: { max?: number } = {}): ReadCache {
   const entries = new Set<ReadCacheEntry>()
   const latest = new Map<string, ReadCacheEntry>()
   const shown = new Map<ReadCacheEntry, number>()

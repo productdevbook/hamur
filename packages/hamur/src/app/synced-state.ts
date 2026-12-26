@@ -1,3 +1,4 @@
+import { weakValues } from "../shared/weak-values.ts"
 import { createError, type HamurError } from "./error.ts"
 import { logClient } from "./client-log.ts"
 import { LIVE_RETRY } from "./live-query.ts"
@@ -43,15 +44,26 @@ interface Entry {
 
 const slotOf = (room: string, key: string) => JSON.stringify([room, key])
 
-const entries = new Map<string, Entry>()
+const entries = weakValues<Entry>()
+const subscribed = new Set<Entry>()
 const unsent = new Set<Entry>()
+const idle = new Set<Entry>()
+const IDLE_LIMIT = 128
+
+function remember(entry: Entry): void {
+  if (subscribed.has(entry) || unsent.has(entry)) return
+  idle.delete(entry)
+  idle.add(entry)
+  if (idle.size > IDLE_LIMIT) idle.delete(idle.values().next().value!)
+}
+
 let socket: WebSocketClient | undefined
 let open = false
 let attempts = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let listening = false
 
-const wanted = () => unsent.size > 0 || [...entries.values()].some((entry) => entry.listeners.size > 0)
+const wanted = () => unsent.size > 0 || subscribed.size > 0
 
 function transmit(frame: Record<string, unknown>): void {
   socket?.send(JSON.stringify(frame) as never)
@@ -98,10 +110,12 @@ function connect(): void {
     if (socket !== ws) return
     open = true
     attempts = 0
-    for (const entry of entries.values())
-      if (entry.listeners.size) transmit({ t: "sub", room: entry.room, key: entry.key })
-    for (const entry of unsent) transmit({ t: "set", room: entry.room, key: entry.key, value: entry.value })
-    unsent.clear()
+    for (const entry of subscribed) transmit({ t: "sub", room: entry.room, key: entry.key })
+    for (const entry of unsent) {
+      transmit({ t: "set", room: entry.room, key: entry.key, value: entry.value })
+      unsent.delete(entry)
+      remember(entry)
+    }
     release()
   })
   ws.on("message", receive)
@@ -167,13 +181,20 @@ export function syncedState<T>(key: string, initial: T, options: SyncedStateOpti
   let entry = entries.get(slot)
   if (!entry) entries.set(slot, (entry = { room, key, value: initial, error: undefined, listeners: new Set() }))
   const own = entry
+  remember(own)
   return {
-    get: () => own.value as T,
+    get() {
+      remember(own)
+      return own.value as T
+    },
     set(value) {
       own.value = value
       notify(own)
-      if (open) transmit({ t: "set", room, key, value })
-      else {
+      if (open) {
+        transmit({ t: "set", room, key, value })
+        remember(own)
+      } else {
+        idle.delete(own)
         unsent.add(own)
         ensure()
       }
@@ -181,10 +202,14 @@ export function syncedState<T>(key: string, initial: T, options: SyncedStateOpti
     subscribe(callback) {
       const listener = { callback }
       own.listeners.add(listener)
+      idle.delete(own)
+      subscribed.add(own)
       if (own.listeners.size === 1 && open) transmit({ t: "sub", room, key })
       ensure()
       return () => {
         if (!own.listeners.delete(listener) || own.listeners.size) return
+        subscribed.delete(own)
+        remember(own)
         if (open) transmit({ t: "unsub", room, key })
         release()
       }

@@ -259,6 +259,7 @@ interface AngleSliderFieldScope {
 }
 
 export interface AngleSliderApi {
+  changeInput(next: number, reason: AngleSliderChangeReason, event: Event): void
   attachRoot(element: Element, part: PartContext): () => void
   attachControl(element: Element, part: PartContext): () => void
   attachInput(element: Element, part: PartContext): () => void
@@ -361,6 +362,7 @@ function createAngleSliderRuntime(context: {
   }
 
   const api: AngleSliderApi = {
+    changeInput,
     attachRoot(el, part) {
       const rootCommit = () => {
         if (!disabled()) return

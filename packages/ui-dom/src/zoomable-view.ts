@@ -160,6 +160,7 @@ export interface ZoomableViewControlProps {
 }
 
 export interface ZoomableViewApi {
+  readonly actions: ZoomableViewActions
   attachRoot(watchProps?: (fn: () => void) => () => void): () => void
   attachViewport(element: Element): () => void
   attachContent(element: Element): () => void
@@ -315,6 +316,7 @@ function createApi(context: Context<any, any>): ZoomableViewApi {
   }
 
   return {
+    actions,
     attachRoot(watchProps) {
       let target: ActionsRef
       const stopRef = instance.watch((tracker) => {

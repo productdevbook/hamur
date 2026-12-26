@@ -209,7 +209,7 @@ export default function UiCli() {
                 </p>
               </Section>
               <UiPager
-                prev={{ href: '/ui/dark-mode', label: 'Dark mode' }}
+                prev={{ href: '/ui/agents', label: 'Agents' }}
                 next={{ href: '/ui/themes', label: 'Themes' }}
               />
             </Article>

@@ -170,7 +170,7 @@ import { receiveHydration } from "../app/hydration.ts"
 import { parse, type DeferredRead } from "../shared/parse.ts"
 import { ReducedValue, setAmbientPayloadTypes } from "../shared/payload-types.ts"
 import { reviveDeferred } from "../shared/revive.ts"
-import { restoreOnce } from "../app/once.ts"
+import { restoreOnce } from "../app/once-context.ts"
 import { timed } from "../app/timing.ts"
 import { appTarget, isExternal, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
 import { markBrowserApp } from "../adapter/instance.ts"
@@ -1076,7 +1076,7 @@ async function startApp(
     assets.settleStyles(0, urls)
   }
   const caught = boundaryCatch(match.chain)
-  const clearError = (options?: ClearErrorOptions) => app.error!.clear(options)
+  const clearError = (options?: ClearErrorOptions) => app.error?.clear(options) ?? Promise.resolve()
   try {
     if (page && (!hydrating || served)) await refuseUnlisted(page, fixedParams, caught)
     route = resumed ? resumedRoute(route, payload.route) : await resolveSearch(route, modules, caught)

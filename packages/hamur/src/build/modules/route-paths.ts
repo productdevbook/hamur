@@ -15,6 +15,7 @@ function routePathsModule(hamur: HamurContext): string {
     .map((route) => ({
       name: route.name,
       path: route.path,
+      ...(route.aliases?.length ? { aliases: route.aliases } : {}),
       ...(route.matchers ? { matchers: route.matchers } : {}),
       ...(hasOptionalChild(route) ? { optionalChild: true } : {}),
     }))
