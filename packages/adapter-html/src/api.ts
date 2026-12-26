@@ -748,7 +748,7 @@ export function useRouter(): RouterApi {
 export function useData<R extends Reads>(reads: R): DataOf<R> {
   const state = currentState()
   if (!state) requireApp("useData", HAMUR_E4501)
-  return dataOfLevel("useData", reads, { ...state, id: state.id, reads: state.reads })
+  return dataOfLevel("useData", reads, { tree: state.tree, route: state.route, id: state.id, reads: state.reads })
 }
 
 export function useError(): RouteError | undefined
