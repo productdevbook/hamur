@@ -22,7 +22,7 @@ import type {
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Context, PartContext } from '@hamur/ui-core/primitive/index'
-import { handleLabelInteraction, warnOnLabelMismatch } from './label'
+import { interactWithLabel, isLabelPress, warnOnLabelMismatch } from './label'
 
 type Update<T> = T | ((current: T) => T)
 type Props = Record<string, unknown>
@@ -595,10 +595,6 @@ const itemProps = /* @__PURE__ */ defineOptions({
 type LabelProps = { nativeLabel?: boolean | undefined; scope?: FieldScope | undefined }
 // A part context's props are the renderer's, defaults not filled.
 const isNative = (props: LabelProps) => props.nativeLabel ?? true
-const labelControl = (props: LabelProps) => ({
-  nativeLabel: isNative(props),
-  controlId: props.scope?.controlId,
-})
 
 /**
  * Field as a primitive (01 · The primitive). The root holds the field's state, its validation
@@ -647,10 +643,10 @@ export const fieldPrimitive = /* @__PURE__ */ definePrimitive({
       },
       on: {
         mousedown(event, { props }) {
-          if (isNative(props)) handleLabelInteraction(event, labelControl(props))
+          if (isNative(props)) isLabelPress(event)
         },
-        click(event, { props }) {
-          if (!isNative(props)) handleLabelInteraction(event, labelControl(props))
+        click(event, { props, el }) {
+          if (!isNative(props)) interactWithLabel(event, el, false, props.scope?.controlId)
         },
         pointerdown(event, { props }) {
           if (!isNative(props)) event.preventDefault()
