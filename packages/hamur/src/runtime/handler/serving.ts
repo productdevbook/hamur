@@ -165,6 +165,7 @@ function planned(
   const internals = eventInternals(event)
   internals.notes = state
   internals.masks = state
+  internals.stage = state
   // The request that made this in-process call may be a draft.
   if (callerOf(request)) ask(event, "cdn tags")
   const found = matchContext.find(url.pathname, request.method)
