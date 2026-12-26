@@ -507,6 +507,7 @@ export function createNavigator({
       linkMarks,
       state,
       uncovered: () => pageReads()?.uncovered(),
+      closeStyles: (id) => settleStyles(id, [], true),
       get scrolls() {
         return scrolls
       },

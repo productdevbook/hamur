@@ -111,6 +111,7 @@ export function createNavigate(context: NavigateState) {
     startPending,
     holdPending,
     showPending,
+    prefetchStyles,
     preloadRender,
     preloadIslands,
     loadDocuments,
@@ -761,8 +762,34 @@ export function createNavigate(context: NavigateState) {
       fresh: options.refreshAll === true,
       signals: [current.signal, run.ended.signal],
     })
+    const redirectFrom =
+      (parent: Attempt, at: URL, how: GoOptions) =>
+      async (next: string, flags: RedirectFlags, entered = false) => {
+        const requested = how.rewrite ? new URL(withBase(how.rewrite[0]!, baseURL), at) : at
+        const loop = redirectLoop(next, at, hops) ?? redirectLoop(next, requested, hops)
+        if (loop) {
+          if (parent === record) return failToErrorPage(loop)
+          throw loop
+        }
+        parent.done = true
+        if (state.attempt === parent) state.attempt = undefined
+        await go(
+          next,
+          {
+            ...(popstate ? { replace: true } : unrewritten(how)),
+            ...(entered || flags.replace ? { replace: true } : {}),
+            ...(flags.document ? { document: true } : {}),
+            type: "goto",
+            parent,
+          },
+          false,
+          undefined,
+          hops + 1,
+        )
+      }
+    const follow = redirectFrom(record, url, options)
     if (intercepted)
-      return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current, early)
+      return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current, follow, early)
     setState({
       state: "loading",
       to: `${url.pathname}${url.search}${url.hash}`,
@@ -823,6 +850,7 @@ export function createNavigate(context: NavigateState) {
             match,
             modules,
             route,
+            prefetchStyles,
             () => !stale() && !committing && !holdDecided && !state.unloading && !run.ended.signal.aborted,
           )
         redirect = await routeGuardSteps(record, match.chain, route, url.search, stale)
@@ -856,26 +884,6 @@ export function createNavigate(context: NavigateState) {
       return cancelled()
     }
     if (isRewrite(redirect)) return resolvedRewrite(redirect)
-    const follow = (next: string, flags: RedirectFlags = {}) => {
-      const requested = options.rewrite ? new URL(withBase(options.rewrite[0]!, baseURL), url) : url
-      const loop = redirectLoop(next, url, hops) ?? redirectLoop(next, requested, hops)
-      if (loop) return failToErrorPage(loop)
-      record.done = true
-      if (state.attempt === record) state.attempt = undefined
-      return go(
-        next,
-        {
-          ...(popstate ? { replace: true } : unrewritten(options)),
-          ...(flags.replace ? { replace: true } : {}),
-          ...(flags.document ? { document: true } : {}),
-          type: "goto",
-          parent: record,
-        },
-        false,
-        undefined,
-        hops + 1,
-      )
-    }
     if (redirect) {
       let target
       try {
@@ -1545,8 +1553,9 @@ export function createNavigate(context: NavigateState) {
     const shown = new URL(options.intercept, appLocation())
     const found = matchPath(shown.pathname)
     const over = found && interceptOf(found)
-    if (over)
-      await showIntercept(id, shown, over, (state.attempt = openAttempt("popstate", pop, undefined)), {}, pop, current)
-    else void go(shown.href, {}, true, pop)
+    if (over) {
+      const slot = (state.attempt = openAttempt("popstate", pop, undefined))
+      await showIntercept(id, shown, over, slot, {}, pop, current, redirectFrom(slot, shown, { replace: true }))
+    } else void go(shown.href, {}, true, pop)
   }
 }
