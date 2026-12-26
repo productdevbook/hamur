@@ -14,7 +14,7 @@ import {
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { _SERIALIZABLE_STATE } from "@qwik.dev/core/internal"
-import { dataOfLevel, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
+import { dataOfLevel, fetchKey, isPending, isPreviewMode, signalOf, stateArguments } from "hamur/adapter"
 import type { RenderEntry, RenderTree } from "hamur/adapter"
 export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
@@ -127,7 +127,7 @@ const runOf =
   (ctx: ReadContext): unknown =>
     "handler" in source
       ? source.handler(ctx)
-      : (app.fetch ?? $fetch)(source.url, { ...source.request, signal: ctx.signal })
+      : (app.fetch ?? $fetch)(source.url, { ...source.request, signal: signalOf(source.request.signal, ctx.signal) })
 
 /** The options with `default` and `transform` resolved, or the promise of resolving them. */
 function settingsOf(options: QwikAsyncDataOptions<any, any, any>): AsyncDataOptions<any, any, any> | Promise<unknown> {
