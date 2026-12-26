@@ -1,6 +1,6 @@
 import { currentOf, type RequestInput } from "../shared/request-input.ts"
 import { createError } from "../app/error.ts"
-import { BASE_TENANT, normalTenant, tenantSite, type SiteConfig, type SiteTenant } from "../shared/site.ts"
+import { BASE_TENANT, normalTenant, tenantHost, tenantSite, type SiteConfig, type SiteTenant } from "../shared/site.ts"
 import { tenantEntryProblems } from "../shared/tenant-check.ts"
 import { tenantRequestHost } from "./config.ts"
 import { requestStore } from "./context.ts"
@@ -39,7 +39,7 @@ export interface TenantResolver {
   baseHost(host: string): boolean
   /** Who serves `host` by the config: the base site, or a tenant of the config list; `undefined` for a host the source is asked of. */
   configured(host: string): "base" | "listed" | undefined
-  /** Drops the source's kept answer or miss of each of `hosts`, so the next request of it asks again; a lookup that is running is not kept. */
+  /** Drops the source's kept answer or miss of each of `hosts`, so the next request of it asks again; a running lookup that asked or answers one of them is asked again, within the time it already has. */
   forget(hosts: readonly string[]): void
   /** Milliseconds after a write for which an instance may still keep what the source answered before it. */
   readonly answerLife: number
@@ -128,22 +128,50 @@ export function createTenantResolver(options: {
     return missId(id)
   }
 
-  /** Counts `forget`, so an answer read before one is asked again instead of kept. */
-  let forgets = 0
+  /** For each running lookup, the hosts `forget` named since it last asked. */
+  const running = new Set<Set<string>>()
+
+  const holds = (answer: unknown, hosts: ReadonlySet<string>): boolean => {
+    const named = (answer as { hosts?: unknown } | null | undefined)?.hosts
+    return Array.isArray(named) && named.some((name) => typeof name === "string" && hosts.has(tenantHost(name) ?? name))
+  }
+
+  /** Without `byId` this is the only way from an id to its host, so only then is it never cut. */
+  const primary = (id: string, host: string) => {
+    if (source?.byId) bounded(primaryHosts, id, KEPT_HOSTS)
+    primaryHosts.set(id, host)
+  }
 
   const isBase = (host: string) => baseHosts().includes(host)
 
-  /** The source's answer, which has `LOOKUP_TIMEOUT` to come; a failure is logged as the source failing for `asked`. */
-  async function answerOf(call: () => Promise<unknown>, asked: string): Promise<unknown> {
+  /**
+   * The source's answer, asked again while `stale` says a `forget` overtook it. All attempts together have
+   * `LOOKUP_TIMEOUT`; a failure is logged as the source failing for `asked`.
+   */
+  async function answerOf(
+    call: () => Promise<unknown>,
+    asked: string,
+    stale: (answer: unknown, forgotten: ReadonlySet<string>) => boolean,
+  ): Promise<unknown> {
     let timer: ReturnType<typeof setTimeout> | undefined
+    let late = false
+    const forgotten = new Set<string>()
+    running.add(forgotten)
+    const attempts = async () => {
+      for (;;) {
+        forgotten.clear()
+        const answer = await call()
+        if (late || !stale(answer, forgotten)) return answer
+      }
+    }
     try {
       return await Promise.race([
-        call(),
+        attempts(),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(`the lookup did not answer in ${LOOKUP_TIMEOUT / 1000} seconds`)),
-            LOOKUP_TIMEOUT,
-          )
+          timer = setTimeout(() => {
+            late = true
+            reject(new Error(`the lookup did not answer in ${LOOKUP_TIMEOUT / 1000} seconds`))
+          }, LOOKUP_TIMEOUT)
         }),
       ])
     } catch (cause) {
@@ -153,6 +181,7 @@ export function createTenantResolver(options: {
       throw cause
     } finally {
       clearTimeout(timer)
+      running.delete(forgotten)
     }
   }
 
@@ -179,27 +208,32 @@ export function createTenantResolver(options: {
   }
 
   async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
-    const before = forgets
-    const answer = await answerOf(() => from.lookup(host), `host ${JSON.stringify(host)}`)
-    if (forgets !== before) return ask(from, host)
+    const answer = await answerOf(
+      () => from.lookup(host),
+      `host ${JSON.stringify(host)}`,
+      (answer, forgotten) => forgotten.has(host) || holds(answer, forgotten),
+    )
     if (answer === undefined || answer === null) return miss(host)
     const tenant = checked(answer, undefined, host)
     if (Array.isArray(tenant)) return drop(host, tenant)
     const found = tenantSite(site, tenant)
-    primaryHosts.set(tenant.id, tenant.hosts[0]!)
+    primary(tenant.id, tenant.hosts[0]!)
     missedIds.delete(tenant.id)
     return keep(host, found)
   }
 
   async function askId(byId: NonNullable<TenantSource["byId"]>, id: string): Promise<SiteConfig | undefined> {
-    const before = forgets
-    const answer = await answerOf(() => byId(id), `id ${JSON.stringify(id)}`)
-    if (forgets !== before) return askId(byId, id)
+    // a miss names no host, so any `forget` may be the write that made the id
+    const answer = await answerOf(
+      () => byId(id),
+      `id ${JSON.stringify(id)}`,
+      (answer, forgotten) => (answer === undefined || answer === null ? forgotten.size > 0 : holds(answer, forgotten)),
+    )
     if (answer === undefined || answer === null) return missId(id)
     const tenant = checked(answer, id)
     if (Array.isArray(tenant)) return dropId(id, tenant)
     const found = tenantSite(site, tenant)
-    primaryHosts.set(id, tenant.hosts[0]!)
+    primary(id, tenant.hosts[0]!)
     for (const host of tenant.hosts) keep(host, found)
     return found
   }
@@ -255,8 +289,8 @@ export function createTenantResolver(options: {
     baseHost: isBase,
     configured: (host) => (tenants.has(host) ? "listed" : isBase(host) ? "base" : undefined),
     forget(hosts) {
-      forgets++
       for (const host of hosts) {
+        for (const forgotten of running) forgotten.add(host)
         kept.delete(host)
         missed.delete(host)
       }
