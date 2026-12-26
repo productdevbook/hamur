@@ -1439,20 +1439,19 @@ describe.skipIf(!ported)('<TransferList />', () => {
     })
 
     it('resets through the replacement owner in the same task', async () => {
-      const { container, user } = await render(
-        <div>
-          <form id="owner" />
-          <InForm rootProps={{ form: 'owner' }} />
-        </div>,
-      )
-      await focus(option(SUNROOF))
-      await user.keyboard('{Enter}')
-      expect(shown('target')).toEqual([SUNROOF])
+      const original = document.body.appendChild(document.createElement('form'))
+      original.id = 'owner'
+      cleanups.push(() => original.remove())
+      const onValueChange = vi.fn()
+      const { user } = await render(<Basic rootProps={{ form: 'owner', onValueChange }} />)
+      await user.click(action('moveAllToTarget'))
+      expect(onValueChange.mock.calls[0][0].length).toBeGreaterThan(0)
       const replacement = document.createElement('form')
       replacement.id = 'owner'
-      container.querySelector('#owner')!.replaceWith(replacement)
+      cleanups.push(() => replacement.remove())
+      original.replaceWith(replacement)
       await resetForm(replacement)
-      expect(shown('target')).toEqual([])
+      expect(onValueChange.mock.calls[1][0]).toEqual([])
     })
 
     it('keeps the moved state when a reset listener calls preventDefault()', async () => {

@@ -1,7 +1,8 @@
-import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom'
+import { interactWithLabel } from './label'
+import { isElement } from '@floating-ui/utils/dom'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
@@ -1078,20 +1079,6 @@ export function getSliderValueText(
   return { formatted, text: formatted.join(' – ') }
 }
 
-function getControlById(label: Element, id: string) {
-  let root = label.getRootNode()
-  while (isShadowRoot(root)) {
-    const element = root.getElementById(id)
-    if (element) return element
-    root = root.host.getRootNode()
-  }
-  return ownerDocument(label).getElementById(id)
-}
-
-// Available from Chrome 144+ (January 2026). Safari and Firefox already support it.
-const focusWithVisible = (element: HTMLElement) =>
-  element.focus({ focusVisible: true } as FocusOptions)
-
 export interface SliderApi {
   attachRoot(element: Element, part: PartContext): () => void
   attachControl(element: Element, part: PartContext): () => void
@@ -1499,19 +1486,9 @@ function createSliderRuntime(context: {
       })
     },
     labelClick(event, part) {
-      if (closest(getTarget(event) as Element | null, 'button,input,select,textarea')) return
-      // Prevent text selection when double clicking the label.
-      if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-      const controlId = state.field.controlId
-      if (controlId) {
-        const element = getControlById(part.el, controlId)
-        if (isHTMLElement(element)) {
-          focusWithVisible(element)
-          return
-        }
-      }
-      const fallback = getSingleThumbInput(control)
-      if (isHTMLElement(fallback)) focusWithVisible(fallback)
+      interactWithLabel(event, part.el, false, state.field.controlId, () =>
+        getSingleThumbInput(control),
+      )
     },
     isRestoringFocus: (key) => Boolean(inputs.get(key)?.restoring),
   }

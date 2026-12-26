@@ -1,6 +1,6 @@
-import { isHTMLElement } from '@floating-ui/utils/dom'
+import { interactWithLabel } from './label'
 import { ownerDocument } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import {
@@ -249,20 +249,6 @@ function getAriaValueText(
   })
 }
 
-function getControlById(label: Element, id: string) {
-  let root = label.getRootNode() as Document | ShadowRoot
-  while ('host' in root) {
-    const element = root.getElementById(id)
-    if (element) return element
-    root = root.host.getRootNode() as Document | ShadowRoot
-  }
-  return ownerDocument(label).getElementById(id)
-}
-
-// Available from Chrome 144+ (January 2026). Safari and Firefox already support it.
-const focusWithVisible = (element: HTMLElement) =>
-  element.focus({ focusVisible: true } as FocusOptions)
-
 /** The Field as the input uses it (the scope `setField` received). */
 interface AngleSliderFieldScope {
   readonly validationMode: string
@@ -494,19 +480,9 @@ function createAngleSliderRuntime(context: {
       event.preventDefault()
     },
     labelClick(event, part) {
-      if (closest(getTarget(event) as Element | null, 'button,input,select,textarea')) return
-      // Prevent text selection when double clicking the label.
-      if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-      const controlId = state.field.controlId
-      if (controlId) {
-        const element = getControlById(part.el, controlId)
-        if (isHTMLElement(element)) {
-          focusWithVisible(element)
-          return
-        }
-      }
-      const fallback = getSingleThumbInput(control)
-      if (isHTMLElement(fallback)) focusWithVisible(fallback)
+      interactWithLabel(event, part.el, false, state.field.controlId, () =>
+        getSingleThumbInput(control),
+      )
     },
     isRestoringFocus: () => restoring,
   }

@@ -36,10 +36,10 @@ import type {
 import { styleToString } from '@hamur/ui-core/props'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { scrollToInstantly } from './follow'
-import { FormReset } from './form-reset'
+import { RootFormReset, formOwner, onFormSubmit } from './form-reset'
 import { TYPEAHEAD_RESET_MS } from './popups/constants'
 import { Frame, Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
@@ -647,14 +647,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
   // -------------------------------------------------------------------------------------------
   // The reader's scroll
 
-  const formOf = () => {
-    if (input) return input.form
-    if (!column) return null
-    const form = options.form
-      ? (column.getRootNode() as Document | ShadowRoot).getElementById?.(options.form)
-      : closest(column, 'form')
-    return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
-  }
+  const formOf = () => (input ? input.form : column && formOwner(column, options.form))
 
   const endGesture = () => {
     for (const stop of gestureStops.splice(0)) stop()
@@ -681,8 +674,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
         true,
       ),
     )
-    const form = formOf()
-    if (form) gestureStops.push(addEventListener(form, 'submit', (event) => settle(event), true))
+    gestureStops.push(onFormSubmit(input ?? column, formOf, settle))
   }
 
   /** The reader took over the column's own scroll. */
@@ -843,8 +835,8 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
     }
     schedule(false)
   }
-  const formReset = new FormReset(reset)
-  const syncForm = () => formReset.watch(formOf(), input ?? column)
+  const formReset = new RootFormReset(reset)
+  const syncForm = () => formReset.bind(input ?? column, options.form)
 
   return {
     attachColumn(element, part) {

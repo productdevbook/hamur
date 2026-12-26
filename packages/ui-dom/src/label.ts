@@ -29,21 +29,22 @@ export function handleLabelInteraction(
   interactWithLabel(event, event.currentTarget as Element, options.nativeLabel, options.controlId)
 }
 
+export function isLabelPress(event: MouseEvent) {
+  if (closest(getTarget(event) as Node | null, 'button,input,select,textarea')) return false
+  if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
+  return true
+}
+
 export function interactWithLabel(
   event: MouseEvent,
   label: Element,
   native: boolean,
   id?: string | null,
   fallback?: () => Element | null | undefined,
-  focus?: () => void,
 ) {
-  if (closest(getTarget(event) as Node | null, 'button,input,select,textarea')) return
-  if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
-  if (native) return
-  if (focus) return focus()
-  const control = id ? getControlById(label, id) : null
-  const target = isHTMLElement(control) ? control : fallback?.()
-  if (isHTMLElement(target)) focusElementWithVisible(target)
+  if (!isLabelPress(event) || native) return
+  const control = (id && getControlById(label, id)) || fallback?.()
+  if (isHTMLElement(control)) focusElementWithVisible(control)
 }
 
 /**

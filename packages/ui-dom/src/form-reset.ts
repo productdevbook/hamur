@@ -1,4 +1,5 @@
 import { isElement } from '@floating-ui/utils/dom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
 
 /** The forms whose controls a Save Bar resets: a custom element does not reset itself there. */
@@ -18,7 +19,7 @@ export function flushFormReset(control: object) {
  * An ancestor can still cancel a reset after the form's listeners run. Wait for the browser's
  * formResetCallback when available, or check defaultPrevented in the next task.
  */
-export class FormReset {
+class ResetBinding {
   private target: Node | null = null
   private control: object | null = null
   private owner: (() => HTMLFormElement | null) | undefined
@@ -29,20 +30,6 @@ export class FormReset {
   /** Whether a reset happened that an ancestor could still have canceled. */
   get waiting() {
     return this.timeouts.size > 0
-  }
-
-  /** Watches the form that owns `input`; `null` lets go. */
-  sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
-    this.watch(input?.form ?? null, input)
-  }
-
-  /** Watches `form`; another form, or `null`, drops the reset that waits. */
-  watch(form: HTMLFormElement | null, control?: object | null) {
-    if (isElement(control) && 'form' in control && control.hasAttribute('form')) {
-      this.listen(control.getRootNode(), control, () => (control as HTMLInputElement).form)
-    } else {
-      this.listen(form, control)
-    }
   }
 
   protected listen(
@@ -85,17 +72,34 @@ export class FormReset {
   }
 }
 
+export class FormReset extends ResetBinding {
+  /** Watches the form that owns `input`; `null` lets go. */
+  sync(input: { readonly form: HTMLFormElement | null } | null | undefined) {
+    this.watch(input?.form ?? null, input)
+  }
+
+  /** Watches `form`; another form, or `null`, drops the reset that waits. */
+  watch(form: HTMLFormElement | null, control?: object | null) {
+    if (isElement(control) && 'form' in control && control.hasAttribute('form')) {
+      this.listen(control.getRootNode(), control, () => (control as HTMLInputElement).form)
+    } else {
+      this.listen(form, control)
+    }
+  }
+}
+
 export function formOwner(root: Element, id?: string) {
-  if ('form' in root && root.form) return root.form as HTMLFormElement
+  const native = (root as HTMLInputElement).form
+  if (native?.tagName === 'FORM') return native
   if (!id) return closest(root, 'form')
   const form = (root.getRootNode() as Document | ShadowRoot).getElementById?.(id)
   return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
 }
 
-export class RootFormReset extends FormReset {
+export class RootFormReset extends ResetBinding {
   bind(root: Element | null, id?: string) {
     if (root && id) this.listen(root.getRootNode(), root, () => formOwner(root, id))
-    else this.watch(root && formOwner(root), root)
+    else this.listen(root && formOwner(root), root)
   }
 }
 
@@ -104,10 +108,12 @@ export function onFormSubmit(
   owner: () => HTMLFormElement | null,
   submit: (event: Event) => void,
 ) {
-  const root = control.getRootNode()
-  const handle = (event: Event) => {
-    if (getTarget(event) === owner()) submit(event)
-  }
-  root.addEventListener('submit', handle, true)
-  return () => root.removeEventListener('submit', handle, true)
+  return addEventListener(
+    control.getRootNode() as Document | ShadowRoot,
+    'submit',
+    (event: Event) => {
+      if (getTarget(event) === owner()) submit(event)
+    },
+    true,
+  )
 }

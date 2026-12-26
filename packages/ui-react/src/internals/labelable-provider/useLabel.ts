@@ -1,9 +1,7 @@
 'use client'
 import type * as React from 'react'
-import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom'
-import { ownerDocument } from '@hamur/ui-utils/owner'
+import { interactWithLabel, isLabelPress } from '@hamur/ui-dom/label'
 import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
-import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId'
 import { useLabelableContext } from './LabelableContext'
 
@@ -27,38 +25,12 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
 
   const resolvedControlId = contextControlId ?? fallbackControlId
 
-  function focusControl(event: React.MouseEvent) {
-    if (focusControlProp) {
-      focusControlProp(event, resolvedControlId)
-      return
-    }
-
-    if (!resolvedControlId) {
-      return
-    }
-
-    const controlElement = getControlById(event.currentTarget, resolvedControlId)
-    if (isHTMLElement(controlElement)) {
-      focusElementWithVisible(controlElement)
-    }
-  }
-
   function handleInteraction(event: React.MouseEvent) {
-    const target = getTarget(event.nativeEvent) as HTMLElement | null
-    if (closest(target, 'button,input,select,textarea')) {
-      return
+    if (!native && focusControlProp) {
+      if (isLabelPress(event.nativeEvent)) focusControlProp(event, resolvedControlId)
+    } else {
+      interactWithLabel(event.nativeEvent, event.currentTarget, native, resolvedControlId)
     }
-
-    // Prevent text selection when double clicking label.
-    if (!event.defaultPrevented && event.detail > 1) {
-      event.preventDefault()
-    }
-
-    if (native) {
-      return
-    }
-
-    focusControl(event)
   }
 
   return native
@@ -100,22 +72,4 @@ export interface UseLabelParameters {
 
 export type UseLabelReturnValue = React.HTMLAttributes<any> & React.LabelHTMLAttributes<any>
 
-export function getControlById(label: Element, id: string) {
-  let root = label.getRootNode()
-  while (isShadowRoot(root)) {
-    const element = root.getElementById(id)
-    if (element) {
-      return element
-    }
-    root = root.host.getRootNode()
-  }
-  return ownerDocument(label).getElementById(id)
-}
-
-export function focusElementWithVisible(element: HTMLElement) {
-  element.focus({
-    // Available from Chrome 144+ (January 2026).
-    // Safari and Firefox already support it.
-    focusVisible: true,
-  })
-}
+export { focusElementWithVisible, getControlById } from '@hamur/ui-dom/label'

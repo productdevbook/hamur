@@ -22,11 +22,9 @@ import type {
   PartContext,
   SlotDef,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@hamur/ui-utils/owner'
-import { closest } from '@hamur/ui-utils/shadowDom'
 import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import { warn } from '@hamur/ui-utils/warn'
-import { FormReset } from './form-reset'
+import { RootFormReset } from './form-reset'
 import { getMeasuredGeometry, isSameGeometry } from './indicator-geometry'
 import { Timeout } from './popups/timeout'
 import { radioPrimitive, radioTags } from './radio'
@@ -86,7 +84,7 @@ export class SegmentGroupController {
   private readonly items = new Map<HTMLElement, ItemEntry>()
   private readonly indicators = new Set<HTMLElement>()
   private readonly observer = new TabsListObserver()
-  private readonly formReset = new FormReset((event) => this.handleReset(event))
+  private readonly formReset = new RootFormReset((event) => this.handleReset(event))
   private readonly warningTimeout = new Timeout()
   private readonly itemWarningTimeout = new Timeout()
   private readonly resizingFrame = AnimationFrame.create()
@@ -311,24 +309,8 @@ export class SegmentGroupController {
   }
 
   private attachForm() {
-    const params = this.getParams()
-    this.formId = params.form
-    const root = this.root
-    if (!root) {
-      this.formReset.watch(null)
-      return
-    }
-    let form: Element | null = null
-    if (params.form) {
-      const scope = root.getRootNode() as Document | ShadowRoot
-      form =
-        typeof scope.getElementById === 'function'
-          ? scope.getElementById(params.form)
-          : ownerDocument(root).getElementById(params.form)
-    } else {
-      form = closest(root, 'form')
-    }
-    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
+    this.formId = this.getParams().form
+    this.formReset.bind(this.root, this.formId)
   }
 
   private handleReset(event: Event) {

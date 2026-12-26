@@ -2337,21 +2337,21 @@ describe.skipIf(!ported)('<SortableList />', () => {
     })
 
     it('resets through the replacement owner in the same task', async () => {
-      const { container } = await render(
-        <div>
-          <form id="owner" />
-          <InForm rootProps={{ form: 'owner' }} />
-        </div>,
-      )
+      const original = document.body.appendChild(document.createElement('form'))
+      original.id = 'owner'
+      cleanups.push(() => original.remove())
+      const onValueChange = vi.fn()
+      await render(<Basic staticOrder="forward" rootProps={{ form: 'owner', onValueChange }} />)
       await focus(handle(BANANAS))
       await altKey('ArrowDown')
       await settle()
-      expect(order()).toEqual(BANANAS_DOWN)
+      expect(values(onValueChange)).toEqual([BANANAS_DOWN])
       const replacement = document.createElement('form')
       replacement.id = 'owner'
-      container.querySelector('#owner')!.replaceWith(replacement)
+      cleanups.push(() => replacement.remove())
+      original.replaceWith(replacement)
       await resetForm(replacement)
-      expect(order()).toEqual(FRUITS)
+      expect(values(onValueChange)).toEqual([BANANAS_DOWN, FRUITS])
     })
 
     it('restores the default order on form reset one task later, reason none, announcing nothing new', async () => {
