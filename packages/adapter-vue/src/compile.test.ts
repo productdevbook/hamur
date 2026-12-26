@@ -124,3 +124,10 @@ test("build and dev report positions in the component, including the block openi
     }
   }
 })
+
+test("client style imports follow the cascade order of the component", () => {
+  const { code } = compileComponent(
+    component("<template><p/></template><style>p{color:red}</style><style>p{color:blue}</style>", false),
+  )
+  expect(code).toMatch(/Example.vue\.0\.css[\s\S]*Example.vue\.1\.css/)
+})

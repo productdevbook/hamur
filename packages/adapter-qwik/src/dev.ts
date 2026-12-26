@@ -7,7 +7,7 @@ interface Registry {
 
 function createRegistry(): Registry {
   const symbols = new Map<string, unknown>()
-  const waiting = new Map<string, Array<(value: unknown) => void>>()
+  const waiting = new Map<string, Set<(value: unknown) => void>>()
   return {
     register(entries) {
       for (const [symbol, value] of Object.entries(entries)) {
@@ -21,17 +21,18 @@ function createRegistry(): Registry {
     get(symbol) {
       if (symbols.has(symbol)) return Promise.resolve(symbols.get(symbol))
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error(`Qwik symbol ${symbol} is not in a module this page loaded`)),
-          WAIT_MS,
-        )
-        waiting.set(symbol, [
-          ...(waiting.get(symbol) ?? []),
-          (value) => {
-            clearTimeout(timer)
-            resolve(value)
-          },
-        ])
+        let listeners = waiting.get(symbol)
+        if (!listeners) waiting.set(symbol, (listeners = new Set()))
+        const receive = (value: unknown) => {
+          clearTimeout(timer)
+          resolve(value)
+        }
+        const timer = setTimeout(() => {
+          listeners.delete(receive)
+          if (!listeners.size) waiting.delete(symbol)
+          reject(new Error(`Qwik symbol ${symbol} is not in a module this page loaded`))
+        }, WAIT_MS)
+        listeners.add(receive)
       })
     },
   }

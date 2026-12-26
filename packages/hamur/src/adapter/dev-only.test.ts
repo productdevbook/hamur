@@ -70,3 +70,12 @@ test("call: a single argument", () => {
   expect(out).toContain(`DevOnly(undefined)`)
   expect(out).not.toContain("marker")
 })
+
+test("markup leaves a literal example intact and ignores closing tags inside expressions", () => {
+  const source = `import { DevOnly } from "${REACT}";
+ const text = "<DevOnly>hello</DevOnly>";
+ const dev = <DevOnly>{"</DevOnly>"}hidden</DevOnly>;`
+  const code = dropDevOnly(source, REACT, "markup")
+  expect(code).toContain('"<DevOnly>hello</DevOnly>"')
+  expect(code).toContain("const dev = <DevOnly></DevOnly>;")
+})
