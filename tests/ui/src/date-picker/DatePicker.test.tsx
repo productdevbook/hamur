@@ -557,6 +557,18 @@ describe('<DatePicker />', () => {
       await waitFor(() => expect(heading()).toBe('March 2027'))
     })
 
+    it('shows a refreshed selection from another month while open', async () => {
+      const { setProps, user } = await render(<Picker rootProps={{ value: '2026-11-07' }} />)
+      await user.click(trigger())
+      await screen.findByRole('dialog')
+      await waitFor(() => expect(cell('2026-11-07')).toHaveFocus())
+      await setProps({ rootProps: { value: '2027-01-05' } })
+      expect(texts()).toEqual(['1', '5', '2027'])
+      await waitFor(() => expect(heading()).toBe('January 2027'))
+      expect(cell('2027-01-05')).toHaveAttribute('aria-selected', 'true')
+      expect(cell('2027-01-05')).toHaveFocus()
+    })
+
     it('follows the field when the value is controlled from outside', async () => {
       const { setProps, user } = await render(<Picker rootProps={{ value: '2026-11-07' }} />)
       await setProps({ rootProps: { value: '2027-01-05' } })

@@ -1343,33 +1343,38 @@ export function definePicker(name: string, unit: CalendarUnit, range: boolean) {
           event: details.event,
           shared: details as never,
         })
+      const followValue = (value: DatePickerValue, event?: Event) =>
+        showPage(
+          getDatePickerFollowPage({ ...pageOptionsOf(...view()), from: 'value', value }),
+          event,
+        )
       const setValue = (next: DatePickerValue, details: any) => {
         const ok = context.change('value', next as never, {
           reason: details.reason as never,
           event: details.event,
           shared: details as never,
         })
-        if (ok) {
-          showPage(
-            getDatePickerFollowPage({ ...pageOptionsOf(...view()), from: 'value', value: next }),
-            details.event,
-          )
-        }
+        if (ok) followValue(next, details.event)
         return ok
       }
       const setOpen = (open: boolean, details: object) => view()[1].popover?.setOpen(open, details)
-      if (range) {
-        context.own(
-          instance.watch((tracker) => {
-            const { state, options } = instance.view(tracker)
+      let previous = pickerValueOf(...view())
+      context.own(
+        instance.watch((tracker) => {
+          const { state, options } = instance.view(tracker)
+          const value = pickerValueOf(state, options)
+          const changed = !isDatePickerValueEqual(kind, previous, value)
+          previous = value
+          if (changed && options.open) followValue(value)
+          if (range) {
             syncValidity(
               instance,
               state as unknown as PickerState,
               options as unknown as PickerOptions,
             )
-          }),
-        )
-      }
+          }
+        }),
+      )
 
       return {
         ...pickerCommonApi(context, getDatePickerInitialFocus),
