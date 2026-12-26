@@ -24,6 +24,8 @@ import {
 import { compressionSteps } from "./encode.ts"
 import { bunServe, bunSockets } from "./bun-sockets.ts"
 import { startCron, type CronRuntime } from "./bun-cron.ts"
+import { queryRecord } from "./bun-query.ts"
+import { toRecord } from "../shared/entries.ts"
 import { entryExports, eventStreamTimeout, platformSteps, unpublishServer } from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
@@ -862,4 +864,24 @@ describe("the entry options of server.http2 and server.http3", () => {
     expect(line).not.toContain("http2")
     expect(line).not.toContain("http3")
   }, 60_000)
+})
+
+test("the Bun query reader produces fresh plain input records", () => {
+  expect(queryRecord).toBeFunction()
+  for (const text of [
+    "",
+    "q=one",
+    "a=1&b=2&a=3&a=4",
+    "__proto__=x&constructor=y&toString=z&__proto__=b",
+    "=%00&%FF=+&tag=%E2%98%83&1=&toJSON=ok",
+  ]) {
+    const params = new URLSearchParams(text)
+    const expected = toRecord(params)
+    const record = queryRecord!(params)
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype)
+    expect(Reflect.ownKeys(record)).toEqual(Reflect.ownKeys(expected))
+    expect(Object.getOwnPropertyDescriptors(record)).toEqual(Object.getOwnPropertyDescriptors(expected))
+    record.q = "changed"
+    expect(queryRecord!(params)).toEqual(expected)
+  }
 })

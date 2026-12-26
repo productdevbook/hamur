@@ -814,11 +814,19 @@ export const contextual = defineHandler({method:"GET", route:"/api/context", han
     expect((await get("count/1?id=2")).status).toBe(400)
     expect(await (await get("count/1")).json()).toEqual({ version: 2 })
     expect(await (await get("item/7?q=a&q=b")).json()).toEqual({ id: "7", q: ["a", "b"] })
+    expect((await get("item/7?id=7&id=8")).status).toBe(400)
+    expect(await (await get("item/7?id=7&flag")).json()).toEqual({ id: "7", flag: "" })
     expect((await get("item/7?id=8")).status).toBe(400)
     expect(await (await get("tick?ignored=1")).json()).toEqual({ version: 3 })
     expect(await (await get("tick?ignored=2")).json()).toEqual({ version: 4 })
     expect(await (await get("search?q=a&q=b&__proto__=ok")).json()).toEqual({ q: ["a", "b"], ["__proto__"]: "ok" })
     expect(await (await get("search?q=x%3Fy+z&constructor=value")).json()).toEqual({ q: "x?y z", constructor: "value" })
+    expect(await (await get("search?__proto__=a&__proto__=b&toString=%E2%98%83&empty=&=x")).json()).toEqual({
+      ["__proto__"]: ["a", "b"],
+      toString: "☃",
+      empty: "",
+      "": "x",
+    })
     expect(await (await get("search")).json()).toEqual({})
     const failure = await get("failure")
     expect(failure.status).toBe(500)

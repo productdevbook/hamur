@@ -64,7 +64,15 @@ import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
 import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
-import { queryOf, routeJson, RouteInput, sentBytes, takesBody, type SourcedInput } from "../function-route.ts"
+import {
+  type QueryRecord,
+  queryOf,
+  routeJson,
+  RouteInput,
+  sentBytes,
+  takesBody,
+  type SourcedInput,
+} from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
 import { exposedDecisions } from "../../server/authz/expose.ts"
 import {
@@ -100,6 +108,7 @@ const isValueResult = (value: unknown) =>
   !(value instanceof Blob)
 
 export interface FunctionInstallers {
+  queryRecord?: QueryRecord | undefined
   composeEndpoint?: typeof composeEndpoint | undefined
   createRoute?: typeof createRoute | undefined
 }
@@ -526,8 +535,8 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
       ? meta.bindGet(
           options.handler as (input?: unknown) => unknown,
           queryOnly
-            ? (event) => queryOf(inputOf(event).url) ?? {}
-            : (event) => new RouteInput(event, event.params ?? {}, route.path, false).input,
+            ? (event) => queryOf(inputOf(event).url, context.queryRecord) ?? {}
+            : (event) => new RouteInput(event, event.params ?? {}, route.path, false, context.queryRecord).input,
           queryOnly,
         )
       : undefined

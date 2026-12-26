@@ -93,12 +93,14 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     ? RouteAnswer<Raw, O, F>
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
+export type QueryRecord = (params: URLSearchParams) => Record<string, string | string[]>
+
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
-export function queryOf(url: string): Record<string, unknown> | undefined {
+export function queryOf(url: string, read: QueryRecord = toRecord): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
   if (start === -1 || (hash !== -1 && hash < start)) return undefined
-  return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
+  return read(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
 }
 
 function refused(event: HamurEvent): never {
@@ -159,11 +161,17 @@ export class RouteInput implements SourcedInput {
   /** Neither the path nor the query gave a field. */
   readonly #bare: boolean
 
-  constructor(event: HamurEvent, params: Record<string, string | string[]>, route: string, body: boolean) {
+  constructor(
+    event: HamurEvent,
+    params: Record<string, string | string[]>,
+    route: string,
+    body: boolean,
+    read?: QueryRecord,
+  ) {
     const fields: Record<string, unknown> = {}
     this.input = fields
     this.#params = params
-    this.#query = queryOf(inputOf(event).url)
+    this.#query = queryOf(inputOf(event).url, read)
     this.#route = route
     this.#body = body
     const placed = !isEmpty(params)

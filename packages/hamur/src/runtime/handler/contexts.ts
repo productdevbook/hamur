@@ -588,6 +588,7 @@ export function buildContexts(values: HandlerValues, installers: HandlerInstalle
   const serverFunctionContext: ServerFunctionContext = {
     composeEndpoint: installers.composeEndpoint,
     createRoute: installers.createRoute,
+    queryRecord: installers.queryRecord,
     serverFunctions,
     hooks,
     dev,
