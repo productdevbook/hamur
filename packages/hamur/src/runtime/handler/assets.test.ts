@@ -373,3 +373,26 @@ test("only fixed route files are shared across requests", () => {
   expect(base.js).not.toContain("/_hamur/page.js")
   expect(base.componentCss).toEqual([])
 })
+
+test("island orders and lazy subsets never reuse a previous request's files", () => {
+  const keys = ["a", "b", "c", "d", "e", "f", "g"]
+  const chunks = Object.fromEntries(keys.map((key) => [key, { js: [key], css: [key + ".css"] }]))
+  const islands = { ...manifest.islands!, chunks }
+  const build = { ...manifest, islands }
+  let orders = 0
+  function visit(order: string[]) {
+    if (order.length < keys.length) {
+      for (const key of keys) if (!order.includes(key)) visit([...order, key])
+      return
+    }
+    const lazy = order.slice(0, orders++ % keys.length)
+    for (const select of [islandAssets, foreignIslandAssets]) {
+      const first = select(build, islands, order, lazy)
+      expect(first.js).toEqual(order.slice(lazy.length))
+      expect(first.css).toEqual(order.map((key) => key + ".css"))
+      expect(select(build, islands, order, lazy)).not.toBe(first)
+    }
+  }
+  visit([])
+  expect(orders).toBe(5040)
+})
