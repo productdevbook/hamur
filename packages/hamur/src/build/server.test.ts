@@ -795,9 +795,11 @@ test(
   "compiled GETs keep request data, query conflicts, async errors and response checks",
   async () => {
     const { app } = await built({
-      "server/index.ts": 'export { count, item, failure, invalid, contextual } from "./routes.ts"',
+      "server/index.ts": 'export { count, item, search, tick, failure, invalid, contextual } from "./routes.ts"',
       "server/routes.ts": `import { defineHandler } from "hamur/server"
 let version = 0
+export const search = defineHandler({method:"GET", route:"/api/search", handler: input => input})
+export const tick = defineHandler({method:"GET", route:"/api/tick", handler: () => ({ version: ++version })})
 export const count = defineHandler({method:"GET", route:"/api/count/:id", handler: () => ({ version: ++version })})
 export const item = defineHandler({method:"GET", route:"/api/item/:id", handler: async input => input})
 export const failure = defineHandler({method:"GET", route:"/api/failure", handler: async () => { throw new Error("never expose this") }})
@@ -813,6 +815,11 @@ export const contextual = defineHandler({method:"GET", route:"/api/context", han
     expect(await (await get("count/1")).json()).toEqual({ version: 2 })
     expect(await (await get("item/7?q=a&q=b")).json()).toEqual({ id: "7", q: ["a", "b"] })
     expect((await get("item/7?id=8")).status).toBe(400)
+    expect(await (await get("tick?ignored=1")).json()).toEqual({ version: 3 })
+    expect(await (await get("tick?ignored=2")).json()).toEqual({ version: 4 })
+    expect(await (await get("search?q=a&q=b&__proto__=ok")).json()).toEqual({ q: ["a", "b"], ["__proto__"]: "ok" })
+    expect(await (await get("search?q=x%3Fy+z&constructor=value")).json()).toEqual({ q: "x?y z", constructor: "value" })
+    expect(await (await get("search")).json()).toEqual({})
     const failure = await get("failure")
     expect(failure.status).toBe(500)
     expect(await failure.text()).not.toContain("never expose this")

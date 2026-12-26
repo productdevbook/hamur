@@ -225,11 +225,11 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
         : response,
   ),
   answerStep("session header use", asked, ({ event }, response) => withSessionHeaderUse(response, event)),
-  answerStep("nonce", foreign, ({ context, state, url }, response) =>
-    hasNonce(response)
-      ? withNoStore(context.responseContext, response, state.targetRule ?? state.matched.rule, url.pathname)
-      : response,
-  ),
+  answerStep("nonce", foreign, (ctx, response) => {
+    if (!hasNonce(response)) return response
+    const { context, state, url } = ctx
+    return withNoStore(context.responseContext, response, state.targetRule ?? state.matched.rule, url.pathname)
+  }),
   answerStep("shell", asked, ({ context, state }, response) => {
     return state.shell && !state.file ? keptByNone(response, context) : response
   }),

@@ -94,7 +94,7 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
-function queryOf(url: string): Record<string, unknown> | undefined {
+export function queryOf(url: string): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
   if (start === -1 || (hash !== -1 && hash < start)) return undefined

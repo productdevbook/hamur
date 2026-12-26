@@ -90,13 +90,17 @@ test("an event makes no URL and no Headers before a field is read", async () => 
 })
 
 for (const raw of [false, true])
-  test(`a GET whose ${raw ? "raw " : ""}handler reads no event field makes only the URL the match reads`, async () => {
+  test(`a repeated ${raw ? "raw " : ""}GET reuses the exact match across queries without allocating a URL`, async () => {
     const handler = app(() => ({ ok: true }), { raw })
     await handler.fetch(request("/plain"))
     const asked = request("/plain")
     let response!: Response
     const counts = await made(async () => (response = await handler.fetch(asked)))
-    expect(counts).toEqual({ URL: 1, Headers: 0, AbortController: 0 })
+    expect(counts).toEqual({ URL: 0, Headers: 0, AbortController: 0 })
+    const queried = request("/plain?name=ada")
+    expect(await made(() => handler.fetch(queried))).toEqual({ URL: 0, Headers: 0, AbortController: 0 })
+    const other = new Request("http://other.example/plain?name=ada")
+    expect(await made(() => handler.fetch(other))).toEqual({ URL: 1, Headers: 0, AbortController: 0 })
     expect(response.headers.get("content-type")).toStartWith("application/json")
     expect(await response.json()).toEqual({ ok: true })
   })

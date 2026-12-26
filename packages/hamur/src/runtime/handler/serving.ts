@@ -25,7 +25,13 @@ import { afterSent, type Platform } from "./response.ts"
 import { failInProcess } from "./server-function.ts"
 import { ready, setup } from "./setup.ts"
 
-/** Bound the number and length of keys derived from Host. Only canonical URLs without credentials, query or fragment qualify. */
+/** Compare only the part that selects the route. Query data stays on the current request. */
+function dispatchKey(href: string): string {
+  const query = href.indexOf("?")
+  return query < 0 ? href : href.slice(0, query)
+}
+
+/** Only store a canonical origin and pathname, never a slice retaining the request's query. */
 function remember(ctx: PlanContext, url: URL): void {
   const { context, found, input, mode } = ctx
   if (
@@ -39,12 +45,12 @@ function remember(ctx: PlanContext, url: URL): void {
     found.terminal.route.path !== url.pathname ||
     found.file ||
     found.page ||
-    Object.keys(found.params).length ||
-    input.url.length > 2048 ||
-    url.origin + url.pathname !== input.url
+    Object.keys(found.params).length
   )
     return
-  context.dispatches.set(input.url, {
+  const key = url.origin + url.pathname
+  if (key.length > 2048 || key !== dispatchKey(input.url)) return
+  context.dispatches.set(key, {
     pathname: url.pathname,
     plan: ctx.plan,
     // composeHandler gives this record to app code. Never retain a request's writes.
@@ -126,7 +132,7 @@ export function createServing(parts: HandlerParts): Serving {
       const mode = modeOf(request)
       const dispatch =
         facts && answerCall === started && mode === MODES.request.first && request.method === "GET"
-          ? facts.dispatches.get(request.url)
+          ? facts.dispatches.get(dispatchKey(request.url))
           : undefined
       return answerCall(
         dispatch ? { request, platform, mode, pageAsk: undefined, url: dispatch } : callOf(request, platform, mode),

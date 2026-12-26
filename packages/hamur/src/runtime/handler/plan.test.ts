@@ -1482,8 +1482,9 @@ test("exact GET dispatch keeps each request's params, URL and response separate"
   expect((await fetch(get("/api/item", { method: "POST" }))).status).toBe(405)
   expect((await fetch(get("/api/item", { method: "HEAD" }))).body).toBeNull()
   expect([...table.keys()]).toEqual(["http://localhost/api/item"])
-  const elsewhere = await fetch(new Request("http://other.example/api/item"))
-  expect(await elsewhere.json()).toEqual({ id: "first", url: "http://other.example/api/item?id=first" })
+  const elsewhere = await fetch(new Request("http://other.example/api/item?token=private"))
+  expect(await elsewhere.json()).toEqual({ id: "first", url: "http://other.example/api/item?token=private&id=first" })
+  expect([...table.keys()]).toEqual(["http://localhost/api/item", "http://other.example/api/item"])
   setupContext.hooks.hook("request", (event) => {
     event.response.headers.set("x-late", "yes")
   })

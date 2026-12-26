@@ -311,6 +311,7 @@ export interface HandlerBuildMeta {
   bindGet?: (
     handler: (input?: unknown) => unknown,
     read: (event: HamurEvent) => unknown,
+    queryOnly: boolean,
   ) => (event: HamurEvent, url: string) => unknown
   id: string
   /** `<file below its root's server/>#<export>` */

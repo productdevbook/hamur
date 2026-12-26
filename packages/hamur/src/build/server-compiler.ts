@@ -31,7 +31,7 @@ function compileGet(source: string, masked: string, call: CallSite): string | un
   if (seen.size !== 3) return
   return input
     ? "(handler, read) => event => handler(read(event))"
-    : '(handler, read) => (event, url) => { if (url.includes("?")) read(event); return handler() }'
+    : '(handler, read, queryOnly) => queryOnly ? () => handler() : (event, url) => { if (url.includes("?")) read(event); return handler() }'
 }
 
 /** Inspect the final source of each server module. Never attach executable code to a client stub. */

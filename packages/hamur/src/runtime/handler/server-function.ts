@@ -56,7 +56,7 @@ import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
 import type { MaybePromise } from "./compose.ts"
 import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
-import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
+import { checkHandlerRoute, routeParams, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse, withSessionHeaders, type SessionHeader } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { isThenable } from "../../shared/ready.ts"
@@ -64,7 +64,7 @@ import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
 import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
-import { routeJson, RouteInput, sentBytes, takesBody, type SourcedInput } from "../function-route.ts"
+import { queryOf, routeJson, RouteInput, sentBytes, takesBody, type SourcedInput } from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
 import { exposedDecisions } from "../../server/authz/expose.ts"
 import {
@@ -506,6 +506,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   }
   // Check the loaded definition as well as the generated adapter. Hooks, rules and response
   // processing stay on the normal plan. No context signal is exposed by these arrows.
+  const queryOnly = meta?.bindGet !== undefined && routeParams(route.path).length === 0
   const compiled =
     !dev &&
     meta?.bindGet &&
@@ -524,7 +525,10 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     !context.tracing
       ? meta.bindGet(
           options.handler as (input?: unknown) => unknown,
-          (event) => new RouteInput(event, event.params ?? {}, route.path, false).input,
+          queryOnly
+            ? (event) => queryOf(inputOf(event).url) ?? {}
+            : (event) => new RouteInput(event, event.params ?? {}, route.path, false).input,
+          queryOnly,
         )
       : undefined
   const refused = (error: unknown) => answeringThrow(withoutRewrite(error, label))
