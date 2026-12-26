@@ -67,39 +67,39 @@ Read the figures as relative: `oha` and the server share one machine, a figure m
 
 |                                                                              | Nuxt 4.7.1 (node) |   Hamur, bun preset, on Bun | Hamur, node preset, on Node |
 | ---------------------------------------------------------------------------- | ----------------: | --------------------------: | --------------------------: |
-| Install size, `node_modules` (MB)                                            |             237.8 | 18.4 (+ 31.8 linked source) | 18.4 (+ 31.8 linked source) |
-| Production build, median of 3 (s)                                            |              2.37 |                        0.49 |                        0.48 |
-| Cold start to first 200 on `/`, median of 3 (ms)                             |                85 |                          59 |                          85 |
-| SSR `/`, req/s, median of 3                                                  |             3,315 |                       6,307 |                       3,630 |
-| SSR `/`, p99 latency (ms), median of 3                                       |              29.2 |                        15.6 |                        27.1 |
-| SSR `/posts`, req/s, median of 3                                             |             2,451 |                       5,153 |                       2,758 |
-| SSR `/posts`, p99 latency (ms), median of 3                                  |              32.2 |                        19.1 |                        34.8 |
-| Navigation to `/posts`, first visit, median of 11 (ms)                       |               192 |                         212 |                         212 |
-| Navigation to `/posts`, first visit after 400 ms of hover, median of 11 (ms) |               221 |                          54 |                          57 |
-| Navigation to `/posts`, second visit, median of 11 (ms)                      |               183 |                          19 |                          19 |
-| Client JS for `/`, gzip (KB)                                                 |    62.2 (3 files) |             124.5 (9 files) |             124.5 (9 files) |
-| Client JS for `/`, raw (KB)                                                  |             168.8 |                       327.2 |                       327.2 |
+| Install size, `node_modules` (MB)                                            |             237.8 | 18.4 (+ 32.2 linked source) | 18.4 (+ 32.2 linked source) |
+| Production build, median of 3 (s)                                            |              2.55 |                        0.56 |                        0.51 |
+| Cold start to first 200 on `/`, median of 3 (ms)                             |                86 |                          67 |                          83 |
+| SSR `/`, req/s, median of 3                                                  |             3,034 |                       5,953 |                       3,440 |
+| SSR `/`, p99 latency (ms), median of 3                                       |              32.4 |                        16.5 |                        28.2 |
+| SSR `/posts`, req/s, median of 3                                             |             2,121 |                       4,967 |                       2,610 |
+| SSR `/posts`, p99 latency (ms), median of 3                                  |              36.1 |                        19.8 |                        36.9 |
+| Navigation to `/posts`, first visit, median of 11 (ms)                       |               192 |                         211 |                         210 |
+| Navigation to `/posts`, first visit after 400 ms of hover, median of 11 (ms) |               217 |                          48 |                          50 |
+| Navigation to `/posts`, second visit, median of 11 (ms)                      |               184 |                          19 |                          17 |
+| Client JS for `/`, gzip (KB)                                                 |    62.2 (3 files) |             124.9 (9 files) |             124.9 (9 files) |
+| Client JS for `/`, raw (KB)                                                  |             168.8 |                       327.8 |                       327.8 |
 
 #### React: Hamur, Next.js, vinext, TanStack Start and Astro
 
 |                                                                              | Next.js 16.5.3 (node) | vinext 1.4.9 (node) | TanStack Start 1.170.1 (node) | Astro 7.5.2 (node) |  Hamur, bun preset, on Bun | Hamur, node preset, on Node |
 | ---------------------------------------------------------------------------- | --------------------: | ------------------: | ----------------------------: | -----------------: | -------------------------: | --------------------------: |
-| Install size, `node_modules` (MB)                                            |                 359.0 |               149.5 |                         115.3 |              186.3 | 8.2 (+ 31.7 linked source) |  8.2 (+ 31.7 linked source) |
-| Production build, median of 3 (s)                                            |                  1.14 |                2.02 |                          0.68 |               0.59 |                       0.36 |                        0.34 |
-| Cold start to first 200 on `/`, median of 3 (ms)                             |                   218 |                 194 |                            66 |                 89 |                         57 |                          81 |
-| SSR `/`, req/s, median of 3                                                  |                 1,113 |                 809 |                         4,927 |              4,267 |                      6,650 |                       4,319 |
-| SSR `/`, p99 latency (ms), median of 3                                       |                  56.4 |               103.1 |                          14.0 |               18.0 |                       14.6 |                        24.2 |
-| SSR `/posts`, req/s, median of 3                                             |                   938 |                 738 |                         3,818 |              4,901 |                      5,177 |                       3,183 |
-| SSR `/posts`, p99 latency (ms), median of 3                                  |                  63.7 |               112.9 |                          18.2 |               15.7 |                       18.4 |                        31.4 |
-| Navigation to `/posts`, first visit, median of 11 (ms)                       |                   189 |                 191 |                           212 |                186 |                        208 |                         217 |
-| Navigation to `/posts`, first visit after 400 ms of hover, median of 11 (ms) |                   186 |                 193 |                            25 |                183 |                         53 |                          53 |
-| Navigation to `/posts`, second visit, median of 11 (ms)                      |                   171 |                 179 |                            11 |                178 |                         22 |                          22 |
-| Client JS for `/`, gzip (KB)                                                 |       137.1 (7 files) |     151.7 (8 files) |               108.4 (2 files) |     67.5 (3 files) |            156.2 (5 files) |             156.2 (5 files) |
-| Client JS for `/`, raw (KB)                                                  |                 456.3 |               494.8 |                         338.2 |              215.3 |                      453.5 |                       453.5 |
+| Install size, `node_modules` (MB)                                            |                 359.0 |               149.5 |                         115.3 |              186.3 | 8.2 (+ 32.1 linked source) |  8.2 (+ 32.1 linked source) |
+| Production build, median of 3 (s)                                            |                  1.21 |                2.06 |                          0.67 |               0.64 |                       0.39 |                        0.35 |
+| Cold start to first 200 on `/`, median of 3 (ms)                             |                   236 |                 207 |                            72 |                 91 |                         63 |                          83 |
+| SSR `/`, req/s, median of 3                                                  |                   994 |                 711 |                         4,633 |              4,058 |                      6,191 |                       4,595 |
+| SSR `/`, p99 latency (ms), median of 3                                       |                  66.4 |               108.8 |                          15.6 |               21.0 |                       11.8 |                        22.8 |
+| SSR `/posts`, req/s, median of 3                                             |                   818 |                 679 |                         3,615 |              4,689 |                      5,205 |                       3,300 |
+| SSR `/posts`, p99 latency (ms), median of 3                                  |                  75.1 |               123.1 |                          19.4 |               17.1 |                       18.1 |                        30.2 |
+| Navigation to `/posts`, first visit, median of 11 (ms)                       |                   189 |                 191 |                           213 |                186 |                        212 |                         213 |
+| Navigation to `/posts`, first visit after 400 ms of hover, median of 11 (ms) |                   186 |                 193 |                            24 |                182 |                         55 |                          55 |
+| Navigation to `/posts`, second visit, median of 11 (ms)                      |                   171 |                 180 |                            11 |                178 |                         22 |                          24 |
+| Client JS for `/`, gzip (KB)                                                 |       137.1 (7 files) |     151.7 (8 files) |               108.4 (2 files) |     67.5 (3 files) |            156.3 (5 files) |             156.3 (5 files) |
+| Client JS for `/`, raw (KB)                                                  |                 456.3 |               494.8 |                         338.2 |              215.3 |                      454.2 |                       454.2 |
 
 ### What ran
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.81 0.39 0.13; at end: 0.74 0.94 0.96. Run on 2026-12-25. Bun 1.5.0, Node v26.15.1, Hamur at commit 5aec51a4 (workspace, not published).
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 0.40 0.10 0.04; at end: 1.65 1.20 0.98. Run on 2026-12-26. Bun 1.5.0, Node v26.15.1, Hamur at commit 51be2106 (workspace, not published).
 - Versions: Nuxt 4.7.1, Vue 3.5.44, Next.js 16.5.3, vinext 1.4.9, TanStack Start 1.170.1 (with @tanstack/react-router 1.171.0, Nitro 3.0.260903-beta and Vite 8.3.5), Astro 7.5.2 (with @astrojs/node 11.2.1 and @astrojs/react 7.1.10), Vite 8.3.5 (vinext), React 19.3.1. Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`. Exact versions of every opponent package are pinned in `bench/package.json`.
 - Every app is installed with `bun install` into a fresh copy under `bench/.work/` (the copy gets a `package.json` built from `bench/package.json`). Nuxt depends on `nuxt` and `vue`; Next.js on `next`, `react` and `react-dom`; vinext on `vinext`, `vite`, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, `react-server-dom-webpack`, `react` and `react-dom` (the packages vinext's README lists for the App Router; `next` is not installed); TanStack Start on `@tanstack/react-start`, `@tanstack/react-router`, `nitro`, `vite`, `@vitejs/plugin-react`, `react` and `react-dom` (the packages its Vite setup and its deployment guide list for a Node server); Astro on `astro`, `@astrojs/node`, `@astrojs/react`, `react` and `react-dom`. The Hamur Vue app depends on `vue`, the Hamur React app on `react` and `react-dom`; both get `hamur` and the adapters symlinked from the workspace with `linkPackages` (`tests/utils/app.ts`), so their source size is listed next to the install size instead of inside it.
 - The Hamur React copy is installed with `react` and `react-dom` so the install size counts them, and then those two folders are replaced by the workspace's copies, so the adapter and the app share one React instance at run time.
@@ -117,60 +117,60 @@ Read the figures as relative: `oha` and the server share one machine, a figure m
 
 | Server                                  | Route    | Run | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | --------------------------------------- | -------- | --: | ------------------------ | ----: | -------: | --------------: |
-| Nuxt, node (default preset)             | `/`      |   1 | 3.96 1.28 0.45           | 3,251 |     30.4 | 32,462 / 32,462 |
-| Nuxt, node (default preset)             | `/`      |   2 | 3.50 1.27 0.46           | 3,315 |     29.2 | 33,101 / 33,101 |
-| Nuxt, node (default preset)             | `/`      |   3 | 3.20 1.28 0.47           | 3,322 |     29.1 | 33,174 / 33,174 |
-| Nuxt, node (default preset)             | `/posts` |   1 | 2.86 1.27 0.48           | 2,451 |     32.2 | 24,464 / 24,464 |
-| Nuxt, node (default preset)             | `/posts` |   2 | 2.57 1.26 0.48           | 2,545 |     31.3 | 25,405 / 25,405 |
-| Nuxt, node (default preset)             | `/posts` |   3 | 2.33 1.25 0.49           | 2,038 |     53.7 | 20,331 / 20,331 |
-| Hamur, bun preset on Bun                | `/`      |   1 | 1.96 1.22 0.49           | 6,365 |     15.5 | 63,606 / 63,606 |
-| Hamur, bun preset on Bun                | `/`      |   2 | 1.97 1.25 0.51           | 6,302 |     15.7 | 62,979 / 62,979 |
-| Hamur, bun preset on Bun                | `/`      |   3 | 1.90 1.26 0.52           | 6,307 |     15.6 | 63,037 / 63,037 |
-| Hamur, bun preset on Bun                | `/posts` |   1 | 1.70 1.24 0.53           | 5,153 |     19.1 | 51,488 / 51,488 |
-| Hamur, bun preset on Bun                | `/posts` |   2 | 1.75 1.27 0.54           | 5,153 |     19.1 | 51,487 / 51,487 |
-| Hamur, bun preset on Bun                | `/posts` |   3 | 1.71 1.28 0.56           | 5,135 |     19.1 | 51,306 / 51,306 |
-| Hamur, node preset on Node              | `/`      |   1 | 1.56 1.26 0.56           | 3,499 |     27.7 | 34,947 / 34,947 |
-| Hamur, node preset on Node              | `/`      |   2 | 1.63 1.29 0.58           | 3,636 |     26.8 | 36,322 / 36,322 |
-| Hamur, node preset on Node              | `/`      |   3 | 1.53 1.28 0.58           | 3,630 |     27.1 | 36,257 / 36,257 |
-| Hamur, node preset on Node              | `/posts` |   1 | 1.41 1.26 0.59           | 2,624 |     36.2 | 26,192 / 26,192 |
-| Hamur, node preset on Node              | `/posts` |   2 | 1.35 1.25 0.60           | 2,758 |     34.8 | 27,533 / 27,533 |
-| Hamur, node preset on Node              | `/posts` |   3 | 1.38 1.26 0.61           | 2,790 |     34.5 | 27,857 / 27,857 |
-| Next.js, next start on Node             | `/`      |   1 | 1.37 1.27 0.62           | 1,062 |     58.9 | 10,575 / 10,575 |
-| Next.js, next start on Node             | `/`      |   2 | 1.39 1.27 0.63           | 1,113 |     56.4 | 11,081 / 11,081 |
-| Next.js, next start on Node             | `/`      |   3 | 1.48 1.30 0.64           | 1,126 |     54.6 | 11,213 / 11,213 |
-| Next.js, next start on Node             | `/posts` |   1 | 1.52 1.32 0.66           |   914 |     65.9 |   9,089 / 9,089 |
-| Next.js, next start on Node             | `/posts` |   2 | 1.44 1.31 0.66           |   938 |     63.7 |   9,334 / 9,334 |
-| Next.js, next start on Node             | `/posts` |   3 | 1.38 1.29 0.67           |   956 |     61.3 |   9,514 / 9,514 |
-| vinext, vinext start on Node            | `/`      |   1 | 1.75 1.38 0.71           |   781 |    107.3 |   7,760 / 7,760 |
-| vinext, vinext start on Node            | `/`      |   2 | 1.72 1.38 0.72           |   809 |    103.1 |   8,043 / 8,043 |
-| vinext, vinext start on Node            | `/`      |   3 | 1.61 1.37 0.72           |   839 |     98.9 |   8,338 / 8,338 |
-| vinext, vinext start on Node            | `/posts` |   1 | 1.84 1.43 0.75           |   733 |    112.1 |   7,285 / 7,285 |
-| vinext, vinext start on Node            | `/posts` |   2 | 1.78 1.43 0.75           |   738 |    112.9 |   7,336 / 7,336 |
-| vinext, vinext start on Node            | `/posts` |   3 | 2.65 1.63 0.83           |   757 |    113.3 |   7,526 / 7,526 |
-| TanStack Start, Nitro server on Node    | `/`      |   1 | 2.21 1.58 0.82           | 4,741 |     15.8 | 47,367 / 47,367 |
-| TanStack Start, Nitro server on Node    | `/`      |   2 | 2.02 1.56 0.83           | 4,927 |     14.0 | 49,229 / 49,229 |
-| TanStack Start, Nitro server on Node    | `/`      |   3 | 1.86 1.54 0.83           | 4,951 |     13.9 | 49,469 / 49,469 |
-| TanStack Start, Nitro server on Node    | `/posts` |   1 | 1.83 1.55 0.84           | 3,818 |     18.2 | 38,140 / 38,140 |
-| TanStack Start, Nitro server on Node    | `/posts` |   2 | 1.70 1.53 0.84           | 3,811 |     18.5 | 38,060 / 38,060 |
-| TanStack Start, Nitro server on Node    | `/posts` |   3 | 1.67 1.53 0.85           | 3,835 |     18.2 | 38,304 / 38,304 |
-| Astro, @astrojs/node standalone on Node | `/`      |   1 | 1.59 1.52 0.86           | 4,200 |     19.1 | 41,958 / 41,958 |
-| Astro, @astrojs/node standalone on Node | `/`      |   2 | 1.50 1.50 0.86           | 4,267 |     17.7 | 42,633 / 42,633 |
-| Astro, @astrojs/node standalone on Node | `/`      |   3 | 1.43 1.49 0.86           | 4,288 |     18.0 | 42,839 / 42,839 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   1 | 1.47 1.49 0.88           | 4,812 |     15.9 | 48,087 / 48,087 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   2 | 1.48 1.49 0.88           | 4,901 |     15.7 | 48,965 / 48,965 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   3 | 1.40 1.48 0.89           | 4,925 |     15.4 | 49,211 / 49,211 |
-| Hamur React, bun preset on Bun          | `/`      |   1 | 1.40 1.47 0.89           | 6,711 |     14.3 | 67,073 / 67,073 |
-| Hamur React, bun preset on Bun          | `/`      |   2 | 1.42 1.47 0.90           | 6,650 |     14.7 | 66,461 / 66,461 |
-| Hamur React, bun preset on Bun          | `/`      |   3 | 1.43 1.47 0.91           | 6,648 |     14.6 | 66,448 / 66,448 |
-| Hamur React, bun preset on Bun          | `/posts` |   1 | 1.37 1.46 0.91           | 5,237 |     18.4 | 52,330 / 52,330 |
-| Hamur React, bun preset on Bun          | `/posts` |   2 | 1.46 1.48 0.92           | 5,146 |     17.9 | 51,415 / 51,415 |
-| Hamur React, bun preset on Bun          | `/posts` |   3 | 1.36 1.45 0.92           | 5,177 |     18.7 | 51,728 / 51,728 |
-| Hamur React, node preset on Node        | `/`      |   1 | 1.31 1.44 0.92           | 4,142 |     24.6 | 41,381 / 41,381 |
-| Hamur React, node preset on Node        | `/`      |   2 | 1.33 1.44 0.93           | 4,361 |     23.5 | 43,570 / 43,570 |
-| Hamur React, node preset on Node        | `/`      |   3 | 1.29 1.43 0.93           | 4,319 |     24.2 | 43,148 / 43,148 |
-| Hamur React, node preset on Node        | `/posts` |   1 | 1.29 1.42 0.94           | 3,042 |     32.5 | 30,374 / 30,374 |
-| Hamur React, node preset on Node        | `/posts` |   2 | 1.25 1.41 0.94           | 3,183 |     31.3 | 31,783 / 31,783 |
-| Hamur React, node preset on Node        | `/posts` |   3 | 1.51 1.46 0.96           | 3,203 |     31.4 | 31,982 / 31,982 |
+| Nuxt, node (default preset)             | `/`      |   1 | 1.25 0.36 0.13           | 2,072 |     59.1 | 20,678 / 20,678 |
+| Nuxt, node (default preset)             | `/`      |   2 | 1.53 0.45 0.16           | 3,034 |     32.4 | 30,298 / 30,298 |
+| Nuxt, node (default preset)             | `/`      |   3 | 1.45 0.46 0.17           | 3,097 |     31.5 | 30,929 / 30,929 |
+| Nuxt, node (default preset)             | `/posts` |   1 | 1.73 0.57 0.21           | 2,077 |     37.7 | 20,725 / 20,725 |
+| Nuxt, node (default preset)             | `/posts` |   2 | 1.61 0.59 0.22           | 2,192 |     34.8 | 21,875 / 21,875 |
+| Nuxt, node (default preset)             | `/posts` |   3 | 2.21 0.75 0.27           | 2,121 |     36.1 | 21,168 / 21,168 |
+| Hamur, bun preset on Bun                | `/`      |   1 | 2.01 0.78 0.29           | 5,953 |     16.5 | 59,493 / 59,493 |
+| Hamur, bun preset on Bun                | `/`      |   2 | 1.94 0.80 0.31           | 5,910 |     16.6 | 59,055 / 59,055 |
+| Hamur, bun preset on Bun                | `/`      |   3 | 1.79 0.81 0.31           | 6,169 |     16.0 | 61,653 / 61,653 |
+| Hamur, bun preset on Bun                | `/posts` |   1 | 1.75 0.83 0.33           | 5,019 |     19.6 | 50,156 / 50,156 |
+| Hamur, bun preset on Bun                | `/posts` |   2 | 1.64 0.84 0.33           | 4,953 |     19.8 | 49,488 / 49,488 |
+| Hamur, bun preset on Bun                | `/posts` |   3 | 1.78 0.91 0.37           | 4,967 |     19.8 | 49,625 / 49,625 |
+| Hamur, node preset on Node              | `/`      |   1 | 1.66 0.92 0.37           | 3,408 |     28.8 | 34,036 / 34,036 |
+| Hamur, node preset on Node              | `/`      |   2 | 1.56 0.92 0.38           | 3,502 |     27.8 | 34,970 / 34,970 |
+| Hamur, node preset on Node              | `/`      |   3 | 1.63 0.96 0.40           | 3,440 |     28.2 | 34,358 / 34,358 |
+| Hamur, node preset on Node              | `/posts` |   1 | 1.42 0.94 0.40           | 2,480 |     38.7 | 24,754 / 24,754 |
+| Hamur, node preset on Node              | `/posts` |   2 | 1.36 0.95 0.41           | 2,610 |     36.9 | 26,058 / 26,058 |
+| Hamur, node preset on Node              | `/posts` |   3 | 1.30 0.95 0.42           | 2,638 |     36.4 | 26,338 / 26,338 |
+| Next.js, next start on Node             | `/`      |   1 | 1.53 1.02 0.45           |   963 |     66.4 |   9,577 / 9,577 |
+| Next.js, next start on Node             | `/`      |   2 | 1.45 1.02 0.46           |   995 |     65.9 |   9,906 / 9,906 |
+| Next.js, next start on Node             | `/`      |   3 | 1.53 1.05 0.47           |   994 |     92.8 |   9,887 / 9,887 |
+| Next.js, next start on Node             | `/posts` |   1 | 1.49 1.06 0.49           |   812 |     75.1 |   8,071 / 8,071 |
+| Next.js, next start on Node             | `/posts` |   2 | 1.49 1.08 0.50           |   818 |     76.6 |   8,135 / 8,135 |
+| Next.js, next start on Node             | `/posts` |   3 | 1.49 1.09 0.51           |   840 |     75.0 |   8,355 / 8,355 |
+| vinext, vinext start on Node            | `/`      |   1 | 1.61 1.14 0.53           |   711 |    119.8 |   7,061 / 7,061 |
+| vinext, vinext start on Node            | `/`      |   2 | 1.51 1.13 0.54           |   682 |    102.7 |   6,768 / 6,768 |
+| vinext, vinext start on Node            | `/`      |   3 | 1.88 1.23 0.58           |   756 |    108.8 |   7,512 / 7,512 |
+| vinext, vinext start on Node            | `/posts` |   1 | 1.68 1.21 0.59           |   656 |    116.4 |   6,514 / 6,514 |
+| vinext, vinext start on Node            | `/posts` |   2 | 1.65 1.22 0.60           |   679 |    123.1 |   6,745 / 6,745 |
+| vinext, vinext start on Node            | `/posts` |   3 | 2.17 1.35 0.64           |   680 |    127.5 |   6,750 / 6,750 |
+| TanStack Start, Nitro server on Node    | `/`      |   1 | 1.91 1.33 0.65           | 4,425 |     17.3 | 44,209 / 44,209 |
+| TanStack Start, Nitro server on Node    | `/`      |   2 | 1.77 1.32 0.65           | 4,639 |     15.6 | 46,358 / 46,358 |
+| TanStack Start, Nitro server on Node    | `/`      |   3 | 1.73 1.33 0.66           | 4,633 |     15.2 | 46,283 / 46,283 |
+| TanStack Start, Nitro server on Node    | `/posts` |   1 | 1.57 1.31 0.67           | 3,615 |     19.1 | 36,106 / 36,106 |
+| TanStack Start, Nitro server on Node    | `/posts` |   2 | 1.56 1.32 0.68           | 3,583 |     20.1 | 35,790 / 35,790 |
+| TanStack Start, Nitro server on Node    | `/posts` |   3 | 1.56 1.32 0.69           | 3,628 |     19.4 | 36,236 / 36,236 |
+| Astro, @astrojs/node standalone on Node | `/`      |   1 | 1.58 1.34 0.70           | 3,986 |     21.0 | 39,825 / 39,825 |
+| Astro, @astrojs/node standalone on Node | `/`      |   2 | 1.57 1.34 0.71           | 4,058 |     20.2 | 40,542 / 40,542 |
+| Astro, @astrojs/node standalone on Node | `/`      |   3 | 1.56 1.35 0.72           | 4,087 |     21.9 | 40,834 / 40,834 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   1 | 1.47 1.34 0.73           | 4,656 |     17.5 | 46,529 / 46,529 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   2 | 1.40 1.33 0.73           | 4,689 |     17.1 | 46,846 / 46,846 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   3 | 1.42 1.33 0.74           | 4,749 |     15.7 | 47,445 / 47,445 |
+| Hamur React, bun preset on Bun          | `/`      |   1 | 1.32 1.32 0.74           | 6,191 |     11.8 | 61,874 / 61,874 |
+| Hamur React, bun preset on Bun          | `/`      |   2 | 1.27 1.31 0.75           | 5,939 |     14.7 | 59,357 / 59,357 |
+| Hamur React, bun preset on Bun          | `/`      |   3 | 1.31 1.31 0.75           | 6,269 |     11.7 | 62,653 / 62,653 |
+| Hamur React, bun preset on Bun          | `/posts` |   1 | 1.31 1.31 0.76           | 5,200 |     17.3 | 51,958 / 51,958 |
+| Hamur React, bun preset on Bun          | `/posts` |   2 | 1.34 1.32 0.77           | 5,216 |     18.1 | 52,113 / 52,113 |
+| Hamur React, bun preset on Bun          | `/posts` |   3 | 1.36 1.32 0.78           | 5,205 |     18.4 | 52,009 / 52,009 |
+| Hamur React, node preset on Node        | `/`      |   1 | 1.35 1.33 0.79           | 4,353 |     23.7 | 43,489 / 43,489 |
+| Hamur React, node preset on Node        | `/`      |   2 | 1.30 1.31 0.79           | 4,597 |     22.8 | 45,925 / 45,925 |
+| Hamur React, node preset on Node        | `/`      |   3 | 1.33 1.32 0.80           | 4,595 |     22.5 | 45,910 / 45,910 |
+| Hamur React, node preset on Node        | `/posts` |   1 | 1.41 1.34 0.82           | 3,208 |     30.9 | 32,032 / 32,032 |
+| Hamur React, node preset on Node        | `/posts` |   2 | 1.35 1.33 0.82           | 3,338 |     29.4 | 33,337 / 33,337 |
+| Hamur React, node preset on Node        | `/posts` |   3 | 1.45 1.35 0.83           | 3,300 |     30.2 | 32,961 / 32,961 |
 
 <!-- frameworks:end -->
 
