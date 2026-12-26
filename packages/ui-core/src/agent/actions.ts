@@ -325,17 +325,17 @@ export function prepare(
         string,
         import('../field').FormField
       >
-      const selected = Array.from(fields.values()).filter(
+      const matching = Array.from(fields.values()).filter(
         (field) => args.fieldName === undefined || field.name === args.fieldName,
       )
       if (
-        !selected.length ||
-        selected.some(
+        !matching.length ||
+        matching.some(
           (field) => !field.controlRef.current || !reader.available?.(field.controlRef.current),
         )
       )
         return false
-      return Promise.all(selected.map((field) => field.validate()))
+      return Promise.all(matching.map((field) => field.validate()))
     }
     if (kind === 'editable')
       return key ? api.change(key, next, details) : api.controller[action.name](details.event)

@@ -175,6 +175,12 @@ const hasWords = (text: string, wanted: string[]) => {
 }
 const list = (names: readonly string[]) => (names.length ? names.join(', ') : 'none')
 
+function freeze(value: unknown) {
+  if (!value || typeof value !== 'object') return
+  for (const child of Object.values(value)) freeze(child)
+  Object.freeze(value)
+}
+
 function waitForIdle(instance: AnyInstance, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
     let stop: (() => void) | undefined
@@ -601,11 +607,6 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       key = plan.key ?? ''
       expected = plan.next
       before = plan.before
-      function freeze(value: unknown) {
-        if (!value || typeof value !== 'object') return
-        for (const part of Object.values(value)) freeze(part)
-        Object.freeze(value)
-      }
       freeze(args)
       run = plan.execute
     }

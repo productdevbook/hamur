@@ -16,8 +16,8 @@ import {
   type Policy,
 } from './actions'
 const passive = (reason: string): Policy => ({ ...allow(), reason })
-const person = (task: string, policy: Policy = passive('Requires a person.')): Policy => ({
-  ...policy,
+const person = (task: string, base: Policy = passive('Requires a person.')): Policy => ({
+  ...base,
   person: 'A person must ' + task + '.',
 })
 const privateEntry = person('complete private entry')
