@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { createError } from "../app/error.ts"
-import { rewrite } from "../app/redirect.ts"
+import { redirect, rewrite } from "../app/redirect.ts"
 import { useSession } from "../server/session.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, type StorageDriver } from "../server/storage/index.ts"
@@ -19,6 +19,7 @@ import {
   renderChain,
   runErrorChain,
   runRenderChain,
+  runRequestList,
   type ErrorHandler,
   type RenderHandler,
   type ServerRootEntry,
@@ -450,4 +451,33 @@ test("when Hamur's own answer fails inside the chain the client gets a plain mas
   expect(response.status).toBe(404)
   expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
   expect(await response.text()).toBe("Not Found")
+})
+
+test("the answer of next() a middleware drops has its body cancelled, and a wrapped one is kept", async () => {
+  type Next = () => Promise<Response>
+  const steps: Record<string, (next: Next) => Promise<unknown>> = {
+    replace: async (next) => (await next(), new Response("other")),
+    redirect: async (next) => {
+      await next()
+      throw redirect("/login")
+    },
+    throw: async (next) => {
+      await next()
+      throw new Gone()
+    },
+    wrap: async (next) => new Response((await next()).body),
+  }
+  for (const [name, work] of Object.entries(steps)) {
+    let cancelled = false
+    await runRequestList({ context: {}, response: { headers: new Headers() } } as unknown as HamurEvent, {
+      steps: [{ name, server: (({ next }: { next: Next }) => work(next)) as never }],
+      applies: () => true,
+      rest: async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+      answer: (value) => (value instanceof Response ? value : new Response("answered")),
+      after: (response) => response,
+      run: async (_step, inner) => inner(),
+    }).catch(() => {})
+    await Bun.sleep(0)
+    expect([name, cancelled]).toEqual([name, name !== "wrap"])
+  }
 })
