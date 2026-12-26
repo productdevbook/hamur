@@ -14,9 +14,10 @@ import { APP_ROOT_ID, createRouterApi, layoutOf, routeBoundary } from "hamur/ada
 import { markdownPageOf } from "hamur/app"
 import type { KeptOutlet } from "./keepalive.ts"
 import { ReadsKey, RouteKey } from "./keys.ts"
-import { Entry, PageLevel, type Painting } from "./page-level.ts"
+import { Entry, PageLevel } from "./page-level.ts"
 import { readsOf, rootOf, routeValue, type HamurRoot, type Source } from "./root.ts"
 import { Guard, RouteBoundary } from "./route-boundary.ts"
+import type { Painting } from "./suspense.ts"
 
 export * from "./keys.ts"
 export { readsOf, routeValue, type HamurRoot, type Source } from "./root.ts"
@@ -148,7 +149,7 @@ export function createRoot(ctx: Source, server = false): HamurRoot {
     layout: layoutOf,
     markdownPage: markdownPageOf,
     readsStore: (tree) => tree.error !== undefined,
-    render(tree, painting, source) {
+    setup: (painting, source) => (tree) => {
       const child = nest(tree, painting, source, server)
       return tree.kept === undefined ? child : keepAlive()(tree, tree.components[0], child, source)
     },

@@ -3926,6 +3926,85 @@ describe("renderComponent", () => {
     expect(html).toMatch(/id="i0-/)
   })
 
+  test("async island setup keeps its injections, slot, attributes and prefetched state in a fresh app", async () => {
+    const ctx = { ...islandContext(), slots: { default: "<b>child</b>" } }
+    const apps: App[] = []
+    const calls: string[] = []
+    ctx.app.hooks.hook("app:adapter", (instance) => {
+      const app = instance as App
+      apps.push(app)
+      app.use({
+        install(app) {
+          app.provide("label", "from plugin")
+          app.mixin({
+            created() {
+              if (this.$options.name === "Counter") calls.push("created")
+            },
+          })
+        },
+      })
+    })
+    const Counter = defineComponent({
+      name: "Counter",
+      async setup(_, { slots }) {
+        const label = inject("label")
+        const id = useId()
+        const route = useRoute()
+        let count = 0
+        onServerPrefetch(async () => {
+          await Promise.resolve()
+          calls.push("prefetch")
+          count++
+        })
+        await Promise.resolve()
+        return () => h("button", { id, class: "local" }, [label + route.path + count, slots.default?.()])
+      },
+    })
+    for (let i = 0; i < 2; i++) {
+      const { html } = await renderComponent(Counter, { class: "extra", style: { color: "red" } }, ctx)
+      expect(html).toContain('id="i0-0"')
+      expect(html).toContain('class="local extra"')
+      expect(html).toContain('style="color:red;"')
+      expect(html).toContain("from plugin/post1")
+      expect(html).toContain('uid="si0"><b>child</b>')
+    }
+    expect(calls).toEqual(["created", "prefetch", "created", "prefetch"])
+    expect(apps).toHaveLength(2)
+    expect(apps[0]!.config).not.toBe(apps[1]!.config)
+  })
+
+  test("an island waits for async setup and keeps its id and state across prop updates", async () => {
+    const { createIslandRoot } = await import("./island-root.ts")
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let setups = 0
+    const Counter = defineComponent({
+      props: { label: String },
+      async setup(props) {
+        const id = useId()
+        const instance = ++setups
+        await gate
+        return () => h("button", [id, " ", props.label, " ", instance])
+      },
+    })
+    const ctx = islandContext()
+    const root = createIslandRoot(Counter, { label: "first" }, ctx)
+    const app = memoryRenderer.createApp(root.component)
+    app.config.idPrefix = ctx.idPrefix
+    root.install(app)
+    const container: MemoryNode = { tag: "body", children: [], parent: null }
+    app.mount(container)
+    const updated = root.setProps({ label: "second" })
+    await nextTick()
+    expect(serialize(container)).toBe("<body></body>")
+    release()
+    await updated
+    expect(serialize(container)).toBe("<body><button>i0-0 second 1</button></body>")
+    await root.setProps({ label: "third" })
+    expect(serialize(container)).toBe("<body><button>i0-0 third 1</button></body>")
+    app.unmount()
+  })
+
   test("a Link to a named route inside an island is HAMUR_E4105: an island ships no route table", async () => {
     const Island = { setup: () => () => h(Link, { to: { name: "post" } }, () => "Post") }
     await expect(renderComponent(Island, {}, islandContext())).rejects.toThrow(
@@ -3937,6 +4016,27 @@ describe("renderComponent", () => {
     const Island = { setup: () => () => h(Link, { to: "/a" }, () => "A") }
     const ctx = { ...islandContext(), href: (path: string) => `/shown${path}` }
     expect((await renderComponent(Island, {}, ctx)).html).toContain('href="/shown/a"')
+  })
+
+  test("a user's errorCaptured can stop a child error before the island app handles it", async () => {
+    const ctx = islandContext()
+    const calls: string[] = []
+    ctx.app.hooks.hook("app:adapter", (instance) => {
+      const app = instance as App
+      app.config.errorHandler = () => void calls.push("app")
+    })
+    const Child = () => {
+      throw new Error("child")
+    }
+    const Parent = defineComponent({
+      errorCaptured(error) {
+        calls.push((error as Error).message)
+        return false
+      },
+      render: () => h(Child),
+    })
+    await renderComponent(Parent, {}, ctx)
+    expect(calls).toEqual(["child"])
   })
 
   test("a plugin's errorHandler hears an island's error, and app.adapter is the page's app again after the island", async () => {

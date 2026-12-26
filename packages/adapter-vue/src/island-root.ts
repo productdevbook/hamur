@@ -1,10 +1,11 @@
-import { h } from "vue"
+import { h, provide, shallowRef } from "vue"
 import type { Component, FunctionalComponent } from "vue"
 import type { AppContext } from "hamur/app"
 import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, SLOT_ELEMENT, islandHref, setServerHTML } from "hamur/adapter"
 import { HAMUR_E4105 } from "./diagnostics/HAMUR_E4105.ts"
-import { Entry, PageLevel } from "./page-level.ts"
+import { EntryKey, OutletKey, SlotsKey, SlotTreesKey } from "./keys.ts"
+import { usePageSuspense } from "./suspense.ts"
 import { rootOf, type HamurRoot, type Source } from "./root.ts"
 
 const ISLAND_ENTRY = "island"
@@ -54,16 +55,15 @@ export function createIslandRoot(
     layout: () => ({ name: false, props: {} }),
     markdownPage: () => undefined,
     readsStore: () => true,
-    render: ({ components: [item] }, painting) =>
-      h(PageLevel, {
-        painting,
-        entry: h(Entry, {
-          key: ISLAND_ENTRY,
-          component: item!.component as never,
-          entryProps: item!.props ?? null,
-          dataKey: ISLAND_ENTRY,
-        }),
-      }),
+    setup(painting) {
+      provide(EntryKey, () => ISLAND_ENTRY)
+      provide(SlotsKey, () => null)
+      provide(SlotTreesKey, () => undefined)
+      provide(OutletKey, shallowRef(undefined))
+      const suspense = usePageSuspense(painting)
+      // Like Entry during hot updates, keep the mounted type. Only the props change within this root.
+      return ({ components: [item] }) => suspense(h(entry as Component, item!.props ?? null, {}))
+    },
   })
   return { ...root, setProps: (own) => root.update(source(own)) }
 }
