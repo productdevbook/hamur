@@ -2416,6 +2416,18 @@ describe.skipIf(!ported)('<Scheduler />', () => {
   })
 
   describe('click-to-place', () => {
+    it('keeps the placing pointer when another pointer releases', async () => {
+      const onEventChange = vi.fn()
+      await render(<Week rootProps={{ onEventChange }} />)
+      await pickUp(moveHandle('lunch'))
+      const target = slot('2026-11-12T10:00')
+      await fireEvent.pointerDown(target, { pointerId: 7, button: 0 })
+      await fireEvent.pointerUp(target, { pointerId: 8 })
+      expect(onEventChange).not.toHaveBeenCalled()
+      await fireEvent.pointerUp(target, { pointerId: 7 })
+      expect(reasons(onEventChange)).toEqual(['pointer'])
+    })
+
     it.skipIf(isJSDOM)('drops a grabbed event on a clicked Slot, with pointer', async () => {
       const onEventChange = vi.fn()
       const { user } = await render(<Week rootProps={{ onEventChange }} />)
