@@ -371,12 +371,11 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'pagination',
     title: 'Pagination',
-    version: '0.1.3',
+    version: '0.1.4',
     parts: ['content', 'ellipsis', 'item', 'link', 'next', 'previous'],
-    // Vue's and Angular's links type their size with cva's `VariantProps`, and Angular's put the
-    // Base UI Angular Button on the anchor; React, Svelte and Solid only render the Button item.
+    base: true,
     dependencies: {
-      vue: [cva],
+      vue: ['@hamur/ui-vue', cva],
       angular: ['@hamur/ui-angular', cva],
     },
     registryDependencies: ['button'],

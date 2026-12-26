@@ -169,7 +169,9 @@ export default function UiComponentPage() {
                 )}
               </Section>
               <Section id="api" title="API reference">
-                {page.headless ? (
+                {page.prose?.api ? (
+                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.api)) }} />
+                ) : page.headless ? (
                   <p>
                     The styled parts pass every prop to the headless part they wrap and add classes.
                     The props, data attributes and keyboard are on{' '}

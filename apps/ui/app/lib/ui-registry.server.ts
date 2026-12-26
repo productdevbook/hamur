@@ -130,7 +130,7 @@ export function sourcePathsOf(name: string) {
   return out
 }
 
-const HEADINGS = ['Usage', 'Examples', 'Notes']
+const HEADINGS = ['Usage', 'Examples', 'Notes', 'API']
 
 /**
  * `# Title`, a paragraph (the one sentence), then `## Usage`, `## Examples` (a table of
@@ -177,6 +177,7 @@ export function proseOf(name: string): UiProse | null {
   return {
     lead: lead.join(' ').replace(/\s+/g, ' ').trim(),
     usage: text('Usage'),
+    api: text('API'),
     examples: rows.map(([title, how], i) => ({
       id: i === 0 ? name : `${name}-${slug(title)}`,
       title,

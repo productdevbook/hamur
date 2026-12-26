@@ -374,6 +374,18 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'pagination') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const [id, term] of Object.entries({"pagination":"PaginationController"})) {
+        await visit(fw, id, 768)
+        const api = page.locator('[data-section-id=api]')
+        if (!(await api.innerText()).includes(term)) failures.push(fw + ' ' + id)
+        if (process.env.PICTURES) console.log('PIC ' + (await api.locator('p').first().screenshot({type:'jpeg',quality:40})).toString('base64'))
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

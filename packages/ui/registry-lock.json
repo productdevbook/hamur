@@ -732,13 +732,14 @@
       }
     },
     "pagination": {
-      "version": "0.1.3",
-      "hash": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f",
+      "version": "0.1.4",
+      "hash": "d3ee68b1421afdaec1f18612c5937071da308cd76898ecbaae1c18c321be5528",
       "versions": {
         "0.1.0": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f",
         "0.1.1": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f",
         "0.1.2": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f",
-        "0.1.3": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f"
+        "0.1.3": "6d7dbd308edf977d256256b093c6abca0f3da92f5341c5666d2cdf58aa29681f",
+        "0.1.4": "d3ee68b1421afdaec1f18612c5937071da308cd76898ecbaae1c18c321be5528"
       }
     },
     "password-input": {
@@ -2061,13 +2062,14 @@
       }
     },
     "pagination": {
-      "version": "0.1.3",
-      "hash": "136abf685c9d6704edc466816abf06bc9e1d254f65b4aeb9e0c7dc77ed56849a",
+      "version": "0.1.4",
+      "hash": "a12f9fe35dadab40ae94f381ec13aabba1877f397abd7081353c72c21a860fb2",
       "versions": {
         "0.1.0": "45d67074d5f089daeff8850d6e259df52a1af2e3aeb3f6f773ad7b30afb137d2",
         "0.1.1": "136abf685c9d6704edc466816abf06bc9e1d254f65b4aeb9e0c7dc77ed56849a",
         "0.1.2": "136abf685c9d6704edc466816abf06bc9e1d254f65b4aeb9e0c7dc77ed56849a",
-        "0.1.3": "136abf685c9d6704edc466816abf06bc9e1d254f65b4aeb9e0c7dc77ed56849a"
+        "0.1.3": "136abf685c9d6704edc466816abf06bc9e1d254f65b4aeb9e0c7dc77ed56849a",
+        "0.1.4": "a12f9fe35dadab40ae94f381ec13aabba1877f397abd7081353c72c21a860fb2"
       }
     },
     "password-input": {
@@ -3390,13 +3392,14 @@
       }
     },
     "pagination": {
-      "version": "0.1.3",
-      "hash": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd",
+      "version": "0.1.4",
+      "hash": "d8849a2dbcd44c434f21fa225537a97dcba5653ff1d2494a5b91fcfd1c9acc13",
       "versions": {
         "0.1.0": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd",
         "0.1.1": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd",
         "0.1.2": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd",
-        "0.1.3": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd"
+        "0.1.3": "63597af19f89c754e7285edb7f0b9680db815855c63667dbd0b56c42539645cd",
+        "0.1.4": "d8849a2dbcd44c434f21fa225537a97dcba5653ff1d2494a5b91fcfd1c9acc13"
       }
     },
     "password-input": {
@@ -4719,13 +4722,14 @@
       }
     },
     "pagination": {
-      "version": "0.1.3",
-      "hash": "dd5e9caff6f776850c7debf01778b8a26e8b889c731240ce1bd1aab7fa04ebd9",
+      "version": "0.1.4",
+      "hash": "9d8b307a7645d54ef294dbf7bea89057d9fc573ccb7ca99a86aa5bc8d9f71a55",
       "versions": {
         "0.1.0": "24e66b17d15f71c800b950029e6bb67337d5d30537662aad9eb50fdc6edcba20",
         "0.1.1": "24e66b17d15f71c800b950029e6bb67337d5d30537662aad9eb50fdc6edcba20",
         "0.1.2": "6ef72cd50d27fed63dbe149276ead242b2a492de72640b4d672be02949b4eba7",
-        "0.1.3": "dd5e9caff6f776850c7debf01778b8a26e8b889c731240ce1bd1aab7fa04ebd9"
+        "0.1.3": "dd5e9caff6f776850c7debf01778b8a26e8b889c731240ce1bd1aab7fa04ebd9",
+        "0.1.4": "9d8b307a7645d54ef294dbf7bea89057d9fc573ccb7ca99a86aa5bc8d9f71a55"
       }
     },
     "password-input": {
@@ -6048,13 +6052,14 @@
       }
     },
     "pagination": {
-      "version": "0.1.3",
-      "hash": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b",
+      "version": "0.1.4",
+      "hash": "33879d477c82fbf2475b69e63aa3807bdc249f2752d5009e5db58da79759f4f2",
       "versions": {
         "0.1.0": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b",
         "0.1.1": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b",
         "0.1.2": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b",
-        "0.1.3": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b"
+        "0.1.3": "70148b9c5e7b6ccb8fa0cc9f7e10b745cc7d30a2f143d693b470ed7d52e3146b",
+        "0.1.4": "33879d477c82fbf2475b69e63aa3807bdc249f2752d5009e5db58da79759f4f2"
       }
     },
     "password-input": {

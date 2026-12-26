@@ -160,3 +160,5 @@ export {
   PaginationNext,
   PaginationPrevious,
 }
+
+export { Pagination as PaginationController } from '@hamur/ui-solid/pagination'

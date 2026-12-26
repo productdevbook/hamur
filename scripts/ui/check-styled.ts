@@ -15,3 +15,11 @@ if (!check || check === 'chart') {
   }
   assert.deepEqual(extras, [])
 }
+
+if (!check || check === 'pagination') {
+  for (const fw of libraries) {
+    const entry = item(fw, 'pagination')
+    assert.ok(exportedNames(entry.files).includes('PaginationController'), fw)
+    assert.ok(entry.dependencies.includes('@hamur/ui-' + fw))
+  }
+}

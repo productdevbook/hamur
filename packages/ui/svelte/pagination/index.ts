@@ -5,3 +5,5 @@ export { default as PaginationItem } from './pagination-item.svelte'
 export { default as PaginationLink } from './pagination-link.svelte'
 export { default as PaginationNext } from './pagination-next.svelte'
 export { default as PaginationPrevious } from './pagination-previous.svelte'
+
+export { Pagination as PaginationController } from '@hamur/ui-svelte/pagination'

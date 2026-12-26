@@ -72,6 +72,7 @@ export interface ShownItem {
 export interface UiProse {
   lead: string
   usage: string
+  api?: string
   /** `## Examples` rows: a title and what it shows; the first is the default. */
   examples: { id: string; title: string; how: string }[]
   notes: string
