@@ -3,7 +3,7 @@ import { Menu } from '@base-ui/react/menu'
 import { createRenderer } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 
-function Actions(props: { external: boolean }) {
+function Actions(props: { external: boolean; action?: string }) {
   return (
     <Menu.FilterProvider defaultValue="ren" filter={props.external ? null : undefined}>
       <Menu.Root defaultOpen>
@@ -13,7 +13,7 @@ function Actions(props: { external: boolean }) {
             <Menu.Popup>
               <Menu.Input aria-label="Filter actions" />
               <Menu.List>
-                <Menu.Item>Rename</Menu.Item>
+                <Menu.Item>{props.action ?? 'Rename'}</Menu.Item>
                 <Menu.Item>Delete</Menu.Item>
               </Menu.List>
             </Menu.Popup>
@@ -86,6 +86,16 @@ describe('Menu filtering', () => {
       expect(child).toHaveFocus()
     },
   )
+
+  it('filters a renamed action against the current query', async () => {
+    const { setProps } = await render(<Actions external={false} action="Rename" />)
+    const input = screen.getByRole('searchbox')
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+    await setProps({ action: 'Archive' })
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(input).toHaveValue('ren')
+  })
 
   it('switches filtering off and on with an open query', async () => {
     const { setProps } = await render(<Actions external={false} />)
