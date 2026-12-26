@@ -425,7 +425,9 @@ export class SliderControlController {
 
   private handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent) => {
     if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
-    if (getFingerCoords(nativeEvent, this.touchId) == null) {
+    const canceledAll =
+      nativeEvent.type === 'touchcancel' && !(nativeEvent as TouchEvent).touches?.length
+    if (!canceledAll && getFingerCoords(nativeEvent, this.touchId) == null) {
       return
     }
 
