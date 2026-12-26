@@ -406,3 +406,18 @@ test("a string server middleware tainted is refused in an swr page fill, and not
   expect(runs).toBe(2)
   expect(await useStorage("cache").getKeys()).toEqual([])
 })
+
+test("the check sees a newly tainted eight-unit string as both a key and a value", () => {
+  const check = taintCheck(createEvent(page()), true)
+  const key = "a🍞bcdef"
+  const path = () => "props"
+  check(key, path)
+  taint(key, "private")
+  check(key.slice(1), path)
+  expect(() => stringify({ [key]: true }, "props", undefined, undefined, check)).toThrow(
+    "private: props must not reach the client",
+  )
+  expect(() => stringify({ id: key }, "props", undefined, undefined, check)).toThrow(
+    "private: props.id must not reach the client",
+  )
+})
