@@ -3,7 +3,7 @@ import { HAMUR_E5103 } from "./diagnostics/HAMUR_E5103.ts"
 import { HAMUR_E5122 } from "./diagnostics/HAMUR_E5122.ts"
 
 /** The `session` mount as the single-use check sees it; `undefined` when there is none. */
-export type SingleUseMount = { driver: string; encrypt: boolean } | undefined
+export type SingleUseMount = { driver: string; encrypt: boolean; evicts?: boolean } | undefined
 
 const ATOMIC = ["redis", "db", "sqlite", "planetscale"]
 const IN_PROCESS = ["memory", "fs"]
@@ -30,6 +30,12 @@ export function singleUseProblem(
   const what = Object.hasOwn(WHAT, name) ? WHAT[name as SingleUseName] : "tokens"
   if (!mount) return new Fail(HAMUR_E5122, { name, what })
   if (mount.encrypt) return new Fail(HAMUR_E5103, { name, what, reason: "has encrypt, whose increment is not atomic" })
+  if (mount.evicts)
+    return new Fail(HAMUR_E5103, {
+      name,
+      what,
+      reason: `uses ${mount.driver} with max or maxBytes, which can drop a count before its ttl`,
+    })
   if (ATOMIC.includes(mount.driver)) return undefined
   if (IN_PROCESS.includes(mount.driver) && (at.dev || ONE_PROCESS_PRESETS.includes(at.preset))) return undefined
   return new Fail(HAMUR_E5103, { name, what, reason: `uses ${mount.driver} on the ${at.preset} preset` })
