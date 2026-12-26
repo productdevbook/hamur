@@ -102,6 +102,7 @@ const baseUiOnly = [
   'swipe-actions',
   'search-highlight',
   'truncated-text',
+  'wheel-picker',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no

@@ -241,6 +241,7 @@ describe('build-registry', () => {
       'phone-input',
       'popconfirm',
       'prompt-input',
+      'wheel-picker',
       'truncated-text',
       'search-highlight',
       'swipe-actions',

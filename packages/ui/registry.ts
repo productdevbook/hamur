@@ -2142,4 +2142,10 @@ export const registry: RegistryEntry[] = [
     base: true,
     parts: ['arrow', 'popup', 'portal', 'positioner', 'text'],
   }),
+  styleItem({
+    name: 'wheel-picker',
+    title: 'Wheel Picker',
+    base: true,
+    parts: ['column', 'column-label', 'indicator', 'item'],
+  }),
 ]

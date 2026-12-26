@@ -149,6 +149,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'date-picker',
       'date-range-picker',
       'time-picker',
+      'wheel-picker',
       'time-range-picker',
       'month-calendar',
       'month-range-calendar',

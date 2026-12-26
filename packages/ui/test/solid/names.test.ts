@@ -103,6 +103,7 @@ const baseUiOnly = [
   'swipe-actions',
   'search-highlight',
   'truncated-text',
+  'wheel-picker',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in
