@@ -454,6 +454,17 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'chips') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await visit(fw, 'combobox', 768)
+      const usage = page.locator('[data-section-id=usage] p').first()
+      const text = await usage.innerText()
+      if (!text.includes('multiple on Combobox') || !text.includes('ComboboxChipsInput')) failures.push(fw)
+      if (process.env.PICTURES) console.log('PIC ' + (await usage.screenshot({type:'jpeg',quality:42})).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
