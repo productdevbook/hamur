@@ -470,6 +470,38 @@ browserDescribe("qwik · routing", () => {
     },
   )
 
+  browserTest("a visible time starts ticking when it becomes relative", target, async (page) => {
+    await page.gotoScriptFree("/check")
+    await page.click("Good")
+    await page.waitForLines(["State: good - -"])
+    await page.evaluate("Date.now = () => new Date(document.querySelector('#clock').dateTime).getTime() + 120000")
+    await page.click("Edit")
+    await page.waitForLines(["2 minutes ago"])
+  })
+
+  browserTest("a browser fetch honors an already cancelled request", target, async (page) => {
+    await page.gotoScriptFree("/check")
+    await page.click("Edit")
+    await page.waitForLines(["Search: error"])
+  })
+
+  browserTest("a mounted editor switches actions and follows the new form", target, async (page) => {
+    await page.gotoScriptFree("/check")
+    await page.click("Good")
+    await page.waitForLines(["State: good - -"])
+    await page.click("Edit")
+    await page.waitForLines(["State: first - -", "Create"])
+    await page.click("Good")
+    await page.waitForLines(["Form: running"])
+    await page.waitForLines(["State: updated good - -", "Form: idle"])
+    await page.click("Good")
+    await page.waitForLines(["Action: running"])
+    await page.click("Create")
+    await page.waitForLines(["State: first - -", "Action: idle"])
+    await page.click("Short")
+    await page.waitForLines(["State: first 422 -", "Note: Too short"])
+  })
+
   browserTest(
     "a posted form shows its issue and value from useForm, and the page keeps them once its client starts",
     target,
