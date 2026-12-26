@@ -661,6 +661,7 @@ describe('theme-neutral', () => {
       '@custom-variant dark (&:is(.dark *))',
       '@theme inline',
       '@layer base',
+      '@media (prefers-reduced-motion: reduce)',
     ])
     expect(theme.dependencies).toEqual(['tw-animate-css'])
   })
