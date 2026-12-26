@@ -26,7 +26,7 @@ export interface AssetsContext {
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly subresource: NavigatorOptions["subresource"]
   appPathname(url: URL): string
-  appRule(path: string): { noindex?: true }
+  appRule(path: string): { noindex?: boolean }
 }
 
 export function createAssets(context: AssetsContext) {
