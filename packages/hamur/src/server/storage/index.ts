@@ -248,6 +248,14 @@ export function namedDriver<D extends StorageDriver>(name: string, driver: D): D
   return driver
 }
 
+const evictingDrivers = new WeakSet<StorageDriver>()
+
+/** Marks a driver that drops live entries to stay under a cap: it cannot keep a counter until its `ttl`. */
+export function evictsEntries<D extends StorageDriver>(driver: D): D {
+  evictingDrivers.add(driver)
+  return driver
+}
+
 const driverLocks = new WeakMap<StorageDriver, ReturnType<typeof keyedLock>>()
 
 /** Runs `work` after every earlier `work` of the same driver and key in this process. */
@@ -1033,12 +1041,15 @@ export function withMountDriver<T>(name: string, work: (driver: StorageDriver) =
   return mount.enter(work)
 }
 
-/** The name of the driver mount `name` writes through (`"custom"` for one Hamur does not name) and whether `encrypt` seals it, opening the mount; `undefined` when `name` has no mount and no build default. */
-export async function storageMountDriver(name: string): Promise<{ driver: string; encrypt: boolean } | undefined> {
+/** The name of the driver mount `name` writes through (`"custom"` for one Hamur does not name), whether `encrypt` seals it and whether it `evicts` live entries, opening the mount; `undefined` when `name` has no mount and no build default. */
+export async function storageMountDriver(
+  name: string,
+): Promise<{ driver: string; encrypt: boolean; evicts?: boolean } | undefined> {
   if (unmountedHint(name) !== undefined) return undefined
   return withMountDriver(name, async (driver) => ({
     driver: names.get(driver) ?? "custom",
     encrypt: mounts.get(name)?.sealed === true,
+    ...(evictingDrivers.has(driver) ? { evicts: true } : {}),
   }))
 }
 

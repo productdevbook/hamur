@@ -11,12 +11,14 @@ const isDev = (import.meta as { dev?: boolean }).dev === true
 
 const checked = new WeakSet<Storage>()
 
-/** For mount `name`: why its `increment` cannot hold a lock, or `undefined` when it can. */
+/** For mount `name`: why it cannot hold a lock, or `undefined` when it can. */
 async function mountProblem(name: string): Promise<{ storage: string; state: string } | undefined> {
   const storage = `storage ${JSON.stringify(name)}`
   const mount = await storageMountDriver(name)
   if (!mount) return { storage, state: "is not mounted" }
   if (mount.encrypt) return { storage, state: "has encrypt, whose increment is not atomic" }
+  if (mount.evicts)
+    return { storage, state: `uses ${mount.driver} with max or maxBytes, which can drop a lock before its ttl` }
   if (ATOMIC.includes(mount.driver)) return undefined
   const preset = serverPreset()
   const inProcess = isDev || preset === undefined || ONE_PROCESS_PRESETS.includes(preset)
