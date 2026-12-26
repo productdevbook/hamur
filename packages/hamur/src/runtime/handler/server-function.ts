@@ -1,3 +1,4 @@
+import type { QueryRecord } from "../../shared/query.ts"
 import type { RequestInput } from "../../shared/request-input.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { AppHooks } from "../../app/hooks.ts"
@@ -97,6 +98,7 @@ const isValueResult = (value: unknown) =>
   !(value instanceof Blob)
 
 export interface FunctionInstallers {
+  queryRecord?: QueryRecord | undefined
   composeEndpoint?: typeof composeEndpoint | undefined
   createRoute?: typeof createRoute | undefined
 }
@@ -367,7 +369,7 @@ class RouteCall implements FunctionRequest {
     const { route } = this.#record
     if (program.timeout !== undefined) armDeadline(event, program.timeout)
     const body = takesBody(event, route.fn.raw)
-    this.sent = new RouteInput(event, event.params ?? {}, route.path, body)
+    this.sent = new RouteInput(event, event.params ?? {}, route.path, body, this.#record.context.queryRecord)
     const bytes = body ? sentBytes(event) : undefined
     if (eventInternals(event).deadline)
       return this.#guarded(
