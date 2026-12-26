@@ -9,7 +9,11 @@
 
 <Accordion class="w-md max-w-full" defaultValue={['item-1']}>
   <AccordionItem value="item-1">
-    <AccordionTrigger>Product Information</AccordionTrigger>
+    <AccordionTrigger>
+      {#snippet headerRender({ children, ...props })}
+        <h2 {...props}>{@render children?.()}</h2>
+      {/snippet}
+      Product Information</AccordionTrigger>
     <AccordionContent class="flex flex-col gap-4 text-balance">
       <p>
         Our flagship product combines cutting-edge technology with sleek design. Built with premium
@@ -22,7 +26,11 @@
     </AccordionContent>
   </AccordionItem>
   <AccordionItem value="item-2">
-    <AccordionTrigger>Shipping Details</AccordionTrigger>
+    <AccordionTrigger>
+      {#snippet headerRender({ children, ...props })}
+        <h2 {...props}>{@render children?.()}</h2>
+      {/snippet}
+      Shipping Details</AccordionTrigger>
     <AccordionContent class="flex flex-col gap-4 text-balance">
       <p>
         We offer worldwide shipping through trusted courier partners. Standard delivery takes 3-5
@@ -35,7 +43,11 @@
     </AccordionContent>
   </AccordionItem>
   <AccordionItem value="item-3">
-    <AccordionTrigger>Return Policy</AccordionTrigger>
+    <AccordionTrigger>
+      {#snippet headerRender({ children, ...props })}
+        <h2 {...props}>{@render children?.()}</h2>
+      {/snippet}
+      Return Policy</AccordionTrigger>
     <AccordionContent class="flex flex-col gap-4 text-balance">
       <p>
         We stand behind our products with a comprehensive 30-day return policy. If you're not

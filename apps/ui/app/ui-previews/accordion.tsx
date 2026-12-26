@@ -9,7 +9,7 @@ export default function AccordionDemo() {
   return (
     <Accordion className="w-md max-w-full" defaultValue={['item-1']}>
       <AccordionItem value="item-1">
-        <AccordionTrigger>Product Information</AccordionTrigger>
+        <AccordionTrigger headerRender={<h2 />}>Product Information</AccordionTrigger>
         <AccordionContent className="flex flex-col gap-4 text-balance">
           <p>
             Our flagship product combines cutting-edge technology with sleek design. Built with
@@ -22,7 +22,7 @@ export default function AccordionDemo() {
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="item-2">
-        <AccordionTrigger>Shipping Details</AccordionTrigger>
+        <AccordionTrigger headerRender={<h2 />}>Shipping Details</AccordionTrigger>
         <AccordionContent className="flex flex-col gap-4 text-balance">
           <p>
             We offer worldwide shipping through trusted courier partners. Standard delivery takes
@@ -35,7 +35,7 @@ export default function AccordionDemo() {
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="item-3">
-        <AccordionTrigger>Return Policy</AccordionTrigger>
+        <AccordionTrigger headerRender={<h2 />}>Return Policy</AccordionTrigger>
         <AccordionContent className="flex flex-col gap-4 text-balance">
           <p>
             We stand behind our products with a comprehensive 30-day return policy. If you&apos;re

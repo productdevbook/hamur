@@ -2,6 +2,7 @@
   import type { ClassValue } from 'svelte/elements'
   import {
     Accordion as AccordionPrimitive,
+    type AccordionHeaderProps,
     type AccordionTriggerProps,
   } from '@hamur/ui-svelte/accordion'
   import {
@@ -15,12 +16,13 @@
   let {
     ref = $bindable(null),
     class: className,
+    headerRender,
     children,
     ...restProps
-  }: AccordionTriggerProps & { class?: ClassValue } = $props()
+  }: AccordionTriggerProps & { class?: ClassValue; headerRender?: AccordionHeaderProps['render'] } = $props()
 </script>
 
-<AccordionPrimitive.Header class={accordionHeaderClassName}>
+<AccordionPrimitive.Header render={headerRender} class={accordionHeaderClassName}>
   <AccordionPrimitive.Trigger
     bind:ref
     data-slot="accordion-trigger"

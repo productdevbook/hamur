@@ -8,7 +8,7 @@ export default function CollapsibleDemo() {
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen} className="flex w-[350px] max-w-full flex-col gap-2">
       <div className="flex items-center justify-between gap-4 px-4">
-        <h4 className="text-sm font-semibold">@peduarte starred 3 repositories</h4>
+        <p className="text-sm font-semibold">@peduarte starred 3 repositories</p>
         <CollapsibleTrigger render={<Button variant="ghost" size="icon" className="size-8" />}>
           <svg
             xmlns="http://www.w3.org/2000/svg"

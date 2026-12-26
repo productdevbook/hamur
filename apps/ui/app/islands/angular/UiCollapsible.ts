@@ -17,7 +17,7 @@ import {
       class="flex w-[350px] max-w-full flex-col gap-2"
     >
       <div class="flex items-center justify-between gap-4 px-4">
-        <h4 class="text-sm font-semibold">&#64;peduarte starred 3 repositories</h4>
+        <p class="text-sm font-semibold">&#64;peduarte starred 3 repositories</p>
         <button uiCollapsibleTrigger uiButton variant="ghost" size="icon" class="size-8">
           <svg
             xmlns="http://www.w3.org/2000/svg"

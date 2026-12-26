@@ -1,13 +1,14 @@
 {
   "react": {
     "accordion": {
-      "version": "0.1.3",
-      "hash": "ea9f1efa10d93a2463e787676c14e2c6ae236149931447553a74d523d31bff8e",
+      "version": "0.1.4",
+      "hash": "8f83374d536031c51fda60cdf302d1b7dc2eb5e84a5ff3237b8609809985ad8c",
       "versions": {
         "0.1.0": "bd5607c9d75edf2a2b79dd8d9062507449c2c92a8481f228e63c12c7d194be49",
         "0.1.1": "0ef2162697417c05df6f0f649c068f86f55fcd859a3ee291f39df232ccd8ea92",
         "0.1.2": "0ef2162697417c05df6f0f649c068f86f55fcd859a3ee291f39df232ccd8ea92",
-        "0.1.3": "ea9f1efa10d93a2463e787676c14e2c6ae236149931447553a74d523d31bff8e"
+        "0.1.3": "ea9f1efa10d93a2463e787676c14e2c6ae236149931447553a74d523d31bff8e",
+        "0.1.4": "8f83374d536031c51fda60cdf302d1b7dc2eb5e84a5ff3237b8609809985ad8c"
       }
     },
     "agent-avatar": {
@@ -1334,13 +1335,14 @@
   },
   "vue": {
     "accordion": {
-      "version": "0.1.3",
-      "hash": "c289df8b311c3b243817be1dbf0fa0f738c0719908fa1ceeccebfb3affbcad8b",
+      "version": "0.1.4",
+      "hash": "7a33297e6bdafacfd2e743c9d2bcce5b2f830ae90728eba37f8e0bbf44e4f35e",
       "versions": {
         "0.1.0": "463f281709ec9ff00d2c80495af19a4e0f990a2b1af008e6c486c795b685fb53",
         "0.1.1": "cda0625baa903395cb2d553b1871e55838592ec1e2f904dae5d2c31d8f0eac2a",
         "0.1.2": "cda0625baa903395cb2d553b1871e55838592ec1e2f904dae5d2c31d8f0eac2a",
-        "0.1.3": "c289df8b311c3b243817be1dbf0fa0f738c0719908fa1ceeccebfb3affbcad8b"
+        "0.1.3": "c289df8b311c3b243817be1dbf0fa0f738c0719908fa1ceeccebfb3affbcad8b",
+        "0.1.4": "7a33297e6bdafacfd2e743c9d2bcce5b2f830ae90728eba37f8e0bbf44e4f35e"
       }
     },
     "agent-avatar": {
@@ -2667,13 +2669,14 @@
   },
   "svelte": {
     "accordion": {
-      "version": "0.1.3",
-      "hash": "f99b6881060b7f2732ba8387d2f1ed9ace0316a1c72a85653fbe5ab27aec4d75",
+      "version": "0.1.4",
+      "hash": "8f065a943db448d1dd0bde060287e65247f37e986a2a9d0442bcdda71b99c244",
       "versions": {
         "0.1.0": "88b2d19e37966c80288d05ca844d9b35ff39ddd0785a41e752988924f1809e52",
         "0.1.1": "26f67d0807c77bf7d953ce3334360c136c144bfd11aa783a4165965678c9f27c",
         "0.1.2": "26f67d0807c77bf7d953ce3334360c136c144bfd11aa783a4165965678c9f27c",
-        "0.1.3": "f99b6881060b7f2732ba8387d2f1ed9ace0316a1c72a85653fbe5ab27aec4d75"
+        "0.1.3": "f99b6881060b7f2732ba8387d2f1ed9ace0316a1c72a85653fbe5ab27aec4d75",
+        "0.1.4": "8f065a943db448d1dd0bde060287e65247f37e986a2a9d0442bcdda71b99c244"
       }
     },
     "agent-avatar": {
@@ -4000,13 +4003,14 @@
   },
   "angular": {
     "accordion": {
-      "version": "0.1.3",
+      "version": "0.1.4",
       "hash": "6a71e812cf53cd7a99619988814fca23264ecf277f71f012afb85e11e2d0f586",
       "versions": {
         "0.1.0": "613a1561c3d20398a92dbadcebe11e622126a664032b120358d6bc693546e79a",
         "0.1.1": "ba35a9b16ccb6b1a1750c8b5620fac3dff1033d4fc94470f4ff05373e7b71900",
         "0.1.2": "5ddba82aa690054652bc94f342fba3dfb60831efc1b359e531227b4eb1a60045",
-        "0.1.3": "6a71e812cf53cd7a99619988814fca23264ecf277f71f012afb85e11e2d0f586"
+        "0.1.3": "6a71e812cf53cd7a99619988814fca23264ecf277f71f012afb85e11e2d0f586",
+        "0.1.4": "6a71e812cf53cd7a99619988814fca23264ecf277f71f012afb85e11e2d0f586"
       }
     },
     "agent-avatar": {
@@ -5333,13 +5337,14 @@
   },
   "solid": {
     "accordion": {
-      "version": "0.1.3",
-      "hash": "ac02274c713da2bba1c615486df0a0bbe0b1d9076fc1e615ae559911d8e6bf7e",
+      "version": "0.1.4",
+      "hash": "8e5a277b7a1a190902cc92988025feb839f2122740046d3500e1970e8e15dca1",
       "versions": {
         "0.1.0": "d51fa668595baf4cc3bb0fb99ef7bb3c5fc265a2c156a424a3174bf093966747",
         "0.1.1": "b2fb051cbfcb519f8b92134e7ab4850a3be14999612fc4afa2b20ffa81a23ee9",
         "0.1.2": "b2fb051cbfcb519f8b92134e7ab4850a3be14999612fc4afa2b20ffa81a23ee9",
-        "0.1.3": "ac02274c713da2bba1c615486df0a0bbe0b1d9076fc1e615ae559911d8e6bf7e"
+        "0.1.3": "ac02274c713da2bba1c615486df0a0bbe0b1d9076fc1e615ae559911d8e6bf7e",
+        "0.1.4": "8e5a277b7a1a190902cc92988025feb839f2122740046d3500e1970e8e15dca1"
       }
     },
     "agent-avatar": {

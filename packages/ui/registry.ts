@@ -628,7 +628,7 @@ export const registry: RegistryEntry[] = [
   // `button`'s variants.
   styleItem({
     name: 'accordion',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Accordion',
     base: true,
     parts: ['content', 'item', 'trigger'],

@@ -505,6 +505,24 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'outline') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['accordion','collapsible','infinite-scroll','scroll-area','typography']) {
+        const stage = await visit(fw, id, 768)
+        if (id === 'accordion') assert.equal(await stage.locator('h2 button').count(), 3, fw)
+        const headings = await page.locator('h1,h2,h3,h4,h5,h6').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().height && !n.closest('[aria-hidden=true]')).map(n => Number(n.tagName.slice(1))))
+        if (headings.filter(x => x === 1).length > 1 || headings.some((x,i) => i > 0 && x > headings[i-1]+1)) failures.push(fw + ' ' + id + ' ' + headings)
+        if (process.env.PICTURES) {
+          const part = id === 'typography' ? page.locator('#ty-h1').locator('..') : stage
+          await part.evaluate(n => n.scrollIntoView({block:'center'}))
+          const {x,y,width,height} = (await part.boundingBox())!
+          console.log('PIC ' + (await page.screenshot({clip:{x,y:Math.max(y,0)+Math.max(0,height/2-50),width,height:90},type:'jpeg',quality:36})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
