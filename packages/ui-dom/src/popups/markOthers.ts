@@ -13,9 +13,12 @@ interface MarkOthersOptions {
 }
 
 const markerName = 'data-base-ui-inert'
+const liveSelector =
+  '[aria-live="polite" i], [aria-live="assertive" i], ' +
+  ':is([role="status"], [role="alert"], [role="log"]):not([aria-live])'
 
 let ariaHiddenCounterMap = new WeakMap<Element, number>()
-let uncontrolledElementsSet = new WeakSet<Element>()
+let originalAriaHidden = new WeakMap<Element, string>()
 let inertCounterMap = new WeakMap<Element, number>()
 let uncontrolledInertSet = new WeakSet<Element>()
 let markerCounterMap = new WeakMap<Element, number>()
@@ -104,7 +107,7 @@ function applyAttributeToOthers(
   const markedElements: Element[] = []
 
   if (ariaHidden) {
-    const ariaLiveElements = correctElements(body, Array.from(body.querySelectorAll('[aria-live]')))
+    const ariaLiveElements = correctElements(body, Array.from(body.querySelectorAll(liveSelector)))
     const controlElements = avoidElements.concat(ariaLiveElements)
     const controlTargets = collectOutsideElements(
       body,
@@ -120,8 +123,8 @@ function applyAttributeToOthers(
       ariaHiddenCounterMap.set(node, counterValue)
       hiddenElements.push(node)
 
-      if (counterValue === 1 && alreadyHidden) {
-        uncontrolledElementsSet.add(node)
+      if (counterValue === 1 && attr !== null) {
+        originalAriaHidden.set(node, attr)
       }
 
       if (!alreadyHidden) {
@@ -151,11 +154,13 @@ function applyAttributeToOthers(
       ariaHiddenCounterMap.set(element, counterValue)
 
       if (!counterValue) {
-        if (!uncontrolledElementsSet.has(element)) {
+        const original = originalAriaHidden.get(element)
+        if (original === undefined) {
           element.removeAttribute('aria-hidden')
+        } else if (original === 'false') {
+          element.setAttribute('aria-hidden', original)
         }
-
-        uncontrolledElementsSet.delete(element)
+        originalAriaHidden.delete(element)
       }
     })
 
@@ -210,7 +215,7 @@ function getOpenShadowRoots(targets: Element[]): ShadowRoot[] {
 /** The elements of `root`'s tree outside the kept ones, live regions left out. */
 function collectInertTargets(root: ParentNode, targets: Element[]): Element[] {
   const avoidElements = correctElementsDeep(root, targets)
-  const liveElements = correctElementsDeep(root, Array.from(root.querySelectorAll('[aria-live]')))
+  const liveElements = correctElementsDeep(root, Array.from(root.querySelectorAll(liveSelector)))
   const controlElements = avoidElements.concat(liveElements)
   return collectOutsideElements(root, buildKeepSet(controlElements), new Set<Node>(controlElements))
 }
@@ -282,7 +287,7 @@ function applyInertToOthers(
 
 function resetCounters() {
   ariaHiddenCounterMap = new WeakMap()
-  uncontrolledElementsSet = new WeakSet()
+  originalAriaHidden = new WeakMap()
   inertCounterMap = new WeakMap()
   uncontrolledInertSet = new WeakSet()
   markerCounterMap = new WeakMap()
