@@ -14,14 +14,23 @@ function compileGet(source: string, masked: string, call: CallSite, raw: boolean
   for (const { start, end } of members(masked, open, close)) {
     const field = source.slice(start, end).trim()
     const key = /^(handler|method|route|raw)\s*:\s*/.exec(field)
-    if (!key || seen.has(key[1]!)) return
+    if (!key) {
+      // A method can read both arguments even when its signature names neither. Inspect
+      // the original text so template expressions and escaped identifiers cannot hide a read.
+      const method = /^(?:async\s+)?handler\s*\(\s*([\w$]+(?:\s*:\s*[\w$.]+)?)?\s*\)\s*\{/.exec(field)
+      if (!method || seen.has("handler") || /\\|\b(?:arguments|eval)\b/.test(field)) return
+      seen.add("handler")
+      input = method[1] !== undefined
+      continue
+    }
+    if (seen.has(key[1]!)) return
     seen.add(key[1]!)
     const value = field.slice(key[0].length)
     if (key[1] === "raw" && (!raw || value !== "true")) return
     if (key[1] === "method" && !/^(["'])GET\1$/.test(value)) return
     if (key[1] === "route" && !/^(["'])\/[^"'\\]*\1$/.test(value)) return
     if (key[1] === "handler") {
-      // Only arrows have lexical arguments. Defaults, rest and context parameters need the full call.
+      // Defaults, rest and context parameters need the full call.
       if (/^(?:async\s+)?\(\s*\)\s*=>/.test(value)) continue
       const single = /^(?:async\s+)?(?:[\w$]+|\(\s*[\w$]+(?:\s*:\s*[\w$.]+)?\s*\))\s*=>/
       const fields = /^(?:async\s+)?\(\s*\{[\w$,\s]+\}\s*\)\s*=>/

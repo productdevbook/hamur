@@ -78,3 +78,24 @@ test("raw GETs require an explicit literal raw option and a matching route defin
   }
   expect(compileServerRoutes(raw, source("(_, ctx) => ctx.event", ", raw: true")).size).toBe(0)
 })
+
+test("GET methods compile only when they cannot inspect the full call", () => {
+  const method = (field: string) => compileServerRoutes(file, source("").replace("handler: ", field)).get("posts")
+  expect(method("handler() { return rows }")).toContain("handler()")
+  expect(method("async handler(input: Params) { return input }")).toContain("handler(read(event))")
+  for (const field of [
+    "handler(input, ctx) { return ctx }",
+    "handler(...args) { return args }",
+    "handler(input = {}) { return input }",
+    "handler() { return arguments.length }",
+    "handler() { return () => arguments[1] }",
+    "handler() { return `ctx: ${arguments[1]}` }",
+    "handler() { return arg\\u0075ments[1] }",
+    'handler() { return eval("arg" + "uments") }',
+    "handler() { return 1 }, handler: () => 2",
+    "handler: () => 2, handler() { return 1 }",
+    "async *handler() { yield 1 }",
+  ]) {
+    expect(method(field), field).toBeUndefined()
+  }
+})

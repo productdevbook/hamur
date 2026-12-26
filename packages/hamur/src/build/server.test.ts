@@ -796,10 +796,13 @@ test(
   async () => {
     const { app } = await built({
       "server/index.ts":
-        'export { count, item, search, tick, failure, invalid, contextual, custom, markup, once } from "./routes.ts"',
+        'export { count, item, search, tick, failure, invalid, contextual, custom, markup, once, method, plain, full } from "./routes.ts"',
       "server/routes.ts": `import { defineHandler } from "hamur/server"
 let version = 0
 export const custom = defineHandler({method:"GET", route:"/api/custom/:id", raw:true, handler: async input => new Response(JSON.stringify(input), {status:202,headers:{"x-route":"custom"}})})
+export const method = defineHandler({method:"GET", route:"/api/method/:id", async handler(input) { return input }})
+export const plain = defineHandler({method:"GET", route:"/api/plain", raw:true, handler() { return { ok: true } }})
+export const full = defineHandler({method:"GET", route:"/api/full", handler() { return { method: arguments[1].event.method } }})
 export const once = defineHandler({method:"GET", route:"/api/once", handler: () => {
   let reads = 0
   return { get then() {
@@ -823,6 +826,10 @@ export const contextual = defineHandler({method:"GET", route:"/api/context", han
     expect(custom.headers.get("x-route")).toBe("custom")
     expect(await custom.json()).toEqual({ id: "7", q: ["one", "two"] })
     expect((await get("custom/7?id=8")).status).toBe(400)
+    expect(await (await get("method/1?tag=x&tag=y")).json()).toEqual({ id: "1", tag: ["x", "y"] })
+    expect((await get("method/1?id=2")).status).toBe(400)
+    expect(await (await get("plain")).json()).toEqual({ ok: true })
+    expect(await (await get("full")).json()).toEqual({ method: "GET" })
     expect(await (await get("once")).json()).toEqual({ reads: 1 })
     const markup = await get("markup?unused=1")
     expect(markup.headers.get("content-type")).toContain("text/html")

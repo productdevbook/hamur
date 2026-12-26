@@ -308,7 +308,7 @@ type WithEvents<F, Ev> = [Ev] extends [StandardTypedV1]
 
 /** What the build tells a server function about itself. */
 export interface HandlerBuildMeta {
-  /** A server-only GET adapter emitted for an arrow that cannot read the handler context. */
+  /** A server-only GET adapter emitted for a handler that cannot read the handler context. */
   bindGet?: (
     handler: (input?: unknown) => unknown,
     read: (event: HamurEvent) => unknown,

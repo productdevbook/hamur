@@ -517,7 +517,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     return ran(call, await run(event))
   }
   // Check the loaded definition as well as the generated adapter. Hooks, rules and response
-  // processing stay on the normal plan. No context signal is exposed by these arrows.
+  // processing stay on the normal plan. These handlers cannot read the context signal.
   const queryOnly = meta?.bindGet !== undefined && routeParams(route.path).length === 0
   const compiled =
     !dev &&
