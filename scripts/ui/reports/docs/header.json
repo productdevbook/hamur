@@ -53,7 +53,10 @@
               "name": "scrollPadding",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "scrollPadding",
+              "via": "input"
+            },
             "solid": {
               "name": "scrollPadding",
               "via": "prop"
@@ -84,7 +87,10 @@
               "name": "onStuckChange",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "stuckChange",
+              "via": "output"
+            },
             "solid": {
               "name": "onStuckChange",
               "via": "prop"
@@ -115,7 +121,10 @@
               "name": "class",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
             "solid": {
               "name": "className",
               "via": "prop"
@@ -146,7 +155,10 @@
               "name": "style",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
             "solid": {
               "name": "style",
               "via": "prop"
@@ -177,7 +189,10 @@
               "name": "render",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
             "solid": {
               "name": "render",
               "via": "prop"
@@ -220,6 +235,7 @@
         ]
       },
       "element": "hamur-header",
+      "angularSelector": "hamurHeader",
       "dataAttributes": [
         {
           "name": "data-stuck",
@@ -546,19 +562,6 @@
     }
   ],
   "otherExports": [],
-  "parity": [
-    {
-      "id": "angular:Root",
-      "message": "angular has no Root part",
-      "allowed": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Header:extra",
-      "message": "angular has a Header part, React does not",
-      "allowed": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
-      "tracked": null
-    }
-  ],
+  "parity": [],
   "upstream": []
 }

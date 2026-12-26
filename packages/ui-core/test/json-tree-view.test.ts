@@ -422,6 +422,15 @@ describe('search', () => {
     expect(getJsonTreeViewMatchRanges('STRAẞE', 'straße', 'de')).toEqual([{ start: 0, end: 6 }])
   })
 
+  it.each(['a"b', 'a\nb', 'a\\b'])('marks the escaped display of %j', (query) => {
+    const value = '🙂\t' + query + ' ' + query
+    const node = createJsonTreeViewNodes({ value }).getNode('/value')!
+    expect(matchJsonTreeViewNode(node, query, 'values')).toBe(true)
+    const ranges = getJsonTreeViewValueMatchRanges(node, query, 'values')
+    const escaped = JSON.stringify(query).slice(1, -1)
+    expect(ranges.map(({ start, end }) => node.text.slice(start, end))).toEqual([escaped, escaped])
+  })
+
   it('marks every occurrence, inside a string Value the quotes excluded', () => {
     expect(getJsonTreeViewMatchRanges('banana', 'an')).toEqual([
       { start: 1, end: 3 },

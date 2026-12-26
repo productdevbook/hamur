@@ -95,28 +95,32 @@ browserDescribe("serviceWorker.generate", () => {
 
   browserTest("the build writes sw.js as one classic script without an app/sw.ts", precache, async () => {
     const text = await readFile(join(site!.root, ".output/public/sw.js"), "utf8")
-    expect(text).toContain("hamur-")
+    expect(text).toContain("hamur:")
     expect(text).not.toMatch(/^\s*(?:import|export)\s/m)
   })
 
-  browserTest('generate: "unregister" removes an installed worker and the hamur-* caches', unregister, async (page) => {
-    await page.goto("/")
-    await page.evaluate(`caches.open("hamur-stale").then(() => navigator.serviceWorker.register("/sw.js"))`)
-    await page.waitFor(
-      () =>
-        page.evaluate<boolean>(
-          `navigator.serviceWorker.getRegistration().then((registration) => registration === undefined)`,
-        ),
-      Boolean,
-      "the registration to be removed",
-    )
-    await page.waitFor(
-      () => page.evaluate<boolean>(`caches.keys().then((names) => !names.includes("hamur-stale"))`),
-      Boolean,
-      "hamur-stale to be deleted",
-    )
-    expect(page.problems()).toEqual([])
-  })
+  browserTest(
+    'generate: "unregister" removes an installed worker and the caches of the app',
+    unregister,
+    async (page) => {
+      await page.goto("/")
+      await page.evaluate(`caches.open("hamur:/:stale").then(() => navigator.serviceWorker.register("/sw.js"))`)
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `navigator.serviceWorker.getRegistration().then((registration) => registration === undefined)`,
+          ),
+        Boolean,
+        "the registration to be removed",
+      )
+      await page.waitFor(
+        () => page.evaluate<boolean>(`caches.keys().then((names) => !names.includes("hamur:/:stale"))`),
+        Boolean,
+        "hamur:/:stale to be deleted",
+      )
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest(
     "ssr: false: visits with a query leave the cache holding the install set and the listed page, no key with a query, and an empty answers cache",
@@ -239,7 +243,8 @@ browserDescribe("serviceWorker.generate", () => {
         "an active service worker",
       )
       await page.waitFor(
-        () => page.evaluate<boolean>(`caches.keys().then((names) => names.some((name) => name.startsWith("hamur-")))`),
+        () =>
+          page.evaluate<boolean>(`caches.keys().then((names) => names.some((name) => name.startsWith("hamur:/:")))`),
         Boolean,
         "the precache",
       )

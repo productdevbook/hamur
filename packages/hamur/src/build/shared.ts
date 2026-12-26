@@ -118,7 +118,7 @@ export function plugins(
       ...(target === "server" && hamur.env?.declarations.length ? [envImportPlugin(hamur)] : []),
       guard.plugin,
       hamur.vfs.plugin(target),
-      markdownPagePlugin(hamur),
+      markdownPagePlugin(hamur, target),
       ...(target === "client" ? [cssModulesPlugin(hamur, "client")] : []),
       ...adapterPlugins(hamur, target, styleMarks),
       ...hamur.options.build.plugins,

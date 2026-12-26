@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { buildIdOf } from "../runtime/build-id.ts"
+import { sha256 } from "../server/cache.ts"
+import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
@@ -34,27 +35,32 @@ export function documentPages(hamur: HamurContext): string[] {
   return [...new Set(pagesOf(hamur.routes))]
 }
 
+export async function publicParams(hamur: HamurContext, table: FixedParamsTable) {
+  const guarded = new Set(
+    flattenRoutes(hamur.routes).flatMap((route) => (opensByDocument(hamur, route) ? [route.name] : [])),
+  )
+  const read = Object.entries(table).filter(([name]) => !guarded.has(name))
+  const paramsId = read.length ? (await sha256(JSON.stringify(read))).slice(0, 16) : undefined
+  return { read, paramsId }
+}
+
 /**
  * After the prerender has run the entries, the table goes into the server bundle in place of the placeholder of
- * `#hamur/fixed-params` and, per route, into `<buildAssetsDir>params/<build id>/<route name>.json` for the navigator, except of a route
+ * `#hamur/fixed-params` and, per route, into `<buildAssetsDir>params/<params hash>/<route name>.json` for the navigator, except of a route
  * `opensByDocument` is true of.
  */
 export async function writeFixedParams(hamur: HamurContext, serverDir: string): Promise<void> {
   const table = hamur.fixedParams
   if (!table || !Object.keys(table).length) return
-  const guarded = new Set(
-    flattenRoutes(hamur.routes).flatMap((route) => (opensByDocument(hamur, route) ? [route.name] : [])),
-  )
-  const read = Object.entries(table).filter(([name]) => !guarded.has(name))
-  if (read.length) {
-    const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
-    const dir = join(hamur.options.outputDir, "public", assetsPath(hamur), "params", buildId)
+  const { read, paramsId } = await publicParams(hamur, table)
+  if (paramsId) {
+    const dir = join(hamur.options.outputDir, "public", assetsPath(hamur), "params", paramsId)
     await mkdir(dir, { recursive: true })
     await Promise.all(read.map(([name, fixed]) => writeFile(join(dir, `${name}.json`), JSON.stringify(fixed))))
   }
 
   const literal = new RegExp(`(["'\`])${FIXED_PARAMS_PLACEHOLDER}\\1`, "g")
-  const text = JSON.stringify(JSON.stringify(table))
+  const text = JSON.stringify(JSON.stringify({ fixedParams: table, paramsId }))
   let replaced = 0
   for (const file of await jsFiles(serverDir)) {
     const code = await readFile(file, "utf8")

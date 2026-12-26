@@ -32,14 +32,11 @@ import {
   getTreeSelectedValues,
   getTreeSiblingsToExpand,
   getTreeTabStop,
-  getTreeUnloadedChecked,
   isTreeExpandSiblingsKey,
   normalizeTreeCascadeValue,
   projectTreeCascadeValue,
   stringifyAsLabel,
   toNativeEvent,
-  toggleTreeChecked,
-  toggleTreeCheckedAll,
 } from '@hamur/ui-core'
 import type {
   ChangeEventDetails,
@@ -67,7 +64,7 @@ import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
 import { LiveStatus } from './live-status'
-import { ChildLoader } from './child-loader'
+import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import {
   defineOptions,
@@ -217,7 +214,12 @@ export interface TreeControllerParams {
   getValue(): unknown
   getExpanded(): readonly unknown[]
   /** Reports a new value; the adapter builds the details and commits unless canceled. */
-  commit(value: unknown, reason: TreeCommitReason, event: Event, extra: TreeValueChangeExtra): void
+  commit(
+    value: unknown,
+    reason: TreeCommitReason,
+    event: Event,
+    extra: TreeValueChangeExtra,
+  ): boolean | void
   /** Reports a new expansion; returns whether it was applied (not canceled). */
   commitExpanded(
     expanded: unknown[],
@@ -337,6 +339,11 @@ export class TreeController {
     this.loader = new ChildLoader(() => {
       const params = this.getParams()
       return {
+        getSelection: () => ({
+          model: this.getSnapshot().model,
+          value: toArray(params.getValue()),
+          cascadeValue: params.cascadeValue,
+        }),
         isItemEqualToValue: params.isItemEqualToValue,
         loadChildren: params.loadChildren,
         onLoadChildrenError: params.onLoadChildrenError,
@@ -1226,7 +1233,7 @@ export class TreeController {
         next as unknown[],
       )
     }
-    params.commit(next, reason, event, extra)
+    return params.commit(next, reason, event, extra) !== false
   }
 
   /** Toggles or selects an item the way a press does; returns whether it acted. */
@@ -1237,50 +1244,16 @@ export class TreeController {
     }
     const snapshot = this.getSnapshot()
     if (params.multiple && params.cascade) {
-      const next = toggleTreeChecked({
-        model: snapshot.model,
-        value: params.getValue() as unknown[],
-        itemValue: node.value,
-        cascadeValue: params.cascadeValue,
-      })
-      if (!next) {
-        return false
-      }
-      if (params.disallowEmptySelection && next.length === 0) {
-        return true
-      }
-      const unloaded =
-        params.cascadeValue === 'leaves' && params.loadChildren
-          ? getTreeUnloadedChecked(snapshot.model, next).filter(
-              (entry) => isWithin(entry, node) && this.needsLoad(entry),
-            )
-          : []
-      if (unloaded.length > 0) {
-        void Promise.all(unloaded.map((entry) => this.loader.load(entry)))
-          .then(
-            // The app renders the loaded children before they count.
-            () => new Promise((resolve) => setTimeout(resolve, 0)),
-          )
-          .then(() => {
-            const latest = this.getParams()
-            const model = this.getSnapshot().model
-            const after = toggleTreeChecked({
-              model,
-              value: latest.getValue() as unknown[],
-              itemValue: node.value,
-              cascadeValue: latest.cascadeValue,
-              force: true,
-            })
-            if (after) {
-              this.commitValue(after, node, reason, event)
-            }
-          })
-        return true
-      }
-      this.anchor = { value: node.value, baseValue: next }
-      this.commitValue(next, node, reason, event)
-      this.announceSelection(node, snapshot.checked?.get(node) === 'checked')
-      return true
+      return this.loader.select(
+        toggleBranch(node.value),
+        (selected) => {
+          if (this.getParams().disallowEmptySelection && !selected.length) return
+          this.anchor = { value: node.value, baseValue: selected }
+          this.commitValue(selected, node, reason, event)
+          this.announceSelection(node, snapshot.checked?.get(node) === 'checked')
+        },
+        (entry) => this.needsLoad(entry),
+      )
     }
     const result = getListboxValueAfterPress({
       multiple: params.multiple,
@@ -1331,23 +1304,16 @@ export class TreeController {
     const anchorIndex = rows.findIndex((row) => this.matches(row.value, this.anchor!.value))
     const data = getTreeRowSelectionData(rows)
     if (params.cascade) {
-      let value: readonly unknown[] = this.anchor.baseValue
       const from = Math.min(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
       const to = Math.max(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
-      for (let index = from; index <= to; index += 1) {
-        if (data.disabled[index]) {
-          continue
-        }
-        value =
-          toggleTreeChecked({
-            model: snapshot.model,
-            value,
-            itemValue: rows[index].value,
-            cascadeValue: params.cascadeValue,
-            force: true,
-          }) ?? value
-      }
-      this.commitValue(value.slice(), target.node, reason, event)
+      const items = data.itemValues.slice(from, to + 1).filter((_, i) => !data.disabled[from + i])
+      this.loader.select(
+        checkRange(items, this.anchor.baseValue),
+        (selected) => {
+          this.commitValue(selected, target.node, reason, event)
+        },
+        (entry) => this.needsLoad(entry),
+      )
       return
     }
     this.commitValue(
@@ -1371,38 +1337,33 @@ export class TreeController {
       return
     }
     const snapshot = this.getSnapshot()
-    const value = toArray(params.getValue())
-    let next: unknown[]
+    const commit = (next: unknown[]) => {
+      if (this.getParams().disallowEmptySelection && !next.length) return
+      this.anchor = null
+      if (!this.commitValue(next, undefined, 'keyboard', event)) return
+      const count = params.cascade
+        ? (() => {
+            const model = this.getSnapshot().model
+            const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
+            return model.nodes.filter((node) => states.get(node) === 'checked').length
+          })()
+        : snapshot.rows.filter((row) =>
+            createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
+          ).length
+      this.announceEvent(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
+    }
     if (params.cascade) {
-      next = toggleTreeCheckedAll({
-        model: snapshot.model,
-        value,
-        cascadeValue: params.cascadeValue,
-      })
+      this.loader.select(selectAllBranches, commit, (entry) => this.needsLoad(entry))
     } else {
       const data = getTreeRowSelectionData(snapshot.rows)
-      next = getListboxToggleAllValue({ value, ...data, comparer: params.isItemEqualToValue })
+      commit(
+        getListboxToggleAllValue({
+          value: toArray(params.getValue()),
+          ...data,
+          comparer: params.isItemEqualToValue,
+        }),
+      )
     }
-    if (params.disallowEmptySelection && next.length === 0) {
-      return
-    }
-    this.anchor = null
-    this.commitValue(next, undefined, 'keyboard', event)
-    const cleared = next.length < value.length || next.length === 0
-    if (cleared) {
-      this.announceEvent({ type: 'clearedAll' })
-      return
-    }
-    const count = params.cascade
-      ? (() => {
-          const model = this.getSnapshot().model
-          const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
-          return model.nodes.filter((node) => states.get(node) === 'checked').length
-        })()
-      : snapshot.rows.filter((row) =>
-          createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
-        ).length
-    this.announceEvent({ type: 'selectedAll', count })
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1449,16 +1410,23 @@ export class TreeController {
       }
       return
     }
+    const expand =
+      node.children !== undefined &&
+      (params.expandOnPress || !node.selectable) &&
+      !(params.multiple && modifier)
+    const expandFirst =
+      expand &&
+      params.multiple &&
+      params.cascade &&
+      params.cascadeValue === 'leaves' &&
+      this.needsLoad(node) &&
+      !this.loader.isLoading(node.value)
+    if (expandFirst) this.toggleExpanded(node.value, 'pointer', event)
     const selected = this.selectNode(node, event, 'pointer')
     if (selected) {
       params.onItemPress?.(node.value, event)
     }
-    const branch = node.children !== undefined
-    if (branch && params.expandOnPress && !(params.multiple && modifier)) {
-      this.toggleExpanded(node.value, 'pointer', event)
-    } else if (branch && !node.selectable && !(params.multiple && modifier)) {
-      this.toggleExpanded(node.value, 'pointer', event)
-    }
+    if (expand && !expandFirst) this.toggleExpanded(node.value, 'pointer', event)
   }
 
   private isInGroup(itemElement: HTMLElement, target: Element | null) {
@@ -2603,6 +2571,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
   box.commit = (next, reason, event, extra) => {
     const details = createTreeChangeDetails(reason, event, extra, options().pressReason)
     change('value', next, { reason: details.reason, event, shared: details })
+    return !details.isCanceled
   }
   box.commitExpanded = (next, reason, event, extra) => {
     const details = createTreeExpandedChangeDetails(reason, event, extra)

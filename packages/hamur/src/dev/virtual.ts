@@ -325,7 +325,6 @@ export function createDevVirtual(
       ...startedLines(),
       `} else {`,
       `  state.started = true;`,
-      `  setChunkErrors(app.chunkErrors);`,
       `  installOverlay(${q(openInEditorEndpoint(hamur.options.app.baseURL))});`,
       `  const bare = !document.getElementById(${q(PAYLOAD_ID)});`,
       ...indicatorLines(),

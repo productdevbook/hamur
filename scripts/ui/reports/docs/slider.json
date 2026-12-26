@@ -702,7 +702,10 @@
               "name": "onActionError",
               "via": "prop"
             },
-            "angular": null,
+            "angular": {
+              "name": "onActionError",
+              "via": "input"
+            },
             "solid": {
               "name": "onActionError",
               "via": "prop"
@@ -2398,18 +2401,6 @@
   ],
   "otherExports": [],
   "parity": [
-    {
-      "id": "angular:Root:onActionError:missing",
-      "message": "angular Root lacks `onActionError` (expected `actionError`)",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:extra",
-      "message": "angular Root declares `onActionError`, which React does not",
-      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
-      "tracked": null
-    },
     {
       "id": "web:Root:renderer:extra",
       "message": "web Root declares `renderer`, which React does not",

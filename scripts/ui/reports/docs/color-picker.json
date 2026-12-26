@@ -3346,7 +3346,10 @@
               "name": "onOpenChangeComplete",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "onOpenChangeComplete",
+              "via": "property"
+            }
           }
         },
         {
@@ -3377,7 +3380,10 @@
               "name": "actionsRef",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
           }
         },
         {
@@ -5098,18 +5104,6 @@
     {
       "id": "web:Root:onOpenChange:missing",
       "message": "web Root lacks `onOpenChange`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:onOpenChangeComplete:missing",
-      "message": "web Root lacks `onOpenChangeComplete`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:actionsRef:missing",
-      "message": "web Root lacks `actionsRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
       "tracked": null
     },

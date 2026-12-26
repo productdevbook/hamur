@@ -203,6 +203,13 @@ describe('getAlignedOffset', () => {
     expect(getAlignedOffset(metrics, 'auto', 200, 0, 0, 400)).toBe(400)
   })
 
+  it('keeps visible rows still when the viewport extends beyond the list', () => {
+    const first = { offset: 0, size: 40 }
+    const last = { offset: 960, size: 40 }
+    expect(getAlignedOffset(first, 'auto', 600, 0, 0, -200, 1000)).toBe(-200)
+    expect(getAlignedOffset(last, 'auto', 600, 0, 0, 500, 1000)).toBe(500)
+  })
+
   it('aligns the nearer edge with `auto` when the row is hidden', () => {
     expect(getAlignedOffset(metrics, 'auto', 200, 0, 0, 0)).toBe(340)
     expect(getAlignedOffset(metrics, 'auto', 200, 0, 0, 900)).toBe(500)

@@ -5,8 +5,10 @@ import { attributeOption } from '../internals/own-parts'
 
 /** Shared state for a series of radio buttons: `<hamur-radio-group>`. */
 export const RadioGroup = defineControl(radioGroupPrimitive, radioGroupTags, {
+  formAssociated: true,
   parts: {
     root: {
+      disabledByItems: true,
       ...groupRoot(RadioGroupFieldLink, {
         legend: true,
         scoped: false,

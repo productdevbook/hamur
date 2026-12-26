@@ -794,6 +794,18 @@ describe.skipIf(!ported)('<InfiniteScroll />', () => {
       },
     )
 
+    it('counts and focuses only end additions when a start load finishes first', async () => {
+      const source = createSource({ first: 11, total: 50, mode: 'promise' })
+      const actionsRef: { current: any } = { current: null }
+      const { user } = await render(<Posts source={source} start rootProps={{ actionsRef }} />)
+      await perform(() => actionsRef.current.loadMore('start'))
+      await clickTrigger(user)
+      await finish(source, 'start', 5)
+      await finish(source, 'end', 10)
+      expect.soft(announced()).toBe(loadedLabel(10))
+      expect(activeElement()).toBe(post(21))
+    })
+
     it('leaves focus where the user moved it while the load ran', async () => {
       const source = createSource()
       const { user } = await render(<Posts source={source} />)

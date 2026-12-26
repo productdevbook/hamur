@@ -271,6 +271,8 @@ export function listen(
   const sockets = new Map<number, PlatformSocket>()
   /** The body of each answer still being relayed, by request id: `pull` reads it once, `cancel` drops it. */
   const bodies = new Map<number, { pull(): Promise<void>; cancel(): void }>()
+  /** The requests whose answer is still being made, by id. */
+  const waiting = new Map<number, AbortController>()
   const command = (message: SocketCommand) => post(message)
 
   function relayed(socket: number, data: SocketBinding): PlatformSocket {
@@ -282,8 +284,9 @@ export function listen(
   }
 
   async function request(data: WorkerRequest): Promise<void> {
-    const proxy = await bindings
     const gone = new AbortController()
+    waiting.set(data.id, gone)
+    const proxy = await bindings
     const request = new Request(data.url, {
       method: data.method,
       headers: data.headers,
@@ -337,6 +340,12 @@ export function listen(
       ...(error ? { error } : {}),
     }
     const body = upgrade || data.method === "HEAD" ? null : response.body
+    waiting.delete(data.id)
+    if (gone.signal.aborted) {
+      sockets.delete(data.id)
+      void response.body?.cancel().catch(() => {})
+      return
+    }
     if (!body) {
       void response.body?.cancel().catch(() => {})
       post({ ...message, body: null })
@@ -369,7 +378,10 @@ export function listen(
   process.on("message", async (data: RunnerMessage) => {
     if ("stop" in data) return
     if ("pullResponse" in data) return bodies.get(data.pullResponse)?.pull()
-    if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.cancel()
+    if ("cancelResponse" in data) {
+      waiting.get(data.cancelResponse)?.abort()
+      return bodies.get(data.cancelResponse)?.cancel()
+    }
     if ("cancelTaskRun" in data) {
       const cancelled = cancelTaskRun(data.cancelTaskRun)
       taskRuns.flush()

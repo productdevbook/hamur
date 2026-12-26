@@ -30,3 +30,11 @@ describe('readWeb', () => {
     assert.equal(readWeb(ROOT, 'tooltip')!.parts.get('Provider')?.tag, 'hamur-tooltip-provider')
   })
 })
+
+test('matches public input parts to the elements that wrap their controls', () => {
+  for (const id of ['phone-input', 'masked-input', 'currency-input', 'number-field']) {
+    assert.equal(readWeb(ROOT, id)!.parts.get('Input')?.tag, `hamur-${id}-control`)
+  }
+  assert.equal(readWeb(ROOT, 'phone-input')!.parts.get('Search')?.tag, 'hamur-phone-input-input')
+  assert.equal(readWeb(ROOT, 'otp-field')!.parts.get('Input')?.tag, 'hamur-otp-field-slot')
+})

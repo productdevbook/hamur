@@ -20,7 +20,6 @@ export function isListed(fixed: FixedParams, params: Record<string, string | str
   return known.has(keyOf(fixed.names.map((name) => params[name])))
 }
 
-/** `#hamur/fixed-params` holds the placeholder until the build has run the entries; the text is then the table as JSON. */
-export function fixedParamsFrom(text: string): FixedParamsTable {
-  return text.startsWith("{") ? (JSON.parse(text) as FixedParamsTable) : {}
+export function fixedParamsFrom(text: string): { fixedParams?: FixedParamsTable; paramsId?: string } {
+  return text.startsWith("{") ? JSON.parse(text) : {}
 }

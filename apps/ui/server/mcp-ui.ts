@@ -85,7 +85,7 @@ export const getComponent = defineHandler({
       parts: data.parts.map((part) => {
         const own = ownProps(part, library)
         return {
-          name: partTitle(data.component, part.name, library, part.element),
+          name: partTitle(data.component, part.name, library, part),
           part: part.name,
           description: describe(part),
           renders: elementOf(part),

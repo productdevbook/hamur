@@ -6,6 +6,7 @@ import { buildLogger, isLogLevel, LOG_LEVELS, setBuildLogLevel } from "../log/in
 import { loadRows, toDiagnostic } from "./diagnostic.ts"
 import { createOutput, processIo, type CommandOutput, type Io } from "./output.ts"
 import { chooseFormat, detectReader, isOutputFormat, OUTPUT_FORMATS } from "./reader.ts"
+import { ANALYZE_MODES } from "./production.ts"
 import { findCommand, commands } from "./registry.ts"
 import { CliError, type Command, type CommandEntry } from "./types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -91,8 +92,6 @@ function bareInspect(argv: string[]): string[] {
 function bareOpen(argv: string[]): string[] {
   return argv.map((arg) => (arg === "--open" ? "--open=/" : arg))
 }
-
-const ANALYZE_MODES = ["text", "html", "json", "pdf"]
 
 /** A bare `--analyze` is the text report; a mode follows as `--analyze=html` or `--analyze html`. */
 function bareAnalyze(argv: string[]): string[] {

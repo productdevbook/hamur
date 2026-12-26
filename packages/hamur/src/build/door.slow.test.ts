@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, symlink, unlink } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { chainSignatures, doorFiles, doorTable, unexportedRoutes, unreachedWarning } from "./functions.ts"
+import { chainSignatures, doorFiles, doorModule, doorTable, unexportedRoutes, unreachedWarning } from "./functions.ts"
 import { buildServer } from "./server.ts"
 import { typegen } from "./typegen.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -53,6 +53,42 @@ const run = async (app: FakeApp, target: "client" | "server") =>
       () => "",
       (error: Error) => error.message,
     )
+
+test(
+  "only module-level definitions supply handler routes and warnings",
+  async () => {
+    const app = await appOf({
+      "server/index.ts": `export { list } from "./items";`,
+      "server/items.ts":
+        H +
+        `function preview() {
+      const list = defineHandler({ method: "GET", route: "/preview", handler: () => [] });
+      const draft = defineHandler({ method: "GET", route: "/draft", handler: () => [] });
+    }` +
+        fn("list", "[]", 'method: "GET", route: "/items", '),
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    const { doors } = doorTable(hamur)
+    expect([...doors.values()][0]![0]!.handler.route).toBe("/items")
+    expect(unexportedRoutes(hamur)).toEqual([])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "two exports of one handler use the same client stub",
+  async () => {
+    const { doors } = await table({
+      "server/index.ts": `export { save, oldSave } from "./items";`,
+      "server/items.ts": H + `const save = defineHandler({handler: () => 1}); export { save, save as oldSave };`,
+    })
+    const [file, entries] = [...doors][0]!
+    const client = doorModule(file, entries, "client", "/")
+    expect(client).toContain("export { save as save }")
+    expect(client).toContain("export { save as oldSave }")
+  },
+  LOAD_TIMEOUT,
+)
 
 test(
   "readDoor resolves an extensionless re-export to a .tsx file or a folder's index.tsx",
@@ -213,6 +249,31 @@ test(
       ],
     ]
     for (const [files, message] of cases) expect(await refusal(files), message).toBe(message)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a named binding follows all stars through a barrel and honors its explicit exports",
+  async () => {
+    const files = {
+      "server/index.ts": 'export { save } from "./actions";',
+      "server/actions.ts": 'export * from "./a"; export * from "./b";',
+      "server/a.ts": H + fn("save"),
+      "server/b.ts": H + fn("save"),
+    }
+    expect(await refusal(files)).toBe(
+      `server/actions.ts: ${diagnostic("HAMUR_E1155", `export "save" comes from both ./a and ./b; JavaScript would drop it. Name one: export { save } from "./a"`)}`,
+    )
+    const binding = async (changed: Record<string, string>) => {
+      const { doors, roots } = await table({ ...files, ...changed })
+      return doors.get(roots[0]!.door)!.map((entry) => basename(entry.file))
+    }
+    expect(await binding({ "server/b.ts": 'export { save } from "./a";' })).toEqual(["a.ts"])
+    expect(await binding({ "server/actions.ts": files["server/actions.ts"] + ' export { save } from "./b";' })).toEqual(
+      ["b.ts"],
+    )
+    expect(await binding({ "server/b.ts": 'export * from "./actions";' })).toEqual(["a.ts"])
   },
   LOAD_TIMEOUT,
 )

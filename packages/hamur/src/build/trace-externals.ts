@@ -11,6 +11,7 @@ interface PackageJson {
   devDependencies?: Record<string, string>
   optionalDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
   exports?: unknown
   files?: unknown
   main?: unknown
@@ -167,13 +168,20 @@ interface Tracer {
   claimed: Map<string, string>
 }
 
+interface Copied {
+  dir: string
+  dest: string
+  manifest: PackageJson
+}
+
+/** Copies one package; `copied` is set when its dependencies are still to be placed. */
 async function place(
   tracer: Tracer,
   name: string,
   from: string,
   parent: string | undefined,
   optional: boolean,
-): Promise<{ dest: string; version: string } | undefined> {
+): Promise<{ version: string; copied?: Copied } | undefined> {
   const found = findPackage(name, from) ?? (parent === undefined ? await findDependency(name, from) : undefined)
   if (!found) {
     if (!optional) buildLogger("hamur").warn(diagnostic("HAMUR_W1225", diagnostic("HAMUR_W1225", { name, from })))
@@ -186,26 +194,34 @@ async function place(
   if (tracer.claimed.has(dest) && tracer.claimed.get(dest) !== real && parent !== undefined)
     dest = join(parent, "node_modules", name)
   const taken = tracer.claimed.get(dest)
-  if (taken === real) return { dest, version }
+  if (taken === real) return { version }
   if (taken !== undefined) {
     buildLogger("hamur").warn(
       diagnostic("HAMUR_W1226", diagnostic("HAMUR_W1226", { name, copy: relative(tracer.out, dest) })),
     )
-    return { dest, version }
+    return { version }
   }
   tracer.claimed.set(dest, real)
   await copyPackage(real, manifest, dest)
-  for (const [group, isOptional] of [
-    [manifest.dependencies, false],
-    [manifest.optionalDependencies, true],
-  ] as const) {
-    for (const dependency of Object.keys(group ?? {})) await place(tracer, dependency, real, dest, isOptional)
+  return { version, copied: { dir: real, dest, manifest } }
+}
+
+async function placeDependencies(tracer: Tracer, { dir, dest, manifest }: Copied): Promise<void> {
+  const groups = [
+    [manifest.dependencies, () => false],
+    [manifest.optionalDependencies, () => true],
+    [manifest.peerDependencies, (name: string) => manifest.peerDependenciesMeta?.[name]?.optional === true],
+  ] as const
+  for (const [group, isOptional] of groups) {
+    for (const name of Object.keys(group ?? {})) {
+      const placed = await place(tracer, name, dir, dest, isOptional(name))
+      if (placed?.copied) await placeDependencies(tracer, placed.copied)
+    }
   }
-  return { dest, version }
 }
 
 /**
- * Copies each package of `names` with its `dependencies` and `optionalDependencies` into `<serverDir>/node_modules`, the files of `build.traceInclude`
+ * Copies each package of `names` with its `dependencies`, `optionalDependencies` and `peerDependencies` into `<serverDir>/node_modules`, the files of `build.traceInclude`
  * (paths kept relative to `rootDir`) into `serverDir`, and writes `<serverDir>/package.json` listing the top-level packages.
  */
 export async function traceExternals(
@@ -216,10 +232,15 @@ export async function traceExternals(
 ): Promise<void> {
   const tracer: Tracer = { out: join(serverDir, "node_modules"), claimed: new Map() }
   const dependencies: Record<string, string> = {}
+  const copied: Copied[] = []
+  // every named package takes its place at the top before a dependency of another one can
   for (const name of names) {
     const placed = await place(tracer, name, rootDir, undefined, false)
-    if (placed) dependencies[name] = placed.version
+    if (!placed) continue
+    dependencies[name] = placed.version
+    if (placed.copied) copied.push(placed.copied)
   }
+  for (const item of copied) await placeDependencies(tracer, item)
   for (const pattern of traceInclude) {
     const files: string[] = []
     for await (const file of new Bun.Glob(pattern).scan({

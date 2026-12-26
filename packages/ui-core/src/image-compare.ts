@@ -142,10 +142,13 @@ export interface ImageComparePointerOptions extends ImageCompareLayout {
 
 /** The value under a pointer: the share of the Root from its start edge, rounded to `step`. */
 export function getImageCompareValueAtPointer(options: ImageComparePointerOptions) {
-  const vertical = options.orientation === 'vertical'
-  const value = getSliderValueAtPointer(
+  if (options.orientation === 'vertical') {
+    const distance = options.finger.y - options.offset - options.rect.top
+    return getImageCompareValue((distance / options.rect.height) * 100, options.step)
+  }
+  return getSliderValueAtPointer(
     {
-      vertical,
+      vertical: false,
       rtl: options.rtl,
       rect: options.rect,
       controlOffset: { start: 0, end: 0 },
@@ -157,7 +160,6 @@ export function getImageCompareValueAtPointer(options: ImageComparePointerOption
     100,
     options.step,
   )
-  return vertical ? getImageCompareValue(100 - value, options.step) : value
 }
 
 /** The visible form of the value, "50%", which `getAriaValueText` receives. */

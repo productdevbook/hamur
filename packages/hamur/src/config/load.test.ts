@@ -543,6 +543,16 @@ test("framework is detected from devDependencies too", async () => {
   expect((await loadConfig({ rootDir: root })).framework).toBe("solid")
 })
 
+test("experimental.islandLibraries may not list the detected framework", async () => {
+  const root = await app({
+    "package.json": pkg({ "@hamur/adapter-react": "1" }),
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ experimental: { islandLibraries: ["react"] } }));`,
+  })
+  await expect(loadConfig({ rootDir: root })).rejects.toThrow(
+    "experimental.islandLibraries lists react, which is the framework",
+  )
+})
+
 test("zero adapters is an error", async () => {
   const root = await app({ "package.json": pkg({ react: "1" }) })
   await expect(loadConfig({ rootDir: root })).rejects.toThrow("No Hamur adapter found")

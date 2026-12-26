@@ -5424,18 +5424,6 @@
       "tracked": null
     },
     {
-      "id": "svelte:Root:valueChangeAction:extra",
-      "message": "svelte Root declares `valueChangeAction`, which React does not",
-      "allowed": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
-      "tracked": null
-    },
-    {
-      "id": "svelte:Root:onActionError:extra",
-      "message": "svelte Root declares `onActionError`, which React does not",
-      "allowed": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
-      "tracked": null
-    },
-    {
       "id": "svelte:Root:autoComplete:extra",
       "message": "svelte Root declares `autoComplete`, which React does not",
       "allowed": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",

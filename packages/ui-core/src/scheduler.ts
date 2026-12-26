@@ -1236,6 +1236,14 @@ export function getSchedulerRangeSlots(model: SchedulerModel, range: SchedulerRa
     }
     return result
   }
+  if (model.view === 'month') {
+    const start = range.start.slice(0, 10) as DateString
+    const end = range.end.slice(0, 10) as DateString
+    return getSchedulerRangeSlots(model, {
+      start,
+      end: end > start && range.end.endsWith('T00:00') ? end : addDays(end, 1),
+    })
+  }
   if (!model.timeGrid) {
     return result
   }

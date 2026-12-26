@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
+import { processIdentity } from "../packages/hamur/src/dev/lock.ts"
 import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { linkPackages } from "./utils/app.ts"
 
@@ -139,6 +140,23 @@ describe("hamur dev --background, status, logs and stop", () => {
     expect(await hamur(root, "dev", "stop", root)).toMatchObject({ code: 0, stdout: "not running\n" })
   }, 60_000)
 })
+
+test("stop does not signal a server that runs as process 1", async () => {
+  const identity = processIdentity(1)
+  if (identity === undefined) return
+  const root = await fixture()
+  await mkdir(join(root, ".hamur"), { recursive: true })
+  const lock = { version: 1, pid: 1, startedAt: new Date().toISOString(), identity }
+  await writeFile(join(root, ".hamur/dev.lock"), JSON.stringify(lock))
+  expect(await hamur(root, "dev", "stop", root)).toMatchObject({
+    code: 1,
+    stderr: coded(
+      "HAMUR_E0290",
+      "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container",
+    ),
+  })
+  expect(await lockOf(root)).toMatchObject({ pid: 1 })
+}, 30_000)
 
 test("a lock whose pid is dead is stale for status, stop and the next hamur dev", async () => {
   const root = await fixture()
