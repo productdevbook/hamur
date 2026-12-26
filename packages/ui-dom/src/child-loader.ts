@@ -153,15 +153,7 @@ export class ChildLoader {
             setTimeout(() => {
               if (lifetime !== this.lifetime) return
               const latest = this.getParams().getSelection().model
-              if (
-                pending.some((node) => {
-                  const parent = latest.find(node.value)
-                  return (
-                    !parent || parent.disabled || !parent.selectable || parent.children === null
-                  )
-                })
-              )
-                return
+              if (pending.some((node) => latest.find(node.value)?.children === null)) return
               apply(true)
             }, 0)
           })

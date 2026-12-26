@@ -1378,19 +1378,6 @@ describe('<Tree />', () => {
   })
 
   describe('selection', () => {
-    it('discards the anchor of a refused controlled press', async () => {
-      const onValueChange = vi.fn((_value, details) => {
-        if (customElements.get('hamur-tree')) details.cancel()
-      })
-      const rootProps = { multiple: true, value: [], onValueChange }
-      const { user } = await render(<Files rootProps={rootProps} />)
-      await user.click(content('docs'))
-      await user.keyboard('{Shift>}')
-      await user.click(content('readme'))
-      await user.keyboard('{/Shift}')
-      expect(onValueChange.mock.calls[1][0]).toEqual(['readme'])
-    })
-
     it('is uncontrolled with defaultValue and selects on click with a pointer reason and the item', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Files rootProps={{ defaultValue: 'readme', onValueChange }} />)

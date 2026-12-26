@@ -282,6 +282,7 @@ export class TreegridController {
   private status = new LiveStatus()
   private root: HTMLElement | null = null
   private lastSort: DataTableSort | undefined = undefined
+  private cascadeAnchor: { value: unknown; baseValue: unknown[] } | null = null
   private typeahead: Typeahead
   private labelsList: Array<string | null> = []
   private typeaheadIndex = -1
@@ -1258,11 +1259,10 @@ export class TreegridController {
     this.loader.select(toggleBranch(node.value, options.force), (next) => {
       const params = this.getParams()
       if (params.disallowEmptySelection && !next.length) return
-      if (!params.commit(next, reason, event)) return
-      this.selection.effects.stage(next, { value: node.value, baseValue: next }, () => {
-        if (options.announce)
-          this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
-      })
+      this.cascadeAnchor = { value: node.value, baseValue: next }
+      if (params.commit(next, reason, event) && options.announce) {
+        this.announce({ type: was ? 'deselected' : 'selected', name: this.getRowName(node) })
+      }
     })
   }
 
@@ -1275,8 +1275,8 @@ export class TreegridController {
       return
     }
     const rows = this.getSnapshot().rows
-    this.selection.ensureAnchor(rows[target].value)
-    const anchor = this.selection.effects.anchor!
+    this.cascadeAnchor ??= { value: rows[target].value, baseValue: toArray(params.getValue()) }
+    const anchor = this.cascadeAnchor
     const anchorIndex = view.indexOf(anchor.value)
     const from = Math.min(anchorIndex === -1 ? target : anchorIndex, target)
     const to = Math.max(anchorIndex === -1 ? target : anchorIndex, target)
@@ -1286,11 +1286,21 @@ export class TreegridController {
       .map((row) => row.value)
     this.loader.select(checkRange(items, anchor.baseValue), (value) => {
       if (this.getParams().commit(value, reason, event)) {
-        this.selection.effects.stage(value, anchor, () =>
-          this.announce({ type: 'selectedCount', count: this.countChecked(value) }),
-        )
+        this.announce({ type: 'selectedCount', count: this.countChecked(value) })
       }
     })
+  }
+
+  private ensureAnchor(value: unknown) {
+    if (this.isCascade()) {
+      this.cascadeAnchor ??= { value, baseValue: toArray(this.getParams().getValue()) }
+    } else {
+      this.selection.ensureAnchor(value)
+    }
+  }
+
+  private hasAnchor() {
+    return this.isCascade() ? this.cascadeAnchor != null : this.selection.hasAnchor
   }
 
   private countChecked(value: readonly unknown[]) {
@@ -1311,11 +1321,12 @@ export class TreegridController {
     this.loader.select(selectAllBranches, (next) => {
       const latest = this.getParams()
       if (latest.disallowEmptySelection && !next.length) return
-      if (!latest.commit(next, reason, event)) return
-      this.selection.effects.stage(next, null, () => {
-        const count = this.countChecked(next)
-        this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
-      })
+      this.cascadeAnchor = null
+      if (!latest.commit(next, reason, event)) {
+        return
+      }
+      const count = this.countChecked(next)
+      this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
     })
   }
 
@@ -1327,7 +1338,7 @@ export class TreegridController {
     options: { extend: boolean; announce: boolean },
   ) {
     const params = this.getParams()
-    if (options.extend && params.multiple && this.selection.hasAnchor) {
+    if (options.extend && params.multiple && this.hasAnchor()) {
       const index = this.getSnapshot().rowIndex.get(node)
       if (index !== undefined) {
         this.selectRange(index, reason, event)
@@ -1746,7 +1757,7 @@ export class TreegridController {
     event.preventDefault()
     if (event.shiftKey) {
       if (params.multiple) {
-        this.selection.ensureAnchor(node.value)
+        this.ensureAnchor(node.value)
         this.selectRange(this.getSnapshot().rowIndex.get(node) ?? 0, 'keyboard', native)
       } else if (!this.isNodeSelected(node)) {
         this.toggleRow(node, 'keyboard', native, { announce: true })
@@ -1862,7 +1873,7 @@ export class TreegridController {
     if (to === from && (move === 'up' || move === 'down')) {
       return
     }
-    this.selection.ensureAnchor(meta.value)
+    this.ensureAnchor(meta.value)
     this.selectRange(to, 'keyboard', event)
     const row = this.getGridRows().find(
       (entry) => entry.section === 'body' && entry.position === to,

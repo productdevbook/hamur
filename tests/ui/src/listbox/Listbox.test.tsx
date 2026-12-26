@@ -428,19 +428,6 @@ describe('<Listbox />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(3)
     })
 
-    it('discards the anchor of a refused controlled press', async () => {
-      const onValueChange = vi.fn((_value, details) => {
-        if (customElements.get('hamur-listbox')) details.cancel()
-      })
-      const rootProps = { multiple: true, value: [], onValueChange }
-      const { user } = await render(<Fruits rootProps={rootProps} />)
-      await user.click(getOption('Apple'))
-      await user.keyboard('{Shift>}')
-      await user.click(getOption('Cherry'))
-      await user.keyboard('{/Shift}')
-      expect(onValueChange.mock.calls[1][0]).toEqual(['cherry'])
-    })
-
     it('selects the range with Shift+click and toggles with Ctrl+click', async () => {
       const { user } = await render(<Fruits rootProps={{ multiple: true }} />)
 

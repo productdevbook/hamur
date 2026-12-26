@@ -3,6 +3,7 @@ import {
   getListboxRangeValue,
   getListboxTargetIndex,
   getListboxToggleAllValue,
+  getListboxValueAfterPress,
 } from '@hamur/ui-core'
 import type { ItemEqualityComparer, ListboxMove, ListboxOrientation } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
@@ -10,7 +11,6 @@ import type { Behavior, KeyedInit, PartContext } from '@hamur/ui-core/primitive/
 import { ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { enqueueFocus } from './popups/enqueueFocus'
-import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
 import { Typeahead } from './popups/typeahead'
 import { Timeout } from './popups/timeout'
 
@@ -208,7 +208,7 @@ export class ListboxEngine {
   private focusedIndex = -1
   private selectedIndex: number | null = null
   private view: ListboxView | null = null
-  private effects = new SelectionEffects<Anchor>((next) => selectionMatches(this.getParams(), next))
+  private anchor: Anchor | null = null
   private highlighted: HTMLElement | null = null
   private highlightedAt = -1
   private pending: PendingFocus | null = null
@@ -271,8 +271,8 @@ export class ListboxEngine {
       this.invalidateOrder()
       const data = this.isData()
       // A virtualized row can unmount while a range is anchored on it, or while it holds focus.
-      if (this.effects.anchor?.element === element && !data) {
-        this.effects.anchor = null
+      if (this.anchor?.element === element && !data) {
+        this.anchor = null
       }
       if (this.highlighted === element) {
         this.highlighted = null
@@ -315,7 +315,7 @@ export class ListboxEngine {
   dispose() {
     this.typeahead.dispose()
     this.pendingTimeout.clear()
-    this.effects.anchor = null
+    this.anchor = null
     this.pending = null
     this.invalidateOrder()
   }
@@ -454,16 +454,11 @@ export class ListboxEngine {
   }
 
   private setAnchor(view: ListboxView, index: number, baseValue: unknown[]) {
-    this.effects.anchor = {
-      element: view.element(index),
-      index,
-      value: view.value(index),
-      baseValue,
-    }
+    this.anchor = { element: view.element(index), index, value: view.value(index), baseValue }
   }
 
   private anchorIndex(view: ListboxView) {
-    const anchor = this.effects.anchor
+    const anchor = this.anchor
     if (!anchor) {
       return -1
     }
@@ -500,22 +495,35 @@ export class ListboxEngine {
       params.ranges !== false &&
       event.type === 'click' &&
       (event as MouseEvent).shiftKey &&
-      this.effects.anchor
+      this.anchor
     ) {
       this.selectRange(index, reason, event, view)
       return
     }
 
-    const value = view.value(index)
-    const result = selectionPress(params, value, params.isItemEqualToValue)
+    const result = getListboxValueAfterPress({
+      multiple: params.multiple,
+      value: params.getValue(),
+      itemValue: view.value(index),
+      comparer: params.isItemEqualToValue,
+    })
+    if (
+      result &&
+      params.multiple &&
+      params.disallowEmptySelection &&
+      Array.isArray(result.value) &&
+      result.value.length === 0
+    ) {
+      return
+    }
+    // The pressed item starts a new range, from the selection after the press.
+    this.setAnchor(
+      view,
+      index,
+      Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
+    )
     if (result) {
       params.commit(result.value, reason, event)
-      this.effects.stage(result.value, {
-        value,
-        index,
-        element: view.element(index),
-        baseValue: toArray(result.value),
-      })
     }
   }
 
@@ -533,16 +541,18 @@ export class ListboxEngine {
       this.setAnchor(view, from, toArray(params.getValue()))
       anchorIndex = from
     }
-    const next = getListboxRangeValue({
-      baseValue: this.effects.anchor?.baseValue ?? toArray(params.getValue()),
-      itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
-      disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
-      anchorIndex,
-      targetIndex,
-      comparer: params.isItemEqualToValue,
-    })
-    params.commit(next, reason, event)
-    this.effects.stage(next, this.effects.anchor)
+    params.commit(
+      getListboxRangeValue({
+        baseValue: this.anchor?.baseValue ?? toArray(params.getValue()),
+        itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
+        disabled: Array.from({ length: view.count }, (_, index) => view.disabled(index)),
+        anchorIndex,
+        targetIndex,
+        comparer: params.isItemEqualToValue,
+      }),
+      reason,
+      event,
+    )
   }
 
   /** The index the keys start from: the item the event is in (real focus), else the highlight. */
@@ -604,7 +614,7 @@ export class ListboxEngine {
     if (key === ' ' && event.shiftKey && params.multiple && ranges && from !== -1) {
       event.preventDefault()
       if (!params.readOnly && !view.disabled(from)) {
-        if (!this.effects.anchor) {
+        if (!this.anchor) {
           this.setAnchor(view, from, toArray(params.getValue()))
         }
         this.selectRange(from, 'keyboard', native, view)
@@ -725,8 +735,8 @@ export class ListboxEngine {
     if (params.disallowEmptySelection && next.length === 0) {
       return
     }
+    this.anchor = null
     params.commit(next, 'keyboard', event)
-    this.effects.stage(next, null)
   }
 
   /** The index a move from `from` lands on, `null` when it goes nowhere. */
@@ -902,7 +912,7 @@ export class ListboxEngine {
   /** Clears the highlight, the typing session and the range. */
   leave(cause: ListboxHighlightCause = NO_CAUSE) {
     this.typeahead.sync()
-    this.effects.anchor = null
+    this.anchor = null
     this.pending = null
     if (this.highlighted || this.highlightedAt !== -1) {
       this.highlighted = null
