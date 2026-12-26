@@ -80,8 +80,28 @@ export const documentComponentAssets = (
 export const clientDocumentComponents = (manifest: Manifest, names: readonly string[]): string[] =>
   manifest.documentComponents ? names.filter((name) => documentEntry(manifest, name)?.js.length) : [...names]
 
+const selections = new WeakMap<Manifest, WeakMap<LazyRoute[], Map<string, ReturnType<typeof collectAssets>>>>()
+
 /** The entry, the static closure of `routeRoots` and `components` and the CSS of a page; the other arguments are `routeRoots`'. */
 export function routeAssets(
+  manifest: Manifest,
+  chain: LazyRoute[],
+  layout?: string,
+  lost = false,
+  slots: string[] = [],
+  components?: DocumentComponentAssets,
+) {
+  let routes = selections.get(manifest)
+  if (!routes) selections.set(manifest, (routes = new WeakMap()))
+  let sets = routes.get(chain)
+  if (!sets) routes.set(chain, (sets = new Map()))
+  const key = JSON.stringify([layout, lost, slots, components?.js, components?.css])
+  let selected = sets.get(key)
+  if (!selected) sets.set(key, (selected = collectAssets(manifest, chain, layout, lost, slots, components)))
+  return selected
+}
+
+function collectAssets(
   manifest: Manifest,
   chain: LazyRoute[],
   layout?: string,

@@ -354,3 +354,13 @@ test("an island page with a waiting island loads what preloads its imports, one 
   expect(tableIslandKeys(keys, false, [], waits)).toContain("island-waiting")
   expect(tableIslandKeys(keys, false)).not.toContain("island-waiting")
 })
+
+test("a chain shares its selected files only within the same manifest and chunk set", () => {
+  const chain = [route("docs")]
+  const selected = routeAssets(manifest, chain, "guide", false, ["side"])
+  expect(routeAssets(manifest, chain, "guide", false, ["side"])).toBe(selected)
+  expect(routeAssets({ ...manifest }, chain, "guide", false, ["side"])).not.toBe(selected)
+  expect(routeAssets(manifest, chain, "guide", false, []).js).not.toContain("/_hamur/side.js")
+  expect(routeAssets(manifest, chain, undefined, false, ["side"]).js).not.toContain("/_hamur/layout.js")
+  expect(routeAssets(manifest, chain, "guide", false, ["side"], files("other"))).not.toBe(selected)
+})

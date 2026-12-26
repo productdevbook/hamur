@@ -163,7 +163,6 @@ import {
   chunkTable,
   clientDocumentComponents,
   documentComponentAssets,
-  type DocumentComponentAssets,
   foreignIslandAssets,
   islandAssets,
   islandModules,
@@ -210,6 +209,8 @@ interface RouteTags {
   /** The scripts the document preloads, and `modulePreloads` of them. */
   modules: string[]
   preloads: string
+  entry: string
+  register: string
 }
 
 /** What a handler's form post leaves for the render of the page. */
@@ -272,7 +273,7 @@ export interface PageRenderContext {
   readonly metrics: ServerMetrics | undefined
   readonly serverTiming: boolean
   shellContext: (ShellContext & { step: typeof shellStep }) | undefined
-  assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
+  assetTagCache: WeakMap<ReturnType<typeof routeAssets>, Map<string, RouteTags>>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
   warnedSlots: Set<string>
   warnedSsr: Set<string>
@@ -365,21 +366,16 @@ const traceMeta = (trace: TraceState) =>
 /** A page's asset tags depend only on its route chain, layout and rendered islands unless they carry the request's nonce. */
 function routeAssetTags(
   context: PageRenderContext,
-  chain: LazyRoute[],
-  layout: string | undefined,
+  selected: ReturnType<typeof routeAssets>,
   nonce: string | undefined,
   bare: boolean,
-  lost = false,
-  slots: string[] = [],
   islandCss: string[] = [],
-  components?: DocumentComponentAssets,
   islandPage = false,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
-  const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
     const assets = {
-      ...routeAssets(manifest, chain, layout, lost, slots, components),
+      ...selected,
       islandCss,
       ...(islandPage ? { held: manifest.islands?.held } : { keepIslandCss: true }),
     }
@@ -389,14 +385,16 @@ function routeAssetTags(
       assets: assetTags(assets, nonce, subresources),
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
+      entry: entryScript(manifest.entry, nonce, subresources),
+      register: entryScript(manifest.registerSW ?? "", nonce, subresources),
     }
   }
-  if (nonce || !leaf) return tagsOf()
-  let byLayout = assetTagCache.get(leaf)
-  if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
-  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}${components ? `\0components:${[...components.js, ...components.css].join("\0")}` : ""}`
-  let tags = byLayout.get(key)
-  if (!tags) byLayout.set(key, (tags = tagsOf()))
+  if (nonce) return tagsOf()
+  let variants = assetTagCache.get(selected)
+  if (!variants) assetTagCache.set(selected, (variants = new Map()))
+  const key = JSON.stringify([bare, islandPage, islandCss])
+  let tags = variants.get(key)
+  if (!tags) variants.set(key, (tags = tagsOf()))
   return tags
 }
 
@@ -1175,6 +1173,7 @@ export async function pageResponse(
     const components = documentNames.length
       ? documentComponentAssets(manifest, documentNames, !resumed && !unscripted && islandPage === undefined)
       : undefined
+    const selected = routeAssets(manifest, chain, layout, outlet, slotAssets, components)
     const pageChunks =
       unscripted || islandPage !== undefined
         ? undefined
@@ -1194,35 +1193,32 @@ export async function pageResponse(
           ? waitingOf(
               manifest,
               foreignRendered.lazy,
-              [
-                ...foreignAssets.js,
-                ...(triggered ? [] : routeAssets(manifest, chain, layout, outlet, slotAssets, components).js),
-              ],
+              [...foreignAssets.js, ...(triggered ? [] : selected.js)],
               true,
               subresources.crossOrigin,
             )
           : undefined
+    const fixedScripts = scriptHashes?.length === 0 ? ([] as string[]) : undefined
+    const addHash = (hash: string) => {
+      fixedScripts?.push(hash)
+      scriptHashes!.push(hash)
+    }
     const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
-    if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
-    if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
+    if (rulesText && scriptHashes) addHash(await (speculationHashes[kind] ??= cspHash(rulesText)))
+    if (triggered && scriptHashes) addHash(await (pageContext.triggerHash ??= cspHash(triggered)))
     // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
     const restoreText =
       serverRendered && !unscripted && islandPage === undefined && !triggered
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
-    if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    if (restoreText && scriptHashes) addHash(await scrollRestoreHash(restoreText))
     const tapsText =
       unscripted || triggered || !(serverRendered || islandPage)
         ? undefined
         : pageContext.heldTaps?.[islandPage ? "islands" : "page"]
-    if (tapsText && scriptHashes) scriptHashes.push(await scrollRestoreHash(tapsText))
-    const policyAssets = () => {
-      const { entry, js } = islandPage
-        ? (shipped ?? { entry: "", js: [] })
-        : routeAssets(manifest, chain, layout, outlet, slotAssets, components)
-      return { entry, js: foreignAssets?.entry ? [...js, foreignAssets.entry] : js }
-    }
+    if (tapsText && scriptHashes) addHash(await scrollRestoreHash(tapsText))
+    const sources = islandPage ? (shipped ?? { entry: "", js: [] }) : selected
     const policy =
       mode &&
       (await documentPolicy(
@@ -1233,19 +1229,16 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        policyAssets(),
+        foreignAssets?.entry ? { entry: sources.entry, js: [...sources.js, foreignAssets.entry] } : sources,
         !bare,
+        fixedScripts,
       ))
     const routeTags = routeAssetTags(
       pageContext,
-      chain,
-      layout,
+      selected,
       nonce,
       bare || islandPage !== undefined || triggered !== "",
-      outlet,
-      slotAssets,
       (shipped ?? foreignAssets)?.css,
-      components,
       islandPage !== undefined,
     )
     const registration = bare ? undefined : registrationOf(manifest)
@@ -1287,7 +1280,7 @@ export async function pageResponse(
             ...(registration
               ? [
                   ...(baseField.baseURL === undefined ? [] : [payloadTag(event, url, baseField, nonce, app)]),
-                  entryScript(manifest.registerSW!, nonce, subresources),
+                  routeTags.register,
                 ]
               : []),
             ...documentHead.bodyClose,
@@ -1324,7 +1317,7 @@ export async function pageResponse(
               envScript(env, nonce, taintCheck(event, dev), appId),
               ...(preloads ? [preloads] : []),
               entryScript(shipped.entry, nonce, subresources),
-              entryScript(manifest.registerSW ?? "", nonce, subresources),
+              routeTags.register,
               ...documentHead.bodyClose,
             ]
           : [
@@ -1348,9 +1341,9 @@ export async function pageResponse(
                       ? renderKeys(chain, layout)
                       : undefined,
                   )
-                : entryScript(manifest.entry, nonce, subresources),
+                : routeTags.entry,
               ...(foreignAssets?.entry ? [entryScript(foreignAssets.entry, nonce, subresources)] : []),
-              entryScript(manifest.registerSW ?? "", nonce, subresources),
+              routeTags.register,
               ...documentHead.bodyClose,
             ],
       ...(nonce ? { nonce } : {}),
