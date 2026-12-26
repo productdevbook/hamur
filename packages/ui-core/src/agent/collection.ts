@@ -92,8 +92,18 @@ export function collection(target: Target, reader: PageReader) {
   if (Array.isArray(list)) items(list)
   else if (kind === 'select' && list && typeof list === 'object')
     for (const [v, label] of Object.entries(list)) add(v, label)
+  const nested = groups[kind]
+    ? Array.from(realm.parts.keys()).filter(
+        (p) =>
+          p.instance !== instance &&
+          p.instance.primitive.name === kind &&
+          p.slot === 'root' &&
+          reader.contains(main, p),
+      )
+    : []
   for (const p of realm.parts.keys()) {
     const child = groups[kind] === p.instance.primitive.name
+    if (child && nested.some((root) => reader.contains(root, p))) continue
     if (
       child
         ? !reader.contains(main, p) || !['root', 'trigger'].includes(p.slot)

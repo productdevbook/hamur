@@ -31,6 +31,26 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('keeps nested radio choices in their own group', async () => {
+    await render(
+      <RadioGroup aria-label="Outer">
+        <Radio.Root value="a" aria-label="Oslo" />
+        <RadioGroup aria-label="Inner">
+          <Radio.Root value="b" aria-label="Paris" />
+        </RadioGroup>
+      </RadioGroup>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const groups = agent.query({ kind: 'radio-group' }).entries
+      expect(groups.map((group) => group.choices?.map((choice) => choice.label))).toEqual([
+        ['Oslo'],
+        ['Paris'],
+      ])
+    } finally {
+      agent.destroy()
+    }
+  })
   async function change(node: React.ReactElement, kind: string, key: string, value: unknown) {
     await render(node)
     const agent = createAgent({ allow: () => true })
