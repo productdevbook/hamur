@@ -44,6 +44,20 @@ import {
 } from '../../styles/dropdown-menu.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<MenuPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** `inset` as React writes `data-inset={inset}`: no attribute while unset, `true` or `false`. */
@@ -131,11 +145,12 @@ class DropdownMenuTrigger {
   hostDirectives: [
     {
       directive: MenuPositionerPrimitive,
-      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => DropdownMenuContent,
       align: 'start',
       alignOffset: 0,
       side: 'bottom',
@@ -148,6 +163,7 @@ class DropdownMenuTrigger {
   `,
 })
 class DropdownMenuContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly slot: string = 'dropdown-menu-content'
@@ -311,6 +327,7 @@ class DropdownMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => DropdownMenuSubContent,
       align: 'start',
       alignOffset: -3,
       side: 'right',

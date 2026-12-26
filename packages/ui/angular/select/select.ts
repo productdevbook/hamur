@@ -37,6 +37,20 @@ import {
 } from '../../styles/select.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<SelectPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** On an `ng-container`, as `Select.Root` has no element: `<ng-container uiSelect [items]="items">`. */
@@ -223,17 +237,15 @@ class SelectScrollDownButton {
   hostDirectives: [
     {
       directive: SelectPositionerPrimitive,
-      inputs: [
-        'positionerProps',
-        'side',
-        'sideOffset',
-        'align',
-        'alignOffset',
-        'alignItemWithTrigger',
-      ],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'alignItemWithTrigger'],
     },
   ],
-  providers: [provideDefaultInputs(SelectPositionerPrimitive, { sideOffset: 4 })],
+  providers: [
+    provideDefaultInputs(SelectPositionerPrimitive, {
+      positionerProps: () => SelectContent,
+      sideOffset: 4,
+    }),
+  ],
   host: { '[class]': 'positionerClassName' },
   template: `
     <div
@@ -249,6 +261,7 @@ class SelectScrollDownButton {
   `,
 })
 class SelectContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positioner = inject(SelectPositionerPrimitive)

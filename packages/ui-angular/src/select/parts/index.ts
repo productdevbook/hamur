@@ -402,22 +402,6 @@ export class SelectPositioner {
     undefined,
   )
   readonly alignItemWithTrigger = input<boolean, unknown>(true, { transform: booleanAttribute })
-  readonly positionerProps =
-    input<
-      Partial<
-        Pick<
-          SlotPropsOf<typeof PRIMITIVE, 'positioner'>,
-          | 'anchor'
-          | 'positionMethod'
-          | 'collisionBoundary'
-          | 'collisionPadding'
-          | 'sticky'
-          | 'arrowPadding'
-          | 'disableAnchorTracking'
-          | 'collisionAvoidance'
-        >
-      >
-    >()
   readonly className = input<ClassNameInput<SelectPositionerState>>(undefined)
   readonly styleFn = input<StyleInput<SelectPositionerState>>(undefined)
   protected readonly part = injectPopupPart(PRIMITIVE, 'positioner', this, undefined, anchoredKit)

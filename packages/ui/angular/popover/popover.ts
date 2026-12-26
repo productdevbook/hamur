@@ -19,6 +19,20 @@ import {
 } from '../../styles/popover.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<PopoverPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** On an `ng-container`, as `Popover.Root` has no element: `<ng-container uiPopover>`. */
@@ -79,11 +93,12 @@ class PopoverTrigger {}
   hostDirectives: [
     {
       directive: PopoverPositionerPrimitive,
-      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [
     provideDefaultInputs(PopoverPositionerPrimitive, {
+      positionerProps: () => PopoverContent,
       align: 'center',
       alignOffset: 0,
       side: 'bottom',
@@ -104,6 +119,7 @@ class PopoverTrigger {}
   `,
 })
 class PopoverContent {
+  readonly positionerProps = input<PositionerProps>()
   /** The Base UI popup's `initialFocus` and `finalFocus`. */
   readonly initialFocus = input<unknown>(undefined)
   readonly finalFocus = input<unknown>(undefined)

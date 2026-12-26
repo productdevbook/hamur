@@ -468,7 +468,7 @@ export const registry: RegistryEntry[] = [
     title: 'Select',
     // 0.1.1: Angular's SelectContent gives the positioner React's sideOffset of 4 through
     // provideDefaultInputs.
-    version: '0.1.9',
+    version: '0.1.10',
     base: true,
     parts: [
       'content',
@@ -492,7 +492,7 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.13',
+    version: '0.1.14',
     base: true,
     parts: [
       'row',
@@ -580,7 +580,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.6',
+    version: '0.1.7',
     title: 'Popover',
     base: true,
     registryDependencies: ['button'],
@@ -588,14 +588,14 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'tooltip',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Tooltip',
     base: true,
     parts: ['content', 'provider', 'trigger'],
   }),
   styleItem({
     name: 'hover-card',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Hover Card',
     base: true,
     parts: ['content', 'trigger'],
@@ -603,28 +603,28 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'dropdown-menu',
     title: 'Dropdown Menu',
-    version: '0.1.6',
+    version: '0.1.7',
     base: true,
     parts: [...menuParts, 'input', 'list', 'clear', 'empty'].toSorted(),
   }),
   styleItem({
     name: 'context-menu',
     title: 'Context Menu',
-    version: '0.1.6',
+    version: '0.1.7',
     base: true,
     parts: menuParts,
   }),
   styleItem({
     name: 'menubar',
     title: 'Menubar',
-    version: '0.1.6',
+    version: '0.1.7',
     base: true,
     parts: [...menuParts, 'menu'].toSorted(),
     registryDependencies: ['dropdown-menu'],
   }),
   styleItem({
     name: 'navigation-menu',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Navigation Menu',
     base: true,
     cva: true,

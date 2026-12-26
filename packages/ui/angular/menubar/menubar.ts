@@ -94,6 +94,7 @@ class MenubarTrigger extends DropdownMenuTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => MenubarContent,
       align: 'start',
       alignOffset: -4,
       side: 'bottom',
@@ -277,6 +278,7 @@ class MenubarSubTrigger extends DropdownMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => MenubarSubContent,
       align: 'start',
       alignOffset: -3,
       side: 'right',

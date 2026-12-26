@@ -134,22 +134,6 @@ export class PreviewCardPositioner {
   readonly collisionAvoidance = input<Prop<'positioner', 'collisionAvoidance'> | undefined>(
     undefined,
   )
-  readonly positionerProps =
-    input<
-      Partial<
-        Pick<
-          SlotPropsOf<typeof PRIMITIVE, 'positioner'>,
-          | 'anchor'
-          | 'positionMethod'
-          | 'collisionBoundary'
-          | 'collisionPadding'
-          | 'sticky'
-          | 'arrowPadding'
-          | 'disableAnchorTracking'
-          | 'collisionAvoidance'
-        >
-      >
-    >()
   readonly className = input<ClassNameInput<PreviewCardPositionerState>>(undefined)
   readonly styleFn = input<StyleInput<PreviewCardPositionerState>>(undefined)
   protected readonly part = injectPopupPart(PRIMITIVE, 'positioner', this, undefined, anchoredKit)

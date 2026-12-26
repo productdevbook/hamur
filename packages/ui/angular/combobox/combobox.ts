@@ -63,6 +63,20 @@ import {
   InputGroupInput,
 } from '../input-group/input-group.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<ComboboxPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** A `{ current }` holder for the chips element, React's `useRef`. */
@@ -290,16 +304,22 @@ class ComboboxInput extends InputGroup {
   hostDirectives: [
     {
       directive: ComboboxPositionerPrimitive,
-      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset', 'anchor'],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset', 'anchor'],
     },
   ],
-  providers: [provideDefaultInputs(ComboboxPositionerPrimitive, { align: 'start', sideOffset: 6 })],
+  providers: [
+    provideDefaultInputs(ComboboxPositionerPrimitive, {
+      positionerProps: () => ComboboxContent,
+      align: 'start',
+      sideOffset: 6,
+    }),
+  ],
   host: { '[class]': 'positionerClassName' },
   template: `
     <div
       hamurComboboxPopup
       data-slot="combobox-content"
-      [attr.data-chips]="!!(positioner.positionerProps()?.anchor ?? positioner.anchor())"
+      [attr.data-chips]="!!(positionerProps()?.anchor ?? positioner.anchor())"
       [class]="computedClass()"
     >
       <ng-content />
@@ -307,6 +327,7 @@ class ComboboxInput extends InputGroup {
   `,
 })
 class ComboboxContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positioner = inject(ComboboxPositionerPrimitive)

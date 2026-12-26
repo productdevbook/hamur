@@ -318,22 +318,6 @@ export class NavigationMenuPositioner {
   readonly collisionAvoidance = input<Prop<'positioner', 'collisionAvoidance'> | undefined>(
     undefined,
   )
-  readonly positionerProps =
-    input<
-      Partial<
-        Pick<
-          SlotPropsOf<typeof PRIMITIVE, 'positioner'>,
-          | 'anchor'
-          | 'positionMethod'
-          | 'collisionBoundary'
-          | 'collisionPadding'
-          | 'sticky'
-          | 'arrowPadding'
-          | 'disableAnchorTracking'
-          | 'collisionAvoidance'
-        >
-      >
-    >()
   readonly className = input<ClassNameInput<NavigationMenuPositionerState>>(undefined)
   readonly styleFn = input<StyleInput<NavigationMenuPositionerState>>(undefined)
   protected readonly part = injectPopupPart(

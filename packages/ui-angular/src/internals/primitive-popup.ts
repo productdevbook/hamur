@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   InjectionToken,
+  Injector,
   TemplateRef,
   ViewContainerRef,
   afterNextRender,
@@ -23,7 +24,7 @@ import { ownerVisuallyHidden, placeAfterPortalNode } from '@hamur/ui-dom/popups/
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { NOOP } from '@hamur/ui-utils/empty'
 import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
-import { injectDefaultInputs } from './defaultInputs'
+import { injectDefaultInputs, type PositionerDefaultInputs } from './defaultInputs'
 import { injectDirection } from './direction'
 import { usePopupDisabledGuard } from './disabledGuard'
 import { createFocusGuard } from './focusGuard'
@@ -67,31 +68,21 @@ export const POPUP_PORTAL = new InjectionToken<FloatingPortalHandle>('BaseUiPopu
 export const POPUP_POSITIONER = new InjectionToken<true | null>('BaseUiPopupPositioner')
 
 export function providePopupRoot(primitive: Primitive): Provider[] {
-  return [
-    insidePressScopeProvider,
-    { provide: POPUP_POSITIONER, useValue: null },
-    ...(popupCapability(primitive).tree === false
-      ? []
-      : [
-          {
-            provide: FLOATING_TREE,
-            useFactory: () =>
-              inject(tokenOf(primitive), { optional: true, skipSelf: true })
-                ? inject(FLOATING_TREE, { skipSelf: true })
-                : signal(new FloatingTreeStore()).asReadonly(),
-          },
-        ]),
-  ]
+  const positioner = { provide: POPUP_POSITIONER, useValue: null }
+  const providers: Provider[] = [insidePressScopeProvider, positioner]
+  if (popupCapability(primitive).tree === false) return providers
+  const useFactory = () =>
+    inject(tokenOf(primitive), { optional: true, skipSelf: true })
+      ? inject(FLOATING_TREE, { skipSelf: true })
+      : signal(new FloatingTreeStore()).asReadonly()
+  return [...providers, { provide: FLOATING_TREE, useFactory }]
 }
 
-const provideScope = (self: () => Type<object>, key: 'node' | 'portal', ...tokens: object[]) =>
-  tokens.map((provide) => ({
-    provide,
-    useFactory: () => scopes.get(inject(self()))![key],
-  }))
-
 export const providePopupPortal = (self: () => Type<object>): Provider[] =>
-  provideScope(self, 'portal', PORTAL_CONTEXT, POPUP_PORTAL)
+  [PORTAL_CONTEXT, POPUP_PORTAL].map((provide) => ({
+    provide,
+    useFactory: () => scopes.get(inject(self()))!.portal,
+  }))
 
 export interface PopupPartRef extends PartRef {
   readonly payload: Signal<unknown>
@@ -207,6 +198,7 @@ export function injectPopupPart(
     if (slot !== 'trigger' && extra.root === undefined) injectRoot(primitive)
     const own = createBaseUiId()
     const key = () => inputs.id?.() ?? own
+    const defaults = injectDefaultInputs<PositionerDefaultInputs>(owner.constructor as never)
     if (slot === 'trigger') {
       const trigger = triggerRoot(primitive, inputs, component)
       hooks.root = trigger.root
@@ -223,9 +215,11 @@ export function injectPopupPart(
       hooks.bound = renderAfter('click')
     } else if (slot === 'positioner') {
       kit?.positioner(owner, hooks, primitive)
-      const props = hooks.props
-      if (inputs.positionerProps) {
-        hooks.props = (authored) => ({ ...inputs.positionerProps?.(), ...props?.(authored) })
+      const host = defaults.positionerProps
+      if (host) {
+        const injector = inject(Injector)
+        const props = hooks.props
+        hooks.props = (attrs) => ({ ...injector.get(host()).positionerProps(), ...props?.(attrs) })
       }
     } else if (extra.root !== null && (slot === 'popup' || (slot === 'viewport' && !extra.bound))) {
       kit?.within(component)
@@ -235,7 +229,7 @@ export function injectPopupPart(
     if ('key' in primitive.slots[slot].props) {
       hooks.props = (authored) => ({ key: key(), ...extra.props?.(authored) })
     }
-    hooks.defaults = { ...extra.defaults, ...injectDefaultInputs(owner.constructor as never) }
+    hooks.defaults = { ...extra.defaults, ...defaults }
     // A title or description mounted again is a new element with a new id, as upstream's `useBaseUiId`.
     if (slot === 'title' || slot === 'description') hooks.defaults = { ...hooks.defaults, id: own }
   }
@@ -245,13 +239,10 @@ export function injectPopupPart(
     const record = primitive.slots[slot]
     if (record.press.length)
       usePopupDisabledGuard(element, inputs, part, slot, 'focusableWhenDisabled' in record.props)
-    if ('nativeButton' in record.props && process.env.NODE_ENV !== 'production')
-      afterNextRender(() =>
-        warnOnButtonMismatch(
-          element,
-          untracked(() => Boolean(inputs.nativeButton?.())),
-        ),
-      )
+    if ('nativeButton' in record.props && process.env.NODE_ENV !== 'production') {
+      const native = () => Boolean(inputs.nativeButton?.())
+      afterNextRender(() => warnOnButtonMismatch(element, untracked(native)))
+    }
   }
   return { ...part, payload, init, store }
 }

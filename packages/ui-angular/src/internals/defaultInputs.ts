@@ -19,9 +19,7 @@ export const DEFAULT_INPUTS = new InjectionToken<readonly DefaultInputsEntry[]>(
 )
 
 /** A part that takes default inputs: the inputs it reads from `provideDefaultInputs`. */
-interface TakesDefaultInputs {
-  readonly ɵdefaultInputs: object
-}
+type TakesDefaultInputs = { readonly ɵdefaultInputs: object }
 
 /**
  * Sets the defaults of some of a part's inputs, for a directive that hosts the part through
@@ -54,6 +52,7 @@ export function injectDefaultInputs<D extends object>(...p: Type<unknown>[]): Re
 
 /** The inputs of an anchored positioner that a wrapping directive can give a default. */
 export interface PositionerDefaultInputs {
+  positionerProps?: () => Type<{ positionerProps: () => object | undefined }>
   side?: Side
   sideOffset?: number | OffsetFunction
   align?: Align

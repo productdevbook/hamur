@@ -12,6 +12,20 @@ import {
 } from '../../styles/hover-card.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<PreviewCardPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** On an `ng-container`, as `PreviewCard.Root` has no element: `<ng-container uiHoverCard>`. */
@@ -53,11 +67,12 @@ class HoverCardTrigger {}
   hostDirectives: [
     {
       directive: PreviewCardPositionerPrimitive,
-      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [
     provideDefaultInputs(PreviewCardPositionerPrimitive, {
+      positionerProps: () => HoverCardContent,
       side: 'bottom',
       sideOffset: 4,
       align: 'center',
@@ -72,6 +87,7 @@ class HoverCardTrigger {}
   `,
 })
 class HoverCardContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positionerClassName = hoverCardContentPositionerClassName

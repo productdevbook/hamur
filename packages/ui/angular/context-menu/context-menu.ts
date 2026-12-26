@@ -36,6 +36,20 @@ import {
 } from '../../styles/context-menu.ts'
 import { cn } from '../../styles/utils.ts'
 
+type PositionerProps = {
+  [
+    K in
+      | 'anchor'
+      | 'positionMethod'
+      | 'collisionBoundary'
+      | 'collisionPadding'
+      | 'sticky'
+      | 'arrowPadding'
+      | 'disableAnchorTracking'
+      | 'collisionAvoidance'
+  ]?: ReturnType<MenuPositionerPrimitive[K]>
+}
+
 type ClassValue = Parameters<typeof cn>[number]
 
 /** `inset` as React writes `data-inset={inset}`: no attribute while unset, `true` or `false`. */
@@ -104,11 +118,12 @@ class ContextMenuTrigger {
   hostDirectives: [
     {
       directive: MenuPositionerPrimitive,
-      inputs: ['positionerProps', 'side', 'sideOffset', 'align', 'alignOffset'],
+      inputs: ['side', 'sideOffset', 'align', 'alignOffset'],
     },
   ],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => ContextMenuContent,
       align: 'start',
       alignOffset: 4,
       side: 'right',
@@ -121,6 +136,7 @@ class ContextMenuTrigger {
   `,
 })
 class ContextMenuContent {
+  readonly positionerProps = input<PositionerProps>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly slot: string = 'context-menu-content'
@@ -259,6 +275,7 @@ class ContextMenuSubTrigger {
   imports: [MenuPopupPrimitive],
   providers: [
     provideDefaultInputs(MenuPositionerPrimitive, {
+      positionerProps: () => ContextMenuSubContent,
       align: 'start',
       alignOffset: 4,
       side: 'right',
