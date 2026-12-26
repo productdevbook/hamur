@@ -260,7 +260,16 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
   // Reuse a short stack across siblings. Bound the scan even for deeply nested answers.
   const parents: object[] = []
   let deep: Set<object> | undefined
-  const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
+  // Siblings overwrite one slot. Only diagnostics need the active prefix as text.
+  let depth = 0
+  const path = () => {
+    let text = root
+    for (let i = 0; i < depth; i++) {
+      const key = keys[i]!
+      text += typeof key === "number" ? `[${key}]` : `.${key}`
+    }
+    return text
+  }
   const check = (item: unknown): void => {
     if (item === null || typeof item === "boolean") return
     if (typeof item === "string") return taint?.(item, path)
@@ -269,9 +278,6 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
       return
     }
     if (typeof item !== "object") throw refusal(label, item === undefined ? "undefined" : `a ${typeof item}`, path())
-    visit(item)
-  }
-  const visit = (item: object): void => {
     taint?.(item, path)
     if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
       const json = (item as { toJSON(): unknown }).toJSON()
@@ -286,22 +292,28 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     const shallow = parents.length < 16
     if (shallow) parents.push(item)
     else (deep ??= new Set()).add(item)
-    if (array) item.forEach((one, index) => checkAt(one, index))
-    else {
+    if (array) {
+      item.forEach((one, index) => {
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) return
+        keys[depth++] = index
+        if (typeof one === "string") taint?.(one, path)
+        else check(one)
+        depth--
+      })
+    } else {
       for (const key of Object.keys(item)) {
         const one = (item as Record<string, unknown>)[key]
         if (one === undefined) continue
         taint?.(key, path)
-        checkAt(one, key)
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) continue
+        keys[depth++] = key
+        if (typeof one === "string") taint?.(one, path)
+        else check(one)
+        depth--
       }
     }
     if (shallow) parents.pop()
     else deep!.delete(item)
-  }
-  const checkAt = (item: unknown, key: string | number): void => {
-    keys.push(key)
-    check(item)
-    keys.pop()
   }
   check(value)
 }

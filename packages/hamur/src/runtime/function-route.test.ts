@@ -313,3 +313,45 @@ test("JSON cycles name the edge back to the first or a deeper ancestor", () => {
   const shared = { items: [1, 2] }
   validate([shared, shared, { toJSON: () => [shared] }])
 })
+
+test("taint sees the parent path again after a getter, a nested array and toJSON", () => {
+  const events: string[] = []
+  const rows = new Array<unknown>(4)
+  Object.defineProperty(rows, 0, {
+    get() {
+      events.push("get")
+      rows[1] = { toJSON: () => ({ missing: undefined, text: "nested" }) }
+      delete rows[2]
+      rows.push(NaN)
+      return "first"
+    },
+  })
+  rows[2] = undefined
+  rows[3] = "last"
+  checkJsonValue({ rows, end: true }, "out", "list", (value, path) => {
+    events.push(path() + " " + (typeof value === "string" ? value : "object"))
+  })
+  expect(events).toEqual([
+    "out object",
+    "out rows",
+    "out.rows object",
+    "get",
+    "out.rows[0] first",
+    "out.rows[1] object",
+    "out.rows[1] object",
+    "out.rows[1] text",
+    "out.rows[1].text nested",
+    "out.rows[3] last",
+    "out end",
+  ])
+})
+
+test("a custom array traversal still controls the values and indexes checked", () => {
+  const rows = [1]
+  Object.defineProperty(rows, "forEach", {
+    get() {
+      return (visit: (value: unknown, index: number) => void) => visit({ x: [false, Infinity] }, 8)
+    },
+  })
+  expect(() => checkJsonValue(rows, "out", "list")).toThrow("Infinity at out[8].x[1]")
+})
