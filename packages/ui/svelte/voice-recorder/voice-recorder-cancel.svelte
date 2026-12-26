@@ -16,6 +16,7 @@
     class: className,
     variant = 'ghost',
     size = 'icon-sm',
+    children,
     ...restProps
   }: VoiceRecorderCancelProps & {
     ref?: HTMLElementTagNameMap['button'] | null
@@ -28,4 +29,12 @@
   data-slot="voice-recorder-cancel"
   class={cn(buttonVariants({ variant, size }), voiceRecorderCancelClassName, className)}
   {...restProps}
-/>
+>
+  {#if children}
+    {@render children()}
+  {:else}
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="cancel">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  {/if}
+</VoiceRecorderPrimitive.Cancel>

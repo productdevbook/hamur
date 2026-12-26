@@ -29,6 +29,33 @@ const props = withDefaults(
       )
     "
   >
-    <template v-if="$slots.default" #default><slot /></template>
+    <slot>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        data-icon="record"
+      >
+        <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
+      </svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        data-icon="stop"
+      >
+        <path d="M6 6h12v12H6z" />
+      </svg>
+    </slot>
   </VoiceRecorderPrimitive.Trigger>
 </template>

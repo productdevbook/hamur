@@ -18,6 +18,7 @@ it('keeps the control above the still when playback changes', async () => {
     </AnimatedImage>,
   )
   const control = root.querySelector('button')!
+  expect(control.querySelectorAll('svg[aria-hidden=true]')).toHaveLength(2)
   expect(control.classList.contains('z-10')).toBe(true)
   expect(root.querySelector('canvas')?.dataset.slot).toBe('animated-image-still')
   expect(control.hasAttribute('data-playing')).toBe(false)

@@ -12,14 +12,7 @@ import photo from '../../../../ui-examples/app/assets/animated-image-ball.gif'
   imports: [AnimatedImage, AnimatedImageImage, AnimatedImagePlayControl, AnimatedImageStill],
   template: `
     <div uiAnimatedImage>
-      <button uiAnimatedImagePlayControl>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M4 2l10 6-10 6z" />
-        </svg>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M3 2h4v12H3zM9 2h4v12H9z" />
-        </svg>
-      </button>
+      <button uiAnimatedImagePlayControl></button>
       <img
         uiAnimatedImageImage
         [src]="photo"

@@ -1,4 +1,4 @@
-import { Directive, computed, input } from '@angular/core'
+import { Component, Directive, computed, input } from '@angular/core'
 import type { VariantProps } from 'class-variance-authority'
 import {
   VoiceRecorderRoot as VoiceRecorderRootPrimitive,
@@ -67,7 +67,7 @@ class VoiceRecorder {
   protected readonly computedClass = computed(() => cn(voiceRecorderClassName, this.userClass()))
 }
 
-@Directive({
+@Component({
   selector: '[uiVoiceRecorderTrigger]',
   hostDirectives: [
     {
@@ -83,6 +83,34 @@ class VoiceRecorder {
     },
   ],
   host: { 'data-slot': 'voice-recorder-trigger', '[class]': 'computedClass()' },
+  template: `<ng-content>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="record"
+    >
+      <path d="M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14" />
+    </svg>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="stop"
+    >
+      <path d="M6 6h12v12H6z" />
+    </svg>
+  </ng-content>`,
 })
 class VoiceRecorderTrigger {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
@@ -98,7 +126,7 @@ class VoiceRecorderTrigger {
   )
 }
 
-@Directive({
+@Component({
   selector: '[uiVoiceRecorderPause]',
   hostDirectives: [
     {
@@ -114,6 +142,37 @@ class VoiceRecorderTrigger {
     },
   ],
   host: { 'data-slot': 'voice-recorder-pause', '[class]': 'computedClass()' },
+  template: `<ng-content>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="pause"
+    >
+      <rect x="14" y="3" width="5" height="18" rx="1" />
+      <rect x="5" y="3" width="5" height="18" rx="1" />
+    </svg>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="play"
+    >
+      <path
+        d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      />
+    </svg>
+  </ng-content>`,
 })
 class VoiceRecorderPause {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
@@ -129,7 +188,7 @@ class VoiceRecorderPause {
   )
 }
 
-@Directive({
+@Component({
   selector: '[uiVoiceRecorderCancel]',
   hostDirectives: [
     {
@@ -145,6 +204,21 @@ class VoiceRecorderPause {
     },
   ],
   host: { 'data-slot': 'voice-recorder-cancel', '[class]': 'computedClass()' },
+  template: `<ng-content>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="cancel"
+    >
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  </ng-content>`,
 })
 class VoiceRecorderCancel {
   readonly userClass = input<ClassValue>('', { alias: 'class' })

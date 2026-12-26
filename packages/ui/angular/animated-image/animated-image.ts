@@ -1,4 +1,4 @@
-import { Directive, computed, input } from '@angular/core'
+import { Component, Directive, computed, input } from '@angular/core'
 import type { VariantProps } from 'class-variance-authority'
 import {
   AnimatedImageRoot as AnimatedImageRootPrimitive,
@@ -37,7 +37,7 @@ class AnimatedImage {
   protected readonly computedClass = computed(() => cn(animatedImageClassName, this.userClass()))
 }
 
-@Directive({
+@Component({
   selector: '[uiAnimatedImagePlayControl]',
   hostDirectives: [
     {
@@ -46,6 +46,37 @@ class AnimatedImage {
     },
   ],
   host: { 'data-slot': 'animated-image-play-control', '[class]': 'computedClass()' },
+  template: `<ng-content>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="play"
+    >
+      <path
+        d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      />
+    </svg>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      data-icon="pause"
+    >
+      <rect x="14" y="3" width="5" height="18" rx="1" />
+      <rect x="5" y="3" width="5" height="18" rx="1" />
+    </svg>
+  </ng-content>`,
 })
 class AnimatedImagePlayControl {
   readonly userClass = input<ClassValue>('', { alias: 'class' })

@@ -2,10 +2,10 @@ export const voiceRecorderClassName =
   'flex w-full flex-wrap items-center gap-2 rounded-lg border bg-background p-3 text-sm text-foreground'
 
 export const voiceRecorderTriggerClassName =
-  'motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-50 rounded-full aria-pressed:ring-2 aria-pressed:ring-destructive aria-pressed:[&>svg:first-of-type]:hidden [&:not([aria-pressed=true])>svg:last-of-type]:hidden'
+  'motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-50 rounded-full aria-pressed:ring-2 aria-pressed:ring-destructive aria-pressed:[&>[data-icon=record]]:hidden [&:not([aria-pressed=true])>[data-icon=stop]]:hidden'
 
 export const voiceRecorderPauseClassName =
-  'motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[status=paused]:[&>svg:first-of-type]:hidden [&:not([data-status=paused])>svg:last-of-type]:hidden'
+  'motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[status=paused]:[&>[data-icon=pause]]:hidden [&:not([data-status=paused])>[data-icon=play]]:hidden'
 
 export const voiceRecorderCancelClassName =
   'motion-reduce:transition-none aria-disabled:pointer-events-none aria-disabled:opacity-50'

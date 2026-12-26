@@ -52,6 +52,7 @@ function StoriesAutoplayControl({
   className,
   variant = 'ghost',
   size = 'icon-sm',
+  children,
   ...props
 }: StoriesPrimitive.AutoplayControl.Props & ButtonVariants) {
   return (
@@ -59,7 +60,39 @@ function StoriesAutoplayControl({
       data-slot="stories-autoplay-control"
       className={cn(buttonVariants({ variant, size }), storiesAutoplayControlClassName, className)}
       {...props}
-    />
+    >
+      {children ?? (
+        <>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="play"
+          >
+            <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+          </svg>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="pause"
+          >
+            <rect x="14" y="3" width="5" height="18" rx="1" />
+            <rect x="5" y="3" width="5" height="18" rx="1" />
+          </svg>
+        </>
+      )}
+    </StoriesPrimitive.AutoplayControl>
   )
 }
 
@@ -67,6 +100,7 @@ function StoriesMuteButton({
   className,
   variant = 'ghost',
   size = 'icon-sm',
+  children,
   ...props
 }: StoriesPrimitive.MuteButton.Props & ButtonVariants) {
   return (
@@ -74,7 +108,38 @@ function StoriesMuteButton({
       data-slot="stories-mute-button"
       className={cn(buttonVariants({ variant, size }), storiesMuteButtonClassName, className)}
       {...props}
-    />
+    >
+      {children ?? (
+        <>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="volume"
+          >
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728" />
+          </svg>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="muted"
+          >
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM22 9 16 15M16 9 22 15" />
+          </svg>
+        </>
+      )}
+    </StoriesPrimitive.MuteButton>
   )
 }
 
@@ -102,6 +167,7 @@ function StoriesPrevious({
   className,
   variant = 'ghost',
   size = 'icon-sm',
+  children,
   ...props
 }: StoriesPrimitive.Previous.Props & ButtonVariants) {
   return (
@@ -109,7 +175,25 @@ function StoriesPrevious({
       data-slot="stories-previous"
       className={cn(buttonVariants({ variant, size }), storiesPreviousClassName, className)}
       {...props}
-    />
+    >
+      {children ?? (
+        <>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="previous"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </>
+      )}
+    </StoriesPrimitive.Previous>
   )
 }
 
@@ -117,6 +201,7 @@ function StoriesNext({
   className,
   variant = 'ghost',
   size = 'icon-sm',
+  children,
   ...props
 }: StoriesPrimitive.Next.Props & ButtonVariants) {
   return (
@@ -124,7 +209,25 @@ function StoriesNext({
       data-slot="stories-next"
       className={cn(buttonVariants({ variant, size }), storiesNextClassName, className)}
       {...props}
-    />
+    >
+      {children ?? (
+        <>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            data-icon="next"
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </>
+      )}
+    </StoriesPrimitive.Next>
   )
 }
 

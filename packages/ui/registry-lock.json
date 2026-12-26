@@ -45,9 +45,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "10b79d29107e40359f6f276e3c44e12bb652c2029638cf98e09dc128c9f7b569",
+      "hash": "9521f8e36735e4ed5c07fdb0e6d98839fd7b64803c216b7ba54e149ad5f660e4",
       "versions": {
-        "0.1.0": "10b79d29107e40359f6f276e3c44e12bb652c2029638cf98e09dc128c9f7b569"
+        "0.1.0": "9521f8e36735e4ed5c07fdb0e6d98839fd7b64803c216b7ba54e149ad5f660e4"
       }
     },
     "aspect-ratio": {
@@ -209,9 +209,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "bab83fd77363f3b500ded2c745f4f67efe0d66e06a7246f446a5b3e60bfdbab8",
+      "hash": "5563f92e1533a1b421c2dc5f0c5e4e3efb7eefa982da5ea9388f689e261aba0a",
       "versions": {
-        "0.1.0": "bab83fd77363f3b500ded2c745f4f67efe0d66e06a7246f446a5b3e60bfdbab8"
+        "0.1.0": "5563f92e1533a1b421c2dc5f0c5e4e3efb7eefa982da5ea9388f689e261aba0a"
       }
     },
     "clipboard": {
@@ -1055,9 +1055,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "96358352f0efc759ed206f56307893cf8923c6406bbb9be800db035955776ce6",
+      "hash": "1cd8e6b181a5894c4cf095e744935706e5caaef9523725be32d5ad12d9d37686",
       "versions": {
-        "0.1.0": "96358352f0efc759ed206f56307893cf8923c6406bbb9be800db035955776ce6"
+        "0.1.0": "1cd8e6b181a5894c4cf095e744935706e5caaef9523725be32d5ad12d9d37686"
       }
     },
     "switch": {
@@ -1299,9 +1299,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "5c880e9dc43222778097b4a44540f27a020a7847dfc47a8c6afde77185a62a60",
+      "hash": "eb7424e656992b25d38d5d339af397859a675cb339a4f4e3acbbc89fb34a3691",
       "versions": {
-        "0.1.0": "5c880e9dc43222778097b4a44540f27a020a7847dfc47a8c6afde77185a62a60"
+        "0.1.0": "eb7424e656992b25d38d5d339af397859a675cb339a4f4e3acbbc89fb34a3691"
       }
     },
     "week-calendar": {
@@ -1426,9 +1426,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "b1326b04b0f5b2b7ceea53554d63272d7f61da4e6aeff31844ef435db79d875c",
+      "hash": "3557ca14348b9d3ef53051381df2c19a3e566520cef830c027d5d6ad1367bd84",
       "versions": {
-        "0.1.0": "b1326b04b0f5b2b7ceea53554d63272d7f61da4e6aeff31844ef435db79d875c"
+        "0.1.0": "3557ca14348b9d3ef53051381df2c19a3e566520cef830c027d5d6ad1367bd84"
       }
     },
     "aspect-ratio": {
@@ -1590,9 +1590,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "d0c54d14835ca3eaf185ccce5daea4086c012204dcd47cf9ebb0abd7f567468f",
+      "hash": "3159e508cee159737891b43ba227e249edf8fcae277c160e7863253e9ed3eb4d",
       "versions": {
-        "0.1.0": "d0c54d14835ca3eaf185ccce5daea4086c012204dcd47cf9ebb0abd7f567468f"
+        "0.1.0": "3159e508cee159737891b43ba227e249edf8fcae277c160e7863253e9ed3eb4d"
       }
     },
     "clipboard": {
@@ -2436,9 +2436,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "e30dad8ddd27b4da2e3177c7ede467cfe7c29b47c3a175572ef0b17a597c3894",
+      "hash": "9095a551972259020c4cf49acc9ce3b26786010d23bb1f7e3e22e7c847601f69",
       "versions": {
-        "0.1.0": "e30dad8ddd27b4da2e3177c7ede467cfe7c29b47c3a175572ef0b17a597c3894"
+        "0.1.0": "9095a551972259020c4cf49acc9ce3b26786010d23bb1f7e3e22e7c847601f69"
       }
     },
     "switch": {
@@ -2680,9 +2680,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "c4bd48095e58e53c58603102eed868df2c74c969e190bac0df937b628f665cf5",
+      "hash": "a57f71c37eab6e9c56426b374e83b58e9accaf040f5926ac347f8dfc7415af47",
       "versions": {
-        "0.1.0": "c4bd48095e58e53c58603102eed868df2c74c969e190bac0df937b628f665cf5"
+        "0.1.0": "a57f71c37eab6e9c56426b374e83b58e9accaf040f5926ac347f8dfc7415af47"
       }
     },
     "week-calendar": {
@@ -2807,9 +2807,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "4ad63cdd41c487902ac3a8e12734e4c8a073b839fe67d54d64676840300999bf",
+      "hash": "ead1ab7915821407bddb971095a66b0399d489cd64887cf369ced0f44859e325",
       "versions": {
-        "0.1.0": "4ad63cdd41c487902ac3a8e12734e4c8a073b839fe67d54d64676840300999bf"
+        "0.1.0": "ead1ab7915821407bddb971095a66b0399d489cd64887cf369ced0f44859e325"
       }
     },
     "aspect-ratio": {
@@ -2971,9 +2971,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "ebd4cc34f342cb908bf09df9442a48c88f990a8f9273a310569fe4ddf7253eee",
+      "hash": "709820952059aa15d1996e76b8239d8d21baa884cc8381a44c372214a36886e6",
       "versions": {
-        "0.1.0": "ebd4cc34f342cb908bf09df9442a48c88f990a8f9273a310569fe4ddf7253eee"
+        "0.1.0": "709820952059aa15d1996e76b8239d8d21baa884cc8381a44c372214a36886e6"
       }
     },
     "clipboard": {
@@ -3817,9 +3817,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "30ae9ddda5b4a144db76e0633b03f39e2af246ddb01c9757cefcf902c5d9ff55",
+      "hash": "b7fa8b05e319c385bdc8d67abf442908433b64375d3bb04131ca47fd695c8f6b",
       "versions": {
-        "0.1.0": "30ae9ddda5b4a144db76e0633b03f39e2af246ddb01c9757cefcf902c5d9ff55"
+        "0.1.0": "b7fa8b05e319c385bdc8d67abf442908433b64375d3bb04131ca47fd695c8f6b"
       }
     },
     "switch": {
@@ -4061,9 +4061,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "fa0d8649a34ff1f4322d9b8c0fbfda46b7ff3a4a2508b3ba4148e0b102e7c7c5",
+      "hash": "53575503a6a02d0b0abc5812bba746f62d5ca2ab8e9ed157e59e83334dd972db",
       "versions": {
-        "0.1.0": "fa0d8649a34ff1f4322d9b8c0fbfda46b7ff3a4a2508b3ba4148e0b102e7c7c5"
+        "0.1.0": "53575503a6a02d0b0abc5812bba746f62d5ca2ab8e9ed157e59e83334dd972db"
       }
     },
     "week-calendar": {
@@ -4188,9 +4188,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "3346d4b3b9dcf2828e262db5ee698887b661296be4cb6f1a3fc801e600799daf",
+      "hash": "728d7ded500024ee4b61957bc6f45a8ea4fb5c13a322988a6d8bb8a1a2414560",
       "versions": {
-        "0.1.0": "3346d4b3b9dcf2828e262db5ee698887b661296be4cb6f1a3fc801e600799daf"
+        "0.1.0": "728d7ded500024ee4b61957bc6f45a8ea4fb5c13a322988a6d8bb8a1a2414560"
       }
     },
     "aspect-ratio": {
@@ -4352,9 +4352,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "e8b27316ffe2fa46595b58aa60744a80723d1b90c8697851b7786fd159b6e809",
+      "hash": "0560a444c7609afc7835df446dc162b7076b1138debf8d4b19ce050a891f12b6",
       "versions": {
-        "0.1.0": "e8b27316ffe2fa46595b58aa60744a80723d1b90c8697851b7786fd159b6e809"
+        "0.1.0": "0560a444c7609afc7835df446dc162b7076b1138debf8d4b19ce050a891f12b6"
       }
     },
     "clipboard": {
@@ -5198,9 +5198,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "992978481f93b3b5cdf18e9f4163d55f0f0c51b09900b3643e6b337020881414",
+      "hash": "16c009c96cd94ef87f70ac16fc82b22cf0afab5f2e2705ab1e56a57e01ae1238",
       "versions": {
-        "0.1.0": "992978481f93b3b5cdf18e9f4163d55f0f0c51b09900b3643e6b337020881414"
+        "0.1.0": "16c009c96cd94ef87f70ac16fc82b22cf0afab5f2e2705ab1e56a57e01ae1238"
       }
     },
     "switch": {
@@ -5442,9 +5442,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "a552402271a7b6050357fd16dbb9da9c2deb36ba35d093480259a28b0456c63f",
+      "hash": "50ac0321d24c0086dee83fee37a97ce84f4e44728dd032742c0a3241ae5c390a",
       "versions": {
-        "0.1.0": "a552402271a7b6050357fd16dbb9da9c2deb36ba35d093480259a28b0456c63f"
+        "0.1.0": "50ac0321d24c0086dee83fee37a97ce84f4e44728dd032742c0a3241ae5c390a"
       }
     },
     "week-calendar": {
@@ -5569,9 +5569,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "7ebf510355f9a26cb4f673f25da8fcb13d1974c151d2002e36fae90626a5813f",
+      "hash": "1ee6b217f43d1442104603000302d22bee1454ed44fd19360a58a1993e465485",
       "versions": {
-        "0.1.0": "7ebf510355f9a26cb4f673f25da8fcb13d1974c151d2002e36fae90626a5813f"
+        "0.1.0": "1ee6b217f43d1442104603000302d22bee1454ed44fd19360a58a1993e465485"
       }
     },
     "aspect-ratio": {
@@ -5733,9 +5733,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "df689f734302d701e81dc6342d6f612dc13c8c6a131e0f682f027617547ff6ee",
+      "hash": "8bbee8f797219c6f94963c1789193dd2312dcf6ec76489b920eb40fe88553b4b",
       "versions": {
-        "0.1.0": "df689f734302d701e81dc6342d6f612dc13c8c6a131e0f682f027617547ff6ee"
+        "0.1.0": "8bbee8f797219c6f94963c1789193dd2312dcf6ec76489b920eb40fe88553b4b"
       }
     },
     "clipboard": {
@@ -6579,9 +6579,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "117060ad77f4ed2d10beee587e43433d4ea28233b8e4ac58da20eaed06af2f60",
+      "hash": "c35120d58120928a5e7e0be396b5fde5c6ed05a405b3af653503c0d5c5dd350a",
       "versions": {
-        "0.1.0": "117060ad77f4ed2d10beee587e43433d4ea28233b8e4ac58da20eaed06af2f60"
+        "0.1.0": "c35120d58120928a5e7e0be396b5fde5c6ed05a405b3af653503c0d5c5dd350a"
       }
     },
     "switch": {
@@ -6823,9 +6823,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "7681fb31256780a03c108574ead487726cc056ae5c44367c39977821b7abd29c",
+      "hash": "48afbd437bbce15c7828c367f384d76c5372a07c5bd529283a026c89fb0d58f7",
       "versions": {
-        "0.1.0": "7681fb31256780a03c108574ead487726cc056ae5c44367c39977821b7abd29c"
+        "0.1.0": "48afbd437bbce15c7828c367f384d76c5372a07c5bd529283a026c89fb0d58f7"
       }
     },
     "week-calendar": {

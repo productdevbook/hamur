@@ -29,14 +29,7 @@ import {
         <div uiStoriesProgressSegment [index]="1"></div>
         <div uiStoriesProgressSegment [index]="2"></div>
       </div>
-      <button uiStoriesAutoplayControl>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M4 2l10 6-10 6z" />
-        </svg>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M3 2h4v12H3zM9 2h4v12H9z" />
-        </svg>
-      </button>
+      <button uiStoriesAutoplayControl></button>
       <div uiStoriesViewport>
         <div
           uiStoriesItem
@@ -63,16 +56,8 @@ import {
           <p>Catch the last ferry at nine.</p>
         </div>
       </div>
-      <button uiStoriesPrevious>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M10 2L4 8l6 6 1.5-1.5L7 8l4.5-4.5z" />
-        </svg>
-      </button>
-      <button uiStoriesNext>
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M6 2l6 6-6 6-1.5-1.5L9 8 4.5 3.5z" />
-        </svg>
-      </button>
+      <button uiStoriesPrevious></button>
+      <button uiStoriesNext></button>
     </div>
   `,
 })
