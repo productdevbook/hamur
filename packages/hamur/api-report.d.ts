@@ -5801,6 +5801,14 @@ declare module "hamur/server" {
     serverHTML?: Map<string, string[]>
   }
   type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
+  export type AppEventInput<N> = N extends keyof HamurAppEventInputs
+    ? unknown extends HamurAppEventInputs[N]
+      ? AppEventPayload<N>
+      : HamurAppEventInputs[N]
+    : AppEventPayload<N>
+  export type AppEventInputs<A extends AppEvents> = {
+    [K in keyof A["events"] & string]: StandardSchemaV1.InferInput<A["events"][K]>
+  }
   export type AppEventName = keyof HamurAppEvents extends never ? string : keyof HamurAppEvents & string
   export type AppEventPayload<N> = N extends keyof HamurAppEvents ? HamurAppEvents[N] : unknown
   export type AppEventPayloads<A extends AppEvents> = {
@@ -6738,6 +6746,7 @@ declare module "hamur/server" {
     text?(text: RewriterText): void | Promise<void>
   }
   export const HTML_LIMITED_BOTS: RegExp
+  export interface HamurAppEventInputs {}
   export interface HamurAppEvents {}
   interface HamurAppProvides {}
   export class HamurError<D = unknown> extends Error {
@@ -9287,6 +9296,7 @@ declare module "hamur/server" {
     options?: Omit<CookieOptions, "maxAge" | "expires">,
   ): void
   export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+  export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
   export function enqueue<N extends TaskName>(
     name: N,
     payload: TaskPayload<N>,

@@ -201,10 +201,13 @@ export type { EntitiesDefinition, EntityData, EntitySource, LinkSource } from ".
 export { authorizedWhere } from "./authz/authorized-where.ts"
 export { defineAppEvents, defineListener, emitAppEvent } from "./app-events.ts"
 export type {
+  AppEventInput,
+  AppEventInputs,
   AppEventName,
   AppEventPayload,
   AppEventPayloads,
   AppEvents,
+  HamurAppEventInputs,
   HamurAppEvents,
   Listener,
   ListenerContext,
