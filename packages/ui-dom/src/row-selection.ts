@@ -68,6 +68,22 @@ export function selectionPress(
 export interface RangeAnchor {
   value: unknown
   baseValue: unknown[]
+  lastValue?: unknown[]
+}
+
+export function rangeStart(
+  anchor: RangeAnchor | null,
+  indexOf: (value: unknown) => number,
+  origin: number,
+  value: unknown,
+  current: unknown,
+) {
+  if (anchor) {
+    const index = indexOf(anchor.value)
+    if (index !== -1) return { anchor, index }
+  }
+  const baseValue = toArray(current)
+  return { anchor: { value, baseValue, lastValue: baseValue }, index: origin }
 }
 
 export class SelectionEffects<A extends RangeAnchor = RangeAnchor> {
@@ -113,7 +129,7 @@ export function selectionMatches(
 }
 
 export class RowSelection<Reason> {
-  readonly effects = new SelectionEffects<RangeAnchor & { lastValue?: unknown[] }>((next) => {
+  readonly effects = new SelectionEffects<RangeAnchor>((next) => {
     const params = this.getParams()
     return !isSelectedValueDirty(next, params.getValue(), params.comparer)
   })
@@ -129,9 +145,14 @@ export class RowSelection<Reason> {
     this.effects.anchor = null
   }
 
-  rangeAnchor(value: unknown) {
-    const baseValue = toArray(this.getParams().getValue())
-    return this.effects.anchor ?? { value, baseValue, lastValue: baseValue }
+  rangeAnchor(view: RowSelectionView, origin: number) {
+    return rangeStart(
+      this.effects.anchor,
+      view.indexOf,
+      origin,
+      view.value(origin),
+      this.getParams().getValue(),
+    )
   }
 
   isSelected(value: unknown) {
@@ -173,17 +194,16 @@ export class RowSelection<Reason> {
     origin = targetIndex,
   ) {
     const params = this.getParams()
-    const anchor = this.rangeAnchor(view.value(origin))
+    const { anchor, index } = this.rangeAnchor(view, origin)
     const current = toArray(params.getValue())
     const baseValue = isSelectedValueDirty(anchor.lastValue, current, params.comparer)
       ? current
       : anchor.baseValue
-    const anchorIndex = view.indexOf(anchor.value)
     const next = getListboxRangeValue({
       baseValue,
       itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
       disabled: Array.from({ length: view.count }, (_, index) => !view.selectable(index)),
-      anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
+      anchorIndex: index,
       targetIndex,
       comparer: params.comparer,
     })

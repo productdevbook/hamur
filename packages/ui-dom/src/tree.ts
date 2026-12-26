@@ -63,7 +63,7 @@ import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
 import { RegistrationOrder } from './document-order'
-import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
+import { SelectionEffects, rangeStart, selectionMatches, selectionPress } from './row-selection'
 import type { RangeAnchor } from './row-selection'
 import { LiveStatus } from './live-status'
 import {
@@ -1294,18 +1294,20 @@ export class TreeController {
     if (!target || params.readOnly || params.disabled) {
       return
     }
-    const anchor = this.effects.anchor ?? {
-      value: (rows[origin] ?? target).value,
-      baseValue: toArray(params.getValue()),
-    }
-    const anchorIndex = rows.findIndex((row) => this.matches(row.value, anchor.value))
+    const { anchor, index } = rangeStart(
+      this.effects.anchor,
+      (value) => rows.findIndex((row) => this.matches(row.value, value)),
+      origin === -1 ? targetIndex : origin,
+      (rows[origin] ?? target).value,
+      params.getValue(),
+    )
     const commit = (next: unknown[]) => {
       this.commitValue(next, target.node, reason, event, anchor)
     }
     const data = getTreeRowSelectionData(rows)
     if (params.cascade) {
-      const from = Math.min(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
-      const to = Math.max(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
+      const from = Math.min(index, targetIndex)
+      const to = Math.max(index, targetIndex)
       const items = data.itemValues.slice(from, to + 1).filter((_, i) => !data.disabled[from + i])
       this.loader.select(checkRange(items, anchor.baseValue), commit, (entry) =>
         this.needsLoad(entry),
@@ -1317,7 +1319,7 @@ export class TreeController {
         baseValue: anchor.baseValue,
         itemValues: data.itemValues,
         disabled: data.disabled,
-        anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
+        anchorIndex: index,
         targetIndex,
         comparer: params.isItemEqualToValue,
       }),

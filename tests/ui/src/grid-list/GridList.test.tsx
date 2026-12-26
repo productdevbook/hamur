@@ -1485,6 +1485,17 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['photo'])
     })
 
+    it('starts at focus after removing the range anchor', async () => {
+      const files = ['report', 'notes', 'photo', 'budget']
+      const { user, setProps } = await render(<Files rows={files} rootProps={multiple} />)
+      await user.click(content('report'))
+      await user.keyboard(' {ArrowDown}')
+      expect(row('notes')).toHaveFocus()
+      await setProps({ rows: files.slice(1) })
+      await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['notes', 'photo', 'budget'])
+    })
+
     it('does not keep the anchor of a canceled first range', async () => {
       const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
       const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)

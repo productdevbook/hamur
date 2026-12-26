@@ -1392,6 +1392,17 @@ describe('<Tree />', () => {
   })
 
   describe('selection', () => {
+    it('starts at focus after removing the range anchor', async () => {
+      const roots = ['notes', 'reports', 'readme', 'a']
+      const { user, setProps } = await render(<Files roots={roots} rootProps={{ multiple: true }} />)
+      await user.click(content('notes'))
+      await user.keyboard(' {ArrowDown}')
+      expect(item('reports')).toHaveFocus()
+      await setProps({ roots: roots.slice(1) })
+      await user.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}')
+      expect(selected()).toEqual(['reports', 'readme', 'a'])
+    })
+
     it('does not keep the anchor of a canceled first range', async () => {
       const onValueChange = vi.fn().mockImplementationOnce((_value, details) => details.cancel())
       const { user } = await render(<Files rootProps={{ multiple: true, onValueChange }} />)

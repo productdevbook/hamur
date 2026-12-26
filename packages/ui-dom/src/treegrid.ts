@@ -1254,10 +1254,9 @@ export class TreegridController {
       return
     }
     const rows = this.getSnapshot().rows
-    const anchor = this.selection.rangeAnchor(rows[origin].value)
-    const anchorIndex = view.indexOf(anchor.value)
-    const from = Math.min(anchorIndex === -1 ? target : anchorIndex, target)
-    const to = Math.max(anchorIndex === -1 ? target : anchorIndex, target)
+    const { anchor, index } = this.selection.rangeAnchor(view, origin)
+    const from = Math.min(index, target)
+    const to = Math.max(index, target)
     const items = rows
       .slice(from, to + 1)
       .filter((_, i) => view.selectable(from + i))
