@@ -10,6 +10,7 @@ import {Slider} from '#controls/slider'
 import {Popover} from '#controls/popover'
 import {Listbox} from '#controls/listbox'
 import {DateField} from '#controls/date-field'
+import {Pagination} from '#controls/pagination'
 describe('agent actions',()=>{
  const {render}=createRenderer()
  async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
@@ -40,4 +41,5 @@ it('selects by a scoped key',async()=>{
  }finally{agent.destroy()}
 })
 it('sets a local date',()=>change(<DateField.Root aria-label="Birthday"><DateField.Input/></DateField.Root>,'date-field','value','2028-02-29'))
+it('changes page',()=>change(<Pagination.Root totalPages={5}><Pagination.Next>Next</Pagination.Next></Pagination.Root>,'pagination','value',2))
 })

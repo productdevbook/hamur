@@ -2,6 +2,7 @@ import {choice,number,record,one,array,nullable,text,integer,command,value,allow
 const none:Policy={reason:'none yet',actions:[],press:[]}
 const checked:Policy={...allow(set('checked',bool)),press:['root']}
 const selection=value(one(nullable(text),array(text)))
+const sort=set('sort',nullable(record({column:text,direction:choice('ascending','descending')})))
 const expand=set('expanded',array(text))
 const date=value(nullable(text))
 const range=record({start:text,end:text})
@@ -45,7 +46,7 @@ export const manifest = {
   'context-menu': none,
   'csp-provider': none,
   'currency-input': allow(value(nullable({...text,pattern:'^-?[0-9]+(?:[.][0-9]+)?$'}))),
-  'data-table': none,
+  'data-table': allow(selection,sort),
   'date-field': allow(date),
   'date-picker': allow(open,date,view),
   'date-range-picker': allow(open,period,view),
@@ -71,7 +72,7 @@ export const manifest = {
   'infinite-scroll': none,
   'inline-completion': none,
   input: allow(value(text)),
-  'json-tree-view': none,
+  'json-tree-view': allow(expand),
   lightbox: none,
   'link-card': none,
   'list-detail': allow(value(nullable(text))),
@@ -97,7 +98,7 @@ export const manifest = {
   'number-field': allow(value(nullable(number))),
   'otp-field': none,
   'overflow-list': none,
-  pagination: none,
+  pagination: allow(value(integer),set('pageSize',integer)),
   'password-input': none,
   'payment-card': none,
   'phone-input': allow(set('country',nullable(text)),value(text)),
@@ -155,7 +156,7 @@ export const manifest = {
   'transfer-list': allow(command('move',{action:choice('moveToTarget','moveAllToTarget','moveToSource','moveAllToSource')})),
   tree: allow(selection,expand),
   'tree-select': allow(open,selection,expand,set('inputValue',text)),
-  treegrid: none,
+  treegrid: allow(selection,sort,expand),
   'truncated-text': none,
   virtualizer: allow(command('scrollToIndex',{index:integer})),
   'visually-hidden': none,

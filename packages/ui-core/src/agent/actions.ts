@@ -99,6 +99,12 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  }else if(next!==null&&(range?!(accepts(next.start)&&accepts(next.end)&&next.start<=next.end&&next.start.length===next.end.length&&(kind!=='scheduler'||next.start!==next.end)):!accepts(next)))return
  }
  }
+ if(kind==='pagination'){
+ const pages=options.totalPages??Math.ceil(options.itemCount/state.pageSize)
+ if(next<1||key==='value'&&next>pages)return
+ }
+ if(key==='sort'&&next&&!parts.some(p=>(p.props as any).column===next.column&&!reader.held(p)))return
+ if(kind==='json-tree-view'&&next.some((path:string)=>!parts.some(p=>(p.props as any).value===path)))return
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(action.name==='scrollToIndex')return api.controller.scrollToIndex(args.index)
@@ -143,6 +149,9 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='availability-grid')return params.setValue(next,REASONS.none,details.event)
  return key==='view'?params.setView(next,REASONS.none,details.event):params.commit(next,REASONS.none,details.event)
  }
+ if(kind==='pagination')return key==='pageSize'?api.changePageSize(next,details.event):api.commit(next,REASONS.none,details.event)
+ if(key==='sort')return api.controller.getParams().commitSort(next,details.event)
+ if(key==='expanded')return api.controller.getParams().commitExpanded(next,REASONS.none,details.event,{})
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open'){
  const trigger=parts.find(p=>p.slot==='trigger')??main

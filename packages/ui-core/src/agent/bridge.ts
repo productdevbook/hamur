@@ -312,7 +312,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       }
       const value = safeValue(raw)
       if (value !== undefined) state[key] = value
- else if(instance.primitive.name==='slider'&&key==='value'&&Array.isArray((instance.state as any).value))state[key]=(instance.state as any).value.slice(0,20).filter(Number.isFinite)
+ else if(Array.isArray(raw)&&['slider','calendar','month-calendar','year-calendar','tags-input','drill-down-menu','json-tree-view'].includes(instance.primitive.name))state[key]=raw.slice(0,100).map(safeValue).filter(v=>v!==undefined)
+ else if(key==='sort'&&raw&&typeof raw==='object'&&'column' in raw&&'direction' in raw)state[key]={column:safeValue(raw.column),direction:safeValue(raw.direction)}
+ else if((instance.primitive.name.includes('range')||['calendar-heatmap','scheduler'].includes(instance.primitive.name))&&raw&&typeof raw==='object'&&'start' in raw&&'end' in raw)state[key]={start:safeValue(raw.start),end:safeValue(raw.end)}
     }
     return state
   }
