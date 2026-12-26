@@ -271,6 +271,13 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     disabled(item) || (['switch','checkbox'].includes(item.instance.primitive.name)&&item.main.slot!=='root') || (item.instance.primitive.name==='popover'&&item.main.slot!=='trigger')
       ? []
       : actionSpecs(item.instance.primitive).filter(spec=>applicable(item,spec,reader))
+  const pressed=new WeakMap<BoundPart,string>()
+ let pressId=0
+ const pressName=(part:BoundPart)=>{
+ if(!['checkboxItem','radioItem'].includes(part.slot))return part.slot
+ if(!pressed.has(part))pressed.set(part,part.slot+'-'+ ++pressId)
+ return pressed.get(part)!
+ }
   const pressesOf = (item: Found) => {
     const slots: readonly string[] = policy(item.instance.primitive.name)?.press ?? []
     if (!slots.length || disabled(item)) return []
@@ -279,7 +286,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         slots.includes(part.slot) &&
         part.instance.primitive.slots[part.slot].press.length > 0 &&
         !reader.held(part) &&
-        parts.findIndex((p) => p.slot === part.slot) === i,
+        (pressName(part)!==part.slot||parts.findIndex((p) => p.slot === part.slot) === i),
     )
   }
   const catalog=catalogs()
@@ -404,7 +411,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         state: stateOf(item),
         ...(!item.marks.secret&&policy(name)?.person?{person:policy(name)?.person}:{}),
         actions: actionsOf(item).map((a) => a.name),
-        press: pressesOf(item).map((p) => p.slot),
+        press: pressesOf(item).map(pressName),
         parts,
         ...(items ? { items: matched } : {}),...(options?.length?{choices}:{}),
       }
@@ -483,9 +490,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     if (running.has(instance)) return fail('Busy')
     const name = instance.primitive.name
     const partOf = (candidate: Found) =>
-      'press' in step ? pressesOf(candidate).find((p) => p.slot === step.press) : candidate.main
+      'press' in step ? pressesOf(candidate).find((p) => pressName(p) === step.press) : candidate.main
     const part = partOf(item)
-    let key = name === 'popover' ? 'open' : 'checked'
+    let key = name === 'popover' ? 'open' : ['switch','checkbox'].includes(name)?'checked':''
     let before = stateOf(item)[key]
  let plan:ReturnType<typeof prepare>|undefined
     let expected: unknown
@@ -493,7 +500,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     if ('press' in step) {
       if (!part)
         return fail(
-          `${name} ${ref} has no part "${step.press}" to press now. Its parts: ${list(pressesOf(item).map((p) => p.slot))}`,
+          `${name} ${ref} has no part "${step.press}" to press now. Its parts: ${list(pressesOf(item).map(pressName))}`,
         )
       expected = step.press === 'close' ? false : !before
       run = () => reader.press(part)
@@ -512,13 +519,18 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       key=plan.key??''
       expected=plan.next
       before=plan.before
-      Object.freeze(args)
+      function freeze(value:unknown){
+ if(!value||typeof value!=='object')return
+ for(const part of Object.values(value))freeze(part)
+ Object.freeze(value)
+ }
+ freeze(args)
       run=plan.execute
     }
     const text = reader.marks(part!).confirm ?? item.marks.confirm
     const label = labelOf(item)
     function current(after = false) {
-      const targets = find(step)
+      const targets = find(after?{ref,action:""}:step)
       const target = targets[0]
       if (
         targets.length !== 1 ||
@@ -527,7 +539,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         target.main.el !== item.main.el ||
         disabled(target) ||
         target.marks.confirm !== item.marks.confirm ||
-        labelOf(target) !== label
+        (!after && labelOf(target) !== label)
       )
         return undefined
       if (!after || part!.slot !== 'close' || realm.parts.has(part!)) {
@@ -586,7 +598,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
       const final = current(true)
       if (!final) return fail('Target changed')
-      if (plan?!plan.accepted():stateOf(final)[key] !== expected) return fail('Refused by the application')
+      if (plan?!plan.accepted():key&&stateOf(final)[key] !== expected) return fail('Refused by the application')
       return { ok: true, ref, changed: !key||same(expected,before) ? {} : { [key]: expected } }
     } catch {
       return fail('Refused by the application')

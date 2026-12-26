@@ -108,6 +108,9 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='media-player'&&args.time<0)return
  if(key==='zoom'&&(next<=0||next<options.minZoom||next>options.maxZoom))return
  if(key==='value'&&['stories','lightbox','carousel'].includes(kind)&&(next<0||next>=(options.count??options.items?.length??state.pageCount)))return
+ if(key==='branch'&&(next<0||next>=options.branchCount))return
+ if(key==='path'&&new Set(next).size!==next.length)return
+ if(action.name==='insertTrigger'&&!options.triggers?.some((t:any)=>(t.char??t)===args.trigger)&&args.trigger!=='@')return
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(action.name==='scrollToIndex')return api.controller.scrollToIndex(args.index)
@@ -171,6 +174,20 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='stories'&&key!=='value')return next===before||api[action.name==='setMuted'?'toggleMuted':'togglePlaying'](details.event)
  if(kind==='animated-image')return before===next||api.press(details.event,main.el)
  if(kind==='zoomable-view')return key==='zoom'?api.actions.zoomTo(next):api.actions.panBy(args.x,args.y)
+ if(kind==='tour')return api.tourActions[action.name](args.stepId)
+ if(kind==='timer')return api.controller.actions[action.name](args.amount)
+ if(kind==='swipe-actions')return next===null?api.actions.close():api.actions.open(next)
+ if(kind==='alphabet-index'){
+ const part=parts.find(p=>p.slot==='item'&&(p.props as any).value===args.value&&!reader.held(p))
+ if(!part)return false
+ return api.pressItem(details.event,part.el,part.props)
+ }
+ if(kind==='token-field'||kind==='mention-input'&&!key)return api.editActions[action.name](args.text??args.trigger)
+ if(kind==='emoji-picker'){
+ if(key==='skinTone')return api.controller.setTone(next,REASONS.none,details.event)
+ if(key==='search')return api.controller.setSearch(next,REASONS.none,details.event)
+ }
+ if(key==='branch'&&Math.abs(next-before)===1)return api.step(next-before,details.event,main.el)
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open'){
  const trigger=parts.find(p=>p.slot==='trigger')??main
