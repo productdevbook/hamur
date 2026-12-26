@@ -22,3 +22,7 @@ test("escapeHtml escapes the five markup characters", () => {
 test("escapeInlineScript breaks </script in any case", () => {
   expect(escapeInlineScript("a</script>b</SCRIPT >")).toBe("a<\\/script>b<\\/SCRIPT >")
 })
+
+test("escapeHtml throws for a value that is not a string", () => {
+  for (const value of [null, undefined, 2026]) expect(() => escapeHtml(value as unknown as string)).toThrow(TypeError)
+})
