@@ -1076,7 +1076,7 @@ async function startApp(
     assets.settleStyles(0, urls)
   }
   const caught = boundaryCatch(match.chain)
-  const clearError = (options?: ClearErrorOptions) => app.error!.clear(options)
+  const clearError = (options?: ClearErrorOptions) => app.error?.clear(options) ?? Promise.resolve()
   try {
     if (page && (!hydrating || served)) await refuseUnlisted(page, fixedParams, caught)
     route = resumed ? resumedRoute(route, payload.route) : await resolveSearch(route, modules, caught)

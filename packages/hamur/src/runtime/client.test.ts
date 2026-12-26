@@ -2777,3 +2777,32 @@ for (const [label, route, loads] of [
       }
     }
   })
+
+test("a boundary still on screen after destroy can safely retry", async () => {
+  const error = { status: 500, message: "failed", route: "index", url: "/" }
+  install({
+    route: "index",
+    boundary: { id: "index:error", error },
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  let retry!: () => Promise<void>
+  let navigator!: Navigator
+  await start({
+    routes: [{ ...routes[0]!, error: async () => ({ default: "IndexError" }) }],
+    rootId: "__hamur",
+    onNavigator: (made) => void (navigator = made),
+    adapter: {
+      hydrate(ctx) {
+        retry = ctx.tree.components.at(-1)!.props!.clearError as typeof retry
+      },
+      mount() {},
+      update() {},
+    },
+  })
+  navigator.destroy()
+  await retry()
+  expect(requests).toEqual([])
+})
