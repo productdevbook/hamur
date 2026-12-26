@@ -79,24 +79,32 @@ function keepAlive(): KeptOutlet {
   return keptOutlet
 }
 
-function nest(tree: RenderTree, painting: Painting, source: () => Source): VNode | undefined {
-  return level(tree, 0, painting, source)
+function nest(tree: RenderTree, painting: Painting, source: () => Source, server: boolean): VNode | undefined {
+  return level(tree, 0, painting, source, server)
 }
 
 /** Built anew on every call: Vue mounts a copy of a mounted vnode by hydrating the element it held, so a remounted `Outlet` needs vnodes of its own. */
-function level(tree: RenderTree, index: number, painting: Painting, source: () => Source): VNode | undefined {
+function level(
+  tree: RenderTree,
+  index: number,
+  painting: Painting,
+  source: () => Source,
+  server: boolean,
+): VNode | undefined {
   const item = tree.components[index]
   if (!item) return undefined
   const { id, component, props, caught } = item
   const below = tree.components[index + 1]
   const inner =
     item.kept !== undefined
-      ? () => keepAlive()(item, below, level(tree, index + 1, painting, source), source)
+      ? () => keepAlive()(item, below, level(tree, index + 1, painting, source, server), source)
       : below
-        ? () => level(tree, index + 1, painting, source)
+        ? () => level(tree, index + 1, painting, source, server)
         : undefined
   const outlets = item.outlets
-    ? Object.fromEntries(Object.entries(item.outlets).map(([name, slot]) => [name, () => nest(slot, painting, source)]))
+    ? Object.fromEntries(
+        Object.entries(item.outlets).map(([name, slot]) => [name, () => nest(slot, painting, source, server)]),
+      )
     : null
   const entry = h(
     Entry,
@@ -113,10 +121,7 @@ function level(tree: RenderTree, index: number, painting: Painting, source: () =
     (inner ? { default: inner } : undefined) as never,
   )
   // PageLevel tracks the pending client patch. The server renderer already awaits async setup.
-  let child =
-    typeof document === "undefined" || id === APP_ROOT_ID || id.startsWith("layout:")
-      ? entry
-      : h(PageLevel, { painting, entry })
+  let child = server || id === APP_ROOT_ID || id.startsWith("layout:") ? entry : h(PageLevel, { painting, entry })
   if (caught) {
     const view = child
     child = h(Guard, null, { default: () => view })
@@ -132,7 +137,7 @@ function level(tree: RenderTree, index: number, painting: Painting, source: () =
   return child
 }
 
-export function createRoot(ctx: Source): HamurRoot {
+export function createRoot(ctx: Source, server = false): HamurRoot {
   return rootOf(ctx, {
     router: routerOf(ctx.navigator, ctx.baseURL, ctx),
     head: ctx.head,
@@ -140,7 +145,7 @@ export function createRoot(ctx: Source): HamurRoot {
     markdownPage: markdownPageOf,
     readsStore: (tree) => tree.error !== undefined,
     render(tree, painting, source) {
-      const child = nest(tree, painting, source)
+      const child = nest(tree, painting, source, server)
       return tree.kept === undefined ? child : keepAlive()(tree, tree.components[0], child, source)
     },
   })
