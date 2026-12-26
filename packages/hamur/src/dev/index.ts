@@ -362,9 +362,11 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       const restarts = watchFileList(() => saved.resolve())
       try {
         // Watching starts before the message: whoever reads it may save at once, and a save made before the watch exists is lost.
-        restarts.update(
-          Object.entries(plan?.restartOn ?? {}).flatMap(([dir, names]) => names.map((name) => join(dir, name))),
-        )
+        restarts.update([
+          ...Object.entries(plan?.restartOn ?? {}).flatMap(([dir, names]) => names.map((name) => join(dir, name))),
+          // restartOn leaves out a --dotenv file outside the folders it names
+          ...(options.dotenv === undefined ? [] : [resolve(rootDir, options.dotenv)]),
+        ])
         buildLogger("hamur").error(
           `The dev server stopped (exit ${code}); fix the error and save hamur.config.*, bunfig.toml, .env or app/env.ts to restart`,
         )

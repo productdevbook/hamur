@@ -1507,7 +1507,8 @@ export async function runDev(
     extras,
   )
 
-  const outside = [...watchedFiles, ...moduleEventFiles].filter((file) => !isWatched(file, rootDirs))
+  const envFile = options.dotenv === undefined ? [] : [resolve(rootDir, options.dotenv)]
+  const outside = [...watchedFiles, ...moduleEventFiles, ...envFile].filter((file) => !isWatched(file, rootDirs))
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
