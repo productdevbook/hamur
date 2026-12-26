@@ -1,3 +1,4 @@
+import { Field as FieldPrimitive } from '@hamur/ui-vue/field'
 export { default as Field } from './Field.vue'
 export { default as FieldContent } from './FieldContent.vue'
 export { default as FieldDescription } from './FieldDescription.vue'
@@ -8,3 +9,6 @@ export { default as FieldLegend } from './FieldLegend.vue'
 export { default as FieldSeparator } from './FieldSeparator.vue'
 export { default as FieldSet } from './FieldSet.vue'
 export { default as FieldTitle } from './FieldTitle.vue'
+export { default as FieldItem } from './FieldItem.vue'
+
+export const FieldValidity = FieldPrimitive.Validity

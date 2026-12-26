@@ -19,3 +19,5 @@ export const toast = ToastPrimitive.createToastManager()
 
 export const createToastManager = ToastPrimitive.createToastManager
 export const useToastManager = ToastPrimitive.useToastManager
+export { default as ToastPositioner } from './ToastPositioner.vue'
+export { default as ToastArrow } from './ToastArrow.vue'

@@ -16,9 +16,11 @@ import {
   SidebarMenuItem as SidebarMenuItemPrimitive,
   SidebarNav as SidebarNavPrimitive,
   SidebarPanel as SidebarPanelPrimitive,
+  SidebarResizeHandle as SidebarResizeHandlePrimitive,
   SidebarRoot as SidebarRootPrimitive,
   SidebarSubmenu as SidebarSubmenuPrimitive,
   SidebarSubmenuTrigger as SidebarSubmenuTriggerPrimitive,
+  SidebarSwipeArea as SidebarSwipeAreaPrimitive,
   SidebarTrigger as SidebarTriggerPrimitive,
 } from '@hamur/ui-angular/sidebar'
 import {
@@ -69,6 +71,8 @@ import {
   sidebarTriggerIconClassName,
   sidebarTriggerLabelClassName,
   sidebarWrapperClassName,
+  sidebarResizeHandleClassName,
+  sidebarSwipeAreaClassName,
 } from '../../styles/sidebar.ts'
 import { cn } from '../../styles/utils.ts'
 import { Input } from '../input/input.ts'
@@ -488,7 +492,12 @@ class SidebarGroupTrigger {
 /** `<div uiSidebarGroupContent>`. */
 @Directive({
   selector: '[uiSidebarGroupContent]',
-  hostDirectives: [{ directive: SidebarGroupContentPrimitive, inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'] }],
+  hostDirectives: [
+    {
+      directive: SidebarGroupContentPrimitive,
+      inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'],
+    },
+  ],
   host: {
     'data-slot': 'sidebar-group-content',
     'data-sidebar': 'group-content',
@@ -772,7 +781,12 @@ class SidebarMenuSubButton {
 /** `<div uiSidebarSubmenu>`: the submenu a menu item opens, inline or as the rail's flyout. */
 @Directive({
   selector: '[uiSidebarSubmenu]',
-  hostDirectives: [{ directive: SidebarSubmenuPrimitive, inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'] }],
+  hostDirectives: [
+    {
+      directive: SidebarSubmenuPrimitive,
+      inputs: ['keepMounted', 'hiddenUntilFound', 'className', 'styleFn'],
+    },
+  ],
   host: { 'data-sidebar': 'submenu', '[class]': 'computedClass()' },
 })
 class SidebarSubmenu {
@@ -820,7 +834,31 @@ class SidebarSubmenuTrigger {
   )
 }
 
+@Directive({
+  selector: '[uiSidebarResizeHandle]',
+  hostDirectives: [{ directive: SidebarResizeHandlePrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'sidebar-resize-handle', '[class]': 'computedClass()' },
+})
+class SidebarResizeHandle {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() =>
+    cn(sidebarResizeHandleClassName, this.userClass()),
+  )
+}
+
+@Directive({
+  selector: '[uiSidebarSwipeArea]',
+  hostDirectives: [{ directive: SidebarSwipeAreaPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'sidebar-swipe-area', '[class]': 'computedClass()' },
+})
+class SidebarSwipeArea {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(sidebarSwipeAreaClassName, this.userClass()))
+}
+
 export {
+  SidebarSwipeArea,
+  SidebarResizeHandle,
   Sidebar,
   SidebarContent,
   SidebarFooter,

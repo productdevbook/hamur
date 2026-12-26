@@ -19,3 +19,5 @@ export { default as ComboboxValue } from './combobox-value.svelte'
 export function useComboboxAnchor(): { current: HTMLDivElement | null } {
   return { current: null }
 }
+export { default as ComboboxStatus } from './combobox-status.svelte'
+export { default as ComboboxRow } from './combobox-row.svelte'

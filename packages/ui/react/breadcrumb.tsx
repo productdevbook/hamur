@@ -134,7 +134,10 @@ function BreadcrumbEllipsis({ className, ...props }: BreadcrumbPrimitive.Ellipsi
   )
 }
 
+const BreadcrumbCollection = BreadcrumbPrimitive.Collection
+
 export {
+  BreadcrumbCollection,
   Breadcrumb,
   BreadcrumbList,
   BreadcrumbItem,

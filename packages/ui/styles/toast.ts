@@ -36,3 +36,9 @@ export const toastIconLoadingClassName = 'animate-spin'
 
 /** The column `ToastList` puts the title and description in. */
 export const toastTextClassName = 'flex min-w-0 flex-1 flex-col gap-1'
+
+export const toastPositionerClassName =
+  'z-50 w-max max-w-[calc(100vw-2rem)] data-anchor-hidden:invisible *:data-[slot=toast]:relative *:data-[slot=toast]:transform-none'
+
+export const toastArrowClassName =
+  'size-2 rotate-45 bg-popover data-[side=top]:-bottom-1 data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1'

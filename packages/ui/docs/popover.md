@@ -8,6 +8,8 @@ A floating panel anchored to its trigger, for content the reader opens on click.
 
 Pass `positionerProps` to `PopoverContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Place `<PopoverClose>Done</PopoverClose>` inside `PopoverContent` to dismiss the popup.
+
 ## Examples
 
 | Example | Shows                                             |

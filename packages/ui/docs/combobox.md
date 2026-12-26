@@ -12,6 +12,8 @@ Pass `positionerProps` to `ComboboxContent` to set the anchor, collision boundar
 
 Inside `Combobox`, put `<ComboboxTriggerLabel>Fruit</ComboboxTriggerLabel>` before `ComboboxTrigger` to name the button. Use `ComboboxLabel` for option groups. For an editable input, use a native label or `FieldLabel` on the input itself.
 
+Keep `<ComboboxStatus>{message}</ComboboxStatus>` mounted beside the list for loading and result counts. In a grid, wrap each row of `ComboboxItem` elements in `ComboboxRow`.
+
 ## Examples
 
 | Example | Shows               |

@@ -251,7 +251,21 @@ function MenubarSubContent({
   )
 }
 
+function MenubarLinkItem({
+  className,
+  ...props
+}: React.ComponentProps<typeof MenuPrimitive.LinkItem>) {
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="menubar-link-item"
+      className={cn(menubarItemClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  MenubarLinkItem,
   Menubar,
   MenubarCheckboxItem,
   MenubarContent,

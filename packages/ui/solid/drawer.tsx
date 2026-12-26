@@ -22,6 +22,7 @@ import {
   drawerSwipeHandleClassName,
   drawerTitleClassName,
   drawerViewportClassName,
+  drawerSwipeAreaClassName,
 } from '../styles/drawer.ts'
 import { cn } from '../styles/utils.ts'
 
@@ -187,7 +188,19 @@ function DrawerDescription(props: DrawerDescriptionProps) {
   )
 }
 
+function DrawerSwipeArea(props: ComponentProps<typeof DrawerPrimitive.SwipeArea>) {
+  const rest = omit(props, 'class')
+  return (
+    <DrawerPrimitive.SwipeArea
+      data-slot="drawer-swipe-area"
+      class={cn(drawerSwipeAreaClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  DrawerSwipeArea,
   Drawer,
   DrawerPortal,
   DrawerOverlay,

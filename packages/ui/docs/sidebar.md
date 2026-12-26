@@ -8,6 +8,8 @@ Wrap the page in `SidebarProvider`, with a `Sidebar` and a `SidebarInset` for th
 
 The provider is the headless [Sidebar](/docs/sidebar) Root and `Sidebar` is its Panel. `side` is `left` or `right` (or `start` and `end`) and `collapsible` is `offcanvas` (hidden when closed) or `icon` (a rail of icons) on the provider; `variant` is `sidebar`, `floating` or `inset` on `Sidebar`, and `collapsible="none"` makes it a plain column. `defaultOpen`, or `open` with `onOpenChange`, set the state on wide screens; `drawerOpen` does for the drawer, which is on below 768px (`drawerQuery`). `shortcut` is `Mod+B` (`null` turns it off), `storageKey` keeps the state in a cookie or local storage, and `width`, `defaultWidth`, `minWidth` and `maxWidth` size it. Before hydration the sidebar is hidden under 768px; with `drawerQuery={null}` or another query, override that with `class` on `Sidebar`.
 
+Put `<SidebarResizeHandle />` inside `Sidebar` to resize the panel. Put `<SidebarSwipeArea />` beside the panel inside `SidebarProvider` to open it from the edge on mobile.
+
 ## Examples
 
 | Example | Shows                                                                |

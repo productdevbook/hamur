@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonVariants } from './button.tsx'
 import type * as React from 'react'
 import { Popover as PopoverPrimitive } from '@hamur/ui-react/popover'
 import {
@@ -87,4 +88,25 @@ function PopoverDescription({ className, ...props }: PopoverPrimitive.Descriptio
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+function PopoverClose({
+  className,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Close>) {
+  return (
+    <PopoverPrimitive.Close
+      data-slot="popover-close"
+      className={cn(buttonVariants(), className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

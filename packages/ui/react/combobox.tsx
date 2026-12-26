@@ -21,6 +21,8 @@ import {
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
   comboboxTriggerIconClassName,
+  comboboxStatusClassName,
+  comboboxRowClassName,
 } from '../styles/combobox.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -318,7 +320,32 @@ function useComboboxAnchor() {
   return React.useRef<HTMLDivElement | null>(null)
 }
 
+function ComboboxStatus({
+  className,
+  ...props
+}: React.ComponentProps<typeof ComboboxPrimitive.Status>) {
+  return (
+    <ComboboxPrimitive.Status
+      data-slot="combobox-status"
+      className={cn(comboboxStatusClassName, className)}
+      {...props}
+    />
+  )
+}
+
+function ComboboxRow({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Row>) {
+  return (
+    <ComboboxPrimitive.Row
+      data-slot="combobox-row"
+      className={cn(comboboxRowClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  ComboboxRow,
+  ComboboxStatus,
   Combobox,
   ComboboxInput,
   ComboboxContent,

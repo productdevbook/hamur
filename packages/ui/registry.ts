@@ -241,6 +241,7 @@ function themeEntry(color: string, title: string, version: string): RegistryEntr
 
 /** The parts beside the root of Dropdown Menu and Context Menu (Menubar adds `menu`). */
 const menuParts = [
+  'link-item',
   'checkbox-item',
   'content',
   'group',
@@ -364,7 +365,7 @@ export const registry: RegistryEntry[] = [
     name: 'breadcrumb',
     title: 'Breadcrumb',
     // 0.1.1: the headless Breadcrumb; `BreadcrumbPage` drops `role` and `aria-disabled`.
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['ellipsis', 'item', 'link', 'list', 'page', 'separator'],
   }),
@@ -491,9 +492,11 @@ export const registry: RegistryEntry[] = [
     // positioner align start and sideOffset 6 through provideDefaultInputs. 0.1.4: ComboboxInput
     // names its input `input-group-control` over Base UI's `data-slot` (decision 90). The version
     // is per item, so every framework rises.
-    version: '0.1.12',
+    version: '0.1.13',
     base: true,
     parts: [
+      'row',
+      'status',
       'chip',
       'chips',
       'chips-input',
@@ -519,10 +522,11 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'field',
     title: 'Field',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     cva: true,
     parts: [
+      'item',
       'content',
       'description',
       'error',
@@ -576,10 +580,11 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.5',
+    version: '0.1.6',
     title: 'Popover',
     base: true,
-    parts: ['content', 'description', 'header', 'title', 'trigger'],
+    registryDependencies: ['button'],
+    parts: ['close', 'content', 'description', 'header', 'title', 'trigger'],
   }),
   styleItem({
     name: 'tooltip',
@@ -598,21 +603,21 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'dropdown-menu',
     title: 'Dropdown Menu',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
-    parts: menuParts,
+    parts: [...menuParts, 'input', 'list', 'clear', 'empty'].toSorted(),
   }),
   styleItem({
     name: 'context-menu',
     title: 'Context Menu',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     parts: menuParts,
   }),
   styleItem({
     name: 'menubar',
     title: 'Menubar',
-    version: '0.1.5',
+    version: '0.1.6',
     base: true,
     parts: [...menuParts, 'menu'].toSorted(),
     registryDependencies: ['dropdown-menu'],
@@ -694,11 +699,13 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'toast',
     title: 'Toast',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     // `toaster`: the Toaster that React's file exports, its own file in Vue and Svelte as in
     // shadcn-vue and shadcn-svelte (`Toaster.vue`, `toaster.svelte`).
     parts: [
+      'arrow',
+      'positioner',
       'action',
       'close',
       'content',
@@ -715,9 +722,10 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'drawer',
     title: 'Drawer',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: [
+      'swipe-area',
       'close',
       'content',
       'description',
@@ -772,10 +780,12 @@ export const registry: RegistryEntry[] = [
     // `SidebarGroupTrigger`, `SidebarSubmenu` and `SidebarSubmenuTrigger` are new. Angular's file
     // exports the classes behind `Sidebar` and `SidebarMenuButton`, which a consumer's `ngc`
     // imports (NG3004).
-    version: '0.2.1',
+    version: '0.2.2',
     base: true,
     cva: true,
     parts: [
+      'swipe-area',
+      'resize-handle',
       'content',
       // Svelte's internal `sidebar-context.svelte` (not exported from index.ts): the component the
       // provider's `render` snippet renders to provide the sidebar context, and `useSidebar`'s
@@ -817,8 +827,8 @@ export const registry: RegistryEntry[] = [
     name: 'carousel',
     title: 'Carousel',
     // 0.1.1: the headless Carousel replaces Embla; `CarouselAutoplayControl` is new.
-    version: '0.1.6',
-    parts: ['autoplay-control', 'content', 'item', 'next', 'previous'],
+    version: '0.1.7',
+    parts: ['tab', 'tab-list', 'autoplay-control', 'content', 'item', 'next', 'previous'],
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue', cva],

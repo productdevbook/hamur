@@ -30,6 +30,10 @@ import {
   dropdownMenuSubContentClassName,
   dropdownMenuSubTriggerClassName,
   dropdownMenuSubTriggerIconClassName,
+  dropdownMenuInputClassName,
+  dropdownMenuListClassName,
+  dropdownMenuClearClassName,
+  dropdownMenuEmptyClassName,
 } from '../styles/dropdown-menu.ts'
 import { cn } from '../styles/utils.ts'
 
@@ -275,7 +279,70 @@ function DropdownMenuShortcut(props: ComponentProps<'span'>) {
   )
 }
 
+function DropdownMenuLinkItem(props: ComponentProps<typeof MenuPrimitive.LinkItem>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="dropdown-menu-link-item"
+      class={cn(dropdownMenuItemClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+const DropdownMenuFilterProvider = MenuPrimitive.FilterProvider
+
+function DropdownMenuInput(props: ComponentProps<typeof MenuPrimitive.Input>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.Input
+      data-slot="dropdown-menu-input"
+      class={cn(dropdownMenuInputClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DropdownMenuList(props: ComponentProps<typeof MenuPrimitive.List>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.List
+      data-slot="dropdown-menu-list"
+      class={cn(dropdownMenuListClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DropdownMenuClear(props: ComponentProps<typeof MenuPrimitive.Clear>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.Clear
+      data-slot="dropdown-menu-clear"
+      class={cn(dropdownMenuClearClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DropdownMenuEmpty(props: ComponentProps<typeof MenuPrimitive.Empty>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.Empty
+      data-slot="dropdown-menu-empty"
+      class={cn(dropdownMenuEmptyClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  DropdownMenuEmpty,
+  DropdownMenuClear,
+  DropdownMenuList,
+  DropdownMenuInput,
+  DropdownMenuFilterProvider,
+  DropdownMenuLinkItem,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,

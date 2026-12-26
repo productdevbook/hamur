@@ -6,6 +6,8 @@ A panel that slides in from an edge of the screen and can be swiped away.
 
 `Drawer` holds `DrawerTrigger` and `DrawerContent`; put `DrawerHeader`, `DrawerTitle`, `DrawerDescription`, `DrawerFooter` and `DrawerClose` inside the content. `swipeDirection` (`down` by default) picks the edge, `snapPoints` gives it stops, and `showSwipeHandle` draws the handle. Swiping, snap points and focus come from the headless [Drawer](/docs/drawer).
 
+Place `<DrawerSwipeArea />` beside `DrawerTrigger` inside `Drawer` to open the drawer from its edge.
+
 ## Examples
 
 | Example | Shows                        |

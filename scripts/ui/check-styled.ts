@@ -160,3 +160,33 @@ if (!check || check === 'labels') {
   }
   assert.deepEqual(missing, [])
 }
+
+if (!check || check === 'parts') {
+  const missing: string[] = []
+  const parts = {
+    'dropdown-menu': ['LinkItem', 'FilterProvider', 'Input', 'List', 'Clear', 'Empty'],
+    'context-menu': ['LinkItem'],
+    menubar: ['LinkItem'],
+    sidebar: ['ResizeHandle', 'SwipeArea'],
+    drawer: ['SwipeArea'],
+    popover: ['Close'],
+    carousel: ['TabList', 'Tab'],
+    field: ['Item', 'Validity'],
+    breadcrumb: ['Collection'],
+    combobox: ['Status', 'Row'],
+    toast: ['Positioner', 'Arrow'],
+  }
+  for (const fw of libraries) {
+    for (const [id, suffixes] of Object.entries(parts)) {
+      const prefix = id
+        .split('-')
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join('')
+      const names = exportedNames(item(fw, id).files)
+      for (const suffix of suffixes) {
+        if (!names.includes(prefix + suffix)) missing.push(fw + ' ' + prefix + suffix)
+      }
+    }
+  }
+  assert.deepEqual(missing, [])
+}

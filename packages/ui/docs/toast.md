@@ -6,6 +6,8 @@ A short message that stacks at the edge of the screen and leaves on its own, by 
 
 Render `Toaster` once near the root of the app, then call `toast.add({ title, description })` from anywhere. `type` (`success`, `info`, `warning`, `error`, `loading`) picks the icon, and `actionProps` adds an action button. Stacking, timeouts, swipe to dismiss and the live region come from the headless [Toast](/docs/toast).
 
+For anchored feedback in a custom viewport, wrap `<Toast toast={item}>…</Toast>` in `<ToastPositioner toast={item} anchor={button}>` and put `<ToastArrow />` inside the positioner.
+
 ## Examples
 
 | Example | Shows                       |

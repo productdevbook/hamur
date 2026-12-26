@@ -24,6 +24,8 @@ import {
   toastTextClassName,
   toastTitleClassName,
   toastViewportClassName,
+  toastPositionerClassName,
+  toastArrowClassName,
 } from '../styles/toast.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -265,7 +267,31 @@ function Toaster(props: ToastProviderProps) {
 const createToastManager = ToastPrimitive.createToastManager
 const useToastManager = ToastPrimitive.useToastManager
 
+function ToastPositioner(props: ComponentProps<typeof ToastPrimitive.Positioner>) {
+  const rest = omit(props, 'class')
+  return (
+    <ToastPrimitive.Positioner
+      data-slot="toast-positioner"
+      class={cn(toastPositionerClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function ToastArrow(props: ComponentProps<typeof ToastPrimitive.Arrow>) {
+  const rest = omit(props, 'class')
+  return (
+    <ToastPrimitive.Arrow
+      data-slot="toast-arrow"
+      class={cn(toastArrowClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  ToastArrow,
+  ToastPositioner,
   Toaster,
   Toast,
   ToastAction,

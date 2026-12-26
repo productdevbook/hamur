@@ -25,7 +25,9 @@ import {
   ComboboxPopup as ComboboxPopupPrimitive,
   ComboboxPositioner as ComboboxPositionerPrimitive,
   ComboboxRoot as ComboboxRootPrimitive,
+  ComboboxRow as ComboboxRowPrimitive,
   ComboboxSeparator as ComboboxSeparatorPrimitive,
+  ComboboxStatus as ComboboxStatusPrimitive,
   ComboboxTrigger as ComboboxTriggerPrimitive,
   ComboboxValue as ComboboxValuePrimitive,
   provideDefaultInputs,
@@ -49,6 +51,8 @@ import {
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
   comboboxTriggerIconClassName,
+  comboboxStatusClassName,
+  comboboxRowClassName,
 } from '../../styles/combobox.ts'
 import { cn } from '../../styles/utils.ts'
 import { Button } from '../button/button.ts'
@@ -533,7 +537,29 @@ function useComboboxAnchor(): ComboboxAnchor {
   return { current: null }
 }
 
+@Directive({
+  selector: '[uiComboboxStatus]',
+  hostDirectives: [{ directive: ComboboxStatusPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-status', '[class]': 'computedClass()' },
+})
+class ComboboxStatus {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(comboboxStatusClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiComboboxRow]',
+  hostDirectives: [{ directive: ComboboxRowPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'combobox-row', '[class]': 'computedClass()' },
+})
+class ComboboxRow {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(comboboxRowClassName, this.userClass()))
+}
+
 export {
+  ComboboxRow,
+  ComboboxStatus,
   Combobox,
   ComboboxInput,
   ComboboxContent,

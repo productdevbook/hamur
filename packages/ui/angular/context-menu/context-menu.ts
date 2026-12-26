@@ -7,6 +7,7 @@ import {
   MenuGroup as MenuGroupPrimitive,
   MenuGroupLabel as MenuGroupLabelPrimitive,
   MenuItem as MenuItemPrimitive,
+  MenuLinkItem as MenuLinkItemPrimitive,
   MenuPopup as MenuPopupPrimitive,
   MenuPortal as MenuPortalPrimitive,
   MenuPositioner as MenuPositionerPrimitive,
@@ -420,7 +421,23 @@ class ContextMenuShortcut {
   )
 }
 
+@Directive({
+  selector: '[uiContextMenuLinkItem]',
+  hostDirectives: [
+    {
+      directive: MenuLinkItemPrimitive,
+      inputs: ['label', 'closeOnClick', 'id', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'context-menu-link-item', '[class]': 'computedClass()' },
+})
+class ContextMenuLinkItem {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(contextMenuItemClassName, this.userClass()))
+}
+
 export {
+  ContextMenuLinkItem,
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,

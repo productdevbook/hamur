@@ -8,6 +8,8 @@ A menu that opens at the pointer on a right click, or on a long press by touch.
 
 Pass `positionerProps` to `ContextMenuContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Inside the content, use `<ContextMenuLinkItem href="/settings">Settings</ContextMenuLinkItem>` for a destination.
+
 ## Examples
 
 | Example | Shows                                                                |

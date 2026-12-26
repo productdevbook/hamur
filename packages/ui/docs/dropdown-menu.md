@@ -8,6 +8,10 @@ A menu of actions or options that a button opens.
 
 Pass `positionerProps` to `DropdownMenuContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Use `<DropdownMenuLinkItem href="/settings">Settings</DropdownMenuLinkItem>` for a destination.
+
+For search, wrap `DropdownMenu` in `DropdownMenuFilterProvider`. In the content, place `<DropdownMenuInput aria-label="Filter actions" />` and `<DropdownMenuClear>Clear</DropdownMenuClear>` before a `DropdownMenuList` of items and follow it with `<DropdownMenuEmpty>No results</DropdownMenuEmpty>`.
+
 ## Examples
 
 | Example     | Shows                                                 |

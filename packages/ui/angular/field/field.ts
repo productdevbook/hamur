@@ -2,8 +2,10 @@ import { Component, Directive, ElementRef, computed, input, viewChild } from '@a
 import {
   FieldDescription as FieldDescriptionPrimitive,
   FieldError as FieldErrorPrimitive,
+  FieldItem as FieldItemPrimitive,
   FieldLabel as FieldLabelPrimitive,
   FieldRoot as FieldRootPrimitive,
+  FieldValidity as FieldValidityPrimitive,
   unstable_provideOptionalFieldRoot,
 } from '@hamur/ui-angular/field'
 import {
@@ -24,6 +26,7 @@ import {
   fieldSetClassName,
   fieldTitleClassName,
   fieldVariants,
+  fieldItemClassName,
 } from '../../styles/field.ts'
 import { cn } from '../../styles/utils.ts'
 import { Label } from '../label/label.ts'
@@ -226,7 +229,22 @@ class FieldError {
   protected readonly computedClass = computed(() => cn(fieldErrorClassName, this.userClass()))
 }
 
+@Directive({
+  selector: '[uiFieldItem]',
+  hostDirectives: [{ directive: FieldItemPrimitive, inputs: ['disabled', 'className', 'styleFn'] }],
+  host: { 'data-slot': 'field-item', '[class]': 'computedClass()' },
+})
+class FieldItem {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(fieldItemClassName, this.userClass()))
+}
+
+@Directive({ selector: 'ng-template[uiFieldValidity]' })
+class FieldValidity extends FieldValidityPrimitive {}
+
 export {
+  FieldValidity,
+  FieldItem,
   Field,
   FieldLabel,
   FieldDescription,

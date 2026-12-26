@@ -267,7 +267,21 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<'span
   )
 }
 
+function ContextMenuLinkItem({
+  className,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.LinkItem>) {
+  return (
+    <ContextMenuPrimitive.LinkItem
+      data-slot="context-menu-link-item"
+      className={cn(contextMenuItemClassName, className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  ContextMenuLinkItem,
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,

@@ -29,3 +29,5 @@ type ComboboxAnchor = HTMLElement | { $el: HTMLElement | null } | null
 export function useComboboxAnchor(): ShallowRef<ComboboxAnchor> {
   return shallowRef<ComboboxAnchor>(null)
 }
+export { default as ComboboxStatus } from './ComboboxStatus.vue'
+export { default as ComboboxRow } from './ComboboxRow.vue'

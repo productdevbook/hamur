@@ -38,6 +38,8 @@ import {
   comboboxSeparatorClassName,
   comboboxTriggerClassName,
   comboboxTriggerIconClassName,
+  comboboxStatusClassName,
+  comboboxRowClassName,
 } from '../styles/combobox.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
@@ -350,7 +352,31 @@ function useComboboxAnchor() {
   return { current: null as HTMLDivElement | null }
 }
 
+function ComboboxStatus(props: ComponentProps<typeof ComboboxPrimitive.Status>) {
+  const rest = omit(props, 'class')
+  return (
+    <ComboboxPrimitive.Status
+      data-slot="combobox-status"
+      class={cn(comboboxStatusClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function ComboboxRow(props: ComponentProps<typeof ComboboxPrimitive.Row>) {
+  const rest = omit(props, 'class')
+  return (
+    <ComboboxPrimitive.Row
+      data-slot="combobox-row"
+      class={cn(comboboxRowClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  ComboboxRow,
+  ComboboxStatus,
   Combobox,
   ComboboxInput,
   ComboboxContent,

@@ -1,10 +1,12 @@
 import { Component, Directive, computed, input } from '@angular/core'
 import {
   ToastAction as ToastActionPrimitive,
+  ToastArrow as ToastArrowPrimitive,
   ToastClose as ToastClosePrimitive,
   ToastContent as ToastContentPrimitive,
   ToastDescription as ToastDescriptionPrimitive,
   ToastPortal as ToastPortalPrimitive,
+  ToastPositioner as ToastPositionerPrimitive,
   ToastProvider as ToastProviderPrimitive,
   ToastRoot as ToastPrimitive,
   ToastTitle as ToastTitlePrimitive,
@@ -25,6 +27,8 @@ import {
   toastTextClassName,
   toastTitleClassName,
   toastViewportClassName,
+  toastPositionerClassName,
+  toastArrowClassName,
 } from '../../styles/toast.ts'
 import { cn } from '../../styles/utils.ts'
 import { Button, buttonVariants } from '../button/button.ts'
@@ -340,7 +344,50 @@ class Toaster {
   protected readonly portalAttrs = { 'data-slot': 'toast-portal' }
 }
 
+@Directive({
+  selector: '[uiToastPositioner]',
+  hostDirectives: [
+    {
+      directive: ToastPositionerPrimitive,
+      inputs: [
+        'anchor',
+        'positionMethod',
+        'side',
+        'sideOffset',
+        'align',
+        'alignOffset',
+        'collisionBoundary',
+        'collisionPadding',
+        'sticky',
+        'arrowPadding',
+        'disableAnchorTracking',
+        'collisionAvoidance',
+        'toast',
+        'className',
+        'styleFn',
+      ],
+    },
+  ],
+  host: { 'data-slot': 'toast-positioner', '[class]': 'computedClass()' },
+})
+class ToastPositioner {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(toastPositionerClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiToastArrow]',
+  hostDirectives: [{ directive: ToastArrowPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'toast-arrow', '[class]': 'computedClass()' },
+})
+class ToastArrow {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(toastArrowClassName, this.userClass()))
+}
+
 export {
+  ToastArrow,
+  ToastPositioner,
   Toaster,
   Toast,
   ToastAction,

@@ -235,7 +235,19 @@ function MenubarSubContent(props: ComponentProps<typeof DropdownMenuSubContent>)
   )
 }
 
+function MenubarLinkItem(props: ComponentProps<typeof MenuPrimitive.LinkItem>) {
+  const rest = omit(props, 'class')
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="menubar-link-item"
+      class={cn(menubarItemClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
 export {
+  MenubarLinkItem,
   Menubar,
   MenubarCheckboxItem,
   MenubarContent,

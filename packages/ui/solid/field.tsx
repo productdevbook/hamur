@@ -23,6 +23,7 @@ import {
   fieldSetClassName,
   fieldTitleClassName,
   fieldVariants,
+  fieldItemClassName,
 } from '../styles/field.ts'
 import { cn } from '../styles/utils.ts'
 import { Label } from './label.tsx'
@@ -151,7 +152,22 @@ function FieldError(props: FieldErrorProps) {
   )
 }
 
+function FieldItem(props: ComponentProps<typeof FieldPrimitive.Item>) {
+  const rest = omit(props, 'class')
+  return (
+    <FieldPrimitive.Item
+      data-slot="field-item"
+      class={cn(fieldItemClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+const FieldValidity = FieldPrimitive.Validity
+
 export {
+  FieldValidity,
+  FieldItem,
   Field,
   FieldLabel,
   FieldDescription,

@@ -1,5 +1,7 @@
+import { buttonVariants } from '../button/button.ts'
 import { Component, Directive, computed, input } from '@angular/core'
 import {
+  PopoverClose as PopoverClosePrimitive,
   PopoverDescription as PopoverDescriptionPrimitive,
   PopoverPopup as PopoverPopupPrimitive,
   PopoverPositioner as PopoverPositionerPrimitive,
@@ -147,4 +149,27 @@ class PopoverDescription {
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+@Directive({
+  selector: '[uiPopoverClose]',
+  hostDirectives: [
+    {
+      directive: PopoverClosePrimitive,
+      inputs: ['disabled', 'nativeButton', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'popover-close', '[class]': 'computedClass()' },
+})
+class PopoverClose {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+  protected readonly computedClass = computed(() => cn(buttonVariants(), this.userClass()))
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

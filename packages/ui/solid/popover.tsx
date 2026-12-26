@@ -1,3 +1,4 @@
+import { buttonVariants } from './button.tsx'
 import { omit } from 'solid-js'
 import type { ComponentProps } from '@solidjs/web'
 import { Popover as PopoverPrimitive } from '@hamur/ui-solid/popover'
@@ -92,4 +93,23 @@ function PopoverDescription(props: PopoverDescriptionProps) {
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+function PopoverClose(props: ComponentProps<typeof PopoverPrimitive.Close>) {
+  const rest = omit(props, 'class')
+  return (
+    <PopoverPrimitive.Close
+      data-slot="popover-close"
+      class={cn(buttonVariants(), props.class)}
+      {...rest}
+    />
+  )
+}
+
+export {
+  PopoverClose,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+}

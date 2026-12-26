@@ -49,3 +49,7 @@ export const comboboxChipRemoveClassName = '-ml-1 opacity-50 hover:opacity-100'
 export const comboboxChipInputClassName = 'min-w-16 flex-1 outline-none'
 
 export const comboboxTriggerLabelClassName = 'text-sm font-medium'
+
+export const comboboxStatusClassName = 'px-3 py-2 text-xs text-muted-foreground empty:p-0'
+
+export const comboboxRowClassName = 'flex gap-1'

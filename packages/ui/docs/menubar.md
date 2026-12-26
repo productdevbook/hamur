@@ -8,6 +8,8 @@ A row of menus, as a desktop application has at the top of its window.
 
 Pass `positionerProps` to `MenubarContent` to set the anchor, collision boundary, padding or sticky positioning. For example, use `{ collisionPadding: 12, sticky: true }` to leave space at the edge.
 
+Inside the content, use `<MenubarLinkItem href="/settings">Settings</MenubarLinkItem>` for a destination.
+
 ## Examples
 
 | Example | Shows                                                                    |
