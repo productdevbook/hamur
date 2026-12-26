@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2446 } from "../shared/diagnostics/texts/server.ts"
-import { createRouter, parsePattern, splitPath } from "../router/index.ts"
+import { createRouter, parsePattern, splitPath, type RequestPath } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { toEventHandler, type EventHandler } from "./handler.ts"
 import type { StandardJSONSchemaV1 } from "./standard-schema.ts"
@@ -50,7 +50,7 @@ export interface ServerRouter {
   /** Throws `MalformedPathError` for a bad escape, like the page router. */
   match(pathname: string, method: string): ServerRouteMatch | undefined
   /** The route pattern of a path with its params and its routes by method (`*` is a method-less handler), whatever the request method. */
-  at(pathname: string): ServerPathMatch | undefined
+  at(pathname: string, shared?: RequestPath): ServerPathMatch | undefined
 }
 
 export interface ServerPathMatch {
@@ -72,10 +72,10 @@ export function createServerRouter(routes: LazyServerRoute[], baseURL = "/"): Se
     }
     methods.set(route.method ?? ANY, route)
   }
-  const at = (pathname: string): ServerPathMatch | undefined => {
+  const at = (pathname: string, shared?: RequestPath): ServerPathMatch | undefined => {
     const path = stripBase(pathname, baseURL)
     if (path === undefined || byPath.size === 0) return undefined
-    const match = router.match(path)
+    const match = router.match(path, shared)
     return match && { path: match.data.path, methods: match.data.methods, params: match.params }
   }
   return {

@@ -5,7 +5,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { createRouter, expandOptional } from "../router/index.ts"
+import { createRouter, expandOptional, type RequestPath } from "../router/index.ts"
 import { deciding } from "./deciding.ts"
 import { inMatcherOrder, matchersOf, matching, strictMismatch } from "./params.ts"
 import {
@@ -199,7 +199,7 @@ export { setRouteMatching, type RouteMatching } from "./params.ts"
 export type AppRuleOf = (path: string) => AppRule
 
 export interface RouteTable {
-  match(pathname: string): TableMatch | undefined
+  match(pathname: string, shared?: RequestPath): TableMatch | undefined
 }
 
 const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
@@ -326,10 +326,10 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
     for (const path of expandOptional(entry.alias ?? route.path)) router.insert(path, entry, { matchers })
   }
   return {
-    match(pathname) {
+    match(pathname, shared) {
       const path = stripBase(pathname, baseURL)
       if (path === undefined || strictMismatch(path, strict)) return undefined
-      const match = router.match(path)
+      const match = router.match(path, shared)
       if (!match) return undefined
       const { chain, alias } = match.data
       const slots = matchSlots(chain, path)
