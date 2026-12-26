@@ -5,7 +5,8 @@ import type { Handler } from "../app/server-function.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { createEvent } from "../server/event.ts"
 import { defineHandler } from "./function.ts"
-import { checkJsonValue, routeReader, type JsonSafe, type RouteParams } from "./function-route.ts"
+import { toRecord } from "../shared/entries.ts"
+import { checkJsonValue, queryOf, routeReader, type JsonSafe, type RouteParams } from "./function-route.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 const same = <T extends true>(): T | void => {}
@@ -374,4 +375,33 @@ test("flat record validation checks string keys and values and rejects nonfinite
     "result[0] empty",
     "result[0] score",
   ])
+})
+
+test("plain query fields keep empty names, repeated values and the first equals sign", () => {
+  const url = "https://example.test/items?&flag&&=one&a=b=c&flag=2&=two&flag&0=zero&.x_~-#ignored=1"
+  const first = queryOf(url, () => {
+    throw new Error("Plain fields should not need the platform decoder")
+  })
+  expect(first).toEqual({ flag: ["", "2", ""], "": ["one", "two"], a: "b=c", 0: "zero", ".x_~-": "" })
+  expect(queryOf(url)?.flag).not.toBe(first?.flag)
+  expect(queryOf("https://example.test/items?")).toEqual({})
+  expect(queryOf("https://example.test/items#?q=a")).toBeUndefined()
+})
+
+test("route queries match the platform reader across decoding and size boundaries", () => {
+  for (const text of [
+    "a=1&__proto__=x&__proto__=y&constructor=z&toString",
+    "q=a+b&q=a%2Bb&%71=c&bad=%FF",
+    "a=1&b=2&c=3&a=4&b=5&a=6",
+    "?a=b&b=?",
+    "q=☃",
+    "x=1&".repeat(256),
+    "x=1&".repeat(256) + "x",
+  ]) {
+    const expected = toRecord(new URLSearchParams("?" + text))
+    const record = queryOf("https://example.test/?" + text)!
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype)
+    expect(Reflect.ownKeys(record)).toEqual(Reflect.ownKeys(expected))
+    expect(Object.getOwnPropertyDescriptors(record)).toEqual(Object.getOwnPropertyDescriptors(expected))
+  }
 })

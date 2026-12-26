@@ -95,12 +95,34 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 export type QueryRecord = (params: URLSearchParams) => Record<string, string | string[]>
 
+// Only unescaped fields can be read verbatim. Bound the temporary split array even for runs of "&".
+function plainQuery(text: string): Record<string, string | string[]> | undefined {
+  if (text.length > 1024 || /[^a-zA-Z0-9._~=&-]/.test(text)) return
+  const fields: Record<string, string | string[]> = {}
+  for (const field of text.split("&")) {
+    if (!field) continue
+    const equal = field.indexOf("=")
+    const key = equal < 0 ? field : field.slice(0, equal)
+    const value = equal < 0 ? "" : field.slice(equal + 1)
+    if (!(key in fields)) fields[key] = value
+    else {
+      // Leave inherited names to the reader that defines own properties.
+      if (!Object.hasOwn(fields, key)) return
+      const previous = fields[key]!
+      if (typeof previous === "string") fields[key] = [previous, value]
+      else previous.push(value)
+    }
+  }
+  return fields
+}
+
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
 export function queryOf(url: string, read: QueryRecord = toRecord): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
   if (start === -1 || (hash !== -1 && hash < start)) return undefined
-  return read(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
+  const text = url.slice(start, hash === -1 ? undefined : hash)
+  return plainQuery(text.slice(1)) ?? read(new URLSearchParams(text))
 }
 
 function refused(event: HamurEvent): never {
