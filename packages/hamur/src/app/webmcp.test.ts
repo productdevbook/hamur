@@ -454,3 +454,17 @@ test("a schema without ~standard.jsonSchema fails defineTool, and an issue witho
   })
   await expect(tool.execute({} as never, {} as never)).rejects.toThrow('Invalid input for WebMCP tool "y": bad')
 })
+
+test("reports a UI name conflict at registration and keeps unrelated tools", async () => {
+  globals.document = Object.assign(new EventTarget(), { modelContext: modelContext() })
+  document.addEventListener("hamur:webmcp-register", (event) => {
+    if ((event as CustomEvent).detail === "ui.act") event.preventDefault()
+  })
+  const app = makeApp()
+  const off = installTools(app, [record("ui.act"), record("search")])
+  await mount(app)
+  await flush()
+  expect(registered.map((entry) => entry.tool.name)).toEqual(["search"])
+  expect(errors.mock.calls.flat().map(String).join(" ")).toContain("All three UI tools were withdrawn")
+  off()
+})

@@ -101,6 +101,11 @@ function registerOne(
     logClient("error", new Error(`WebMCP tool "${name}" was not registered: ${reasonMessage(reason)}`))
   }
   try {
+    if (
+      document.dispatchEvent?.(new CustomEvent("hamur:webmcp-register", { cancelable: true, detail: name })) === false
+    ) {
+      throw new Error("name conflicts with the UI bridge. All three UI tools were withdrawn")
+    }
     Promise.resolve(
       modelContext.registerTool!.call(
         modelContext,
