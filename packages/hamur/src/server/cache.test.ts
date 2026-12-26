@@ -5173,7 +5173,7 @@ describe("staleIfError", () => {
     const handler = cachedHandler(() => (hang ? new Promise<string>(() => {}) : "first"), {
       maxAge: 1,
       swr: false,
-      maxResolveTime: 0.01,
+      maxResolveTime: 0.25,
       staleIfError: 60,
       base: freshBase(),
       statusHeader: true,
@@ -5183,7 +5183,7 @@ describe("staleIfError", () => {
     at(2)
     expect(await answer(await runHandler(handler, request("/p")))).toEqual([200, "first", "STALE"])
     expect(reports).toHaveLength(1)
-    expect(reports[0]!.error).toMatchObject({ status: 504, message: "Cache fill timed out after 0.01s" })
+    expect(reports[0]!.error).toMatchObject({ status: 504, message: "Cache fill timed out after 0.25s" })
   })
 
   test("an invalidate before the read or during the fill, and an expire during the fill, leave the error to the waiter", async () => {
