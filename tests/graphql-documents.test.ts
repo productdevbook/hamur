@@ -162,12 +162,18 @@ test("schema errors and operation errors are reported as two blocks, in a build 
 })
 
 test("an operation exported under a reserved word keeps its name", async () => {
+  const names = ["delete", "eval", "arguments", "setGraphQLEndpoint"]
   const hamur = await createContext({
-    rootDir: await prepare(CONFIG("true"), { "app/graphql/posts.graphql": "query delete { posts { id } }\n" }),
+    rootDir: await prepare(CONFIG("true"), {
+      "app/graphql/posts.graphql": names.map((name) => `query ${name} { posts { id } }\n`).join(""),
+    }),
   })
-  const source = await hamur.vfs.source("#hamur/graphql-operations", "client")
-  expect(source).toContain("const operation$delete = {")
-  expect(source).toContain("export { operation$delete as delete };")
+  const source = (await hamur.vfs.source("#hamur/graphql-operations", "client"))!
+  for (const name of names) {
+    expect(source).toContain(`const operation$${name} = {`)
+    expect(source).toContain(`operation$${name} as ${name}`)
+  }
+  expect(() => new Bun.Transpiler({ loader: "js" }).transformSync(source)).not.toThrow()
 })
 
 test("operation errors fail the build with file, line and column", async () => {
