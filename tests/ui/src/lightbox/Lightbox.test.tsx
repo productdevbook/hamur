@@ -3,6 +3,8 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { setReducedMotion, stubReducedMotion } from '../neutral/media'
+import { realWait } from '../neutral/timing'
+import { setPageHidden } from '../neutral/visibility'
 import { Gallery, ITEMS, byId, drag, key, loaded, reasons } from './fixtures'
 
 /**
@@ -202,6 +204,24 @@ describe('Lightbox', () => {
       await setReducedMotion(true)
       expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
       expect(byId('popup')).not.toHaveAttribute('data-playing')
+    })
+
+    it('holds a slideshow opened on a hidden page until the page is shown', async () => {
+      await setPageHidden(true)
+      onTestFinished(() => setPageHidden(null))
+      const onValueChange = vi.fn()
+      const rootProps = {
+        defaultOpen: true,
+        defaultPlaying: true,
+        autoplayInterval: 40,
+        onValueChange,
+      }
+      await render(<Gallery rootProps={rootProps} />)
+      await realWait(120)
+      expect(played(onValueChange)).toBe(0)
+
+      await setPageHidden(false)
+      await waitFor(() => expect(played(onValueChange)).toBeGreaterThan(0))
     })
 
     it('goes on after onValueChange cancels a change', async () => {

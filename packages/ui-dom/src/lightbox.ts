@@ -1657,14 +1657,12 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       () => set('fullscreen', doc.fullscreenElement != null && doc.fullscreenElement === popup),
       { signal: listeners.signal },
     )
-    doc.addEventListener(
-      'visibilitychange',
-      () => {
-        hidden = doc.visibilityState === 'hidden'
-        armTimer()
-      },
-      { signal: listeners.signal },
-    )
+    const syncVisibility = () => {
+      hidden = doc.visibilityState === 'hidden'
+      armTimer()
+    }
+    syncVisibility()
+    doc.addEventListener('visibilitychange', syncVisibility, { signal: listeners.signal })
     const stopWatcher = watchClose(element)
     const win = ownerWindow(element)
     const motion = createMediaQuerySource('(prefers-reduced-motion: reduce)', {
