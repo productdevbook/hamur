@@ -80,7 +80,8 @@ export function requestOTPFormSubmit(options: {
   let formElement = options.hiddenInput?.form ?? options.firstInput?.form ?? null
 
   if (options.formId) {
-    const associatedElement = ownerDocument(options.root).getElementById(options.formId)
+    const root = options.root?.getRootNode() ?? ownerDocument(options.root)
+    const associatedElement = (root as Document | ShadowRoot).getElementById?.(options.formId)
     if (associatedElement?.tagName === 'FORM') {
       formElement = associatedElement as HTMLFormElement
     }
