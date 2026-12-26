@@ -385,8 +385,8 @@
         "@angular/core": "^22.3.0",
         "@angular/platform-browser": "^22.3.0",
         "@angular/platform-server": "^22.3.0",
-        "@hamur/adapter-angular": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-angular": "0.8.1",
+        "hamur": "0.8.1",
         "rxjs": "^7.8.2",
       },
       "devDependencies": {
@@ -397,9 +397,9 @@
     "examples/auth": {
       "name": "auth",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "@hamur/auth": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "@hamur/auth": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -413,10 +413,10 @@
     "examples/content-i18n": {
       "name": "content-i18n",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "@hamur/content": "0.8.0",
-        "@hamur/i18n": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "@hamur/content": "0.8.1",
+        "@hamur/i18n": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -426,8 +426,8 @@
     "examples/data-preact": {
       "name": "data-preact",
       "dependencies": {
-        "@hamur/adapter-preact": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-preact": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@tanstack/preact-query": "^5.108.4",
@@ -440,8 +440,8 @@
     "examples/data-react": {
       "name": "data-react",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@tanstack/react-query": "^5.108.4",
@@ -458,8 +458,8 @@
     "examples/data-solid": {
       "name": "data-solid",
       "dependencies": {
-        "@hamur/adapter-solid": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-solid": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@babel/core": "^8.1.4",
@@ -475,8 +475,8 @@
     "examples/data-svelte": {
       "name": "data-svelte",
       "dependencies": {
-        "@hamur/adapter-svelte": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-svelte": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@tanstack/svelte-query": "^6.4.7",
@@ -489,8 +489,8 @@
     "examples/data-vue": {
       "name": "data-vue",
       "dependencies": {
-        "@hamur/adapter-vue": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-vue": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@tanstack/vue-query": "^5.108.4",
@@ -504,8 +504,8 @@
     "examples/from-react-router": {
       "name": "from-react-router",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -519,13 +519,13 @@
     "examples/fumadocs": {
       "name": "fumadocs",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "@hamur/css": "0.8.0",
-        "@hamur/fumadocs": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "@hamur/css": "0.8.1",
+        "@hamur/fumadocs": "0.8.1",
         "fumadocs-core": "16.19.8",
         "fumadocs-mdx": "15.6.5",
         "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
-        "hamur": "0.8.0",
+        "hamur": "0.8.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -543,8 +543,8 @@
     "examples/graphql": {
       "name": "graphql",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -554,8 +554,8 @@
     "examples/html-basic": {
       "name": "html-basic",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -565,9 +565,9 @@
     "examples/i18n": {
       "name": "i18n",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "@hamur/i18n": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "@hamur/i18n": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -577,9 +577,9 @@
     "examples/monorepo": {
       "name": "monorepo",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "@hamur/seo": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "@hamur/seo": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -589,8 +589,8 @@
     "examples/observability": {
       "name": "observability",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -600,11 +600,11 @@
     "examples/polar": {
       "name": "polar",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "@hamur/auth": "0.8.0",
-        "@hamur/db": "0.8.0",
-        "@hamur/polar": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "@hamur/auth": "0.8.1",
+        "@hamur/db": "0.8.1",
+        "@hamur/polar": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -618,8 +618,8 @@
     "examples/preact-basic": {
       "name": "preact-basic",
       "dependencies": {
-        "@hamur/adapter-preact": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-preact": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -631,9 +631,9 @@
     "examples/qwik-basic": {
       "name": "qwik-basic",
       "dependencies": {
-        "@hamur/adapter-qwik": "0.8.0",
+        "@hamur/adapter-qwik": "0.8.1",
         "@qwik.dev/core": "2.0.0-rc.6",
-        "hamur": "0.8.0",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -643,8 +643,8 @@
     "examples/react-basic": {
       "name": "react-basic",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
@@ -659,8 +659,8 @@
     "examples/solid-basic": {
       "name": "solid-basic",
       "dependencies": {
-        "@hamur/adapter-solid": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-solid": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@babel/core": "^8.1.4",
@@ -675,8 +675,8 @@
     "examples/svelte-basic": {
       "name": "svelte-basic",
       "dependencies": {
-        "@hamur/adapter-svelte": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-svelte": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -688,8 +688,8 @@
     "examples/todo": {
       "name": "todo",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -703,9 +703,9 @@
     "examples/todo-db": {
       "name": "todo-db",
       "dependencies": {
-        "@hamur/adapter-react": "0.8.0",
-        "@hamur/db": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-react": "0.8.1",
+        "@hamur/db": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -719,8 +719,8 @@
     "examples/vue-basic": {
       "name": "vue-basic",
       "dependencies": {
-        "@hamur/adapter-vue": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-vue": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -732,8 +732,8 @@
     "examples/websocket-chat": {
       "name": "websocket-chat",
       "dependencies": {
-        "@hamur/adapter-html": "0.8.0",
-        "hamur": "0.8.0",
+        "@hamur/adapter-html": "0.8.1",
+        "hamur": "0.8.1",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -742,7 +742,7 @@
     },
     "packages/adapter-angular": {
       "name": "@hamur/adapter-angular",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@angular/forms": "22.3.2",
         "typescript": "6.0.3",
@@ -761,14 +761,14 @@
     },
     "packages/adapter-html": {
       "name": "@hamur/adapter-html",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/adapter-preact": {
       "name": "@hamur/adapter-preact",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -780,7 +780,7 @@
     },
     "packages/adapter-qwik": {
       "name": "@hamur/adapter-qwik",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -791,7 +791,7 @@
     },
     "packages/adapter-react": {
       "name": "@hamur/adapter-react",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
         "@types/react": "^19.3.0",
@@ -805,7 +805,7 @@
     },
     "packages/adapter-solid": {
       "name": "@hamur/adapter-solid",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -820,7 +820,7 @@
     },
     "packages/adapter-svelte": {
       "name": "@hamur/adapter-svelte",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
         "svelte": "^5.57.2",
@@ -828,7 +828,7 @@
     },
     "packages/adapter-vue": {
       "name": "@hamur/adapter-vue",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
       },
@@ -839,7 +839,7 @@
     },
     "packages/alpine": {
       "name": "@hamur/alpine",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "@types/alpinejs": "^3",
         "alpinejs": "^3",
@@ -848,7 +848,7 @@
     },
     "packages/auth": {
       "name": "@hamur/auth",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -888,14 +888,14 @@
     },
     "packages/blob": {
       "name": "@hamur/blob",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/cms": {
       "name": "@hamur/cms",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@hamur/ui-web": "workspace:*",
         "@types/react": "^19.3.0",
@@ -934,7 +934,7 @@
     },
     "packages/content": {
       "name": "@hamur/content",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -978,14 +978,14 @@
     },
     "packages/create-hamur": {
       "name": "create-hamur",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "bin": {
         "create-hamur": "./bin/create-hamur.mjs",
       },
     },
     "packages/css": {
       "name": "@hamur/css",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
         "less": "^4.2.0",
@@ -1004,28 +1004,28 @@
     },
     "packages/db": {
       "name": "@hamur/db",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/devtools": {
       "name": "@hamur/devtools",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/fonts": {
       "name": "@hamur/fonts",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/fumadocs": {
       "name": "@hamur/fumadocs",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
         "fumadocs-core": "16.19.8",
@@ -1038,7 +1038,7 @@
     },
     "packages/hamur": {
       "name": "hamur",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "bin": {
         "hamur": "./bin/hamur.ts",
       },
@@ -1051,7 +1051,7 @@
     },
     "packages/i18n": {
       "name": "@hamur/i18n",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1091,7 +1091,7 @@
     },
     "packages/icon": {
       "name": "@hamur/icon",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1135,7 +1135,7 @@
     },
     "packages/image": {
       "name": "@hamur/image",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1179,14 +1179,14 @@
     },
     "packages/mail": {
       "name": "@hamur/mail",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
     },
     "packages/notifications": {
       "name": "@hamur/notifications",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "@hamur/db": "workspace:*",
         "@hamur/mail": "workspace:*",
@@ -1199,7 +1199,7 @@
     },
     "packages/og-image": {
       "name": "@hamur/og-image",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "@hamur/adapter-html": "workspace:*",
         "@hamur/adapter-preact": "workspace:*",
@@ -1230,7 +1230,7 @@
     },
     "packages/polar": {
       "name": "@hamur/polar",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "@hamur/auth": "workspace:*",
         "@hamur/db": "workspace:*",
@@ -1242,7 +1242,7 @@
     },
     "packages/pwa": {
       "name": "@hamur/pwa",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1276,7 +1276,7 @@
     },
     "packages/scripts": {
       "name": "@hamur/scripts",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1312,7 +1312,7 @@
     },
     "packages/seo": {
       "name": "@hamur/seo",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
       },
@@ -1346,11 +1346,11 @@
     },
     "packages/starters": {
       "name": "@hamur/starters",
-      "version": "0.8.0",
+      "version": "0.8.1",
     },
     "packages/tailwind": {
       "name": "@hamur/tailwind",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "@tailwindcss/node": "^4.3.5",
         "@tailwindcss/oxide": "^4.3.5",
@@ -1360,7 +1360,7 @@
     },
     "packages/test-utils": {
       "name": "@hamur/test-utils",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "devDependencies": {
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
@@ -1723,7 +1723,7 @@
     },
     "packages/vite-compat": {
       "name": "@hamur/vite-compat",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
