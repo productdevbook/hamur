@@ -7,8 +7,8 @@ import { actionSpecs, checkSchema } from './schema'
 
 /** What the page says about an element and its ancestors (the marks). */
 export interface Marks {
-  /** Inside `data-agent-hidden`: left out, as if not on the page. */
   readonly privateEntry?: boolean
+  /** Inside `data-agent-hidden`: left out, as if not on the page. */
   readonly hidden: boolean
   /** The entry exposes only its identity. */
   readonly secret: boolean
