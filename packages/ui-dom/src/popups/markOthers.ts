@@ -15,7 +15,7 @@ interface MarkOthersOptions {
 const markerName = 'data-base-ui-inert'
 
 let ariaHiddenCounterMap = new WeakMap<Element, number>()
-let uncontrolledElementsSet = new WeakSet<Element>()
+let originalAriaHidden = new WeakMap<Element, string>()
 let inertCounterMap = new WeakMap<Element, number>()
 let uncontrolledInertSet = new WeakSet<Element>()
 let markerCounterMap = new WeakMap<Element, number>()
@@ -120,8 +120,8 @@ function applyAttributeToOthers(
       ariaHiddenCounterMap.set(node, counterValue)
       hiddenElements.push(node)
 
-      if (counterValue === 1 && alreadyHidden) {
-        uncontrolledElementsSet.add(node)
+      if (counterValue === 1 && attr !== null) {
+        originalAriaHidden.set(node, attr)
       }
 
       if (!alreadyHidden) {
@@ -151,11 +151,13 @@ function applyAttributeToOthers(
       ariaHiddenCounterMap.set(element, counterValue)
 
       if (!counterValue) {
-        if (!uncontrolledElementsSet.has(element)) {
+        const original = originalAriaHidden.get(element)
+        if (original === undefined) {
           element.removeAttribute('aria-hidden')
+        } else if (original === 'false') {
+          element.setAttribute('aria-hidden', original)
         }
-
-        uncontrolledElementsSet.delete(element)
+        originalAriaHidden.delete(element)
       }
     })
 
@@ -282,7 +284,7 @@ function applyInertToOthers(
 
 function resetCounters() {
   ariaHiddenCounterMap = new WeakMap()
-  uncontrolledElementsSet = new WeakSet()
+  originalAriaHidden = new WeakMap()
   inertCounterMap = new WeakMap()
   uncontrolledInertSet = new WeakSet()
   markerCounterMap = new WeakMap()

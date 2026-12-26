@@ -19,6 +19,19 @@ function Modal() {
   )
 }
 
+it('restores explicit visibility after overlapping dialogs close', async () => {
+  const panel = document.body.appendChild(document.createElement('div'))
+  onTestFinished(() => panel.remove())
+  panel.setAttribute('aria-hidden', 'false')
+  const outer = await render(<Modal />)
+  await waitFor(() => expect(panel).toHaveAttribute('aria-hidden', 'true'))
+  const inner = await render(<Modal />)
+  outer.unmount()
+  expect(panel).toHaveAttribute('aria-hidden', 'true')
+  inner.unmount()
+  await waitFor(() => expect(panel).toHaveAttribute('aria-hidden', 'false'))
+})
+
 it('locks each document independently when a second modal opens in a frame', async () => {
   const frame = document.createElement('iframe')
   document.body.append(frame)
