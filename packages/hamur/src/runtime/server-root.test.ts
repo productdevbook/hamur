@@ -481,3 +481,25 @@ test("the answer of next() a middleware drops has its body cancelled, and a wrap
     expect([name, cancelled]).toEqual([name, name !== "wrap"])
   }
 })
+
+test("a long list of matching entries without a server step falls through once", async () => {
+  const empty = { name: "empty" }
+  const steps = Array.from({ length: 20_000 }, () => empty)
+  let visited = 0
+  let calls = 0
+  const response = await runRequestList({} as HamurEvent, {
+    steps,
+    applies: () => {
+      visited++
+      return true
+    },
+    rest: async () => new Response(String(++calls)),
+    answer: () => {
+      throw new Error("unexpected answer")
+    },
+    after: (answer) => answer,
+    run: async (_step, work) => work(),
+  })
+  expect(visited).toBe(steps.length)
+  expect(await response.text()).toBe("1")
+})

@@ -36,7 +36,7 @@ import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE } from "../../shared/manifes
 import { carryMarks, isPrerender } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
 import { rerouteInput } from "../../shared/reroute.ts"
-import { appliesToRequest, appliesWithin } from "../../shared/route-match.ts"
+import { appliesWithin, requestMatcher } from "../../shared/route-match.ts"
 import {
   cachesAnswers,
   rewriteQuery,
@@ -791,10 +791,10 @@ export const STEP_ROWS: readonly StepRow[] = [
         const { steps, always } = plan.route.list
         if (!steps.length) return next()
         const trace = sampledTrace(event)
+        const matches = requestMatcher(url.pathname, baseURL, caseSensitive)
         return runRequestList(event, {
           steps,
-          applies: (step) =>
-            always.has(step) || appliesToRequest(step, url.pathname, inputOf(event).method, baseURL, caseSensitive),
+          applies: (step) => always.has(step) || matches(step, inputOf(event).method),
           entered,
           rest: next as () => Promise<Response>,
           answer: (value) =>

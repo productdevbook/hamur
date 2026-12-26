@@ -326,10 +326,13 @@ export function runRequestList(
   { steps, applies, entered, rest, answer, after, run }: RequestList,
 ): Promise<Response> {
   const from = async (start: number): Promise<Response> => {
-    const index = steps.findIndex((step, at) => at >= start && !entered?.has(step) && applies(step))
-    if (index === -1) return rest()
+    let index = start
+    for (; index < steps.length; index++) {
+      const step = steps[index]!
+      if (!entered?.has(step) && applies(step) && step.server) break
+    }
+    if (index === steps.length) return rest()
     const step = steps[index]!
-    if (!step.server) return from(index + 1)
     entered?.add(step)
     let called: Promise<Response> | undefined
     let passed: Response | undefined
