@@ -1037,7 +1037,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'calendar',
     title: 'Calendar',
-    version: '0.2.4',
+    version: '0.2.5',
     base: true,
     cva: true,
     parts: ['content', 'day-button', 'month', 'month-grid', 'view-trigger', 'year', 'year-grid'],
@@ -1059,7 +1059,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'date-picker',
     title: 'Date Picker',
-    version: '0.1.4',
+    version: '0.1.5',
     dependencies: {
       react: ['@hamur/ui-react'],
       vue: ['@hamur/ui-vue', cva],
@@ -1084,7 +1084,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'date-range-picker',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Date Range Picker',
     dependencies: {
       react: ['@hamur/ui-react'],

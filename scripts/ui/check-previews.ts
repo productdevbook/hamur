@@ -434,6 +434,26 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'views') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['date-picker', 'date-range-picker']) {
+        const stage = await visit(fw, id, 1280)
+        await stage.locator('[data-slot=' + id + '-trigger]').click()
+        const popup = page.locator('[data-slot=' + id + '-popup]')
+        await popup.waitFor()
+        const trigger = popup.locator('[data-slot=calendar-view-trigger]').first()
+        if (await trigger.count()) await trigger.click()
+        await popup.locator('[data-slot=calendar-month-grid]').first().waitFor({state:'visible', timeout:3000}).catch(() => {})
+        if (!(await popup.locator('[data-slot=calendar-month-grid]').first().isVisible())) failures.push(fw + ' ' + id)
+        if (process.env.PICTURES) {
+          const caption = popup.locator('[data-slot=calendar-month]').first()
+          console.log('PIC ' + (await caption.screenshot({type:'jpeg',quality:40})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

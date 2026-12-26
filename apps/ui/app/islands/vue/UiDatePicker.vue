@@ -13,7 +13,7 @@ import {
 </script>
 
 <template>
-  <DatePicker>
+  <DatePicker :views="['day', 'month', 'year']">
     <DatePickerControl aria-label="Pick a date" class="w-[212px]">
       <DatePickerInput />
       <DatePickerClear />
@@ -22,7 +22,7 @@ import {
     <DatePickerPortal>
       <DatePickerPositioner>
         <DatePickerPopup>
-          <DatePickerCalendar />
+          <DatePickerCalendar views />
         </DatePickerPopup>
       </DatePickerPositioner>
     </DatePickerPortal>

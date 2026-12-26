@@ -165,7 +165,7 @@ function DatePickerPopup(props: DatePickerPopupProps) {
 function DatePickerCalendar(
   props: DatePickerCalendarProps & Parameters<typeof CalendarContent>[0],
 ) {
-  const rest = omit(props, 'class', 'children', 'months', 'buttonVariant', 'showOutsideDays')
+  const rest = omit(props, 'class', 'children', 'months', 'views', 'buttonVariant', 'showOutsideDays')
   return (
     <DatePickerPrimitive.Calendar
       data-slot="date-picker-calendar"
@@ -174,6 +174,7 @@ function DatePickerCalendar(
     >
       {props.children ?? (
         <CalendarContent
+          views={props.views}
           months={props.months}
           buttonVariant={props.buttonVariant}
           showOutsideDays={props.showOutsideDays}

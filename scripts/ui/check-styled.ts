@@ -23,3 +23,20 @@ if (!check || check === 'pagination') {
     assert.ok(entry.dependencies.includes('@hamur/ui-' + fw))
   }
 }
+
+if (!check || check === 'views') {
+  const missing: string[] = []
+  for (const fw of libraries) {
+    for (const id of ['date-picker', 'date-range-picker']) {
+      const files = item(fw, id).files as { content: string }[]
+      const text = files.map(f => f.content).join(' ')
+      if (!/<(?:CalendarContent|div\s+uiCalendarContent)\b[^>]*\bviews\b/.test(text)) missing.push(fw + ' ' + id)
+      if (fw === 'angular') {
+        for (const prop of ['view','defaultView','views','columns','yearsPerPage','viewChange']) {
+          if (!text.includes("'" + prop + "'")) missing.push(id + ' ' + prop)
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, [])
+}

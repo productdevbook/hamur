@@ -13,7 +13,7 @@ import {
 
 export default function DateRangePickerDemo() {
   return (
-    <DateRangePicker visibleMonths={2}>
+    <DateRangePicker views={['day', 'month', 'year']} visibleMonths={2}>
       <DateRangePickerControl aria-label="Date range">
         <DateRangePickerInput type="start" />
         <DateRangePickerSeparator />
@@ -24,7 +24,7 @@ export default function DateRangePickerDemo() {
       <DateRangePickerPortal>
         <DateRangePickerPositioner>
           <DateRangePickerPopup>
-            <DateRangePickerCalendar months={2} />
+            <DateRangePickerCalendar views months={2} />
           </DateRangePickerPopup>
         </DateRangePickerPositioner>
       </DateRangePickerPortal>

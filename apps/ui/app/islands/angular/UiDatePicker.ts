@@ -25,7 +25,7 @@ import {
     DatePickerTrigger,
   ],
   template: `
-    <ng-container uiDatePicker>
+    <ng-container uiDatePicker [views]="['day', 'month', 'year']">
       <div uiDatePickerControl aria-label="Date of birth" class="w-[212px]">
         <div uiDatePickerInput></div>
         <button uiDatePickerClear></button>
