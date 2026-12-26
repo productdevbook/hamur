@@ -324,6 +324,28 @@ const pageTool = (name: string, extra: Partial<ToolDefinition<any, any>> = {}): 
 const pageModules = (tools: Record<string, Array<ToolDefinition<any, any>>>): PageToolModules =>
   Object.fromEntries(Object.entries(tools).map(([name, list]) => [name, async () => ({ tools: list })]))
 
+test("leaving a page cancels pending tool work and rejects calls to the old registration", async () => {
+  globals.document.modelContext = modelContext()
+  const app = makeApp()
+  let calls = 0
+  const tool = pageTool("edit", {
+    async execute(_, { signal }) {
+      calls++
+      await flush()
+      signal?.throwIfAborted()
+      return "edited"
+    },
+  })
+  registerPageTools(app, [], pageModules({ a: [tool] }))
+  await visit(app, route("a"))
+  const edit = registered[0]!.tool.execute
+  const pending = edit({}, { signal: new AbortController().signal })
+  await app.hooks.callHook("page:start", route("b"))
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+  await expect(edit({})).rejects.toMatchObject({ name: "AbortError" })
+  expect(calls).toBe(1)
+})
+
 test("page tools: /a to /b unregisters a's tools and registers b's, a navigation within one page keeps them", async () => {
   globals.document.modelContext = modelContext()
   const app = makeApp()

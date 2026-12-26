@@ -82,6 +82,7 @@ function registerOne(
   signal: AbortSignal,
   name: string,
   tool: ToolDefinition<any, any>,
+  page = false,
 ): void {
   const definition: Record<string, unknown> = { name }
   if (tool.title !== undefined) definition.title = tool.title
@@ -89,10 +90,16 @@ function registerOne(
   if (tool.inputSchema !== undefined) definition.inputSchema = tool.inputSchema
   if (tool.annotations !== undefined) definition.annotations = tool.annotations
   definition.execute = async (input: Record<string, unknown>, options?: { signal?: AbortSignal }) => {
+    const call = page ? (options?.signal ? AbortSignal.any([signal, options.signal]) : signal) : options?.signal
+    signal.throwIfAborted()
+    call?.throwIfAborted()
     try {
-      return await tool.execute(input, { signal: options?.signal, app })
+      const result = await tool.execute(input, { signal: call, app })
+      signal.throwIfAborted()
+      call?.throwIfAborted()
+      return result
     } catch (error) {
-      logClient("error", error)
+      if (!call?.aborted && !signal.aborted) logClient("error", error)
       throw error
     }
   }
@@ -203,7 +210,7 @@ export function registerPageTools(
       if (tool.name === undefined) logClient("error", new Error(`WebMCP page tool on ${path} has no name; skipped`))
       else if (appNames.includes(tool.name))
         logClient("error", new Error(`WebMCP page tool "${tool.name}" on ${path} has the name of an app tool; skipped`))
-      else registerOne(modelContext, app, own.signal, tool.name, tool)
+      else registerOne(modelContext, app, own.signal, tool.name, tool, true)
     }
   }
   const offStart = app.hooks.hook("page:start", (next) => {
