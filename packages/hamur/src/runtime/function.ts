@@ -335,13 +335,7 @@ interface Internals {
 const internals = new WeakMap<object, Internals>()
 
 /** What the endpoint makes of a handler's throw: the `function:error` hooks, the masking, one report. */
-export type FunctionFailure = (raw: unknown, fn: Handler<unknown, unknown>) => Promise<HamurError>
-const failures = new WeakMap<HamurEvent, FunctionFailure>()
-
-/** Set by the app handler for each request, so a call in process on the server fails as a call over the wire does. */
-export function setFunctionFailure(event: HamurEvent, failure: FunctionFailure): void {
-  failures.set(event, failure)
-}
+export type FunctionFailure = (event: HamurEvent, raw: unknown, fn: Handler<unknown, unknown>) => Promise<HamurError>
 
 /** A server function; a definition a door re-exports. */
 export function defineHandler<
@@ -508,12 +502,14 @@ export function defineHandler(
     }
   }
   const shownFailure = async (raw: unknown, event: HamurEvent) => {
-    const failure =
-      isRedirect(raw) || isActionFailure(raw)
-        ? undefined
-        : (failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent))
-    if (!failure) return raw
-    const shown = await failure(raw, call as never)
+    if (isRedirect(raw) || isActionFailure(raw)) return raw
+    // A nested event can inherit reporting from the request that owns it.
+    const failure = eventInternals(event).functionFailure
+    const owner = failure ? event : requestStore()?.event
+    if (!owner) return raw
+    const report = failure ?? eventInternals(owner).functionFailure
+    if (!report) return raw
+    const shown = await report(owner, raw, call as never)
     thrownBy.set(shown, raw)
     return shown
   }

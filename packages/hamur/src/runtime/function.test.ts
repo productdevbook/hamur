@@ -3113,3 +3113,32 @@ test("one loaded route handles synchronous errors, thenables, redirects and fail
   await reader.cancel()
   await cancelled.promise
 })
+
+test("concurrent in-process failures report through the owning request even with an explicit child event", async () => {
+  const inner = defineHandler({
+    handler: async (name: string) => {
+      await Promise.resolve()
+      throw new Error(name)
+    },
+  })
+  nameServerFunction(inner, { id: "inner", label: "todo.ts#inner", url: "/_hamur/fn/inner" })
+  const outer = defineHandler({
+    handler: async (name: string, { event }) => {
+      const target = name === "child" ? createEvent(new Request("http://localhost/child")) : event
+      return inner(name, { event: target }).catch((error) => error.message)
+    },
+  })
+  const { handler, post } = app({ inner, outer }, { asyncContext: () => new AsyncLocalStorage<RequestStore>() })
+  const seen: string[] = []
+  handler.hooks.hook("function:error", (error, ctx) => {
+    seen.push([ctx.id, (error as Error).message, ctx.event.request.headers.get("x-owner")].join("/"))
+  })
+  const answers = await Promise.all(
+    ["child", "direct"].map(async (name) => {
+      const response = await post("outer", name, { "x-owner": name })
+      return (await body(response)).value
+    }),
+  )
+  expect(answers).toEqual(["Internal Server Error", "Internal Server Error"])
+  expect(seen.sort()).toEqual(["inner/child/child", "inner/direct/direct"])
+})
