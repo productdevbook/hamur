@@ -1104,6 +1104,7 @@ export const scrollAreaPrimitive = /* @__PURE__ */ definePrimitive({
       on: {
         pointerdown: (event, { api, el }) => api.root.handlePointerDown(pointerOf(event, el)),
         pointermove: (event, { api, el }) => api.root.handlePointerMove(pointerOf(event, el)),
+        lostpointercapture: (event, { api }) => api.root.handlePointerUp(event),
         pointerup: (event, { api }) => api.root.handlePointerUp(event),
         pointercancel: (event, { api }) => api.root.handlePointerUp(event),
       },
