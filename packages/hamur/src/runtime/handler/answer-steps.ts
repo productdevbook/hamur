@@ -110,7 +110,7 @@ export function runAnswer(ctx: PlanContext, response: Response): MaybePromise<Re
 
 function dress(ctx: PlanContext, response: Response): MaybePromise<Response> {
   ctx.state.sent = true
-  eventInternals(ctx.event).answer.answered = true
+  ctx.state.answered = true
   return runSegment("dress", ctx, response, hook)
 }
 
@@ -125,8 +125,7 @@ function hook(ctx: PlanContext, response: Response): MaybePromise<Response> {
 /** The finish segment, synchronous where its steps are. */
 export function runFinish(ctx: PlanContext, response: Response): MaybePromise<Response> {
   const { event, state, context } = ctx
-  const internals = eventInternals(event)
-  internals.answer.storable = () => isStorable(context.cdnContext, response)
+  state.storable = () => isStorable(context.cdnContext, response)
   // A platform's own waitUntil is called for each answer, whether or not a hook listens.
   if (state.platform.waitUntil || context.latest().hooked.afterResponse) ask(event, "after response hook")
   return runSegment("finish", ctx, response, handedOver)
@@ -272,7 +271,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
-      state.keptByNone && !eventInternals(event).answer.readNoStore
+      state.keptByNone && !state.readNoStore
         ? sharedPastRule(context.cdnContext, response, event)
         : !cdnMayKeep(context.cdnContext, response, event)
     )
