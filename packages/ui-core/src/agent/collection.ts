@@ -111,7 +111,8 @@ export function collection(target: Target, reader: PageReader) {
     )
       continue
     const props = (child ? p.instance.options : p.props) as any
-    const v = kind === 'navigation-menu' ? props.key : (props.value ?? (kind === 'stepper' ? props.item?.value : props.item) ?? props.id)
+    const item = kind === 'stepper' ? props.item?.value : props.item
+    const v = kind === 'navigation-menu' ? props.key : (props.value ?? item ?? props.id)
     if (v == null) continue
     const marks = reader.marks(p)
     if (
@@ -125,7 +126,9 @@ export function collection(target: Target, reader: PageReader) {
       add(v, '', true)
       continue
     }
-    if (child || parts.includes(p)) add(v, reader.text(p) || reader.label(p))
+    if (!child && !parts.includes(p)) continue
+    if (kind === 'stepper' && p.slot === 'item' && values.has(v)) continue
+    add(v, reader.label(p) || reader.text(p))
   }
   return values
 }

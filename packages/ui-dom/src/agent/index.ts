@@ -378,7 +378,9 @@ export function createPageReader(
         !!state.pending ||
         Array.from(path(el)).some(
           (node) =>
-            node.matches(':disabled,[disabled],[readonly],[inert],[aria-disabled=true i],[aria-readonly=true i]') ||
+            node.matches(
+              ':disabled,[disabled],[readonly],[inert],[aria-disabled=true i],[aria-readonly=true i]',
+            ) ||
             // A modal hides its trigger's branch, which does not contain the portaled controls.
             (node.matches('[aria-hidden=true i]') &&
               (!node.hasAttribute('data-base-ui-inert') || ancestors(el, new Map()).has(node))),
