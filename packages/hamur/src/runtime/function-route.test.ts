@@ -359,6 +359,18 @@ test("array validation reads present elements in order even when the array suppl
   expect(() => checkJsonValue(list, "result", "list")).toThrow("NaN at result[3]")
 })
 
+test("array scalars keep their indexes for taint checks and invalid values", () => {
+  const values = [null, true, 1, "one", ["two", 3], "three", undefined]
+  const seen: string[] = []
+  expect(() =>
+    checkJsonValue(values, "output", "list", (value, path) => {
+      if (typeof value === "string") seen.push(`${path()} ${value}`)
+    }),
+  ).toThrow("undefined at output[6]")
+  expect(seen).toEqual(["output[3] one", "output[4][0] two", "output[5] three"])
+  expect(() => checkJsonValue([0, false, [-Infinity]], "output", "list")).toThrow("-Infinity at output[2][0]")
+})
+
 test("flat record validation checks string keys and values and rejects nonfinite numbers after them", () => {
   const record = { active: true, label: "private value", count: 42, empty: null, score: Infinity }
   const seen: string[] = []

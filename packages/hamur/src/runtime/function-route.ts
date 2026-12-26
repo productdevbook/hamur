@@ -331,8 +331,13 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     if (array) {
       for (let i = 0, length = item.length; i < length; i++) {
         if (!(i in item)) continue
+        const one = item[i]
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) continue
         keys[level] = i
-        check(item[i], level + 1)
+        if (typeof one === "string") {
+          depth = level + 1
+          taint?.(one, path)
+        } else check(one, level + 1)
       }
     } else {
       for (const key of Object.keys(item)) {
