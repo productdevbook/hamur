@@ -29,6 +29,21 @@ describe("createHooks", () => {
     expect(order).toEqual(["slow", "fast"])
   })
 
+  test("a paused call keeps its listener list while another call sees changes", async () => {
+    const hooks = createHooks<TestHooks>()
+    const seen: string[] = []
+    const pause = Promise.withResolvers<void>()
+    hooks.hook("a", (n) => (n === 1 ? pause.promise : undefined))
+    const stop = hooks.hook("a", (n) => void seen.push("old" + n))
+    const first = hooks.callHook("a", 1)
+    stop()
+    hooks.hook("a", (n) => void seen.push("new" + n))
+    await hooks.callHook("a", 2)
+    pause.resolve()
+    await first
+    expect(seen).toEqual(["new2", "old1"])
+  })
+
   test("hooks receive the arguments", async () => {
     const hooks = createHooks<TestHooks>()
     const seen: number[] = []

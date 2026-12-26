@@ -1,3 +1,4 @@
+import { defineMiddleware } from "../app/server-function.ts"
 import { socketHandlers } from "../server/socket-peers.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
@@ -148,6 +149,30 @@ function app(
     ...more,
   })
 }
+
+test("authorize after synchronous fallthrough sees the context set by the caller of next", async () => {
+  const fn = defineHandler({
+    middleware: [
+      defineMiddleware(({ event, next }) => {
+        const answer = next()
+        event.context.x = 1
+        ran.push("return")
+        return answer
+      }),
+      defineMiddleware(() => undefined),
+    ],
+    authorize: {
+      action: "view",
+      resource: (_value, event) => {
+        ran.push(event.context.x)
+        return doc("mine")
+      },
+    },
+    handler: () => ran.push("handler"),
+  })
+  await runServerFunction(fn, undefined, request("ada"))
+  expect(ran).toEqual(["return", 1, "handler"])
+})
 
 describe("every path of a handler runs its check", () => {
   const CASES = [

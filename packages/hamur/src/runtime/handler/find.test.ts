@@ -137,6 +137,27 @@ describe("find", () => {
     expect(find("/other/missing", "DELETE").entry).toBe(missing.entry)
   })
 
+  test("both routers see decoded segments and a canonical redirect keeps the raw param", () => {
+    setRouteMatching({ caseSensitive: false })
+    const routes = [page("post", "/blog/:slug")]
+    const serverRoutes = rawRoutes([handled("post", "GET", "/BLOG/:name", () => ({}))])
+    const find = createFinder({
+      routes,
+      serverRoutes,
+      table: createRouteTable(routes),
+      serverRouter: createServerRouter(serverRoutes),
+      baseURL: "/",
+      caseSensitive: false,
+      trailingSlash: "ignore",
+      servesFile: () => false,
+    })
+    const found = find("/BLOG/a%2Fb", "GET")
+    expect(found.params).toEqual({ name: "a/b" })
+    expect(found.page?.params).toEqual({ slug: "a/b" })
+    expect(found.lowerCased).toBe("/blog/a%2Fb")
+    expect(find("/BLOG/%252F", "GET").page?.params).toEqual({ slug: "%2F" })
+  })
+
   test("a malformed escape is an entry that names each router that refused it", () => {
     expect(finder()("/blog/%E0%A4%A", "GET").entry.malformed).toEqual({ routes: true, page: true })
   })

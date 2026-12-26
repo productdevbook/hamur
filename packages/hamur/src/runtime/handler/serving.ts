@@ -18,7 +18,7 @@ import type { PageAsk } from "./notes.ts"
 import type { RenderedPage, RenderPageOptions } from "./options.ts"
 import type { HandlerParts } from "./parts.ts"
 import { runAnswer, runFinish } from "./answer-steps.ts"
-import type { MaybePromise } from "./compose.ts"
+import { goOn, type MaybePromise } from "./compose.ts"
 import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
 import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
 import { afterSent, type Platform } from "./response.ts"
@@ -166,16 +166,12 @@ function planned(
   if (callerOf(request)) ask(event, "cdn tags")
   const found = matchContext.find(url.pathname, request.method)
   const ctx = new PlanContext(facts, mode, request, url, event, state, found)
-  let routed: MaybePromise<Response>
-  try {
-    routed = runPass(ctx)
-  } catch (error) {
-    return passed(ctx, error)
-  }
+  // The pass catches request errors. Only fallthrough can leave it without an answer.
+  const routed = runPass(ctx)
   return routed instanceof Promise
     ? routed.then(
         (response) => finished(ctx, response),
-        (error: unknown) => passed(ctx, error),
+        platform.fallthrough ? (error) => passed(ctx, error) : undefined,
       )
     : finished(ctx, routed)
 }
@@ -219,8 +215,11 @@ function passed({ state, event, input }: PlanContext, error: unknown): Response 
 
 /** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */
 function finished(ctx: PlanContext, routed: Response): MaybePromise<Response> {
-  const dressed = runAnswer(ctx, routed)
-  return dressed instanceof Promise ? dressed.then((response) => runFinish(ctx, response)) : runFinish(ctx, dressed)
+  const answer = runAnswer(ctx, routed)
+  // The host can observe waitUntil. Concurrent beforeResponse calls run before that handoff.
+  const handoff =
+    ctx.state.platform.waitUntil && ctx.context.latest().hooked.beforeResponse ? Promise.resolve(answer) : answer
+  return goOn(ctx, handoff, runFinish)
 }
 
 function platformRuntime({ runtime }: PlanFacts, platform: Platform): RuntimeInfo {

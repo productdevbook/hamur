@@ -1,6 +1,8 @@
+import { isStreamBody } from "../server/telemetry/trace.ts"
+import { attempt, pending, nextPromise, type MaybePromise } from "./handler/compose.ts"
 import { isFunctionMiddleware, type FunctionMiddleware, type ServerStep } from "../app/server-function.ts"
 import { isRedirect, isRewrite } from "../app/redirect.ts"
-import type { HamurEvent } from "../server/event.ts"
+import { eventInternals, markHeaders, type HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2089 } from "../shared/diagnostics/server/HAMUR_E2089.ts"
@@ -304,62 +306,96 @@ function setContext(event: HamurEvent, context: Record<string, unknown>): void {
       })
 }
 
-export interface RequestList {
+interface RequestList<C> {
   steps: readonly RequestStep[]
-  /** Whether a step's `route` matches the request. */
-  applies(step: RequestStep): boolean
-  /** The steps a target pass skips, those this request already entered; each step run is added. */
-  entered?: Set<object>
-  /** What runs after the list: the router, then the page. */
-  rest(): Promise<Response>
-  /** The answer for a value a step returned or a redirect or rewrite it threw. */
-  answer(value: unknown): Response | Promise<Response>
-  /** `response` with the headers a step set after `next`, those not in `before`. */
-  after(response: Response, before: ReadonlyArray<[string, string]>): Response
-  /** Wraps a step's run, for its span. */
-  run<T>(step: RequestStep, work: () => T | Promise<T>): Promise<T>
+  always: ReadonlySet<RequestStep>
+  applies(ctx: C, step: RequestStep): boolean
+  answer(ctx: C, value: unknown): Response | Promise<Response>
+  after(response: Response, event: HamurEvent, before: Headers | undefined): Response
+  run(ctx: C, step: RequestStep, work: () => unknown): unknown
 }
 
-/** The steps that match, each around the rest, in the order written. */
-export function runRequestList(
-  event: HamurEvent,
-  { steps, applies, entered, rest, answer, after, run }: RequestList,
-): Promise<Response> {
-  const from = async (start: number): Promise<Response> => {
-    const index = steps.findIndex((step, at) => at >= start && !entered?.has(step) && applies(step))
-    if (index === -1) return rest()
-    const step = steps[index]!
-    if (!step.server) return from(index + 1)
-    entered?.add(step)
+type Rest = () => MaybePromise<Response>
+
+/** The steps that match, each around the rest, in the order written. Only a rewrite can revisit an entered step. */
+export function composeRequestList<C extends { event: HamurEvent; entered: Set<object> }>({
+  steps,
+  always,
+  applies,
+  answer,
+  after,
+  run,
+}: RequestList<C>) {
+  const links = steps.map((step) => ({ step, test: !always.has(step) }))
+
+  function from(ctx: C, rest: Rest, index: number, nested = false): MaybePromise<Response> {
+    const { entered } = ctx
+    while (index < links.length) {
+      const { step, test } = links[index++]!
+      if (!step.server || entered.has(step) || (test && !applies(ctx, step))) continue
+      entered.add(step)
+      // A caller returning next() runs its finally before the next request middleware starts.
+      if (nested) return Promise.resolve().then(() => invoke(ctx, rest, index, step) ?? from(ctx, rest, index))
+      const result = invoke(ctx, rest, index, step)
+      if (result !== undefined) return result
+    }
+    return rest()
+  }
+
+  function invoke(ctx: C, rest: Rest, index: number, step: RequestStep): MaybePromise<Response> | undefined {
+    const { event } = ctx
+    let started = false
     let called: Promise<Response> | undefined
     let passed: Response | undefined
-    let before: Array<[string, string]> = []
+    let before: Headers | undefined
     const next = (more: { context?: Record<string, unknown> } = {}) => {
-      if (called) throw new DiagnosticError(HAMUR_E2103, {})
+      if (started) throw new DiagnosticError(HAMUR_E2103, {})
       if (more.context) setContext(event, more.context)
-      return (called = from(index + 1).then((response) => {
-        before = [...event.response.headers]
-        return (passed = response)
-      }))
+      started = true
+      return (called = nextPromise(eventInternals(event), () =>
+        Promise.resolve(from(ctx, rest, index, true)).then((response) => {
+          before = markHeaders(event, true)
+          return (passed = response)
+        }),
+      ))
     }
-    const instead = async (value: unknown): Promise<Response> => {
-      let kept: Response | undefined
-      try {
-        return (kept = await answer(value))
-      } finally {
-        discard(called, kept)
-      }
-    }
-    let value: unknown
-    try {
-      value = await run(step, () => step.server!({ event, input: undefined, context: event.context, next }))
-    } catch (error) {
-      if (isRedirect(error) || isRewrite(error)) return instead(error)
+    function abandoned(error: unknown): never {
       discard(called, undefined)
       throw error
     }
-    if (value !== undefined && value !== passed) return instead(value)
-    return called ? after(await called, before) : from(index + 1)
+    function instead(value: unknown): MaybePromise<Response> {
+      return attempt(
+        () => answer(ctx, value),
+        (kept) => {
+          discard(called, kept)
+          return kept
+        },
+        abandoned,
+      )
+    }
+    const work = () => step.server!({ event, input: undefined, context: event.context, next })
+    function failed(error: unknown) {
+      if (isRedirect(error) || isRewrite(error)) return instead(error)
+      return abandoned(error)
+    }
+    function completed(value: unknown) {
+      if (value !== undefined && value !== passed) return instead(value)
+      // A stream can already be reporting its first pull. Let that hook finish before the outer middleware resumes.
+      if (passed && !isStreamBody(passed)) return after(passed, event, before)
+      if (called) return called.then((response) => after(response, event, before))
+      return from(ctx, rest, index)
+    }
+    let value: unknown
+    try {
+      value = run(ctx, step, work)
+      if (value === undefined && !called) return undefined
+      const wait = pending(value)
+      if (wait) return wait.then(completed, failed)
+    } catch (error) {
+      return failed(error)
+    }
+    return completed(value)
   }
-  return from(0)
+
+  return (ctx: C, rest: Rest) => from(ctx, rest, 0)
 }

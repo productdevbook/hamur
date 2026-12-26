@@ -8,7 +8,7 @@ import { bodyETag, notModifiedResponse, validatorsMatch } from "../../server/cac
 import { corsHeaders } from "../../server/cors.ts"
 import { clearDeadline, deadlineBody, signalOwner } from "../../server/deadline.ts"
 import { isDraftRequest } from "../../server/draft.ts"
-import { eventInternals, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, writtenHeaders, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
 import {
   acceptsHtml,
   isBufferedBody,
@@ -162,7 +162,10 @@ export function mergedVary(
 export function withHeaders(response: Response, added: Array<[string, string | false]>): Response {
   if (!added.length) return response
   const apply = (headers: Headers) => {
-    for (const [name, value] of added) {
+    for (let i = 0; i < added.length; i++) {
+      const field = added[i]!
+      const name = field[0]
+      const value = field[1]
       if (value === false) headers.delete(name)
       else headers.set(name, value)
     }
@@ -188,20 +191,20 @@ export const withStepHeaders = (response: Response, event: HamurEvent): Response
   withCorsHeaders(toResponse(response, event), event)
 
 /** What a request step set on the event after `next`, on the answer `next` gave. */
-export function withAddedHeaders(
-  response: Response,
-  event: HamurEvent,
-  before: ReadonlyArray<[string, string]>,
-): Response {
-  const added = [...event.response.headers].filter(
-    ([name, value]) => !before.some((pair) => pair[0] === name && pair[1] === value),
-  )
-  const cookies = added.filter(([name]) => name === "set-cookie").map(([, value]) => value)
-  const answer = withHeaders(
-    response,
-    added.filter(([name]) => name !== "set-cookie"),
-  )
-  if (!cookies.length) return answer
+export function withAddedHeaders(response: Response, event: HamurEvent, before: Headers | undefined): Response {
+  const headers = writtenHeaders(event)
+  if (!headers || headers === before) return response
+  let added: [string, string][] | undefined
+  let cookies: string[] | undefined
+  let previous: Set<string> | undefined
+  headers.forEach((value, name) => {
+    if (name === "set-cookie") {
+      previous ??= new Set(before?.getSetCookie())
+      if (!previous.has(value)) (cookies ??= []).push(value)
+    } else if (before?.get(name) !== value) (added ??= []).push([name, value])
+  })
+  const answer = added ? withHeaders(response, added) : response
+  if (!cookies) return answer
   try {
     for (const cookie of cookies) answer.headers.append("set-cookie", cookie)
     return answer
@@ -216,10 +219,14 @@ export function withAddedHeaders(
 /** Each security header the answer does not already carry. */
 export function withSecurityHeaders(context: ResponseContext, response: Response): Response {
   const { securityHeaders } = context
-  return withHeaders(
-    response,
-    securityHeaders.filter(([name]) => !response.headers.has(name)),
-  )
+  const headers = response.headers
+  let missing: [string, string][] | undefined
+  for (let i = 0; i < securityHeaders.length; i++) {
+    const field = securityHeaders[i]!
+    if (headers.has(field[0])) missing ??= securityHeaders.slice(0, i)
+    else missing?.push(field)
+  }
+  return withHeaders(response, missing ?? securityHeaders)
 }
 
 /** A nonce document stays `no-store` over a rule's `headers`, so no shared cache hands one nonce to everyone. */

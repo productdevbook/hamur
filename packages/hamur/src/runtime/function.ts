@@ -37,7 +37,7 @@ import {
 } from "../app/server-function.ts"
 import { firstValueQuery } from "../app/live-query.ts"
 import type { Serialized } from "../app/serialized.ts"
-import { readBodyBytes, validated } from "../server/body.ts"
+import { readBodyBytes, validateValue } from "../server/body.ts"
 import type { CacheOptions } from "../server/cache.ts"
 import { currentRuns, requestStore } from "../server/context.ts"
 import { signalOwner, type Deadline } from "../server/deadline.ts"
@@ -53,7 +53,7 @@ import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../s
 import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
 import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
-import { isThenable, type MaybePromise } from "../shared/ready.ts"
+import { attempt, nextPromise, pending, whenReady, type MaybePromise } from "./handler/compose.ts"
 import { parse } from "../shared/parse.ts"
 import { stringify } from "../shared/stringify.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
@@ -76,7 +76,7 @@ import {
 } from "../server/json-rpc.ts"
 import type { RawReceived, RawSent } from "../app/websocket.ts"
 import type { McpEndpoint, McpPromptHandler } from "../server/mcp/protocol.ts"
-import type { InputSource, RouteChecked, SourcedInput } from "./function-route.ts"
+import type { RouteChecked, SourcedInput } from "./function-route.ts"
 
 const BRAND = Symbol.for("hamur.function")
 
@@ -855,7 +855,7 @@ export async function runsPerCaller(fn: Handler<unknown, unknown>): Promise<bool
 }
 
 /** A `Response`, `Blob`, stream or redirect carries its own answer, and a rewrite is refused with its own error; a refusal is the server's bug, so it is a plain error the masking hides. */
-async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: string): Promise<unknown> {
+function checkedOutput(value: unknown, schema: StandardSchemaV1, label: string): MaybePromise<unknown> {
   if (
     value instanceof Response ||
     value instanceof Blob ||
@@ -865,62 +865,49 @@ async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: st
     isActionFailure(value)
   )
     return value
-  const result = await schema["~standard"].validate(value)
-  if (!result.issues) return result.value
-  const [issue] = result.issues
-  throw new DiagnosticError(HAMUR_E2102, {
-    handler: label,
-    issue: String(issue?.message),
-    path: issue?.path?.map(pathKey).join(".") || "the root",
+  return whenReady(schema["~standard"].validate(value), (result) => {
+    if (!result.issues) {
+      const checked = result.value
+      return pending(checked) ?? checked
+    }
+    const [issue] = result.issues
+    throw new DiagnosticError(HAMUR_E2102, {
+      handler: label,
+      issue: String(issue?.message),
+      path: issue?.path?.map(pathKey).join(".") || "the root",
+    })
   })
 }
 
 /** The input a form post's refusal carries: the `{ issues, values }`. */
-async function validatedForm(
-  input: unknown,
-  schema: StandardSchemaV1,
-  event: HamurEvent,
-  values: Record<string, unknown>,
-): Promise<unknown> {
-  try {
-    return await validated(input, schema, event)
-  } catch (error) {
-    if (!isHamurError(error) || error.status !== 400) throw error
-    const issues = (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
-    if (!issues && !error.cause) throw error
-    throw createError({
-      status: 400,
-      message: error.message,
-      data: {
-        issues: issues
-          ? issues.map(({ path, message }) => ({ path: issuePath(path), message }))
-          : [{ path: [], message: error.message }],
-        values,
-      },
-    })
-  }
+function formFailure(error: unknown, values: Record<string, unknown>): unknown {
+  if (!isHamurError(error) || error.status !== 400) return error
+  const issues = (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
+  if (!issues && !error.cause) return error
+  return createError({
+    status: 400,
+    message: error.message,
+    data: {
+      issues: issues
+        ? issues.map(({ path, message }) => ({ path: issuePath(path), message }))
+        : [{ path: [], message: error.message }],
+      values,
+    },
+  })
 }
 
-/** A route's refused `input` lists `{ in, path, message }`, as a schema route does. */
-async function validatedRoute(
-  input: unknown,
-  schema: StandardSchemaV1,
-  event: HamurEvent,
-  source: InputSource,
-): Promise<unknown> {
-  try {
-    return await validated(input, schema, event)
-  } catch (error) {
-    const issues = isHamurError(error)
-      ? (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
-      : undefined
-    if (!issues) throw error
-    const sourced = ({ path, message }: StandardSchemaV1.Issue) => {
-      const at = issuePath(path)
-      return { in: source(at[0]), path: at, message }
-    }
-    throw createError({ status: 400, message: (error as HamurError).message, data: { issues: issues.map(sourced) } })
+/** A route's refused input lists the source of each issue. */
+function routeFailure(error: unknown, sent: SourcedInput): unknown {
+  const issues = isHamurError(error)
+    ? (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
+    : undefined
+  if (!issues) return error
+  const { source } = sent
+  const sourced = ({ path, message }: StandardSchemaV1.Issue) => {
+    const at = issuePath(path)
+    return { in: source(at[0]), path: at, message }
   }
+  return createError({ status: 400, message: (error as HamurError).message, data: { issues: issues.map(sourced) } })
 }
 
 /**
@@ -982,18 +969,19 @@ class HandlerCall implements FunctionCall {
 
   start(): MaybePromise<unknown> {
     const result = this.#composed.run(this, {})
-    return isThenable(result) ? Promise.resolve(result).then((value) => this.#ended(value)) : this.#ended(result)
+    return result instanceof Promise ? result.then((value) => this.#ended(value)) : this.#ended(result)
   }
 
   handle(value: unknown, context: Record<string, unknown>): MaybePromise<unknown> {
     const handler = this.#state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
     this.#signal.start(this.event)
     const returned = handler(value, handlerContext(this.event, this.#signal, context, this.#clientContext))
-    return isThenable(returned) ? Promise.resolve(returned).then((late) => this.#output(late)) : this.#output(returned)
+    return whenReady(returned, (late) => this.#output(late))
   }
 
   #output(returned: unknown): unknown {
-    return this.#composed.output(identityStream(returned))
+    const value = identityStream(returned)
+    return this.#composed.output ? this.#composed.output(value) : value
   }
 
   #ended(result: unknown): unknown {
@@ -1088,13 +1076,9 @@ function identityStream(value: unknown): unknown {
 }
 
 /** The validation of an `input`, its 400 kept so a JSON-RPC call can answer `-32602`. */
-async function refusable(check: Promise<unknown>): Promise<unknown> {
-  try {
-    return await check
-  } catch (error) {
-    if (isHamurError(error) && error.status === 400) refusedInputs.add(error)
-    throw error
-  }
+function refusedInput(error: unknown): never {
+  if (isHamurError(error) && error.status === 400) refusedInputs.add(error)
+  throw error
 }
 
 /** What one call brings to the composed function: `values` are the posted fields of a form, `sent` says where a route's input key came from, `handle` gets the checked input. */
@@ -1114,7 +1098,7 @@ interface ComposedFunction {
   /** The server parts of the middleware around the check of `input`, `authorize` and the call's `handle`. */
   run: FunctionStep
   /** The value a handler returned as it leaves. */
-  output: (value: unknown) => unknown
+  output: ((value: unknown) => unknown) | undefined
   perCaller: boolean
 }
 
@@ -1141,10 +1125,16 @@ async function composeFunction({ options, meta }: Internals): Promise<ComposedFu
   const label = meta?.label ?? "A server function"
   return {
     run: parts.reduceRight<FunctionStep>(
-      (rest, { part }) => refusingStep(middlewareStep(part, rest), label),
+      (rest, { part }, index) => {
+        const step = middlewareStep(part, rest, label)
+        // Bound the synchronous stack even for a generated list of thousands of calls to next().
+        return index > 0 && index % 64 === 0
+          ? (call, context) => Promise.resolve().then(() => step(call, context))
+          : step
+      },
       refusingStep(checkedStep(options, meta?.source ?? label), label),
     ),
-    output: output ? (value) => checkedOutput(value, output, label) : (value) => value,
+    output: output ? (value) => checkedOutput(value, output, label) : undefined,
     perCaller: parts.some(({ given }) => isPerCaller(given)),
   }
 }
@@ -1156,41 +1146,51 @@ function refusingStep(step: FunctionStep, label: string): FunctionStep {
   }
   const passed = (value: unknown): unknown => (isRewrite(value) ? refused(value) : value)
   return (call, context) => {
-    let value: unknown
-    let waits: boolean
+    let result: MaybePromise<unknown>
     try {
-      value = step(call, context)
-      waits = isThenable(value)
-    } catch (raw) {
-      return refused(raw)
+      result = step(call, context)
+    } catch (error) {
+      return refused(error)
     }
-    return waits ? Promise.resolve(value).then(passed, refused) : passed(value)
+    return result instanceof Promise ? result.then(passed, refused) : passed(result)
   }
 }
 
-function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
-  return async (call, context) => {
+function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep, label: string): FunctionStep {
+  return (call, context) => {
     let called: Promise<unknown> | undefined
+    let started = false
     let ended = false
     let expired = false
     const next = (more: { context?: Record<string, unknown> } = {}) => {
       if (ended) return refuseLate(call.event, "next() was called", MIDDLEWARE_ENDED)
-      if (called) throw new DiagnosticError(HAMUR_E2103, {})
+      if (started) throw new DiagnosticError(HAMUR_E2103, {})
       if (call.deadline?.passed) {
-        expired = true
+        started = expired = true
         return (called = refuseLate(call.event, "next() was called", DEADLINE_PASSED))
       }
       const given = more.context ? { ...context, ...more.context } : context
-      return (called = (async () => rest(call, given))())
+      started = true
+      return (called = nextPromise(eventInternals(call.event), () => rest(call, given)))
     }
-    try {
-      const value = await part({ input: call.input, context, event: call.event, next })
-      if (expired) throw call.deadline!.error
-      if (value !== undefined) return value
-    } finally {
-      ended = true
-    }
-    return called ?? rest(call, context)
+    return attempt(
+      () => part({ input: call.input, context, event: call.event, next }),
+      (value) => {
+        ended = true
+        if (expired) throw call.deadline!.error
+        if (isRewrite(value)) throw withoutRewrite(value, label)
+        if (value !== undefined) return value
+        if (called) return called
+        // Falling through a synchronous middleware used to await its return before starting the next step.
+        return eventInternals(call.event).insideNext
+          ? Promise.resolve().then(() => rest(call, context))
+          : rest(call, context)
+      },
+      (error) => {
+        ended = true
+        throw withoutRewrite(error, label)
+      },
+    )
   }
 }
 
@@ -1211,10 +1211,21 @@ function deadlineAhead(event: HamurEvent): Deadline | undefined {
 
 function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
   if (!input && !authorize) return (call, context) => handled(call, call.input, context)
-  return async (call, context) => {
-    const value = input ? await refusable(checkedInput(call, input)) : call.input
-    if (authorize) await authorizeHandler(call.event, authorize, value, label)
-    return await handled(call, value, context)
+  return (call, context) => {
+    const checked = (value: unknown) =>
+      authorize
+        ? authorizeHandler(call.event, authorize, value, label).then(() => handled(call, value, context))
+        : handled(call, value, context)
+    if (!input) return checked(call.input)
+    return attempt(
+      () => validateValue(call.input, input, call.event),
+      // A caller returning next() runs its finally after validation and before the handler.
+      (value) => (eventInternals(call.event).insideNext ? Promise.resolve(value).then(checked) : checked(value)),
+      (error) =>
+        refusedInput(
+          call.values ? formFailure(error, call.values) : call.sent ? routeFailure(error, call.sent) : error,
+        ),
+    )
   }
 }
 
@@ -1224,11 +1235,6 @@ function handled(call: FunctionCall, value: unknown, context: Record<string, unk
     throw call.deadline.error
   }
   return call.handle(value, context)
-}
-
-function checkedInput({ input, event, values, sent }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {
-  if (values) return validatedForm(input, schema, event, values)
-  return sent ? validatedRoute(input, schema, event, sent.source) : validated(input, schema, event)
 }
 
 /** The `ctx` of a handler. */
@@ -1322,7 +1328,7 @@ export async function runBatchFunction(
             arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
           )
           settle()
-          return result.then(output)
+          return output ? result.then(output) : result
         }
         return { value: await run({ input, event, deadline, values, handle }, {}) }
       } catch (error) {
