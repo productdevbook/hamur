@@ -918,10 +918,11 @@
       }
     },
     "phone-input": {
-      "version": "0.1.0",
-      "hash": "041f0dcd05e90dbec4ead14a09ba2c02fe91993a101e2d05aa58a9b20d6c3ba2",
+      "version": "0.1.1",
+      "hash": "38f2bc07b4e3f965511bb025c37a48d351ecc0c48348b0ea0b0f07dfb4806484",
       "versions": {
-        "0.1.0": "041f0dcd05e90dbec4ead14a09ba2c02fe91993a101e2d05aa58a9b20d6c3ba2"
+        "0.1.0": "041f0dcd05e90dbec4ead14a09ba2c02fe91993a101e2d05aa58a9b20d6c3ba2",
+        "0.1.1": "38f2bc07b4e3f965511bb025c37a48d351ecc0c48348b0ea0b0f07dfb4806484"
       }
     },
     "popconfirm": {
@@ -2537,10 +2538,11 @@
       }
     },
     "phone-input": {
-      "version": "0.1.0",
-      "hash": "b97fcaabfb913e42a42b9680a6bfda6498202093986de41e6428efc3fbd67c7d",
+      "version": "0.1.1",
+      "hash": "1d3bffa21c977cefb5225239498703e3a3e58219893929f8638251f010427760",
       "versions": {
-        "0.1.0": "b97fcaabfb913e42a42b9680a6bfda6498202093986de41e6428efc3fbd67c7d"
+        "0.1.0": "b97fcaabfb913e42a42b9680a6bfda6498202093986de41e6428efc3fbd67c7d",
+        "0.1.1": "1d3bffa21c977cefb5225239498703e3a3e58219893929f8638251f010427760"
       }
     },
     "popconfirm": {
@@ -4156,10 +4158,11 @@
       }
     },
     "phone-input": {
-      "version": "0.1.0",
-      "hash": "bc7e7a36049edd325431bb893d5b33c41eeec35bb8e86f795cee91d520e83a95",
+      "version": "0.1.1",
+      "hash": "477fb6882c1b8bb4923481fc9b4849f4b37c3b4f22769d135b57933cb459a514",
       "versions": {
-        "0.1.0": "bc7e7a36049edd325431bb893d5b33c41eeec35bb8e86f795cee91d520e83a95"
+        "0.1.0": "bc7e7a36049edd325431bb893d5b33c41eeec35bb8e86f795cee91d520e83a95",
+        "0.1.1": "477fb6882c1b8bb4923481fc9b4849f4b37c3b4f22769d135b57933cb459a514"
       }
     },
     "popconfirm": {
@@ -5775,10 +5778,11 @@
       }
     },
     "phone-input": {
-      "version": "0.1.0",
-      "hash": "0e75724e52edb7220d0767233e93c2f855625d96329db13a820cb3fda97207f3",
+      "version": "0.1.1",
+      "hash": "64456896ca9b6bf31438f612f9fcb17d2f7f8c194280ad647dc66ebcdcf5a3b5",
       "versions": {
-        "0.1.0": "0e75724e52edb7220d0767233e93c2f855625d96329db13a820cb3fda97207f3"
+        "0.1.0": "0e75724e52edb7220d0767233e93c2f855625d96329db13a820cb3fda97207f3",
+        "0.1.1": "64456896ca9b6bf31438f612f9fcb17d2f7f8c194280ad647dc66ebcdcf5a3b5"
       }
     },
     "popconfirm": {
@@ -7394,10 +7398,11 @@
       }
     },
     "phone-input": {
-      "version": "0.1.0",
-      "hash": "152a8f63f42bbac997273365557de060be7b86eb52b1d94c11a34e6c73cec34f",
+      "version": "0.1.1",
+      "hash": "9de07574bc4f370e8ea4459b28968cedfc355ba10137ea55cf622f1c3dab7f67",
       "versions": {
-        "0.1.0": "152a8f63f42bbac997273365557de060be7b86eb52b1d94c11a34e6c73cec34f"
+        "0.1.0": "152a8f63f42bbac997273365557de060be7b86eb52b1d94c11a34e6c73cec34f",
+        "0.1.1": "9de07574bc4f370e8ea4459b28968cedfc355ba10137ea55cf622f1c3dab7f67"
       }
     },
     "popconfirm": {

@@ -4,7 +4,7 @@
 // a bare field over the list; the Item has no check of its own, the app writes the ItemIndicator (it
 // sits at the end, after the calling code). Copied since a style module imports only `cva`.
 
-export const phoneInputClassName = 'flex w-full items-center'
+export const phoneInputClassName = 'flex w-full min-w-0 items-center'
 
 export const phoneInputTriggerClassName =
   'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-s-md rounded-e-none border border-input bg-transparent px-2.5 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none select-none hover:bg-muted focus-visible:z-10 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:bg-muted aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50'

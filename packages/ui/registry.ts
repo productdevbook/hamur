@@ -1944,6 +1944,7 @@ export const registry: RegistryEntry[] = [
   // `@hamur/phone-data`, listed here so it is installed with the item.
   styleItem({
     name: 'phone-input',
+    version: '0.1.1',
     title: 'Phone Input',
     base: true,
     parts: [
