@@ -2026,6 +2026,12 @@ export const registry: RegistryEntry[] = [
     only: { 'hidden-items': ['react', 'vue', 'svelte', 'solid'] },
   }),
   styleItem({
+    name: 'alphabet-index',
+    title: 'Alphabet Index',
+    base: true,
+    parts: ['section', 'list', 'item', 'bubble'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
