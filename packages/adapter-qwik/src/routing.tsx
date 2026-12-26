@@ -14,6 +14,7 @@ import {
   useContextProvider,
   useId,
   useServerData,
+  useSignal,
   useStore,
   useTask$,
   useVisibleTask$,
@@ -66,7 +67,16 @@ import type { NavigateOptions } from "hamur/adapter"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_LINK, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK, HAMUR_ROUTER } from "./context.ts"
 import type { QwikRouter } from "./router-api.tsx"
-import { type HamurQwikStore, type StoreNavigation, linkMatch, routeAt, routeValue, treeAt } from "./store.ts"
+import {
+  type HamurQwikStore,
+  type StoreNavigation,
+  holdLink,
+  linkMatch,
+  linkOwners,
+  routeAt,
+  routeValue,
+  treeAt,
+} from "./store.ts"
 import { HAMUR_E4707 } from "./diagnostics/HAMUR_E4707.ts"
 import { HAMUR_E4708 } from "./diagnostics/HAMUR_E4708.ts"
 
@@ -192,6 +202,7 @@ function sharedMatch(app: HamurQwikStore, path: string, route: RouteValue): numb
   const match = untrack(() => linkMatch(path, route))
   if (!path.startsWith("/")) return match
   const links = untrack(() => app.links)
+  if (!isServer) untrack(() => linkOwners(links))
   if (untrack(() => links[path]) !== match) links[path] = match
   return links[path]!
 }
@@ -224,6 +235,14 @@ const LinkComponent = component$((props: LinkProps) => {
   link.href = target
   const path = typeof resolved.to === "string" ? resolved.to : withoutBase(target, baseURL)
   const match = !route ? 0 : followsRoute ? linkMatch(path, route) : sharedMatch(app!, path, route)
+  if (!isServer) {
+    const shared = useSignal<string>()
+    shared.value = app && !followsRoute && path.startsWith("/") ? path : undefined
+    useTask$(({ track, cleanup }) => {
+      const path = track(() => shared.value)
+      if (app && path) cleanup(holdLink(app.links, path))
+    })
+  }
   const active = match > 0
   const exact = match === 2
   const attributes = linkAttributes({

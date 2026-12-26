@@ -39,6 +39,11 @@ const text = (html: string) =>
     .replace(/\s+/g, " ")
     .trim()
 
+test("server links resume without a startup listener", async () => {
+  const { html } = await page("/")
+  expect(html).not.toMatch(/<a\b[^>]*\sq-d:hamur--start=/)
+})
+
 test("Link renders a plain anchor with the based href, the core's data attributes and no handler of its own", async () => {
   const { html } = await page("/")
   const home = tag(html, "home-link")
