@@ -1,3 +1,4 @@
+import { useSourceValue } from "./source-value.ts"
 import { useContext, useEffect, useMemo, useRef, useState as useLocalState } from "preact/hooks"
 import type { ActionOptions, ActionRunner, ActionValue, FailureOf, Handler } from "hamur/adapter"
 import { requireApp, createActionRunner, linkActionRunner, restoredResult } from "hamur/adapter"
@@ -52,20 +53,14 @@ export function useAction<I, O>(
       }),
     [fn, instance, app],
   )
-  const [snapshot, setSnapshot] = useLocalState(runner.get())
+  const snapshot = useSourceValue(runner, undefined, runner.get, runner.subscribe)
   const below = useContext(FormStatusContext)
   useEffect(() => {
-    setSnapshot(runner.get())
-    const unlink = below
+    return below
       ? below.owner.link(fn.id, runner, instance)
       : app
         ? linkActionRunner(app, fn.id, runner, instance)
         : undefined
-    const stop = runner.subscribe(() => setSnapshot(runner.get()))
-    return () => {
-      stop()
-      unlink?.()
-    }
   }, [runner, app, below, fn, instance])
   const { state, pending, error, failure } = snapshot
   return useMemo(

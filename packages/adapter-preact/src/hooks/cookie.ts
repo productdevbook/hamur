@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState as useLocalState } from "preact/hooks"
+import { useSourceValue } from "./source-value.ts"
+import { useCallback, useContext, useMemo, useRef } from "preact/hooks"
 import type { UseCookieOptions } from "hamur/app"
 import { useCookie as cookieOf } from "hamur/app"
 import { AppContextContext } from "../contexts.ts"
@@ -20,11 +21,7 @@ export function useCookie<T = string>(
   for (const key of Object.keys(live)) delete live[key as keyof typeof live]
   Object.assign(live, options, app ? { app } : {})
   const cookie = useMemo(() => cookieOf<T>(name, live), [name, app])
-  const [value, setValue] = useLocalState(() => cookie.get())
-  useEffect(() => {
-    setValue(() => cookie.get())
-    return cookie.subscribe((next) => setValue(() => next))
-  }, [cookie])
+  const value = useSourceValue(cookie, undefined, cookie.get, cookie.subscribe)
   const set = useCallback((next: T | undefined) => cookie.set(next), [cookie])
   return [value, set]
 }
