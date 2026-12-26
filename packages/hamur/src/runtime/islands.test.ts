@@ -814,6 +814,29 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
 })
 
+test("an island put back while it waits on its directive starts once", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    const directives: Array<() => Promise<void>> = []
+    startIslands(
+      { libraries: ["react"] },
+      withApp(async (specifier) => {
+        if (specifier.includes("island-libraries/")) return entry as never
+        if (specifier.includes("island-directives/"))
+          return { default: (load: () => Promise<void>) => void directives.push(load) }
+        return { default: () => {} }
+      }),
+    )
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    const el = make({ component: "#hamur-chunk/islands/Toggle", library: "react", on: "time:1" })
+    await settle()
+    await putBack(el, settle)
+    for (const load of directives) await load()
+    await settle()
+    expect(calls).toEqual(["hydrate #hamur-chunk/islands/Counter", "hydrate #hamur-chunk/islands/Toggle"])
+  }))
+
 /** The page's `MutationObserver` and the `<hamur-island>` elements it holds; each call reports one change to every observer. */
 function observeMade(present: IslandElement[]) {
   const callbacks: MutationCallback[] = []
