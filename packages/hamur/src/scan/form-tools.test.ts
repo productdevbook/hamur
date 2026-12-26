@@ -58,6 +58,17 @@ test("the same toolname on two pages that share no file is fine, and a layout is
   ).toThrow('Two forms with toolname "search" on /c')
 })
 
+test("the layout of a page is read from its meta, in the object form too, and from no other key", async () => {
+  const { dir, route } = await app({
+    "app/pages/c.tsx": `const view = { layout: "plain" };\nexport const meta = { layout: { props: {}, name: "shell" } };\n${form("search")}`,
+    "app/layouts/shell.tsx": form("search"),
+  })
+  const layouts = [{ name: "shell", file: join(dir, "app/layouts/shell.tsx") }]
+  expect(() => checkFormTools({ rootDir: dir, routes: [route("c", "/c")], layouts, tools: [] })).toThrow(
+    'Two forms with toolname "search" on /c',
+  )
+})
+
 test("a toolname that is not a literal is not read, and braces around a literal are", async () => {
   const { dir, route } = await app({
     "app/pages/a.tsx": `const n = "x";\nexport default () => (<><form toolname={n} /><form toolname={n} /><form toolname={"y"} /></>);\n`,

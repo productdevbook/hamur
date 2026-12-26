@@ -59,7 +59,7 @@ test("unknownLayouts names each page whose meta.layout has no layout file", asyn
   const root = await dir({
     "app/pages/a.tsx": `export const meta = { layout: "admin" };`,
     "app/pages/b.tsx": `export const meta = { layout: 'gone' };`,
-    "app/pages/c.tsx": `export const meta = { layout: false };`,
+    "app/pages/c.tsx": `const view = { layout: "grid" };\nexport const meta = { layout: false };`,
   })
   const route = (name: string) => ({ name, path: `/${name}`, file: join(root, `app/pages/${name}.tsx`), children: [] })
   const routes = [{ ...route("a"), children: [route("b")] }, route("c")]
@@ -95,6 +95,16 @@ test("unused layouts include edits to shared pages, folder configs and their imp
   await writeFile(join(root, "folder.ts"), 'import guard from "./guard.ts"')
   await writeFile(join(root, "guard.ts"), "")
   expect(await scan()).toEqual(["article.tsx is never used", "folder.tsx is never used", "guard.tsx is never used"])
+})
+
+test("a layout named by the object form is used, whatever its keys come first, in a page and in frontmatter", async () => {
+  const root = await dir({
+    "a.tsx": `const title = "a";\nexport const meta = { layout: { props: { title }, name: "boxed" } };`,
+    "b.md": "---\nlayout:\n  props:\n    wide: true\n  name: article\n---\n# B\n",
+  })
+  const routes = ["a.tsx", "b.md"].map((name) => ({ name, path: "/" + name, file: join(root, name), children: [] }))
+  const layouts = ["boxed", "article"].map((name) => ({ name, file: join(root, name + ".tsx") }))
+  expect(await unusedLayouts(routes, layouts, root, [], [])).toEqual([])
 })
 
 test("unused layouts report invalid Markdown in route order", async () => {

@@ -71,7 +71,7 @@ export interface Resolver {
 /** `base` is a directory, a file path or a `file:` URL such as `import.meta.url`. */
 export function createResolver(base: string): Resolver {
   const path = base.startsWith("file:") ? fileURLToPath(base) : base
-  const dir = extname(path) ? dirname(path) : path
+  const dir = extname(path) && !statSync(path, { throwIfNoEntry: false })?.isDirectory() ? dirname(path) : path
   return {
     resolve: (...paths) => resolve(dir, ...paths),
     resolvePath(id) {
@@ -978,12 +978,13 @@ export interface ServerPlugins {
 export function useServerPlugins(): ServerPlugins {
   const ordered = serverRootOrder(doorTable(useHamur()))
   const roots = ordered.map(({ root }) => root.plugins)
+  const count = roots.some((count) => count === undefined)
+    ? undefined
+    : roots.reduce<number>((sum, count) => sum + count!, 0)
   return Object.freeze({
-    count: roots.some((count) => count === undefined)
-      ? undefined
-      : roots.reduce<number>((sum, count) => sum + count!, 0),
+    count,
     files: Object.freeze(
-      ordered.flatMap(({ door, root }) =>
+      (count === undefined ? [] : ordered).flatMap(({ door, root }) =>
         root.pluginFiles.map((file) =>
           Object.freeze({ file, ...(door.kind === "module" ? { module: door.name } : {}) }),
         ),

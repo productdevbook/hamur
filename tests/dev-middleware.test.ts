@@ -186,6 +186,49 @@ test("a host started without the generated config gets the exact message, and th
   expect(existsSync(join(root, ".hamur/dev/bunfig.toml"))).toBe(true)
 }, 120_000)
 
+test("a companion process of the dev middleware starts after dev:ready", async () => {
+  const root = await hostApp()
+  const [ready, order] = [join(root, ".hamur/ready"), join(root, ".hamur/order")]
+  const script =
+    'const fs = require("node:fs"); fs.writeFileSync(process.env.ORDER, String(fs.existsSync(process.env.READY)));'
+  await mkdir(join(root, "modules"), { recursive: true })
+  await writeFile(
+    join(root, "modules/order.ts"),
+    `import { writeFileSync } from "node:fs";
+import { defineModule, startDevProcess } from "hamur/kit";
+
+export default defineModule({
+  meta: { name: "order" },
+  hooks: {
+    "dev:ready": async () => {
+      await Bun.sleep(500);
+      writeFileSync(${JSON.stringify(ready)}, "");
+    },
+  },
+  setup() {
+    startDevProcess({ name: "order", command: process.execPath, args: ["-e", ${JSON.stringify(script)}], env: { ORDER: ${JSON.stringify(order)}, READY: ${JSON.stringify(ready)} } });
+  },
+});
+`,
+  )
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    'import order from "./modules/order.ts";\nimport { defineConfig } from ' +
+      DEFINE_CONFIG +
+      ';\nexport default defineConfig(() => ({ framework: "html", use: [order()] }));\n',
+  )
+  await configWritten(root)
+  const { output, origin } = await startHost(root, "order")
+  await (await fetch(origin + "/", { headers: { accept: "text/html" } })).body?.cancel()
+  const seen = await until(
+    () => readFile(order, "utf8").catch(() => ""),
+    (text) => text !== "",
+    "the companion process",
+    output,
+  )
+  expect(seen).toBe("true")
+}, 180_000)
+
 test.skipIf(!linux)(
   "a host Bun.serve serves / from Hamur, /health and /other itself, upgrades Hamur's socket with null, and close() leaves no process",
   async () => {

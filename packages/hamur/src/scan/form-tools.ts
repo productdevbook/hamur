@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { dirname, relative, sep } from "node:path"
-import { transpiledScripts } from "./page-meta.ts"
+import { metaName, transpiledScripts } from "./page-meta.ts"
 import { ScanError } from "./pages.ts"
 import type { Layout, RouteRecord, ToolEntry } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
@@ -8,7 +8,6 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const TOOLNAME = /\btoolname\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$\n]*)`)\s*\})/g
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
-const LAYOUT_KEY = /\blayout\s*:\s*(?:["']([\w-]+)["']|(false))/
 const importScanner = new Bun.Transpiler({ loader: "js" })
 
 export interface FormToolsInput {
@@ -93,9 +92,9 @@ function layoutFileOf(page: string, layouts: Layout[]): string | undefined {
   } catch {
     return undefined
   }
-  const key = LAYOUT_KEY.exec(source)
-  if (key?.[2]) return undefined
-  return layouts.find((layout) => layout.name === (key?.[1] ?? "default"))?.file
+  const name = metaName(page, source, "layout")
+  if (name === false) return undefined
+  return layouts.find((layout) => layout.name === (name ?? "default"))?.file
 }
 
 function chainsOf(
