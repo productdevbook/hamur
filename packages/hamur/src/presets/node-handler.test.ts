@@ -7,7 +7,6 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { createEvent, eventInternals } from "../server/event.ts"
 import { fromNodeHandler } from "../server/node-handler.ts"
-import "./node-handler.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -84,6 +83,20 @@ describe("fromNodeHandler over a Hamur event", () => {
     // a Writable emits "finish" on the tick after _final, as Node's ServerResponse does
     await new Promise((resolve) => setImmediate(resolve))
     expect(finished).toBe(true)
+  })
+
+  test("a reader pulling one chunk per turn releases every buffered write", async () => {
+    const answer = await fromNodeHandler((_req, res) => {
+      res.write("one")
+      res.end("two")
+    })(event("http://x/"))
+    const reader = answer!.body!.getReader()
+    const decoder = new TextDecoder()
+    for (const chunk of ["one", "two"]) {
+      expect(decoder.decode((await reader.read()).value)).toBe(chunk)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    expect((await reader.read()).done).toBe(true)
   })
 
   test("the body is streamed to req under the event's limit; a declared length above it is a 413 before the handler runs", async () => {

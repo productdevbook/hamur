@@ -6,7 +6,7 @@ import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createError } from "../app/error.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { setCookie } from "../server/cookie.ts"
-import { bunServe } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
 import { listenNode, nodeListener, nodeUpgradeListener } from "./node.ts"
 import { nodeWebSockets } from "./node-ws.ts"
 
