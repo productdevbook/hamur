@@ -44,18 +44,39 @@ const fromPlace = ({ kind, name }: Source, { params, search }: ReadPlace): unkno
   return name.startsWith("...") && name.endsWith("?") ? [] : undefined
 }
 
+type InputBinding = (place: ReadPlace, borrowed?: () => void) => unknown
+
+/** Bind a build record once. Only values taken from a schema or the route can alias mutable user data. */
+export function bindReadInput(input: unknown): InputBinding {
+  const source = sourceIn(input)
+  if (source)
+    return (place, borrowed) => {
+      const value = fromPlace(source, place)
+      if (value !== null && typeof value === "object") borrowed?.()
+      return value
+    }
+  if (Array.isArray(input)) {
+    const items = input.map(bindReadInput)
+    return (place, borrowed) => items.map((item) => item(place, borrowed))
+  }
+  if (!isRecord(input)) return () => input
+  const fields = Object.keys(input).map((key) => ({ key, bind: bindReadInput(input[key]) }))
+  return (place, borrowed) => {
+    const out: Record<string, unknown> = {}
+    for (const { key, bind } of fields) {
+      const value = bind(place, borrowed)
+      if (value === undefined) continue
+      if (key === "__proto__")
+        Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true })
+      else out[key] = value
+    }
+    return out
+  }
+}
+
 /** The input of a read at `place`; a key whose value the URL does not have is left out. */
 export function readInput(input: unknown, place: ReadPlace): unknown {
-  const source = sourceIn(input)
-  if (source) return fromPlace(source, place)
-  if (Array.isArray(input)) return input.map((item) => readInput(item, place))
-  if (!isRecord(input)) return input
-  return Object.fromEntries(
-    Object.entries(input).flatMap(([key, item]) => {
-      const value = readInput(item, place)
-      return value === undefined ? [] : [[key, value]]
-    }),
-  )
+  return bindReadInput(input)(place)
 }
 
 /** The first `param()` of `input` that must have a value and has none in `params`. */

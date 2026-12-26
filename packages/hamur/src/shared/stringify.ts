@@ -75,7 +75,9 @@ export function stringifyBuiltIn(value: unknown): string {
 }
 
 function jsonText(tree: unknown): string {
-  return JSON.stringify(tree).replace(/[<\u2028\u2029]/g, (char) => ESCAPED[char]!)
+  const text = JSON.stringify(tree)
+  if (!text.includes("<") && !text.includes("\u2028") && !text.includes("\u2029")) return text
+  return text.replace(/[<\u2028\u2029]/g, (char) => ESCAPED[char]!)
 }
 
 /** True when `encodeTree` would return `value` itself: JSON-only data in which no object appears twice. */
@@ -126,7 +128,7 @@ function encodeTree(
   const seen = new Map<object, number>()
   const path: Segment[] = []
   let depth = 0
-  const reducing = new Map<number, string>()
+  let reducing: Map<number, string> | undefined
 
   const where = () => formatPath(root, path.slice(0, depth))
   const fail = (what: string): never => {
@@ -159,7 +161,7 @@ function encodeTree(
     const obj = v as object
     const id = seen.get(obj)
     if (id !== undefined) {
-      const name = reducing.get(id)
+      const name = reducing?.get(id)
       if (name !== undefined) fail(`a reference to the payload type "${name}" value inside its own data`)
       return ["$R", id]
     }
@@ -184,7 +186,8 @@ function encodeTree(
       ]
     }
     if (obj instanceof ReducedValue) return reduced(own, obj.name, obj.data)
-    for (const [name, reduce] of reducers) {
+    for (let i = 0; i < reducers.length; i++) {
+      const [name, reduce] = reducers[i]!
       let data: unknown
       try {
         data = reduce(obj)
@@ -211,6 +214,13 @@ function encodeTree(
       }
       return out ?? obj
     }
+    const proto = Object.getPrototypeOf(obj)
+    if ((proto === Object.prototype || proto === null) && !ArrayBuffer.isView(obj))
+      return record(obj as Record<string, unknown>)
+    return special(obj, proto)
+  }
+
+  const special = (obj: object, proto: object | null): unknown => {
     if (obj instanceof Date) return ["$D", Number.isNaN(obj.getTime()) ? null : obj.getTime()]
     if (obj instanceof RegExp) return ["$X", obj.source, obj.flags]
     if (typeof URL !== "undefined" && obj instanceof URL) return ["$U", obj.href]
@@ -281,22 +291,39 @@ function encodeTree(
       if (!TYPED.has(kind)) return fail(`a ${kind || "view"}`)
       return ["$T", kind, toBase64(new Uint8Array(obj.buffer, obj.byteOffset, obj.byteLength))]
     }
-    const proto = Object.getPrototypeOf(obj)
-    if (proto !== Object.prototype && proto !== null) {
-      return fail(`an instance of ${(proto.constructor as { name?: string } | undefined)?.name || "a class"}`)
-    }
+    return fail(`an instance of ${(proto?.constructor as { name?: string } | undefined)?.name || "a class"}`)
+  }
+
+  const record = (obj: Record<string, unknown>): unknown => {
     let out: Record<string, unknown> | undefined
     const keys = Object.keys(obj)
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]!
       taint?.(key, where)
+      const item = obj[key]
+      if (typeof item === "string") {
+        if (taint) {
+          path[depth++] = key
+          taint(item, where)
+          depth--
+        }
+        if (out) put(out, key, item)
+        continue
+      }
+      if (
+        item === null ||
+        typeof item === "boolean" ||
+        (typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0))
+      ) {
+        if (out) put(out, key, item)
+        continue
+      }
       path[depth++] = key
-      const item = (obj as Record<string, unknown>)[key]
       const encoded = encode(item)
       depth--
       if (!out && encoded !== item) {
         out = {}
-        for (let j = 0; j < i; j++) put(out, keys[j]!, (obj as Record<string, unknown>)[keys[j]!])
+        for (let j = 0; j < i; j++) put(out, keys[j]!, obj[keys[j]!])
       }
       if (out) put(out, key, encoded)
     }
@@ -304,7 +331,7 @@ function encodeTree(
   }
 
   const reduced = (id: number, name: string, data: unknown): unknown[] => {
-    reducing.set(id, name)
+    ;(reducing ??= new Map()).set(id, name)
     path[depth++] = { type: name }
     const encoded = encode(data)
     depth--

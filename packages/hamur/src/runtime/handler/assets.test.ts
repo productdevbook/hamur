@@ -103,7 +103,9 @@ test("a route's chunk table is the table of its roots, for each chain, layout, n
   for (const [routes, layout, lost, slots] of cases) {
     const table = routeChunkTable(manifest, routes, layout, lost, slots, "shop")
     expect(table).toEqual(chunkTable(manifest, routeRoots(manifest, routes, layout, lost, slots).roots, [], "shop"))
-    expect(routeChunkTable(manifest, [...routes], layout, lost, [...slots], "shop")).toBe(table)
+    const again = routeChunkTable(manifest, [...routes], layout, lost, [...slots], "shop")
+    if (slots.length) expect(again).not.toBe(table)
+    else expect(again).toBe(table)
   }
   expect(routeChunkTable(manifest, chain, "guide", false, ["side"], "blog")).toEqual(
     chunkTable(manifest, routeRoots(manifest, chain, "guide", false, ["side"]).roots, [], "blog"),
@@ -353,4 +355,44 @@ test("an island page with a waiting island loads what preloads its imports, one 
   expect(js([])).not.toContain("/_hamur/island-waiting.js")
   expect(tableIslandKeys(keys, false, [], waits)).toContain("island-waiting")
   expect(tableIslandKeys(keys, false)).not.toContain("island-waiting")
+})
+
+test("only fixed route files are shared across requests", () => {
+  const chain = [route("docs")]
+  const base = routeAssets(manifest, chain, "guide")
+  expect(routeAssets(manifest, chain, "guide")).toBe(base)
+  expect(routeAssets({ ...manifest }, chain, "guide")).not.toBe(base)
+  expect(routeAssets(manifest, chain, "guide", true)).not.toBe(base)
+  expect(routeAssets(manifest, chain).js).not.toContain("/_hamur/layout.js")
+  const slots = () => routeAssets(manifest, chain, "guide", false, ["side"])
+  expect(slots()).not.toBe(slots())
+  const components = { js: ["/_hamur/page.js", "/_hamur/side.js"], css: ["page.css"] }
+  const page = () => routeAssets(manifest, chain, "guide", false, [], components)
+  expect(page()).not.toBe(page())
+  expect(page().js).toEqual(chunkClosure(manifest, [...routeRoots(manifest, chain, "guide").roots, ...components.js]))
+  expect(base.js).not.toContain("/_hamur/page.js")
+  expect(base.componentCss).toEqual([])
+})
+
+test("island orders and lazy subsets never reuse a previous request's files", () => {
+  const keys = ["a", "b", "c", "d", "e", "f", "g"]
+  const chunks = Object.fromEntries(keys.map((key) => [key, { js: [key], css: [key + ".css"] }]))
+  const islands = { ...manifest.islands!, chunks }
+  const build = { ...manifest, islands }
+  let orders = 0
+  function visit(order: string[]) {
+    if (order.length < keys.length) {
+      for (const key of keys) if (!order.includes(key)) visit([...order, key])
+      return
+    }
+    const lazy = order.slice(0, orders++ % keys.length)
+    for (const select of [islandAssets, foreignIslandAssets]) {
+      const first = select(build, islands, order, lazy)
+      expect(first.js).toEqual(order.slice(lazy.length))
+      expect(first.css).toEqual(order.map((key) => key + ".css"))
+      expect(select(build, islands, order, lazy)).not.toBe(first)
+    }
+  }
+  visit([])
+  expect(orders).toBe(5040)
 })

@@ -511,11 +511,14 @@ test("on a hash page with build.sri, a useHead modulepreload of a build chunk (a
     "/_hamur/a.js": "sha384-YQ==",
     "/_hamur/messages-de.js": "sha384-ZGU=",
   }
+  const map = await cspHash(JSON.stringify({ imports: manifest.importMap, integrity }))
   const preloading = {
     render: async (ctx: RenderContext) => {
+      ctx.scriptHashes?.push(map)
       ctx.head.push({
         link: [
           { rel: "modulepreload", href: "/_hamur/messages-de.js" },
+          { rel: "modulepreload", href: "/_hamur/e.js" },
           { rel: "modulepreload", href: "/elsewhere.js" },
         ],
       })
@@ -532,12 +535,10 @@ test("on a hash page with build.sri, a useHead modulepreload of a build chunk (a
     writeLine: () => {},
   })
   const response = await handler.fetch(html("/"))
-  const scriptSrc = response.headers
-    .get("content-security-policy")!
-    .split("; ")
-    .find((directive) => directive.startsWith("script-src "))!
-    .split(" ")
-  expect(scriptSrc).toEqual(expect.arrayContaining(["'sha384-ZQ=='", "'sha384-ZGU='", "'strict-dynamic'"]))
+  const scroll = await cspHash(scrollRestoreText("r"))
+  expect(response.headers.get("content-security-policy")).toContain(
+    `; script-src 'self' ${map} ${scroll} 'sha384-ZQ==' 'sha384-ZGU=' 'strict-dynamic';`,
+  )
   const text = await response.text()
   expect(text).toContain(
     '<link rel="modulepreload" href="/_hamur/messages-de.js" integrity="sha384-ZGU=" crossorigin="anonymous" data-hamur-head>',

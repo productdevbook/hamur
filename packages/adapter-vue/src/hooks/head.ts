@@ -48,16 +48,19 @@ export function useHead(input: MaybeRefOrGetterDeep<HeadInput>): void {
   const head = heldHead()
   if (!head) requireApp("useHead", HAMUR_E4104)
   const entry = head.push(headValue<HeadInput>(input))
-  if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<HeadInput>(input)))
-  onMounted(() => scheduleApply(head))
-  watch(
-    () => headValue<HeadInput>(input),
-    (next) => {
-      entry.patch(next)
-      scheduleApply(head)
-    },
-    { deep: true },
-  )
+  const patches = inject(HeadPatchesKey, null)
+  if (hasReactive(input)) patches?.push(() => entry.patch(headValue<HeadInput>(input)))
+  if (!patches) {
+    onMounted(() => scheduleApply(head))
+    watch(
+      () => headValue<HeadInput>(input),
+      (next) => {
+        entry.patch(next)
+        scheduleApply(head)
+      },
+      { deep: true },
+    )
+  }
   if (getCurrentScope()) {
     onScopeDispose(() => {
       entry.dispose()

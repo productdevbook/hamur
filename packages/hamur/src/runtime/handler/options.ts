@@ -704,7 +704,9 @@ export function derivedOptions(options: HandlerOptions) {
   /** `server.fallbackProxy` without its query, hash and trailing slash; the request path and query follow it. */
   const fallbackPrefix = server.fallbackProxy === undefined ? undefined : fallbackTarget(server.fallbackProxy)
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
-  const buildIdField = async () => (dev ? {} : { buildId: await buildId, ...(paramsId ? { paramsId } : {}) })
+  const buildIdField = memoImport(async () =>
+    dev ? {} : { buildId: await buildId, ...(paramsId ? { paramsId } : {}) },
+  )
   const deploymentField = deploymentId ? { deploymentId } : {}
   /** Under `app.routeDiscovery: "lazy"`, the route manifest records of the URL's first segment. */
   const routesField = (url: URL): { routes?: unknown[] } => {

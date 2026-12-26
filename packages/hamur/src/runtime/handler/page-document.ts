@@ -16,6 +16,7 @@ import {
   documentStart,
   importMapTag,
   nonceMeta,
+  rootOpen,
   type RenderHtmlParts,
   startTriggerScript,
   withImportMap,
@@ -89,6 +90,47 @@ export function documentMode(
   return mode
 }
 
+interface PolicyAssets {
+  integrity: string[]
+  policies: Map<string, string>
+}
+
+// A document context owns one manifest and policy. Only build scripts can key a policy variant.
+const selections = new WeakMap<DocumentContext, WeakMap<object, Map<string, PolicyAssets>>>()
+
+function sourcesFor(
+  context: DocumentContext,
+  assets: { entry: string; js: string[]; fixed?: boolean },
+  bare: boolean,
+  registered: boolean,
+  foreign: string,
+) {
+  let variants: Map<string, PolicyAssets> | undefined
+  if (assets.fixed) {
+    let routes = selections.get(context)
+    if (!routes) selections.set(context, (routes = new WeakMap()))
+    variants = routes.get(assets)
+    if (!variants) routes.set(assets, (variants = new Map()))
+  }
+  const key = String(Number(bare) + 2 * Number(registered)) + foreign
+  let found = variants?.get(key)
+  if (!found) {
+    const { manifest } = context
+    const registration = registered ? registrationOf(manifest) : undefined
+    const integrity: string[] = []
+    for (const url of [
+      ...(bare ? [] : [assets.entry, ...assets.js, ...(foreign ? [foreign] : [])]),
+      ...(registration?.files ?? []),
+    ]) {
+      const digest = manifest.integrity?.[url]
+      if (digest) integrity.push("'" + digest + "'")
+    }
+    found = { integrity, policies: new Map() }
+    variants?.set(key, found)
+  }
+  return found
+}
+
 /**
  * A hash document lists the import map, the `useHead` scripts and the adapter's, each recorded where it is written; a
  * prerendered one carries a `<meta>`. With `build.sri` the digests of the entry and its `modulepreload` links join them.
@@ -102,38 +144,46 @@ export async function documentPolicy(
   adapterHashes: readonly string[],
   bare: boolean,
   path: string,
-  assets: { entry: string; js: string[] },
+  assets: { entry: string; js: string[]; fixed?: boolean },
   registered = false,
+  fixedScripts?: string[],
+  foreign = "",
 ): Promise<DocumentPolicy> {
   const { dev, csp, cspHeader, manifest, importMapSource, earlyText, devScripts } = context
   if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
   const registration = registered ? registrationOf(manifest) : undefined
-  const integrity = [
-    ...new Set([
-      ...[...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])].flatMap((url) =>
-        manifest.integrity?.[url] ? [`'${manifest.integrity[url]}'`] : [],
-      ),
-      ...scriptDigestsOf(head),
-    ]),
-  ]
-  const hashes = new Set<string>()
-  if (importMapSource && !bare) hashes.add(await (context.importMapHash ??= cspHash(importMapSource)))
+  const selected = sourcesFor(context, assets, bare, registered, foreign)
+  const digests = scriptDigestsOf(head)
+  const integrity = digests.length ? [...selected.integrity, ...digests] : selected.integrity
+  const hashes: string[] = []
+  if (importMapSource && !bare) hashes.push(await (context.importMapHash ??= cspHash(importMapSource)))
   if (registration?.importMapSource && bare)
-    hashes.add(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
-  if (earlyText && !bare) hashes.add(await (context.earlyHash ??= cspHash(earlyText)))
-  for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
-  for (const hash of adapterHashes) hashes.add(hash)
-  const listed = [...hashes]
-  const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
+    hashes.push(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
+  if (earlyText && !bare) hashes.push(await (context.earlyHash ??= cspHash(earlyText)))
+  const inline = inlineScriptsOf(head)
+  for (const text of inline) hashes.push(await cspHash(text))
+  const fixed =
+    fixedScripts &&
+    fixedScripts.length === adapterHashes.length &&
+    fixedScripts.every((hash, i) => hash === adapterHashes[i])
+  for (const hash of adapterHashes) hashes.push(hash)
+  const styles = inlineStylesOf(head)
+  const styleHashes = styles.length ? await Promise.all([...new Set(styles)].map((text) => cspHash(text))) : []
   if (isPrerender(inputOf(event)))
     return csp!.reportOnly
       ? { path }
-      : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, styleHashes, integrity }, true)), path }
+      : { meta: cspMetaTag(cspPolicy(csp!, { hashes, styleHashes, integrity }, true)), path }
   const recorded = dev
-    ? new Set([...listed, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
+    ? new Set([...hashes, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
     : undefined
+  const key = fixed && !dev && !digests.length && !inline.length && !styles.length ? hashes.join(" ") : undefined
+  let policy = key === undefined ? undefined : selected.policies.get(key)
+  if (policy === undefined) {
+    policy = cspPolicy(csp!, { hashes, styleHashes, integrity })
+    if (key !== undefined) selected.policies.set(key, policy)
+  }
   return {
-    header: [cspHeader!, cspPolicy(csp!, { hashes: listed, styleHashes, integrity })],
+    header: [cspHeader!, policy],
     ...(recorded ? { recorded } : {}),
     path,
   }
@@ -168,19 +218,14 @@ export async function respond(
   const headers = new Headers(extra)
   headers.set("content-type", HTML_HEADERS["content-type"])
   if (parts.nonce) headers.set("cache-control", "no-store")
-  if (policy?.header && !headers.has("content-security-policy") && !headers.has(policy.header[0]))
-    for (const [name, value] of [policy.header, ...reportingHeader]) headers.set(name, value)
-  const start = documentStart(parts, rootId, root, template)
+  if (policy?.header && !headers.has("content-security-policy") && !headers.has(policy.header[0])) {
+    headers.set(policy.header[0], policy.header[1])
+    for (const [name, value] of reportingHeader) headers.set(name, value)
+  }
+  const start = documentStart(parts, rootId, root, template, (context.rootOpening ??= rootOpen(rootId, root)))
   const end = (close = true) => {
     const late = tail?.()
-    return documentEnd(
-      late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts,
-      result.teleports,
-      teleport,
-      root,
-      template,
-      close,
-    )
+    return documentEnd(parts, result.teleports, teleport, root, template, close, late)
   }
   const mark = (response: Response) => (parts.nonce ? markNonce(response) : response)
   const init = { status, ...(text ? { statusText: text } : {}), headers }
