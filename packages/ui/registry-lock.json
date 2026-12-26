@@ -656,6 +656,13 @@
         "0.1.4": "3e1bce27ca6e4633ce496ebdf3931291f2d8da890b2128102d362cebe4dffea1"
       }
     },
+    "message-thread": {
+      "version": "0.1.0",
+      "hash": "b02bd1a4b2e0b0e5942d7b431a047150deac0f25f2943365b8eb73ff5cd7e1bf",
+      "versions": {
+        "0.1.0": "b02bd1a4b2e0b0e5942d7b431a047150deac0f25f2943365b8eb73ff5cd7e1bf"
+      }
+    },
     "meter": {
       "version": "0.1.2",
       "hash": "b1b1ed8638aef49ba53920eccae47a8a78aeb029dcf0d38a83a8df4017a57216",
@@ -2000,6 +2007,13 @@
         "0.1.2": "ce47d68132eba7b3025657e8ba084d1af57f3a9b8c0ae09f27d8800fea25f043",
         "0.1.3": "ce47d68132eba7b3025657e8ba084d1af57f3a9b8c0ae09f27d8800fea25f043",
         "0.1.4": "5ca3c2672759c62cc0fdca99605d3364bde07a1f61df4603f32d6cedf35f3b59"
+      }
+    },
+    "message-thread": {
+      "version": "0.1.0",
+      "hash": "8be6964d37cbbc49e6ae1713d6d12eeb33c32a70372017aba163e2c99a42057e",
+      "versions": {
+        "0.1.0": "8be6964d37cbbc49e6ae1713d6d12eeb33c32a70372017aba163e2c99a42057e"
       }
     },
     "meter": {
@@ -3348,6 +3362,13 @@
         "0.1.4": "ae9501d949cab378f536c18fb78427ca26e6a44ca656520b093ff41efe366e90"
       }
     },
+    "message-thread": {
+      "version": "0.1.0",
+      "hash": "af7b644c5a48cce779aa5954e86b0dd7a7dcdc4e7baee8029ba170b6ce5be521",
+      "versions": {
+        "0.1.0": "af7b644c5a48cce779aa5954e86b0dd7a7dcdc4e7baee8029ba170b6ce5be521"
+      }
+    },
     "meter": {
       "version": "0.1.2",
       "hash": "ce598ad1aab74c0b808979b229c9400026527bb48d165f636eb8ed5e7249b103",
@@ -4694,6 +4715,13 @@
         "0.1.4": "67e498d83be2b640c27ece3f8ef515ec810b51721bf96cd47ef76e4c3fe09b90"
       }
     },
+    "message-thread": {
+      "version": "0.1.0",
+      "hash": "ba5777f9630e35631daca1541e4a01a638901359619092cf2a7b43daa1f193bc",
+      "versions": {
+        "0.1.0": "ba5777f9630e35631daca1541e4a01a638901359619092cf2a7b43daa1f193bc"
+      }
+    },
     "meter": {
       "version": "0.1.2",
       "hash": "3be988b326fb8e20002b68c33378ae5edc63a493834ff2283b03cd5f54fbc0ff",
@@ -6038,6 +6066,13 @@
         "0.1.2": "f3690e69b9ff2cf3e015694224407a0e259be50913093ad3ee47a68d159bf150",
         "0.1.3": "f3690e69b9ff2cf3e015694224407a0e259be50913093ad3ee47a68d159bf150",
         "0.1.4": "fdbe7a3ec97410b0aebfb51bc0ad30e5c37d952e94eaca157ca8ce1a616e12dc"
+      }
+    },
+    "message-thread": {
+      "version": "0.1.0",
+      "hash": "8d9596a85916b68bd2684e525cd853e5acee9414932deaea3d94d82deade26f0",
+      "versions": {
+        "0.1.0": "8d9596a85916b68bd2684e525cd853e5acee9414932deaea3d94d82deade26f0"
       }
     },
     "meter": {

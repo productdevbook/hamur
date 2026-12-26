@@ -97,6 +97,7 @@ const baseUiOnly = [
   'citation',
   'inline-completion',
   'log',
+  'message-thread',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

@@ -2071,6 +2071,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'message-thread',
+    title: 'Message Thread',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['author', 'body', 'branch-count', 'branch-next', 'branch-previous', 'branches', 'content', 'date-separator', 'jump-to-end', 'message', 'status', 'time', 'unread-marker', 'viewport'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

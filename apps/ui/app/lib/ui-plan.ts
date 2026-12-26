@@ -131,6 +131,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'skip-nav-link',
       'overflow-list',
       'log',
+      'message-thread',
       'infinite-scroll',
     ],
   },

@@ -92,6 +92,7 @@ const hamurUiOnly = [
   'citation',
   'inline-completion',
   'log',
+  'message-thread',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1568,6 +1569,10 @@ describe('Angular names', () => {
     {
       file: 'angular/log/log.ts',
       selectors: ['[uiLog]', '[uiLogViewport]', '[uiLogContent]', '[uiLogItem]', '[uiLogJumpToEnd]', '[uiLogStatus]'],
+    },
+    {
+      file: 'angular/message-thread/message-thread.ts',
+      selectors: ['[uiMessageThread]', '[uiMessageThreadViewport]', '[uiMessageThreadContent]', '[uiMessageThreadMessage]', '[uiMessageThreadAuthor]', '[uiMessageThreadTime]', '[uiMessageThreadBody]', '[uiMessageThreadDateSeparator]', '[uiMessageThreadUnreadMarker]', '[uiMessageThreadBranches]', '[uiMessageThreadBranchPrevious]', '[uiMessageThreadBranchNext]', '[uiMessageThreadBranchCount]', '[uiMessageThreadJumpToEnd]', '[uiMessageThreadStatus]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

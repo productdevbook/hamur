@@ -239,6 +239,7 @@ describe('build-registry', () => {
       'citation',
       'inline-completion',
       'log',
+      'message-thread',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',
