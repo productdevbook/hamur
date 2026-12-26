@@ -1,18 +1,6 @@
-/**
- * The generic Vue renderer (02 · Generic renderers, Vue): renders any primitive's slots as parts.
- * It imports core, dom and Vue only, never a component.
- *
- * - A part evaluates its slot in its render function, once per render, through a tracker that
- *   records the cells it read and their values. After the render it subscribes to those cells
- *   (`instance.watch`); a cell that holds another value raises the part's `version` (a
- *   `shallowRef` its render reads), so it renders again only for what its last evaluation read.
- *   `live` attributes, written by `bindPart`, never render it.
- * - A root writes its options into the instance in a `pre` watcher, which runs before its own
- *   render and its parts' renders in the same flush.
- * - Ids and the references between parts are made during render, so the server's HTML carries
- *   them: a part registers its id when it is evaluated, and a reference to a part that renders
- *   later in the tree appears once the page has mounted.
- */
+// Parts subscribe after render to the cells they read. Live attributes bypass rendering.
+// The pre-flush watcher writes root options before the parts render.
+// Forward id references resolve after mount when the referenced part renders later.
 import {
   camelize,
   cloneVNode,
@@ -24,6 +12,8 @@ import {
   isRef,
   normalizeClass,
   normalizeStyle,
+  onActivated,
+  onDeactivated,
   onMounted,
   onScopeDispose,
   onUpdated,
@@ -538,26 +528,32 @@ export const makePart = (controls?: PartControls) =>
         })
       }
     }
-    // A function ref is called while Vue builds the element, before it is in the document. A part
-    // whose `bind` needs a committed element (React's refs run in the commit) binds once its
-    // component has mounted or updated (`committed`); the others bind with the ref, which is
-    // before a ref on the component itself is called.
+    // A function ref may run before insertion, so committed parts bind on mount or update.
+    let cached = false
     let attached: Element | undefined
     let boundKey: unknown
     let lastState: Props | undefined
     const attach = () => {
-      if (attached === target) return false
+      const element = cached ? undefined : target
+      if (attached === element) return false
       unbind?.()
       unbind = undefined
-      attached = target
-      if (target)
-        unbind = bindPart(instance, slot, target, current.bound, {
+      attached = element
+      if (element)
+        unbind = bindPart(instance, slot, element, current.bound, {
           presence,
           listen,
           outer: current.outer,
         })
       return true
     }
+    const setCached = (value: boolean) => () => {
+      if (cached === value) return
+      cached = value
+      attach()
+    }
+    onDeactivated(setCached(true))
+    onActivated(setCached(false))
     const self = { write: writeShown, commit, attach, refresh, vm: getCurrentInstance() }
     onMounted(() => {
       subscribe()
