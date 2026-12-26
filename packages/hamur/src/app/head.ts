@@ -534,13 +534,13 @@ function paramTags(tags: HeadTag[], params: Params): HeadTag[] {
   })
 }
 
-function resolveAttrs(entries: HeadInput[], field: "htmlAttrs" | "bodyAttrs"): Attrs {
+function resolveAttrs(entries: HeadInput[], field: "htmlAttrs" | "bodyAttrs"): Attrs | undefined {
   const sources = []
   for (const entry of entries) {
     const given = entry[field]
     if (given) sources.push(given)
   }
-  return Object.assign({}, ...sources)
+  return sources.length ? Object.assign({}, ...sources) : undefined
 }
 
 /** The attribute names only `server` entries set: the client never owns them, so they stay after hydration. */
@@ -620,9 +620,14 @@ function orderForDocument(tags: HeadTag[]): {
   }
   const byPriority = (list: HeadTag[]) => {
     if (list.length < 2) return list
-    const ranked = list.map((tag) => ({ tag, key: orderKey(tag) }))
-    ranked.sort((a, b) => a.key - b.key)
-    return ranked.map((item) => item.tag)
+    const keys = list.map(orderKey)
+    for (let i = 1; i < keys.length; i++) {
+      if (keys[i]! >= keys[i - 1]!) continue
+      const ranked = list.map((tag, index) => ({ tag, key: keys[index]! }))
+      ranked.sort((a, b) => a.key - b.key)
+      return ranked.map((item) => item.tag)
+    }
+    return list
   }
   return {
     before: charset.concat(viewport, base),
@@ -839,7 +844,9 @@ export function inlineScriptsOf(render: HeadRender): readonly string[] {
 
 /** The text of each inline `style` entry `render()` wrote, as written, for the hash policy. */
 export function inlineStylesOf(render: HeadRender): readonly string[] {
-  return (written.get(render)?.tags ?? []).flatMap((t) => (t.tag === "style" ? [tagText(t)] : []))
+  const styles: string[] = []
+  for (const tag of written.get(render)?.tags ?? []) if (tag.tag === "style") styles.push(tagText(tag))
+  return styles
 }
 
 function executedScripts(tags: HeadTag[]): string[] {
@@ -1144,8 +1151,8 @@ export function createHead({
       }
 
       const safe = new Set(all.flatMap((entry) => entry.hydrationSafe ?? []).map((name) => name.toLowerCase()))
-      syncAttrs("html", document.documentElement, resolveAttrs(all, "htmlAttrs"), safe)
-      syncAttrs("body", document.body, resolveAttrs(all, "bodyAttrs"), safe)
+      syncAttrs("html", document.documentElement, resolveAttrs(all, "htmlAttrs") ?? {}, safe)
+      syncAttrs("body", document.body, resolveAttrs(all, "bodyAttrs") ?? {}, safe)
       if (scriptsApplied && tags.some(isPageScript)) scriptsApplied()
     },
   }
