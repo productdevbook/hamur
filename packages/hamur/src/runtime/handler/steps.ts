@@ -4,7 +4,7 @@ import { implicitTags } from "../../server/cache-tag.ts"
 import { corsHeaders } from "../../server/cors.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { skipsCaches } from "../../server/draft.ts"
-import { eventInternals, eventStage, writtenHeaders, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, eventStage, heldHeaders, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { handlerAnswer, runHandler, withWrittenHeaders, type EventHandler } from "../../server/handler.ts"
 import { maintenanceAnswer } from "../../server/maintenance.ts"
 import { originCheck as checkOrigin } from "../../server/origin.ts"
@@ -192,7 +192,11 @@ export function composeHandler(
     : measured
   const ended = (event: HamurEvent, chosen: EventHandler, response: Response): HandlerStepAnswer => {
     if (eventInternals(event).passedOn) return NEXT_STAGE
-    return chosen === handler ? withWrittenHeaders(response, writtenHeaders(event)) : response
+    if (chosen !== handler) return response
+    const copied = eventInternals(event).notes?.copied
+    return copied?.response === response && copied.headers === writtenHeaders(event)
+      ? response
+      : withWrittenHeaders(response, heldHeaders(event))
   }
   function answered(event: HamurEvent, chosen: EventHandler): MaybePromise<HandlerStepAnswer> {
     const response = run(event, chosen)

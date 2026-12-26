@@ -7,7 +7,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { isRedirect, answerFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { inputOf, eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
+import { inputOf, eventInternals, reportError, heldHeaders, markHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { ask } from "../../server/answer-mask.ts"
@@ -466,12 +466,14 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     const headers = prepared ?? answerHeaders(init, JSON_TYPE)
     const answer = markJsonText(new Response(text, { status, headers }), text)
     if (prepared) notes.made = answer
+    else if (init && init === markHeaders(event, false) && !init.has("vary"))
+      notes.copied = { response: answer, headers: init }
     return answer
   }
   const ran = (call: FunctionRequest, value: unknown): Response => {
     const { event } = call
-    if (!raw) return answerOf(call, value, statusOf(event.response.status), writtenHeaders(event))
-    if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, writtenHeaders(event))
+    if (!raw) return answerOf(call, value, statusOf(event.response.status), heldHeaders(event))
+    if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, heldHeaders(event))
     event.response.status = statusOf(event.response.status)
     return toResponse(value, event)
   }

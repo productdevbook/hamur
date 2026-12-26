@@ -43,6 +43,8 @@ export interface RequestNotes {
   prepared?: Headers | undefined
   /** The answer made with `prepared`, which the steps that read an answer's own headers have nothing to find in. */
   made?: Response
+  /** A route JSON answer that copied the event's still private headers. */
+  copied?: { response: Response; headers: Headers }
 }
 
 export const notesOf = (event: HamurEvent): RequestNotes => (eventInternals(event).notes ??= {})

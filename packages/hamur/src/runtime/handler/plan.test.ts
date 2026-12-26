@@ -31,6 +31,8 @@ import { assertBodySize, readBody } from "../../server/body.ts"
 import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../../server/event.ts"
 import { eventHandler } from "../../server/handler.ts"
+import { setCookie } from "../../server/cookie.ts"
+import { setHeader } from "../../server/utils.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
 import { defineHandler, type HandlerContext } from "../function.ts"
 import { fromNodeHandler } from "../../server/node-handler.ts"
@@ -934,6 +936,113 @@ describe("the answer of a returned value", () => {
       }),
     )
     expect(headers).toMatchObject({ "x-content-type-options": "own", "x-own": "1" })
+  })
+
+  for (const kind of ["private", "borrowed", "assigned"] as const)
+    test(`next sees the handler headers and applies only later changes to ${kind} headers`, async () => {
+      const middleware = defineMiddleware(async ({ event, next }) => {
+        if (kind === "assigned") event.response.headers = new Headers()
+        setHeader(event, "x-same", "initial")
+        const saved = kind === "private" ? undefined : event.response.headers
+        const answer = (await next()) as Response
+        answer.headers.set("x-same", "own")
+        if (saved) {
+          expect(event.response.headers).toBe(saved)
+          Headers.prototype.set.call(saved, "x-later", "one")
+        } else setHeader(event, "x-later", "one")
+        setHeader(event, "x-same", "initial")
+        return answer
+      })
+      const outer = defineMiddleware(async ({ event, next }) => {
+        const answer = (await next()) as Response
+        expect(answer.headers.get("x-later")).toBe("one")
+        event.response.headers.append("x-later", "two")
+        event.response.headers.append("set-cookie", "a=1")
+        event.response.headers.append("set-cookie", "b=2")
+        return answer
+      })
+      const handler = answering(
+        (event) => {
+          setHeader(event, "set-cookie", "a=1")
+          return { item: 1 }
+        },
+        root({ middleware: [outer, middleware] }),
+      )
+      const answer = await handler.fetch(get("/api/value"))
+      expect(answer.headers.get("x-same")).toBe("own")
+      expect(answer.headers.get("x-later")).toBe("one, two")
+      expect(answer.headers.getSetCookie()).toEqual(["a=1", "b=2"])
+    })
+
+  for (const initial of [true, false])
+    test(`a replacement after next keeps cookie writes during serialization with initial headers ${initial}`, async () => {
+      const middleware = defineMiddleware(async ({ event, next }) => {
+        if (initial) setHeader(event, "x-a", "1")
+        await next()
+        return {
+          toJSON() {
+            setCookie(event, "sid", "1")
+            return {}
+          },
+        }
+      })
+      const handler = answering(() => ({ item: 1 }), root({ middleware: [middleware] }))
+      const answer = await handler.fetch(get("/api/value"))
+      expect(answer.headers.get("x-a")).toBe(initial ? "1" : null)
+      expect(answer.headers.getSetCookie().map((line) => line.split(";")[0])).toEqual(["sid=1"])
+    })
+
+  test("a replacement after next keeps native header changes and deletions during serialization", async () => {
+    const middleware = defineMiddleware(async ({ event, next }) => {
+      setHeader(event, "x-remove", "old")
+      await next()
+      return {
+        toJSON() {
+          event.response.headers.set("x-new", "1")
+          event.response.headers.delete("x-remove")
+          return {}
+        },
+      }
+    })
+    const answer = await answering(() => ({ item: 1 }), root({ middleware: [middleware] })).fetch(get("/api/value"))
+    expect(answer.headers.get("x-new")).toBe("1")
+    expect(answer.headers.has("x-remove")).toBe(false)
+  })
+
+  test("a rewrite after next keeps only the cookie written during target serialization", async () => {
+    const middleware = defineMiddleware(async ({ event, next }) => {
+      setCookie(event, "sid", "old")
+      await next()
+      return rewrite("/api/value?target=1")
+    })
+    const handler = answering(
+      (event) =>
+        Object.defineProperty({ item: 1 }, "toJSON", {
+          value() {
+            if (event.url.search) setCookie(event, "sid", "new")
+            return { item: 1 }
+          },
+        }),
+      root({ middleware: [middleware] }),
+    )
+    const answer = await handler.fetch(get("/api/value"))
+    expect(answer.status).toBe(200)
+    expect(answer.headers.getSetCookie().map((line) => line.split(";")[0])).toEqual(["sid=new"])
+  })
+
+  test("a change of the whole event header list after next keeps the original response fields", async () => {
+    const middleware = defineMiddleware(async ({ event, next }) => {
+      const before = event.response.headers
+      before.set("x-kept", "first")
+      const answer = await next()
+      event.response.headers = new Headers({ "x-new": "after" })
+      before.set("x-new", "after")
+      return answer
+    })
+    expect(await headersOf(answering(() => ({ item: 1 }), root({ middleware: [middleware] })))).toMatchObject({
+      "x-new": "after",
+      "x-kept": "first",
+    })
   })
 
   test("has the validator a route rule set, which a conditional request is answered by", async () => {

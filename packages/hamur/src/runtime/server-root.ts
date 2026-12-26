@@ -1,6 +1,6 @@
 import { isFunctionMiddleware, type FunctionMiddleware, type ServerStep } from "../app/server-function.ts"
 import { isRedirect, isRewrite } from "../app/redirect.ts"
-import type { HamurEvent } from "../server/event.ts"
+import { markHeaders, type HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2089 } from "../shared/diagnostics/server/HAMUR_E2089.ts"
@@ -315,7 +315,7 @@ export interface RequestList {
   /** The answer for a value a step returned or a redirect or rewrite it threw. */
   answer(value: unknown): Response | Promise<Response>
   /** `response` with the headers a step set after `next`, those not in `before`. */
-  after(response: Response, before: ReadonlyArray<[string, string]>): Response
+  after(response: Response, before: Headers | undefined): Response
   /** Wraps a step's run, for its span. */
   run<T>(step: RequestStep, work: () => T | Promise<T>): Promise<T>
 }
@@ -333,12 +333,12 @@ export function runRequestList(
     entered?.add(step)
     let called: Promise<Response> | undefined
     let passed: Response | undefined
-    let before: Array<[string, string]> = []
+    let before: Headers | undefined
     const next = (more: { context?: Record<string, unknown> } = {}) => {
       if (called) throw new DiagnosticError(HAMUR_E2103, {})
       if (more.context) setContext(event, more.context)
       return (called = from(index + 1).then((response) => {
-        before = [...event.response.headers]
+        before = markHeaders(event, true)
         return (passed = response)
       }))
     }
