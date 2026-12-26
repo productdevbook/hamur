@@ -313,7 +313,7 @@ export function parseAcceptHeader(header: string | null): AcceptEntry[] {
     if (range.trim() === "") continue
     const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="))
     const value = q === undefined ? 1 : Number(q.slice(2))
-    entries.push({ range: range.trim(), q: Number.isFinite(value) && value >= 0 ? Math.min(value, 1) : 0 })
+    entries.push({ range: range.trim(), q: value >= 0 && value <= 1 ? value : 0 })
   }
   return entries
 }
