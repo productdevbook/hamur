@@ -229,9 +229,13 @@ export class ChildLoader {
           return null
         }
         this.loads = this.loads.filter((load) => load.controller !== controller)
+        const latest = this.getParams()
+        if (!latest.getSelection().model.find(value)) {
+          latest.onChange()
+          return null
+        }
         this.loaded.add(value)
         const count = Array.isArray(children) ? children.length : null
-        const latest = this.getParams()
         if (count === 0) {
           this.emptied.add(value)
           latest.onEmptied()
