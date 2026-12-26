@@ -115,6 +115,7 @@ export function assetTags(
   nonce?: string,
   subresources: Subresources = {},
 ): string[] {
+  if (!css.length && !routeCss.length && !componentCss.length && !islandCss.length) return []
   const seen = new Set<string>()
   const once = (urls: string[]) => urls.filter((url) => url && !seen.has(url) && seen.add(url))
   const link = (rel: string, url: string, extra = "") =>
@@ -142,19 +143,18 @@ export function assetTags(
 /** The `modulepreload` links of `urls`. They go behind the page's content, since a server or proxy may send every file at one priority, whatever `fetchpriority` says. */
 export function modulePreloads(urls: readonly string[], nonce?: string, subresources: Subresources = {}): string {
   const links = nonce ? undefined : subresources.preloads
-  let text = ""
+  const tags: string[] = []
   for (const url of new Set(urls)) {
     if (!url) continue
-    const saved = links?.get(url)
-    if (saved) {
-      text += saved
-      continue
+    let link = links?.get(url)
+    if (!link) {
+      const known = link === ""
+      link = `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`
+      if (known) links!.set(url, link)
     }
-    const link = `<link rel="modulepreload" href="${escapeHtml(url)}"${attributes("modulepreload", url, nonce, subresources)}${LOW_PRIORITY}>`
-    if (saved === "") links!.set(url, link)
-    text += link
+    tags.push(link)
   }
-  return text
+  return tags.join("")
 }
 
 /** `modulePreloads` as a script that adds the links to the head and removes itself: between two parts of a streamed body a link would stay among the nodes the client hydrates. */
@@ -178,6 +178,7 @@ export function stylePreloads(
   nonce?: string,
   subresources: Subresources = {},
 ): string[] {
+  if (!css.length && !routeCss.length && !islandCss?.length) return []
   return [...new Set([...css, ...linkedIslandCss({ css, islandCss, routeCss, held }), ...routeCss])]
     .filter((url) => url && subresources.inline?.[url] === undefined)
     .map(
