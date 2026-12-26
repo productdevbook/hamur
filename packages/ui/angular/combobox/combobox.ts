@@ -246,6 +246,7 @@ class ComboboxTrigger {
           hamurComboboxClear
           uiInputGroupButton
           data-slot="combobox-clear"
+          aria-label="Clear selection"
           [variant]="'ghost'"
           [size]="'icon-xs'"
           [disabled]="disabled()"
@@ -506,6 +507,7 @@ class ComboboxChips {
         hamurComboboxChipRemove
         uiButton
         data-slot="combobox-chip-remove"
+        aria-label="Remove item"
         [variant]="'ghost'"
         [size]="'icon-xs'"
         [class]="removeClassName"
