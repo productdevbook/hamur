@@ -1175,7 +1175,7 @@ export function createNavigator({
     untilSettled,
     navigationEnded,
     pageFailed,
-    waitsForCode,
+    navigationUnderway,
     dropAll,
     repaint,
     appError,
@@ -1284,9 +1284,9 @@ export function createNavigator({
     return reads instanceof Promise ? reads.then(pageReads) : pageReads()
   }
 
-  /** A navigation started and its code is not there: its state is still idle. */
-  function waitsForCode(): boolean {
-    return state.attempt !== undefined && !engine
+  /** A navigation waiting for its code or a blocker's answer can still be idle. */
+  function navigationUnderway(): boolean {
+    return state.attempt !== undefined || state.navigationState.state !== "idle"
   }
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
@@ -1397,7 +1397,7 @@ export function createNavigator({
     const asked: AskedRefresh = {
       target,
       input,
-      during: state.navigationState.state !== "idle" || waitsForCode(),
+      during: navigationUnderway(),
       navigations: state.navigations,
     }
     if (!state.destroyed && target === undefined) dropAll()
