@@ -20,6 +20,7 @@ import {
   getNumberFieldScrubStep,
   getNumberFieldStepAmount,
   getNumberFieldWheelDirection,
+  getRangeLocale,
   getSteppedValue,
   isComposingKeyEvent,
   isNumberFieldAtBoundary,
@@ -593,7 +594,12 @@ const isDisabled = (state: NumberFieldView, options: NumberFieldOptions) =>
   options.disabled || state.field.disabled
 /** The text the input shows: what the user typed, else the formatted value. */
 const inputValueOf = (state: NumberFieldView, options: NumberFieldOptions) =>
-  state.typed ?? formatNumberFieldValue(state.value, options.locale, options.format)
+  state.typed ??
+  formatNumberFieldValue(
+    state.value,
+    getRangeLocale(options.locale, Boolean(state.controlElement)),
+    options.format,
+  )
 const stepsOf = (options: NumberFieldOptions) => ({
   step: resolveNumberFieldStep(options.step),
   smallStep: options.smallStep,
