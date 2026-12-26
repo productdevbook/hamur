@@ -1873,3 +1873,21 @@ test("a request middleware can drop the promise of a throwing next and still ret
     await Bun.sleep(0)
   }
 })
+
+test("routed middleware matches a rewrite against the target's decoded path", async () => {
+  const seen: string[] = []
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    ...root({
+      middleware: [
+        { route: "/docs/old", handler: defineMiddleware(() => rewrite("/docs/%34%32")) },
+        { route: "/docs/old", handler: defineMiddleware(() => void seen.push("old")) },
+        { route: "/docs/:id([0-9]+)", handler: defineMiddleware(() => void seen.push("number")) },
+        { route: "/docs/42", handler: defineMiddleware(() => void seen.push("42")) },
+      ],
+    }),
+  })
+  const response = await handler.fetch(get("/docs/old", { headers: { accept: "text/html" } }))
+  expect(response.status).toBe(200)
+  expect(seen).toEqual(["number", "42"])
+})

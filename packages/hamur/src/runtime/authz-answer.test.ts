@@ -261,6 +261,40 @@ test("a cookie the resolver sets for the next request reaches the browser", asyn
   expect(pairs).toEqual(expect.arrayContaining(["theme=dark", "token=two", expect.stringMatching(/^seen=yes/)]))
 })
 
+test("a resolver for the next request catches what a server function it calls threw, and no hook hears of it", async () => {
+  const expired = new Error("expired")
+  const lookup = defineHandler({
+    handler: (_: null) => {
+      throw expired
+    },
+  })
+  const fn = defineHandler({
+    method: "POST",
+    handler(_input, { event }) {
+      setCookie(event, "theme", "dark")
+      return 1
+    },
+  })
+  const caught: unknown[] = []
+  resolving = (next) => lookup(null, { event: next }).catch((error: unknown) => void caught.push(error))
+  const handler = app({
+    serverFunctions: new Map([[ID, { name: "doc", label: "docs.ts#doc", method: "POST", load: async () => fn }]]),
+  })
+  const heard: unknown[] = []
+  handler.hooks.hook("function:error", (error) => void heard.push(error))
+  const answer = await handler.fetch(
+    new Request(`http://localhost/_hamur/fn/${ID}`, {
+      method: "POST",
+      headers: { "x-user": "ada", "content-type": "application/json" },
+      body: stringify(undefined),
+    }),
+  )
+  expect(answer.headers.get(PRINCIPAL_HEADER)).toBe(encodeURIComponent('User::"ada"'))
+  expect(caught).toHaveLength(1)
+  expect(caught[0]).toBe(expired)
+  expect(heard).toEqual([])
+})
+
 test("an answer that names no principal comes back as it is, with no promise around it", async () => {
   const event = createEvent(new Request("http://localhost/", { method: "POST" }))
   const plain = new Response("ok")

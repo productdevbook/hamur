@@ -36,7 +36,7 @@ import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE } from "../../shared/manifes
 import { carryMarks, isPrerender } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
 import { rerouteInput } from "../../shared/reroute.ts"
-import { appliesToRequest, appliesWithin } from "../../shared/route-match.ts"
+import { appliesWithin, requestMatcher } from "../../shared/route-match.ts"
 import {
   cachesAnswers,
   rewriteQuery,
@@ -220,6 +220,7 @@ export class PlanContext {
   closed: boolean
   /** A target pass took the request over. */
   rewritten: boolean
+  matchesRequest?: ReturnType<typeof requestMatcher>
   #entered: Set<object> | undefined
 
   constructor(
@@ -795,8 +796,10 @@ export const STEP_ROWS: readonly StepRow[] = [
       if (!list.steps.length) return (_ctx, next) => next()
       const run = composeRequestList<PlanContext>({
         ...list,
-        applies: ({ url, event }, step) =>
-          appliesToRequest(step, url.pathname, inputOf(event).method, baseURL, caseSensitive),
+        applies: (ctx, step) => {
+          const matches = (ctx.matchesRequest ??= requestMatcher(ctx.url.pathname, baseURL, caseSensitive))
+          return matches(step, inputOf(ctx.event).method)
+        },
         answer: (ctx, value) =>
           isRewrite(value)
             ? rewritten(ctx, value, ctx)

@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
-import { toRecord } from "../shared/entries.ts"
+import { readQuery } from "../shared/query.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3064 } from "../shared/diagnostics/client/HAMUR_E3064.ts"
 
@@ -123,7 +123,7 @@ export function defaultSearchCodec(schemas: readonly StandardSchemaV1[] = []): S
   const types = jsonTypesOf(schemas)
   return {
     parse(search) {
-      const record = toRecord(new URLSearchParams(search)) as Record<string, unknown>
+      const record = readQuery(search) as Record<string, unknown>
       for (const [key, keyTypes] of types) {
         const value = record[key]
         if (value !== undefined)

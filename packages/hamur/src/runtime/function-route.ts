@@ -5,7 +5,7 @@ import { bodyBytes, declaredAbove } from "../server/body.ts"
 import { inputOf, eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
-import { toRecord } from "../shared/entries.ts"
+import { readQuery, type QueryRecord } from "../shared/query.ts"
 import type { MaybePromise } from "../shared/ready.ts"
 import type { TaintCheck } from "../shared/stringify.ts"
 
@@ -94,11 +94,11 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated; `undefined` without one. */
-function queryOf(url: string): Record<string, unknown> | undefined {
+function queryOf(url: string, read?: QueryRecord): Record<string, unknown> | undefined {
   const start = url.indexOf("?")
   const hash = url.indexOf("#")
   if (start === -1 || (hash !== -1 && hash < start)) return undefined
-  return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
+  return readQuery(url.slice(start, hash === -1 ? undefined : hash), read)
 }
 
 function refused(event: HamurEvent): never {
@@ -159,11 +159,17 @@ export class RouteInput implements SourcedInput {
   /** Neither the path nor the query gave a field. */
   readonly #bare: boolean
 
-  constructor(event: HamurEvent, params: Record<string, string | string[]>, route: string, body: boolean) {
+  constructor(
+    event: HamurEvent,
+    params: Record<string, string | string[]>,
+    route: string,
+    body: boolean,
+    read?: QueryRecord,
+  ) {
     const fields: Record<string, unknown> = {}
     this.input = fields
     this.#params = params
-    this.#query = queryOf(inputOf(event).url)
+    this.#query = queryOf(inputOf(event).url, read)
     this.#route = route
     this.#body = body
     const placed = !isEmpty(params)
@@ -254,7 +260,16 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
   // Reuse a short stack across siblings. Bound the scan even for deeply nested answers.
   const parents: object[] = []
   let deep: Set<object> | undefined
-  const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
+  // Siblings overwrite one slot. Only diagnostics need the active prefix as text.
+  let depth = 0
+  const path = () => {
+    let text = root
+    for (let i = 0; i < depth; i++) {
+      const key = keys[i]!
+      text += typeof key === "number" ? `[${key}]` : `.${key}`
+    }
+    return text
+  }
   const check = (item: unknown): void => {
     if (item === null || typeof item === "boolean") return
     if (typeof item === "string") return taint?.(item, path)
@@ -263,9 +278,6 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
       return
     }
     if (typeof item !== "object") throw refusal(label, item === undefined ? "undefined" : `a ${typeof item}`, path())
-    visit(item)
-  }
-  const visit = (item: object): void => {
     taint?.(item, path)
     if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
       const json = (item as { toJSON(): unknown }).toJSON()
@@ -280,22 +292,28 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     const shallow = parents.length < 16
     if (shallow) parents.push(item)
     else (deep ??= new Set()).add(item)
-    if (array) item.forEach((one, index) => checkAt(one, index))
-    else {
+    if (array) {
+      item.forEach((one, index) => {
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) return
+        keys[depth++] = index
+        if (typeof one === "string") taint?.(one, path)
+        else check(one)
+        depth--
+      })
+    } else {
       for (const key of Object.keys(item)) {
         const one = (item as Record<string, unknown>)[key]
         if (one === undefined) continue
         taint?.(key, path)
-        checkAt(one, key)
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) continue
+        keys[depth++] = key
+        if (typeof one === "string") taint?.(one, path)
+        else check(one)
+        depth--
       }
     }
     if (shallow) parents.pop()
     else deep!.delete(item)
-  }
-  const checkAt = (item: unknown, key: string | number): void => {
-    keys.push(key)
-    check(item)
-    keys.pop()
   }
   check(value)
 }

@@ -1,4 +1,12 @@
-import { createRouteRules, type RouteRules, type RuleScope } from "./route-rules.ts"
+import {
+  compilePattern,
+  matchesPattern,
+  pathSegments,
+  patternWithin,
+  splitRuleKey,
+  type CompiledPattern,
+  type RuleScope,
+} from "./route-rules.ts"
 import { stripBase } from "./url.ts"
 
 export interface RoutedEntry {
@@ -6,43 +14,47 @@ export interface RoutedEntry {
   method?: string
 }
 
-/** Throws a TypeError when `route` is not a route-rule pattern: it must start with `/`, and `**` may only be its last segment. */
-export function assertRoutePattern(route: string): void {
-  createRouteRules({ [route]: {} }, true)
+/** A middleware route is a rule key matched as GET. Its separate method filters the actual request. */
+function middlewarePattern(route: string, caseSensitive: boolean) {
+  const { method, pattern } = splitRuleKey(String(route))
+  const matcher = compilePattern(pattern, caseSensitive)
+  return method === undefined || method === "GET" ? matcher : false
 }
 
-const exact = new WeakMap<RoutedEntry, RouteRules>()
-const folded = new WeakMap<RoutedEntry, RouteRules>()
+export function assertRoutePattern(route: string): void {
+  middlewarePattern(route, true)
+}
+
+const exact = new WeakMap<RoutedEntry, CompiledPattern | false>()
+const folded = new WeakMap<RoutedEntry, CompiledPattern | false>()
 
 const methodApplies = (entry: RoutedEntry, method: string): boolean =>
   entry.method === undefined || entry.method === method || (entry.method === "GET" && method === "HEAD")
 
-function rulesOf(entry: RoutedEntry, route: string, caseSensitive: boolean): RouteRules {
+function patternOf(entry: RoutedEntry, route: string, caseSensitive: boolean) {
   const compiled = caseSensitive ? exact : folded
-  let rules = compiled.get(entry)
-  if (!rules) compiled.set(entry, (rules = createRouteRules({ [route]: {} }, caseSensitive)))
-  return rules
+  let pattern = compiled.get(entry)
+  if (pattern === undefined) compiled.set(entry, (pattern = middlewarePattern(route, caseSensitive)))
+  return pattern
 }
 
-/**
- * True when a middleware entry applies to a request: its `route` (route-rule syntax) matches the path below `baseURL`
- * and its `method` is the request method (`GET` also covers `HEAD`). An entry with neither applies to every request.
- * `caseSensitive` is the app's `app.caseSensitive`: with `false` the pattern matches in any case.
- */
-export function appliesToRequest(
-  entry: RoutedEntry,
-  pathname: string,
-  method: string,
-  baseURL: string,
-  caseSensitive: boolean,
-): boolean {
-  if (!methodApplies(entry, method)) return false
-  if (entry.route === undefined) return true
-  const path = stripBase(pathname, baseURL)
-  return path !== undefined && rulesOf(entry, entry.route, caseSensitive).match(path).matches.length > 0
+/** A rewrite starts a new pass. Within the pass only the method can change between entries. */
+export function requestMatcher(pathname: string, baseURL: string, caseSensitive: boolean) {
+  let decoded: string[] | undefined
+  return (entry: RoutedEntry, method: string): boolean => {
+    if (!methodApplies(entry, method)) return false
+    if (entry.route === undefined) return true
+    if (!decoded) {
+      const path = stripBase(pathname, baseURL)
+      if (path === undefined) return false
+      decoded = pathSegments(path).decoded
+    }
+    const pattern = patternOf(entry, entry.route, caseSensitive)
+    return pattern !== false && matchesPattern(pattern, decoded)
+  }
 }
 
-/** What `appliesToRequest` answers for every request of `scope`; `undefined` where only the request tells. */
+/** Whether an entry applies throughout a scope, or undefined if the path decides. */
 export function appliesWithin(
   entry: RoutedEntry,
   { method, shapes }: RuleScope,
@@ -50,6 +62,8 @@ export function appliesWithin(
 ): boolean | undefined {
   if (!methodApplies(entry, method)) return false
   if (entry.route === undefined) return true
-  const { constant } = rulesOf(entry, entry.route, caseSensitive).within({ method: "GET", shapes })
-  return constant && constant.matches.length > 0
+  const pattern = patternOf(entry, entry.route, caseSensitive)
+  if (!pattern) return false
+  const result = patternWithin(pattern, shapes)
+  return result === "maybe" ? undefined : result === "always"
 }

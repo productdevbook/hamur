@@ -1,3 +1,4 @@
+import type { QueryRecord } from "../../shared/query.ts"
 import type { RequestInput } from "../../shared/request-input.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { AppHooks } from "../../app/hooks.ts"
@@ -76,7 +77,7 @@ import {
   readFunctionInput,
   runBatchFunction,
   serverFunctionValue,
-  setFunctionFailure,
+  type FunctionFailure,
   streamAnswer,
   wrapsStream,
   type HandlerCache,
@@ -97,6 +98,7 @@ const isValueResult = (value: unknown) =>
   !(value instanceof Blob)
 
 export interface FunctionInstallers {
+  queryRecord?: QueryRecord | undefined
   composeEndpoint?: typeof composeEndpoint | undefined
   createRoute?: typeof createRoute | undefined
 }
@@ -106,6 +108,7 @@ export interface FunctionInstallers {
  * `shownErrors`, `reportedErrors`, the terminals, the handlers of `route` records and the function caches.
  */
 export interface ServerFunctionContext extends FunctionInstallers {
+  failInProcess: FunctionFailure
   serverFunctions: Map<string, ServerFunctionEntry>
   hooks: Hooks<ServerHooks & AppHooks>
   dev: boolean
@@ -161,10 +164,15 @@ export function functionFailure(
 export function failInProcess(
   context: ServerFunctionContext,
   event: HamurEvent,
-): Parameters<typeof setFunctionFailure>[1] {
-  const { serverFunctions } = context
-  return (raw, fn) =>
-    functionFailure(context, event, fn.id, serverFunctions.get(fn.id)?.name ?? jsonRpcMethodName(fn))(raw, true)
+  raw: unknown,
+  fn: Handler<unknown, unknown>,
+) {
+  return functionFailure(
+    context,
+    event,
+    fn.id,
+    context.serverFunctions.get(fn.id)?.name ?? jsonRpcMethodName(fn),
+  )(raw, true)
 }
 
 /** The run of a handler with its `function` timing and span. */
@@ -367,7 +375,7 @@ class RouteCall implements FunctionRequest {
     const { route } = this.#record
     if (program.timeout !== undefined) armDeadline(event, program.timeout)
     const body = takesBody(event, route.fn.raw)
-    this.sent = new RouteInput(event, event.params ?? {}, route.path, body)
+    this.sent = new RouteInput(event, event.params ?? {}, route.path, body, this.#record.context.queryRecord)
     const bytes = body ? sentBytes(event) : undefined
     if (eventInternals(event).deadline)
       return this.#guarded(
@@ -754,7 +762,7 @@ async function cachedFunction(
   const produce = async (signal?: AbortSignal, fill?: CacheFill): Promise<FilledAnswer | LiveAnswer> => {
     const fork = cacheFork(event, varies, signal, fill, undefined, allow)
     eventInternals(fork).actionCall = eventInternals(event).actionCall
-    setFunctionFailure(fork, failInProcess(context, fork))
+    eventInternals(fork).functionFailure = context.failInProcess
     const value = await withEvent(fork, () => run(fork))
     const writes = pendingCacheWrites(fork)
     const sent =

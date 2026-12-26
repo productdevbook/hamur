@@ -233,36 +233,35 @@ function accepts(tests: RegExp[], text: string, caseSensitive: boolean): boolean
   return tests.some((test) => test.test(lower))
 }
 
-/**
- * What the pattern matched in the decoded `path` (`raw` its segments as sent), or `undefined` when it does not match. As the page
- * router matches, an empty segment matches no text, no `*` and no `:name`, only a last `**`; a constraint tests the decoded text.
- * With `caseSensitive` `false` text matches in any case; the params and what `**` matched keep the case of `path`.
- */
-export function matchRule(
-  { segments: pattern, caseSensitive, tests }: CompiledPattern,
-  path: string[],
-  raw: string[],
-): RuleHit | undefined {
+/** Only a final rest can consume an empty path segment. Constraints test decoded text. */
+export function matchesPattern({ segments, caseSensitive, tests }: CompiledPattern, path: string[]): boolean {
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]!
+    if (segment.kind === "rest") return true
+    const part = path[i]
+    if (segment.kind === "optional" && part === undefined) return segments.length === path.length + 1
+    if (part === undefined || part === "") return false
+    if (segment.kind === "static") {
+      if (!sameText(segment.text, part, caseSensitive)) return false
+    } else if (!accepts(tests[i]!, part, caseSensitive)) return false
+  }
+  return segments.length === path.length
+}
+
+/** Capture the original case and escapes of a matching path. */
+export function matchRule(pattern: CompiledPattern, path: string[], raw: string[]): RuleHit | undefined {
+  if (!matchesPattern(pattern, path)) return
   const params: Record<string, string> = Object.create(null)
-  for (let i = 0; i < pattern.length; i++) {
-    const segment = pattern[i]!
+  for (let i = 0; i < pattern.segments.length; i++) {
+    const segment = pattern.segments[i]!
     if (segment.kind === "rest") {
       const rest = raw.slice(i)
       if (segment.name !== undefined) params[segment.name] = rest.join("/")
       return { rest, params }
     }
-    const part = path[i]
-    if (segment.kind === "optional" && part === undefined)
-      return pattern.length === path.length + 1 ? { rest: [], params } : undefined
-    if (part === undefined || part === "") return undefined
-    if (segment.kind === "static") {
-      if (!sameText(segment.text, part, caseSensitive)) return undefined
-      continue
-    }
-    if (!accepts(tests[i]!, part, caseSensitive)) return undefined
-    if (segment.name !== undefined) params[segment.name] = raw[i]!
+    if (segment.kind !== "static" && segment.name !== undefined && i < path.length) params[segment.name] = raw[i]!
   }
-  return pattern.length === path.length ? { rest: [], params } : undefined
+  return { rest: [], params }
 }
 
 export interface RouteRuleMatch {
@@ -601,15 +600,21 @@ const readsPath = (segments: RuleSegment[], { redirect, rewrite, proxy }: RouteR
   (redirect !== undefined || rewrite !== undefined || proxy !== undefined) &&
   segments.some((segment) => segment.kind !== "static")
 
+export function patternWithin(matcher: CompiledPattern, shapes: readonly PathShape[]): Certainty {
+  const paths = shapes.map((shape) => certaintyFor(matcher, shape))
+  if (paths.includes("never")) return "never"
+  return paths.includes("always") ? "always" : "maybe"
+}
+
 function certaintyWithin({ method, matcher, entries }: Compiled, scope: RuleScope): Certainty {
   const mayPreflight = scope.method === "OPTIONS"
   if (!mayPreflight && !methodApplies(method, scope.method)) return "never"
-  const paths = scope.shapes.map((shape) => certaintyFor(matcher, shape))
-  if (paths.includes("never")) return "never"
+  const path = patternWithin(matcher, scope.shapes)
+  if (path === "never") return "never"
   const settled = entries.every(
     ({ rule, has, missing }) => !has.length && !missing.length && !readsPath(matcher.segments, rule),
   )
-  return settled && !mayPreflight && paths.includes("always") ? "always" : "maybe"
+  return settled && !mayPreflight ? path : "maybe"
 }
 
 /**
@@ -677,9 +682,9 @@ export function createRouteRules(rules: RouteRuleTable, caseSensitive: boolean):
   }
 
   function variants(path: string): RouteRule[] {
-    const { raw, decoded } = pathSegments(path)
+    const { decoded } = pathSegments(path)
     const keys = compiled.filter(
-      (entry) => methodApplies(entry.method, "GET") && matchRule(entry.matcher, decoded, raw) !== undefined,
+      (entry) => methodApplies(entry.method, "GET") && matchesPattern(entry.matcher, decoded),
     )
     let choices: RouteRule[][] = [[]]
     for (const key of keys) {
@@ -1197,10 +1202,10 @@ export function matchAppRule(
     compiledRules.set(rules, compiled)
   }
   if (!compiled.length) return {}
-  const { raw, decoded } = pathSegments(path)
+  const { decoded } = pathSegments(path)
   const { robots, ...rule } = merge<AppRule>(
     ...compiled
-      .filter((entry) => matchRule(entry.pattern, decoded, raw) !== undefined)
+      .filter((entry) => matchesPattern(entry.pattern, decoded))
       .map((entry) => entry.rule)
       .reverse(),
   )
