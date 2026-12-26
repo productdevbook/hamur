@@ -52,6 +52,29 @@ describe("createEvent", () => {
 })
 
 describe("toResponse: every row of the return table", () => {
+  test("prepared JSON headers stay off other bodies, empty answers and HEAD", () => {
+    const prepared = new Headers({ "x-prepared": "1" })
+    for (const value of [
+      "text",
+      null,
+      undefined,
+      new Response("own"),
+      new Blob(),
+      new Uint8Array(),
+      Symbol(),
+      new ReadableStream(),
+    ]) {
+      const route = { prepared, made: undefined }
+      expect(toResponse(value, event(), route).headers.has("x-prepared")).toBe(false)
+      expect(route.made).toBeUndefined()
+    }
+    const empty = event()
+    empty.response.status = 204
+    for (const e of [empty, event({ method: "HEAD" })]) {
+      expect(toResponse({}, e, { prepared }).headers.has("x-prepared")).toBe(false)
+    }
+  })
+
   test("Response is sent as is with event headers merged in", async () => {
     const e = event()
     e.response.headers.set("x-from-event", "1")
