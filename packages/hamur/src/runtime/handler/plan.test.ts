@@ -399,6 +399,26 @@ describe("a plan", () => {
     expect([foreign.settle, foreign.dress > 0, foreign.hook, foreign.finish > 0]).toEqual([0, true, 0, true])
   })
 
+  test("rewrites combine answer steps without writing to shared route plans", async () => {
+    const { fetch, planAt } = await served({
+      routeRules: {
+        "/from": { rewrite: "/middle", headers: { "x-from": "1" } },
+        "/middle": { rewrite: "/api/item" },
+      },
+    })
+    for (const path of ["/from", "/middle", "/api/item"]) {
+      const plan = planAt(path, "GET", path === "/from" ? MODES.request.first : MODES.request.target)
+      Object.freeze(plan.asked)
+      Object.freeze(plan.foreign)
+    }
+    for (const path of ["/from", "/api/item", "/from"]) {
+      const response = await fetch(get(path))
+      expect(response.headers.get("x-from")).toBe(path === "/from" ? "1" : null)
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+      expect(await response.json()).toEqual({ item: 1 })
+    }
+  })
+
   test("has the stages its entry can reach", async () => {
     const { requestSteps } = await served()
     expect(requestSteps("/api/item", "POST")).toEqual(["origin check", "method not allowed"])

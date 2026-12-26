@@ -94,7 +94,8 @@ function runSegment(
   response: Response,
   next?: AnswerHalf<PlanContext>,
 ): MaybePromise<Response> {
-  const { masks, foreign, made } = ctx.state
+  const masks = ctx.state
+  const { foreign, made } = masks
   const mask = response === made ? masks[segment] : masks[segment] | foreign[segment]
   if (!mask) return next ? next(ctx, response) : response
   const answer = HALVES.composed(segment, mask)(ctx, response)
