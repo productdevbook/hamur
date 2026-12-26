@@ -5,7 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer } from '#test-utils'
-import { screen, waitFor } from '@mui/internal-test-utils'
+import { fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 
 /**
  * The behavior tests of Listbox. Upstream has no Listbox, so this file is the spec: it is written
@@ -439,6 +439,13 @@ describe('<Listbox />', () => {
       await user.click(getOption('Cherry'))
       await user.keyboard('{/Shift}')
       expect(onValueChange.mock.calls[1][0]).toEqual(['cherry'])
+    })
+
+    it('ignores a composing arrow while an option has focus', async () => {
+      const { user } = await render(<Fruits rootProps={{ multiple: true }} />)
+      await user.click(getOption('Apple'))
+      await fireEvent.keyDown(getOption('Apple'), { key: 'ArrowDown', isComposing: true })
+      expect(getOption('Apple')).toHaveFocus()
     })
 
     it('selects the range with Shift+click and toggles with Ctrl+click', async () => {

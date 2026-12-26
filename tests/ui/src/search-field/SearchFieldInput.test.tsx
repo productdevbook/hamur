@@ -486,6 +486,7 @@ describe('<SearchField.Input />', () => {
     it.each([
       { name: 'Escape with isComposing', init: { key: 'Escape', isComposing: true } },
       { name: 'Escape with keyCode 229', init: { key: 'Escape', keyCode: 229 } },
+      { name: 'Enter with which 229', init: { key: 'Enter', which: 229 } },
       { name: 'Enter with isComposing', init: { key: 'Enter', isComposing: true } },
       { name: 'Enter with keyCode 229', init: { key: 'Enter', keyCode: 229 } },
     ])('does not handle $name', async ({ init }) => {

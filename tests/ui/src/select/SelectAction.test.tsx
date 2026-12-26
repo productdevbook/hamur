@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import { Select } from '@base-ui/react/select'
 import { shadowContainer } from '../neutral/shadow'
 import { createRenderer } from '#test-utils'
@@ -346,5 +346,20 @@ describe('<Select.Label />', () => {
     await act(async () => container.querySelector<HTMLElement>('[data-testid="caption"]')!.click())
     expect(shadow.activeElement).toBe(control)
     container.append(control)
+  })
+})
+
+describe('Select trigger composition', () => {
+  const { render } = createRenderer()
+
+  it('ignores a composing arrow on the select trigger', async () => {
+    await render(
+      <Select.Root>
+        <Select.Trigger>Open</Select.Trigger>
+      </Select.Root>,
+    )
+    const trigger = screen.getByText('Open')
+    expect(await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })).toBe(true)
+    expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
   })
 })

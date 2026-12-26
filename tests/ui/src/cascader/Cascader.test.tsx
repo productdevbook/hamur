@@ -1653,6 +1653,7 @@ describe('<Cascader />', () => {
       await openWithInput(user)
       await user.keyboard('japan{End}')
       await fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+      await fireEvent.keyDown(input(), { key: 'Enter', which: 229 })
       expect(onValueChange).not.toHaveBeenCalled()
       expect(input().value).toBe('japan')
     })
