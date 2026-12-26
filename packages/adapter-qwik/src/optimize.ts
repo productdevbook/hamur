@@ -4,7 +4,7 @@ import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
-import { DiagnosticError, useLogger } from "hamur/kit"
+import { DiagnosticError, mask, useLogger } from "hamur/kit"
 import { HAMUR_E4703 } from "./diagnostics/HAMUR_E4703.ts"
 import { HAMUR_E4704 } from "./diagnostics/HAMUR_E4704.ts"
 import { HAMUR_E4705 } from "./diagnostics/HAMUR_E4705.ts"
@@ -12,7 +12,7 @@ import { pageFilesOf, sourceDirsOf, stateOf } from "./build-state.ts"
 
 /** The experiments the adapter renders with; every other `__EXPERIMENTAL__.<name>` reads `false`. */
 const ENABLED_EXPERIMENTS = new Set(["catchBoundary", "pendingBoundary"])
-const EXPERIMENTAL = /__EXPERIMENTAL__\.(\w+)/g
+const EXPERIMENTAL = /(?<![\w$.])__EXPERIMENTAL__\.(\w+)/g
 
 export const SEGMENT = /\.(?:tsx|jsx|ts|mts|js|mjs|mdx)_\w+\.js$/
 const RELATIVE_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])(\.\.?\/[^"'\n]*)\2/g
@@ -98,8 +98,13 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
 }
 
 /** Each `__EXPERIMENTAL__.<name>` read becomes a literal, as Qwik's own plugin does before anything else. */
-export const withExperiments = (code: string): string =>
-  code.replace(EXPERIMENTAL, (_, name: string) => String(ENABLED_EXPERIMENTS.has(name)))
+export function withExperiments(code: string, jsx = false): string {
+  if (!code.includes("__EXPERIMENTAL__.")) return code
+  const visible = mask(code, { jsx })
+  return code.replace(EXPERIMENTAL, (match, name: string, at: number) =>
+    visible.startsWith(match, at) ? String(ENABLED_EXPERIMENTS.has(name)) : match,
+  )
+}
 
 /** `symbol → local` for each `_noopQrlDEV("<symbol>")` of a dev `hoist` module that its `.s(<local>)` gives a segment. */
 export function hoistedSymbols(code: string): Map<string, string> {
@@ -314,7 +319,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
     async transform(code, { id }) {
       const library = QWIK_LIBRARY.test(id)
       const source = ctx.dev || library ? code : dropDevOnly(code, "@hamur/adapter-qwik", "markup")
-      const replaced = withExperiments(source)
+      const replaced = withExperiments(source, JSX_FILE.test(id))
       if (!library && (CORE_DIST.test(id) || (!JSX_FILE.test(id) && !QWIK_CALL.test(replaced))))
         return replaced === code ? null : replaced
       const given = asGiven([ctx.rootDir, ...sourceDirsOf(ctx)], id)

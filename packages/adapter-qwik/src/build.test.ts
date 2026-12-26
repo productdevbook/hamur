@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { basename, join, resolve } from "node:path"
 import { defineModule } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
-import { builtClient, mappingOf, type Segment } from "./build-state.ts"
+import { builtClient, mappingOf, releaseBuild, type BuildState, type Segment } from "./build-state.ts"
 import { compileLibrary } from "./library.ts"
 import { RENDER_CONTEXTS, renderImports } from "./segments.ts"
 
@@ -12,6 +12,8 @@ const CORE_FILE = /@qwik\.dev[\\/]core[\\/]dist[\\/](core[^\\/]*\.mjs)$/
 
 let fixture: Fixture
 let buildDir = ""
+let state: BuildState
+let symbols: NonNullable<ReturnType<typeof mappingOf>>
 let clientMeta: Bun.BuildMetafile
 let graphUrl: string | undefined
 let serverMeta: Bun.BuildMetafile | undefined
@@ -48,6 +50,9 @@ beforeAll(async () => {
       await writeFile(join(dist, "badge.qwik.mjs"), compiled.get(join(root, "qwik-badge/src/badge.tsx"))!)
     },
   })
+  state = builtClient(buildDir)!
+  symbols = mappingOf(buildDir)!
+  releaseBuild(buildDir)
   html = await fixture.html("/")
 }, 180_000)
 
@@ -55,12 +60,18 @@ afterAll(async () => {
   await fixture?.close()
 })
 
-const segments = (): Segment[] => [...(builtClient(buildDir)?.segments.values() ?? [])]
+const segments = (): Segment[] => [...state.segments.values()]
 
 async function filesBelow(dir: string, pattern: RegExp): Promise<string[]> {
   const names = (await readdir(dir, { recursive: true })) as string[]
   return names.filter((name) => pattern.test(name)).map((name) => join(dir, name))
 }
+
+test("the client metafile keeps its render imports after the project closes", () => {
+  expect(builtClient(buildDir)).toBeUndefined()
+  const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
+  expect(Object.keys(imports).some((key) => key.endsWith("/app/pages/index.tsx"))).toBe(true)
+})
 
 test("the fixture builds with a root other than the working directory", () => {
   expect(resolve(fixture.root)).not.toBe(process.cwd())
@@ -77,10 +88,10 @@ test("both builds take the core's production file and no other core file", () =>
 })
 
 test("the mapping names a client chunk for every segment of the client graph, the app's and the library's", () => {
-  const manifest = mappingOf(buildDir)!
+  const manifest = symbols
   const chunks = new Set(Object.keys(clientMeta.outputs).map((key) => key.replace(/^\.\//, "")))
   const inGraph = new Set(Object.keys(clientMeta.inputs).map((key) => resolve(process.cwd(), key)))
-  const graphSegments = [...(builtClient(buildDir)?.segments ?? [])].filter(([path]) => inGraph.has(path))
+  const graphSegments = [...state.segments].filter(([path]) => inGraph.has(path))
   expect(graphSegments.length).toBeGreaterThan(0)
   for (const [, segment] of graphSegments) {
     expect(chunks.has(manifest.mapping[segment.symbol]!), segment.symbol).toBe(true)
@@ -94,7 +105,7 @@ test("the mapping names a client chunk for every segment of the client graph, th
 })
 
 test("a file or folder whose name holds .. builds, its segments in the mapping", () => {
-  const { mapping } = mappingOf(buildDir)!
+  const { mapping } = symbols
   for (const origin of ["app/pages/[...slug].tsx", "app/pages/gallery/@modal/(..)photo/[id].tsx"]) {
     const symbols = segments()
       .filter((segment) => segment.origin === origin)
@@ -105,7 +116,7 @@ test("a file or folder whose name holds .. builds, its segments in the mapping",
 })
 
 test("a default-exported component$ gets the segment <file>_<folder>_component_<hash>.js", () => {
-  const names = [...(builtClient(buildDir)?.segments ?? [])]
+  const names = [...state.segments]
     .filter(([, segment]) => segment.origin === "app/pages/index.tsx")
     .map(([file]) => basename(file))
   expect(
@@ -117,7 +128,7 @@ test("a default-exported component$ gets the segment <file>_<folder>_component_<
 test("renderImports maps the page to its render segment and that segment to the child it imports by name, and lists no onClick$ segment", () => {
   const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
   const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
-  const all = [...(builtClient(buildDir)?.segments ?? [])]
+  const all = [...state.segments]
   const of = (origin: string, pick: (segment: Segment) => boolean) =>
     all.filter(([, segment]) => segment.origin === origin && pick(segment)).map(([path]) => keyOf(path)!)
   const render = (origin: string) => of(origin, (segment) => segment.ctxName === "component$")
@@ -138,7 +149,7 @@ test("renderImports maps the page to its render segment and that segment to the 
 test("a page that imports one component from an export * barrel of three lists that one render segment; a page that imports all lists the three", () => {
   const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
   const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
-  const all = [...(builtClient(buildDir)?.segments ?? [])]
+  const all = [...state.segments]
   const renderOf = (origin: string) =>
     all
       .filter(([, segment]) => segment.origin === origin && segment.ctxName === "component$")
@@ -172,7 +183,7 @@ test("the library's .qwik.mjs is split again into segments of its own", () => {
 })
 
 test("the server renders with the manifest set, and every chunk#symbol it wrote is in the mapping", () => {
-  const manifest = mappingOf(buildDir)!
+  const manifest = symbols
   expect(html).toContain("<hamur-app")
   expect(html).toContain(`q:manifest-hash="${manifest.manifestHash}"`)
   const written = [...html.matchAll(/q-[ewd]:[\w-]+="([^"]+)"/g)].flatMap(([, value]) =>

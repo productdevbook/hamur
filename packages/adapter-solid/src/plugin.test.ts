@@ -25,6 +25,17 @@ export default function Home() {
 `
 
 describe("refreshTransform", () => {
+  test("a comma between type arguments keeps the component hot", () => {
+    const source = 'export const List: Component<Pick<P, "a">> = () => <ul/>;'
+    const result = refreshTransform(source, { id: "list.tsx", route: false })
+    expect(result.accepted).toBe(true)
+    expect(result.code).toContain('List = __hamurMod.component("List", List)')
+  })
+
+  test("a declaration of two icons keeps both exports", () => {
+    const source = "export const Add = () => <svg/>, Remove = () => <svg/>;"
+    expect(refreshTransform(source, { id: "icons.tsx", route: false }).code).toBe(source)
+  })
   test("a page with meta wraps its default export, bakes the signal signature and accepts", () => {
     const result = refreshTransform(PAGE, { id: "app/pages/index.tsx", route: true, runtime: "/hmr.ts" })
     expect(result.signature).toBe("[count, setCount]=createSignal(0);[todos]=createStore({ items: [] as string[] })")
@@ -183,6 +194,12 @@ describe("solidDevBuild", () => {
     expect(code).toContain(`from "${files["solid-js/internal"]}"`)
     expect(code).toContain(`import("${files["solid-js"]}")`)
     expect(code).toContain(`const text = "solid-js";`)
+  })
+
+  test("a literal import example stays as written beside a real import", async () => {
+    const example = `const sample = 'import { createSignal } from "solid-js"';`
+    const code = await step.transform(example + '\nimport "solid-js";', context)
+    expect(code).toContain(example)
   })
 
   test("a module without a solid-js import is left alone", async () => {
