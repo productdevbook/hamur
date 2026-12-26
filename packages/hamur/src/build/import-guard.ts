@@ -22,7 +22,7 @@ import {
   withoutAddress,
   type DoorTable,
 } from "./functions.ts"
-import { literalHandler } from "./literal-handler.ts"
+import { inspectHandler } from "./literal-handler.ts"
 import { jsxOf } from "./source-scan.ts"
 import { fromRealPath, namespaceFile, namespacePath, realPath, realPathOf } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
@@ -1088,7 +1088,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!found) return undefined
     if (target === "client") return clientStubModule(found, baseURL, entries)
     const candidate = found.exports.length === 1 && found.exports[0]?.method === "GET"
-    return `${code}${serverNaming(found, baseURL, entries, candidate ? literalHandler(code) : undefined)}`
+    return `${code}${serverNaming(found, baseURL, entries, candidate ? inspectHandler(code) : undefined)}`
   }
 
   const functions: ChainStep = {

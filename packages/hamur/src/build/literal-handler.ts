@@ -6,6 +6,12 @@ import { tokenize, type Token } from "./handler-tokens.ts"
  * or any unconsumed token leaves the module on the general request path.
  */
 export function literalHandler(source: string): string | undefined {
+  const candidate = inspectHandler(source)
+  return candidate?.literal ? candidate.name : undefined
+}
+
+/** A zero-parameter arrow cannot observe supplied arguments. A binding can still change on every request. */
+export function inspectHandler(source: string): { name: string; literal: boolean } | undefined {
   const tokens = tokenize(source, false)
   if (typeof tokens === "string") return
   const parser = new LiteralParser(tokens)
@@ -23,11 +29,17 @@ class LiteralParser {
     return true
   }
 
-  definition(): string | undefined {
+  definition() {
     if (!this.take("import") || !this.take("{") || !this.take("defineHandler")) return
     this.take(",")
     if (!this.take("}") || !this.take("from") || this.tokens[this.index++]?.raw !== "hamur/server") return
     this.take(";")
+    let literal = true
+    if (this.tokens[this.index]?.value === "const") {
+      // A module initializer can produce mutable data. Only inspect the exported arrow after it.
+      literal = false
+      while (this.index < this.tokens.length && this.tokens[this.index]?.value !== "export") this.index++
+    }
     if (!this.take("export") || !this.take("const")) return
     const name = this.tokens[this.index++]
     if (name?.kind !== "name" || !this.take("=") || !this.take("defineHandler") || !this.take("(") || !this.take("{"))
@@ -46,6 +58,12 @@ class LiteralParser {
           break
         case "handler": {
           if (!this.take("(") || !this.take(")") || !this.take("=>")) return
+          if (this.tokens[this.index]?.kind === "name") {
+            literal = false
+            this.index++
+            if (this.take("(") && !this.take(")")) return
+            break
+          }
           const wrapped = this.take("(")
           if (!wrapped && this.tokens[this.index]?.value !== "[") return
           if (!this.value(0) || (wrapped && !this.take(")"))) return
@@ -59,7 +77,7 @@ class LiteralParser {
     this.take(",")
     if (seen.size !== 3 || !this.take(")")) return
     this.take(";")
-    return this.index === this.tokens.length ? name.value : undefined
+    return this.index === this.tokens.length ? { name: name.value, literal } : undefined
   }
 
   value(depth: number): boolean {

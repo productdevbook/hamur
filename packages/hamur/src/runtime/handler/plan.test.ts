@@ -1458,3 +1458,28 @@ test("both the route scan and the server transform must confirm a literal", asyn
     expect(serving.facts!.literals.has(path)).toBe(false)
   }
 })
+
+test("a parameterless GET reads current data and still rejects conflicting query fields", async () => {
+  const path = "/api/rows/:id"
+  const id = "0123456789abcdef"
+  let calls = 0
+  const read = () => [{ version: ++calls }]
+  const fn = defineHandler({ method: "GET", route: path, handler: () => read() })
+  nameServerFunction(fn, { id, label: "rows", url: path, noArgs: true })
+  const { serving, fetch } = await served({
+    serverRoutes: [
+      {
+        name: "rows",
+        path,
+        method: "GET",
+        fn: { id, name: "rows", file: "server/rows.ts", export: "rows", raw: false },
+        handler: async () => ({ default: fn }),
+      },
+    ],
+  })
+  expect(await (await fetch(get("/api/rows/1"))).json()).toEqual([{ version: 1 }])
+  expect(await (await fetch(get("/api/rows/1"))).json()).toEqual([{ version: 2 }])
+  expect((await fetch(get("/api/rows/1?id=2"))).status).toBe(400)
+  expect(calls).toBe(2)
+  expect(serving.facts!.literals.size).toBe(0)
+})

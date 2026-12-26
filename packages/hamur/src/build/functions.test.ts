@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext } from "./context.ts"
-import { literalHandler } from "./literal-handler.ts"
+import { inspectHandler } from "./literal-handler.ts"
 import {
   clientStubModule,
   doorFiles,
@@ -317,7 +317,11 @@ export const hello = defineHandler({method:"GET", route:"/hello", handler: () =>
   const file = doorFiles(context).find((file) => file.exports.some((entry) => entry.export === "hello"))!
   expect(context.serverRoutes.find((route) => route.path === "/hello")?.fn.literal).toBe(true)
   expect(clientStubModule(file, "/")).not.toContain('"literal":true')
-  expect(serverNaming(file, "/", new Map(), literalHandler(definition))).toContain('"literal":true')
+  expect(serverNaming(file, "/", new Map(), inspectHandler(definition))).toContain('"literal":true')
+  const binding = definition.replace('({ hello: "world" })', "rows")
+  const named = serverNaming(file, "/", new Map(), inspectHandler(binding))
+  expect(named).toContain('"noArgs":true')
+  expect(named).not.toContain('"literal":true')
   const dynamic = definition.replace('"world"', "name()")
-  expect(serverNaming(file, "/", new Map(), literalHandler(dynamic))).not.toContain('"literal":true')
+  expect(serverNaming(file, "/", new Map(), inspectHandler(dynamic))).not.toContain('"literal":true')
 }, 30_000)

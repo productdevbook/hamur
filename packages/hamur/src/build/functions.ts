@@ -1214,7 +1214,7 @@ export function serverNaming(
   found: ServerFunctionFile,
   baseURL: string,
   entries: ReadonlyMap<string, EntriesHandler> = new Map(),
-  literalName?: string,
+  inspected?: { name: string; literal: boolean },
 ): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
@@ -1229,7 +1229,7 @@ export function serverNaming(
         id,
         label,
         url: functionURL(baseURL, id),
-        ...(!chain && literalName === name ? { literal: true } : {}),
+        ...(!chain && inspected?.name === name ? (inspected.literal ? { literal: true } : { noArgs: true }) : {}),
         ...(source ? { source } : {}),
         ...(entries.has(id) ? { entries: entries.get(id) } : {}),
       })

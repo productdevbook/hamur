@@ -309,6 +309,8 @@ type WithEvents<F, Ev> = [Ev] extends [StandardTypedV1]
 export interface HandlerBuildMeta {
   /** The server transform verified the complete literal handler definition. */
   literal?: true
+  /** The server transform saw a zero-parameter arrow that cannot read supplied arguments. */
+  noArgs?: true
   id: string
   /** `<file below its root's server/>#<export>` */
   label: string
@@ -983,7 +985,9 @@ class HandlerCall implements FunctionCall {
   handle(value: unknown, context: Record<string, unknown>): MaybePromise<unknown> {
     const handler = this.#state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
     this.#signal.start(this.event)
-    const returned = handler(value, handlerContext(this.event, this.#signal, context, this.#clientContext))
+    const returned = this.#state.meta?.noArgs
+      ? (handler as () => unknown)()
+      : handler(value, handlerContext(this.event, this.#signal, context, this.#clientContext))
     return isThenable(returned) ? Promise.resolve(returned).then((late) => this.#output(late)) : this.#output(returned)
   }
 

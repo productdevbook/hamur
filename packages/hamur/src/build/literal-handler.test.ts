@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { literalHandler } from "./literal-handler.ts"
+import { inspectHandler, literalHandler } from "./literal-handler.ts"
 
 const moduleFor = (handler: string, extra = "") => `import { defineHandler } from "hamur/server"
 export const hello = defineHandler({method: "GET",route: "/hello", handler: ${handler}${extra}});`
@@ -31,4 +31,24 @@ test("dynamic syntax, additional options, wrappers and incomplete modules stay o
   expect(literalHandler(code + "run()")).toBeUndefined()
   expect(literalHandler(moduleFor("()=>[true]", ", authorize: {}"))).toBeUndefined()
   expect(literalHandler(moduleFor("()=>[true]", ", handler: () => [user]"))).toBeUndefined()
+})
+
+test("an arrow returning a binding or a call still runs on each request", () => {
+  for (const expression of ["rows", "read()"]) {
+    const source = moduleFor(`() => ${expression}`).replace(
+      "export const",
+      "const rows = []; const read = () => rows; export const",
+    )
+    expect(inspectHandler(source)).toEqual({ name: "hello", literal: false })
+    expect(literalHandler(source)).toBeUndefined()
+  }
+  for (const source of [
+    "function () { return arguments[0] }",
+    "(input = {}) => input",
+    "(...args) => args",
+    "wrapped(() => rows)",
+  ])
+    expect(inspectHandler(moduleFor(source))).toBeUndefined()
+  expect(inspectHandler(moduleFor("() => read()", ", middleware: [guard]"))).toBeUndefined()
+  expect(inspectHandler(moduleFor("() => rows", ", handler: function () { return arguments }"))).toBeUndefined()
 })
