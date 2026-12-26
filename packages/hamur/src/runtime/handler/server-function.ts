@@ -77,7 +77,7 @@ import {
   readFunctionInput,
   runBatchFunction,
   serverFunctionValue,
-  setFunctionFailure,
+  type FunctionFailure,
   streamAnswer,
   wrapsStream,
   type HandlerCache,
@@ -108,6 +108,7 @@ export interface FunctionInstallers {
  * `shownErrors`, `reportedErrors`, the terminals, the handlers of `route` records and the function caches.
  */
 export interface ServerFunctionContext extends FunctionInstallers {
+  failInProcess: FunctionFailure
   serverFunctions: Map<string, ServerFunctionEntry>
   hooks: Hooks<ServerHooks & AppHooks>
   dev: boolean
@@ -163,10 +164,15 @@ export function functionFailure(
 export function failInProcess(
   context: ServerFunctionContext,
   event: HamurEvent,
-): Parameters<typeof setFunctionFailure>[1] {
-  const { serverFunctions } = context
-  return (raw, fn) =>
-    functionFailure(context, event, fn.id, serverFunctions.get(fn.id)?.name ?? jsonRpcMethodName(fn))(raw, true)
+  raw: unknown,
+  fn: Handler<unknown, unknown>,
+) {
+  return functionFailure(
+    context,
+    event,
+    fn.id,
+    context.serverFunctions.get(fn.id)?.name ?? jsonRpcMethodName(fn),
+  )(raw, true)
 }
 
 /** The run of a handler with its `function` timing and span. */
@@ -756,7 +762,7 @@ async function cachedFunction(
   const produce = async (signal?: AbortSignal, fill?: CacheFill): Promise<FilledAnswer | LiveAnswer> => {
     const fork = cacheFork(event, varies, signal, fill, undefined, allow)
     eventInternals(fork).actionCall = eventInternals(event).actionCall
-    setFunctionFailure(fork, failInProcess(context, fork))
+    eventInternals(fork).functionFailure = context.failInProcess
     const value = await withEvent(fork, () => run(fork))
     const writes = pendingCacheWrites(fork)
     const sent =
