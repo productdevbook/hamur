@@ -360,15 +360,16 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
   if (!calls.length) return
   const controller = new AbortController()
   let open = calls.length
+  const cleanups: Array<() => void> = []
   for (const call of calls) {
-    call.signal?.addEventListener(
-      "abort",
-      () => {
-        call.reject(call.signal!.reason)
-        if (--open === 0) controller.abort(call.signal!.reason)
-      },
-      { once: true },
-    )
+    const { signal } = call
+    if (!signal) continue
+    const abort = () => {
+      call.reject(signal.reason)
+      if (--open === 0) controller.abort(signal.reason)
+    }
+    signal.addEventListener("abort", abort, { once: true })
+    cleanups.push(() => signal.removeEventListener("abort", abort))
   }
   const headers = new Headers(init)
   headers.set(BATCH_HEADER, String(calls.length))
@@ -396,6 +397,7 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     if (decisions) mergeDecisions(decisions, sent)
     let navigated = false
     calls.forEach((call, index) => {
+      if (call.signal?.aborted) return
       const result = results[index]
       if (!result)
         return call.reject(createError({ status: 500, message: "The batch answer has fewer results than calls" }))
@@ -413,6 +415,8 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     })
   } catch (error) {
     for (const call of calls) call.reject(error)
+  } finally {
+    for (const cleanup of cleanups) cleanup()
   }
 }
 
