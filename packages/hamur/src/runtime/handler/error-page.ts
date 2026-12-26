@@ -95,9 +95,6 @@ export async function errorResponse(
     hooks,
     errorPage,
     loadErrorPage,
-    csp,
-    cspHeader,
-    reportingHeader,
     unmatched,
     report,
     normalizeError,
@@ -135,14 +132,26 @@ export async function errorResponse(
       await report(renderError, event, "error-page", { masked: { status: error.status, message: error.message } })
     }
   }
+  return defaultErrorPage(context, event, props, error.status, wireStatusText(error), stack)
+}
+
+export function defaultErrorPage(
+  context: ErrorPageContext,
+  event: HamurEvent,
+  props: ErrorPageProps,
+  status: number,
+  statusText: string,
+  stack?: string,
+): Response {
+  const { csp, cspHeader, reportingHeader } = context
   const headers = new Headers(event.response.headers)
   headers.set("content-type", "text/html; charset=utf-8")
   if (cspHeader && !isPrerender(event.request) && !headers.has("content-security-policy") && !headers.has(cspHeader))
     for (const [name, value] of [[cspHeader, cspPolicy(csp!, {})] as [string, string], ...reportingHeader])
       headers.set(name, value)
   return new Response(errorDocument(props, stack), {
-    status: error.status,
-    statusText: wireStatusText(error),
+    status,
+    statusText,
     headers,
   })
 }

@@ -54,6 +54,7 @@ export interface HandlerParts {
   cdnTagHeader: string | undefined
   devFetchLog: FetchLogOptions | undefined
   rootNotFound: AppHandlerOptions["notFound"]
+  notFoundMode: AppHandlerOptions["notFoundMode"]
   redirectPage: unknown
   redirects: AppHandlerOptions["redirects"]
   caseSensitive: boolean
