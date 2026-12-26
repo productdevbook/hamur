@@ -180,6 +180,29 @@ describe("withLock", () => {
     )
   })
 
+  test("a memory mount with a cap is refused before fn runs, as another write could drop the lock while its holder runs", async () => {
+    for (const [name, options] of [
+      ["data", { max: 1 }],
+      ["data", { maxBytes: 1000 }],
+      ["cache", undefined],
+    ] as const) {
+      if (options) mountStorage(name, memoryDriver(options))
+      else useStorage(name)
+      try {
+        let runs = 0
+        await expect(withLock("job", async () => runs++, { storage: name })).rejects.toThrow(
+          diagnostic(
+            "HAMUR_E2437",
+            `withLock needs an atomic increment; storage "${name}" uses memory with max or maxBytes, which can drop a lock before its ttl; mount it on redis, db or sqlite`,
+          ),
+        )
+        expect(runs).toBe(0)
+      } finally {
+        await unmountStorage(name)
+      }
+    }
+  })
+
   test("a key or ttl it cannot use throws a TypeError", async () => {
     mountStorage("data", memoryDriver())
     await expect(withLock("", async () => 1)).rejects.toThrow(

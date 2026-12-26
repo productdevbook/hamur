@@ -6,7 +6,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
 import { diagnostic } from "hamur/kit"
-import { cloudflareKV, planetscale, sqlite } from "hamur/storage"
+import { cloudflareKV, memory, planetscale, sqlite } from "hamur/storage"
 import { HAMUR_E5103 } from "./diagnostics/HAMUR_E5103.ts"
 import { HAMUR_E5122 } from "./diagnostics/HAMUR_E5122.ts"
 import { HAMUR_W5106 } from "./diagnostics/HAMUR_W5106.ts"
@@ -443,6 +443,18 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
     const redeem = { "server/redeem.ts": REDEEM }
     expect(await beforeBuild(`${kv}, ${VOUCHERS}`, redeem)).toBe(refused("consumeAuthToken"))
     expect(await beforeBuild(`preset: "vercel", ${VOUCHERS}`, redeem)).toBe(unmounted("consumeAuthToken"))
+
+    for (const cap of [{ max: 1000 }, { maxBytes: 1_000_000 }])
+      expect(
+        await beforeBuild(`preset: "bun", storage: ${JSON.stringify({ session: memory(cap) })}, ${VOUCHERS}`),
+      ).toBe(
+        diagnostic(HAMUR_E5103, {
+          name: "shop.vouchers",
+          what: "tokens",
+          reason: "uses memory with max or maxBytes, which can drop a count before its ttl",
+        }),
+      )
+    expect(await beforeBuild(`preset: "bun", storage: ${JSON.stringify({ session: memory() })}, ${VOUCHERS}`)).toBe("")
 
     const ps = JSON.stringify({ session: planetscale({ url: "https://user:password@db.example.com" }) })
     expect(await beforeBuild(`preset: "cloudflare", storage: ${ps}, ${VOUCHERS}`)).toBe("")

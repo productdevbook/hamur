@@ -142,12 +142,16 @@ test("listedRequestHost is true for the public origin's host name, with or witho
   expect(listedRequestHost(at(), "evil.example.com")).toBe(false)
 })
 
-test("storageMountDriver names the driver a mount writes through and whether encrypt seals it; undefined without a mount", async () => {
+test("storageMountDriver names the driver a mount writes through, whether encrypt seals it and whether it drops live entries; undefined without a mount", async () => {
   const { storageMountDriver } = internal
   await unmountStorage("c437-mount")
   expect(await storageMountDriver("c437-mount")).toBeUndefined()
   mountStorage("c437-mount", memoryDriver())
   expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: false })
+  for (const cap of [{ max: 1 }, { maxBytes: 100 }]) {
+    mountStorage("c437-mount", memoryDriver(cap))
+    expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: false, evicts: true })
+  }
   mountStorage("c437-mount", { ...memoryDriver() })
   expect(await storageMountDriver("c437-mount")).toEqual({ driver: "custom", encrypt: false })
   setEnvValues({ C437_KEY: "k".repeat(32) })
