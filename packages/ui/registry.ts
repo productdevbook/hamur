@@ -573,7 +573,7 @@ export const registry: RegistryEntry[] = [
   styleItem({
     name: 'sheet',
     title: 'Sheet',
-    version: '0.1.4',
+    version: '0.1.5',
     base: true,
     parts: ['close', 'content', 'description', 'footer', 'header', 'title', 'trigger'],
     registryDependencies: ['button'],
