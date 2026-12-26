@@ -3,6 +3,7 @@ import { inputOf, type HamurEvent } from "../../server/event.ts"
 import type { DocumentTemplate } from "../../shared/document-template.ts"
 import type { DocumentPolicy } from "./standalone.ts"
 import { inlineScriptsOf, inlineStylesOf, scriptDigestsOf, type HeadRender } from "../../app/head.ts"
+import { ISLAND_ELEMENTS_RULE } from "../../app/island.ts"
 import { createNonce, requestNonce } from "../../server/csp.ts"
 import { drainIfReady, holdBody, markReadyBody } from "../../server/handler.ts"
 import { markStreamBody } from "../../server/telemetry/trace.ts"
@@ -92,7 +93,7 @@ export function documentMode(
 
 interface PolicyAssets {
   integrity: string[]
-  policies: Map<string, string>
+  policies?: Map<string, string>
 }
 
 // A document context owns one manifest and policy. Only build scripts can key a policy variant.
@@ -125,10 +126,18 @@ function sourcesFor(
       const digest = manifest.integrity?.[url]
       if (digest) integrity.push("'" + digest + "'")
     }
-    found = { integrity, policies: new Map() }
+    found = { integrity, policies: variants && new Map() }
     variants?.set(key, found)
   }
   return found
+}
+
+let islandStyleHash: string | undefined
+
+function styleHash(text: string): Promise<string> {
+  if (text !== ISLAND_ELEMENTS_RULE) return cspHash(text)
+  if (islandStyleHash) return Promise.resolve(islandStyleHash)
+  return cspHash(text).then((hash) => (islandStyleHash = hash))
 }
 
 /**
@@ -168,7 +177,7 @@ export async function documentPolicy(
     fixedScripts.every((hash, i) => hash === adapterHashes[i])
   for (const hash of adapterHashes) hashes.push(hash)
   const styles = inlineStylesOf(head)
-  const styleHashes = styles.length ? await Promise.all([...new Set(styles)].map((text) => cspHash(text))) : []
+  const styleHashes = styles.length ? await Promise.all([...new Set(styles)].map(styleHash)) : []
   if (isPrerender(inputOf(event)))
     return csp!.reportOnly
       ? { path }
@@ -176,11 +185,14 @@ export async function documentPolicy(
   const recorded = dev
     ? new Set([...hashes, ...(await (context.devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
     : undefined
-  const key = fixed && !dev && !digests.length && !inline.length && !styles.length ? hashes.join(" ") : undefined
-  let policy = key === undefined ? undefined : selected.policies.get(key)
+  const key =
+    selected.policies && fixed && !dev && !digests.length && !inline.length && !styles.length
+      ? hashes.join(" ")
+      : undefined
+  let policy = key === undefined ? undefined : selected.policies!.get(key)
   if (policy === undefined) {
     policy = cspPolicy(csp!, { hashes, styleHashes, integrity })
-    if (key !== undefined) selected.policies.set(key, policy)
+    if (key !== undefined) selected.policies!.set(key, policy)
   }
   return {
     header: [cspHeader!, policy],
