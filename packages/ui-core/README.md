@@ -187,9 +187,7 @@ visibility, marks, accessible names, document order and presses. The bridge trac
 checks the manifest, validates steps and returns only bounded public data. A change runs with
 `realm.source` set to `'agent'`. The bridge checks the resulting value after rendering.
 
-Declare each component and child in `src/agent/manifest.ts`. Use the shared `none` policy until a
-component has reviewed actions. Only Switch and Checkbox expose `setChecked({ checked: boolean })`
-and only Popover exposes `setOpen({ open: boolean })`. Presses are limited to their declared slots.
+Declare each component and child in `src/agent/manifest.ts`. Give it actions with typed arguments or explain why it has none. List operations reserved for a person separately. `bun scripts/ui/docs/gen.ts` renders the same policies in the component reference.
 `agentTools()` describes all three tools before any component mounts. A primitive's inline
 `agent` field grants no authority.
 

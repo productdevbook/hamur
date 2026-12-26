@@ -110,6 +110,7 @@ export const STYLED: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __U
       { label: 'Installation', href: '/ui/installation' },
       { label: 'Theming', href: '/ui/theming' },
       { label: 'Dark mode', href: '/ui/dark-mode' },
+      { label: 'Agents', href: '/ui/agents' },
       { label: 'CLI', href: '/ui/cli' },
       { label: 'Themes', href: '/ui/themes' },
       { label: 'Create', href: '/ui/create' },
