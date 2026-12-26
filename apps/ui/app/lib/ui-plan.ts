@@ -50,6 +50,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'number-field',
       'password-input',
       'masked-input',
+      'payment-card',
       'currency-input',
       'rating',
       'file-upload',

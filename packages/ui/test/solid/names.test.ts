@@ -97,8 +97,9 @@ const baseUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
-  'loading-overlay',
   'duration-field',
+  'loading-overlay',
+  'payment-card',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in

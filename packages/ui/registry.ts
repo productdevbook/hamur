@@ -2114,4 +2114,10 @@ export const registry: RegistryEntry[] = [
     base: true,
     parts: ['content', 'overlay'],
   }),
+  styleItem({
+    name: 'payment-card',
+    title: 'Payment Card',
+    base: true,
+    parts: ['brand', 'cvc', 'expiry', 'number'],
+  }),
 ]

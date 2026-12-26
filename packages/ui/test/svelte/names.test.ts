@@ -102,8 +102,9 @@ const baseUiOnly = [
   'autocomplete',
   'spotlight',
   'prompt-input',
-  'loading-overlay',
   'duration-field',
+  'loading-overlay',
+  'payment-card',
 ]
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
 // so their names are checked against the React file alone, as in test/react/names.test.ts.
