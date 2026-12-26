@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Menu } from '@base-ui/react/menu'
 import { createRenderer } from '#test-utils'
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 
 /** A filter input replaced while an IME composes in it. Written once in the neutral form. */
 
@@ -55,6 +55,7 @@ describe('Menu filter composition', () => {
       </Menu.Root>,
     )
     const trigger = screen.getByText('Actions')
+    await act(async () => trigger.focus())
     await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })
     expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
   })
