@@ -32,6 +32,46 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it.each(['disabled', 'confirm', 'missing', 'enabled'])('checks a %s sort trigger', async (mode) => {
+    let calls = 0
+    await render(
+      <DataTable.Root aria-label="Members" onSortChange={() => calls++}>
+        <DataTable.Header>
+          <DataTable.Row>
+            <DataTable.ColumnHeader column="name">
+              {mode === 'missing' ? (
+                'Name'
+              ) : (
+                <DataTable.SortTrigger
+                  disabled={mode === 'disabled'}
+                  data-agent-confirm={mode === 'confirm' ? 'Sort' : undefined}
+                >
+                  Name
+                </DataTable.SortTrigger>
+              )}
+            </DataTable.ColumnHeader>
+          </DataTable.Row>
+        </DataTable.Header>
+        <DataTable.Body>
+          <DataTable.Row value="a">
+            <DataTable.Cell>June</DataTable.Cell>
+          </DataTable.Row>
+        </DataTable.Body>
+      </DataTable.Root>,
+    )
+    const agent = createAgent({ allow: ({ text }) => text === undefined })
+    try {
+      const { ref } = agent.query({ kind: 'data-table' }).entries[0]
+      await act(async () => {
+        const sort = { column: 'name', direction: 'ascending' }
+        const result = await agent.act({ steps: [{ ref, action: 'setSort', args: { sort } }] })
+        expect(calls, JSON.stringify(result)).toBe(mode === 'enabled' ? 1 : 0)
+        expect(result.ok).toBe(mode === 'enabled')
+      })
+    } finally {
+      agent.destroy()
+    }
+  })
   it('rejects a scalar for a single-thumb array slider', async () => {
     await render(
       <Slider.Root defaultValue={[10]}>

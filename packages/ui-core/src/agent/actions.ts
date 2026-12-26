@@ -260,7 +260,13 @@ export function prepare(
   if (
     key === 'sort' &&
     next &&
-    !parts.some((p) => (p.props as any).column === next.column && !reader.held(p))
+    !parts.some(
+      (p) =>
+        p.slot === 'sortTrigger' &&
+        (p.props as any).header?.column === next.column &&
+        !reader.held(p) &&
+        reader.marks(p).confirm === reader.marks(main).confirm,
+    )
   )
     return
   if (
