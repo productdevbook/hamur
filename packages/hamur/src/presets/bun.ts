@@ -3,7 +3,6 @@ import type { CompressOptions, PubsubConfig } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
 import { cronMatches, nextRun, parseCron, type ScheduledTask } from "../server/cron.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
-import { nativeHandlers } from "../runtime/handler/literal.ts"
 import type { AnswerStep, MaybePromise } from "../runtime/handler/compose.ts"
 import type { PlatformContext, PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import type { Platform } from "../runtime/handler/response.ts"
@@ -43,6 +42,8 @@ export interface AppHandler {
 
 /** The app handler with the `fetch` that gives an answer which is ready as it is, with no promise around it. */
 export interface AnsweringHandler extends AppHandler {
+  literalRoutes?: readonly string[]
+  literalAnswer?(path: string, request: Request): Response | undefined
   answer(request: Request, platform?: Platform): MaybePromise<Response>
 }
 
@@ -107,16 +108,15 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
   },
 }
 
-// Only the built-in steps without host restrictions can leave a short JSON answer untouched.
-const literalThreshold = new WeakMap<PlatformSteps, number>()
-
 /** What the server entry gives its app handler to run around every answer. */
 export function platformSteps({ compress }: Pick<EntryOptions, "compress">): PlatformSteps {
   const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
   const hosts = previewHostSteps(globalThis.process?.env ?? {})
-  const steps = { open: [...hosts, ...open], finish: [eventStreamTimeout, ...finish] }
-  if (!hosts.length) literalThreshold.set(steps, compress ? compress.threshold : Infinity)
-  return steps
+  return {
+    open: [...hosts, ...open],
+    finish: [eventStreamTimeout, ...finish],
+    ...(hosts.length ? {} : { literalThreshold: compress ? compress.threshold : Infinity }),
+  }
 }
 
 /** The bun preset entry: run as `bun .output/server/index.mjs` it serves on `PORT` and `HOST` and drains on `SIGTERM`/`SIGINT`; an `import` starts nothing. */
@@ -154,7 +154,7 @@ export function serveBun(handler: AnsweringHandler, options: EntryOptions, main:
     startPubsub({ url: pubsubUrl(options.pubsub, env), channelPrefix: options.pubsub.channelPrefix, connect: bunRedis })
   const start = () => {
     const { port, hostname, ...rest } = config
-    const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
+    const routes = bunRoutes(handler, options, served.fetch)
     let server: Bun.Server<SocketBinding>
     try {
       server = bind({
@@ -208,7 +208,7 @@ export function entryExports(
       const tls = resolveHttps(env, options.https)
       const protocols = resolveProtocols(env, options, { tls, unix: undefined })
       const hostname = host ?? (env.HOST || undefined)
-      const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
+      const routes = bunRoutes(handler, options, served.fetch)
       const server = bind({
         port: port ?? (Number(env.PORT) || 3000),
         ...(hostname ? { hostname } : {}),
@@ -293,6 +293,24 @@ export function unpublishServer(server: Bun.Server<SocketBinding>): void {
   servers.delete(server)
 }
 
+/** The native router owns exact paths. Recheck the request against the live plan before skipping fetch. */
+export function bunRoutes(
+  handler: AnsweringHandler,
+  options: EntryOptions,
+  fallback: ReturnType<typeof bunServe>["fetch"],
+) {
+  const routes: Record<string, ReturnType<typeof staticRoutes>[string] | typeof fallback> = options.staticRoutes
+    ? staticRoutes(options.staticRoutes, fallback, options.compress)
+    : {}
+  const answer = handler.literalAnswer
+  if (answer)
+    for (const path of handler.literalRoutes ?? []) {
+      if (!/^\/[A-Za-z0-9._~/-]*$/.test(path) || Object.hasOwn(routes, path)) continue
+      routes[path] = (request, server) => answer(path, request) ?? fallback(request, server)
+    }
+  return routes
+}
+
 const servedBy = (handler: AnsweringHandler, options: EntryOptions) =>
   bunServe(
     { fetch: handler.answer },
@@ -304,8 +322,6 @@ export function bunServe(
   handler: { fetch: AnsweringHandler["answer"] },
   options: { maxPayloadLength: number } & Partial<SocketSettings>,
 ) {
-  const native = nativeHandlers.get(handler.fetch)
-  const threshold = native && literalThreshold.get(native.steps)
   const sockets = socketHandlers()
   // Bun's idle timeout is per server and rounds 1 – 7 s up to 8, so each peer runs Hamur's timer instead.
   const websocket: Bun.WebSocketHandler<SocketBinding> = {
@@ -326,14 +342,6 @@ export function bunServe(
   const fetch = (request: Request, server?: Bun.Server<SocketBinding>): MaybePromise<Response | undefined> => {
     if (!server) return handler.fetch(request)
     try {
-      const literals = native?.serving.facts?.literals
-      if (threshold !== undefined && literals?.size && request.method === "GET") {
-        const literal = literals.get(request.url)
-        if (literal && literal.bytes < threshold) {
-          const response = literal.answer(true)
-          if (response) return response
-        }
-      }
       // Read before anything is awaited: Bun has no address for a client that left, and no headers once the answer is sent when nothing read them before.
       const address = server.requestIP(request)?.address
       void request.headers

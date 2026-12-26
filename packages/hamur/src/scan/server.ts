@@ -19,6 +19,7 @@ export interface ServerRouteRecord {
 
 /** What a route's record knows of its handler, read with nothing imported. */
 export interface FunctionRoute {
+  literal?: true
   id: string
   name: string
   file: string

@@ -1,4 +1,3 @@
-import { literalJson } from "./literal.ts"
 import type { RequestInput } from "../../shared/request-input.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { AppHooks } from "../../app/hooks.ts"
@@ -412,16 +411,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
   const { options, meta } = functionInternals(fn)
   if (dev) checkHandlerRoute(route, options.input)
   const label = meta?.label ?? name
-  const literal =
-    !dev &&
-    !raw &&
-    !meta?.shared &&
-    options.method === "GET" &&
-    Object.getPrototypeOf(options) === Object.prototype &&
-    typeof Object.getOwnPropertyDescriptor(options, "handler")?.value === "function" &&
-    Object.getOwnPropertyNames(options).every((key) => ["method", "route", "handler"].includes(key))
-      ? literalJson(options.handler)
-      : undefined
+  const literal = !dev && !raw && meta?.literal && !meta.shared && route.fn.literal && !route.fn.middleware
   const cache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
   const invoke = (on: HamurEvent, sent: RouteInput) => callFunction(fn, false, sent.input, on, {}, undefined, sent)
   const execute =
@@ -468,7 +458,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     const headers = prepared ?? answerHeaders(init, JSON_TYPE)
     const answer = markJsonText(new Response(text, { status, headers }), text)
     if (prepared) notes.made = answer
-    if (literal !== undefined && text === literal) notes.literal = literal
+    if (literal && prepared) notes.literal = text
     return answer
   }
   const ran = (call: FunctionRequest, value: unknown): Response => {

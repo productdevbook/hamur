@@ -32,7 +32,7 @@ import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../../server/event.ts"
 import { eventHandler } from "../../server/handler.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
-import { defineHandler, type HandlerContext } from "../function.ts"
+import { nameServerFunction, defineHandler, type HandlerContext } from "../function.ts"
 import { fromNodeHandler } from "../../server/node-handler.ts"
 import type { HamurServer } from "../../server/plugin.ts"
 import { getRouteRules } from "../../server/route-rules.ts"
@@ -1365,20 +1365,29 @@ test("a JSON literal installs a direct GET answer until hooks change the plan", 
         name: "value",
         path: "/api/value",
         method: "GET",
-        fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw: false },
-        handler: async () => ({
-          default: defineHandler({
+        fn: {
+          id: "0123456789abcdef",
+          name: "value",
+          file: "server/value.ts",
+          export: "value",
+          raw: false,
+          literal: true,
+        },
+        handler: async () => {
+          const fn = defineHandler({
             method: "GET",
             route: "/api/value",
             handler: () => ({ item: 1 }),
-          }),
-        }),
+          })
+          nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/api/value", literal: true })
+          return { default: fn }
+        },
       },
     ],
   })
   const first = await fetch(get("/api/value"))
   expect(await first.text()).toBe('{"item":1}')
-  expect(serving.facts!.literals.has("http://localhost/api/value")).toBe(true)
+  expect(serving.facts!.literals.has("/api/value")).toBe(true)
   first.headers.set("x-mutated", "yes")
   const second = await fetch(get("/api/value"))
   expect(second.headers.has("x-mutated")).toBe(false)

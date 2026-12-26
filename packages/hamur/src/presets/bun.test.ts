@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import type { AdapterServerEntry } from "../adapter/types.ts"
-import { defineHandler } from "../runtime/function.ts"
+import { nameServerFunction, defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import type { HamurServer } from "../server/plugin.ts"
@@ -22,7 +22,15 @@ import {
   type WebSocketOptions,
   type WebSocketPeer,
 } from "../server/websocket.ts"
-import { bunServe, eventStreamTimeout, platformSteps, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import {
+  bunRoutes,
+  bunServe,
+  eventStreamTimeout,
+  platformSteps,
+  startCron,
+  unpublishServer,
+  type CronRuntime,
+} from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
@@ -605,14 +613,25 @@ describe("the platform object of a server", () => {
           name: "value",
           path: "/value",
           method: "GET",
-          fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw: false },
-          handler: async () => ({
-            default: defineHandler({ method: "GET", route: "/value", handler: () => ({ item: 1 }) }),
-          }),
+          fn: {
+            id: "0123456789abcdef",
+            name: "value",
+            file: "server/value.ts",
+            export: "value",
+            raw: false,
+            literal: true,
+          },
+          handler: async () => {
+            const fn = defineHandler({ method: "GET", route: "/value", handler: () => ({ item: 1 }) })
+            nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/value", literal: true })
+            return { default: fn }
+          },
         },
       ],
     })
-    const { fetch } = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 })
+    const fallback = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 }).fetch
+    const fetch = bunRoutes(app, { maxBodySize: 1024 }, fallback)["/value"]
+    if (typeof fetch !== "function") throw new Error("Missing native route")
     const ask = async (method = "GET", query = "") =>
       (await fetch(new Request("http://localhost/value" + query, { method }), server))!
     try {
@@ -644,15 +663,26 @@ describe("the platform object of a server", () => {
           name: "value",
           path: "/value",
           method: "GET",
-          fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw: false },
-          handler: async () => ({
-            default: defineHandler({ method: "GET", route: "/value", handler: () => ({ key: "şşşşşşşşş" }) }),
-          }),
+          fn: {
+            id: "0123456789abcdef",
+            name: "value",
+            file: "server/value.ts",
+            export: "value",
+            raw: false,
+            literal: true,
+          },
+          handler: async () => {
+            const fn = defineHandler({ method: "GET", route: "/value", handler: () => ({ key: "şşşşşşşşş" }) })
+            nameServerFunction(fn, { id: "0123456789abcdef", label: "value", url: "/value", literal: true })
+            return { default: fn }
+          },
         },
       ],
       writeLine: () => {},
     })
-    const { fetch } = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 })
+    const fallback = bunServe({ fetch: app.answer }, { maxPayloadLength: 1024 }).fetch
+    const fetch = bunRoutes(app, { maxBodySize: 1024 }, fallback)["/value"]
+    if (typeof fetch !== "function") throw new Error("Missing native route")
     const ask = async (encoding: string) =>
       (await fetch(new Request("http://localhost/value", { headers: { "accept-encoding": encoding } }), server))!
     try {

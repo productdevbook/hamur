@@ -104,7 +104,7 @@ export function createServing(parts: HandlerParts): Serving {
       callerOf(request)
     )
       return
-    return literals.get(url.href)?.answer(false)
+    return literals.get(url.pathname)?.answer(false)
   }
 
   watchHooks(hooks, (name) => {

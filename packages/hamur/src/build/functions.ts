@@ -10,6 +10,7 @@ import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
+import { literalHandler } from "./literal-handler.ts"
 import { layerName } from "../config/layers.ts"
 import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
@@ -47,6 +48,7 @@ export type FunctionMethod = "GET" | "POST"
 export type RouteMethod = FunctionMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "QUERY" | "*"
 
 export interface ServerFunctionExport {
+  literal?: true
   /** The export's name. */
   export: string
   /** The `const` of the definition, when the file exports it under another name. */
@@ -245,11 +247,14 @@ export function doorTable(hamur: HamurContext): DoorTable {
       entries.map(({ local }) => local),
       hamur.options.experimental.mcp,
     )
+    const literal =
+      parsed.length === 1 && parsed[0]?.route && parsed[0].method === "GET" ? literalHandler(code) : undefined
     const rows = entries.map((entry, index): ServerFunctionExport => {
       const owner = roots.find(({ specifier }) => specifier === entry.owner)!
       const prefix = owner.kind === "app" ? "" : `${owner.name}/`
       const { export: local, method, ...options } = parsed[index]!
       const handler: ServerFunctionExport = {
+        ...(literal === local ? { literal: true } : {}),
         export: entry.exported,
         ...(local === entry.exported ? {} : { local }),
         method,
@@ -1116,6 +1121,7 @@ export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
       jsonRpc,
       mcp,
       handlerImport,
+      literal,
       authorize,
       middleware,
       chain,
@@ -1133,6 +1139,7 @@ export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
             file: found.file,
             export: name,
             raw: raw === true,
+            ...(literal && !chain ? { literal: true as const } : {}),
             ...(status !== undefined ? { status } : {}),
             ...(websocket ? { websocket } : {}),
             ...(jsonRpc ? { jsonRpc } : {}),
@@ -1207,6 +1214,7 @@ export function serverNaming(
   found: ServerFunctionFile,
   baseURL: string,
   entries: ReadonlyMap<string, EntriesHandler> = new Map(),
+  code?: string,
 ): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
@@ -1215,12 +1223,13 @@ export function serverNaming(
   return [
     "",
     `import { nameServerFunction as __hamurName } from ${q(importPath(found.file, NAMING))};`,
-    ...found.exports.map(({ export: exported, local, id, label, source, chain }) => {
+    ...found.exports.map(({ export: exported, local, id, label, source, chain, literal }) => {
       const name = local ?? exported
       const meta = q({
         id,
         label,
         url: functionURL(baseURL, id),
+        ...(literal && !chain && code && literalHandler(code) === name ? { literal: true } : {}),
         ...(source ? { source } : {}),
         ...(entries.has(id) ? { entries: entries.get(id) } : {}),
       })

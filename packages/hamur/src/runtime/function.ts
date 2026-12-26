@@ -307,6 +307,8 @@ type WithEvents<F, Ev> = [Ev] extends [StandardTypedV1]
 
 /** What the build tells a server function about itself. */
 export interface HandlerBuildMeta {
+  /** The server transform verified the complete literal handler definition. */
+  literal?: true
   id: string
   /** `<file below its root's server/>#<export>` */
   label: string

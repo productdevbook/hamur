@@ -1087,7 +1087,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!found) return undefined
     return target === "client"
       ? clientStubModule(found, baseURL, entries)
-      : `${code}${serverNaming(found, baseURL, entries)}`
+      : `${code}${serverNaming(found, baseURL, entries, code)}`
   }
 
   const functions: ChainStep = {

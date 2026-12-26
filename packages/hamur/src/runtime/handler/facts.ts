@@ -33,9 +33,7 @@ export const MODES: Record<Mode["from"], { first: Mode; target: Mode }> = {
 /** What the start settled, made once setup and the plugins are done and again when a hook gains its first listener or loses its last. */
 export interface PlanFacts extends HandlerParts {
   /** Exact GET paths whose checked JSON can be served until the next hook change. */
-  literals: Map<string, { bytes: number; answer(native: boolean): Response | undefined }>
-  /** One absolute URL per static path bounds the table even when Host varies. */
-  literalUrls: Map<string, string>
+  literals: Map<string, { url: string; bytes: number; answer(native: boolean): Response | undefined }>
   /** The build id. */
   build: string
   /** The error of a failed start. */
@@ -119,7 +117,6 @@ export function makeFacts(context: HandlerParts, build: string, latest: () => Pl
     bodyLimit: server.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
     everything,
     literals: new Map(),
-    literalUrls: new Map(),
     unknown: { methods: new Map(), plans: undefined },
     prepared: preparedHeaders(responseContext.securityHeaders),
     latest,
