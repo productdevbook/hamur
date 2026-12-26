@@ -44,14 +44,13 @@ export function createPending(host: NavigatorHost): ShowPending {
       return
     }
     const above = match.chain.slice(0, at)
-    const css = cssURL?.(`pending/${match.chain[at]!.name}`).then((url) => (url ? addStyles(id, [url]) : undefined))
     let loaded: [
       unknown,
       ResolvedLayout | undefined,
       unknown,
       (Covering | undefined)[],
       unknown[],
-      Element[] | undefined,
+      string | undefined,
       void,
     ]
     try {
@@ -61,15 +60,22 @@ export function createPending(host: NavigatorHost): ShowPending {
         loadAppRoot(appRootOf(appRoot, route.meta)),
         startBoundaries(above),
         loadTemplates(above),
-        css,
+        cssURL?.(`pending/${match.chain[at]!.name}`),
         elapsed,
       ])
     } catch {
       return
     }
-    const [pending, layout, rootComponent, boundaries, templates, added] = loaded
+    const [pending, layout, rootComponent, boundaries, templates, css] = loaded
+    if (pending === undefined || !live()) return
+    let added: Element[] | undefined
+    try {
+      if (css) added = await addStyles(id, [css])
+    } catch {
+      return
+    }
     const screen = state.currentRoute
-    if (pending === undefined || !screen || !live()) return void (added && dropStyles(id, added))
+    if (!screen || !live()) return void (added && dropStyles(id, added))
     state.shownDuringUpdate = undefined
     try {
       const painted = runUpdate(

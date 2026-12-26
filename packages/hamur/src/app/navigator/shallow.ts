@@ -102,7 +102,10 @@ export function createShallow(host: NavigatorHost): Shallow {
     state.rendered = pageOf(url.href)
     state.shownDuringUpdate = undefined
     const headChanged = syncHead(url, metaHeads(route), false, match.chain.at(-1)?.files)
-    if (state.interception) pageReads()?.uncovered()
+    if (state.interception) {
+      pageReads()?.uncovered()
+      host.settleStyles(id, [], true)
+    }
     state.interception = undefined
     try {
       const tree = outlets(

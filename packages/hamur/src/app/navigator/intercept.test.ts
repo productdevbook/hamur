@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
+import { MAX_REDIRECTS, redirect } from "../redirect.ts"
 import { createError } from "../error.ts"
 import { startPreviewMode, type DraftPage } from "../preview.ts"
 import { createRouterApi } from "../router-api.ts"
@@ -12,6 +13,8 @@ import {
   browserReplaceState,
   documentListeners,
   install,
+  installHead,
+  quiet,
   makeNavigator,
   page,
   pop,
@@ -67,6 +70,7 @@ describe("intercepting routes and route masks", () => {
     routes: LazyRoute[] = [feed, photo, page("photos", "/photos")],
     features?: NavigatorOptions["features"],
     app = testApp(),
+    extra: Partial<NavigatorOptions> = {},
   ) {
     browserReplaceState.call(history, history.state, "", path)
     // A new document: the fake removeEventListener keeps a destroyed navigator's listeners.
@@ -81,6 +85,7 @@ describe("intercepting routes and route masks", () => {
       app,
       payload: { route: route.name, data: {}, state: {}, config: {}, serverRendered: true },
       ...(features ? { features } : {}),
+      ...extra,
       adapter: {
         update: (ctx) =>
           void updates.push({
@@ -93,6 +98,95 @@ describe("intercepting routes and route masks", () => {
     })
     return { updates, navigator }
   }
+
+  const gallery = (extra: Partial<NavigatorOptions>, slot = modal) =>
+    open(
+      "/feed",
+      at("feed", "/feed"),
+      [{ ...feed, slots: { modal: { routes: [], intercepts: [slot] } } }, photo, page("photos", "/photos")],
+      undefined,
+      testApp(),
+      extra,
+    ).navigator
+
+  test.each([true, false])("an intercepted redirect stops at a loop (same target: %s)", async (same) => {
+    const navigator = gallery({})
+    let redirects = 0
+    navigator.beforeEach((to) => {
+      if (++redirects > MAX_REDIRECTS + 1) return false
+      return same || to.path === "/photo/2" ? "/photo/1" : "/photo/2"
+    })
+    let complete: Promise<void> | undefined
+    navigator.onBeforeNavigate((nav) => {
+      complete ??= nav.complete
+    })
+    await quiet(async () => {
+      await navigator.navigate("/photo/1")
+    })
+    expect(redirects).toBe(same ? 1 : MAX_REDIRECTS + 1)
+    await expect(complete!).rejects.toThrow("Redirect loop")
+  })
+
+  test.each(["middleware", "read"])("an intercepted %s redirect can replace the document", async (source) => {
+    const move = () => redirect("/photos", { document: true, replace: true })
+    const navigator =
+      source === "middleware"
+        ? gallery({ middleware: [{ name: "photo", load: async () => ({ default: () => move() }) }] })
+        : gallery({}, { ...readPage(modal.name, modal.path, () => Promise.reject(move())), intercept: ".." })
+    await navigator.navigate("/photo/1")
+    expect(assigned).toEqual(["replace http://localhost/photos"])
+  })
+
+  test.each(["guard", "read"])(
+    "an intercepted %s redirect waits for the destination's cancellation",
+    async (source) => {
+      const navigator =
+        source === "guard"
+          ? gallery({})
+          : gallery(
+              {},
+              {
+                ...readPage(modal.name, modal.path, () => Promise.reject(redirect("/photos"))),
+                intercept: "..",
+              },
+            )
+      navigator.beforeEach(async (to) => {
+        if (to.path === "/photos") {
+          await Promise.resolve()
+          return false
+        }
+        if (source === "guard") return "/photos"
+      })
+      expect(await navigator.navigate("/photo/1")).toEqual({ type: "cancelled" })
+    },
+  )
+
+  test("Back releases a slot stylesheet shared by successive photos and keeps the background", async () => {
+    const dom = installHead([{ href: "/feed.css" }])
+    const navigator = gallery({ cssURL: async (key) => (key === "route/" + modal.name ? "/modal.css" : undefined) })
+    const background = history.state
+    const going = navigator.navigate("/photo/1")
+    await until(() => !!dom.find("/modal.css"))
+    dom.find("/modal.css").fire("load")
+    await going
+    await navigator.navigate("/photo/2")
+    expect(dom.hrefs()).toContain("/modal.css")
+    pop("/feed", background)
+    await settle()
+    expect(dom.hrefs()).toEqual(["/feed.css"])
+  })
+
+  test("a superseded slot releases styles that finish loading after cancellation", async () => {
+    const dom = installHead([])
+    const navigator = gallery({ cssURL: async (key) => (key === "route/" + modal.name ? "/modal.css" : undefined) })
+    const going = navigator.navigate("/photo/1")
+    await until(() => !!dom.find("/modal.css"))
+    navigator.beforeEach(() => false)
+    await navigator.navigate("/photos")
+    dom.find("/modal.css").fire("load")
+    await going
+    expect(dom.hrefs()).toEqual([])
+  })
 
   test("from /feed, /photo/1 keeps feed and renders the intercepting page in its slot; back restores /feed, forward the slot", async () => {
     const { updates, navigator } = open("/feed", at("feed", "/feed"))

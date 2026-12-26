@@ -1,4 +1,5 @@
 import type { RenderTree } from "../../adapter/types.ts"
+import type { RedirectFlags } from "../redirect.ts"
 import type { DataResult } from "../data.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads, NavigatorReads } from "./reads.ts"
@@ -20,6 +21,7 @@ export type ShowIntercept = (
   options: GoOptions,
   pop: EntryState | undefined,
   current: AbortController,
+  follow: (next: string, flags: RedirectFlags, entered: boolean) => Promise<void>,
   early?: EarlyReads,
 ) => Promise<void>
 
@@ -45,7 +47,8 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     navigationError,
     logShownError,
     loadDocument,
-    go,
+    dropStyles,
+    settleStyles,
     setState,
     loadModules,
     resolveSearch,
@@ -77,7 +80,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     state,
   } = host
 
-  return async function showIntercept(id, url, target, record, options, pop, current, early) {
+  return async function showIntercept(id, url, target, record, options, pop, current, follow, early) {
     const stale = () => current.signal.aborted || id !== state.counter || state.destroyed
     const { match } = target
     const context = createRouteContextValues()
@@ -87,18 +90,10 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         record.error = toPageError(error)
         navigationError(error, "navigation", record.to)
         logShownError(error)
+        settle(record, { error: record.error })
       }
       state.unloading = true
       return pop ? loadDocument(entries.location, "reload") : loadDocument(url.href)
-    }
-    const follow = (next: string) => {
-      record.done = true
-      if (state.attempt === record) state.attempt = undefined
-      return void go(
-        next,
-        { replace: entered || pop !== undefined || options.replace, type: "goto", parent: record },
-        false,
-      )
     }
     setState({
       state: "loading",
@@ -111,6 +106,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     let reads: PageReads | undefined
     let rounds: ReturnType<NavigatorReads["readRounds"]> | undefined
     let taken: Taken | undefined
+    let added: Element[] | undefined
     /** What the slot shows of the reads as they are now; `undefined` when the navigation went elsewhere. */
     let take: () => Promise<Taken | undefined>
     try {
@@ -137,7 +133,10 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         return void settle(record, { failure: { type: "cancelled" } })
       }
       if (isRewrite(redirect)) return leave()
-      if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL, url), base).to)
+      if (redirect) {
+        const next = assertSameOrigin(resolveRedirect(redirect, named, baseURL, url), base)
+        return await follow(next.to, next, entered)
+      }
       const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const reading = pageReads()
       rounds = reading?.readRounds(() => reads?.outdated())
@@ -158,7 +157,10 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
       take = async () => {
         const data: DataResult = (await reads?.join()) ?? { type: "data" }
-        if (data.type === "redirect") return void (stale() || follow(appTarget(data.to, true)))
+        if (data.type === "redirect") {
+          if (!stale()) await follow(appTarget(data.to, true), data, entered)
+          return
+        }
         if (data.type !== "data" && data.type !== "error") return void leave()
         let shown: ShownFailure | undefined
         if (data.type === "error") {
@@ -174,15 +176,21 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       }
       taken = await take()
       if (!taken) return
-      await addStyles(id, await targetCss(match.chain, undefined))
+      const css = await targetCss(match.chain, undefined)
+      if (stale()) return
+      added = await addStyles(id, css)
       while (!stale() && rounds?.again()) {
         taken = await take()
         if (!taken) return
       }
+      if (stale()) return
+      settleStyles(id, css, true)
+      added = undefined
     } catch (error) {
       return leave(error)
+    } finally {
+      if (added) dropStyles(id, added)
     }
-    if (stale()) return
     pageReads()?.leave(early)
     state.navigated = true
     if (pop) {
