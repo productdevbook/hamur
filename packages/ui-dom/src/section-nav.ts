@@ -196,7 +196,17 @@ function createRootApi(context: ApiContext): SectionNavApi {
         set('overflowEnd', edges.end)
       }
 
+      let watchingDirection = false
       const update = () => {
+        // A pending Suspense branch can bind the List before it has its final ancestors.
+        if (!watchingDirection && list.isConnected) {
+          watchingDirection = true
+          let ancestor: Node = list
+          while (ancestor !== (ancestor = getParentNode(ancestor))) {
+            changes.observe(ancestor, { attributeFilter: ['dir', 'style', 'class'] })
+          }
+        }
+
         const link = activeLinksOf(list)[0]?.element ?? null
         const geometry = link && getMeasuredGeometry(link, list)
         const isChanged = link !== shown
@@ -264,10 +274,6 @@ function createRootApi(context: ApiContext): SectionNavApi {
       watchers.add(schedule)
       const changes = new win.MutationObserver(schedule)
       changes.observe(list, { childList: true, subtree: true, attributeFilter: ['dir'] })
-      let ancestor: Node = list
-      while (ancestor !== (ancestor = getParentNode(ancestor))) {
-        changes.observe(ancestor, { attributeFilter: ['dir', 'style', 'class'] })
-      }
       const stops = [
         instance.watch((tracker) => {
           // Read for the tracker: turned on, it scrolls to the Link at once.
