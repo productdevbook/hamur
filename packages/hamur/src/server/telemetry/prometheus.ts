@@ -43,12 +43,22 @@ function histogramLines(name: string, point: MetricPoint, lines: string[]): void
   lines.push(`${name}_count${labels(point.attributes)} ${point.count ?? 0}`)
 }
 
-/** The text exposition format 0.0.4 of a snapshot. */
-export function renderPrometheus(snapshot: MetricsSnapshot): string {
+/** The text exposition format 0.0.4 of a snapshot; of two metrics with one name the first is written. */
+export function renderPrometheus(
+  snapshot: MetricsSnapshot,
+  leftOut?: (skipped: string, kept: string, name: string) => void,
+): string {
   const lines: string[] = []
+  const written = new Map<string, string>()
   for (const metric of snapshot.metrics) {
     const base = prometheusName(metric.name, metric.unit)
     const name = metric.type === "counter" && !base.endsWith("_total") ? `${base}_total` : base
+    const kept = written.get(name)
+    if (kept !== undefined) {
+      leftOut?.(metric.name, kept, name)
+      continue
+    }
+    written.set(name, metric.name)
     if (metric.description) lines.push(`# HELP ${name} ${help(metric.description)}`)
     lines.push(`# TYPE ${name} ${metric.type}`)
     for (const point of metric.points) {
