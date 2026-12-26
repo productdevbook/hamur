@@ -1432,6 +1432,10 @@ test("under app.caseSensitive false a key whose redirect or rewrite is its own p
     own("/About", "redirect", "/about?x=1"),
   ])
   expect(problems({ "/a/B": { rewrite: "/A/b" } })).toEqual([own("/a/B", "rewrite", "/A/b")])
+  expect(problems({ "POST /About": { redirect: { to: "/about", status: 303 } } })).toEqual([])
+  expect(problems({ "POST /About": { redirect: { to: "/about", status: 307 } } })).toEqual([
+    own("POST /About", "redirect", "/about"),
+  ])
   expect(problems({ "/About": { redirect: "/about" } }, { caseSensitive: true })).toEqual([])
   expect(problems({ "/About": { redirect: "/contact" } })).toEqual([])
   for (const [key, to] of [
