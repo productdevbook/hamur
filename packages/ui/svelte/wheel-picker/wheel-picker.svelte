@@ -8,7 +8,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: WheelPickerRootProps & {
     ref?: HTMLElementTagNameMap['div'] | null
     class?: ClassValue

@@ -1,7 +1,6 @@
 import { omit } from 'solid-js'
 import { TruncatedText as TruncatedTextPrimitive } from '@hamur/ui-solid/truncated-text'
 import type {
-  TruncatedTextRootProps,
   TruncatedTextTextProps,
   TruncatedTextPortalProps,
   TruncatedTextPositionerProps,

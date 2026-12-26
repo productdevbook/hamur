@@ -17,7 +17,7 @@ import {
     WheelPickerItem,
   ],
   template: `
-    <div uiWheelPicker aria-label="Start time" class="max-w-60">
+    <div uiWheelPicker aria-label="Start time" class="w-56 max-w-full">
       <div class="flex">
         <div uiWheelPickerColumnLabel>Hour</div>
         <div uiWheelPickerColumnLabel>Minute</div>

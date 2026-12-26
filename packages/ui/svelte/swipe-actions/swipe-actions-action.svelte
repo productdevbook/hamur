@@ -12,7 +12,7 @@
     class: className,
     variant = 'default',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: SwipeActionsActionProps & {
     class?: ClassValue
     variant?: VariantProps<typeof buttonVariants>['variant']

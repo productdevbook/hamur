@@ -10,7 +10,7 @@
   const minutes = ['00', '10', '20', '30', '40', '50']
 </script>
 
-<WheelPicker aria-label="Start time" class="max-w-60">
+<WheelPicker aria-label="Start time" class="w-56 max-w-full">
   <div class="flex">
     <WheelPickerColumnLabel>Hour</WheelPickerColumnLabel>
     <WheelPickerColumnLabel>Minute</WheelPickerColumnLabel>

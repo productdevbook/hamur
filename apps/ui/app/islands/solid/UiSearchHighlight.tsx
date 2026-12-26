@@ -18,7 +18,9 @@ export default function SearchHighlightDemo() {
       <SearchHighlightPrevious>↑</SearchHighlightPrevious>
       <SearchHighlightNext>↓</SearchHighlightNext>
       <SearchHighlightContent>
-        Let the bread cool on a rack. Wrap the bread in a clean towel before storing it.
+        <p dir="auto">
+          Let the bread cool on a rack. Wrap the bread in a clean towel before storing it.
+        </p>
       </SearchHighlightContent>
     </SearchHighlight>
   )

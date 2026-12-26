@@ -8,7 +8,7 @@
   let {
     ref = $bindable(null),
     class: className,
-    ...restProps,
+    ...restProps
   }: LoadingOverlayContentProps & {
     class?: ClassValue
   } = $props()

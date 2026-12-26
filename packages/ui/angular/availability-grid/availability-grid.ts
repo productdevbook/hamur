@@ -188,6 +188,7 @@ class AvailabilityGridCell {
 
 @Directive({
   selector: '[uiAvailabilityGridActiveCell]',
+  exportAs: 'uiAvailabilityGridActiveCell',
   hostDirectives: [
     {
       directive: AvailabilityGridActiveCellPrimitive,
@@ -197,6 +198,7 @@ class AvailabilityGridCell {
   host: { 'data-slot': 'availability-grid-active-cell', '[class]': 'computedClass()' },
 })
 class AvailabilityGridActiveCell {
+  readonly cell = inject(AvailabilityGridActiveCellPrimitive).cell
   readonly userClass = input<ClassValue>('', { alias: 'class' })
   protected readonly computedClass = computed(() =>
     cn(availabilityGridActiveCellClassName, this.userClass()),

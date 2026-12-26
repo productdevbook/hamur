@@ -8,7 +8,7 @@ import {
 
 export default function SwipeActionsDemo() {
   return (
-    <SwipeActions className="max-w-80">
+    <SwipeActions className="w-72 max-w-full">
       <SwipeActionsActions side="end">
         <SwipeActionsAction>Archive</SwipeActionsAction>
       </SwipeActionsActions>

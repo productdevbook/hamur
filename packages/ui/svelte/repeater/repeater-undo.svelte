@@ -12,7 +12,7 @@
     class: className,
     variant = 'outline',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: RepeaterUndoProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

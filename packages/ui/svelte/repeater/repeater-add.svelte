@@ -12,7 +12,7 @@
     class: className,
     variant = 'default',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: RepeaterAddProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

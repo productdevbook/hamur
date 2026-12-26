@@ -29,7 +29,9 @@ import {
       <button uiSearchHighlightPrevious>↑</button>
       <button uiSearchHighlightNext>↓</button>
       <div uiSearchHighlightContent>
-        Let the bread cool on a rack. Wrap the bread in a clean towel before storing it.
+        <p dir="auto">
+          Let the bread cool on a rack. Wrap the bread in a clean towel before storing it.
+        </p>
       </div>
     </div>
   `,

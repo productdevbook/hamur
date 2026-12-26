@@ -12,7 +12,7 @@
     class: className,
     variant = 'ghost',
     size = 'icon-xs',
-    ...restProps,
+    ...restProps
   }: RepeaterHandleProps & {
     ref?: HTMLElementTagNameMap['button'] | null
     class?: ClassValue

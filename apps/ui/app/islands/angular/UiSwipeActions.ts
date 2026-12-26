@@ -17,7 +17,7 @@ import {
     SwipeActionsTrigger,
   ],
   template: `
-    <div uiSwipeActions class="max-w-80">
+    <div uiSwipeActions class="w-72 max-w-full">
       <div uiSwipeActionsActions side="end">
         <button uiSwipeActionsAction>Archive</button>
       </div>

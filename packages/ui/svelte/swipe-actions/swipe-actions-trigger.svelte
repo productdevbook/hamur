@@ -12,7 +12,7 @@
     class: className,
     variant = 'ghost',
     size = 'sm',
-    ...restProps,
+    ...restProps
   }: SwipeActionsTriggerProps & {
     class?: ClassValue
     variant?: VariantProps<typeof buttonVariants>['variant']

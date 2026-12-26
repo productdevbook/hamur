@@ -12,7 +12,7 @@
     class: className,
     variant = 'outline',
     size = 'icon-sm',
-    ...restProps,
+    ...restProps
   }: SearchHighlightPreviousProps & {
     class?: ClassValue
     variant?: VariantProps<typeof buttonVariants>['variant']
