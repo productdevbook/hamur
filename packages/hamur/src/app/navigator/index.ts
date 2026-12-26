@@ -10,6 +10,7 @@ import {
   setCacheDropper,
 } from "../data.ts"
 import { dropPrimedReads, getFunctionPage, pastCache, setFunctionPage, type FunctionPage } from "../function-page.ts"
+import { activeStore, setErrorStore } from "../error-store.ts"
 import { createError, toPageError } from "../error.ts"
 import { logClient } from "../client-log.ts"
 import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
@@ -64,6 +65,7 @@ import { createRouteContextValues } from "../route-context.ts"
 import type { PrefetchResult } from "../prefetch.ts"
 import {
   assertSameOrigin,
+  clearNavigateTarget,
   isRewrite,
   MAX_REWRITES,
   redirect as redirectTo,
@@ -149,6 +151,7 @@ import { createClicks } from "./clicks.ts"
 import { browserHistory, checkedState, createHistory, entryState, sameState, type EntryState } from "./history.ts"
 import { createSwap, sameParams } from "./swap.ts"
 import { createAssets } from "./assets.ts"
+import { islandHost, setIslandHost } from "../island-host.ts"
 import { setLayoutTarget } from "../page-layout.ts"
 import { previewDraft, shareDraftPage } from "../preview.ts"
 import {
@@ -393,11 +396,11 @@ export function createNavigator({
           active: false,
         })
       : undefined
-  if (linkCheck) setLinkCheck(linkCheck.check)
   const listeners = new Set<() => void>()
   const startedAt = now()
   const dropped: Element[] = []
   const cleanups: Array<() => void> = []
+  if (linkCheck) cleanups.push(setLinkCheck(linkCheck.check))
   const roots = scoped && dom ? appRoots() : undefined
   if (roots) {
     roots.add(root)
@@ -1406,10 +1409,12 @@ export function createNavigator({
 
   /** Runs `run` with the refresh feature, loaded first when the entry did not install it; a call made under `automatically` stays automatic. */
   function withRefresh(run: (part: Refresh) => Promise<void>): Promise<void> {
+    if (state.destroyed) return Promise.resolve()
     const installed = features.refresh
     if (installed) return run((refreshPart ??= installed.createRefresh(host)))
     const automatic = isAutomatic()
     return featureOf(features, "refresh", FEATURE_CHUNKS.refresh).then((module) => {
+      if (state.destroyed) return
       const part = (refreshPart ??= module.createRefresh(host))
       return automatic ? automatically(() => run(part)) : run(part)
     })
@@ -1558,7 +1563,7 @@ export function createNavigator({
   }
 
   app.error = errorStore
-  setRenderFailureHandler(app, (error) => renderFailure(error, pageURL()))
+  cleanups.push(setRenderFailureHandler(app, (error) => renderFailure(error, pageURL())))
 
   const lookup = createRouteLookup(named, baseURL, matchPath)
   const masked = (options: NavigateOptions): NavigateOptions =>
@@ -1648,10 +1653,14 @@ export function createNavigator({
     },
     destroy() {
       state.destroyed = true
-      if (linkCheck) setLinkCheck(undefined)
+      clearNavigateTarget(navigator)
+      if (islandHost()?.navigator === navigator) setIslandHost(undefined)
+      if (activeStore === errorStore) setErrorStore(undefined)
+      if (app.error === errorStore) delete app.error
       if (navigationHookTarget() === navigator) setNavigationHookTarget(undefined)
       if (getFunctionPage() === functionPage) setFunctionPage(undefined)
       if (getCacheDropper() === dropClient) setCacheDropper(undefined)
+      state.slotLoading?.abort()
       navigatorReads?.drop()
       state.controller?.abort()
       abortSwap()
@@ -1674,20 +1683,22 @@ export function createNavigator({
     return held !== undefined && !state.destroyed && dom && takeClick(held)
   })
   setNavigationHookTarget(navigator)
-  setLayoutTarget({
-    app,
-    show(layout) {
-      if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
-      state.currentRoute = {
-        ...state.currentRoute,
-        meta: { ...state.currentRoute.meta, layout: layout as ResolvedRoute["meta"]["layout"] },
-      }
-      const id = state.counter
-      void repaint(() => id !== state.counter || state.destroyed, state.shownPayload).catch((error) =>
-        logClient("error", error),
-      )
-    },
-  })
+  cleanups.push(
+    setLayoutTarget({
+      app,
+      show(layout) {
+        if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+        state.currentRoute = {
+          ...state.currentRoute,
+          meta: { ...state.currentRoute.meta, layout: layout as ResolvedRoute["meta"]["layout"] },
+        }
+        const id = state.counter
+        void repaint(() => id !== state.counter || state.destroyed, state.shownPayload).catch((error) =>
+          logClient("error", error),
+        )
+      },
+    }),
+  )
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
     Promise.resolve(engineOf()).catch(() => {})
@@ -1696,25 +1707,27 @@ export function createNavigator({
       Object.fromEntries(
         Object.entries((values ?? {}) as ReadValues).map(([level, own]) => [level, { ...own, ...edits[level] }]),
       )
-    shareDraftPage({
-      app,
-      data: () =>
-        state.errorPageRendered
-          ? {}
-          : ({ ...(state.shownPayload.reads as object), ...state.interception?.reads } as ReadValues),
-      async show(data) {
-        if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
-        const page = pagePayload(state)
-        const over = state.interception
-        if (over?.reads) state.interception = { ...over, reads: withEdits(over.reads, data) }
-        const next = (state.shownPayload = { ...page, reads: withEdits(page.reads, data) })
-        try {
-          await repaint(() => next !== state.shownPayload || state.destroyed, next)
-        } catch (error) {
-          logClient("error", error)
-        }
-      },
-    })
+    cleanups.push(
+      shareDraftPage({
+        app,
+        data: () =>
+          state.errorPageRendered
+            ? {}
+            : ({ ...(state.shownPayload.reads as object), ...state.interception?.reads } as ReadValues),
+        async show(data) {
+          if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+          const page = pagePayload(state)
+          const over = state.interception
+          if (over?.reads) state.interception = { ...over, reads: withEdits(over.reads, data) }
+          const next = (state.shownPayload = { ...page, reads: withEdits(page.reads, data) })
+          try {
+            await repaint(() => next !== state.shownPayload || state.destroyed, next)
+          } catch (error) {
+            logClient("error", error)
+          }
+        },
+      }),
+    )
   }
   return navigator
 }
