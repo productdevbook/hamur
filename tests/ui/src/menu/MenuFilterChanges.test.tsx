@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Menu } from '@base-ui/react/menu'
 import { createRenderer } from '#test-utils'
-import { screen, waitFor } from '@mui/internal-test-utils'
+import { act, screen, waitFor } from '@mui/internal-test-utils'
 
 function Actions(props: { external: boolean }) {
   return (
@@ -24,8 +24,66 @@ function Actions(props: { external: boolean }) {
   )
 }
 
+function Mixed(props: { filterChild: boolean }) {
+  const child = (
+    <Menu.SubmenuRoot
+      onOpenChange={(open, details) => {
+        if (!open) details.cancel()
+      }}
+    >
+      <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
+            {props.filterChild && <Menu.Input aria-label="Folders" />}
+            <Menu.List>
+              <Menu.Item>Archive</Menu.Item>
+            </Menu.List>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.SubmenuRoot>
+  )
+  const parent = (
+    <Menu.Root defaultOpen>
+      <Menu.Trigger>Actions</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
+            {!props.filterChild && <Menu.Input aria-label="Actions" />}
+            <Menu.List>
+              {props.filterChild ? <Menu.FilterProvider>{child}</Menu.FilterProvider> : child}
+            </Menu.List>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+  return props.filterChild ? parent : <Menu.FilterProvider>{parent}</Menu.FilterProvider>
+}
+
 describe('Menu filtering', () => {
   const { render } = createRenderer()
+
+  it.each([true, false])(
+    'keeps focus in a submenu after a canceled close with child filtering %s',
+    async (filterChild) => {
+      const { user } = await render(<Mixed filterChild={filterChild} />)
+      const trigger = screen.getByRole('menuitem', { name: 'Move to' })
+      if (filterChild) await act(async () => trigger.focus())
+      else {
+        await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus())
+        await user.keyboard('{ArrowDown}')
+      }
+      await user.keyboard('{ArrowRight}')
+      const child = filterChild
+        ? screen.getByRole('searchbox', { name: 'Folders' })
+        : screen.getByRole('menuitem', { name: 'Archive' })
+      await waitFor(() => expect(child).toHaveFocus())
+      await user.keyboard('{ArrowLeft}')
+      expect(child).toHaveFocus()
+    },
+  )
 
   it('switches filtering off and on with an open query', async () => {
     const { setProps } = await render(<Actions external={false} />)

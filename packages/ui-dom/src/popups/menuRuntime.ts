@@ -1642,7 +1642,9 @@ export function createMenuRuntime(
       event.preventDefault()
       event.stopPropagation()
       const trigger = local.submenuTrigger
-      store.setOpen(false, createChangeEventDetails(REASONS.listNavigation, event))
+      const details = createChangeEventDetails(REASONS.listNavigation, event)
+      store.setOpen(false, details)
+      if (details.isCanceled) return
       // A filterable parent keeps focus on its input: the trigger is highlighted there instead.
       const parentFilterable = parentRuntime.filterable()
       const parentInput = parentFilterable
