@@ -1,5 +1,6 @@
 import { validateSplitterLayout } from '../splitter'
 import {
+  canonicalizeDecimal,
   compareDecimal,
   createCurrencyInputChangeDetails,
   fitCurrencyInputValue,
@@ -15,6 +16,7 @@ import { realm } from '../primitive'
 import { catalogs } from './collection'
 import type { PageReader } from './bridge'
 import type { AnyInstance, BoundPart, JsonSchema } from '../primitive'
+import type { TreeNode } from '../tree'
 
 export type Schema = JsonSchema & {
   anyOf?: readonly Schema[]
@@ -175,7 +177,8 @@ export function prepare(
       return
     if ((options.required || options.disallowEmptySelection) && !selected.length) return
     const current = readKey(instance, key!)
-    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item))) return
+    if (Array.isArray(current) && current.some((item) => !keyed.ids.has(item)))
+      return 'A person must change this selection because it contains an unavailable choice.'
     next = many
       ? selected.map((k) => keyed.byKey.get(k))
       : requested === null
@@ -196,6 +199,35 @@ export function prepare(
   )
     return
   const before = key ? readKey(instance, key) : undefined
+  let load: ((signal: AbortSignal) => Promise<string | undefined>) | undefined
+  if (key === 'expanded' && ['tree', 'tree-select', 'treegrid'].includes(kind)) {
+    const { controller } = instance.api as any
+    const { model } = controller.getSnapshot()
+    const { loader } = controller
+    const pending: TreeNode[] = []
+    for (const item of next) {
+      const node = model.find(item)
+      if (!node || node.disabled || node.children === undefined) return
+      if (before?.includes(item)) continue
+      if (loader.isLoading(item)) return 'Wait for the folder to finish loading.'
+      if (kind === 'treegrid' ? loader.canLoad(node) : controller.needsLoad(node))
+        pending.push(node)
+    }
+    if (pending.length) {
+      const abort = () => pending.forEach((node) => loader.abort(node.value))
+      load = async (signal) => {
+        signal.addEventListener('abort', abort, { once: true })
+        try {
+          const counts = await Promise.all(pending.map((node) => loader.load(node)))
+          if (counts.includes(null))
+            return 'The folder could not be loaded. Try again or ask a person.'
+          if (counts.includes(0)) return 'A folder is empty, so nothing was expanded.'
+        } finally {
+          signal.removeEventListener('abort', abort)
+        }
+      }
+    }
+  }
   const details = createChangeEventDetails(REASONS.none, undefined, main.el)
   const control = key === 'value' && nativeText.has(kind) ? reader.control?.(main) : undefined
   if (
@@ -224,9 +256,11 @@ export function prepare(
       return
   }
   if (kind === 'currency-input' && next !== null) {
+    next = canonicalizeDecimal(next)
     const min = readCurrencyInputBound(options.min)
     const max = readCurrencyInputBound(options.max)
     if (
+      next === null ||
       fitCurrencyInputValue(next, (instance.api as any).model().config) !== next ||
       (min !== null && compareDecimal(next, min) < 0) ||
       (max !== null && compareDecimal(next, max) > 0)
@@ -252,23 +286,29 @@ export function prepare(
   if (key === 'snapPoint' && !options.snapPoints?.includes(next)) return
   if (key === 'width' && (next <= 0 || next < options.minWidth || next > options.maxWidth)) return
   if (kind.startsWith('color-') && key === 'value' && next !== null && !parseColor(next)) return
-  if (temporal(kind) && !acceptsTemporal(kind, options, key!, next)) return
+  if (temporal(kind)) {
+    const accepted = acceptsTemporal(kind, options, key!, next)
+    if (accepted !== true) return typeof accepted === 'string' ? accepted : undefined
+  }
   if (kind === 'pagination') {
     const pages = options.totalPages ?? Math.ceil(options.itemCount / state.pageSize)
     if (next < 1 || (key === 'value' && next > pages)) return
   }
-  if (
-    key === 'sort' &&
-    next &&
-    !parts.some(
-      (p) =>
-        p.slot === 'sortTrigger' &&
-        (p.props as any).header?.column === next.column &&
-        !reader.held(p) &&
-        reader.marks(p).confirm === reader.marks(main).confirm,
-    )
-  )
-    return
+  if (key === 'sort' && next) {
+    const columns = parts
+      .filter(
+        (p) =>
+          p.slot === 'sortTrigger' &&
+          !reader.held(p) &&
+          reader.marks(p).confirm === reader.marks(main).confirm,
+      )
+      .map((p) => (p.props as any).header?.column)
+      .filter((column): column is string => typeof column === 'string')
+    if (!columns.includes(next.column))
+      return columns.length
+        ? 'Choose a sortable column: ' + columns.join(', ')
+        : 'No column can be sorted now.'
+  }
   if (
     kind === 'json-tree-view' &&
     next.some((path: string) => !parts.some((p) => (p.props as any).value === path))
@@ -491,7 +531,8 @@ export function prepare(
   return {
     key,
     before,
-    next: requested,
+    next: keyed ? requested : next,
+    load,
     execute,
     valid: (current: Target): boolean => {
       if (
@@ -510,7 +551,8 @@ export function prepare(
           return false
         if (selected.some((k) => choices?.byKey.get(k) !== keyed?.byKey.get(k))) return false
       }
-      return !!prepare(current, action, args, reader, catalog)
+      const prepared = prepare(current, action, args, reader, catalog)
+      return !!prepared && typeof prepared !== 'string'
     },
     accepted: () =>
       !key ||

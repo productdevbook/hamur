@@ -1,4 +1,4 @@
-import { realm, type AnyInstance } from '../primitive'
+import { realm, type AnyInstance, type BoundPart } from '../primitive'
 import type { Target } from './actions'
 import type { PageReader } from './bridge'
 
@@ -101,7 +101,13 @@ export function collection(target: Target, reader: PageReader) {
           reader.contains(main, p),
       )
     : []
-  for (const p of realm.parts.keys()) {
+  let candidates: Iterable<BoundPart> = realm.parts.keys()
+  if (kind === 'data-table' || kind === 'treegrid') {
+    const rows = Array.from(candidates).filter((p) => p.instance === instance && p.slot === 'row')
+    rows.sort((a, b) => reader.compare(a, b))
+    candidates = rows
+  }
+  for (const p of candidates) {
     const child = groups[kind] === p.instance.primitive.name
     if (child && nested.some((root) => reader.contains(root, p))) continue
     if (
@@ -111,7 +117,8 @@ export function collection(target: Target, reader: PageReader) {
     )
       continue
     const props = (child ? p.instance.options : p.props) as any
-    const v = kind === 'navigation-menu' ? props.key : (props.value ?? props.item ?? props.id)
+    const item = kind === 'stepper' ? props.item?.value : props.item
+    const v = kind === 'navigation-menu' ? props.key : (props.value ?? item ?? props.id)
     if (v == null) continue
     const marks = reader.marks(p)
     if (
@@ -125,7 +132,9 @@ export function collection(target: Target, reader: PageReader) {
       add(v, '', true)
       continue
     }
-    if (child || parts.includes(p)) add(v, reader.text(p) || reader.label(p))
+    if (!child && !parts.includes(p)) continue
+    if (kind === 'stepper' && p.slot === 'item' && values.has(v)) continue
+    add(v, reader.label(p) || reader.text(p))
   }
   return values
 }
