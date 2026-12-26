@@ -500,7 +500,6 @@ export const checkboxPrimitive = /* @__PURE__ */ definePrimitive({
       },
     }
   },
-  agent: { actions: ['checked'] },
   slots: (slot) => ({
     root: slot({
       attrs: {

@@ -7,7 +7,6 @@ import type {
   AgentResult,
   RegisterToolsOptions,
 } from '../../../../packages/ui-dom/src/agent/index'
-import { fieldPrimitive } from '../../../../packages/ui-dom/src/field'
 import { popoverPrimitive } from '../../../../packages/ui-dom/src/popover'
 
 /** A label longer than the 200 characters the bridge keeps. */
@@ -440,9 +439,9 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
       }
     }
 
-    it('registers the three tools with the schemas of the primitives on the page', async () => {
+    it('registers the three tools with stable schemas including unmounted components', async () => {
       const { tools } = await registered(undefined, () => true)
-      const expected = agentTools([fieldPrimitive, popoverPrimitive, switchPrimitive])
+      const expected = agentTools()
       expect(tools.map((tool) => [tool.name, tool.inputSchema])).toEqual([
         ['ui.snapshot', expected.snapshot.inputSchema],
         ['ui.query', expected.query.inputSchema],

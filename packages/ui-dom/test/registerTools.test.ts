@@ -33,7 +33,7 @@ function fakeContext(on: 'document' | 'navigator', result = Promise.resolve<unkn
   return { calls, context }
 }
 
-const newAgent = () => (agent = createAgent())
+const newAgent = () => (agent = createAgent({allow}))
 
 afterEach(() => {
   agent?.destroy()
@@ -53,7 +53,7 @@ describe('registerTools', () => {
   it('registers ui.snapshot, ui.query and ui.act with the schemas of agentTools and their hints', () => {
     const { calls } = fakeContext('document')
     registerTools(newAgent(), { allow })
-    const tools = agentTools([])
+    const tools = agentTools()
     expect(calls.map(({ tool }) => [tool.name, tool.inputSchema, tool.annotations])).toEqual([
       [
         'ui.snapshot',

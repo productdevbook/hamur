@@ -228,8 +228,7 @@ export function registerTools(agent: Agent, { allow, prefix = 'ui.' }: RegisterT
       ? undefined
       : (document as Document & { modelContext?: ModelContext }).modelContext
   if (context) {
-    const kept = new Set(Array.from(realm.kept, (instance) => instance.primitive))
-    const tools = agentTools([...kept].sort((a, b) => (a.name < b.name ? -1 : 1)))
+    const tools = agentTools()
     const run = {
       snapshot: () => agent.snapshot(),
       query: (input: object) => agent.query(input),
