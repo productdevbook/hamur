@@ -9,6 +9,7 @@ export type ShowPending = (
   match: TableMatch,
   modules: PageModule[],
   route: ResolvedRoute,
+  prefetchStyles: (urls: string[]) => void,
   live: () => boolean,
 ) => Promise<void>
 
@@ -37,21 +38,28 @@ export function createPending(host: NavigatorHost): ShowPending {
     state,
   } = host
 
-  return async function showPending({ screen: shown, at, component, elapsed }, id, match, modules, route, live) {
+  return async function showPending(
+    { screen: shown, at, component, elapsed },
+    id,
+    match,
+    modules,
+    route,
+    prefetchStyles,
+    live,
+  ) {
     try {
       if (layoutName(route.meta, layouts) !== layoutName(shown.meta, layouts)) return
     } catch {
       return
     }
     const above = match.chain.slice(0, at)
-    const css = cssURL?.(`pending/${match.chain[at]!.name}`).then((url) => (url ? addStyles(id, [url]) : undefined))
     let loaded: [
       unknown,
       ResolvedLayout | undefined,
       unknown,
       (Covering | undefined)[],
       unknown[],
-      Element[] | undefined,
+      string | undefined,
       void,
     ]
     try {
@@ -61,15 +69,25 @@ export function createPending(host: NavigatorHost): ShowPending {
         loadAppRoot(appRootOf(appRoot, route.meta)),
         startBoundaries(above),
         loadTemplates(above),
-        css,
+        cssURL?.(`pending/${match.chain[at]!.name}`).then((url) => {
+          if (url && live()) prefetchStyles([url])
+          return url
+        }),
         elapsed,
       ])
     } catch {
       return
     }
-    const [pending, layout, rootComponent, boundaries, templates, added] = loaded
+    const [pending, layout, rootComponent, boundaries, templates, css] = loaded
+    if (pending === undefined || !live()) return
+    let added: Element[] | undefined
+    try {
+      if (css) added = await addStyles(id, [css])
+    } catch {
+      return
+    }
     const screen = state.currentRoute
-    if (pending === undefined || !screen || !live()) return void (added && dropStyles(id, added))
+    if (!screen || !live()) return void (added && dropStyles(id, added))
     state.shownDuringUpdate = undefined
     try {
       const painted = runUpdate(

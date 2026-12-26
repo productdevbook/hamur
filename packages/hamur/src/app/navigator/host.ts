@@ -61,7 +61,8 @@ import type {
 } from "../redirect.ts"
 import type { reloadApp, saveReloadState } from "../reload.ts"
 import type { createRouteContextValues } from "../route-context.ts"
-import type { NavigationFailure, NavigationGuard } from "../router-api.ts"
+import type { Outcome } from "./types.ts"
+import type { NavigationGuard } from "../router-api.ts"
 import type {
   appRootOf,
   boundaryCatch,
@@ -287,9 +288,10 @@ export interface NavigatorHost extends BaseFunctions {
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void
   beforeNavigate(record: Attempt, hashOnly?: boolean): boolean
   blocked(record: Attempt, stale: () => boolean, pop: undefined): Promise<boolean>
-  settle(nav: Attempt, outcome: { commit: true } | { failure: NavigationFailure }): void
+  settle(nav: Attempt, outcome: Outcome): void
   addStyles(id: number, urls: string[]): Promise<Element[]>
   dropStyles(id: number, added: Element[]): void
+  settleStyles(id: number, urls: string[], overlay?: boolean): void
   targetCss(chain: LazyRoute[], layout: string | undefined, slots?: string[]): Promise<string[]>
   writeEntry(href: string, replace: boolean | undefined, state?: Record<string, unknown>, extra?: EntryState): void
   afterNavigate(nav: Navigation): void
