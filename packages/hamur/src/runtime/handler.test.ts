@@ -8242,6 +8242,25 @@ describe("site head on the error page", () => {
   })
 })
 
+test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
+  const seen: string[] = []
+  let sent: (() => void) | undefined
+  const handler = createAppHandler({ routes: [route("home", "/")], adapter: stringAdapter, rootId: "r" })
+  handler.hooks.hook("request", (event) => {
+    onDispose(event, () => void seen.push("disposed"))
+    after(event, () => void seen.push("after"))
+  })
+  const response = await handler.fetch(new Request("http://localhost/nope"), {
+    fallthrough: true,
+    afterSend: (end) => (sent = end),
+  })
+  expect(response).toBeUndefined()
+  expect(seen).toEqual([])
+  sent!()
+  await Bun.sleep(0)
+  expect(seen).toEqual(["disposed", "after"])
+})
+
 test("the payload of an error page holds the state its server render wrote, scripted and with islands", async () => {
   for (const errorPageMeta of [undefined, { hydrate: "islands" as const }]) {
     const handler = createAppHandler({
@@ -8261,23 +8280,4 @@ test("the payload of an error page holds the state its server render wrote, scri
     expect(page.status).toBe(404)
     expect((page.payload as { state: unknown }).state).toEqual({ locale: "fr" })
   }
-})
-
-test("a request handed to the host under fallthrough still runs its disposers and after tasks once the host has sent", async () => {
-  const seen: string[] = []
-  let sent: (() => void) | undefined
-  const handler = createAppHandler({ routes: [route("home", "/")], adapter: stringAdapter, rootId: "r" })
-  handler.hooks.hook("request", (event) => {
-    onDispose(event, () => void seen.push("disposed"))
-    after(event, () => void seen.push("after"))
-  })
-  const response = await handler.fetch(new Request("http://localhost/nope"), {
-    fallthrough: true,
-    afterSend: (end) => (sent = end),
-  })
-  expect(response).toBeUndefined()
-  expect(seen).toEqual([])
-  sent!()
-  await Bun.sleep(0)
-  expect(seen).toEqual(["disposed", "after"])
 })
