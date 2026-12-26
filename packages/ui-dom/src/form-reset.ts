@@ -92,7 +92,10 @@ export function formOwner(root: Element, id?: string) {
   const native = (root as HTMLInputElement).form
   if (!id) return native?.tagName === 'FORM' ? native : closest(root, 'form')
   const scope = root.getRootNode() as Document | ShadowRoot
-  const form = native?.tagName === 'FORM' && native.getRootNode() === scope ? native : scope.getElementById?.(id)
+  const form =
+    native?.tagName === 'FORM' && native.getRootNode() === scope
+      ? native
+      : scope.getElementById?.(id)
   return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
 }
 
