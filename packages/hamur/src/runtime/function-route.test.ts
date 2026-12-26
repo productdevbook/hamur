@@ -314,3 +314,21 @@ test("array validation reads present elements in order even when the array suppl
   list[3] = NaN
   expect(() => checkJsonValue(list, "result", "list")).toThrow("NaN at result[3]")
 })
+
+test("flat record validation checks string keys and values and rejects nonfinite numbers after them", () => {
+  const record = { active: true, label: "private value", count: 42, empty: null, score: Infinity }
+  const seen: string[] = []
+  expect(() =>
+    checkJsonValue([record], "result", "list", (value, path) => {
+      if (typeof value === "string") seen.push(`${path()} ${value}`)
+    }),
+  ).toThrow("Infinity at result[0].score")
+  expect(seen).toEqual([
+    "result[0] active",
+    "result[0] label",
+    "result[0].label private value",
+    "result[0] count",
+    "result[0] empty",
+    "result[0] score",
+  ])
+})

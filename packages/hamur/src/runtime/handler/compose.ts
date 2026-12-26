@@ -40,37 +40,38 @@ const isPromise = <T>(value: MaybePromise<T>): value is Promise<T> => value inst
 
 export const toTail = <C>(ctx: C, tail: Tail<C>): MaybePromise<Answer> => tail(ctx)
 
-/** Folds from the right: a before step's undefined runs the rest, `NEXT_STAGE` goes to `end`; an around step gets the rest as `next`. */
+/** Run consecutive before steps in one frame. Each around step gets its own repeatable continuation. */
 export function compose<C>(steps: readonly PlanStep<C>[], end: Composed<C> = toTail): Composed<C> {
-  return steps.reduceRight<Composed<C>>(
-    (rest, step) => (step.kind === "around" ? aroundLink(step, rest) : beforeLink(step, rest, end)),
-    end,
-  )
-}
-
-function aroundLink<C>(step: AroundStep<C>, rest: Composed<C>): Composed<C> {
-  return (ctx, tail) => step.run(ctx, () => rest(ctx, tail))
-}
-
-function beforeLink<C>(step: BeforeStep<C>, rest: Composed<C>, end: Composed<C>): Composed<C> {
-  const go = (answer: Answer | typeof NEXT_STAGE, ctx: C, tail: Tail<C>) =>
-    answer === undefined ? rest(ctx, tail) : answer === NEXT_STAGE ? end(ctx, tail) : answer
-  return (ctx, tail) => {
-    const answer = step.run(ctx)
-    return isPromise(answer) ? answer.then((value) => go(value, ctx, tail)) : go(answer, ctx, tail)
+  if (!steps.length) return end
+  const chain = steps.slice()
+  function resume(ctx: C, tail: Tail<C>, start: number): MaybePromise<Answer> {
+    for (let i = start; i < chain.length; i++) {
+      const step = chain[i]!
+      if (step.kind === "around") return step.run(ctx, () => resume(ctx, tail, i + 1))
+      const answer = step.run(ctx)
+      if (isPromise(answer))
+        return answer.then((value) =>
+          value === undefined ? resume(ctx, tail, i + 1) : value === NEXT_STAGE ? end(ctx, tail) : value,
+        )
+      if (answer !== undefined) return answer === NEXT_STAGE ? end(ctx, tail) : answer
+    }
+    return end(ctx, tail)
   }
+  return (ctx, tail) => resume(ctx, tail, 0)
 }
 
-export const goOn = (
-  answer: MaybePromise<Response>,
-  next: (response: Response) => MaybePromise<Response>,
-): MaybePromise<Response> => (isPromise(answer) ? answer.then(next) : next(answer))
-
+/** Only a pending step needs a continuation. A synchronous chain stays in one stack frame. */
 export function composeAnswer<C>(steps: readonly AnswerStep<C>[]): AnswerHalf<C> {
-  return steps.reduceRight<AnswerHalf<C>>(
-    (rest, step) => (ctx, response) => goOn(step.run(ctx, response), (value) => rest(ctx, value)),
-    (_ctx, response) => response,
-  )
+  const chain = steps.slice()
+  function resume(ctx: C, response: Response, start: number): MaybePromise<Response> {
+    for (let i = start; i < chain.length; i++) {
+      const answer = chain[i]!.run(ctx, response)
+      if (isPromise(answer)) return answer.then((value) => resume(ctx, value, i + 1))
+      response = answer
+    }
+    return response
+  }
+  return (ctx, response) => resume(ctx, response, 0)
 }
 
 export const noAnswer = (): Answer => undefined

@@ -21,7 +21,7 @@ import { isStreamBody } from "../../server/telemetry/trace.ts"
 import { hasNonce } from "../../shared/prerender.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { cdnCacheControl, cdnMayKeep, isStorable, sharedPastRule, withCdnTags } from "./cdn.ts"
-import { goOn, composeAnswer, type MaybePromise, type AnswerHalf, type AnswerStep } from "./compose.ts"
+import { composeAnswer, type MaybePromise, type AnswerHalf, type AnswerStep } from "./compose.ts"
 import { NOINDEX_VALUE } from "./document.ts"
 import { withSessionsWritten, report } from "./errors.ts"
 import type { PlanFacts, PlanRoute } from "./facts.ts"
@@ -88,19 +88,24 @@ function runSegment(segment: Segment, ctx: PlanContext, response: Response): May
 
 /** The settle, dress and hook segments. */
 export function runAnswer(ctx: PlanContext, response: Response): MaybePromise<Response> {
-  const { event, state, context } = ctx
-  endSessions(event)
-  return goOn(runSegment("settle", ctx, response), (settled) => {
-    state.sent = true
-    eventInternals(event).answer.answered = true
-    return goOn(runSegment("dress", ctx, settled), (dressed) => {
-      if (context.latest().hooked.beforeResponse) {
-        ask(event, "before response hook")
-        ask(event, "kept after the hook")
-      }
-      return runSegment("hook", ctx, dressed)
-    })
-  })
+  endSessions(ctx.event)
+  const settled = runSegment("settle", ctx, response)
+  return settled instanceof Promise ? settled.then((value) => dress(ctx, value)) : dress(ctx, settled)
+}
+
+function dress(ctx: PlanContext, response: Response): MaybePromise<Response> {
+  ctx.state.sent = true
+  eventInternals(ctx.event).answer.answered = true
+  const dressed = runSegment("dress", ctx, response)
+  return dressed instanceof Promise ? dressed.then((value) => runHook(ctx, value)) : runHook(ctx, dressed)
+}
+
+function runHook(ctx: PlanContext, response: Response): MaybePromise<Response> {
+  if (ctx.context.latest().hooked.beforeResponse) {
+    ask(ctx.event, "before response hook")
+    ask(ctx.event, "kept after the hook")
+  }
+  return runSegment("hook", ctx, response)
 }
 
 /** The finish segment, synchronous where its steps are. */
@@ -110,7 +115,12 @@ export function runFinish(ctx: PlanContext, response: Response): MaybePromise<Re
   internals.answer.storable = () => isStorable(context.cdnContext, response)
   // A platform's own waitUntil is called for each answer, whether or not a hook listens.
   if (state.platform.waitUntil || context.latest().hooked.afterResponse) ask(event, "after response hook")
-  return goOn(runSegment("finish", ctx, response), (sent) => {
+  const answer = runSegment("finish", ctx, response)
+  if (!(answer instanceof Promise)) {
+    internals.handedOver = true
+    return answer
+  }
+  return answer.then((sent) => {
     internals.handedOver = true
     return sent
   })

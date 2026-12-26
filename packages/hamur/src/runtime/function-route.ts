@@ -307,7 +307,12 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
         if (one === undefined) continue
         depth = level
         taint?.(key, path)
-        visit(one, key)
+        if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) continue
+        if (typeof one === "string") {
+          keys[level] = key
+          depth = level + 1
+          taint?.(one, path)
+        } else visit(one, key)
       }
     }
     if (saved) ancestors!.delete(saved)

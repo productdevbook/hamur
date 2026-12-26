@@ -1401,3 +1401,37 @@ test("the compiled GET binds once, honors hooks and defers to middleware on the 
   expect(bound).toEqual(["open"])
   expect(ran).toEqual(["open", "open"])
 })
+
+test("long synchronous request and answer chains stay synchronous and use bounded stack space", () => {
+  const count = 20_000
+  const ctx = trail()
+  const response = new Response()
+  const request = compose(Array<BeforeStep<Trail>>(count).fill(before("open", () => undefined)))
+  expect(request(ctx, () => response)).toBe(response)
+  const finish: AnswerStep<Trail> = {
+    name: "finish",
+    segment: "finish",
+    run(ctx, answer) {
+      ctx.seen.push(this.name)
+      return answer
+    },
+  }
+  expect(composeAnswer(Array<AnswerStep<Trail>>(count).fill(finish))(ctx, response)).toBe(response)
+  expect(ctx.seen).toHaveLength(2 * count)
+  expect(ctx.seen[count]).toBe("finish")
+})
+
+test("concurrent continuations resume independently after a pending step", async () => {
+  const ctx = trail()
+  const wrap: AroundStep<Trail> = {
+    name: "wrap",
+    kind: "around",
+    async run(_ctx, next) {
+      const both = await Promise.all([textOf(next()), textOf(next())])
+      return new Response(both.join(" "))
+    },
+  }
+  const plan = compose([wrap, before("wait", async () => undefined), before("end", named("answer"))])
+  expect(await textOf(plan(ctx, named("tail")))).toBe("answer answer")
+  expect(ctx.seen).toEqual(["wait", "wait", "end", "end"])
+})
