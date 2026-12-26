@@ -62,7 +62,7 @@ class ResetBinding {
       }
       clearTimeout(timeout)
       this.timeouts.delete(timeout)
-      if (!event.defaultPrevented) {
+      if (!event.defaultPrevented && (!this.owner || this.owner() === event.target)) {
         this.onReset(event)
       }
     }
