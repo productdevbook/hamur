@@ -73,10 +73,10 @@ const ADAPTERS: Record<string, string[]> = {
     "hooks/held-app.ts",
     "island-root.ts",
     "keys.ts",
-    "page-level.ts",
     "root.ts",
     "runtime/island-errors.ts",
     "runtime/island.ts",
+    "suspense.ts",
   ],
   svelte: [
     "IslandRoot.svelte",
