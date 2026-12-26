@@ -1541,9 +1541,7 @@ export class ImageCropperController {
   private endPinch(commit = true) {
     this.pinch = null
     this.pointers.clear()
-    this.gestureListeners?.abort()
-    this.gestureListeners = null
-    this.setGesture(null)
+    this.endGesture()
     if (!commit) {
       this.wheelChanged = false
       this.wheelTimeout.clear()

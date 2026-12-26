@@ -46,7 +46,7 @@ import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { getTodayDate } from './calendar'
 import { autoScrollOnDrag } from './drag-auto-scroll'
-import { HoldDrag } from './hold-drag'
+import { DragOwner, HoldDrag } from './hold-drag'
 import type { HoldDragGesture } from './hold-drag'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { LiveStatus } from './live-status'
@@ -206,7 +206,7 @@ export class SchedulerController {
   private selection: { anchor: string; head: string } | null = null
   private grab: Grab | null = null
   /** A pointer press on the Grid during a grab: it places or cancels on release (row 54). */
-  private placing: { pointerId: number; x: number; y: number } | null = null
+  private placing: { owner: DragOwner; x: number; y: number } | null = null
   private suppressClick = false
   private restore: Restore | null = null
   private pendingFocus: string | null = null
@@ -955,7 +955,6 @@ export class SchedulerController {
       capture: true,
       signal: listeners.signal,
     })
-    doc.addEventListener('pointerup', this.handleGrabPointerUp, { signal: listeners.signal })
     if (pointer) {
       doc.addEventListener('pointermove', this.handleGrabPointerMove, { signal: listeners.signal })
     }
@@ -989,6 +988,7 @@ export class SchedulerController {
     }
     grab.listeners.abort()
     this.grab = null
+    this.placing?.owner.abort()
     this.placing = null
     this.emit()
     if (announceCancel) {
@@ -1037,11 +1037,11 @@ export class SchedulerController {
   /** The release of a press made during a grab: on the handle it cancels, on a Slot it drops. */
   private handleGrabPointerUp = (event: PointerEvent) => {
     const press = this.placing
-    this.placing = null
     const grab = this.grab
-    if (!grab || !press || press.pointerId !== event.pointerId) {
-      return
-    }
+    if (!grab || !press?.owner.owns(event)) return
+    press.owner.abort()
+    this.placing = null
+    if (event.type === 'pointercancel') return
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= SCHEDULER_DRAG_THRESHOLD) {
       return
     }
@@ -1268,7 +1268,12 @@ export class SchedulerController {
     if (this.grab) {
       // A press during a grab places or cancels it on release; focus stays on the handle, so
       // the handle's blur is not a cancel (rows 52, 54).
-      this.placing = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+      if (this.placing) return
+      const owner = new DragOwner(event.pointerId)
+      this.placing = { owner, x: event.clientX, y: event.clientY }
+      const doc = ownerDocument(this.grab.element)
+      doc.addEventListener('pointerup', this.handleGrabPointerUp, { signal: owner.signal })
+      doc.addEventListener('pointercancel', this.handleGrabPointerUp, { signal: owner.signal })
       event.preventDefault()
       return
     }

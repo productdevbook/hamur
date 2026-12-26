@@ -127,8 +127,8 @@ export class HoldDrag<Data extends object = object> {
     this.listeners = new DragOwner(event.pointerId)
     const { signal } = this.listeners
     const doc = ownerDocument(capture)
-    followDrag(doc, signal, this.handleMove, this.handleUp, this.handleCancel)
-    this.listeners.capture(capture, this.handleCancel)
+    followDrag(doc, signal, this.handleMove, this.handleEnd)
+    this.listeners.capture(capture, this.handleEnd)
     doc.addEventListener('keydown', this.handleKeyDown, { signal, capture: true })
     doc.addEventListener('selectstart', this.handleSelectStart, { signal })
     if (touch) {
@@ -221,18 +221,12 @@ export class HoldDrag<Data extends object = object> {
     }
   }
 
-  private readonly handleUp = (event: PointerEvent) => {
+  private readonly handleEnd = (event: PointerEvent) => {
     const { gesture } = this
     if (!gesture || !this.listeners?.owns(event)) return
     this.end()
-    this.params.onRelease(gesture, event)
-  }
-
-  private readonly handleCancel = (event: PointerEvent) => {
-    const { gesture } = this
-    if (!gesture || !this.listeners?.owns(event)) return
-    this.end()
-    this.params.onCancel(gesture, event)
+    if (event.type === 'pointerup') this.params.onRelease(gesture, event)
+    else this.params.onCancel(gesture, event)
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {
