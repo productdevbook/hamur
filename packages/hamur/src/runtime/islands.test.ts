@@ -1722,29 +1722,6 @@ test("an island page loads only the plugins its payload lists, and each plugin a
     expect(loaded).not.toContain("seo")
   }))
 
-test("a swap's page:start and page:finish say how the page was reached", () =>
-  onIslandPage(async ({ settle }) => {
-    islandDocument({ islands: true, route: { path: "/" } })
-    const seen: string[] = []
-    let host: SwapHost | undefined
-    startIslands(
-      {
-        libraries: ["react"],
-        serverIslands: (app) => {
-          app.hooks.hook("page:start", (route, info) => void seen.push(`start ${route.path} ${info?.action}`))
-          app.hooks.hook("page:finish", (route, info) => void seen.push(`finish ${route.path} ${info?.action}`))
-        },
-      },
-      withEntry(quietEntry, (given: SwapHost) => void (host = given)),
-    )
-    await settle()
-    host!.adopt(stringify({ islands: true, route: { path: "/a" } }, "payload"), 0, "pop")
-    await settle()
-    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0, "replace")
-    await settle()
-    expect(seen).toEqual(["start /a pop", "finish /a pop", "start /b replace", "finish /b replace"])
-  }))
-
 test("an island page runs a dependency of a dependency when both have names other than their files", () =>
   onIslandPage(async ({ make, settle }) => {
     islandDocument({ islands: true, plugins: ["a.ts"] })
@@ -1768,6 +1745,29 @@ test("an island page runs a dependency of a dependency when both have names othe
     make({ component: "#hamur-chunk/islands/Counter", library: "react" })
     await settle()
     expect(ran).toEqual(["base", "middle", "top"])
+  }))
+
+test("a swap's page:start and page:finish say how the page was reached", () =>
+  onIslandPage(async ({ settle }) => {
+    islandDocument({ islands: true, route: { path: "/" } })
+    const seen: string[] = []
+    let host: SwapHost | undefined
+    startIslands(
+      {
+        libraries: ["react"],
+        serverIslands: (app) => {
+          app.hooks.hook("page:start", (route, info) => void seen.push(`start ${route.path} ${info?.action}`))
+          app.hooks.hook("page:finish", (route, info) => void seen.push(`finish ${route.path} ${info?.action}`))
+        },
+      },
+      withEntry(quietEntry, (given: SwapHost) => void (host = given)),
+    )
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/a" } }, "payload"), 0, "pop")
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0, "replace")
+    await settle()
+    expect(seen).toEqual(["start /a pop", "finish /a pop", "start /b replace", "finish /b replace"])
   }))
 
 test("a page that lists no plugin loads none and makes no islands' app for an island that does not read it", () =>
