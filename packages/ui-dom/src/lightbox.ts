@@ -1646,8 +1646,8 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     element.append(twin, status)
     describer = twin
     const stopDescription = context.instance.watch((tracker) => {
-      const current = context.instance.view(tracker).options as Options
-      void [current.items, current.labels]
+      const tracked = context.instance.view(tracker).options as Options
+      void [tracked.items, tracked.labels]
       describe()
     })
     element.setAttribute('aria-describedby', twin.id)

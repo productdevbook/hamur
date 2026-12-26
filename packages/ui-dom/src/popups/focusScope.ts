@@ -173,6 +173,12 @@ export function getFirstTabbableElement(container: Element | null) {
   return tabbable(container)[0] || container
 }
 
+function availableReturnTarget(element: Element | null | undefined) {
+  return element?.isConnected && !element.matches(':disabled') && getNodeName(element) !== 'body'
+    ? element
+    : null
+}
+
 /**
  * The default return focus target: the preferred element (a popup's reference) or the element
  * focused before, in the given order, each only while connected; else the focus history.
@@ -182,12 +188,8 @@ export function getReturnFocusTarget(
   previous: Element | null | undefined,
   preferPrevious: boolean,
 ): Element | null {
-  const available = (element: Element | null | undefined) =>
-    element?.isConnected && !element.matches(':disabled') && getNodeName(element) !== 'body'
-      ? element
-      : null
-  const preferredElement = available(preferred)
-  const previousElement = available(previous)
+  const preferredElement = availableReturnTarget(preferred)
+  const previousElement = availableReturnTarget(previous)
 
   const target = preferPrevious
     ? previousElement || preferredElement

@@ -51,8 +51,8 @@ describe('Lightbox', () => {
     it('refreshes the description when the current item is replaced in place', async () => {
       const rootProps = { defaultOpen: true, value: 1 }
       const { setProps } = await render(<Gallery rootProps={rootProps} />)
-      const description = () =>
-        document.getElementById(byId('popup').getAttribute('aria-describedby')!)
+      const popup = byId('popup')
+      const description = () => document.getElementById(popup.getAttribute('aria-describedby')!)
       expect(description()).toHaveTextContent('Image 2 of 4: A hill')
 
       const items = ITEMS.map((item, index) => (index === 1 ? { ...item, alt: 'A valley' } : item))
@@ -299,9 +299,10 @@ describe('Lightbox', () => {
 
   describe('zoom', () => {
     it('announces the zoom chosen by the app after a zoom step', async () => {
+      const appliedZoom = 2
       function Controlled() {
         const [zoom, setZoom] = React.useState(1)
-        const rootProps = { defaultOpen: true, zoom, onZoomChange: () => setZoom(2) }
+        const rootProps = { defaultOpen: true, zoom, onZoomChange: () => setZoom(appliedZoom) }
         return <Gallery rootProps={rootProps} />
       }
       const { user } = await render(<Controlled />)
