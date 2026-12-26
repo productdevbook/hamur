@@ -264,7 +264,8 @@ export function serveRequests(handler: { fetch: AnsweringHandler["answer"] }, so
       // Read before anything is awaited: Bun has no address for a client that left, and no headers once the answer is sent when nothing read them before.
       const address = server.requestIP(request)?.address
       void request.headers
-      const answer = handler.fetch(request, { ...platformOf(server, sockets), address })
+      const { upgrade, disableTimeout } = platformOf(server, sockets)
+      const answer = handler.fetch(request, { upgrade, disableTimeout, address })
       return answer instanceof Promise
         ? answer.then(
             (response) => sent(request, response),
