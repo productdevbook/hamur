@@ -33,6 +33,19 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('keeps a private search input out of its parent state', async () => {
+    await render(
+      <SearchField.Root defaultValue="canary">
+        <SearchField.Input aria-label="Search" data-agent-secret="" />
+      </SearchField.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      expect(JSON.stringify(agent.snapshot())).not.toContain('canary')
+    } finally {
+      agent.destroy()
+    }
+  })
   it('reports a successful open when a modal hides its trigger', async () => {
     await render(
       <Dialog.Root>

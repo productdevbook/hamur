@@ -194,6 +194,12 @@ export function createPageReader(
       confirm: confirm === undefined ? undefined : fold(confirm).slice(0, 200),
     }
   }
+  const searchInput = (instance: BoundPart['instance']) =>
+    Array.from(realm.parts.keys()).find(
+      (p) =>
+        p.instance.primitive.name === 'search-field-input' &&
+        (p.state as { root?: { instance: unknown } }).root?.instance === instance,
+    )?.el
   function read(el: Element | null | undefined) {
     if (!el) return ''
     let result = ''
@@ -285,6 +291,14 @@ export function createPageReader(
     },
     marks({ instance, el }) {
       const flags = inspect(el)
+      if (instance.primitive.name === 'search-field') {
+        const input = searchInput(instance)
+        if (input) {
+          const marks = inspect(input)
+          flags.secret ||= marks.secret || marks.hidden
+          flags.confirm ??= marks.confirm
+        }
+      }
       if (!['password-input', 'payment-card', 'otp-field'].includes(instance.primitive.name))
         return flags
       const nodes = Array.from(path(el))
@@ -315,11 +329,7 @@ export function createPageReader(
       const el = part.el
       const input =
         part.instance.primitive.name === 'search-field'
-          ? Array.from(realm.parts.keys()).find(
-              (p) =>
-                p.instance.primitive.name === 'search-field-input' &&
-                (p.state as { root?: { instance: unknown } }).root?.instance === part.instance,
-            )?.el
+          ? searchInput(part.instance)
           : el.matches('input,textarea')
             ? el
             : el.querySelector('input:not([type=hidden]),textarea')
