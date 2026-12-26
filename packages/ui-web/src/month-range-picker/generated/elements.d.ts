@@ -4,7 +4,12 @@ import type { monthRangePickerPrimitive as primitive } from '@hamur/ui-dom/month
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-month-range-picker': RootElement<typeof primitive>
+    'hamur-month-range-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-month-range-picker-control': PartElementOf<typeof primitive, 'control'>
     'hamur-month-range-picker-separator': PartElementOf<typeof primitive, 'separator'>
     'hamur-month-range-picker-clear': PartElementOf<typeof primitive, 'clear'>

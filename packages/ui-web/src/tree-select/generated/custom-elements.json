@@ -112,6 +112,18 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -352,6 +364,35 @@
                 "text": "unknown"
               },
               "description": "Whether an item matches the Input's text; `null` leaves filtering to the app."
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -375,6 +416,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `inputValue` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },

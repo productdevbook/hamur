@@ -437,7 +437,10 @@
               "name": "getAriaValueText",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "getAriaValueText",
+              "via": "property"
+            }
           }
         },
         {
@@ -1252,7 +1255,10 @@
               "name": "getAriaValueText",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "getAriaValueText",
+              "via": "property"
+            }
           }
         },
         {
@@ -3253,7 +3259,10 @@
               "name": "open",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "open",
+              "via": "property"
+            }
           }
         },
         {
@@ -3284,7 +3293,10 @@
               "name": "defaultOpen",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "default-open",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -3315,7 +3327,10 @@
               "name": "onOpenChange",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "onOpenChange",
+              "via": "property"
+            }
           }
         },
         {
@@ -3414,7 +3429,10 @@
               "name": "modal",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "modal",
+              "via": "attribute"
+            }
           }
         },
         {
@@ -5048,21 +5066,9 @@
   "otherExports": [],
   "parity": [
     {
-      "id": "web:AreaThumb:getAriaValueText:missing",
-      "message": "web AreaThumb lacks `getAriaValueText`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
       "id": "web:ChannelInput",
       "message": "web has no ChannelInput part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "web:ChannelSliderThumb:getAriaValueText:missing",
-      "message": "web ChannelSliderThumb lacks `getAriaValueText`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
       "tracked": null
     },
     {
@@ -5087,30 +5093,6 @@
       "id": "web:Positioner",
       "message": "web has no Positioner part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:open:missing",
-      "message": "web Root lacks `open`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:defaultOpen:missing",
-      "message": "web Root lacks `defaultOpen`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:onOpenChange:missing",
-      "message": "web Root lacks `onOpenChange`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:modal:missing",
-      "message": "web Root lacks `modal`",
-      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
       "tracked": null
     },
     {

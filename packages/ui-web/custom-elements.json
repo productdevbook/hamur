@@ -4286,6 +4286,13 @@
               "description": "Whether the field has been touched.",
               "attribute": "touched",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: Pick<import('@hamur/ui-dom/field').FieldApi, 'validate'> | null }"
+              }
             }
           ],
           "events": []
@@ -4572,6 +4579,13 @@
                 "text": "unknown"
               },
               "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: Pick<import('@hamur/ui-core/form').FormApi, 'validate'> | null }"
+              }
             }
           ],
           "events": []
@@ -29391,6 +29405,18 @@
                 "text": "string"
               },
               "description": "Identifies the form that owns the hidden input."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -29513,6 +29539,35 @@
               "description": "Identifies the form that owns the hidden input.",
               "attribute": "form",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -29522,6 +29577,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -29690,7 +29751,15 @@
           "name": "Thumb",
           "tagName": "hamur-color-picker-area-thumb",
           "attributes": [],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "(channel: import('@hamur/ui-core').ColorChannel, color: import('@hamur/ui-core').WorkingColor) => string"
+              }
+            }
+          ],
           "events": []
         },
         {
@@ -29818,7 +29887,15 @@
           "name": "Thumb",
           "tagName": "hamur-color-picker-channel-slider-thumb",
           "attributes": [],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "(channel: import('@hamur/ui-core').ColorChannel, color: import('@hamur/ui-core').WorkingColor) => string"
+              }
+            }
+          ],
           "events": []
         },
         {
@@ -42204,6 +42281,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -42588,6 +42677,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -42604,6 +42722,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -42906,6 +43030,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -43290,6 +43426,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -43306,6 +43471,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -43659,6 +43830,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -44043,6 +44226,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -44059,6 +44271,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -44361,6 +44579,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -44745,6 +44975,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -44761,6 +45020,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -45114,6 +45379,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -45498,6 +45775,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -45514,6 +45820,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -45816,6 +46128,18 @@
                 "text": "number"
               },
               "description": "The number of years shown side by side."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -46200,6 +46524,35 @@
               "description": "The number of years shown side by side.",
               "attribute": "visible-years",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -46216,6 +46569,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -46518,6 +46877,18 @@
                 "text": "string"
               },
               "description": "Identifies the form that owns the inputs."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -46750,6 +47121,35 @@
               "description": "Identifies the form that owns the inputs.",
               "attribute": "form",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -46759,6 +47159,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -47222,6 +47628,18 @@
               },
               "default": "false",
               "description": "Whether an end at or before the start is on the next day."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -47465,6 +47883,35 @@
               "description": "Whether an end at or before the start is on the next day.",
               "attribute": "overnight",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -47474,6 +47921,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -48653,6 +49106,18 @@
                 "text": "string"
               },
               "description": "Identifies the form that owns the hidden input."
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -48886,6 +49351,35 @@
               "description": "Identifies the form that owns the hidden input.",
               "attribute": "form",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -48895,6 +49389,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -53920,6 +54420,18 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -54160,6 +54672,35 @@
                 "text": "unknown"
               },
               "description": "Whether an item matches the Input's text; `null` leaves filtering to the app."
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -54183,6 +54724,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `inputValue` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -54798,6 +55345,18 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "name": "default-open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "modal",
+              "type": {
+                "text": "boolean | 'trap-focus'"
+              }
             }
           ],
           "members": [
@@ -55072,6 +55631,35 @@
               "type": {
                 "text": "unknown"
               }
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Initial open state when the popup connects."
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChange",
+              "type": {
+                "text": "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onOpenChangeComplete",
+              "type": {
+                "text": "(open: boolean) => void"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: { close(): void; unmount(): void } | null }"
+              }
             }
           ],
           "events": [
@@ -55088,6 +55676,12 @@
                 "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
               },
               "description": "Dispatched before `inputValue` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeEventDetails }>"
+              }
             }
           ]
         },
@@ -69239,6 +69833,13 @@
                 "text": "unknown"
               },
               "description": "The name of the Bar and the announced texts, in English by default. An empty text announces\nnothing."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: import('@hamur/ui-core').SaveBarActions | null }"
+              }
             }
           ],
           "events": []

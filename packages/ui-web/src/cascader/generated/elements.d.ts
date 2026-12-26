@@ -4,7 +4,12 @@ import type { cascaderPrimitive as primitive } from '@hamur/ui-dom/cascader'
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-cascader': RootElement<typeof primitive>
+    'hamur-cascader': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-cascader-label': PartElementOf<typeof primitive, 'label'>
     'hamur-cascader-value': PartElementOf<typeof primitive, 'value'>
     'hamur-cascader-icon': PartElementOf<typeof primitive, 'icon'>

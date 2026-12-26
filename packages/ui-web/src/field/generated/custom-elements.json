@@ -150,6 +150,13 @@
               "description": "Whether the field has been touched.",
               "attribute": "touched",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: Pick<import('@hamur/ui-dom/field').FieldApi, 'validate'> | null }"
+              }
             }
           ],
           "events": []
