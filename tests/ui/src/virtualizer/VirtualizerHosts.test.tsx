@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { screen, waitFor } from '@mui/internal-test-utils'
+import { createVirtualizerHost } from '../../../../packages/ui-dom/src/virtualizer-host'
 import {
   COLUMN_WIDTH,
   COUNT,
@@ -9,9 +10,11 @@ import {
   GridListHost,
   LABELS,
   ListboxHost,
+  SELECT_ITEMS,
   SelectHost,
   TABLE_COLUMNS,
   TreeHost,
+  VALUES,
   ZEBRA,
   byId,
   dataCell,
@@ -65,6 +68,42 @@ interface HostCase {
 }
 
 const queryCell = (index: number) => queryDataCell(index, 0)
+
+// Custom elements copy a template for each row instead of calling the child function.
+function selectWindow(collection = SELECT_ITEMS) {
+  const root = customElements.get('hamur-select') as any
+  if (!root) return {}
+  return {
+    hostState: { collection, groups: null, columns: null, activeItem: null },
+    ref(element: any) {
+      if (!element || element.host) return
+      element.innerHTML = `
+        <style>
+          hamur-virtualizer, hamur-virtualizer-spacer, hamur-virtualizer-window, .vt-item { display: block }
+        </style>
+        <template><hamur-select-item class="vt-item"><hamur-select-item-text></hamur-select-item-text></hamur-select-item></template>
+      `
+      element.renderItem = (
+        row: HTMLElement,
+        option: (typeof SELECT_ITEMS)[number],
+        index: number,
+      ) => {
+        row.dataset.testid = `item-${index}`
+        row.setAttribute('value', option.value)
+        row.firstElementChild!.textContent = option.label
+      }
+      queueMicrotask(() => {
+        const select = root.instanceOf(document.querySelector('hamur-select'))
+        element.host = createVirtualizerHost({
+          componentName: 'Select',
+          itemAria: 'set',
+          registry: select.api.virtualizer,
+          getItemKey: (option) => option.value,
+        })
+      })
+    },
+  }
+}
 
 const HOSTS: HostCase[] = [
   {
@@ -257,6 +296,34 @@ describe.skipIf(!ported || isJSDOM)('<Virtualizer /> in the hosts', () => {
   })
 
   describe('Select', () => {
+    it('keeps the selection when navigation replaces the visible options', async () => {
+      const { user } = await render(<SelectHost virtualizerProps={selectWindow()} />)
+      await HOSTS[2].start(user)
+      await expectActive(HOSTS[2], () => queryItem(0))
+      expect(byId('trigger')).toHaveTextContent(LABELS[0])
+      await user.keyboard('{ArrowDown}')
+      await expectActive(HOSTS[2], () => queryItem(1))
+      await user.keyboard('{End}')
+      await expectActive(HOSTS[2], () => queryItem(COUNT - 1))
+      await settle()
+      expect(queryItem(0)).toBeNull()
+      expect(byId('trigger')).toHaveTextContent(LABELS[0])
+    })
+
+    it('clears a removed selection even when the visible rows did not change', async () => {
+      const rootProps = { defaultValue: VALUES[COUNT - 1], items: SELECT_ITEMS }
+      const { user, setProps } = await render(
+        <SelectHost rootProps={rootProps} virtualizerProps={selectWindow()} />,
+      )
+      await user.click(byId('trigger'))
+      await waitFor(() => expect(item(0)).toBeVisible())
+      expect(queryItem(COUNT - 1)).toBeNull()
+      expect(byId('trigger')).toHaveTextContent(LABELS[COUNT - 1])
+      const items = SELECT_ITEMS.slice(0, -1)
+      await setProps({ rootProps: { ...rootProps, items }, virtualizerProps: selectWindow(items) })
+      await waitFor(() => expect(byId('trigger')).toHaveTextContent(/^$/))
+    })
+
     it('turns alignItemWithTrigger off while a Virtualizer is registered', async () => {
       const { user } = await render(
         <div style={{ paddingTop: 100 }}>

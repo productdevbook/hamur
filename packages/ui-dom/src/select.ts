@@ -1358,6 +1358,14 @@ export const selectPrimitive = /* @__PURE__ */ definePrimitive({
           pointerleave: itemEvent('pointerleave'),
           mouseup: itemEvent('mouseup'),
         },
+        bind: (_, part) => {
+          let value = part.props.value
+          return part.watchProps?.(() => {
+            if (Object.is(value, part.props.value)) return
+            value = part.props.value
+            runtimeOf(part.api).itemsChanged()
+          })
+        },
         state: (state, options, props) => ({
           disabled: itemDisabled(state, options, props),
           selected: isItemSelected(state, options, props.value),

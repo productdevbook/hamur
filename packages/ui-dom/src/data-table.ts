@@ -373,6 +373,12 @@ export class DataTableController {
 
   cellRemoved(cell: HTMLElement) {
     this.cellTargets.delete(cell)
+    if (cell === this.focusedCell) {
+      const row = this.focusedRow
+      queueMicrotask(() => {
+        if (row && this.rowRegistrations.has(row) && !row.contains(cell)) this.focusAfterRemoval()
+      })
+    }
   }
 
   private isVirtual() {

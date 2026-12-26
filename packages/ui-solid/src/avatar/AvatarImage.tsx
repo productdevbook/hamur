@@ -4,6 +4,7 @@ import type { ImageLoadingStatus } from '@hamur/ui-core'
 import { avatarPrimitive } from '@hamur/ui-dom/avatar'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
 import type { PartProps } from '../internals/Element'
+import { createEffectOn } from '../internals/popups/effects'
 import { usePart, useRootInstance } from '../internals/primitive'
 import type { TransitionStatus } from '../internals/transition'
 import type { AvatarRootState } from './AvatarRoot'
@@ -44,17 +45,13 @@ export function AvatarImage(props: AvatarImageProps) {
   onSettled(() => api.mountImage())
   // A second pass, so the element carries the new source when `keepMounted` reads its status.
   const [revision, setRevision] = createSignal(0, { ownedWrite: true })
-  createEffect(
-    () =>
-      [
-        slot.keepMounted,
-        slot.src,
-        slot.srcSet,
-        slot.sizes,
-        slot.crossOrigin,
-        slot.referrerPolicy,
-        slot.keepMounted ? props.render : undefined,
-      ] as const,
+  createEffectOn(
+    () => {
+      const { src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted } = slot
+      const sources = [src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted]
+      // A stable render function can supply a different image source on each update.
+      return keepMounted && props.render ? [sources] : sources
+    },
     () => {
       setRevision((n) => n + 1)
     },

@@ -506,6 +506,11 @@ export function createPopupRuntime<State extends AnyState>(
     if (!store.state.mounted) return
     if (isOpen()) {
       pendingUnmount = true
+      // A controlled close can already be waiting for unmount before its prop commits.
+      if (store.state.preventUnmountingOnClose) return
+      queueMicrotask(() => {
+        pendingUnmount = false
+      })
       return
     }
     if (closeDone) closeDone()

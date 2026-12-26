@@ -1,8 +1,9 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { expect, it, onTestFinished } from 'vitest'
-import { waitFor } from '@mui/internal-test-utils'
+import { screen, waitFor } from '@mui/internal-test-utils'
 import { createRenderer, isScrollLocked } from '#test-utils'
 import { topLayerConformanceTests } from '../top-layer/topLayerConformanceTests'
+import { perform } from '../neutral/timing'
 
 const { render } = createRenderer()
 
@@ -61,4 +62,67 @@ it('hides siblings of a modal inside a shadow root', async () => {
   expect(host).not.toHaveAttribute('aria-hidden')
   modal.unmount()
   await waitFor(() => expect(sibling).not.toHaveAttribute('aria-hidden'))
+})
+
+it('dismisses only the nested dialog through a decorated backdrop', async () => {
+  const { user } = await render(
+    <Dialog.Root defaultOpen>
+      <Dialog.Portal>
+        <Dialog.Popup>
+          <Dialog.Title>Settings</Dialog.Title>
+          <Dialog.Root>
+            <Dialog.Trigger>Change name</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Backdrop forceRender>
+                <span>Shade</span>
+              </Dialog.Backdrop>
+              <Dialog.Popup>
+                <Dialog.Title>Edit name</Dialog.Title>
+                <Dialog.Close>Cancel</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>,
+  )
+  await user.click(screen.getByText('Change name'))
+  await waitFor(() => expect(screen.getByText('Edit name')).toBeVisible())
+  await user.click(screen.getByText('Shade'))
+  await waitFor(() => expect(screen.queryByText('Edit name')).toBeNull())
+  expect(screen.getByText('Settings')).toBeVisible()
+})
+
+it('ignores a stale unmount after reopening before the next manual exit', async () => {
+  const actionsRef: { current: Dialog.Root.Actions | null } = { current: null }
+  const { user } = await render(
+    <Dialog.Root
+      defaultOpen
+      modal={false}
+      actionsRef={actionsRef}
+      onOpenChange={(open, details) => {
+        if (!open) details.preventUnmountOnClose()
+      }}
+    >
+      <Dialog.Trigger>Open</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Popup>
+          <Dialog.Title>Details</Dialog.Title>
+          <Dialog.Close>Close</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>,
+  )
+  const popup = screen.getByRole('dialog')
+  await perform(() => actionsRef.current!.close())
+  expect(popup).toHaveAttribute('data-closed')
+  await user.click(screen.getByText('Open'))
+  expect(popup).toHaveAttribute('data-open')
+  await perform(() => actionsRef.current!.unmount())
+  expect(popup).toHaveAttribute('data-open')
+  await perform(() => actionsRef.current!.close())
+  expect(popup).toBeInTheDocument()
+  expect(popup).toHaveAttribute('data-closed')
+  await perform(() => actionsRef.current!.unmount())
+  await waitFor(() => expect(popup).not.toBeInTheDocument())
 })

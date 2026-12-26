@@ -248,6 +248,12 @@ export class CalendarController {
       return this.cache.model
     }
     const model = resolveCalendarModel(params, this.interaction)
+    const focused = model.view === model.unit ? model.focusedDate : model.navFocused
+    // Removing the old page can blur its cell before the new page binds.
+    if (!this.pendingFocus && focused && !isCalendarPeriodVisible(model, model.view, focused)) {
+      const value = model.view === model.unit ? model.tabStop : model.navTabStop
+      this.pendingFocus = { value, view: model.view, fallback: true }
+    }
     if (process.env.NODE_ENV !== 'production') {
       checkCalendarInput(params, model)
     }
@@ -306,16 +312,24 @@ export class CalendarController {
    */
   flushFocus() {
     const pending = this.pendingFocus
+    const model = this.model()
     if (!pending) {
+      const focused = model.view === model.unit ? model.focusedDate : model.navFocused
+      if (focused && isCalendarPeriodDisabled(model, model.view, focused)) {
+        const target = model.view === model.unit ? model.tabStop : model.navTabStop
+        if (target) this.findCell(target)?.focus()
+      }
       return
     }
-    const model = this.model()
     this.pendingFocus = null
     if (model.view !== pending.view) {
       return
     }
     if (pending.value != null && isCalendarPeriodVisible(model, model.view, pending.value)) {
-      this.findCell(pending.value)?.focus()
+      const value = pending.value
+      const cell = this.findCell(value)
+      if (cell) cell.focus()
+      else if (pending.fallback) queueMicrotask(() => this.findCell(value)?.focus())
       return
     }
     if (pending.fallback) {

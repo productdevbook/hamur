@@ -2321,6 +2321,37 @@ describe('<Tree />', () => {
   })
 
   describe('prop: loadChildren', () => {
+    it('does not expand a removed branch after its request completes', async () => {
+      const gate = deferred<string[]>()
+      const onExpandedChange = vi.fn()
+      function ReportTree({ present }: { present: boolean }) {
+        return (
+          <Tree.Root
+            aria-label="Files"
+            loadChildren={() => gate.promise}
+            onExpandedChange={onExpandedChange}
+          >
+            {present && (
+              <Tree.Item value="reports" expandable>
+                <Tree.ItemContent>
+                  <Tree.ItemToggle data-testid="toggle-reports" />
+                  <Tree.ItemText>Reports</Tree.ItemText>
+                </Tree.ItemContent>
+              </Tree.Item>
+            )}
+          </Tree.Root>
+        )
+      }
+      const { user, setProps } = await render(<ReportTree present />)
+      await user.click(toggle('reports'))
+      expect(toggle('reports')).toHaveAttribute('data-loading')
+      await setProps({ present: false })
+      expect(screen.queryByRole('treeitem')).toBeNull()
+      await act(async () => gate.resolve(['q3']))
+      await settle()
+      expect(onExpandedChange).not.toHaveBeenCalled()
+    })
+
     it('expanding an expandable item calls loadChildren, sets aria-busy, expands when it resolves and announces "Reports loaded, 2 items"', async () => {
       const gate = deferred<string[]>()
       const load = vi.fn(() => gate.promise)

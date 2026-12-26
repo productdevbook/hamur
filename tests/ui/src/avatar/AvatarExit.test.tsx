@@ -25,6 +25,15 @@ function holdPreloads() {
   return () => perform(() => requests.at(-1)!.onload!())
 }
 
+function Profile({ notify }: { notify: (status: string) => void }) {
+  return (
+    <Avatar.Root>
+      <Avatar.Image data-testid="image" src={image('red')} onLoadingStatusChange={notify} />
+      <Avatar.Fallback>AB</Avatar.Fallback>
+    </Avatar.Root>
+  )
+}
+
 describe('<Avatar.Image /> exit', () => {
   const { render } = createRenderer()
 
@@ -36,6 +45,18 @@ describe('<Avatar.Image /> exit', () => {
       </Avatar.Root>
     )
   }
+
+  it('keeps the loaded image when the status listener changes', async () => {
+    const load = holdPreloads()
+    const { setProps } = await render(<Profile notify={() => {}} />)
+    await load()
+    await waitFor(() => expect(screen.getByTestId('image')).toBeVisible())
+    const updates: string[] = []
+    await setProps({ notify: (status: string) => updates.push(status) })
+    await frames(2)
+    expect(updates).toEqual([])
+    expect(screen.getByTestId('image')).toBeVisible()
+  })
 
   it('stays when its new source loads while the old image exits', async () => {
     const finish = holdAnimation('[data-ending-style]')

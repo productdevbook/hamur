@@ -12,6 +12,7 @@ import {
 import type { ListboxEngine } from '../listbox-engine'
 import {
   createSelectSelectionState,
+  getSelectCollection,
   SelectAlignController,
   SelectItemPressState,
   SelectScrollArrowController,
@@ -689,7 +690,12 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
   const given = options()
   const initialValue = given.value !== undefined ? given.value : given.defaultValue
   let itemsSize = 0
+  let windowedItems: unknown
   let itemsQueued = false
+  const stopItems = kernel.instance.watch((tracker) => {
+    const items = kernel.instance.view(tracker).options.items
+    if (virtualized() && items !== windowedItems) itemsChanged()
+  })
   /** A selected item that left the list resets the value (upstream's positioner effect). */
   let previousSize = 0
   function itemsChanged() {
@@ -704,14 +710,23 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
     if (highlightPending && open()) highlightOnOpen()
     applyAutofill()
     if (!store.state.positionerElement?.isConnected) {
+      windowedItems = undefined
       itemsSize = 0
       return
     }
-    const items = host.listbox().getOrderedItems()
-    itemsSize = items.length
+    const data = virtualized() ? options().items : undefined
+    if (data && data === windowedItems) return
+    windowedItems = data
+    const values = data
+      ? getSelectCollection(data).map((item) => item.value)
+      : host
+          .listbox()
+          .getOrderedItems()
+          .map((item) => item.getMeta().value)
+    itemsSize = values.length
     const change = resolveItemsChange({
       previousSize,
-      values: items.map((item) => item.getMeta().value),
+      values,
       value: host.value(),
       initialValue,
       multiple: Boolean(options().multiple),
@@ -816,6 +831,7 @@ export function createSelectRuntime(kernel: PopupKernel, host: SelectRuntimeHost
     focusTrigger: () => local.trigger?.focus({ focusVisible: true } as FocusOptions),
     bindArrow: keep(positioner.bindArrow),
     destroy() {
+      stopItems()
       base.destroy()
       dismiss.dispose()
       triggerController.dispose()

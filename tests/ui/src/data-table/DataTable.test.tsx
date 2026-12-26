@@ -1268,6 +1268,15 @@ describe('<DataTable />', () => {
       expect(tabStops()).toEqual(['cell-alan-role'])
     })
 
+    it('keeps focus in the same row when the active column disappears', async () => {
+      const { setProps } = await render(<Members rootProps={GRID} options={{ actions: true }} />)
+      await focus(cell('grace', 'actions'))
+      expect(cell('grace', 'actions')).toHaveFocus()
+      await setProps({ options: { actions: false } })
+      await waitFor(() => expect(cell('grace', 'email')).toHaveFocus())
+      expect(tabStops()).toEqual(['cell-grace-email'])
+    })
+
     it('moves the tab stop to the previous row when the last row is removed', async () => {
       const { user, setProps } = await render(<Members rootProps={GRID} />)
 

@@ -1,8 +1,8 @@
-import { createEffect } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { avatarPrimitive } from '@hamur/ui-dom/avatar'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
 import type { PartProps } from '../internals/Element'
+import { createEffectOn } from '../internals/popups/effects'
 import { usePart, useRootInstance } from '../internals/primitive'
 import type { AvatarRootState } from './AvatarRoot'
 
@@ -15,8 +15,8 @@ import type { AvatarRootState } from './AvatarRoot'
 export function AvatarFallback(props: AvatarFallbackProps) {
   const instance = useRootInstance(avatarPrimitive, 'Avatar')
   const part = usePart(instance, 'fallback', props as never, 'span')
-  createEffect(
-    () => props.delay ?? 0,
+  createEffectOn(
+    () => [props.delay ?? 0],
     () => (instance.api as AvatarApi).fallback(),
   )
   return part
