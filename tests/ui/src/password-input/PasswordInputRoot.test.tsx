@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
 import { createRenderer, isJSDOM } from '#test-utils'
-import { screen, waitFor } from '@mui/internal-test-utils'
+import { act, screen, waitFor } from '@mui/internal-test-utils'
 import { afterReset, cancelledReset, realClick } from '../neutral/formReset'
 import {
   CAUSES,
@@ -259,7 +259,9 @@ describe('<PasswordInput.Root />', () => {
       replacement.id = 'login'
       input().form!.replaceWith(replacement)
       expect(input().form).toBe(replacement)
-      replacement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await act(async () => {
+        replacement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      })
 
       await waitFor(() => expect(input()).toHaveAttribute('type', 'password'))
       expect(onVisibleChange.mock.calls[0][1].reason).toBe('form-submit')
