@@ -146,9 +146,9 @@ export interface RoutePlan {
   /** Each stage by itself, where the app's own `fetch` calls them. */
   stages: Record<StageName, Composed<PlanContext>> | undefined
   /** The answer steps it asks for. */
-  asked: AnswerMasks
+  asked: Readonly<AnswerMasks>
   /** Those it asks for when the answer is foreign. */
-  foreign: AnswerMasks
+  foreign: Readonly<AnswerMasks>
   /** No app code reads a handler's answer before the answer half does, so it may be made with the prepared headers. */
   prepares: boolean
   /** The stages after a handler that always answers, composed once such a handler passed a request on. */
@@ -171,7 +171,7 @@ export interface TargetPass {
 }
 
 /** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's, `NO_RULE` until its plan has it. */
-export interface AnswerState extends RequestNotes {
+export interface AnswerState extends RequestNotes, AnswerMasks {
   matched: RouteRuleMatch
   platform: Platform
   trace: TraceState | undefined
@@ -180,13 +180,12 @@ export interface AnswerState extends RequestNotes {
   start: number
   /** No cache outside the app may keep the answer, and its headers say so. */
   keptByNone?: boolean
-  /** The answer steps the plans of its passes and what ran so far ask for, and those they ask for when the answer is foreign. */
-  masks: AnswerMasks
-  foreign: AnswerMasks
+  /** Extra steps for foreign responses across all passes. */
+  foreign: Readonly<AnswerMasks>
 }
 
 /** Preserve steps requested by earlier passes and by the event itself. */
-function mergeMasks(into: AnswerMasks, from: AnswerMasks): void {
+function mergeMasks(into: AnswerMasks, from: Readonly<AnswerMasks>): void {
   into.settle |= from.settle
   into.dress |= from.dress
   into.hook |= from.hook
@@ -236,8 +235,13 @@ export class PlanContext {
     this.context = context
     this.mode = mode
     this.plan = planOf(context, found, request.method, mode)
-    mergeMasks(state.masks, this.plan.asked)
-    mergeMasks(state.foreign, this.plan.foreign)
+    mergeMasks(state, this.plan.asked)
+    if (pass) {
+      // Only a rewrite combines plans. Leave the first plan's masks for its other requests.
+      const combined = { ...state.foreign }
+      mergeMasks(combined, this.plan.foreign)
+      state.foreign = combined
+    } else state.foreign = this.plan.foreign
     if (!this.plan.prepares) state.prepared = undefined
     this.input = request
     this.url = url

@@ -131,6 +131,8 @@ function inContext(facts: PlanFacts, call: Call): MaybePromise<Response> {
     : planned(facts, call, trace, undefined)
 }
 
+const EMPTY_FOREIGN = /* @__PURE__ */ Object.freeze(noAnswerSteps())
+
 function planned(
   facts: PlanFacts,
   call: Call,
@@ -154,12 +156,15 @@ function planned(
     warmup,
     counted,
     start,
-    masks: noAnswerSteps(),
-    foreign: noAnswerSteps(),
+    settle: 0,
+    dress: 0,
+    hook: 0,
+    finish: 0,
+    foreign: EMPTY_FOREIGN,
   }
   const internals = eventInternals(event)
   internals.notes = state
-  internals.masks = state.masks
+  internals.masks = state
   // The request that made this in-process call may be a draft.
   if (callerOf(request)) ask(event, "cdn tags")
   const found = matchContext.find(url.pathname, request.method)

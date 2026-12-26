@@ -3,7 +3,7 @@ import { spanResult, type TraceState, type ReadonlySpan } from "../../server/tel
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { useEvent, type RequestStore } from "../../server/context.ts"
-import { $fetch } from "../../server/fetch.ts"
+import { $fetch, createFetch } from "../../server/fetch.ts"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import { rewrite } from "../../app/redirect.ts"
 import { setParamMatchers } from "../../app/params.ts"
@@ -397,6 +397,60 @@ describe("a plan", () => {
     const { asked, foreign } = planAt("/api/item")
     expect(asked).toEqual({ settle: 0, dress: 0, hook: 0, finish: 0 })
     expect([foreign.settle, foreign.dress > 0, foreign.hook, foreign.finish > 0]).toEqual([0, true, 0, true])
+  })
+
+  test("rewrites, nested calls and error pages leave both masks of every plan untouched", async () => {
+    const { fetch, planAt } = await served({
+      routeRules: {
+        "/from": { rewrite: "/middle", headers: { "x-from": "1" } },
+        "/middle": { rewrite: "/end" },
+      },
+      serverRoutes: rawRoutes([
+        {
+          name: "item",
+          path: "/end",
+          handler: async () => ({
+            default: eventHandler(async (event) => {
+              if (event.url.search) return { direct: true }
+              const inner = await createFetch({ local: () => fetch, event })("/inner")
+              return { inner }
+            }),
+          }),
+        },
+        {
+          name: "inner",
+          path: "/inner",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              noteNegotiated(event)
+              return { ok: true }
+            }),
+          }),
+        },
+      ]),
+    })
+    for (const path of ["/from", "/middle", "/end", "/inner", "/missing"]) {
+      for (const mode of [MODES.request.first, MODES.request.target]) {
+        const plan = planAt(path, "GET", mode)
+        Object.freeze(plan.asked)
+        Object.freeze(plan.foreign)
+      }
+    }
+    const [rewritten, error, direct] = await Promise.all([
+      fetch(get("/from")),
+      fetch(get("/missing", { headers: { accept: "text/html" } })),
+      fetch(get("/end?direct")),
+    ])
+    expect(await rewritten.json()).toEqual({ inner: { ok: true } })
+    expect(rewritten.headers.get("x-from")).toBe("1")
+    expect(rewritten.headers.has("vary")).toBe(false)
+    expect(error.status).toBe(404)
+    expect(error.headers.get("content-type")).toContain("text/html")
+    expect(await direct.json()).toEqual({ direct: true })
+    expect(direct.headers.has("x-from")).toBe(false)
+    expect(direct.headers.has("vary")).toBe(false)
+    for (const answer of [rewritten, error, direct])
+      expect(answer.headers.get("x-content-type-options")).toBe("nosniff")
   })
 
   test("has the stages its entry can reach", async () => {
