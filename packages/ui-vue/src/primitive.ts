@@ -730,7 +730,8 @@ export const makePart = (controls?: PartControls) =>
       // A component given by `render` that shows or hides itself updates alone: its ref is not called.
       if (render) element.onVnodeUpdated = () => (setRef(), attach())
       if (!render && tagName === 'button') element.type ??= 'button'
-      if (server && !render && tagName === 'textarea') element.value = textareaContent(element.value)
+      if (server && !render && tagName === 'textarea')
+        element.value = textareaContent(element.value)
       const content = children?.({ state })
       const node =
         typeof render === 'function'
