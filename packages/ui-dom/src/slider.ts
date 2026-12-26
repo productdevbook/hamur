@@ -1,5 +1,6 @@
 import { interactWithLabel } from './label'
 import { isElement } from '@floating-ui/utils/dom'
+import { DragOwner, followDrag } from './hold-drag'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -177,10 +178,7 @@ export class SliderControlController {
   private styles: CSSStyleDeclaration | null = null
   // A number that uniquely identifies the current finger in the touch session.
   private touchId: number | null = null
-  private pointerId: number | null = null
-
-  /** The document the session's listeners are on; none before a press, as on the server. */
-  private sessionDocument: Document | null = null
+  private drag: DragOwner | null = null
   // The number of touch/pointermove events that have fired.
   private moveCount = 0
   // The offset amount to each side of the control for inset sliders.
@@ -393,7 +391,7 @@ export class SliderControlController {
   }
 
   private handleTouchMove = (nativeEvent: TouchEvent | PointerEvent) => {
-    if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
+    if ('pointerId' in nativeEvent && !this.drag?.owns(nativeEvent)) return
     const fingerCoords = getFingerCoords(nativeEvent, this.touchId)
 
     if (fingerCoords == null) {
@@ -425,7 +423,7 @@ export class SliderControlController {
   }
 
   private handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent) => {
-    if ('pointerId' in nativeEvent && nativeEvent.pointerId !== this.pointerId) return
+    if ('pointerId' in nativeEvent && !this.drag?.owns(nativeEvent)) return
     const canceledAll =
       nativeEvent.type === 'touchcancel' &&
       'changedTouches' in nativeEvent &&
@@ -474,7 +472,7 @@ export class SliderControlController {
     this.pointerGesture = false
 
     const params = this.getParams()
-    if (params.disabled || this.touchId != null || (this.pointerId != null && !startedByPointer)) {
+    if (params.disabled || this.touchId != null || (this.drag && !startedByPointer)) {
       return
     }
 
@@ -508,27 +506,19 @@ export class SliderControlController {
       this.moveCount = 0
     }
 
-    const doc = (this.sessionDocument = ownerDocument(params.control))
-    doc.addEventListener('touchmove', this.handleTouchMove, { passive: true })
-    doc.addEventListener('touchend', this.handleTouchEnd, { passive: true })
-    doc.addEventListener('touchcancel', this.handleTouchEnd, { passive: true })
+    const doc = ownerDocument(params.control)
+    this.drag ??= new DragOwner(touch.identifier)
+    const options = { passive: true, signal: this.drag.signal }
+    doc.addEventListener('touchmove', this.handleTouchMove, options)
+    doc.addEventListener('touchend', this.handleTouchEnd, options)
+    doc.addEventListener('touchcancel', this.handleTouchEnd, options)
   }
 
   /** Removes the document listeners and forgets the session. */
   stopListening = () => {
     const params = this.getParams()
-    const doc = this.sessionDocument
-    doc?.removeEventListener('pointermove', this.handleTouchMove)
-    doc?.removeEventListener('pointerup', this.handleTouchEnd)
-    doc?.removeEventListener('pointercancel', this.handlePointerCancel)
-    doc?.removeEventListener('touchmove', this.handleTouchMove)
-    doc?.removeEventListener('touchend', this.handleTouchEnd)
-    doc?.removeEventListener('touchcancel', this.handleTouchEnd)
-    this.sessionDocument = null
-    if (this.pointerId != null && params.control?.hasPointerCapture?.(this.pointerId)) {
-      params.control.releasePointerCapture(this.pointerId)
-    }
-    this.pointerId = null
+    this.drag?.abort()
+    this.drag = null
     this.touchId = null
     params.pressedValuesRef.current = null
     this.currentInteractionValue = null
@@ -537,7 +527,7 @@ export class SliderControlController {
 
   /** Starts a press, drag or track press on a `pointerdown` in the control. */
   pointerDown(event: SliderPointerDownEvent) {
-    if (this.sessionDocument && this.pointerId !== event.nativeEvent.pointerId) return
+    if (this.drag && !this.drag.owns(event.nativeEvent)) return
     // Replace a flag left by a cancelled gesture that had no `touchstart` to consume it.
     this.pointerGesture = false
     const params = this.getParams()
@@ -589,18 +579,19 @@ export class SliderControlController {
       this.setValueFromPointer(finger, 'track-press', event.nativeEvent)
     }
 
-    this.pointerId = event.nativeEvent.pointerId
-    if (event.nativeEvent.pointerId) {
-      control.setPointerCapture(event.nativeEvent.pointerId)
-    }
-
+    this.drag?.abort()
+    this.drag = new DragOwner(event.nativeEvent.pointerId)
+    this.drag.capture(control, this.handlePointerCancel)
     this.moveCount = 0
     // Touch and pen presses can be followed by a compatibility `touchstart` (Apple Pencil).
     this.pointerGesture = isTouchLikePointerType(event.pointerType)
-    const doc = (this.sessionDocument = ownerDocument(control))
-    doc.addEventListener('pointermove', this.handleTouchMove, { passive: true })
-    doc.addEventListener('pointerup', this.handleTouchEnd)
-    doc.addEventListener('pointercancel', this.handlePointerCancel)
+    followDrag(
+      ownerDocument(control),
+      this.drag.signal,
+      this.handleTouchMove,
+      this.handleTouchEnd,
+      this.handlePointerCancel,
+    )
   }
 }
 
