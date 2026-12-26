@@ -610,3 +610,36 @@ test("after a failed import of the islands runtime the next island loads it agai
     console.error = error
   }
 })
+
+test("an island retry still checks every prop key and value before reusing its root", async () => {
+  const seen: string[] = []
+  const { app, calls } = islandPage({
+    taint(value) {
+      if (typeof value === "string") seen.push(value)
+    },
+  })
+  let reads = 0
+  const props = {
+    get label() {
+      reads++
+      return "a label"
+    },
+  }
+  const first = renderIsland(app, "one", Counter, props, "load", undefined, { persist: "count", persistProps: true })
+  await first.html
+  const again = renderIsland(app, "one", Counter, props, "load", undefined, { persist: "count", persistProps: true })
+  expect(again).toBe(first)
+  expect(Object.keys(first.attributes)).toEqual([
+    "uid",
+    "component",
+    "library",
+    "on",
+    "props",
+    "ssr",
+    "persist",
+    "persist-props",
+  ])
+  expect(seen).toEqual(["label", "a label", "label", "a label"])
+  expect(reads).toBe(4)
+  expect(calls).toHaveLength(1)
+})
