@@ -93,7 +93,6 @@ import {
 import { noteFile, noteNegotiated, noteShell, type RequestNotes } from "./notes.ts"
 import { buildNotFoundMarkContext, notFoundMarkStep } from "./not-found-mark.ts"
 import { buildRedirectMarkContext, redirectMarkStep } from "./redirect-mark.ts"
-import { buildRequestHookContext, requestHookStep } from "./request-hook.ts"
 import { withAddedHeaders, type Platform } from "./response.ts"
 import { serverComponentRoute, serverIslandRoute } from "./server-component.ts"
 import { serverFunction } from "./server-function.ts"
@@ -592,10 +591,16 @@ export const STEP_ROWS: readonly StepRow[] = [
       return (ctx) => mcpMetadataStep(context, ctx)
     },
   ),
-  before("request hook", "request hook", { runs: firstPass, needed: ({ hooked }) => hooked.request }, (facts) => {
-    const context = buildRequestHookContext(facts)
-    return (ctx) => requestHookStep(context, ctx)
-  }),
+  before(
+    "request hook",
+    "request hook",
+    { runs: firstPass, needed: ({ hooked }) => hooked.request },
+    ({ hooks }) =>
+      async ({ event }) => {
+        await hooks.callHook("request", event)
+        return undefined
+      },
+  ),
   before("access", "access rules", GUARDED, ({ accessContext, runsStage, staticContext }) => async (ctx) => {
     const { request, event, url, rule, below } = ctx
     const { files, builtAssets, builtBaseURL } = staticContext

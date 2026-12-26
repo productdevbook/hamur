@@ -91,11 +91,13 @@ export async function hookEach<T extends HooksShape<T>, K extends keyof T>(
 }
 
 export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {}): Hooks<T> {
+  // A call keeps the list it started with, including across awaits and removals by hookOnce.
   const registry = new Map<keyof T, Entry[]>()
+  const { wrap } = options
 
   function add(name: keyof T, entry: Entry): () => void {
     const list = registry.get(name)
-    if (list) list.push(entry)
+    if (list) registry.set(name, [...list, entry])
     else {
       registry.set(name, [entry])
       changed(name)
@@ -107,8 +109,9 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
     const list = registry.get(name)
     if (!list) return
     const index = list.indexOf(entry)
-    if (index !== -1) list.splice(index, 1)
-    if (list.length === 0) {
+    if (index === -1) return
+    if (list.length > 1) registry.set(name, list.toSpliced(index, 1))
+    else {
       registry.delete(name)
       changed(name)
     }
@@ -119,7 +122,11 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
   }
 
   function snapshot(name: keyof T): Entry[] {
-    return [...(registry.get(name) ?? [])]
+    return registry.get(name) ?? []
+  }
+
+  async function serial(list: Entry[], args: unknown[]): Promise<void> {
+    for (const entry of list) await entry.fn(...args)
   }
 
   const hooks: Hooks<T> = {
@@ -138,10 +145,9 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
       return add(name, entry)
     },
     callHook(name, ...args) {
-      if (!registry.has(name) && !wrappers.has(hooks)) return Promise.resolve()
-      return wrapped(hooks, name, async () => {
-        for (const entry of snapshot(name)) await entry.fn(...args)
-      })
+      if (wrap) return wrap(String(name), () => serial(snapshot(name), args))
+      const list = registry.get(name)
+      return list ? serial(list, args) : Promise.resolve()
     },
     callHookParallel(name, ...args) {
       return wrapped(hooks, name, async () => {
@@ -156,6 +162,6 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
     },
   }
   snapshots.set(hooks, (name) => snapshot(name as keyof T))
-  if (options.wrap) wrappers.set(hooks, options.wrap)
+  if (wrap) wrappers.set(hooks, wrap)
   return hooks
 }
