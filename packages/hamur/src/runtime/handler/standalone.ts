@@ -110,6 +110,7 @@ export interface StandaloneContext {
     path: string,
     assets: { entry: string; js: string[] },
     registered?: boolean,
+    fixedScripts?: string[],
   ) => Promise<DocumentPolicy>
   documentTags: (
     event: HamurEvent,
