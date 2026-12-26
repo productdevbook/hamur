@@ -63,6 +63,19 @@ describe("island", () => {
     expect(renderedIslands(app)?.keys).toContain("islands/Counter")
   })
 
+  test("escapes island attributes in place on every render pass", async () => {
+    const passes: string[] = []
+    const { ctx } = page(() => {
+      const html = island(Counter, { start: 5 }, { persist: `a&<b>"'`, persistProps: true })
+      passes.push(html)
+      return html
+    })
+    await render(ctx)
+    expect(passes).toHaveLength(2)
+    for (const html of passes)
+      expect(html).toContain(`props="{&quot;start&quot;:5}" ssr persist="a&amp;&lt;b&gt;&quot;'" persist-props>`)
+  })
+
   test("on only writes the fallback and no render", async () => {
     const { ctx } = page(() => island(Counter, { start: 2 }, { on: "only", fallback: "<p>wait</p>" }))
     const { body } = await render(ctx)
