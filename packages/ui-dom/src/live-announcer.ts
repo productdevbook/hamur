@@ -142,6 +142,10 @@ function findAnnouncer() {
   let best: Announcer | undefined
   let bestDepth = -1
   let doc = document
+  if (!doc.hasFocus()) {
+    const other = announcers.find(({ element }) => element.ownerDocument.hasFocus())
+    if (other) doc = other.element.ownerDocument
+  }
   let focused = activeElement(doc)
   while (focused?.localName === 'iframe') {
     const child = (focused as HTMLIFrameElement).contentDocument
@@ -150,11 +154,18 @@ function findAnnouncer() {
     focused = activeElement(doc)
   }
   const depths = new Map<Node, number>()
-  for (let node: Node | null = focused; node; node = parent(node)) depths.set(node, depths.size)
+  for (let node: Node | null = focused ?? doc; node; node = parent(node)) {
+    depths.set(node, depths.size)
+  }
   for (const announcer of announcers) {
     const { element } = announcer
-    if (element.ownerDocument !== doc || !element.isConnected || closest(element, HIDDEN_SELECTOR))
+    if (
+      !depths.has(element.ownerDocument) ||
+      !element.isConnected ||
+      closest(element, HIDDEN_SELECTOR)
+    ) {
       continue
+    }
     let node: Node | null = element
     while (node && !depths.has(node)) node = parent(node)
     const depth = node ? depths.size - depths.get(node)! : 0
@@ -167,7 +178,8 @@ function findAnnouncer() {
 }
 
 function parent(node: Node) {
-  return isShadowRoot(node) ? node.host : node.parentNode
+  if (isShadowRoot(node)) return node.host
+  return node.parentNode ?? (node as Document).defaultView?.frameElement ?? null
 }
 
 type LiveAnnouncerSlot = 'root' | LiveAnnouncerPoliteness
