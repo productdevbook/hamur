@@ -261,7 +261,7 @@ interface IslandPage extends IslandPageOptions {
   linked?: boolean
   uids: Map<string, string>
   /** `persist` id → the `uid` of the island that holds it. */
-  persisted: Map<string, string>
+  persisted?: Map<string, string>
   rendered: Map<string, IslandRender>
   heads: string[]
 }
@@ -270,7 +270,7 @@ const pages = new WeakMap<AppContext, IslandPage>()
 
 /** The render of `app` is an island page's, or with `full` a fully hydrated page's that may hold foreign islands; each `Island` renders through its library's `renderComponent`. */
 export function beginIslandPage(app: AppContext, page: IslandPageOptions): void {
-  pages.set(app, { ...page, uids: new Map(), persisted: new Map(), rendered: new Map(), heads: [] })
+  pages.set(app, { ...page, uids: new Map(), rendered: new Map(), heads: [] })
 }
 
 /**
@@ -352,11 +352,12 @@ const shown = (value: unknown): string => {
  */
 function directiveOf(name: string, on: unknown, added: readonly string[] | true): string {
   const adds = (key: string) => added === true || added.includes(key)
-  const forms = `${[...NAMED, ...(added === true ? [] : added)].join(", ")}, { media } or { time }`
-  if (on === "never") throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms })
+  const extra = added === true ? [] : [...added]
+  const forms = () => `${[...NAMED, ...extra].join(", ")}, { media } or { time }`
+  if (on === "never") throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms: forms() })
   if (typeof on === "string") {
     if (NAMED.has(on) || adds(on)) return on
-    throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms })
+    throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms: forms() })
   }
   const entries = on !== null && typeof on === "object" && !Array.isArray(on) ? Object.entries(on) : []
   const key = entries.length === 1 ? entries[0]?.[0] : undefined
@@ -381,8 +382,8 @@ function directiveOf(name: string, on: unknown, added: readonly string[] | true)
     })
   }
   if (key !== undefined && !NAMED.has(key) && key !== "never")
-    throw new DiagnosticError(HAMUR_E3031, { name, value: shown(key), forms })
-  throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms })
+    throw new DiagnosticError(HAMUR_E3031, { name, value: shown(key), forms: forms() })
+  throw new DiagnosticError(HAMUR_E3031, { name, value: shown(on), forms: forms() })
 }
 
 /** The `persist` and `persist-props` attributes of island `name`. */
@@ -429,10 +430,11 @@ export function renderIsland(
   let uid = page.uids.get(id)
   if (uid === undefined) page.uids.set(id, (uid = `i${page.uids.size}`))
   if (kept.persist !== undefined) {
-    const holder = page.persisted.get(kept.persist)
+    const persisted = (page.persisted ??= new Map())
+    const holder = persisted.get(kept.persist)
     if (holder !== undefined && holder !== uid)
       throw new DiagnosticError(HAMUR_E3037, { id: JSON.stringify(kept.persist) })
-    page.persisted.set(kept.persist, uid)
+    persisted.set(kept.persist, uid)
   }
   const cacheKey = `${uid}\0${key}\0${trigger}\0${text}\0${kept.persist ?? ""}\0${"persist-props" in kept}`
   const cached = page.rendered.get(cacheKey)
@@ -454,7 +456,7 @@ export function renderIsland(
     on: trigger,
     props: text,
   }
-  let island: IslandRender = { uid, attributes: { ...attributes, ...kept } }
+  const island: IslandRender = { uid, attributes }
   if (render && trigger !== "only") {
     const rendered = ({ html, head }: { html: string; head?: string }) => {
       if (head && !page.heads.includes(head)) page.heads.push(head)
@@ -479,8 +481,11 @@ export function renderIsland(
           .then((slotHTML) => own({ default: slotHTML }))
       : own()
     html.catch(() => {})
-    island = { uid, attributes: { ...attributes, ssr: "", ...(slot ? { [SLOT_UID]: `s${uid}` } : {}), ...kept }, html }
+    attributes.ssr = ""
+    if (slot) attributes[SLOT_UID] = `s${uid}`
+    island.html = html
   }
+  if (kept.persist !== undefined) Object.assign(attributes, kept)
   page.rendered.set(cacheKey, island)
   return island
 }
