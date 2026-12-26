@@ -25,6 +25,7 @@ import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
 import { realPath, typeImportPath } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
+import { jsxOf, mask } from "./source-scan.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import { entryParents, paramsOf } from "./entries.ts"
@@ -1003,13 +1004,16 @@ const APP_CONTEXT_KEYS = new Set([
 ])
 
 /** The top-level keys of every `provide: { … }` object literal in a plugin's source; a computed or spread entry is not seen. */
-export function providedKeys(source: string): string[] {
-  return literalKeys(source, /\bprovide\s*:\s*\{/g)
+export function providedKeys(source: string, jsx = false): string[] {
+  return literalKeys(mask(source, { jsx, keepStrings: true }), /\bprovide\s*:\s*\{/g)
 }
 
 /** The keys of the `export const transport = { … }` literal of an `app/transport.ts`. */
 export function transportKeys(source: string): string[] {
-  return literalKeys(source, /\bexport\s+const\s+transport\s*(?::[^=]*)?=\s*\{/g)
+  return literalKeys(
+    mask(source, { jsx: false, keepStrings: true }),
+    /\bexport\s+const\s+transport\s*(?::[^=]*)?=\s*\{/g,
+  )
 }
 
 function literalKeys(source: string, pattern: RegExp): string[] {
@@ -1041,7 +1045,8 @@ function literalKeys(source: string, pattern: RegExp): string[] {
 }
 
 /** The `name` string literal of the plugin object a file exports, `undefined` for a function plugin or a computed name. */
-export function declaredPluginName(source: string): string | undefined {
+export function declaredPluginName(code: string, jsx = false): string | undefined {
+  const source = mask(code, { jsx, keepStrings: true })
   const start = /\bexport\s+default\s+(?:definePlugin\s*(?:<[^()]*>)?\s*\(\s*)?\{/.exec(source)
   if (!start) return undefined
   let depth = 1
@@ -1071,9 +1076,9 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
     const file = Bun.file(src)
     const readable = isAbsolute(src) && (await file.exists())
     const text = readable ? await file.text() : ""
-    names.add(declaredPluginName(text) ?? pluginName(src))
+    names.add(declaredPluginName(text, jsxOf(src)) ?? pluginName(src))
     if (!readable) continue
-    for (const key of providedKeys(text)) {
+    for (const key of providedKeys(text, jsxOf(src))) {
       if (APP_CONTEXT_KEYS.has(key))
         throw new DiagnosticError("HAMUR_E3053", diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
     }
