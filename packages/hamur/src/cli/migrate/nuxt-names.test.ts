@@ -59,3 +59,13 @@ test("middlewareCookies: a cookie it cannot follow is left with a reason, and a 
   expect(result.left.map(({ at }) => at)).toEqual([source.indexOf("useCookie")])
   expect(middlewareCookies(sourceFile("app/pages/a.ts", source))).toEqual({ edits: [], left: [] })
 })
+
+test("middlewareCookies: uses are read inside the block of the declaration only, and a name declared again leaves the call", () => {
+  const outer = "function other(t: { value: number }) { return t.value }"
+  const source = `defineNuxtRouteMiddleware(() => { const t = useCookie("t"); return t.value })\n${outer}`
+  expect(apply(middlewareCookies, "middleware/a.ts", source)).toBe(
+    `defineNuxtRouteMiddleware((_to, _from, { app }) => { const t = useCookie("t", { app }); return t.get() })\n${outer}`,
+  )
+  const shadowed = 'defineNuxtRouteMiddleware(() => { const t = useCookie("t"); return list.map((t) => t.value) })'
+  expect(middlewareCookies(sourceFile("middleware/a.ts", shadowed)).edits).toEqual([])
+})

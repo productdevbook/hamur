@@ -26,3 +26,11 @@ test("a string, a property and a number are compared as written", () => {
   expect(same("x = 1", "x = 2")).toBe(false)
   expect(same("x = 1", "x = 1; y()")).toBe(false)
 })
+
+test("a number is one token, and a comma counts except before a closing bracket", () => {
+  expect(same("x = [10, 20]", "x = [1020]")).toBe(false)
+  expect(same("s.split(/, /)", "s.split(/ /)")).toBe(false)
+  expect(same("x = [1.5e+3, .5, 0x1f, 10n]", "x = [\n 1.5e+3, .5, 0x1f, 10n,\n ]")).toBe(true)
+  const sent = codeTokens("[[],[1,2],false]")
+  expect(sameCode(sent, codeTokens("[\n [],\n [1, 2],\n false,\n ], next", 0, sent.length))).toBe(true)
+})

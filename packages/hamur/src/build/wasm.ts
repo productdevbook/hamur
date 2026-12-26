@@ -250,7 +250,10 @@ function moduleText(
     return [
       ...head,
       "let __wasmModule;",
-      `export default (imports) => (__wasmModule ??= ${module}).then((module) => WebAssembly.instantiate(module, imports));`,
+      `export default (imports) => (__wasmModule ??= ${module}.catch((error) => {`,
+      "  __wasmModule = undefined;",
+      "  throw error;",
+      "})).then((module) => WebAssembly.instantiate(module, imports));",
       "",
     ].join("\n")
   const { rootDir } = hamur.options

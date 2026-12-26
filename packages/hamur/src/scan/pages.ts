@@ -858,10 +858,11 @@ function foldersBelow(key: string, parentKey: string | undefined): string[] {
 export async function scanRootNotFound({
   pagesDir,
   extensions,
-}: Pick<ScanPagesOptions, "pagesDir" | "extensions">): Promise<string | undefined> {
+  ignore = NO_IGNORE,
+}: Pick<ScanPagesOptions, "pagesDir" | "extensions" | "ignore">): Promise<string | undefined> {
   for (const extension of extensions) {
     const file = join(pagesDir, `_not-found${extension}`)
-    if (await Bun.file(file).exists()) return file
+    if (!ignore.ignored(file) && (await Bun.file(file).exists())) return file
   }
   return undefined
 }

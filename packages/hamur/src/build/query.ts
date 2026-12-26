@@ -1,4 +1,5 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { stat } from "node:fs/promises"
 import { availableParallelism } from "node:os"
 import { basename, dirname, extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -52,23 +53,49 @@ const UNKNOWN_LIST =
   "?raw, ?url, ?inline, ?script, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm"
 
 interface Bundled extends BuiltPageScript {
-  inputs: Map<string, string>
+  inputs: string[]
 }
 
-const bundles = new Map<string, Promise<Bundled>>()
+interface CachedBundle extends Bundled {
+  hashes: Map<string, string>
+}
+
+const bundles = new Map<string, Promise<CachedBundle>>()
 
 const hashOf = async (file: string): Promise<string> => Bun.hash(await Bun.file(file).bytes()).toString(36)
-const unchanged = async (bundled: Bundled): Promise<boolean> =>
-  (
-    await Promise.all(
-      [...bundled.inputs].map(([file, hash]) =>
-        hashOf(file).then(
-          (now) => now === hash,
+const hashesOf = async (files: string[]) =>
+  new Map(await Promise.all(files.map(async (file) => [file, await hashOf(file).catch(() => "")] as const)))
+
+export async function stableBundle(
+  file: string,
+  build: () => Promise<Bundled>,
+  previous?: Promise<CachedBundle>,
+): Promise<CachedBundle> {
+  const cached = await previous?.catch(() => undefined)
+  let before = await hashesOf(cached?.inputs ?? [file])
+  if (
+    cached &&
+    cached.inputs.every((input) => cached.hashes.get(input) && before.get(input) === cached.hashes.get(input))
+  )
+    return cached
+  for (;;) {
+    // A file timestamp rounded down to the nearest second can still belong to this build.
+    const cutoff = Date.now() - 1000
+    const result = await build()
+    const hashes = await hashesOf(result.inputs)
+    const verified = await Promise.all(
+      result.inputs.map((input) => {
+        if (before.has(input)) return before.get(input) === hashes.get(input)
+        return stat(input).then(
+          ({ ctimeMs, mtimeMs }) => ctimeMs < cutoff && mtimeMs < cutoff,
           () => false,
-        ),
-      ),
+        )
+      }),
     )
-  ).every(Boolean)
+    if (verified.every(Boolean)) return { ...result, hashes }
+    before = hashes
+  }
+}
 
 const isScript = (file: string): boolean => SCRIPT_EXTENSIONS.has(extname(file).slice(1).toLowerCase())
 
@@ -121,8 +148,7 @@ async function subBuild(
     throw new Error(
       `${shown}: ${answer.error ?? (errors.trim() || `the ${script ? "script" : "CSS"} build exited with ${code}`)}`,
     )
-  const inputs = new Map<string, string>()
-  for (const input of new Set([file, ...(answer.inputs ?? [])])) inputs.set(input, await hashOf(input).catch(() => ""))
+  const inputs = [...new Set([file, ...(answer.inputs ?? [])])]
   return { text: answer.text, ...(answer.map === undefined ? {} : { map: answer.map }), inputs }
 }
 
@@ -135,13 +161,8 @@ async function bundleFile(
 ): Promise<Bundled> {
   if (extname(file).toLowerCase() !== ".css" && !isScript(file)) return run(hamur, file, shown)
   const key = `${hamur.options.dev ? "dev" : "build"}:${file}${pageScript ? `?script:${JSON.stringify(pageScript)}` : ""}`
-  const cached = bundles.get(key)
-  if (cached) {
-    const entry = await cached.catch(() => undefined)
-    if (entry && (await unchanged(entry))) return entry
-  }
-  const pending = run(hamur, file, shown, pageScript)
-  if (bundles.get(key) === cached) bundles.set(key, pending)
+  const pending = stableBundle(file, () => run(hamur, file, shown, pageScript), bundles.get(key))
+  bundles.set(key, pending)
   pending.catch(() => {
     if (bundles.get(key) === pending) bundles.delete(key)
   })
@@ -316,7 +337,7 @@ export function queryPlugin(
       const noteInputs = (file: string, inputs: Iterable<string>): void => void (queried(file).inputs = new Set(inputs))
       const bundled = async (file: string): Promise<string> => {
         const { text, inputs } = await bundleFile(hamur, file, shownPath(rootDir, file))
-        noteInputs(file, inputs.keys())
+        noteInputs(file, inputs)
         return text
       }
 
@@ -324,8 +345,8 @@ export function queryPlugin(
         queried(file).pageScript = true
         try {
           const built = await bundleFile(hamur, file, shownPath(rootDir, file), pageScriptJob(hamur, file))
-          noteInputs(file, built.inputs.keys())
-          await checkPageScriptEnv(hamur, built.inputs.keys(), built.text)
+          noteInputs(file, built.inputs)
+          await checkPageScriptEnv(hamur, built.inputs, built.text)
           const value = await pageScriptValue(hamur, file, built, async (text) => url(await written(file, text)))
           queried(file).src = value.src
           return JSON.stringify(value)
@@ -371,7 +392,7 @@ export function queryPlugin(
  * `?worker` and `?sharedworker`, their `&url` (the worker's URL) and `&inline` (a `Blob` URL of its text); a
  * component that imports one still renders on the server, where `&url` is an empty string.
  */
-function workerModule(hamur: HamurContext, file: string, query: string, target: BuildTarget): string {
+export function workerModule(hamur: HamurContext, file: string, query: string, target: BuildTarget): string {
   const [name, form] = query.split("&") as [string, string | undefined]
   if (target === "server") {
     if (form === "url") return `export default "";`
@@ -386,9 +407,11 @@ function workerModule(hamur: HamurContext, file: string, query: string, target: 
     const text = hamur.options.dev
       ? `"import " + JSON.stringify(new URL(${JSON.stringify(workerUrl(hamur, file))}, location.href).href) + ";"`
       : JSON.stringify(workerUrl(hamur, file, "inline"))
-    url = `URL.createObjectURL(new Blob([${text}], { type: "text/javascript" }))`
+    url = `workerURL ??= URL.createObjectURL(new Blob([${text}], { type: "text/javascript" }))`
   } else url = JSON.stringify(workerUrl(hamur, file))
-  return `export default class extends ${base} { constructor(options) { super(${url}, { type: "module", ...options }); } }`
+  const declaration = form === "inline" ? "let workerURL; " : ""
+  const options = name === "sharedworker" ? '(typeof options === "string" ? { name: options } : options)' : "options"
+  return `${declaration}export default class extends ${base} { constructor(options) { super(${url}, { type: "module", ...${options} }); } }`
 }
 
 /** The last plugin; an import whose query no plugin resolved fails with the one list of every query Hamur knows. */

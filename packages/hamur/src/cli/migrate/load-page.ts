@@ -118,6 +118,19 @@ function statementEnd(masked: string, from: number): number {
   return masked.length
 }
 
+const ATOM = /(?:(?:typeof|keyof|readonly)\s+)*(?:"[^"]*"|'[^']*'|[\w$.]+)/.source
+const CAST = new RegExp(`^(?:as\\s+${ATOM}(?:\\s*(?:[|&⇒]|extends\\s)\\s*${ATOM})*\\s*)+$`)
+
+/** Whether `tail` is `as <type>` and nothing more: a second declarator after it would be lost with the line. */
+function isCast(tail: string): boolean {
+  let text = tail.replaceAll("=>", "⇒")
+  for (let last = ""; last !== text;) {
+    last = text
+    text = text.replace(/\([^()[\]{}<>]*\)|\[[^()[\]{}<>]*\]|\{[^()[\]{}<>]*\}|<[^()[\]{}<>]*>/g, "B")
+  }
+  return CAST.test(text)
+}
+
 const DECLARATION = /(?<=^|[\n;{])([ \t]*)const\s+([\w$]+|\{[^=;]*\})\s*=\s*$/
 const FIELD = /(?<=^|[\n;{])([ \t]*)((?:(?:private|protected|public|readonly)\s+)*)([\w$]+)\s*=\s*$/
 
@@ -176,7 +189,7 @@ function hookEdits(text: string, masked: string, calls: HookCall[], shape: Shape
     const before = masked.slice(0, start)
     const declared = DECLARATION.exec(before)
     const field = declared || library !== "angular" ? undefined : FIELD.exec(before)
-    if ((declared || field) && (tail === "" || /^as\s/.test(tail))) {
+    if ((declared || field) && (tail === "" || isCast(tail))) {
       for (const name of identifiers(tail)) result.dropped.add(name)
       const written = declared ?? field!
       const from = written.index + written[1]!.length

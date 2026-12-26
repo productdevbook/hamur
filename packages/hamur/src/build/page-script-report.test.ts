@@ -26,6 +26,29 @@ const record = (name: string, path: string): RouteRecord => ({
   children: [],
 })
 
+test("a folder layout contributes scripts unless the page overrides it", async () => {
+  const folder = at("app/pages/_meta.ts")
+  await writeFile(folder, 'export const meta = { layout: "shop" }')
+  const shop = at("app/layouts/shop.ts")
+  const hamur = {
+    options: { rootDir: root },
+    routes: ["index", "bare", "plain"].map((name) => ({
+      ...record(name, "/" + name),
+      file: at("app/pages/" + name + ".ts"),
+      folderConfig: [folder],
+    })),
+    layouts: [{ name: "shop", file: shop }],
+  } as unknown as HamurContext
+  const metafile = {
+    inputs: { [shop]: { bytes: 0, imports: [{ path: script("cart"), kind: "import-statement" }] } },
+    outputs: {},
+  } as unknown as Bun.BuildMetafile
+  const sources = new Map([[at("app/components/cart.ts"), "/cart.js"]])
+  expect(await routePageScripts(hamur, metafile, sources)).toEqual({
+    index: [{ source: "app/components/cart.ts", url: "/cart.js" }],
+  })
+})
+
 test("a route counts the page scripts its page, its layout and the files they import reach, each once", async () => {
   const routes = ["index", "bare", "plain", "none"].map((name) => {
     const found = record(name, name === "index" ? "/" : `/${name}`)

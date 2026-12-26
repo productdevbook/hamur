@@ -135,11 +135,13 @@ function statementLines(source: string, start: number, end: number): { start: nu
   const from = source.lastIndexOf("\n", start - 1) + 1
   const eol = source.indexOf("\n", end)
   const to = eol === -1 ? source.length : eol + 1
+  const first = /^[ \t]*$/.test(source.slice(from, start)) ? from : start
+  if (first !== from || !/^[ \t]*(?:\/\/.*)?\r?\n?$/.test(source.slice(end, to)))
+    return { start: first, end: end + /^[ \t]*/.exec(source.slice(end))![0].length }
   const blank = /^[ \t]*\r?\n/.exec(source.slice(to))
   const stop = to + (blank?.[0].length ?? 0)
-  const first = /^[ \t]*$/.test(source.slice(from, start)) ? from : start
   return {
-    start: stop >= source.length && first === from && source.slice(0, from).endsWith("\n\n") ? from - 1 : first,
+    start: stop >= source.length && source.slice(0, from).endsWith("\n\n") ? from - 1 : from,
     end: stop,
   }
 }
@@ -209,7 +211,13 @@ function routeLoader(file: SourceFile): FixResult {
       new RegExp(`(?<![\\w$.])${regExp(name)}(?![\\w$])`, "g"),
     ),
   ]
-  const asked = [...masked.matchAll(new RegExp(`resolveValue\\s*\\(\\s*${regExp(name)}\\s*\\)`, "g"))].length
+  // Only the reads of a `head` that is rewritten go with the loader; another keeps it in use.
+  const moved = head(file)
+  const cut = moved.left.length ? undefined : moved.edits[0]
+  const asked = cut
+    ? [...masked.slice(cut.start, cut.end).matchAll(new RegExp(`resolveValue\\s*\\(\\s*${regExp(name)}\\s*\\)`, "g"))]
+        .length
+    : 0
   if (named.length - asked !== uses.length + 1)
     return leave(`\`${name}\` is used other than as \`${name}()\`; read the data with \`useData(reads)\` by hand`)
   let end = call.close + 1
@@ -311,8 +319,19 @@ function headFunction(file: SourceFile, found: RegExpExecArray, open: number): F
     return leave("the default export is not written in place; write `useHead(() => …)` by hand")
   const edits: Edit[] = []
   const literal = masked[bodyAt] === "{" ? bodyAt : bodyAt + 1 + masked.slice(bodyAt + 1).search(/\S/)
-  if (masked[literal] === "{" && (object || masked[bodyAt] === "(")) {
-    const keys = headKeys(masked, literal, closing(masked, literal))
+  let returned = literal
+  if (!object && masked[bodyAt] === "{") {
+    const block = masked.slice(bodyAt, bodyClose + 1)
+    returned = -1
+    if (/(?<![\w$.])(?:links|scripts|styles)(?![\w$])/.test(block)) {
+      const returns = [...block.matchAll(/(?<![\w$.])return(?![\w$])\s*\(?\s*/g)]
+      if (returns.length === 1) returned = bodyAt + returns[0]!.index + returns[0]![0].length
+      if (masked[returned] !== "{")
+        return leave("`head` does not return one object written in place; write `useHead(() => …)` by hand")
+    }
+  }
+  if (masked[returned] === "{") {
+    const keys = headKeys(masked, returned, closing(masked, returned))
     if (typeof keys === "string") return leave(keys)
     edits.push(...keys)
   }
@@ -321,9 +340,17 @@ function headFunction(file: SourceFile, found: RegExpExecArray, open: number): F
     const loaders = binding(file, ROUTER, "routeLoader$")
     if (!loaders || findCalls(masked, [regExp(loaders.local)]).length !== 1)
       return leave("`resolveValue` reads a loader, and the file has not exactly one `routeLoader$`; write it by hand")
+    const own = new RegExp(
+      `(?<![\\w$.])export\\s+const\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=]+)?=\\s*${regExp(loaders.local)}(?![\\w$])`,
+    ).exec(masked)?.[1]
     for (const read of reads) {
-      if (!/^\s*[A-Za-z_$][\w$]*\s*$/.test(masked.slice(bodyAt + read.open + 1, bodyAt + read.close)))
+      const argument = masked.slice(bodyAt + read.open + 1, bodyAt + read.close).trim()
+      if (!/^[A-Za-z_$][\w$]*$/.test(argument))
         return leave("`resolveValue` is called with more than a loader; write `useHead(() => …)` by hand")
+      if (argument !== own)
+        return leave(
+          `\`resolveValue\` reads \`${argument}\`, not the loader of this file; write \`useHead(() => …)\` by hand`,
+        )
       edits.push({ start: bodyAt + read.start, end: bodyAt + read.close + 1, text: "headData.value" })
     }
   }
@@ -530,6 +557,15 @@ function hamurConfig(file: SourceFile, texts: ReadonlyMap<string, string>): FixR
   const given = options < call.close
   if (given && masked[options] !== "{")
     return leave("the options of `qwikRouter` are not an object written in place; write `hamur.config.ts` by hand")
+  const hidden =
+    given &&
+    members(masked, options, closing(masked, options)).some(({ start, end }) =>
+      /^\s*(?:\.\.\.|\[|["']|(?:trailingSlash|mdx|mdxPlugins)\s*$)/.test(masked.slice(start, end)),
+    )
+  if (hidden)
+    return leave(
+      "the options of `qwikRouter` have a spread, a shorthand or a computed key; write `hamur.config.ts` by hand",
+    )
   const entries = given ? entriesAt(masked, source, options) : []
   const trailing = entries.find((entry) => entry.key === "trailingSlash")
   if (trailing && !BOOLEAN.test(trailing.text))

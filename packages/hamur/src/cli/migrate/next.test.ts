@@ -436,6 +436,17 @@ test("getServerSideProps becomes a handler the page names in reads and shows wit
   }
 })
 
+test("an import the body only spreads goes to the handler with it", async () => {
+  const { changes } = await plan({
+    "pages/a.tsx": SERVER_SIDE_PAGE(
+      "  const all = { ...defaults };\n  return { props: { post: all.id } };",
+      'import { defaults } from "../lib/defaults";\n\n',
+    ),
+    "lib/defaults.ts": 'export const defaults = { id: "1" };\n',
+  })
+  expect(changes.find((change) => change.to === "server/pages/a.ts")!.after).toContain("import { defaults }")
+})
+
 test("the types only the props used go with them, and an exported one stays", async () => {
   const { changes } = await plan({
     "pages/a.tsx":
@@ -485,6 +496,16 @@ test("getServerSideProps the page cannot name in reads is left with its reason, 
       "pages/docs/[[...slug]].tsx",
       SERVER_SIDE_PAGE("  return { props: { post: String(params.slug) } };"),
       "`[[...slug]]` with no match is an empty list in Hamur, not `undefined`; write the handler and the `reads` of the page by hand",
+    ],
+    [
+      "pages/docs/[[...slug]].tsx",
+      SERVER_SIDE_PAGE("  return { props: { post: String(params.slug) } };").replace("{ params }", "{ query: params }"),
+      "`[[...slug]]` with no match is an empty list in Hamur, not `undefined`; write the handler and the `reads` of the page by hand",
+    ],
+    [
+      "pages/posts/[id].tsx",
+      "export const getServerSideProps = async (ctx) => {\n  const { locale } = ctx;\n  return { props: { post: locale } };\n};\n\nexport default function Post({ post }) {\n  return <h1>{post}</h1>;\n}\n",
+      "it uses its argument other than by the names `params` and `query`; write the handler and the `reads` of the page by hand",
     ],
     [
       "pages/search.tsx",

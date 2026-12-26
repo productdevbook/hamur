@@ -227,7 +227,9 @@ describe("what a build writes of a page under an access rule", () => {
       expect(out.parts).toEqual([])
       expect(await paramsFiles(root)).toEqual([])
       expect(await Bun.file(join(root, ".output/server/index.mjs")).text()).toContain(
-        JSON.stringify(JSON.stringify({ "admin-customer": { names: ["customer"], sets: [["a"], ["b"]] } })),
+        JSON.stringify(
+          JSON.stringify({ fixedParams: { "admin-customer": { names: ["customer"], sets: [["a"], ["b"]] } } }),
+        ),
       )
       for (const page of ["admin/a", "admin/b"]) {
         const { reads, parts } = await out.payload(page)
@@ -237,6 +239,29 @@ describe("what a build writes of a page under an access rule", () => {
       }
     }, 60_000)
   }
+
+  test("changing only entries moves the params files for prerendered and live pages", async () => {
+    seed(["a"])
+    const { root } = await built(pages, config("bun", { "/admin/**": { prerender: true } }))
+    const payload = (html: string) =>
+      parse(html.match(/id="__hamur_payload">([\s\S]*?)<\/script>/)![1]!) as { buildId: string; paramsId: string }
+    const snapshot = async () => {
+      const { buildId, paramsId } = payload(await (await outputOf(root)).html("admin/a"))
+      expect(paramsId).toMatch(/^[a-f0-9]{16}$/)
+      expect(await paramsFiles(root)).toEqual([`_hamur/params/${paramsId}/admin-customer.json`])
+      return { buildId, paramsId }
+    }
+    const before = await snapshot()
+    seed(["a", "b"])
+    await build(await createContext({ rootDir: root }))
+    const after = await snapshot()
+    expect(after.buildId).toBe(before.buildId)
+    expect(after.paramsId).not.toBe(before.paramsId)
+    const served = await serveOutput(root, "bun")
+    cleanups.push(served.stop)
+    const live = await fetch(served.origin + "/", { headers: { accept: "text/html" } })
+    expect(payload(await live.text()).paramsId).toBe(after.paramsId)
+  }, 120_000)
 
   test("under a rule for the whole site the param sets are a file, which has the page's rule", async () => {
     seed(["a", "b"])

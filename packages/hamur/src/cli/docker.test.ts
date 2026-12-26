@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createDevCertificate } from "../dev/cert.ts"
 import {
   configuresHttps,
-  DOCKERIGNORE,
+  dockerignore,
   dockerfile,
   dockerRuntime,
   probe,
@@ -61,7 +61,7 @@ describe("dockerfile", () => {
   })
 
   test(".dockerignore lists the folders and files an image must not take", () => {
-    const lines = DOCKERIGNORE.split("\n")
+    const lines = dockerignore().split("\n")
     for (const line of ["node_modules", ".output", ".git", ".env*"]) expect(lines).toContain(line)
   })
 })
@@ -168,6 +168,19 @@ test("the build stage copies the lockfile beside package.json, whichever package
       await Bun.write(join(root, lockfile), "")
       expect(await copied()).toBe(`${lockfile}*`)
     }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("an outputDir of its own is what the run stage copies and the ignore file lists", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-docker-"))
+  try {
+    await writeDockerFiles(root, "bun", () => {}, { outputDir: "build/dist" })
+    expect(await Bun.file(join(root, "Dockerfile")).text()).toContain(
+      "COPY --from=build --chown=bun:bun /app/build/dist ./.output\n",
+    )
+    expect((await Bun.file(join(root, ".dockerignore")).text()).split("\n")).toContain("build/dist")
   } finally {
     await rm(root, { recursive: true, force: true })
   }

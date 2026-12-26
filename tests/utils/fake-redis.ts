@@ -72,16 +72,17 @@ export function fakeRedis() {
       }
       case "EVAL": {
         const [script, , key, by, expires] = rest.map(text)
+        const entry = live(key!)
         // the script that releases a lease: DEL when the key holds the value
-        if (script!.includes('"GET"')) {
-          const entry = live(key!)
+        if (script!.includes('"DEL"'))
           return encoder.encode(`:${entry && text(entry.value) === by && data.delete(key!) ? 1 : 0}\r\n`)
-        }
-        // the script of increment: INCRBY, then PEXPIREAT when INCRBY created the key
-        const created = !live(key!)
+        // the script of increment: the safe range check, INCRBY, then PEXPIREAT when INCRBY created the key
+        const current = entry ? Number(text(entry.value)) : 0
+        if (Math.abs(current) > Number.MAX_SAFE_INTEGER || Math.abs(current + Number(by)) > Number.MAX_SAFE_INTEGER)
+          return bulk(null)
         const next = incrby(key!, by!)
         if (next === undefined) return encoder.encode(`-ERR Error running script: @user_script:2: ${NOT_INTEGER}\r\n`)
-        if (created) data.get(key!)!.expires = Number(expires)
+        if (!entry && expires !== undefined) data.get(key!)!.expires = Number(expires)
         return encoder.encode(`:${next}\r\n`)
       }
       case "PTTL": {

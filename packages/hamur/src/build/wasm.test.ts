@@ -8,7 +8,8 @@ import { parse } from "../shared/serialize.ts"
 import { assetName, sha256Hex } from "./asset-name.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
-import { findWasmFiles, readWasmInterface, wasmDeclarations } from "./wasm.ts"
+import { queryPlugin } from "./query.ts"
+import { findWasmFiles, readWasmInterface, wasmDeclarations, wasmPlugin } from "./wasm.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -144,6 +145,42 @@ test("the client compiles the asset URL with compileStreaming whatever build.ass
   expect(client).toContain(`WebAssembly.compileStreaming(fetch("/_hamur/${ADD_NAME}"))`)
   expect(client).not.toContain("data:application/wasm")
 }, 120_000)
+
+test("?init loads the binary again after a failed load, and keeps the module once it compiled", async () => {
+  const app = await wasmApp({ "app/load.ts": `export { default } from "./add.wasm?init";\n` }, "bun")
+  const hamur = await createContext({ rootDir: app.root })
+  const url = async () => "/add.wasm"
+  const bundle = await Bun.build({
+    entrypoints: [join(app.root, "app/load.ts")],
+    target: "browser",
+    plugins: [queryPlugin(hamur, url, "client"), wasmPlugin(hamur, url, "client")],
+  })
+  const file = join(app.root, "load.mjs")
+  await Bun.write(file, await bundle.outputs[0]!.text())
+  const { default: init } = (await import(file)) as { default: () => Promise<WebAssembly.Instance> }
+
+  const web = WebAssembly as unknown as {
+    compileStreaming?: (source: Promise<Response>) => Promise<WebAssembly.Module>
+  }
+  const { compileStreaming } = web
+  const { fetch } = globalThis
+  let requests = 0
+  globalThis.fetch = (async () => {
+    if (++requests === 1) throw new TypeError("offline")
+    return new Response(addWasm())
+  }) as unknown as typeof fetch
+  web.compileStreaming = async (source) => WebAssembly.compile(await (await source).arrayBuffer())
+  try {
+    await expect(init()).rejects.toThrow("offline")
+    const { exports } = await init()
+    expect((exports.add as (a: number, b: number) => number)(1, 2)).toBe(3)
+    await init()
+    expect(requests).toBe(2)
+  } finally {
+    globalThis.fetch = fetch
+    web.compileStreaming = compileStreaming
+  }
+}, 60_000)
 
 test("a default import of the plain form fails with the message; ?init of a file that is not .wasm fails", async () => {
   const plain = await wasmApp(

@@ -65,14 +65,12 @@ export function Form<N extends string = string>(props: FormProps<N>): JSX.Elemen
   const status = createFormStatus()
   onSettled(() =>
     enhance(element!, {
-      onSubmit: (args) => {
-        status.submitted(args.formData)
-        props.onSubmit?.(args)
-      },
+      onSubmit: (args) => props.onSubmit?.(args),
       ...(typeof props.action === "function" && base
         ? {
-            call: (input: Record<string, unknown>, formData: FormData) =>
-              runFunctionForm(
+            call: (input: Record<string, unknown>, formData: FormData) => {
+              status.submitted(formData)
+              return runFunctionForm(
                 untrack(base).app,
                 props.action as never,
                 input,
@@ -80,7 +78,8 @@ export function Form<N extends string = string>(props: FormProps<N>): JSX.Elemen
                 () => routerFrom(untrack(base).router).refresh(),
                 status,
                 { refresh: props.refresh, instance: props.instance },
-              ),
+              )
+            },
           }
         : {}),
     }),

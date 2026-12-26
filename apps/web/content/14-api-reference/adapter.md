@@ -1239,10 +1239,18 @@ function asyncDataArguments(
 
 ### `fetchKey`
 
-The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it.
+The store key of a `useFetch` call: `$fetch:<METHOD>:<url>` and, when other options identify the request, `:<stable JSON>` of them. The `cookie` and `authorization` request headers are left out, because the key is written into the page payload and the request-bound `$fetch` forwards them itself; every adapter builds its keys with it. A `URLSearchParams` or `FormData` body is written as its pairs; a `Blob`, a stream or a buffer throws [HAMUR_E3087](/errors/HAMUR_E3087).
 
 ```ts
 function fetchKey(url: string, options?: FetchOptions): string
+```
+
+### `isOpaqueBody`
+
+`true` for a body `fetchKey` cannot read: a `Blob`, a stream or a buffer. An adapter that watches the request of a call with its own key compares such a body by identity.
+
+```ts
+function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
 ```
 
 ### `timeView`, `watchTime`, `timeAttributes`, `TIME_PROPS`, `TimeInput`, `TimeView`
@@ -1854,7 +1862,7 @@ type ActionValue<O> = WithoutRedirect<Exclude<O, ActionFailure<any>>> // Without
 
 ### `createFormStatus`, `FormStatus`, `FormStatusStore`, `IDLE_FORM_STATUS`
 
-What `useFormStatus` reads: `createFormStatus()` makes the store of one `Form`. The `Form` passes the `FormData` of each submit it starts to `submitted(formData)` (from the `onSubmit` it registers with `enhance`). `runFunctionForm` reports the post with `track(done, action)`, and `get()` is `{ pending: true, data, action }`, with the form's data and the handler's url as `action`, until it settles, and `IDLE_FORM_STATUS` otherwise. `get()` returns the same object until the status changed. `owner` is where the `useAction` runners called below the form link themselves (`owner.link(id, runner)`, `owner.runners(id)`). `subscribe` hears the tracked posts.
+What `useFormStatus` reads: `createFormStatus()` makes the store of one `Form`. The `Form` passes the `FormData` of each submit it accepted to `submitted(formData)` (from the `call` it registers with `enhance`, which a submit `onSubmit` cancels never reaches); the store drops it when the last running post settles. `runFunctionForm` reports the post with `track(done, action)`, and `get()` is `{ pending: true, data, action }`, with the form's data and the handler's url as `action`, until it settles, and `IDLE_FORM_STATUS` otherwise. `get()` returns the same object until the status changed. `owner` is where the `useAction` runners called below the form link themselves (`owner.link(id, runner)`, `owner.runners(id)`). `subscribe` hears the tracked posts.
 
 ```ts
 function createFormStatus(): FormStatusStore

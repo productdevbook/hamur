@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
-import { libraryGlobFiles, SPECIFIERS } from "./island-imports.ts"
+import { islandImportsStep, islandSpecifiers, libraryGlobFiles } from "./island-imports.ts"
 
 let root = ""
 const at = (file: string) => join(root, file)
@@ -38,8 +38,28 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 
 test("a specifier after a string that ends in the word import is read", () => {
   const code = `import a from "./a.ts"; show("An import", import("./b.ts"), 'from', import('./c.ts'))`
-  const read = [...code.matchAll(SPECIFIERS)].map((found) => found[2]!).filter((specifier) => specifier.startsWith("."))
+  const read = [...islandSpecifiers(code)].filter((specifier) => specifier.startsWith("."))
   expect(read).toEqual(["./a.ts", "./b.ts", "./c.ts"])
+})
+
+test("comments and strings do not import a component of another library", () => {
+  const step = islandImportsStep(hamur())
+  const path = at("app/components/Button.tsx")
+  const run = (source: string) => step.transform("", { path, source } as never)
+  const statement = 'import Chart from "../islands/vue/Chart.vue"'
+  expect(run(`// ${statement}\n/* ${statement} */\nconst example = '${statement}'`)).toBeUndefined()
+  expect(() => run(statement)).toThrow("HAMUR_E1355")
+  expect(() => run('import(/* chart */ "../islands/vue/Chart.vue")')).toThrow("HAMUR_E1355")
+})
+
+test("JSX text in JavaScript does not hide a later island import", () => {
+  const code = `const view = <p>That's it</p>; const load = () => import("./Chart")`
+  expect([...islandSpecifiers(code, "view.js")]).toEqual(["./Chart"])
+})
+
+test("only script code supplies island specifiers in a component", () => {
+  const source = `<template>from "./example"</template><script lang="ts">/* import "./other" */ export {Chart} from "./chart"</script>`
+  expect([...islandSpecifiers(source, "page.vue")]).toEqual(["./chart"])
 })
 
 test("a glob from outside a library folder holds its islands and none of its other files", () => {

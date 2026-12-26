@@ -285,9 +285,18 @@ export const add = defineCommand({
             }),
           )
         const method = values.method
-        file(join(config.serverDir, `${name}.ts`), handlerSource(exportName, values.route, method?.toUpperCase()))
+        const path = join(config.serverDir, `${name}.ts`)
+        const door = join(config.serverDir, "index.ts")
+        if (exportName === "defineHandler" || path === door) {
+          const rule =
+            path === door
+              ? "it is the file that exports the handlers"
+              : "the file imports defineHandler, so the handler cannot take that name"
+          throw new CliError("HAMUR_E0172", diagnostic("HAMUR_E0172", { name: name!, rule }))
+        }
+        file(path, handlerSource(exportName, values.route, method?.toUpperCase()))
         doorLine = {
-          path: join(config.serverDir, "index.ts"),
+          path: door,
           exportName,
           specifier: `./${name}.ts`,
         }

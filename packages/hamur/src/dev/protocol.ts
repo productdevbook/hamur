@@ -43,7 +43,7 @@ export interface ResponseEnd {
   failed?: string
 }
 
-/** Runner → worker: the client of a body that follows its answer went away; the worker cancels it. */
+/** Runner → worker: the client of a request went away; the worker aborts a pending one and cancels a body that follows its answer. */
 export interface CancelResponse {
   cancelResponse: number
 }
