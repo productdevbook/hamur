@@ -12,6 +12,7 @@ import type {
 } from '@hamur/ui-solid/popover'
 import {
   popoverContentClassName,
+  popoverScrollClassName,
   popoverContentPositionerClassName,
   popoverDescriptionClassName,
   popoverHeaderClassName,
@@ -56,7 +57,7 @@ function PopoverContent(
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
-          class={cn(popoverContentClassName, props.class)}
+          class={cn(popoverContentClassName, popoverScrollClassName, props.class)}
           {...rest}
         />
       </PopoverPrimitive.Positioner>

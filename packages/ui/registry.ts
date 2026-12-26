@@ -580,7 +580,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'popover',
-    version: '0.1.7',
+    version: '0.1.8',
     title: 'Popover',
     base: true,
     registryDependencies: ['button'],

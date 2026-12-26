@@ -79,7 +79,9 @@ describe('Popover', () => {
   it('renders the popup with its classes and class last, in its positioner', async () => {
     await renderTemplate(parts, example({ open: true }))
     const popup = await content()
-    expect(classes(popup)).toEqual(classesOf(cn(styles.popoverContentClassName, 'mt-7')))
+    expect(classes(popup)).toEqual(
+      classesOf(cn(styles.popoverContentClassName, styles.popoverScrollClassName, 'mt-7')),
+    )
     expect(classes(popup.parentElement!)).toEqual(
       classesOf(styles.popoverContentPositionerClassName),
     )
