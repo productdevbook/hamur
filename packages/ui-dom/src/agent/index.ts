@@ -506,9 +506,12 @@ function registerBrowserTools(
         (event) => {
           const name = (event as Event & { toolName: string }).toolName
           if (!names.has(name)) return
-          activity.get(name)?.abort()
-          if (type === 'toolactivated') activity.set(name, new AbortController())
-          else activity.delete(name)
+          if (type === 'toolactivated') {
+            if (!activity.has(name)) activity.set(name, new AbortController())
+          } else {
+            activity.get(name)?.abort()
+            activity.delete(name)
+          }
         },
         { signal },
       )
