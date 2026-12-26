@@ -165,3 +165,8 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
   if (wrap) wrappers.set(hooks, wrap)
   return hooks
 }
+
+/** A wrapped hook or an external implementation must be called through its own callHook. */
+export function hookList(hooks: object, name: PropertyKey): readonly Entry[] | undefined {
+  return wrappers.has(hooks) ? undefined : snapshots.get(hooks)?.(name)
+}
