@@ -327,18 +327,15 @@ export class NumberFieldScrubController {
         } finally {
           this.isScrubbing = false
           this.changeScrubbing(false, event)
-          if (event.type === 'pointercancel') {
-            this.pointerDownTarget = null
-            return
-          }
-          params.commit(event)
+          const canceled = event.type === 'pointercancel'
+          if (!canceled) params.commit(event)
 
           // Dispatch a click if no movement happened. While the pointer is locked, the
           // browser targets its click at the lock element instead of the scrub area.
           // Without a lock (WebKit, or a denied request) the native click still arrives,
           // and it is dispatched after pointerup in the same task, so wait one task and
           // only synthesize the click if the native one didn't reach the scrub area.
-          const pointerDownTarget = this.pointerDownTarget
+          const pointerDownTarget = canceled ? null : this.pointerDownTarget
           const input = params.input
           if (!this.didMove && pointerDownTarget != null && input) {
             const MouseEventConstructor = ownerWindow(input).MouseEvent
