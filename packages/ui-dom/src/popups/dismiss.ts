@@ -1,3 +1,4 @@
+import { composingKey } from './event'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
 import { ownerDocument } from '@hamur/ui-utils/owner'
@@ -220,13 +221,8 @@ export class Dismiss {
     if (this.layer < (escapeLayers.get(nativeEvent) ?? 0)) {
       return
     }
-    // Key code 229 indicates that an IME is processing the key event.
-    const isImeKey = nativeEvent.keyCode === 229
+    if (composingKey(nativeEvent, this.compositionEndPendingRef.current)) {
 
-    // Wait until IME is settled. Pressing `Escape` while composing should
-    // close the compose menu, but not the floating element. The ref covers Safari, which fires
-    // `compositionend` before `keydown`; the native event identifies an active composition.
-    if (this.compositionEndPendingRef.current || nativeEvent.isComposing || isImeKey) {
       return
     }
 
