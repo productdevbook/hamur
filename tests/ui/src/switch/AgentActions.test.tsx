@@ -31,6 +31,26 @@ import { CurrencyInput } from '#controls/currency-input'
 import { Button } from '#controls/button'
 describe('agent actions', () => {
   const { render } = createRenderer()
+  it('expires a choice key when its value is reused for a different label', async () => {
+    await render(
+      <Listbox.Root aria-label="City">
+        <Listbox.Item value="a">Oslo</Listbox.Item>
+      </Listbox.Root>,
+    )
+    const agent = createAgent({ allow: () => true })
+    try {
+      const entry = agent.query({ kind: 'listbox' }).entries[0]
+      const value = entry.choices![0].key
+      document.querySelector('[role=option]')!.textContent = 'Paris'
+      const result = await agent.act({
+        steps: [{ ref: entry.ref, action: 'setValue', args: { value } }],
+      })
+      expect(result.ok).toBe(false)
+      expect(agent.query({ kind: 'listbox' }).entries[0].state.value).toBe(entry.state.value)
+    } finally {
+      agent.destroy()
+    }
+  })
   it('keeps nested radio choices in their own group', async () => {
     await render(
       <RadioGroup aria-label="Outer">

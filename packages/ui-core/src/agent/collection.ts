@@ -132,7 +132,7 @@ export function collection(target: Target, reader: PageReader) {
 
 export function catalogs() {
   let serial = 0
-  const keys = new WeakMap<AnyInstance, Map<unknown, string>>()
+  const keys = new WeakMap<AnyInstance, Map<unknown, AgentChoice>>()
   return (target: Target, reader: PageReader) => {
     const values = collection(target, reader)
     if (!values) return
@@ -140,13 +140,17 @@ export function catalogs() {
     const ids = new Map<unknown, string>()
     const byKey = new Map<string, unknown>()
     const choices: AgentChoice[] = []
+    const current = new Map<unknown, AgentChoice>()
     for (const [value, label] of values) {
-      const key = old?.get(value) ?? 'k' + ++serial
+      const prior = old?.get(value)
+      const choice = prior?.label === label ? prior : { key: 'k' + ++serial, label }
+      current.set(value, choice)
+      const { key } = choice
       ids.set(value, key)
       byKey.set(key, value)
-      choices.push({ key, label })
+      choices.push({ ...choice })
     }
-    keys.set(target.instance, ids)
+    keys.set(target.instance, current)
     return { choices, byKey, ids }
   }
 }
