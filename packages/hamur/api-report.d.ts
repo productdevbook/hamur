@@ -13695,6 +13695,12 @@ declare module "hamur/kit" {
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -14214,6 +14220,12 @@ declare module "hamur/kit" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -16042,6 +16054,12 @@ declare module "hamur/kit" {
       readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
+    }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -26740,6 +26758,12 @@ declare module "hamur/adapter" {
       readonly cause: "A file of `public/` answers before the pages, and `index.html` or `<path>.html` stands for the path of a page."
       readonly fix: "Delete the file when it is left from an earlier build tool. Its tags belong in the page's `head` or in `app.head`."
     }
+    readonly HAMUR_E1510: {
+      readonly title: "Two package sources share an output"
+      readonly message: "{first} and {second} both produce {output}"
+      readonly cause: "Two files in `src/lib` or `src/runtime` map to one output file, or two library entries have the same export key."
+      readonly fix: "Rename one of the files so the output paths and export keys are distinct."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -27259,6 +27283,12 @@ declare module "hamur/adapter" {
       readonly message: "useSeoMeta does not know {key}; {hint}"
       readonly cause: "An object passed to `useSeoMeta` contains a key outside `SeoMetaInput`. It can come from a spread or a function."
       readonly fix: "Use a key of `SeoMetaInput` or write the tag with `useHead`."
+    }
+    readonly HAMUR_E3087: {
+      readonly title: "A fetch key cannot be made from the request body"
+      readonly message: "{url}: a fetch key cannot be made from a {type} body; give the call a key"
+      readonly cause: "A `useFetch` call without `key` has a `Blob`, a stream or a buffer as its body. The key tells one request from another, and the content of such a body cannot be read at once."
+      readonly fix: "Pass `key` with a value that differs whenever the body does, such as an id or a checksum of the content."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -29087,6 +29117,12 @@ declare module "hamur/adapter" {
       readonly message: "Unknown key in the redirects JSON: {problem}"
       readonly cause: "An entry of the redirects JSON file has a key beside `from`, `to` and `status`, which nothing reads."
       readonly fix: "Write the key the message names, or remove it."
+    }
+    readonly HAMUR_E0290: {
+      readonly title: "hamur dev stop does not signal process 1"
+      readonly message: "hamur dev runs as process 1, which hamur dev stop does not signal; stop its container"
+      readonly cause: "The dev lock names process 1, as when `hamur dev` is the command of a container, and a signal to it ends the container."
+      readonly fix: "Stop the container, or press Ctrl+C where `hamur dev` runs."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -36043,6 +36079,7 @@ declare module "hamur/adapter" {
   export function isHeld(value: unknown): boolean
   export function isIslandReference(component: unknown): component is IslandComponent
   export function isOnline(): boolean
+  export function isOpaqueBody(body: unknown): body is Blob | ReadableStream | ArrayBuffer | ArrayBufferView
   export function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
   export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boolean
   export function isQueryLocation(to: unknown): to is QueryLocation

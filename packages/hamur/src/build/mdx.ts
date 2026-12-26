@@ -14,7 +14,7 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { mdxPageText } from "./entries-step.ts"
 import { fromRealPath, realPath } from "./paths.ts"
-import { matches, type ChainStep, type StepContext, type TransformOptions } from "./transform-chain.ts"
+import { matches, onTarget, type ChainStep, type StepContext } from "./transform-chain.ts"
 import type { BuildTarget } from "./vfs.ts"
 
 const MDX = /\.mdx$/
@@ -308,9 +308,6 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
   ].join("\n")
   return { module, markdownPage }
 }
-
-const onTarget = (target: TransformOptions["target"], side: BuildTarget): boolean =>
-  target === undefined || target === "both" || target === side
 
 /** Whether `filter` takes the `.mdx` file `path` for its extension: one that also takes the path with another extension is a catch-all. */
 const namesMdx = (filter: RegExp, path: string): boolean =>

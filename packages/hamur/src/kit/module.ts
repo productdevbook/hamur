@@ -383,6 +383,7 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
   const install = installOf(hamur)
   loaded.ran = true
   install.hooks.push(...(module.meta?.hooks ?? []))
+  const started = performance.now()
   const defaults = typeof module.defaults === "function" ? await module.defaults(hamur) : module.defaults
   const options = await validate(loaded, merge(loaded.options, defaults))
   const pageHooks = hookCount(hamur.hooks, "prerender:page")
@@ -394,7 +395,6 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
       hamur.hooks.hook(name as keyof HamurHooks, bind(fn as HookFn) as never)
   }
   const state = kitState(hamur)
-  const started = performance.now()
   const entryInfo = {
     name: loaded.label,
     ...(entry === undefined ? {} : { entry }),
@@ -404,6 +404,8 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
     duration: 0,
   }
   state.modules.push(entryInfo)
+  // a module run by installModule() hands these back to the module that called it
+  const { currentModule, currentEntry, currentFile } = state
   state.currentModule = module.meta?.name
   state.currentEntry = entry ?? module.meta?.name
   state.currentFile = file
@@ -414,9 +416,7 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
       bindingHooks(hamur.hooks, bind, () => withHamur(hamur, () => own(() => module.setup?.(options, hamur)))),
     )
   } finally {
-    delete state.currentModule
-    delete state.currentEntry
-    delete state.currentFile
+    Object.assign(state, { currentModule, currentEntry, currentFile })
   }
   entryInfo.duration = performance.now() - started
   await applyLogSink(hamur)

@@ -323,10 +323,12 @@ export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolea
   return anyLayoutOf(hamur, scan, chain).some(({ reads }) => reads !== undefined)
 }
 
-function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): string[] {
+function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): Map<string, string> {
   const chain = chainOf(hamur.routes, route) ?? [route]
   const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : []), ...chain]
-  return [...new Set(owners.flatMap((owner) => searchNames(owner.reads)))]
+  const files = new Map<string, string>()
+  for (const owner of owners) for (const name of searchNames(owner.reads)) files.set(name, owner.file)
+  return files
 }
 
 /**
@@ -335,7 +337,7 @@ function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord):
  */
 export function entryQueryNames(hamur: HamurContext, route: RouteRecord): string[] {
   const scan = scans.get(hamur)
-  return scan ? queryNamesOf(hamur, scan, route) : []
+  return scan ? [...queryNamesOf(hamur, scan, route).keys()] : []
 }
 
 /** Every chain a URL renders, outermost first; the pages of a slot are none, as they have no layout. */

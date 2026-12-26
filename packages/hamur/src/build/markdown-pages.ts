@@ -22,7 +22,7 @@ import { resolveAsset } from "./assets.ts"
 import { markdownPlugins } from "./markdown-plugins.ts"
 import { QUERY_NAMESPACE } from "./query.ts"
 import { fileLibraries } from "./island-plugins.ts"
-import { matches } from "./transform-chain.ts"
+import { matches, onTarget } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
 import { PROSE_FILE, scanLayeredMarkdownComponents } from "./layers.ts"
@@ -39,7 +39,7 @@ const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
  * parsed document, written under `<buildDir>/markdown` so the adapter's compile plugin reads it as a file, and `meta` from frontmatter.
  * Any other `.md` file is an import, loaded as `markdownImportModule` unless a user transform's `filter.id` matches it (that transform then gets the source); `with { type: "text" }` keeps its source text.
  */
-export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
+export function markdownPagePlugin(hamur: HamurContext, target: BuildTarget): Bun.BunPlugin {
   // Bun loads a file by its real path (`/private/var/…` for a root under `/var/…` on macOS), the routes hold it as the app gave it: each page file by both.
   const pages = (): Map<string, string> => {
     let files = pageFiles.get(hamur.routes)
@@ -67,10 +67,10 @@ export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
       },
     }),
   ]
-  return withImportHooks(loads(hamur, pages), hooks)
+  return withImportHooks(loads(hamur, pages, target), hooks, target)
 }
 
-function loads(hamur: HamurContext, pages: () => Map<string, string>): Bun.BunPlugin {
+function loads(hamur: HamurContext, pages: () => Map<string, string>, side: BuildTarget): Bun.BunPlugin {
   return {
     name: "hamur-markdown-pages",
     setup(build) {
@@ -89,7 +89,12 @@ function loads(hamur: HamurContext, pages: () => Map<string, string>): Bun.BunPl
       build.onLoad({ filter: /\.md$/, namespace: "file" }, async ({ path }) => {
         const page = pages().get(path)
         if (page === undefined) {
-          if (kitState(hamur).transforms.some(({ filter }) => filter?.id && matches(filter.id, path))) return undefined
+          if (
+            kitState(hamur).transforms.some(
+              ({ filter, target }) => onTarget(target, side) && filter?.id && matches(filter.id, path),
+            )
+          )
+            return undefined
           return { contents: await markdownImportModule(hamur, path), loader: "js" }
         }
         if (!hamur.adapter.markdownComponent) return undefined

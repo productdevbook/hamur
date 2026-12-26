@@ -1,3 +1,4 @@
+import { HAMUR_E1510 } from "../shared/diagnostics/build/HAMUR_E1510.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, statSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
@@ -109,8 +110,34 @@ function jsxImportSource(pkg: Json): string {
   return peers.includes("preact") && !peers.includes("react") ? "preact" : "react"
 }
 
+interface OutputFile {
+  file: string
+  target: string
+  key?: string
+}
+
+function outputFiles(files: string[], library: boolean): OutputFile[] {
+  const claimed = new Map<string, string>()
+  const claim = (output: string, file: string) => {
+    const first = claimed.get(output)
+    if (first !== undefined) throw new DiagnosticError(HAMUR_E1510, { first, second: file, output })
+    claimed.set(output, file)
+  }
+  return files.map((file) => {
+    const target = isTranspiled(file) ? outputName(file) : file
+    claim(library ? `dist/${target}` : `dist/runtime/${target}`, file)
+    if (!library || file.includes("/") || (!isScript(file) && !COMPONENT.test(file) && !file.endsWith(".css")))
+      return { file, target }
+    const bare = isScript(file) && !KEPT_SCRIPT.test(file)
+    const stem = target.replace(/\.[cm]?js$/, "")
+    const key = bare ? (stem === "index" ? "." : `./${stem}`) : `./${target}`
+    claim(`exports[${JSON.stringify(key)}]`, file)
+    return { file, target, key }
+  })
+}
+
 /** Writes every file of `srcDir` to the same path in `outDir`: scripts transpiled, components and other files as they are. */
-async function emitTree(srcDir: string, outDir: string, source: string): Promise<string[]> {
+async function emitTree(srcDir: string, outDir: string, source: string, files: OutputFile[]): Promise<void> {
   const transpilers = new Map<string, Bun.Transpiler>()
   const transpile = (loader: "ts" | "tsx" | "jsx", code: string) => {
     let transpiler = transpilers.get(loader)
@@ -125,13 +152,10 @@ async function emitTree(srcDir: string, outDir: string, source: string): Promise
       )
     return transpiler.transformSync(code)
   }
-  const written: string[] = []
-  for (const file of await sourceFiles(srcDir)) {
+  for (const { file, target } of files) {
     const from = join(srcDir, file)
-    let target = file
     let body: string | Bun.BunFile = Bun.file(from)
     if (isTranspiled(file)) {
-      target = outputName(file)
       body = rewriteSpecifiers(
         transpile(file.endsWith("x") ? (file.endsWith("tsx") ? "tsx" : "jsx") : "ts", await Bun.file(from).text()),
         from,
@@ -146,15 +170,13 @@ async function emitTree(srcDir: string, outDir: string, source: string): Promise
           text: rewriteSpecifiers(source.slice(start, end), from),
         })),
       )
-    } else if (KEPT_SCRIPT.test(file)) {
+    } else if (isScript(file)) {
       body = rewriteSpecifiers(await Bun.file(from).text(), from)
     }
     const to = join(outDir, target)
     await mkdir(dirname(to), { recursive: true })
     await Bun.write(to, body)
-    written.push(target)
   }
-  return written
 }
 
 async function declarations(root: string, srcDir: string, outDir: string, out: Out): Promise<void> {
@@ -164,7 +186,7 @@ async function declarations(root: string, srcDir: string, outDir: string, out: O
   const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.tsc
   if (!bin) throw new DiagnosticError("HAMUR_E1446", diagnostic("HAMUR_E1446", { path: typescript }))
   const own = existsSync(join(root, "tsconfig.json"))
-  const config = join(root, "tsconfig.hamur-library.json")
+  const config = join(root, `tsconfig.hamur-library-${crypto.randomUUID()}.json`)
   await writeFile(
     config,
     JSON.stringify({
@@ -192,6 +214,7 @@ async function declarations(root: string, srcDir: string, outDir: string, out: O
         join(root, "dist"),
       ],
     }),
+    { flag: "wx" },
   )
   try {
     const proc = Bun.spawn([process.execPath, join(typescript, bin), "-p", config, "--pretty", "false"], {
@@ -229,6 +252,8 @@ export async function buildModule(rootDir: string, out: Out): Promise<void> {
   if (Object.keys(pkg.dependencies ?? {}).length > 0)
     out(`warning: ${name} has dependencies; first-party modules keep it empty`)
 
+  const runtime = join(root, "src/runtime")
+  const files = existsSync(runtime) ? outputFiles(await sourceFiles(runtime), false) : []
   const dist = join(root, "dist")
   await rm(dist, { recursive: true, force: true })
   const result = await Bun.build({
@@ -242,10 +267,9 @@ export async function buildModule(rootDir: string, out: Out): Promise<void> {
     throw: false,
   })
   if (!result.success) throw new Error(`Bun.build failed for src/module.ts:\n${result.logs.map(String).join("\n")}`)
-  const runtime = join(root, "src/runtime")
   const bundle = join(dist, "module.mjs")
   await writeFile(bundle, rewriteRuntimePaths(await readFile(bundle, "utf8"), runtime))
-  const files = existsSync(runtime) ? await emitTree(runtime, join(dist, "runtime"), jsxImportSource(pkg)) : []
+  await emitTree(runtime, join(dist, "runtime"), jsxImportSource(pkg), files)
   await declarations(root, join(root, "src"), dist, out)
   out(`Built ${name}: dist/module.mjs and ${files.length} runtime ${files.length === 1 ? "file" : "files"}`)
 }
@@ -263,9 +287,11 @@ export async function packageLibrary(dir: string, out: Out): Promise<void> {
   const pkg = await readPackage(root)
   const lib = join(root, "src/lib")
   if (!existsSync(lib)) throw new DiagnosticError("HAMUR_E1447", diagnostic("HAMUR_E1447", {}))
-  const files = await sourceFiles(lib)
+  const files = outputFiles(await sourceFiles(lib), true)
   if (files.length === 0) throw new DiagnosticError("HAMUR_E1448", diagnostic("HAMUR_E1448", {}))
-  const libraries = (["vue", "svelte"] as const).filter((library) => files.some((file) => file.endsWith(`.${library}`)))
+  const libraries = (["vue", "svelte"] as const).filter((library) =>
+    files.some(({ file }) => file.endsWith(`.${library}`)),
+  )
   for (const library of libraries) {
     if (!pkg.peerDependencies?.[library])
       throw new DiagnosticError("HAMUR_E1449", diagnostic("HAMUR_E1449", { library }))
@@ -273,22 +299,16 @@ export async function packageLibrary(dir: string, out: Out): Promise<void> {
 
   const dist = join(root, "dist")
   await rm(dist, { recursive: true, force: true })
-  await emitTree(lib, dist, jsxImportSource(pkg))
+  await emitTree(lib, dist, jsxImportSource(pkg), files)
   await declarations(root, lib, dist, out)
 
   const exportsMap: Record<string, unknown> = {}
-  for (const file of files) {
-    if (file.includes("/")) continue
-    const component = COMPONENT.test(file)
-    if (!isScript(file) && !component && !file.endsWith(".css")) continue
-    const emitted = isTranspiled(file) ? outputName(file) : file
-    const bare = isScript(file) && !KEPT_SCRIPT.test(file)
-    const stem = emitted.replace(/\.[cm]?js$/, "")
-    const key = bare ? (stem === "index" ? "." : `./${stem}`) : `./${emitted}`
+  for (const { file, target: emitted, key } of files) {
+    if (key === undefined) continue
     const types = isScript(file) ? declarationOf(emitted) : undefined
     exportsMap[key] = {
       ...(types && existsSync(join(dist, types)) ? { types: `./dist/${types}` } : {}),
-      ...(libraries.includes("svelte") && (bare || component || KEPT_SCRIPT.test(file))
+      ...(libraries.includes("svelte") && (isScript(file) || COMPONENT.test(file))
         ? { svelte: `./dist/${emitted}` }
         : {}),
       default: `./dist/${emitted}`,

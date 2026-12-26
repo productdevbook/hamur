@@ -171,6 +171,8 @@ A file imports every name it uses. Hamur adds no import to a file and declares n
 
 `hamur package [dir]` builds `src/lib/` file for file into `dist/` and writes `exports` and `sideEffects` into `package.json`. Scripts are transpiled to `.js`, `.vue` and `.svelte` files are kept as sources for the app's compiler, and `.d.ts` files are written when `typescript` is installed. Each file directly in `src/lib/` becomes an entry with `types`, `svelte` (in a library of `.svelte` files) and `default` conditions, and `sideEffects` is `["**/*.css"]`. A library that holds `.vue` or `.svelte` files needs the library in `peerDependencies`, else the build fails with `package.json needs "vue" in peerDependencies; dist/ holds .vue files`.
 
+Both commands rewrite relative imports in JavaScript files to point to the emitted scripts. Before clearing `dist/`, they check for two sources that would write the same file. `hamur package` also checks for duplicate export keys. Either conflict stops the command and names both sources ([HAMUR_E1510](/errors/HAMUR_E1510)). Declaration generation uses a temporary TypeScript config and leaves existing configs in place.
+
 @include samples/modules/package.sh
 
 Nothing registers a library's components: the app imports them by package path, `import { Badge } from "ui-lib"`, as in [Imports](#imports). A layer is published as its folder; neither command is needed for one.

@@ -13,12 +13,13 @@ export interface FormsState {
   readonly baseURL: string
   readonly paths: InterceptContext["paths"]
   readonly matchPage: InterceptContext["matchPage"]
+  readonly hashed: boolean
   pageURL(): URL
   startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<unknown>
 }
 
 export function createForms(state: FormsState) {
-  const { root, roots, baseURL, paths, matchPage, pageURL, startNavigation } = state
+  const { root, roots, baseURL, paths, matchPage, hashed, pageURL, startNavigation } = state
   let submitting = 0
   let nativeSubmit: Event | undefined
   const submitted = <T>(run: Promise<T>): Promise<T> => {
@@ -42,10 +43,12 @@ export function createForms(state: FormsState) {
       baseURL,
       paths,
       matchPage,
+      hash: hashed,
     })
     if (!decision.intercept) {
       const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target")
-      if (!event.defaultPrevented && (!target || target === "_self")) nativeSubmit = event
+      if (decision.reason !== "method" && !event.defaultPrevented && (!target || target === "_self"))
+        nativeSubmit = event
       return
     }
     event.preventDefault()
@@ -62,9 +65,11 @@ export function createForms(state: FormsState) {
     }
     const action = new URL(decision.action)
     action.search = urlEncoded(formData).toString()
+    // A `file:` URL is no navigation target, so under the hash history the app path is.
+    const to = hashed ? `${action.pathname}${action.search}${action.hash}` : action.href
     void submitted(
       startNavigation(
-        action.href,
+        to,
         { replace: decision.replace, ...navigationOptions((name) => submitOption(form, submitter, name)) },
         "form",
       ),

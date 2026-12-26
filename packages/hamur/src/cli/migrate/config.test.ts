@@ -22,6 +22,32 @@ const after = (plan: Awaited<ReturnType<typeof planConfigs>>, file: string) =>
   plan.changes.find((change) => posix(change.file).endsWith(file))?.after
 
 describe("planConfigs", () => {
+  test("a list with code after its bracket is left to do by hand", async () => {
+    const root = await tree({
+      "hamur.config.ts":
+        'export default defineConfig({ modules: ["@hamur/seo"].concat(extra), extends: ["./a"].filter(Boolean) })\n',
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows.map((row) => row.reason)).toEqual([
+      "extends is not an array literal; rewrite it by hand",
+      "modules is not an array literal; rewrite it by hand",
+    ])
+    expect(after(plan, "/hamur.config.ts")).toContain('modules: ["@hamur/seo"].concat(extra)')
+    expect(after(plan, "/hamur.config.ts")).toContain('extends: ["./a"].filter(Boolean)')
+  })
+
+  test("a block whose names the config function does not take stays with a row", async () => {
+    const root = await tree({
+      "hamur.config.ts":
+        'export default defineConfig(({ dev }) => ({ $production: { preset: "node" }, $env: { staging: { ssr: false } } }))\n',
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows.map((row) => row.reason)).toEqual([
+      "the config function does not take test; move $production by hand",
+      "the config function does not take mode; move $env by hand",
+    ])
+  })
+
   test("modules, their options keys, extends and blocks become one use list and a config function", async () => {
     const root = await tree({
       "hamur.config.ts": [

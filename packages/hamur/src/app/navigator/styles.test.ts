@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import type { Navigator } from "./index.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import {
   CSS,
@@ -33,8 +33,10 @@ function cssNavigator(
   update: (route: string) => void,
   extraRoutes: LazyRoute[] = [],
   cssURL: (key: string) => Promise<string | undefined> = async (key) => CSS[key],
+  navigation?: NavigatorOptions["navigation"],
 ) {
   navigator = makeNavigator({
+    ...(navigation ? { navigation } : {}),
     root,
     routes: [...routes, ...extraRoutes],
     layouts: { default: async () => ({ default: "layout" }) },
@@ -299,6 +301,31 @@ test("a navigation that stops removes the stylesheets it added and keeps the pag
   expect(seen).toEqual([])
   expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/index.css"])
 })
+
+test.each(["an onNavigate hook", "pendingMinMs"])(
+  "a navigation given up while it waits for %s removes the stylesheets it added",
+  async (wait) => {
+    const dom = installHead([{ href: "/root.css" }, { href: "/layout.css" }, { href: "/index.css" }])
+    const seen: string[] = []
+    const hang: LazyRoute = { name: "hang", path: "/hang", children: [], component: () => new Promise(() => {}) }
+    const css = async (key: string) => (key === "route/held" ? "/held.css" : CSS[key])
+    const navigation = { pendingMs: 1, pendingMinMs: 500 }
+    const nav = cssNavigator((route) => void seen.push(route), [hang, page("held", "/held")], css, navigation)
+    const sheet = wait === "pendingMinMs" ? "/held.css" : "/plain.css"
+    const hook = Promise.withResolvers<void>()
+    if (wait === "an onNavigate hook") nav.onNavigate(() => hook.promise)
+    const first = nav.navigate(wait === "pendingMinMs" ? "/held" : "/plain")
+    await Bun.sleep(10)
+    if (wait === "pendingMinMs") expect(nav.get().pending).toBe(true)
+    dom.find(sheet).fire("load")
+    await idle()
+    void nav.navigate("/hang")
+    hook.resolve()
+    await first
+    expect(seen).toEqual([])
+    expect(dom.hrefs()).not.toContain(sheet)
+  },
+)
 
 test("a stylesheet lookup that fails on a prefetch is not kept: the navigation asks again and links the page's stylesheets", async () => {
   const dom = installHead([

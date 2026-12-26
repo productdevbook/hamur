@@ -12,7 +12,7 @@ import {
   registersServiceWorker,
   registrationEntries,
   unregistersServiceWorker,
-  UNREGISTER_WORKER,
+  unregisterWorker,
 } from "./service-worker.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -277,11 +277,31 @@ describe("registration and dev", () => {
     expect(await readFile(join(own.root, ".output/public/sw.js"), "utf8")).toContain("sw-marker")
   }, 120_000)
 
-  test("the unregistering worker skips waiting, deletes the hamur-* caches and unregisters", () => {
-    expect(UNREGISTER_WORKER).toContain("skipWaiting()")
-    expect(UNREGISTER_WORKER).toContain(`name.startsWith("hamur-")`)
-    expect(UNREGISTER_WORKER).toContain("self.registration.unregister()")
-  })
+  test("the unregistering worker skips waiting, deletes the caches of its app and unregisters", async () => {
+    const own = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/shop/" }, serviceWorker: { generate: "unregister" } }));`,
+    )
+    const scope = createPrecacheScope()
+    let unregistered = false
+    Object.assign(scope.scope.registration, { unregister: async () => void (unregistered = true) })
+    for (const [name, file] of [
+      ["hamur:/shop/:a", "/shop/x.js"],
+      ["hamur:/shop/:a:answers", "/shop/"],
+      ["hamur:/:a", "/_hamur/x.js"],
+      ["hamur-1111111111111111", "/_hamur/x.js"],
+      ["hamur-2222222222222222", "/shop/_hamur/x.js"],
+      ["hamur-2222222222222222-answers", "/shop/"],
+      ["other-cache", "/shop/_hamur/x.js"],
+    ] as const)
+      scope.stores.set(name, new Map([[`http://localhost${file}`, new Response("")]]))
+    new Function("self", unregisterWorker(await createContext({ rootDir: own.root })))(scope.scope)
+    await scope.dispatch("install")
+    await scope.dispatch("activate")
+    expect(scope.skipped).toBe(true)
+    expect([...scope.stores.keys()].toSorted()).toEqual(["hamur-1111111111111111", "hamur:/:a", "other-cache"])
+    expect(unregistered).toBe(true)
+  }, 60_000)
 })
 
 describe("serviceWorker.generate", () => {
@@ -299,7 +319,7 @@ describe("serviceWorker.generate", () => {
     )
   }, 60_000)
 
-  test("precache writes sw.js that installs hamur-<revision> with the build's files and the home page, answers offline, and deletes other hamur-* caches", async () => {
+  test("precache writes sw.js that installs hamur:<baseURL>:<revision> with the build's files and the home page, answers offline, and deletes the app's other caches", async () => {
     const { root } = await app(
       { "public/robots.txt": "User-agent: *\n", "public/big.bin": "x".repeat(64) },
       generated("precache"),
@@ -313,11 +333,11 @@ describe("serviceWorker.generate", () => {
 
     const scope = createPrecacheScope({ "/robots.txt": "User-agent: *\n", "/big.bin": "x".repeat(64) })
     new Function("self", text)(scope.scope)
-    scope.stores.set("hamur-old", new Map())
+    scope.stores.set("hamur:/:old", new Map())
     scope.stores.set("other-cache", new Map())
     await scope.dispatch("install")
-    const [name] = [...scope.stores.keys()].filter((key) => key !== "hamur-old" && key !== "other-cache")
-    expect(name).toMatch(/^hamur-[0-9a-f]{16}$/)
+    const [name] = [...scope.stores.keys()].filter((key) => key !== "hamur:/:old" && key !== "other-cache")
+    expect(name).toMatch(/^hamur:\/:[0-9a-f]{16}$/)
     const cached = [...scope.stores.get(name!)!.keys()].map((key) => new URL(key).pathname)
     expect(cached).toContain("/robots.txt")
     expect(cached).toContain("/")
@@ -372,8 +392,8 @@ describe("serviceWorker.generate", () => {
   test("unregister writes the unregistering worker without app/sw.ts, and the registration script unregisters", async () => {
     const { root } = await app({}, generated("unregister"))
     await build(await createContext({ rootDir: root }))
-    expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).toBe(UNREGISTER_WORKER)
     const hamur = await createContext({ rootDir: root })
+    expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).toBe(unregisterWorker(hamur))
     expect(unregistersServiceWorker(hamur)).toBe(true)
     expect(registersServiceWorker(hamur)).toBe(false)
   }, 60_000)

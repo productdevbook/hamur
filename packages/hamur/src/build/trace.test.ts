@@ -61,6 +61,13 @@ test("nested steps lie inside their parent, sorted by start and then by the long
   ])
 })
 
+test("the Bun builds of the trim phase are bun steps too", async () => {
+  const trace = createTrace(clock(1, 2, 3, 4, 5))
+  await trace.step("trim/bun-build", async () => {})
+  await trace.step("trim/bun-build-native", async () => {})
+  expect(trace.events().map(({ cat }) => cat)).toEqual(["bun", "bun"])
+})
+
 test("add records a phase that did not run with dur 0, and phasesOf reads the phases in their order", () => {
   const trace = createTrace(clock(50, 50))
   trace.add("output", 30.04, 41.26)

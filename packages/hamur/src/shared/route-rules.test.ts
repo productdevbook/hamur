@@ -1087,6 +1087,15 @@ test("the redirects file is answered before the route rules, by its decoded path
   expect((await get("/a%20b")).status).toBe(308)
 })
 
+test("an encoded slash of a redirects from is part of its segment, not a separator", async () => {
+  const get = fetchOf({}, new Map([[redirectKey("/items/a/b", true), { to: "/two", status: 302 }]]))
+  expect((await get("/items/a/b")).status).toBe(302)
+  expect((await get("/items/a%2Fb")).status).not.toBe(302)
+  const keys = ["/items/a/b", "/items/a%2Fb", "/items/a%252Fb"].map((path) => redirectKey(path, true))
+  expect(new Set(keys).size).toBe(3)
+  expect(redirectKey("/items/a%2fb", true)).toBe(keys[1]!)
+})
+
 test("a redirects file from that is a file of the output fails the build", async () => {
   const app = await createApp(
     {

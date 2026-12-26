@@ -268,6 +268,59 @@ describe("the trace", () => {
     }
   })
 
+  const installed = async (packages: Record<string, Record<string, unknown>>) => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    for (const [dir, manifest] of Object.entries(packages)) {
+      await mkdir(join(root, dir), { recursive: true })
+      await writeFile(join(root, dir, "package.json"), JSON.stringify(manifest))
+    }
+    return root
+  }
+  const versionAt = async (root: string, dir: string) =>
+    (JSON.parse(await readFile(join(root, "out/node_modules", dir, "package.json"), "utf8")) as { version: string })
+      .version
+
+  test("a named package takes the top place before another one's copy of it", async () => {
+    const root = await installed({
+      "node_modules/a": { name: "a", version: "1.0.0", dependencies: { b: "2" } },
+      "node_modules/a/node_modules/b": { name: "b", version: "2.0.0" },
+      "node_modules/b": { name: "b", version: "1.0.0" },
+    })
+    try {
+      await traceExternals(root, join(root, "out"), ["a", "b"], [])
+      expect(await versionAt(root, "b")).toBe("1.0.0")
+      expect(await versionAt(root, "a/node_modules/b")).toBe("2.0.0")
+      expect(JSON.parse(await readFile(join(root, "out/package.json"), "utf8"))).toEqual({
+        type: "module",
+        dependencies: { a: "1.0.0", b: "1.0.0" },
+      })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test("peer dependencies are traced from the package that declares them, an optional one only when installed", async () => {
+    const root = await installed({
+      "node_modules/host": {
+        name: "host",
+        version: "1.0.0",
+        peerDependencies: { needed: "2", "extra-there": "1", "extra-gone": "1" },
+        peerDependenciesMeta: { "extra-there": { optional: true }, "extra-gone": { optional: true } },
+      },
+      "node_modules/host/node_modules/needed": { name: "needed", version: "2.0.0" },
+      "node_modules/needed": { name: "needed", version: "1.0.0" },
+      "node_modules/extra-there": { name: "extra-there", version: "1.0.0" },
+    })
+    try {
+      await traceExternals(root, join(root, "out"), ["host"], [])
+      expect(await versionAt(root, "needed")).toBe("2.0.0")
+      expect(await versionAt(root, "extra-there")).toBe("1.0.0")
+      expect(existsSync(join(root, "out/node_modules/extra-gone"))).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test("a dependency in a different version is nested below the package that needs it, and scoped packages are copied", async () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
     const write = (file: string, content: string) =>

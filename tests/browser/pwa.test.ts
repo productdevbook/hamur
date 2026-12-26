@@ -66,7 +66,7 @@ browserDescribe("@hamur/pwa manifest and icons", () => {
       "an active service worker",
     )
     await page.waitFor(
-      () => page.evaluate<boolean>(`caches.keys().then((names) => names.some((name) => name.startsWith("hamur-")))`),
+      () => page.evaluate<boolean>(`caches.keys().then((names) => names.some((name) => name.startsWith("hamur:")))`),
       Boolean,
       "the precache",
     )

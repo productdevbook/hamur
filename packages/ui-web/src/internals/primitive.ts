@@ -829,6 +829,7 @@ class PartElement extends Base {
   }
 
   formDisabledCallback(disabled: boolean) {
+    if (this.#config.hooks?.disabledByItems) return
     // The element's own `disabled` is its option already; this is a disabled `<fieldset>`.
     const fieldset = disabled && !this.hasAttribute('disabled')
     if (fieldset === this.#formDisabled) return
@@ -847,7 +848,7 @@ class PartElement extends Base {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)
         ? parse(descriptor, this.getAttribute(kebab(key)))
-        : this.#values[key]
+        : (this.#instance.options as Props)[defaultKey(key)]
       ;(this.#pending ??= {})[key] = value ?? descriptor.default
     }
     if (keys.length) this.#flush()
@@ -1100,6 +1101,7 @@ export interface PartHooks {
   target?(host: HTMLElement): HTMLElement | null | undefined
   /** A group root that is its Field's control through its own link: its root links no control. */
   groupField?: boolean
+  disabledByItems?: boolean
   /**
    * The part's commit (its `watchProps`) runs a microtask after its evaluation is written, once the
    * parts inside it read what changed: a Form focuses its first invalid field after the fields

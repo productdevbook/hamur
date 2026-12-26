@@ -1,3 +1,4 @@
+import { parse, stringify } from "../shared/serialize.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { createError } from "./error.ts"
 import { cutStreams } from "./function-stream.ts"
@@ -31,7 +32,11 @@ export function serverLiveStub<I = unknown, O = unknown>(id: string, options: St
   return handlerOf<I, O>(
     (...args: unknown[]) => {
       const [input, init] = [args[0], args[1] as HandlerInit | undefined]
-      const query = sharedLiveQuery(asyncDataKey({ id }, input), (signal) => liveValues(id, input, signal, options))
+      // Each connection reads the input the key was made from: the caller's object may have changed since.
+      const text = stringify(input, "input")
+      const query = sharedLiveQuery(asyncDataKey({ id }, input), (signal) =>
+        liveValues(id, parse(text), signal, options),
+      )
       return init?.signal ? signalledQuery(query, init.signal) : query
     },
     id,
