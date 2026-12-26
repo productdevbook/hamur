@@ -1866,7 +1866,7 @@ export function applySchedulerGrabKey(
             minDuration: model.snapDuration,
           })
   } else if (action.type === 'days') {
-    next = moveSchedulerEvent(range, 0, action.delta)
+    next = moveSchedulerEvent(range, 0, model.rtl ? -action.delta : action.delta)
   } else if (action.type === 'edge') {
     const start = toSchedulerMinutes(range.start)
     const end = toSchedulerMinutes(range.end)

@@ -1,4 +1,4 @@
-import { createApp, createSSRApp, h, nextTick, ref } from 'vue'
+import { createApp, createSSRApp, h, KeepAlive, nextTick, ref } from 'vue'
 import type { VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,6 +151,25 @@ describe('FocusTrap: the idioms of the FocusTrap before the primitive', () => {
     active.value = false
     await flush()
     expect(document.activeElement).toBe(outside)
+  })
+
+  it('releases the page while cached by KeepAlive and traps again on return', async () => {
+    const visible = ref(true)
+    const page = { render: () => trap({ modal: true }) }
+    const container = mount(() => [
+      h('button', { 'data-testid': 'outside' }),
+      h(KeepAlive, null, () => (visible.value ? h(page) : null)),
+    ])
+    await flush()
+    const outside = byId(container, 'outside')
+    expect(outside.hasAttribute('inert')).toBe(true)
+    visible.value = false
+    await flush()
+    expect(outside.hasAttribute('inert')).toBe(false)
+    visible.value = true
+    await flush()
+    expect(outside.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).toBe(byId(container, 'first'))
   })
 
   it('makes the rest of the page inert while modal, and leaves it alone with modal false', async () => {

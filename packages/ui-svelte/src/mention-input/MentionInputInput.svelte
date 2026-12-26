@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { textarea } from '../textarea-autosize/textareaRender.svelte'
   import Part from '../internals/Part.svelte'
   import {
     useBaseUiId,
@@ -50,11 +51,5 @@
     },
   )
 </script>
-
-<!-- A `textarea` of its own: the server writes only a `value` outside the spread as the text. -->
-{#snippet textarea({ children: _, value, defaultValue, ...props }: Record<string, any>)}<textarea
-    {...props}
-    value={value ?? defaultValue}
-  ></textarea>{/snippet}
 
 <Part {part} tag="textarea" />

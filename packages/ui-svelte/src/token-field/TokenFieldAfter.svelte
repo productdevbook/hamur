@@ -3,6 +3,7 @@
   import { handleHiddenInputInvalid, styleToString } from '@hamur/ui-core'
   import type { AnyInstance } from '@hamur/ui-core/primitive/index'
   import type { ComboboxRuntime } from '@hamur/ui-dom/popups/comboboxRuntime'
+  import { textarea } from '../textarea-autosize/textareaRender.svelte'
   import Part from '../internals/Part.svelte'
   import { useFieldContext } from '../internals/internals.svelte'
   import { usePart } from '../internals/primitive.svelte'
@@ -47,12 +48,6 @@
     presence: false,
   })
 </script>
-
-<!-- A `textarea` of its own: the server writes only a `value` outside the spread as the text. -->
-{#snippet textarea({ children: _, value, defaultValue, ...props }: Record<string, any>)}<textarea
-    {...props}
-    value={value ?? defaultValue}
-  ></textarea>{/snippet}
 
 <Part part={hidden} tag="textarea" /><Part part={status} tag="div" /><Part
   part={tokenStatus}

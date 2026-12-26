@@ -44,6 +44,7 @@ import {
   isHeld,
   slotEventTypes as typesOf,
   targetsOf,
+  textareaContent,
 } from '@hamur/ui-dom/primitive/index'
 import type { Unbind } from '@hamur/ui-dom/primitive/index'
 
@@ -330,7 +331,6 @@ export function usePart(
   const own: Props = {}
   const dflt = !isServer && (tag === 'input' || tag === 'textarea') && isDefaultValue(instance)
   for (const name of source.names) {
-    // `checked` is a property of the element: the empty string would read as false.
     Object.defineProperty(own, dflt && name === 'value' ? 'prop:defaultValue' : name, {
       enumerable: true,
       get: () => {
@@ -339,10 +339,10 @@ export function usePart(
           : ariaValue(name, props[name] ?? props[fromSolidName(name)])
         if (author !== undefined && name !== 'aria-describedby') return author
         if (name === 'aria-hidden' && name in props) return undefined
-        if (name === 'tabindex') return numberOf(source.attr(name))
-        return name === 'checked' && tag === 'input'
-          ? source.attr(name) !== undefined
-          : source.attr(name)
+        const value = source.attr(name)
+        if (name === 'tabindex') return numberOf(value)
+        if (name === 'checked' && tag === 'input') return value !== undefined
+        return isServer && tag === 'textarea' && name === 'value' ? textareaContent(value) : value
       },
     })
   }

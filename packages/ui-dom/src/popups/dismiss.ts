@@ -148,6 +148,7 @@ export class Dismiss {
   // An adapter that delegates element events to the document (Svelte) delivers the same key press to
   // both the element handler and the document listener, because `stopPropagation` does not stop
   // other listeners on the same node. React and Vue stop it before it reaches the document.
+  private layer = 0
   private handledEscapeEvents = new WeakSet<Event>()
 
   private touchStateRef = {
@@ -216,6 +217,9 @@ export class Dismiss {
 
     const { escapeKey: escapeKeyBubbles } = normalizeProp(bubbles)
     const nativeEvent = native(event) as KeyboardEvent
+    if (this.layer < (escapeLayers.get(nativeEvent) ?? 0)) {
+      return
+    }
     // Key code 229 indicates that an IME is processing the key event.
     const isImeKey = nativeEvent.keyCode === 229
 
@@ -316,6 +320,7 @@ export class Dismiss {
       return this.clearInsideReactTree
     }
 
+    this.layer = layer
     storeContext.escapeKeyBubbles = escapeKeyBubbles
     storeContext.outsidePressBubbles = outsidePressBubbles
 
@@ -733,11 +738,7 @@ export class Dismiss {
             true,
           ),
           addEventListener(doc, 'keydown', (event) =>
-            afterRouted(event, () => {
-              if (layer >= (escapeLayers.get(event) ?? 0)) {
-                this.closeOnEscapeKeyDown(event)
-              }
-            }),
+            afterRouted(event, () => this.closeOnEscapeKeyDown(event)),
           ),
           addEventListener(doc, 'compositionend', handleCompositionEnd),
         ),
