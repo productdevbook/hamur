@@ -2148,4 +2148,12 @@ export const registry: RegistryEntry[] = [
     base: true,
     parts: ['column', 'column-label', 'indicator', 'item'],
   }),
+  styleItem({
+    name: 'repeater',
+    title: 'Repeater',
+    base: true,
+    cva: true,
+    parts: ['add', 'handle', 'item', 'list', 'move-button', 'remove', 'undo'],
+    registryDependencies: ['button'],
+  }),
 ]

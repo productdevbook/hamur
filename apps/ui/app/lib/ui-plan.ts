@@ -47,6 +47,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'combobox',
       'autocomplete',
       'field',
+      'repeater',
       'number-field',
       'password-input',
       'masked-input',

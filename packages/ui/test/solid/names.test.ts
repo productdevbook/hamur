@@ -104,6 +104,7 @@ const baseUiOnly = [
   'search-highlight',
   'truncated-text',
   'wheel-picker',
+  'repeater',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in
@@ -246,6 +247,7 @@ describe('Solid names', () => {
                 (part !== 'Handle' ||
                   component === 'ImageCropper' ||
                   component === 'ImageCompare' ||
+                  component === 'Repeater' ||
                   component === 'SortableList'),
             )
           : ['Root']

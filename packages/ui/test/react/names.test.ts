@@ -103,6 +103,7 @@ const baseUiOnly = [
   'search-highlight',
   'truncated-text',
   'wheel-picker',
+  'repeater',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no
@@ -210,6 +211,7 @@ describe('React names against shadcn base-vega', () => {
                 (part !== 'Handle' ||
                   component === 'ImageCropper' ||
                   component === 'ImageCompare' ||
+                  component === 'Repeater' ||
                   component === 'SortableList'),
             )
           : ['Root']

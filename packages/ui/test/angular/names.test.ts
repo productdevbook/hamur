@@ -98,6 +98,7 @@ const hamurUiOnly = [
   'search-highlight',
   'truncated-text',
   'wheel-picker',
+  'repeater',
 ]
 
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
