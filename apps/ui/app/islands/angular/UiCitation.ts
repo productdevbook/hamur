@@ -82,5 +82,5 @@ export default class Example {
     { id: 'wcag', title: 'WCAG 2.2', href: 'https://www.w3.org/TR/WCAG22/' },
   ]
   readonly pair = ['html', 'wcag']
-  readonly references = [pair]
+  readonly references = [this.pair]
 }
