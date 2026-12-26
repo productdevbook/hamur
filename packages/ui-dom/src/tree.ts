@@ -65,7 +65,13 @@ import { isEditableTarget } from './editable-target'
 import { watchItemMoves } from './document-order'
 import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
 import { LiveStatus } from './live-status'
-import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
+import {
+  ChildLoader,
+  checkRange,
+  countChecked,
+  selectAllBranches,
+  toggleBranch,
+} from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import {
   defineOptions,
@@ -1286,12 +1292,12 @@ export class TreeController {
     if (!target || params.readOnly || params.disabled) {
       return
     }
-    if (!this.effects.anchor) {
-      this.effects.anchor = { value: target.value, baseValue: toArray(params.getValue()) }
-    }
-    const anchorIndex = rows.findIndex((row) => this.matches(row.value, this.effects.anchor!.value))
+    const anchor = (this.effects.anchor ??= {
+      value: target.value,
+      baseValue: toArray(params.getValue()),
+    })
+    const anchorIndex = rows.findIndex((row) => this.matches(row.value, anchor.value))
     const commit = (next: unknown[]) => {
-      const anchor = this.effects.anchor
       if (this.commitValue(next, target.node, reason, event)) this.effects.stage(next, anchor)
     }
     const data = getTreeRowSelectionData(rows)
@@ -1299,14 +1305,14 @@ export class TreeController {
       const from = Math.min(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
       const to = Math.max(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
       const items = data.itemValues.slice(from, to + 1).filter((_, i) => !data.disabled[from + i])
-      this.loader.select(checkRange(items, this.effects.anchor.baseValue), commit, (entry) =>
+      this.loader.select(checkRange(items, anchor.baseValue), commit, (entry) =>
         this.needsLoad(entry),
       )
       return
     }
     commit(
       getListboxRangeValue({
-        baseValue: this.effects.anchor.baseValue,
+        baseValue: anchor.baseValue,
         itemValues: data.itemValues,
         disabled: data.disabled,
         anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
@@ -1326,15 +1332,10 @@ export class TreeController {
       if (this.getParams().disallowEmptySelection && !next.length) return
       if (!this.commitValue(next, undefined, 'keyboard', event)) return
       this.effects.stage(next, null, () => {
-        const count = params.cascade
-          ? (() => {
-              const model = this.getSnapshot().model
-              const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, next))
-              return model.nodes.filter((node) => states.get(node) === 'checked').length
-            })()
-          : snapshot.rows.filter((row) =>
-              createTreeValueMatcher(next, params.isItemEqualToValue)(row.value),
-            ).length
+        const current = this.getSnapshot()
+        const count = current.checked
+          ? countChecked(current)
+          : current.rows.filter((row) => current.selected(row.value)).length
         this.announceEvent(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
       })
     }

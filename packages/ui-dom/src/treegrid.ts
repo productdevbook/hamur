@@ -50,7 +50,13 @@ import {
   isCellElement,
 } from './cell-controls'
 import { hasTextSelectionIn, isInsideControl } from './surface-press'
-import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
+import {
+  ChildLoader,
+  checkRange,
+  countChecked,
+  selectAllBranches,
+  toggleBranch,
+} from './child-loader'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'
@@ -1287,16 +1293,10 @@ export class TreegridController {
     this.loader.select(checkRange(items, anchor.baseValue), (value) => {
       if (this.getParams().commit(value, reason, event)) {
         this.selection.effects.stage(value, anchor, () =>
-          this.announce({ type: 'selectedCount', count: this.countChecked(value) }),
+          this.announce({ type: 'selectedCount', count: countChecked(this.getSnapshot()) }),
         )
       }
     })
-  }
-
-  private countChecked(value: readonly unknown[]) {
-    const model = this.getSnapshot().model
-    const states = getTreeCheckedStates(model, normalizeTreeCascadeValue(model, value))
-    return model.nodes.filter((node) => states.get(node) === 'checked').length
   }
 
   private selectAll(reason: TreegridCommitReason, event: Event) {
@@ -1313,7 +1313,7 @@ export class TreegridController {
       if (latest.disallowEmptySelection && !next.length) return
       if (!latest.commit(next, reason, event)) return
       this.selection.effects.stage(next, null, () => {
-        const count = this.countChecked(next)
+        const count = countChecked(this.getSnapshot())
         this.announce(count === 0 ? { type: 'clearedAll' } : { type: 'selectedAll', count })
       })
     })

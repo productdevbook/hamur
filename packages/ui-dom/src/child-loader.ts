@@ -62,6 +62,14 @@ export function checkRange(items: unknown[], base: unknown[]): SelectionAction {
   }
 }
 
+export function countChecked({ checked }: { checked: ReadonlyMap<TreeNode, string> | null }) {
+  let count = 0
+  checked?.forEach((state) => {
+    if (state === 'checked') count++
+  })
+  return count
+}
+
 export const selectAllBranches: SelectionAction = (current, loaded) => {
   if (!loaded) return toggleTreeCheckedAll(current)
   const roots = current.model.roots.map((root) => root.value)
