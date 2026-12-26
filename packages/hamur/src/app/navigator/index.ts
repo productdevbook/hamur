@@ -42,7 +42,7 @@ import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../sh
 import { linkOf, type LinkElement } from "../anchor.ts"
 import { resolveRelative, setLinkCheck } from "../link.ts"
 import { createLinkCheck } from "../link-check.ts"
-import { matchRoute } from "../route-paths.ts"
+import { matchRoute, matchRoutePath } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
 import { hasRouteMiddleware, middlewareAdditions, runMiddleware } from "../middleware.ts"
 import { hasHook, watchHooks } from "../../hooks/index.ts"
@@ -1564,7 +1564,12 @@ export function createNavigator({
   app.error = errorStore
   cleanups.push(setRenderFailureHandler(app, (error) => renderFailure(error, pageURL())))
 
-  const lookup = createRouteLookup(named, baseURL, matchPath)
+  const lookup = createRouteLookup(named, baseURL, (pathname) => {
+    const path = discovery && stripBase(pathname, baseURL)
+    if (path === undefined || !discovery?.unread(path)) return matchPath(pathname)
+    const match = matchRoutePath(path)
+    return match && { path, params: match.params, chain: [match] }
+  })
   const masked = (options: NavigateOptions): NavigateOptions =>
     options.mask === undefined ? options : { ...options, mask: checkedTarget(options.mask) }
   function checkedViewTransition(value: unknown): void {

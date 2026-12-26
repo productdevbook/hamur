@@ -6,6 +6,7 @@ import {
   type RouteMatch,
 } from "../adapter/types.ts"
 import { createRouter, expandOptional } from "../router/index.ts"
+import { matching, strictMismatch } from "./page-base.ts"
 import { deciding } from "./deciding.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
@@ -193,21 +194,7 @@ export interface TableMatch {
   canonical?: string
 }
 
-/** `app.caseSensitive` and `app.trailingSlash: "strict"`. */
-export interface RouteMatching {
-  caseSensitive: boolean
-  strict: boolean
-}
-
-let matching: RouteMatching = { caseSensitive: true, strict: false }
-
-/** Set by `createAppHandler` and the client `start` before they build a table; every page table built after it matches so. */
-export function setRouteMatching({
-  caseSensitive = true,
-  trailingSlash,
-}: { caseSensitive?: boolean; trailingSlash?: string } = {}): void {
-  matching = { caseSensitive, strict: trailingSlash === "strict" }
-}
+export { setRouteMatching, type RouteMatching } from "./page-base.ts"
 
 /** The route rules' `appLayout` and `scripts` of a path below `app.baseURL` (`matchAppRule` over the server's or the client path list's table). */
 export type AppRuleOf = (path: string) => AppRule
@@ -342,7 +329,7 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   return {
     match(pathname) {
       const path = stripBase(pathname, baseURL)
-      if (path === undefined || (strict && path.length > 1 && path.endsWith("/"))) return undefined
+      if (path === undefined || strictMismatch(path, strict)) return undefined
       const match = router.match(path)
       if (!match) return undefined
       const { chain, alias } = match.data
