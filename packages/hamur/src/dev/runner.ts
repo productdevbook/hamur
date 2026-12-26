@@ -763,7 +763,10 @@ async function startDev(
     if (firstRequest) {
       firstRequest = false
       served(server.url)
-      void hamur.hooks.callHook("dev:ready", { url: server.url.href }).catch(report)
+      void hamur.hooks
+        .callHook("dev:ready", { url: server.url.href })
+        .catch(report)
+        .then(() => processes.start())
     }
     const blocked = blockedHost(incoming, hosts)
     if (blocked !== undefined) {
@@ -1553,7 +1556,6 @@ async function startDev(
   const parts: DevParts = { hamur, shell, fetch: respond, websocket, stale: () => stale, close }
   if (embedded || !server) {
     if (kitState(hamur).restartRequested && !stale) await kitState(hamur).restart!()
-    processes.start()
     return parts
   }
   const url = isWildcardHost(hostname) ? `${server.url.protocol}//localhost:${server.port}/` : server.url.href

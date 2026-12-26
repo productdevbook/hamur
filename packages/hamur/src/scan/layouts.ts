@@ -5,6 +5,7 @@ import { oldFileError } from "./page-modules.ts"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { exportedNames, misplacedExportError, ScanError } from "./pages.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
+import { metaName } from "./page-meta.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -75,21 +76,15 @@ export async function scanAppRoot({
   return undefined
 }
 
-/** Layout names written as `layout: "<name>"` in page sources that no layout file provides. */
+/** The `meta.layout` of each page that no layout file provides. */
 export async function unknownLayouts(routes: RouteRecord[], layouts: Layout[], rootDir: string): Promise<string[]> {
   const known = new Set(layouts.map((layout) => layout.name))
   const warnings: string[] = []
   const visit = async (records: RouteRecord[]) => {
     for (const route of records) {
-      const source = pageSourceOf(
-        route.file,
-        await Bun.file(route.file).text(),
-        slashPath(relative(rootDir, route.file)),
-      )
-      for (const match of source.matchAll(LAYOUT_NAME)) {
-        if (!known.has(match[2]!))
-          warnings.push(diagnostic("HAMUR_W1190", { file: slashPath(relative(rootDir, route.file)), name: match[2]! }))
-      }
+      const shown = slashPath(relative(rootDir, route.file))
+      const name = metaName(route.file, await Bun.file(route.file).text(), "layout", shown)
+      if (name && !known.has(name)) warnings.push(diagnostic("HAMUR_W1190", { file: shown, name }))
       await visit(route.children)
     }
   }
@@ -154,8 +149,18 @@ export async function unusedLayouts(
       for (const [index, file] of group.entries()) consume(file, texts[index]!)
     }
   }
-  await scan(pages, (file, text) => source(file, pageSourceOf(file, text, slashPath(relative(rootDir, file)))))
-  await scan(configs, source)
+  const meta = (file: string, text: string) => {
+    const name = metaName(file, text, "layout", slashPath(relative(rootDir, file)))
+    if (name) used.add(name)
+  }
+  await scan(pages, (file, text) => {
+    source(file, pageSourceOf(file, text, slashPath(relative(rootDir, file))))
+    meta(file, text)
+  })
+  await scan(configs, (file, text) => {
+    source(file, text)
+    meta(file, text)
+  })
   await scan(new Set([...middlewareFiles, ...imported]), (_, text) => names(text))
   return layouts
     .filter((layout) => !used.has(layout.name))

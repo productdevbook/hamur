@@ -124,8 +124,12 @@ const metaStart = (code: string): number | undefined => literalStart(code, "meta
 
 /** The top-level keys of the object that `export const meta = { … }` holds in transpiled code, each with the code from its terminating `:`, `,`, `}` or `(`; a spread has the key `...`. */
 export function metaEntries(code: string): Array<{ key: string; rest: string }> {
-  let at = metaStart(code)
-  if (at === undefined) return []
+  const at = metaStart(code)
+  return at === undefined ? [] : entriesAt(code, at)
+}
+
+/** The keys of the object literal that `code` opens just before `at`, as `metaEntries` gives them. */
+function entriesAt(code: string, at: number): Array<{ key: string; rest: string }> {
   const entries: Array<{ key: string; rest: string }> = []
   let depth = 1
   let entry = true
@@ -237,6 +241,30 @@ export function literalOf(rest: string): Literal | undefined {
   if (!rest.startsWith(":")) return undefined
   const found = literalAt(rest, 1)
   return found && /^\s*[,}]/.test(rest.slice(found.end)) ? found.value : undefined
+}
+
+/**
+ * What `meta.<key>` of a page or folder config names: its string, the `name` of its object form, or `false`; undefined when
+ * the file sets none, or not as a literal.
+ */
+export function metaName(
+  file: string,
+  source: string,
+  key: "layout" | "document",
+  shown = file,
+): string | false | undefined {
+  let found: string | false | undefined
+  for (const code of transpiledScripts(file, source, shown)) {
+    const entry = metaEntries(code).findLast((each) => each.key === key)
+    if (!entry) continue
+    const object = /^:\s*\{/.exec(entry.rest)
+    const rest = object
+      ? entriesAt(entry.rest, object[0].length).findLast((each) => each.key === "name")?.rest
+      : entry.rest
+    const value = rest === undefined ? undefined : literalOf(rest)
+    found = typeof value === "string" || value === false ? value : undefined
+  }
+  return found
 }
 
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
