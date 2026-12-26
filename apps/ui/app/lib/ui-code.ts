@@ -147,6 +147,39 @@ const members = (literal: string) =>
     return m ? [[m[1], m[2]]] : []
   })
 
+const sizedParts: Record<string, string> = {
+  card: 'Card',
+  avatar: 'Avatar',
+  switch: 'Switch',
+  select: 'SelectTrigger',
+  'native-select': 'NativeSelect',
+  'alert-dialog': 'AlertDialogContent',
+  'toggle-group': 'ToggleGroup',
+}
+
+export function styledOptions(name: string, fw: string): Look[] {
+  if (name === 'chart') {
+    const part = 'ChartContainer'
+    return [
+      { part, prop: 'config', values: ['ChartConfig'], initial: 'required' },
+      { part, prop: 'data', values: ['ChartDatum[]'], initial: fw === 'angular' ? '[]' : 'required' },
+      { part, prop: 'index', values: ['string'], initial: 'required' },
+    ]
+  }
+  const part = sizedParts[name]
+  if (!part) return []
+  const values = ['default', 'sm']
+  if (name === 'avatar' || name === 'toggle-group') values.push('lg')
+  const rows = [{ part, prop: 'size', values, initial: 'default' }]
+  if (name === 'toggle-group') {
+    rows.push(
+      { part, prop: 'variant', values: ['default', 'outline'], initial: 'default' },
+      { part, prop: 'spacing', values: ['number'], initial: '2' },
+    )
+  }
+  return rows
+}
+
 /** The looks of an item, from the `cva` calls of its files. */
 export function looksOf(files: ShownFile[]): Look[] {
   return files.flatMap(({ content }) =>

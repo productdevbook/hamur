@@ -145,5 +145,6 @@ export function uiPageMarkdown(o: {
       ? `The styled parts pass every prop to the headless part they wrap and add classes. The props, data attributes and keyboard are on ${o.api.label}'s API reference: ${o.api.url}`
       : `${o.title} wraps no headless component of its own: its parts are elements with classes, and their props are the element's.`),
   )
+  if (o.apiText && o.api) lines.push('', o.api.url)
   return lines.join('\n')
 }

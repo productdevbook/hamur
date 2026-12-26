@@ -417,6 +417,23 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'options') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['card','avatar','switch','select','native-select','alert-dialog','toggle-group','chart']) {
+        await visit(fw, id, 768)
+        const table = page.locator('.ui-looks')
+        const text = (await table.allInnerTexts()).join(' ')
+        const terms = id === 'chart' ? ['config','data','index'] : id === 'toggle-group' ? ['size','variant','spacing','outline','2'] : ['size','default','sm']
+        if (terms.some(t => !text.includes(t))) failures.push(fw + ' ' + id)
+        if (process.env.PICTURES) {
+          const part = await table.count() ? table : page.locator('[data-section-id=api] p').first()
+          console.log('PIC ' + (await part.screenshot({type:'jpeg',quality:35})).toString('base64'))
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

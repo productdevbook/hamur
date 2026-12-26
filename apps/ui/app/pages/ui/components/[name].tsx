@@ -27,6 +27,7 @@ import {
   exportedNames,
   importCode,
   looksOf,
+  styledOptions,
   type Look,
   type ProofTools,
   type ShownItem,
@@ -67,7 +68,9 @@ export default function UiComponentPage() {
     <UiLayout counterpart={headless && `/docs/${headless.id}`}>
       {(fw, setFramework) => {
         const item = page.item[fw.id]
-        const looks = item ? looksOf(item.files) : []
+        const options = styledOptions(page.name, fw.id)
+        const looks = item ? [...looksOf(item.files), ...options] : []
+        const looksTitle = options.length ? 'Styled props' : 'Variants and sizes'
         // A component with many looks has a preview of all of them, which stands on the wall.
         const all = `${page.name}-looks`
         const main = hasUiExample(fw.id, all) ? all : page.name
@@ -75,7 +78,7 @@ export default function UiComponentPage() {
           { id: 'installation', label: 'Installation' },
           { id: 'usage', label: 'Usage' },
           ...(item ? [{ id: 'files', label: filesTitle(item) }] : []),
-          ...(looks.length ? [{ id: 'looks', label: 'Variants and sizes' }] : []),
+          ...(looks.length ? [{ id: 'looks', label: looksTitle }] : []),
           { id: 'examples', label: 'Examples' },
           ...examples.map((e): TocItem => ({ id: `ex-${e.id}`, label: e.title, depth: 1 })),
           { id: 'api', label: 'API reference' },
@@ -144,7 +147,7 @@ export default function UiComponentPage() {
                   ))}
                 </Section>
               )}
-              {looks.length > 0 && <Looks looks={looks} />}
+              {looks.length > 0 && <Looks looks={looks} title={looksTitle} />}
               <Section id="examples" title="Examples">
                 {examples.map((e) => (
                   <div key={e.id}>
@@ -174,6 +177,13 @@ export default function UiComponentPage() {
               <Section id="api" title="API reference">
                 {page.prose?.api ? (
                   <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.api, fw.id))) }} />
+                ) : options.length ? (
+                  <p>
+                    See <a href="#looks">styled props</a> for {options[0].part} and its defaults.
+                    {page.headless && (
+                      <> See <a href={withFramework(`/docs/${page.headless}`, fw.id)}>{headless?.label ?? page.title}</a> for behavior and keyboard controls.</>
+                    )}
+                  </p>
                 ) : page.headless ? (
                   <p>
                     The styled parts pass every prop to the headless part they wrap and add classes.
@@ -205,11 +215,11 @@ export default function UiComponentPage() {
 const filesTitle = (item: ShownItem) => (item.files.length === 1 ? 'The file' : 'The files')
 
 /** What each look prop takes. */
-function Looks({ looks }: { looks: Look[] }) {
-  const parts = new Set(looks.map((look) => look.part)).size > 1
+function Looks({ looks, title }: { looks: Look[]; title: string }) {
+  const parts = title === 'Styled props' || new Set(looks.map((look) => look.part)).size > 1
   return (
-    <Section id="looks" title="Variants and sizes">
-      <ScrollBox label="Variants and sizes">
+    <Section id="looks" title={title}>
+      <ScrollBox label={title}>
         <table className="u-tbl ui-looks">
           <thead>
             <tr>
@@ -256,7 +266,9 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
         command: item ? addCommand(fw.id, item.url, page.tools) : null,
         adds: item?.registryDependencies ?? [],
         usage: docsLinks(page.prose?.usage ?? '', fw.id),
-        apiText: docsLinks(page.prose?.api ?? '', fw.id),
+        apiText: docsLinks(page.prose?.api ?? '', fw.id) || styledOptions(page.name, fw.id)
+          .map(({ part, prop, values, initial }) => `${part}.${prop} (${values.join(' | ')}), ${initial}`)
+          .join('\n'),
         importCode: item ? importCode(fw.id, page.name, exportedNames(item.files)) : null,
         example,
         api: headless
