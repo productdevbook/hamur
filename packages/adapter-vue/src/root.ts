@@ -105,9 +105,10 @@ export function rootOf(ctx: Source, parts: RootParts): HamurRoot {
   }
   const painting = createPainting()
   let current = ctx
+  const source = () => current
   return {
     component: {
-      setup: () => () => parts.render(tree.value, painting, () => current),
+      setup: () => () => parts.render(tree.value, painting, source),
     },
     install(app) {
       app.provide(RouteKey, route)

@@ -48,6 +48,7 @@ import { pendingRuns } from "hamur/adapter"
 import { useOptimistic, useResolvedPath, type LinkSlot } from "./index.ts"
 import DefaultErrorPage from "./components/DefaultErrorPage.vue"
 import { AppKey, HeadKey, createRoot } from "./context.ts"
+import { plainState } from "./plain-state.ts"
 import { deepToValue } from "./async-data.ts"
 import type { Handler } from "hamur/adapter"
 import {
@@ -4182,4 +4183,29 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
     keys: ["islands/vue/Toggle", "islands/solid/Badge"],
     connects: [true],
   })
+})
+
+test("copying reactive link state tracks nested objects and array entries", () => {
+  const state = reactive({ filters: [{ page: 1 }] })
+  const copy = computed(() => plainState(state))
+  expect(copy.value.filters[0]?.page).toBe(1)
+  state.filters[0]!.page++
+  expect(structuredClone(copy.value)).toEqual({ filters: [{ page: 2 }] })
+  state.filters.push({ page: 3 })
+  expect(copy.value.filters).toHaveLength(2)
+})
+
+test("Await distinguishes values with the same string representation", async () => {
+  const input = ref<number | string>(0)
+  const app = memoryRenderer.createApp({
+    setup: () => () =>
+      h(Await as never, { resolve: input.value }, { default: ({ value }: { value: unknown }) => h("b", typeof value) }),
+  })
+  const container: MemoryNode = { tag: "body", children: [], parent: null }
+  app.mount(container)
+  expect(serialize(container)).toContain("<b>number</b>")
+  input.value = "0"
+  await nextTick()
+  expect(serialize(container)).toContain("<b>string</b>")
+  app.unmount()
 })
