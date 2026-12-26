@@ -611,3 +611,16 @@ test("startTriggerText passes the files to preload, escaped for a script, and ap
     '(function t(){})("__hamur_start","/e.js","/",null,[{"url":"/e.js","integrity":"sha384-ZQ=="}])',
   )
 })
+
+test("preload links follow first use and keep only nonce-free build chunks", () => {
+  const urls = ["/one?a&b", "/two"]
+  const preloads = new Map<string, string>(urls.map((url) => [url, ""]))
+  const options = { integrity: { "/two": "sha384-two" }, crossOrigin: "anonymous" as const }
+  for (const nonce of [N, undefined, "another", undefined]) {
+    for (const order of [urls, ["/two", "", "/other", ...urls], ["/two"]]) {
+      expect(modulePreloads(order, nonce, { ...options, preloads })).toBe(modulePreloads(order, nonce, options))
+    }
+  }
+  expect([...preloads.keys()]).toEqual(urls)
+  for (const [url, link] of preloads) expect(link).toBe(modulePreloads([url], undefined, options))
+})
