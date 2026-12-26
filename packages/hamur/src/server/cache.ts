@@ -349,8 +349,17 @@ const encoder = new TextEncoder()
 
 const hex = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"))
 
+let shortDigest: ((bytes: Uint8Array) => string) | undefined
+
+export function setShortCacheDigest(digest: typeof shortDigest): void {
+  shortDigest = digest
+}
+
 export async function sha256(text: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))
+  const bytes = encoder.encode(text)
+  // Bound synchronous work by encoded bytes, including for keys supplied by the request.
+  if (shortDigest && bytes.byteLength <= 1024) return shortDigest(bytes)
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
   let result = ""
   for (const byte of digest) result += hex[byte]
   return result
