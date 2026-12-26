@@ -1,6 +1,6 @@
 import type { RequestInput } from "../shared/request-input.ts"
 import { createError, type HamurError } from "../app/error.ts"
-import type { MaybePromise } from "../shared/ready.ts"
+import { pending, type MaybePromise } from "../shared/ready.ts"
 import { ask } from "./answer-mask.ts"
 import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 
@@ -74,6 +74,9 @@ export function withinDeadline<T>(event: HamurEvent, work: MaybePromise<T>): May
 export function withinDeadline<T>(event: HamurEvent, work: MaybePromise<T>): MaybePromise<T> {
   const deadline = eventInternals(event).deadline
   if (!deadline) return work
+  const wait = pending(work)
+  if (!wait && !deadline.passed) return work
+  work = wait ?? work
   const first = Promise.race([work, deadline.expired])
   first.catch((error: unknown) => {
     if (error === deadline.error) void Promise.resolve(work).then(discard, () => {})

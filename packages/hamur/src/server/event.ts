@@ -208,6 +208,8 @@ export interface EventInternals {
   sessionsEnded?: boolean
   /** The app handler gave its answer back: `after()` without earlier after work runs at once. */
   handedOver?: boolean
+  /** A middleware calling next() can still have a synchronous finally to run. */
+  insideNext?: boolean
 }
 
 export interface AnswerMarks {

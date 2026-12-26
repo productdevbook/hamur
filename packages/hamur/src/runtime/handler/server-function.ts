@@ -8,7 +8,7 @@ import { isRedirect, answerFlags, type HamurRedirect } from "../../app/redirect.
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { inputOf, eventInternals, reportError, heldHeaders, markHeaders, type HamurEvent } from "../../server/event.ts"
-import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
+import { spanResult, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { ask } from "../../server/answer-mask.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
@@ -58,7 +58,6 @@ import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse, withSessionHeaders, type SessionHeader } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
-import { isThenable } from "../../shared/ready.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
 import { notesOf } from "./notes.ts"
@@ -123,7 +122,7 @@ export interface ServerFunctionContext extends FunctionInstallers {
   leftOut: (raw: unknown, event: HamurEvent) => boolean
   report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
   normalizeError: (raw: unknown) => HamurError
-  timed: <T>(event: HamurEvent, name: string, work: () => MaybePromise<T>) => Promise<T>
+  timed: <T>(event: HamurEvent, name: string, work: () => MaybePromise<T>) => MaybePromise<T>
   sampledTrace: (event: HamurEvent) => TraceState | undefined
   at: (event: HamurEvent, phase: ErrorPhase) => void
   answerable: (redirect: HamurRedirect, event: HamurEvent, url: URL, called?: boolean) => HamurRedirect
@@ -178,7 +177,7 @@ export function measuredRun<T>(
   const { serverTiming, timed, sampledTrace } = context
   const timedWork = serverTiming ? () => timed(event, "function", work) : work
   const trace = sampledTrace(event)
-  return trace ? inSpan(trace, `function ${label}`, { "hamur.function": label }, timedWork) : timedWork()
+  return trace ? spanResult(trace, `function ${label}`, { "hamur.function": label }, timedWork) : timedWork()
 }
 
 /** One call of a handler; a redirect or `fail()`, thrown or returned, comes back as a value. */
@@ -507,7 +506,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
       const sent = call.sent!
       if (cache) return kept(call, sent.input, cache, (on) => execute(on, sent))
       const value = execute(call.event, sent)
-      return isThenable(value) ? Promise.resolve(value).then((late) => ran(call, late)) : ran(call, value)
+      return value instanceof Promise ? value.then((late) => ran(call, late)) : ran(call, value)
     },
   }
 }
