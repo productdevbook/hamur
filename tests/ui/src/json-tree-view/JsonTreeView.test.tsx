@@ -1210,6 +1210,17 @@ describe.skipIf(!ported)('<JsonTreeView />', () => {
       expect(textOf(valuePart('/name'))).toBe('"Ada"')
     })
 
+    it('marks a Greek search match ending in final sigma', async () => {
+      await render(<Search value={{ word: 'ΚΟΣΜΟΣ' }} initialQuery="κοσμος" />)
+      expect(matching()).toEqual(['/word'])
+      expect(marksOf(valuePart('/word'))).toEqual(['ΚΟΣΜΟΣ'])
+    })
+
+    it('marks the correct text after a decomposed Turkish dotted I', async () => {
+      await render(<Search value={{ word: 'I\u0307zmir' }} initialQuery="zmir" />)
+      expect(marksOf(valuePart('/word'))).toEqual(['zmir'])
+    })
+
     it('marks a matched Key', async () => {
       const app = searchApp()
       await render(<Search app={app} />)
