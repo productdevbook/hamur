@@ -3,9 +3,9 @@ import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { postsSearch, schemaOf, type Query } from "../../../../tests/utils/search.ts"
 import { isHamurError } from "./error.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { toResolvedRoute, resolveSearch, type LazyRoute, type PageModule } from "./routes.ts"
+import { boundaryCatch, toResolvedRoute, resolveSearch, type LazyRoute, type PageModule } from "./routes.ts"
 
-async function resolve(path: string, modules: PageModule[]) {
+async function resolve(path: string, modules: PageModule[], boundary = false) {
   const url = new URL(`http://localhost${path}`)
   const chain: LazyRoute[] = modules.map((_, index) => ({
     name: `r${index}`,
@@ -14,7 +14,8 @@ async function resolve(path: string, modules: PageModule[]) {
     component: async () => ({}),
   }))
   const match = { chain, params: {}, path: url.pathname }
-  return resolveSearch(toResolvedRoute(url, match, modules), modules)
+  if (boundary) chain.at(-1)!.notFound = async () => ({ default: "missing" })
+  return resolveSearch(toResolvedRoute(url, match, modules), modules, boundaryCatch(chain))
 }
 
 const page = (module: Partial<PageModule>): PageModule => ({ default: "x", ...module })
@@ -205,4 +206,14 @@ test("a validator that throws propagates as it is", async () => {
     ]),
   )
   expect(error.message).toBe("boom")
+})
+
+test("a child refusing its params still gives parent reads their validated search", async () => {
+  const child = page({
+    meta: { validate: () => false },
+    search: schemaOf(() => {
+      throw new Error("child ran")
+    }),
+  })
+  expect((await resolve("/p?page=2", [page({ search: postsSearch }), child], true)).search).toEqual({ page: 2 })
 })
