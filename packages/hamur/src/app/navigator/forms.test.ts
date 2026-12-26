@@ -134,6 +134,7 @@ test('a GET form\'s navigation takes each option from the submit button, the for
     baseURL: "/",
     paths: undefined,
     matchPage: undefined,
+    hashed: false,
     pageURL: () => new URL("http://localhost/todos"),
     startNavigation: async (_to, options) => void asked.push(options),
   })
