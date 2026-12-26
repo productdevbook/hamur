@@ -5463,6 +5463,17 @@ describe("answer hooks", () => {
     await stopped()
   })
 
+  test("a render:response hook that throws after locking the body of an earlier hook's Response cancels the adapter's stream", async () => {
+    const { handler, get, stopped } = leakProbe()
+    handler.hooks.hook("render:response", (response) => new Response(response.body, response))
+    handler.hooks.hook("render:response", (response) => {
+      response.body!.getReader()
+      throw new Error("hook locked and failed")
+    })
+    expect((await get()).status).toBe(500)
+    await stopped()
+  })
+
   test("a render:stream hook that returns a stream not built from its input cancels the input: the adapter's stream is cancelled and the deferred timers stop", async () => {
     const { handler, get, stopped } = leakProbe()
     handler.hooks.hook("render:stream", () => streamOf(["<p>own</p>"]))
