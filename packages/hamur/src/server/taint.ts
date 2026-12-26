@@ -6,6 +6,7 @@ import type { TaintCheck } from "../shared/serialize.ts"
 import { requestStore } from "./context.ts"
 import { madeContext, type HamurEvent } from "./event.ts"
 
+const MIN_STRING_LENGTH = 8
 const objects = new WeakMap<object, string>()
 const processStrings = new Map<string, string>()
 const requestStrings = new WeakMap<object, Map<string, string>>()
@@ -19,7 +20,7 @@ let anyTaint = false
 export function taint(value: object | string, message: string): void {
   noteTaint()
   if (typeof value === "string") {
-    if (value.length < 8) throw new DiagnosticError(HAMUR_E2293, {})
+    if (value.length < MIN_STRING_LENGTH) throw new DiagnosticError(HAMUR_E2293, {})
     anyTaint = true
     const context = requestStore()?.event?.context
     let strings = processStrings
@@ -46,6 +47,7 @@ export function taintCheck(event: HamurEvent, dev: boolean): TaintCheck {
   return (value, path) => {
     if (!anyTaint) return
     context ??= madeContext(event)
+    if (typeof value === "string" && value.length < MIN_STRING_LENGTH) return
     const message =
       typeof value === "string"
         ? ((context && requestStrings.get(context)?.get(value)) ?? processStrings.get(value))
