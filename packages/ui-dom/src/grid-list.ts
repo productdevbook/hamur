@@ -264,7 +264,7 @@ export class GridListController {
     return () => {
       const doc = ownerDocument(element)
       const wasFocused = contains(element, activeElement(doc))
-      const previousOrder = this.order.read()
+      const previousOrder = this.order.beforeRemoval(element)
       const meta = getMeta()
       this.registrations.delete(element)
       this.invalidate()

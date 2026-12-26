@@ -71,6 +71,11 @@ export class RegistrationOrder<T extends { element: HTMLElement }> {
     this.version++
   }
 
+  beforeRemoval(element: HTMLElement) {
+    // Cleanup can run after detachment, when only the last view still contains the row.
+    return !element.isConnected && this.cached ? this.cached : this.read()
+  }
+
   read() {
     this.refresh()
     if (this.cached) return this.cached
