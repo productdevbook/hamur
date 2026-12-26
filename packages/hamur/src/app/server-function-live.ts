@@ -11,9 +11,10 @@ async function liveValues(
   id: string,
   input: unknown,
   signal: AbortSignal,
+  headers: Headers,
   options: StubOptions,
 ): Promise<AsyncIterable<unknown>> {
-  const answered = await clientChain(id, input, { signal }, options, undefined, {}, undefined)
+  const answered = await clientChain(id, input, { signal, headers }, options, undefined, {}, undefined)
   if (typeof answered !== "object" || answered === null || !(Symbol.asyncIterator in answered))
     throw createError({ status: 500, message: `${options.label ?? options.url} is live but did not answer a stream` })
   return (async function* () {
@@ -34,8 +35,11 @@ export function serverLiveStub<I = unknown, O = unknown>(id: string, options: St
       const [input, init] = [args[0], args[1] as HandlerInit | undefined]
       // Each connection reads the input the key was made from: the caller's object may have changed since.
       const text = stringify(input, "input")
-      const query = sharedLiveQuery(asyncDataKey({ id }, input), (signal) =>
-        liveValues(id, parse(text), signal, options),
+      const headers = new Headers(init?.headers)
+      const key = asyncDataKey({ id }, input)
+      const entries = [...headers]
+      const query = sharedLiveQuery(entries.length ? JSON.stringify([key, entries]) : key, (signal) =>
+        liveValues(id, parse(text), signal, headers, options),
       )
       return init?.signal ? signalledQuery(query, init.signal) : query
     },
