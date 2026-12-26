@@ -799,6 +799,16 @@ describe('<GridList />', () => {
       expect(row('photo')).toHaveFocus()
     })
 
+    it('leaves Escape to the composing text field', async () => {
+      const { user } = await render(
+        <Files options={{ extra: { photo: <input aria-label="Rename" /> } }} />,
+      )
+      const input = screen.getByRole('textbox', { name: 'Rename' })
+      await user.click(input)
+      await fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+      expect(input).toHaveFocus()
+    })
+
     it('Escape from a text field focuses its row', async () => {
       const { user } = await render(
         <Files options={{ extra: { photo: <input aria-label="Rename" /> } }} />,

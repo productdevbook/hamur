@@ -1,3 +1,4 @@
+import { composingKey } from './popups/event'
 import type { PartNode, PartTree } from '@hamur/ui-core/primitive/index'
 import {
   REASONS,
@@ -931,6 +932,7 @@ export class GridListController {
   }
 
   private handleControlKey(event: GridListKeyboardEvent, entry: Registration, target: Element) {
+    if (composingKey(event)) return
     const params = this.getParams()
     const { key } = event
     const anyModifier = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
