@@ -48,10 +48,16 @@ export function addPreviouslyFocusedElement(element: Element | null | undefined)
 }
 
 export function getPreviouslyFocusedElement(skipHidden?: boolean) {
+  return previousFocus(skipHidden)
+}
+
+function previousFocus(skipHidden?: boolean, doc?: Document) {
   clearDisconnectedPreviouslyFocusedElements()
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref()
-    if (!element || element.matches(':disabled')) continue
+    if (!element || (doc && element.ownerDocument !== doc) || element.matches(':disabled')) {
+      continue
+    }
     // The marker skips elements outside an open popup, such as behind a modal.
     if (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')) {
       return element
@@ -187,7 +193,7 @@ export function getReturnFocusTarget(
     ? previousElement || preferredElement
     : preferredElement || previousElement
 
-  return target || getPreviouslyFocusedElement() || null
+  return target || previousFocus(false, preferred?.ownerDocument ?? previous?.ownerDocument) || null
 }
 
 /** Returns focus without scrolling, showing the focus ring after a keyboard action. */
