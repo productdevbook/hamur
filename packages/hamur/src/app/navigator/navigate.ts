@@ -180,6 +180,8 @@ export function createNavigate(context: NavigateState) {
     createError,
     withBase,
     runMiddleware,
+    commitOnceNavigation,
+    visitOnceNavigation,
     setNavigationTiming,
     assertSameOrigin,
     resolveRedirect,
@@ -597,6 +599,7 @@ export function createNavigate(context: NavigateState) {
     current.signal.addEventListener("abort", endUncommitted)
     run.ended.signal.addEventListener("abort", endUncommitted, { once: true })
     const commitHistory = () => {
+      commitOnceNavigation(app, record.once)
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
       pageReads()?.leave(early)
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
@@ -864,6 +867,7 @@ export function createNavigate(context: NavigateState) {
           state.currentRoute,
           { state: app.state, app, context: navigationContext },
           caught,
+          record.once,
         )
     } catch (error) {
       return failToErrorPage(error)
@@ -904,7 +908,9 @@ export function createNavigate(context: NavigateState) {
     const action = popstate ? "pop" : options.replace ? "replace" : "push"
     const direction = popstate && pop?.hamurIndex !== undefined && pop.hamurIndex < state.index ? "back" : "forward"
     const announcing = !!routeAnnouncer?.enabled && !announceSkipped(options, route, from)
+    const leave = visitOnceNavigation(app, record.once)
     pageHook("page:start", route, { action, startTime: record.started })
+    leave()
     if (announcing) record.announcing = routeAnnouncer!.begin()
 
     const serverPage = match.chain.at(-1)!.serverOnly && !caught.failure ? match.chain.at(-1)! : undefined

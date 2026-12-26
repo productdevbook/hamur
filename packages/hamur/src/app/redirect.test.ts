@@ -274,6 +274,20 @@ describe("navigateTo", () => {
     expect(calls).toEqual([])
   })
 
+  test("a middleware navigateTo keeps its document and replace instructions", async () => {
+    setNavigateTarget(target)
+    const step = () => navigateTo("/login", { document: true, replace: true })
+    const result = await runMiddleware(
+      [{ name: "auth", load: async () => ({ default: step }) }],
+      [],
+      { path: "/", matched: [], meta: {} } as never,
+      undefined,
+      { app: {} } as never,
+    )
+    expect(result).toMatchObject({ to: "/login", document: true, replace: true })
+    expect(calls).toEqual([])
+  })
+
   test("navigateToHref follows an href that already carries the base, and throws it unchanged where nothing navigates", async () => {
     let thrown: unknown
     try {
