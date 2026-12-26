@@ -781,3 +781,38 @@ test("deferred plugin values keep their identity as Map keys and in error data",
   expect(map.get("regular")).toBe(back.price)
   expect(back.error.data).toBe(back.price)
 })
+
+test("a checked mixed graph visits keys before getters and numbers references before reduction", () => {
+  const order: string[] = []
+  const shared = {
+    get name() {
+      order.push("get")
+      return "name value"
+    },
+  }
+  const types = createPayloadTypes()
+  types.reducers.set("Observe", (value) => {
+    if (value === shared) order.push("reduce")
+    return false
+  })
+  const check = (v: object | string, path: () => string) => {
+    if (v === shared || typeof v === "string") order.push(String(v === shared ? "shared" : v) + " " + path())
+  }
+  const graph = { a: shared, b: new Map([[1, shared]]), c: undefined }
+  expect(JSON.parse(stringify(graph, "root", undefined, types, check))).toEqual({
+    a: { name: "name value" },
+    b: ["$M", 1, ["$R", 1]],
+    c: ["$u"],
+  })
+  expect(order).toEqual([
+    "a root",
+    "shared root.a",
+    "reduce",
+    "name root.a",
+    "get",
+    "name value root.a.name",
+    "b root",
+    "c root",
+    "get",
+  ])
+})
