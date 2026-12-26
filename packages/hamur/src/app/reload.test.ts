@@ -11,7 +11,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 let store: Map<string, string>
 let loads: string[]
 let href: string
-const KEYS = ["sessionStorage", "location"] as const
+const KEYS = ["sessionStorage", "location", "history"] as const
 const saved = new Map<string, PropertyDescriptor | undefined>()
 
 const define = (key: string, value: unknown) =>
@@ -33,6 +33,7 @@ beforeEach(() => {
     setItem: (key: string, value: string) => void store.set(key, value),
     removeItem: (key: string) => void store.delete(key),
   })
+  define("history", { replaceState: (_state: unknown, _title: string, url: string) => (href = url) })
   define("location", {
     get href() {
       return href
@@ -281,4 +282,12 @@ describe("a server function answered with Hamur's 409", () => {
       ])
     })
   })
+})
+
+test("a reload updates or clears the current fragment first", () => {
+  reloadApp({ path: "/cart#billing" })
+  expect(href).toBe("http://localhost/cart#billing")
+  reloadApp({ path: "/cart", force: true })
+  expect(href).toBe("http://localhost/cart")
+  expect(loads).toEqual(["reload", "reload"])
 })
