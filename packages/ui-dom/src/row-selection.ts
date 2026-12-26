@@ -3,6 +3,7 @@ import {
   getListboxToggleAllValue,
   getListboxValueAfterPress,
   isListboxItemSelected,
+  isSelectedValueDirty,
 } from '@hamur/ui-core'
 import type { ItemEqualityComparer } from '@hamur/ui-core'
 
@@ -41,7 +42,7 @@ export interface RowSelectionParams<Reason> {
 }
 
 export class RowSelection<Reason> {
-  private anchor: { value: unknown; baseValue: unknown[] } | null = null
+  private anchor: { value: unknown; baseValue: unknown[]; lastValue: unknown[] } | null = null
 
   constructor(private readonly getParams: () => RowSelectionParams<Reason>) {}
 
@@ -57,7 +58,8 @@ export class RowSelection<Reason> {
   /** Makes `value` the anchor unless there is one, with the current selection as the base. */
   ensureAnchor(value: unknown) {
     if (!this.anchor) {
-      this.anchor = { value, baseValue: toArray(this.getParams().getValue()) }
+      const baseValue = toArray(this.getParams().getValue())
+      this.anchor = { value, baseValue, lastValue: baseValue }
     }
   }
 
@@ -104,7 +106,8 @@ export class RowSelection<Reason> {
     if (!params.commit(next.value, reason, event)) {
       return
     }
-    this.anchor = { value, baseValue: toArray(next.value) }
+    const baseValue = toArray(next.value)
+    this.anchor = { value, baseValue, lastValue: baseValue }
     if (!options.silent) {
       params.announce(wasSelected ? { type: 'deselected', value } : { type: 'selected', value })
     }
@@ -115,6 +118,10 @@ export class RowSelection<Reason> {
     const params = this.getParams()
     this.ensureAnchor(view.value(targetIndex))
     const anchor = this.anchor!
+    const current = toArray(params.getValue())
+    if (isSelectedValueDirty(anchor.lastValue, current, params.comparer)) {
+      anchor.baseValue = current
+    }
     const anchorIndex = view.indexOf(anchor.value)
     const next = getListboxRangeValue({
       baseValue: anchor.baseValue,
@@ -125,6 +132,7 @@ export class RowSelection<Reason> {
       comparer: params.comparer,
     })
     if (params.commit(next, reason, event)) {
+      anchor.lastValue = next
       params.announce({ type: 'selectedCount', count: next.length })
     }
   }

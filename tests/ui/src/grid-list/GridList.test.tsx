@@ -1488,6 +1488,18 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['notes', 'photo', 'budget'])
     })
 
+    it('starts a new range from the replacement controlled selection', async () => {
+      const onValueChange = vi.fn()
+      const { user, setProps } = await render(
+        <Files rootProps={{ ...multiple, value: ['report'], onValueChange }} />,
+      )
+
+      await user.click(content('notes'))
+      await setProps({ rootProps: { ...multiple, value: ['slides'], onValueChange } })
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(sorted(onValueChange.mock.calls.at(-1)![0])).toEqual(['notes', 'photo', 'slides'])
+    })
+
     it('Shift+press selects the range from the anchor', async () => {
       const { user } = await render(<Files rootProps={multiple} />)
 
