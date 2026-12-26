@@ -66,6 +66,15 @@ export function stringify(
     !parts && !taint && !deferred && !transport.reducers.size && !types?.reducers.size && isPlainTree(value)
       ? value
       : encodeTree(value, root, parts, types, taint, deferred)
+  return jsonText(tree)
+}
+
+/** A delayed write must use the built-in codec even if a transport was installed since. */
+export function stringifyBuiltIn(value: unknown): string {
+  return jsonText(encodeTree(value, "data", undefined, undefined, undefined, undefined, []))
+}
+
+function jsonText(tree: unknown): string {
   return JSON.stringify(tree).replace(/[<\u2028\u2029]/g, (char) => ESCAPED[char]!)
 }
 
@@ -112,11 +121,11 @@ function encodeTree(
   types: PayloadTypes | undefined,
   taint: TaintCheck | undefined,
   deferred?: DeferredWrite,
+  reducers = [...transport.reducers, ...(types?.reducers ?? [])],
 ): unknown {
   const seen = new Map<object, number>()
   const path: Segment[] = []
   let depth = 0
-  const reducers = [...transport.reducers, ...(types?.reducers ?? [])]
   const reducing = new Map<number, string>()
 
   const where = () => formatPath(root, path.slice(0, depth))
