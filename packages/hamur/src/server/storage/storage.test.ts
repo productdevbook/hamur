@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -866,6 +866,11 @@ for (const [name, make, skip] of drivers) {
         'storage: increment of "huge" needs a safe integer value (got 1152921504606847000)',
       )
       expect(await kv.getItem("huge")).toBe(2 ** 60)
+      await kv.setItem("over", 2 ** 53)
+      await expect(kv.increment("over", -1)).rejects.toThrow(
+        'storage: increment of "over" needs a safe integer value (got 9007199254740992)',
+      )
+      expect(await kv.getItem("over")).toBe(2 ** 53)
     })
 
     timed("increment's ttl applies only when the call creates the key", async () => {
@@ -959,7 +964,7 @@ describe("increment is atomic across instances of a native driver", () => {
     const two = createStorage(redisDriver({ url: redis.url, base }))
     await Promise.all(Array.from({ length: 100 }, (_, i) => (i % 2 ? one : two).increment("count")))
     expect(await one.getItem("count")).toBe(100)
-    expect(redis.commands.filter((command) => command === "INCRBY").length).toBeGreaterThanOrEqual(100)
+    expect(redis.commands.filter((command) => command === "EVAL").length).toBeGreaterThanOrEqual(100)
   })
 
   test("memory: two storages over one driver add 100 concurrently", async () => {
@@ -1117,6 +1122,16 @@ describe("storage metadata details", () => {
     setSystemTime(new Date(Date.now() + 61_000))
     expect(await kv.getMeta("big")).toEqual({})
     setSystemTime()
+  })
+
+  test("a sqlite open that failed is not kept", async () => {
+    const path = join(await tempDir(), "broken.sqlite")
+    await writeFile(path, "not a database".repeat(100))
+    const driver = openSqlite({ path })
+    await expect(driver.getItem("k")).rejects.toThrow()
+    await rm(path)
+    await driver.setItem("k", new Uint8Array([1]))
+    expect(await driver.getItem("k")).toEqual(new Uint8Array([1]))
   })
 
   test("sqlite adds the mtime column to a table made before it", async () => {
