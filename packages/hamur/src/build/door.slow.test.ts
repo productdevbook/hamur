@@ -5,7 +5,7 @@ import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/a
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { chainSignatures, doorFiles, doorTable, unexportedRoutes, unreachedWarning } from "./functions.ts"
+import { chainSignatures, doorFiles, doorModule, doorTable, unexportedRoutes, unreachedWarning } from "./functions.ts"
 import { buildServer } from "./server.ts"
 import { typegen } from "./typegen.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -53,6 +53,42 @@ const run = async (app: FakeApp, target: "client" | "server") =>
       () => "",
       (error: Error) => error.message,
     )
+
+test(
+  "only module-level definitions supply handler routes and warnings",
+  async () => {
+    const app = await appOf({
+      "server/index.ts": `export { list } from "./items";`,
+      "server/items.ts":
+        H +
+        `function preview() {
+      const list = defineHandler({ method: "GET", route: "/preview", handler: () => [] });
+      const draft = defineHandler({ method: "GET", route: "/draft", handler: () => [] });
+    }` +
+        fn("list", "[]", 'method: "GET", route: "/items", '),
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    const { doors } = doorTable(hamur)
+    expect([...doors.values()][0]![0]!.handler.route).toBe("/items")
+    expect(unexportedRoutes(hamur)).toEqual([])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "two exports of one handler use the same client stub",
+  async () => {
+    const { doors } = await table({
+      "server/index.ts": `export { save, oldSave } from "./items";`,
+      "server/items.ts": H + `const save = defineHandler({handler: () => 1}); export { save, save as oldSave };`,
+    })
+    const [file, entries] = [...doors][0]!
+    const client = doorModule(file, entries, "client", "/")
+    expect(client).toContain("export { save as save }")
+    expect(client).toContain("export { save as oldSave }")
+  },
+  LOAD_TIMEOUT,
+)
 
 test(
   "readDoor resolves an extensionless re-export to a .tsx file or a folder's index.tsx",
