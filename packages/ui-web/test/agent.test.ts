@@ -30,15 +30,21 @@ defineAgentSuite('Web Components', {
         </hamur-popover-popup></hamur-popover-positioner></hamur-popover-portal>
       </hamur-popover>`
     container.querySelector('hamur-switch')!.addEventListener('checkedchange', (event) => {
-      const {value,details} = (event as CustomEvent).detail
+      const { value, details } = (event as CustomEvent).detail
       callbacks.onCheckedChange(value, details)
     })
     container.querySelector('hamur-popover')!.addEventListener('openchange', (event) => {
-      const {value,details} = (event as CustomEvent).detail
+      const { value, details } = (event as CustomEvent).detail
       callbacks.onOpenChange(value, details)
     })
     document.body.append(container)
     await flush()
-    return { container, async unmount() {container.remove(); await flush()} }
+    return {
+      container,
+      async unmount() {
+        container.remove()
+        await flush()
+      },
+    }
   },
 })

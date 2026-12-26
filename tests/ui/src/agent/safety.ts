@@ -2,114 +2,141 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAgent, registerTools } from '../../../../packages/ui-dom/src/agent/index'
 import type { Agent } from '../../../../packages/ui-dom/src/agent/index'
 
-export function defineSafetySuite(mount: (fixture: string, root: Element | ShadowRoot) => Promise<() => void>) {
- describe('agent boundaries', () => {
- let agent:Agent
- let host:HTMLElement
- let clear:()=>void
- async function setup(fixture:string,options: Partial<Parameters<typeof createAgent>[0]> = {}) {
- host=document.body.appendChild(document.createElement('div'))
- agent=createAgent({allow:()=>true,...options})
- clear=await mount(fixture,host)
- }
- afterEach(()=>{
- agent?.destroy()
- clear?.()
- host?.remove()
- })
- const change={label:'Control',action:'setChecked',args:{checked:true}}
- it('requires an app policy',()=>{expect(()=>createAgent({} as never)).toThrow(/allow/)})
- it.each(['readonly','controlled'])('rejects a %s switch',async fixture=>{
- await setup(fixture)
- expect((await agent.act({steps:[change]})).ok).toBe(false)
- expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
- })
- it.each(['data-agent-hidden','data-agent-secret','aria-disabled','aria-readonly','inert'])('checks %s again after approval',async mark=>{
- await setup('control',{allow:async()=>{host.querySelector('[role=switch]')!.setAttribute(mark,'true');return true}})
- expect((await agent.act({steps:[change]})).ok).toBe(false)
- expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
- })
- it('keeps secrets, linked labels and validation messages out of results',async()=>{
- await setup('secrets')
- const page=agent.snapshot()
- expect(JSON.stringify(page)).not.toMatch(/canary|1234|payment-card|password-input|otp-field/i)
- expect(agent.query({text:'canary'}).entries).toEqual([])
- expect(page.entries.some(e=>e.label==='Control')).toBe(true)
- })
- it('does not expose files, object options or media',async()=>{
- await setup('objects')
- const page=agent.snapshot()
- expect(page.entries.map(e=>e.kind)).toContain('file-upload')
- for(const entry of page.entries) expect(entry.state).toEqual({})
- })
- it('paginates by bytes and entries and binds cursors to queries',async()=>{
- await setup('large')
- const seen=new Set<string>()
- let page=agent.snapshot()
- expect(page.nextCursor).toBeTruthy()
- expect(agent.query({text:'other',cursor:page.nextCursor}).entries).toEqual([])
- for(;;){
- expect(new TextEncoder().encode(JSON.stringify(page)).length).toBeLessThanOrEqual(8192)
- expect(page.entries.length).toBeLessThanOrEqual(25)
- for(const entry of page.entries)seen.add(entry.ref)
- if(!page.nextCursor)break
- page=agent.snapshot({cursor:page.nextCursor})
- }
- expect(seen.size).toBe(61)
- })
- it('scopes names to the shadow tree and rejects a different document',async()=>{
- await setup('control')
- const shadow=host.attachShadow({mode:'open'})
- const outside=document.createElement('span')
- outside.id='elsewhere'
- outside.textContent='canary'
- host.append(outside)
- const frame=document.createElement('iframe')
- shadow.append(frame)
- const unmount=await mount('shadow',shadow)
- const dispose=await mount('frame',frame.contentDocument!.body)
- try{
- const scoped=createAgent({root:shadow,allow:()=>true})
- expect(scoped.snapshot().entries.map(e=>e.label)).toEqual([''])
- expect(JSON.stringify(agent.snapshot())).not.toMatch(/canary|frame/)
- expect((await scoped.act({steps:[{...change,label:''}]})).ok).toBe(false)
- scoped.destroy()
- }finally{dispose();unmount()}
- })
- it('advertises late mounts and withdraws every registration on conflict',async()=>{
- const signals:AbortSignal[]=[]
- const ready=vi.fn()
- Object.defineProperty(document,'modelContext',{configurable:true,value:{waitForToolsUntil:ready,registerTool:async(tool:any,{signal}:{signal:AbortSignal})=>{
- signals.push(signal)
- if(tool.name==='ui.query')throw new Error('taken')
- }}})
- const early=createAgent({allow:()=>true})
- try{
- const off=registerTools(early,{allow:()=>true})
- await expect(off.ready).rejects.toThrow(/ui.query/)
- expect(signals).toHaveLength(3)
- expect(signals.every(s=>s.aborted)).toBe(true)
- expect(ready).toHaveBeenCalledOnce()
- }finally{early.destroy();delete (document as any).modelContext}
- })
- it('bounds async completion and stops after cancellation',async()=>{
- await setup('pending',{timeout:50})
- const result=await agent.act({steps:[change,change]})
- expect(result.steps).toHaveLength(1)
- expect(result.ok).toBe(false)
- })
- it('reads only public rendered items, with no press on a list',async()=>{
- await setup('items')
- expect(agent.query({text:'Oslo'}).entries[0].items).toEqual(['Oslo'])
- expect(agent.query({text:'canary'}).entries).toEqual([])
- expect(agent.query({kind:'listbox'}).entries[0].press).toEqual([])
- })
- it('keeps dates readable without writing, validation or virtual list side effects',async()=>{
- await setup('form')
- expect(agent.query({kind:'date-field'}).entries[0].state.value).toBe('2024-02-29')
- expect(agent.query({kind:'form'}).entries[0].actions).toEqual([])
- expect(agent.query({text:'City 9999'}).entries).toEqual([])
- expect(agent.query({kind:'virtualizer'}).entries[0].actions).toEqual([])
- })
- })
+export function defineSafetySuite(
+  mount: (fixture: string, root: Element | ShadowRoot) => Promise<() => void>,
+) {
+  describe('agent boundaries', () => {
+    let agent: Agent
+    let host: HTMLElement
+    let clear: () => void
+    async function setup(
+      fixture: string,
+      options: Partial<Parameters<typeof createAgent>[0]> = {},
+    ) {
+      host = document.body.appendChild(document.createElement('div'))
+      agent = createAgent({ allow: () => true, ...options })
+      clear = await mount(fixture, host)
+    }
+    afterEach(() => {
+      agent?.destroy()
+      clear?.()
+      host?.remove()
+    })
+    const change = { label: 'Control', action: 'setChecked', args: { checked: true } }
+    it('requires an app policy', () => {
+      expect(() => createAgent({} as never)).toThrow(/allow/)
+    })
+    it.each(['readonly', 'controlled'])('rejects a %s switch', async (fixture) => {
+      await setup(fixture)
+      expect((await agent.act({ steps: [change] })).ok).toBe(false)
+      expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+    })
+    it.each(['data-agent-hidden', 'data-agent-secret', 'aria-disabled', 'aria-readonly', 'inert'])(
+      'checks %s again after approval',
+      async (mark) => {
+        await setup('control', {
+          allow: async () => {
+            host.querySelector('[role=switch]')!.setAttribute(mark, 'true')
+            return true
+          },
+        })
+        expect((await agent.act({ steps: [change] })).ok).toBe(false)
+        expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+      },
+    )
+    it('keeps secrets, linked labels and validation messages out of results', async () => {
+      await setup('secrets')
+      const page = agent.snapshot()
+      expect(JSON.stringify(page)).not.toMatch(/canary|1234|payment-card|password-input|otp-field/i)
+      expect(agent.query({ text: 'canary' }).entries).toEqual([])
+      expect(page.entries.some((e) => e.label === 'Control')).toBe(true)
+    })
+    it('does not expose files, object options or media', async () => {
+      await setup('objects')
+      const page = agent.snapshot()
+      expect(page.entries.map((e) => e.kind)).toContain('file-upload')
+      for (const entry of page.entries) expect(entry.state).toEqual({})
+    })
+    it('paginates by bytes and entries and binds cursors to queries', async () => {
+      await setup('large')
+      const seen = new Set<string>()
+      let page = agent.snapshot()
+      expect(page.nextCursor).toBeTruthy()
+      expect(agent.query({ text: 'other', cursor: page.nextCursor }).entries).toEqual([])
+      for (;;) {
+        expect(new TextEncoder().encode(JSON.stringify(page)).length).toBeLessThanOrEqual(8192)
+        expect(page.entries.length).toBeLessThanOrEqual(25)
+        for (const entry of page.entries) seen.add(entry.ref)
+        if (!page.nextCursor) break
+        page = agent.snapshot({ cursor: page.nextCursor })
+      }
+      expect(seen.size).toBe(61)
+    })
+    it('scopes names to the shadow tree and rejects a different document', async () => {
+      await setup('control')
+      const shadow = host.attachShadow({ mode: 'open' })
+      const outside = document.createElement('span')
+      outside.id = 'elsewhere'
+      outside.textContent = 'canary'
+      host.append(outside)
+      const frame = document.createElement('iframe')
+      shadow.append(frame)
+      const unmount = await mount('shadow', shadow)
+      const dispose = await mount('frame', frame.contentDocument!.body)
+      try {
+        const scoped = createAgent({ root: shadow, allow: () => true })
+        expect(scoped.snapshot().entries.map((e) => e.label)).toEqual([''])
+        expect(JSON.stringify(agent.snapshot())).not.toMatch(/canary|frame/)
+        expect((await scoped.act({ steps: [{ ...change, label: '' }] })).ok).toBe(false)
+        scoped.destroy()
+      } finally {
+        dispose()
+        unmount()
+      }
+    })
+    it('advertises late mounts and withdraws every registration on conflict', async () => {
+      const signals: AbortSignal[] = []
+      const ready = vi.fn()
+      Object.defineProperty(document, 'modelContext', {
+        configurable: true,
+        value: {
+          waitForToolsUntil: ready,
+          registerTool: async (tool: any, { signal }: { signal: AbortSignal }) => {
+            signals.push(signal)
+            if (tool.name === 'ui.query') throw new Error('taken')
+          },
+        },
+      })
+      const early = createAgent({ allow: () => true })
+      try {
+        const off = registerTools(early, { allow: () => true })
+        await expect(off.ready).rejects.toThrow(/ui.query/)
+        expect(signals).toHaveLength(3)
+        expect(signals.every((s) => s.aborted)).toBe(true)
+        expect(ready).toHaveBeenCalledOnce()
+      } finally {
+        early.destroy()
+        delete (document as any).modelContext
+      }
+    })
+    it('bounds async completion and stops after cancellation', async () => {
+      await setup('pending', { timeout: 50 })
+      const result = await agent.act({ steps: [change, change] })
+      expect(result.steps).toHaveLength(1)
+      expect(result.ok).toBe(false)
+    })
+    it('reads only public rendered items, with no press on a list', async () => {
+      await setup('items')
+      expect(agent.query({ text: 'Oslo' }).entries[0].items).toEqual(['Oslo'])
+      expect(agent.query({ text: 'canary' }).entries).toEqual([])
+      expect(agent.query({ kind: 'listbox' }).entries[0].press).toEqual([])
+    })
+    it('keeps dates readable without writing, validation or virtual list side effects', async () => {
+      await setup('form')
+      expect(agent.query({ kind: 'date-field' }).entries[0].state.value).toBe('2024-02-29')
+      expect(agent.query({ kind: 'form' }).entries[0].actions).toEqual([])
+      expect(agent.query({ text: 'City 9999' }).entries).toEqual([])
+      expect(agent.query({ kind: 'virtualizer' }).entries[0].actions).toEqual([])
+    })
+  })
 }

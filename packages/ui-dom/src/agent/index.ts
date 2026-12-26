@@ -1,6 +1,6 @@
 import { makeEventPreventable, realm } from '@hamur/ui-core'
 import type { BoundPart } from '@hamur/ui-core'
-import { actFor, agentTools, createBridge } from '@hamur/ui-core/agent/index'
+import { lifetimeOf, actFor, agentTools, createBridge } from '@hamur/ui-core/agent/index'
 import type {
   Agent,
   AgentStep,
@@ -9,7 +9,6 @@ import type {
   PageReader,
   ToolAllowRequest,
 } from '@hamur/ui-core/agent/index'
-import { contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { isHeld } from '../primitive/bind'
 
@@ -17,6 +16,7 @@ export { agentTools } from '@hamur/ui-core/agent/index'
 export type {
   Agent,
   AgentEntry,
+  AgentPage,
   AgentPart,
   AgentQuery,
   AgentResult,
@@ -54,7 +54,8 @@ const FROM_CONTENT = new Set([
 ])
 const CONTENT_TAGS = new Set(['BUTTON', 'A', 'SUMMARY', 'OPTION', 'LEGEND', 'CAPTION'])
 
-const fold = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
+const fold = (text: string | null | undefined) =>
+  (text ?? '').slice(0, 1000).replace(/\s+/g, ' ').trim()
 
 /** The element's parent, through a shadow root to its host. */
 const parentOf = (element: Element): Element | null =>
@@ -64,16 +65,19 @@ const parentOf = (element: Element): Element | null =>
 
 const byId = (element: Element, id: string) => {
   const root = element.getRootNode() as Document | ShadowRoot
-  return root.getElementById?.(id) ?? element.ownerDocument.getElementById(id)
+  return root.getElementById?.(id)
 }
 
 /** The accessible name, by the steps of accname 1.2 a component's element needs. */
-function accessibleName(element: Element): string {
+function accessibleName(
+  element: Element,
+  read: (node: Element | null | undefined) => string,
+): string {
   const labelledBy = element.getAttribute('aria-labelledby')
   if (labelledBy) {
     const text = labelledBy
       .split(/\s+/)
-      .map((id) => fold(id && byId(element, id)?.textContent))
+      .map((id) => id && read(byId(element, id)))
       .filter(Boolean)
       .join(' ')
     if (text) return text
@@ -82,66 +86,217 @@ function accessibleName(element: Element): string {
   if (label) return label
   const labels = (element as HTMLInputElement).labels
   if (labels && labels.length) {
-    const text = Array.from(labels, (node) => fold(node.textContent))
+    const text = Array.from(labels, (node) => read(node))
       .filter(Boolean)
       .join(' ')
     if (text) return text
   }
   const role = element.getAttribute('role')
-  if ((role ? FROM_CONTENT.has(role) : CONTENT_TAGS.has(element.tagName)) && element.textContent) {
-    const text = fold(element.textContent)
+  if (role ? FROM_CONTENT.has(role) : CONTENT_TAGS.has(element.tagName)) {
+    const text = read(element)
     if (text) return text
   }
   return fold(element.getAttribute('title'))
 }
 
-/**
- * The page reader (01 · Layers, Page): the marks, accessible names and visibility of the elements
- * the binding runtime bound, and a press through the binding runtime.
- */
-export function createPageReader(): PageReader {
-  return {
-    visible({ el }) {
-      if (!el.isConnected) return false
-      const check = (el as Element & { checkVisibility?: () => boolean }).checkVisibility
-      if (check) return check.call(el)
-      // No layout (jsdom): rendered unless it or an ancestor is not displayed.
-      const view = el.ownerDocument.defaultView!
-      for (let node: Element | null = el; node; node = parentOf(node)) {
-        if (view.getComputedStyle(node).display === 'none') return false
+type Root = Document | Element | ShadowRoot
+
+const credentials = /^(password-input|payment-card|otp-field)(-|$)/
+const sensitiveToken = /(?:^|\s)(?:current-password|new-password|one-time-code|cc-\S+)(?:\s|$)/i
+const sensitive = (el: Element) =>
+  el.matches('input[type=password i]') || sensitiveToken.test(el.getAttribute('autocomplete') ?? '')
+
+function ancestors(el: Element, owners: Map<Element, Element[]>) {
+  const seen = new Set<Element>()
+  const pending = [el]
+  while (pending.length) {
+    const node = pending.pop()!
+    if (seen.has(node)) continue
+    seen.add(node)
+    const parent = parentOf(node)
+    if (parent) pending.push(parent)
+    if (node.assignedSlot) pending.push(node.assignedSlot)
+    const extra = owners.get(node)
+    if (extra) pending.push(...extra)
+  }
+  return seen
+}
+
+export function createPageReader(
+  root: Root | undefined = typeof document === 'undefined' ? undefined : document,
+): PageReader {
+  const doc = root?.ownerDocument ?? root
+  const owners = new Map<Element, Element[]>()
+  const protectedNodes = new WeakSet<Element>()
+  const privateNodes = new Set<Element>()
+  const remember = (records: MutationRecord[]) => {
+    for (const { target, attributeName, oldValue } of records) {
+      if (
+        attributeName === 'type'
+          ? oldValue?.toLowerCase() === 'password'
+          : sensitiveToken.test(oldValue ?? '')
+      )
+        protectedNodes.add(target as Element)
+    }
+  }
+  const observer = root && new MutationObserver(remember)
+  const observe = (node: Node) =>
+    observer?.observe(node, {
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['type', 'autocomplete'],
+    })
+  if (doc) observe(doc)
+  if (root && root !== doc) observe(root)
+  function hideLinked(el: Element) {
+    for (const label of Array.from((el as HTMLInputElement).labels ?? [])) privateNodes.add(label)
+    for (const attr of ['aria-labelledby', 'aria-describedby', 'aria-errormessage']) {
+      for (const id of el.getAttribute(attr)?.split(/\s+/) ?? []) {
+        const node = byId(el, id)
+        if (node) privateNodes.add(node)
       }
-      return true
-    },
-    marks({ el }) {
-      let hidden = false
-      let secret = false
-      let confirm: string | undefined
-      for (let node: Element | null = el; node; node = parentOf(node)) {
-        hidden ||= node.hasAttribute(HIDDEN)
-        secret ||= node.hasAttribute(SECRET)
-        confirm ??= node.getAttribute(CONFIRM) ?? undefined
-        if (process.env.NODE_ENV !== 'production') {
-          for (const { name } of Array.from(node.attributes)) {
-            if (name.startsWith(MARK) && !MARKS.has(name)) {
-              warn(
-                `The attribute \`${name}\` is not an agent mark, so the agent bridge ignores it.`,
-                `Use \`${HIDDEN}\`, \`${SECRET}\` or \`${CONFIRM}\`.`,
-              )
-            }
+    }
+  }
+  const path = (el: Element) => ancestors(el, owners)
+  function inspect(el: Element) {
+    const nodes = path(el)
+    let hidden =
+      !root ||
+      el.ownerDocument !== doc ||
+      !(root === doc || root.contains(el) || Array.from(nodes).some((node) => root.contains(node)))
+    let secret = false
+    let confirm: string | undefined
+    for (const node of nodes) {
+      hidden ||=
+        privateNodes.has(node) ||
+        protectedNodes.has(node) ||
+        sensitive(node) ||
+        node.hasAttribute(HIDDEN)
+      secret ||= node.hasAttribute(SECRET)
+      confirm ??= node.getAttribute(CONFIRM) ?? undefined
+      if (process.env.NODE_ENV !== 'production' && !hidden && !secret) {
+        for (const { name } of Array.from(node.attributes)) {
+          if (name.startsWith(MARK) && !MARKS.has(name)) {
+            warn(
+              `The attribute \`${name}\` is not an agent mark, so the agent bridge ignores it.`,
+              'Use `data-agent-hidden`, `data-agent-secret` or `data-agent-confirm`.',
+            )
           }
         }
       }
-      return { hidden, secret, confirm: confirm === undefined ? undefined : fold(confirm) } as Marks
+    }
+    return {
+      hidden,
+      secret,
+      confirm: confirm === undefined ? undefined : fold(confirm).slice(0, 200),
+    }
+  }
+  function read(el: Element | null | undefined) {
+    if (!el) return ''
+    let result = ''
+    const walk = (node: Element) => {
+      const marks = inspect(node)
+      if (marks.hidden || marks.secret || node.matches('script,style,textarea,input')) return
+      for (const child of Array.from(node.childNodes)) {
+        if (result.length >= 1000) break
+        if (child.nodeType === 3) result += (child.nodeValue ?? '').slice(0, 1000)
+        else if (child.nodeType === 1) walk(child as Element)
+      }
+    }
+    walk(el)
+    return fold(result)
+  }
+  return {
+    dispose() {
+      observer?.disconnect()
+      owners.clear()
+      privateNodes.clear()
     },
-    label: ({ el }) => accessibleName(el),
-    text: ({ el }) => fold(el.textContent),
-    contains: (outer, inner) => contains(outer.el, inner.el),
+    refresh() {
+      owners.clear()
+      privateNodes.clear()
+      if (observer) remember(observer.takeRecords())
+      const trees = new Set<Document | ShadowRoot>()
+      const groups = new Map<BoundPart['instance'], BoundPart[]>()
+      for (const part of realm.parts.keys()) {
+        if (part.el.ownerDocument !== doc || !part.el.isConnected) continue
+        trees.add(part.el.getRootNode() as Document | ShadowRoot)
+        const list = groups.get(part.instance) ?? []
+        list.push(part)
+        groups.set(part.instance, list)
+      }
+      for (const tree of trees) {
+        if (tree !== doc) observe(tree)
+        for (const el of tree.querySelectorAll('input,textarea,select,[autocomplete]')) {
+          if (sensitive(el)) protectedNodes.add(el)
+          if (protectedNodes.has(el)) privateNodes.add(el)
+        }
+      }
+      for (const [instance, parts] of groups) {
+        const anchors = parts
+          .filter((p) => p.slot === 'root' || p.slot === 'trigger')
+          .map((p) => p.el)
+        const denied =
+          credentials.test(instance.primitive.name) || parts.some((p) => protectedNodes.has(p.el))
+        for (const { el, slot } of parts) {
+          if (denied) privateNodes.add(el)
+          if (anchors.length && slot !== 'root') owners.set(el, anchors)
+        }
+      }
+      for (const el of privateNodes) hideLinked(el)
+      for (const [instance, parts] of groups) {
+        for (const { el } of parts) {
+          const { hidden, secret } = inspect(el)
+          if (hidden || secret) hideLinked(el)
+        }
+        if (
+          instance.primitive.name === 'field' &&
+          parts.some(({ el }) => Array.from(privateNodes).some((node) => path(node).has(el)))
+        ) {
+          for (const { el } of parts) privateNodes.add(el)
+        }
+      }
+    },
+    visible({ el }) {
+      if (!el.isConnected || el.ownerDocument !== doc) return false
+      if (el.checkVisibility)
+        return el.checkVisibility({
+          checkVisibilityCSS: true,
+          checkOpacity: true,
+          contentVisibilityAuto: true,
+        })
+      for (const node of ancestors(el, new Map())) {
+        const style = el.ownerDocument.defaultView?.getComputedStyle(node)
+        if (style?.display === 'none' || style?.visibility === 'hidden' || style?.opacity === '0')
+          return false
+      }
+      return true
+    },
+    marks: ({ el }) => inspect(el),
+    label: ({ el }) => accessibleName(el, read),
+    text: ({ el }) => read(el),
+    contains: (outer, inner) => path(inner.el).has(outer.el),
     compare(a, b) {
       if (a.el === b.el) return 0
       return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
     },
-    held: ({ instance, slot, props }) =>
-      isHeld(instance.part(slot as never, props).evaluate(props).state),
+    held({ instance, slot, props, el }) {
+      const state = instance.part(slot as never, props).evaluate(props).state as {
+        readOnly?: boolean
+        pending?: boolean
+      }
+      return (
+        isHeld(state) ||
+        !!state.readOnly ||
+        !!state.pending ||
+        Array.from(path(el)).some((node) =>
+          node.matches(
+            ':disabled,[disabled],[readonly],[inert],[aria-disabled=true],[aria-readonly=true]',
+          ),
+        )
+      )
+    },
     press(part: BoundPart) {
       const view = part.el.ownerDocument.defaultView!
       // Never dispatched: the binding runtime runs the part's handlers as for a click on it.
@@ -149,33 +304,41 @@ export function createPageReader(): PageReader {
       makeEventPreventable(event)
       realm.parts.get(part)?.dispatch(event)
     },
-    settle() {
-      // A frame, then a task: every framework has rendered and bound what the step changed.
-      return new Promise((resolve) => {
-        const done = () => setTimeout(resolve)
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(done)
-        else done()
+    settle(signal) {
+      return new Promise<void>((resolve) => {
+        let frame: number | undefined
+        let task: ReturnType<typeof setTimeout> | undefined
+        const finish = () => {
+          if (frame !== undefined) cancelAnimationFrame(frame)
+          clearTimeout(task)
+          signal.removeEventListener('abort', finish)
+          resolve()
+        }
+        signal.addEventListener('abort', finish)
+        if (signal.aborted) finish()
+        else if (typeof requestAnimationFrame === 'function')
+          frame = requestAnimationFrame(() => {
+            task = setTimeout(finish)
+          })
+        else task = setTimeout(finish)
       })
     },
   }
 }
 
 export interface CreateAgentOptions {
-  /**
-   * Decides each step on a component inside `data-agent-confirm`; without it such a step fails
-   * with "Needs a person".
-   */
-  allow?: ((request: AllowRequest) => boolean | Promise<boolean>) | undefined
-  /** How long `allow` may take, in milliseconds (default 30,000); then the step is refused. */
-  timeout?: number | undefined
+  allow: (request: AllowRequest) => boolean | Promise<boolean>
+  root?: Root
+  timeout?: number
 }
 
-/**
- * The agent bridge for the page: `snapshot`, `query` and `act` over the components on it, through
- * each primitive's `agent.actions` (01 · The primitive, rule 15). Paid only by a page that calls it.
- */
-export function createAgent({ allow, timeout }: CreateAgentOptions = {}): Agent {
-  return createBridge({ reader: createPageReader(), allow, timeout })
+export function createAgent(options: CreateAgentOptions): Agent {
+  if (typeof options?.allow !== 'function') throw new Error('createAgent requires allow')
+  return createBridge({
+    reader: createPageReader(options.root),
+    allow: options.allow,
+    timeout: options.timeout,
+  })
 }
 
 export interface RegisterToolsOptions {
@@ -188,18 +351,14 @@ export interface RegisterToolsOptions {
   prefix?: string | undefined
 }
 
-interface ModelContext {
+interface ModelContext extends EventTarget {
+  waitForToolsUntil?(promise: Promise<void>): void
   registerTool(tool: object, options: { signal: AbortSignal }): Promise<unknown>
 }
 
 // WebMCP's tool name: 1 to 128 ASCII letters, digits, `_`, `-` and `.`.
 const TOOL_NAME = /^[\w.-]{1,128}$/
 
-/**
- * Registers the agent's `snapshot`, `query` and `act` with the browser's agent through WebMCP's
- * `document.modelContext.registerTool` (decision 93), where the browser has it; elsewhere it does
- * nothing. Returns the unregister. Paid only by a page that calls it.
- */
 export function registerTools(agent: Agent, { allow, prefix = 'ui.' }: RegisterToolsOptions) {
   const act = actFor(agent)
   if (typeof allow !== 'function') {
@@ -215,59 +374,128 @@ export function registerTools(agent: Agent, { allow, prefix = 'ui.' }: RegisterT
         '`allow` before each step. Pass the agent createAgent returns.',
     )
   }
-  if (process.env.NODE_ENV !== 'production' && !TOOL_NAME.test(`${prefix}snapshot`)) {
+  if (!TOOL_NAME.test(`${prefix}snapshot`)) {
     throw new Error(
       `Base UI: registerTools got the prefix "${prefix}", which makes tool names WebMCP rejects: ` +
         'a name is 1 to 128 ASCII letters, digits, "_", "-" or ".". Pass a prefix of at most 120 ' +
         'of those characters, such as "shop.".',
     )
   }
+  return registerBrowserTools(agent, act, allow, prefix)
+}
+
+function registerBrowserTools(
+  agent: Agent,
+  act: NonNullable<ReturnType<typeof actFor>>,
+  allow: RegisterToolsOptions['allow'],
+  prefix: string,
+) {
   const controller = new AbortController()
   const context =
     typeof document === 'undefined'
       ? undefined
       : (document as Document & { modelContext?: ModelContext }).modelContext
-  if (context) {
-    const tools = agentTools()
-    const run = {
-      snapshot: () => agent.snapshot(),
-      query: (input: object) => agent.query(input),
-      act: (input: { steps?: AgentStep[] }, options?: { signal?: AbortSignal }) =>
-        act({ steps: input?.steps ?? [] }, { allow, signal: options?.signal }),
-    }
-    for (const tool of [tools.snapshot, tools.query, tools.act]) {
-      const name = `${prefix}${tool.name}`
-      context
-        .registerTool(
+  const off = () => controller.abort()
+  const signal = controller.signal
+  const lifetime = lifetimeOf(agent)
+  if (!context || typeof context.registerTool !== 'function' || lifetime.aborted)
+    return Object.assign(off, { ready: Promise.resolve() })
+  lifetime.addEventListener('abort', off, { once: true, signal })
+  const tools = agentTools()
+  const names = new Set(Object.keys(tools).map((key) => prefix + key))
+  document.addEventListener(
+    'hamur:webmcp-register',
+    (event) => {
+      const name = (event as CustomEvent).detail
+      if (names.has(name)) {
+        off()
+        event.preventDefault()
+      }
+    },
+    { signal },
+  )
+  const activity = new Map<string, AbortController>()
+  for (const type of ['toolactivated', 'toolcancel']) {
+    if ('on' + type in context && typeof context.addEventListener === 'function')
+      context.addEventListener(
+        type,
+        (event) => {
+          const name = (event as Event & { toolName: string }).toolName
+          if (!names.has(name)) return
+          activity.get(name)?.abort()
+          if (type === 'toolactivated') activity.set(name, new AbortController())
+          else activity.delete(name)
+        },
+        { signal },
+      )
+  }
+  const registered = Promise.all(
+    Object.values(tools).map(async (tool) => {
+      const name = prefix + tool.name
+      try {
+        await context.registerTool(
           {
-            ...tool,
             name,
+            description: tool.description,
+            inputSchema: tool.inputSchema,
+            // Web IDL only reads dictionary members the browser supports.
+            get outputSchema() {
+              return tool.outputSchema
+            },
             annotations: {
               readOnlyHint: tool !== tools.act,
               consequentialHint: tool === tools.act,
-              // Labels and text are the page's, which can hold what its users wrote.
               untrustedContentHint: true,
             },
-            execute: async (input: never, options?: { signal?: AbortSignal }) =>
-              run[tool.name as 'act'](input, options),
+            async execute(input: Record<string, unknown>, options?: { signal?: AbortSignal }) {
+              const execution = options?.signal ?? activity.get(name)?.signal
+              const call = execution ? AbortSignal.any([signal, execution]) : signal
+              await ready
+              call.throwIfAborted()
+              if (tool === tools.act)
+                return act({ steps: input?.steps as AgentStep[] }, { allow, signal: call })
+              return tool === tools.query ? agent.query(input) : agent.snapshot(input)
+            },
           },
-          { signal: controller.signal },
+          { signal },
         )
-        .catch((error: { name?: string } | undefined) => {
-          // A permissions policy without `tools`, or an unregister before the browser finished.
-          if (
-            process.env.NODE_ENV !== 'production' &&
-            error?.name !== 'NotAllowedError' &&
-            error?.name !== 'AbortError'
-          ) {
-            warn(
-              `registerTools could not register the tool \`${name}\`: ${String(error)}.`,
-              'A second registerTools call with the same prefix takes a name already registered:',
-              "call the first one's unregister, or pass another `prefix`.",
-            )
-          }
-        })
+      } catch (error) {
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          !['NotAllowedError', 'AbortError'].includes((error as Error)?.name)
+        ) {
+          warn(
+            `registerTools could not register the tool \`${name}\`: ${String(error)}.`,
+            'A second registerTools call with the same prefix takes a name already registered:',
+            "call the first one's unregister, or pass another `prefix`.",
+          )
+        }
+        throw new Error(
+          `WebMCP tool ${name} could not register. All three UI tools were withdrawn.`,
+          { cause: error },
+        )
+      }
+    }),
+  ).then(() => undefined)
+  const ready: Promise<void> = new Promise((resolve, reject) => {
+    const cancel = () => reject(signal.reason)
+    const timer = setTimeout(() => reject(new Error('WebMCP registration timed out')), 10000)
+    signal.addEventListener('abort', cancel, { once: true })
+    registered.then(resolve, reject)
+    if (signal.aborted) cancel()
+    function clear() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
     }
+    signal.addEventListener('abort', clear, { once: true })
+    registered.then(clear, clear)
+  })
+  ready.catch(off)
+  try {
+    if (typeof context.waitForToolsUntil === 'function') context.waitForToolsUntil(ready)
+  } catch (error) {
+    off()
+    throw error
   }
-  return () => controller.abort()
+  return Object.assign(off, { ready })
 }

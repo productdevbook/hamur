@@ -33,7 +33,7 @@ function fakeContext(on: 'document' | 'navigator', result = Promise.resolve<unkn
   return { calls, context }
 }
 
-const newAgent = () => (agent = createAgent({allow}))
+const newAgent = () => (agent = createAgent({ allow }))
 
 afterEach(() => {
   agent?.destroy()
@@ -154,4 +154,50 @@ describe('registerTools', () => {
       'Base UI: registerTools got an agent that createAgent did not make, so it cannot ask `allow` before each step. Pass the agent createAgent returns.',
     )
   })
+})
+
+it('withdraws the trio if a framework tool takes a name later', async () => {
+  const { calls } = fakeContext('document')
+  const off = registerTools(newAgent(), { allow })
+  await off.ready
+  const register = (detail: string) =>
+    document.dispatchEvent(new CustomEvent('hamur:webmcp-register', { cancelable: true, detail }))
+  expect(register('search')).toBe(true)
+  expect(register('ui.act')).toBe(false)
+  expect(calls.every(({ options }) => options.signal.aborted)).toBe(true)
+  expect(register('ui.act')).toBe(true)
+})
+
+it('stops waiting for incomplete registration on teardown', async () => {
+  const { calls } = fakeContext('document', new Promise(() => {}))
+  const off = registerTools(newAgent(), { allow })
+  off()
+  await expect(off.ready).rejects.toMatchObject({ name: 'AbortError' })
+  expect(calls.every(({ options }) => options.signal.aborted)).toBe(true)
+})
+
+it('publishes the output schemas and observes activity when available', async () => {
+  const { calls, context } = fakeContext('document')
+  const target = Object.assign(new EventTarget(), context, {
+    ontoolactivated: null,
+    ontoolcancel: null,
+  })
+  Object.defineProperty(document, 'modelContext', { configurable: true, value: target })
+  const off = registerTools(newAgent(), { allow })
+  await off.ready
+  expect(calls.map((c) => (c.tool as { outputSchema?: object }).outputSchema)).toEqual(
+    Object.values(agentTools()).map((t) => t.outputSchema),
+  )
+  const send = (type: string) =>
+    target.dispatchEvent(Object.assign(new Event(type), { toolName: 'ui.snapshot' }))
+  send('toolactivated')
+  const pending = calls[0].tool.execute({}, {} as never)
+  send('toolcancel')
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  const controller = new AbortController()
+  controller.abort()
+  await expect(calls[0].tool.execute({}, { signal: controller.signal })).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+  off()
 })
