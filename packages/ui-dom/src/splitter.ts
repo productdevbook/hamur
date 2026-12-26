@@ -1,3 +1,4 @@
+import { DragOwner, followDrag } from './hold-drag'
 import {
   REASONS,
   areSplitterValuesEqual,
@@ -97,7 +98,7 @@ export interface SplitterControllerParams {
 }
 
 interface DragSession {
-  pointerId: number
+  owner: DragOwner
   element: HTMLElement
   index: number
   /** The pointer position on the axis at the press. */
@@ -169,7 +170,6 @@ export class SplitterController {
   private expandSizes: SplitterValue = {}
 
   private drag: DragSession | null = null
-  private dragWindow: Window | null = null
 
   private connected = false
   private nameTimeout = new Timeout()
@@ -239,10 +239,6 @@ export class SplitterController {
     }
     const method = on ? 'addEventListener' : 'removeEventListener'
     element[method]('pointerdown', this.handlePointerDown as EventListener)
-    element[method]('pointermove', this.handlePointerMove as EventListener)
-    element[method]('pointerup', this.handlePointerEnd as EventListener)
-    element[method]('pointercancel', this.handlePointerEnd as EventListener)
-    element[method]('lostpointercapture', this.handlePointerEnd as EventListener)
     element[method]('keydown', this.handleKeyDown as EventListener)
     element[method]('dblclick', this.handleDoubleClick as EventListener)
   }
@@ -662,28 +658,24 @@ export class SplitterController {
     const { element } = separator
     event.preventDefault()
     element.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
-    try {
-      element.setPointerCapture(event.pointerId)
-    } catch {
-      // A pointer that is not active (a synthetic one) cannot be captured.
-    }
+    const owner = new DragOwner(event.pointerId)
+    owner.capture(element, this.handlePointerEnd)
+    followDrag(element, owner.signal, this.handlePointerMove, this.handlePointerEnd)
     this.drag = {
-      pointerId: event.pointerId,
+      owner,
       element,
       index: separator.index,
       start: this.axisPoint(event),
       sizes: this.getSizes(),
       value: null,
     }
-    const win = ownerWindow(element)
-    this.dragWindow = win
-    win.addEventListener('blur', this.handleWindowBlur)
+    ownerWindow(element).addEventListener('blur', this.handleWindowBlur, { signal: owner.signal })
     this.getParams().setDragging(element)
   }
 
   private handlePointerMove = (event: PointerEvent) => {
     const drag = this.drag
-    if (!drag || event.pointerId !== drag.pointerId) {
+    if (!drag?.owner.owns(event)) {
       return
     }
     const params = this.getParams()
@@ -708,7 +700,7 @@ export class SplitterController {
   }
 
   private handlePointerEnd = (event: PointerEvent) => {
-    if (this.drag && event.pointerId === this.drag.pointerId) {
+    if (this.drag?.owner.owns(event)) {
       this.endDrag(event)
     }
   }
@@ -722,15 +714,7 @@ export class SplitterController {
   private endDrag(event?: Event) {
     const drag = this.drag!
     this.drag = null
-    this.dragWindow?.removeEventListener('blur', this.handleWindowBlur)
-    this.dragWindow = null
-    try {
-      if (drag.element.hasPointerCapture(drag.pointerId)) {
-        drag.element.releasePointerCapture(drag.pointerId)
-      }
-    } catch {
-      // Already released.
-    }
+    drag.owner.abort()
     const params = this.getParams()
     params.setDragging(null)
     if (event && drag.value) {
@@ -927,8 +911,7 @@ export class SplitterController {
     this.separatorElements.forEach((element) => this.listenToSeparator(element, false))
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
-    this.dragWindow?.removeEventListener('blur', this.handleWindowBlur)
-    this.dragWindow = null
+    this.drag?.owner.abort()
     this.drag = null
     this.nameTimeout.clear()
     this.orderTimeout.clear()

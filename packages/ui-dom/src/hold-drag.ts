@@ -17,7 +17,8 @@ export class DragOwner extends AbortController {
     element.addEventListener(
       'lostpointercapture',
       (event) => {
-        if (event.target === element && this.owns(event as PointerEvent)) cancel(event as PointerEvent)
+        if (event.target === element && this.owns(event as PointerEvent))
+          cancel(event as PointerEvent)
       },
       { signal },
     )
@@ -98,7 +99,7 @@ export class HoldDrag<Data extends object = object> {
   gesture: HoldDragGesture<Data> | null = null
   private readonly holdTimeout = new Timeout()
   private readonly frame = new Frame()
-  private listeners: AbortController | null = null
+  private listeners: DragOwner | null = null
 
   constructor(private readonly params: HoldDragParams<Data>) {}
 
@@ -123,24 +124,15 @@ export class HoldDrag<Data extends object = object> {
       lastY: event.clientY,
     } as HoldDragGesture<Data>
     this.gesture = gesture
-    this.listeners = new AbortController()
+    this.listeners = new DragOwner(event.pointerId)
     const { signal } = this.listeners
     const doc = ownerDocument(capture)
-    doc.addEventListener('pointermove', this.handleMove, { signal })
-    doc.addEventListener('pointerup', this.handleUp, { signal })
-    doc.addEventListener('pointercancel', this.handleCancel, { signal })
-    capture.addEventListener('lostpointercapture', this.handleLostCapture as EventListener, {
-      signal,
-    })
+    followDrag(doc, signal, this.handleMove, this.handleUp, this.handleCancel)
+    this.listeners.capture(capture, this.handleCancel)
     doc.addEventListener('keydown', this.handleKeyDown, { signal, capture: true })
     doc.addEventListener('selectstart', this.handleSelectStart, { signal })
     if (touch) {
       doc.addEventListener('touchmove', this.handleTouchMove, { signal, passive: false })
-    }
-    try {
-      capture.setPointerCapture(event.pointerId)
-    } catch {
-      // A synthetic pointer has no active pointer to capture.
     }
     if (gesture.needsHold) {
       this.holdTimeout.start(this.params.holdDelay(), () => {
@@ -161,13 +153,6 @@ export class HoldDrag<Data extends object = object> {
     this.listeners = null
     this.holdTimeout.clear()
     this.frame.cancel()
-    try {
-      if (gesture.capture.hasPointerCapture?.(gesture.pointerId)) {
-        gesture.capture.releasePointerCapture(gesture.pointerId)
-      }
-    } catch {
-      // Released already.
-    }
     this.gesture = null
     this.params.onEnd?.(gesture)
   }
@@ -220,7 +205,7 @@ export class HoldDrag<Data extends object = object> {
 
   private readonly handleMove = (event: PointerEvent) => {
     const { gesture } = this
-    if (!gesture || event.pointerId !== gesture.pointerId || gesture.canceled) return
+    if (!gesture || !this.listeners?.owns(event) || gesture.canceled) return
     gesture.lastX = event.clientX
     gesture.lastY = event.clientY
     const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
@@ -238,20 +223,16 @@ export class HoldDrag<Data extends object = object> {
 
   private readonly handleUp = (event: PointerEvent) => {
     const { gesture } = this
-    if (!gesture || event.pointerId !== gesture.pointerId) return
+    if (!gesture || !this.listeners?.owns(event)) return
     this.end()
     this.params.onRelease(gesture, event)
   }
 
   private readonly handleCancel = (event: PointerEvent) => {
     const { gesture } = this
-    if (!gesture || event.pointerId !== gesture.pointerId) return
+    if (!gesture || !this.listeners?.owns(event)) return
     this.end()
     this.params.onCancel(gesture, event)
-  }
-
-  private readonly handleLostCapture = (event: PointerEvent) => {
-    if (this.gesture?.started) this.handleCancel(event)
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {

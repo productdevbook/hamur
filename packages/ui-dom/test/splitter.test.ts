@@ -449,6 +449,7 @@ describe('SplitterController', () => {
     it('releases capture without committing on dispose', () => {
       const splitter = setup()
       const separator = splitter.separator()
+      separator.setPointerCapture = vi.fn()
       separator.hasPointerCapture = () => true
       separator.releasePointerCapture = vi.fn()
       separator.dispatchEvent(pointer('pointerdown', 500))

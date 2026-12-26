@@ -1,3 +1,4 @@
+import { DragOwner, followDrag } from './hold-drag'
 import {
   BASE_UI_SWIPE_IGNORE_ATTRIBUTE,
   LEGACY_SWIPE_IGNORE_ATTRIBUTE,
@@ -115,7 +116,7 @@ export interface SwipeActionsApi {
 }
 
 interface Press {
-  readonly pointerId: number
+  readonly owner: DragOwner
   readonly pointerType: string
   readonly startX: number
   readonly startY: number
@@ -134,7 +135,6 @@ interface Press {
     hasStationarySample: boolean
     velocity: { x: number; y: number }
   }
-  stop(): void
 }
 
 const on = (flag: unknown) => (flag ? '' : undefined)
@@ -314,7 +314,7 @@ function createSwipeActionsRuntime(context: {
   const endPress = () => {
     const ended = press
     press = null
-    ended?.stop()
+    ended?.owner.abort()
     if (ended?.swipe === 'claimed') setSwipe(false, null, null)
     return ended
   }
@@ -398,11 +398,7 @@ function createSwipeActionsRuntime(context: {
     current.swipe = 'claimed'
     current.metrics = measure(root)
     clearSelectionWithin(content)
-    try {
-      content.setPointerCapture(current.pointerId)
-    } catch {
-      // A synthetic pointer has no capture.
-    }
+    current.owner.capture(content, cancelPress)
   }
 
   const track = (current: Press, event: PointerEvent) => {
@@ -412,7 +408,7 @@ function createSwipeActionsRuntime(context: {
 
   const pointerMove = (event: PointerEvent) => {
     const current = press
-    if (!current || event.pointerId !== current.pointerId) return
+    if (!current?.owner.owns(event)) return
     if (current.pointerType === 'mouse' && !hasPrimaryMouseButton(event.buttons)) {
       cancelPress()
       return
@@ -435,7 +431,7 @@ function createSwipeActionsRuntime(context: {
 
   const pointerUp = (event: PointerEvent) => {
     const current = press
-    if (!current || event.pointerId !== current.pointerId) return
+    if (!current?.owner.owns(event)) return
     clickTimer.start(CLICK_DELAY, () => (click = null))
     if (current.swipe !== 'claimed' || !current.metrics) {
       endPress()
@@ -637,7 +633,7 @@ function createSwipeActionsRuntime(context: {
     },
     contentPointerDown(event, element) {
       if (press) {
-        if (event.pointerId !== press.pointerId) return
+        if (!press.owner.owns(event)) return
         // The release of the last press never came.
         cancelPress()
       }
@@ -656,31 +652,29 @@ function createSwipeActionsRuntime(context: {
         !matchesWithin(target, element, NO_SWIPE) &&
         !findScrollableAncestor(target, element, 'horizontal') &&
         !shouldIgnoreSwipeForTextSelection(doc, element)
-      const stops = [
-        addEventListener(
-          doc,
-          'pointerdown',
-          (other) => {
-            if (!press || other.pointerId === press.pointerId) return
-            press.canRun = false
-            if (press.metrics) follow(press)
-          },
-          true,
-        ),
-        addEventListener(doc, 'pointermove', pointerMove, true),
-        addEventListener(doc, 'pointerup', pointerUp, true),
-        addEventListener(
-          doc,
-          'pointercancel',
-          (canceled) => {
-            if (canceled.pointerId === event.pointerId) cancelPress()
-          },
-          true,
-        ),
-      ]
+      const owner = new DragOwner(event.pointerId)
+      doc.addEventListener(
+        'pointerdown',
+        (other) => {
+          if (!press || owner.owns(other)) return
+          press.canRun = false
+          if (press.metrics) follow(press)
+        },
+        { capture: true, signal: owner.signal },
+      )
+      followDrag(
+        doc,
+        owner.signal,
+        pointerMove,
+        pointerUp,
+        (canceled) => {
+          if (owner.owns(canceled)) cancelPress()
+        },
+        true,
+      )
       const startTime = getValidTimeStamp(event.timeStamp)
       press = {
-        pointerId: event.pointerId,
+        owner,
         pointerType: event.pointerType,
         startX: event.clientX,
         startY: event.clientY,
@@ -692,9 +686,6 @@ function createSwipeActionsRuntime(context: {
         canRun: true,
         armed: null,
         drag: { lastSample: null, hasStationarySample: false, velocity: { x: 0, y: 0 } },
-        stop: () => {
-          for (const each of stops) each()
-        },
       }
       recordDragSample(press.drag, { x: 0, y: 0 }, startTime)
     },
