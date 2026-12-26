@@ -17,7 +17,8 @@ test('a plain Menu does not include the filter controller', async () => {
         file,
         column.id === 'vue' || column.id === 'angular'
           ? `export { ${parts.map((part) => 'Menu' + part).join(',')} } from ${source}`
-          : `import {Menu} from ${source};` + parts.map((part) => `export const ${part}=Menu.${part}`).join(';'),
+          : `import {Menu} from ${source};` +
+              parts.map((part) => `export const ${part}=Menu.${part}`).join(';'),
       )
       const chunks = await bundle(column.plugins(), { menu: file }, dir, EXTERNAL)
       const code = chunks.map((chunk) => chunk.code).join('')

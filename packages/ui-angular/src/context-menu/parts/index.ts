@@ -2,7 +2,7 @@
 import type { OnInit } from '@angular/core'
 import { Directive, booleanAttribute, input, output } from '@angular/core'
 import type { OptionsOf, PrimitiveOptions, SlotStateOf } from '@hamur/ui-core/primitive/index'
-import { contextMenuPrimitive as PRIMITIVE } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive as PRIMITIVE } from '@hamur/ui-dom/menu-base'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { providePrimitive } from '../../internals/primitive'
 import { injectPopupPart, providePopupRoot } from '../../internals/primitive-popup'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withMenuFilter } from '@hamur/ui-dom/popups/menuRuntime'
   import { provideMenuFilter } from './menuParts.svelte'
   import type { MenuFilterProviderProps } from './types'
 
@@ -7,16 +8,8 @@
    * its items in `Menu.List`. Wrap each searchable submenu in its own provider.
    * Doesn't render its own HTML element.
    */
-  let {
-    filter,
-    value,
-    defaultValue,
-    onValueChange,
-    autoHighlight,
-    locale,
-    children,
-  }: MenuFilterProviderProps = $props()
-  provideMenuFilter(() => ({ filter, value, defaultValue, onValueChange, autoHighlight, locale }))
+  let props: MenuFilterProviderProps = $props()
+  provideMenuFilter(() => withMenuFilter(props))
 </script>
 
-{@render children?.()}
+{@render props.children?.()}

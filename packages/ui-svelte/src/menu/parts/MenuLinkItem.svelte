@@ -4,7 +4,7 @@
   import { useMenuLinkItem } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuLinkItemProps } from '../types'
 
   let { ref = $bindable(null), label, closeOnClick, ...rest }: MenuLinkItemProps & Partial<Omit<SlotPropsOf<typeof primitive, 'linkItem'>, 'key' | 'filterGroup'>> & { ref?: HTMLElementTagNameMap['a'] | null | undefined } = $props()

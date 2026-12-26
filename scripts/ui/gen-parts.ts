@@ -11414,7 +11414,8 @@ const SHARED_MODULES: Record<
     // Its root's elements are defined first, in the same module.
     webModule: 'src/accordion/index.ts',
   },
-  'context-menu': { module: 'menu', tags: 'contextMenuTags', types: 'context-menu' },
+  menu: { module: 'menu-base' },
+  'context-menu': { module: 'menu-base', tags: 'contextMenuTags', types: 'context-menu' },
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
