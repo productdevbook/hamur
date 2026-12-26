@@ -228,7 +228,16 @@ class ScrollLocker {
   timeoutLock = new Timeout()
   timeoutUnlock = new Timeout()
 
-  acquire(referenceElement: Element | null) {
+  acquire(referenceElement: Element | null): () => void {
+    const doc = ownerDocument(referenceElement)
+    if (this === SCROLL_LOCKER && doc !== document) {
+      let locker = lockers.get(doc)
+      if (!locker) {
+        locker = new ScrollLocker()
+        lockers.set(doc, locker)
+      }
+      return locker.acquire(referenceElement)
+    }
     this.lockCount += 1
     if (this.lockCount === 1 && this.restore === null) {
       this.timeoutLock.start(0, () => this.lock(referenceElement))
@@ -300,14 +309,4 @@ class ScrollLocker {
 
 const lockers = new WeakMap<Document, ScrollLocker>()
 
-export const SCROLL_LOCKER = {
-  acquire(referenceElement: Element | null) {
-    const doc = ownerDocument(referenceElement)
-    let locker = lockers.get(doc)
-    if (!locker) {
-      locker = new ScrollLocker()
-      lockers.set(doc, locker)
-    }
-    return locker.acquire(referenceElement)
-  },
-}
+export const SCROLL_LOCKER = new ScrollLocker()
