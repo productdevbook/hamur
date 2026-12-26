@@ -131,7 +131,6 @@
   "context-menu": {
     "react:Trigger:data-pressing:extra": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
     "types.md:Trigger:data-pressing:extra": "The area has `data-pressing` while a touch or pen press is pending, from the long press on Pointer Events. Upstream has no such attribute.",
-    "vue:Popup:initialFocus:extra": "The docs read the slot's descriptors; the Vue Popup leaves `initialFocus` out of its declared props (`hiddenPopupProps`), as upstream's type does.",
     "angular:SubmenuRoot:modal:extra": "Upstream's `SubmenuRoot.Props` omits `modal`, but `SubmenuRoot` passes every prop to the menu root at run time, which warns in development that a nested menu ignores `modal` (upstream's MenuRoot test 'warns that nested menus ignore the modal prop' renders it with a cast). An Angular template cannot bind an input the directive does not declare, so the input stays, and does nothing but warn.",
     "web:Popup:initialFocus:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -425,7 +424,6 @@
   },
   "menu": {
     "vue:Root:filter:extra": "Vue's Root declares the primitive's `filter` option, which `Menu.FilterProvider` fills; React's Root takes it from the provider's context the same way and does not type it.",
-    "vue:Popup:initialFocus:extra": "The docs read the slot's descriptors; the Vue Popup leaves `initialFocus` out of its declared props (`hiddenPopupProps`), as upstream's type does.",
     "angular:SubmenuRoot:modal:extra": "Upstream's `SubmenuRoot.Props` omits `modal`, but `SubmenuRoot` passes every prop to the menu root at run time, which warns in development that a nested menu ignores `modal` (upstream's MenuRoot test 'warns that nested menus ignore the modal prop' renders it with a cast). An Angular template cannot bind an input the directive does not declare, so the input stays, and does nothing but warn.",
     "web:FilterProvider": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Popup:initialFocus:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",

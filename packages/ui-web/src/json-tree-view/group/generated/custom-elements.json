@@ -9,7 +9,7 @@
           "kind": "class",
           "customElement": true,
           "name": "Root",
-          "tagName": "hamur-tree-group",
+          "tagName": "hamur-json-tree-view-group",
           "attributes": [
             {
               "name": "hidden-until-found",
@@ -63,7 +63,7 @@
       "exports": [
         {
           "kind": "custom-element-definition",
-          "name": "hamur-tree-group",
+          "name": "hamur-json-tree-view-group",
           "declaration": {
             "name": "Root",
             "module": "src/json-tree-view/index.ts"
