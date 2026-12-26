@@ -22,6 +22,7 @@ export function flushFormReset(control: object) {
 class ResetBinding {
   private target: Node | null = null
   private control: object | null = null
+  private stop: (() => void) | null = null
   private owner: (() => HTMLFormElement | null) | undefined
   private readonly timeouts = new Set<ReturnType<typeof setTimeout>>()
 
@@ -34,18 +35,18 @@ class ResetBinding {
 
   protected listen(
     target: Node | null,
-    control?: object | null,
+    control: object | null = null,
     owner?: () => HTMLFormElement | null,
   ) {
     this.owner = owner
     if (this.target === target && this.control === control) return
     if (this.control) pendingByControl.delete(this.control)
-    for (const timeout of this.timeouts) clearTimeout(timeout)
+    this.timeouts.forEach(clearTimeout)
     this.timeouts.clear()
-    this.target?.removeEventListener('reset', this.handleReset, true)
-    this.control = control ?? null
+    this.stop?.()
+    this.control = control
     this.target = target
-    target?.addEventListener('reset', this.handleReset, true)
+    this.stop = target && addEventListener(target, 'reset', this.handleReset, true)
   }
 
   dispose() {
