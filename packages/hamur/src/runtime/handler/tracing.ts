@@ -1,7 +1,7 @@
 import { type RequestInput } from "../../shared/request-input.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
-import type { MaybePromise } from "./compose.ts"
+import { attempt, type MaybePromise } from "./compose.ts"
 import type { Platform } from "./response.ts"
 import { isRedirect, isRewrite } from "../../app/redirect.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
@@ -28,13 +28,20 @@ export interface TracingContext {
   routeOf: (request: RequestInput) => string | undefined
 }
 
-export async function timed<T>(event: HamurEvent, name: string, work: () => MaybePromise<T>): Promise<T> {
+export function timed<T>(event: HamurEvent, name: string, work: () => MaybePromise<T>): MaybePromise<T> {
   const begin = performance.now()
-  try {
-    return await work()
-  } finally {
-    addServerTiming(event, name, performance.now() - begin)
-  }
+  const finish = () => addServerTiming(event, name, performance.now() - begin)
+  return attempt(
+    work,
+    (value) => {
+      finish()
+      return value
+    },
+    (error) => {
+      finish()
+      throw error
+    },
+  )
 }
 
 /** `total` last, after an answer's own `Server-Timing` value. */

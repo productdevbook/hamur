@@ -1,5 +1,7 @@
+import { hookList, type Hooks, type HooksShape } from "../../hooks/index.ts"
+import type { EventInternals } from "../../server/event.ts"
 import type { Segment } from "../../server/answer-mask.ts"
-import type { MaybePromise } from "../../shared/ready.ts"
+import { attempt, pending, whenReady, type MaybePromise } from "../../shared/ready.ts"
 import type { PlanContext } from "./plan.ts"
 
 export type Answer = Response | undefined
@@ -36,7 +38,44 @@ export interface AnswerStep<C = PlanContext> {
 export type Tail<C> = (ctx: C) => MaybePromise<Answer>
 export type Composed<C> = (ctx: C, tail: Tail<C>) => MaybePromise<Answer>
 
-const isPromise = <T>(value: MaybePromise<T>): value is Promise<T> => value instanceof Promise
+export { attempt, pending, whenReady }
+
+/** A server hook consumes its snapshot in order, suspending only on a listener that has work left. */
+export function runHook<T extends HooksShape<T>, K extends keyof T>(
+  hooks: Hooks<T>,
+  name: K,
+  ...args: Parameters<T[K]>
+): MaybePromise<undefined> {
+  const list = hookList(hooks, name)
+  if (!list) return hooks.callHook(name, ...args).then(() => undefined)
+  let index = 0
+  const resume = (): MaybePromise<undefined> => {
+    while (index < list.length) {
+      const wait = pending(list[index++]!.fn(...args))
+      if (wait) return wait.then(resume)
+    }
+    return undefined
+  }
+  return resume()
+}
+
+/** A caller may drop next(), even when the rest threw before giving it a promise. */
+export function nextPromise<T>(state: EventInternals, work: () => MaybePromise<T>): Promise<T> {
+  let result: Promise<T>
+  const nested = state.insideNext === true
+  state.insideNext = true
+  try {
+    result = Promise.resolve(work()) as Promise<T>
+  } catch (error) {
+    result = Promise.reject(error)
+  } finally {
+    state.insideNext = nested
+  }
+  void result.catch(ignore)
+  return result
+}
+
+const ignore = () => {}
 
 export const toTail = <C>(ctx: C, tail: Tail<C>): MaybePromise<Answer> => tail(ctx)
 
@@ -57,12 +96,15 @@ function beforeLink<C>(step: BeforeStep<C>, rest: Composed<C>, end: Composed<C>)
     answer === undefined ? rest(ctx, tail) : answer === NEXT_STAGE ? end(ctx, tail) : answer
   return (ctx, tail) => {
     const answer = step.run(ctx)
-    return isPromise(answer) ? answer.then((value) => go(value, ctx, tail)) : go(answer, ctx, tail)
+    const wait = pending(answer)
+    return wait ? wait.then((value) => go(value, ctx, tail)) : go(answer as Answer | typeof NEXT_STAGE, ctx, tail)
   }
 }
 
-export const goOn = <C>(ctx: C, answer: MaybePromise<Response>, next: AnswerHalf<C>): MaybePromise<Response> =>
-  isPromise(answer) ? answer.then((value) => next(ctx, value)) : next(ctx, answer)
+export const goOn = <C>(ctx: C, answer: MaybePromise<Response>, next: AnswerHalf<C>): MaybePromise<Response> => {
+  const wait = pending(answer)
+  return wait ? wait.then((value) => next(ctx, value)) : next(ctx, answer as Response)
+}
 
 export function composeAnswer<C>(steps: readonly AnswerStep<C>[]): AnswerHalf<C> {
   return steps.reduceRight<AnswerHalf<C>>(
@@ -80,11 +122,9 @@ export function run<C>(
   caught: (ctx: C, error: unknown) => MaybePromise<Answer>,
   tail: Tail<C> = noAnswer,
 ): MaybePromise<Answer> {
-  let answer: MaybePromise<Answer>
-  try {
-    answer = composed(ctx, tail)
-  } catch (error) {
-    return caught(ctx, error)
-  }
-  return isPromise(answer) ? answer.catch((error: unknown) => caught(ctx, error)) : answer
+  return attempt(
+    () => composed(ctx, tail),
+    (answer) => answer,
+    (error) => caught(ctx, error),
+  )
 }

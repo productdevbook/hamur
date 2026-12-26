@@ -1,3 +1,4 @@
+import { pending } from "../shared/ready.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2125, HAMUR_E2126, HAMUR_E2127, HAMUR_E2128, HAMUR_E2129 } from "../shared/diagnostics/texts/server.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.ts"
@@ -139,7 +140,15 @@ function settle<T, O>(
   results: Array<T | Promise<T>>,
   finish: (results: T[]) => Result<O>,
 ): Result<O> | Promise<Result<O>> {
-  return results.some(isPromise) ? Promise.all(results).then(finish) : finish(results as T[])
+  let waits = false
+  for (let i = 0; i < results.length; i++) {
+    const wait = pending(results[i]!)
+    if (wait) {
+      results[i] = wait
+      waits = true
+    }
+  }
+  return waits ? Promise.all(results).then(finish) : finish(results as T[])
 }
 
 function characters(value: string): number {

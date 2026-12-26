@@ -478,9 +478,11 @@ test("the answer of next() a middleware drops has its body cancelled, and a wrap
       run: async (_ctx, _step, work) => work(),
     })
     const event = { context: {}, response: { headers: new Headers() } } as unknown as HamurEvent
-    await run(
-      { event, entered: new Set() },
-      async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+    await Promise.resolve(
+      run(
+        { event, entered: new Set() },
+        async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+      ),
     ).catch(() => {})
     await Bun.sleep(0)
     expect([name, cancelled]).toEqual([name, name !== "wrap"])

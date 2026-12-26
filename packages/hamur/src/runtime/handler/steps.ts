@@ -11,7 +11,7 @@ import { originCheck as checkOrigin } from "../../server/origin.ts"
 import { limitByRule } from "../../server/rate-limit.ts"
 import { loadHandler, type LazyServerRoute } from "../../server/routes.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
-import { inSpan } from "../../server/telemetry/trace.ts"
+import { spanResult } from "../../server/telemetry/trace.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2482 } from "../../shared/diagnostics/server/HAMUR_E2482.ts"
 import { fillEnvTarget } from "../../shared/env-ref.ts"
@@ -28,7 +28,7 @@ import {
   routeCache,
   answersPerCaller,
 } from "./cache.ts"
-import { NEXT_STAGE, type Answer, type MaybePromise } from "./compose.ts"
+import { attempt, whenReady, NEXT_STAGE, type Answer, type MaybePromise } from "./compose.ts"
 import { responseHooks } from "./document.ts"
 import { defaultMiss, rendered } from "./errors.ts"
 import { MODES, type PlanFacts, type PlanRoute } from "./facts.ts"
@@ -74,7 +74,7 @@ function origin(ctx: PlanContext): void {
 }
 
 // Before the origin check, which it is exempt from: it reads no cookie
-export async function revalidated(ctx: PlanContext): Promise<Response | undefined> {
+export function revalidated(ctx: PlanContext): MaybePromise<Answer> {
   if (ctx.revalidateTried) return undefined
   ctx.revalidateTried = true
   const { event, below } = ctx
@@ -85,7 +85,7 @@ export async function revalidated(ctx: PlanContext): Promise<Response | undefine
   if (!answer) return undefined
   ctx.api = true
   ctx.state.ownCacheControl = true
-  return await answer
+  return answer
 }
 
 export const lookUpFile = (ctx: PlanContext): MaybePromise<Answer> =>
@@ -186,7 +186,7 @@ export function composeHandler(
     ? (event, chosen) => {
         const trace = sampledTrace(event)
         return trace
-          ? inSpan(trace, `handler ${route.path}`, { "http.route": route.path }, () => measured(event, chosen))
+          ? spanResult(trace, `handler ${route.path}`, { "http.route": route.path }, () => measured(event, chosen))
           : measured(event, chosen)
       }
     : measured
@@ -200,10 +200,7 @@ export function composeHandler(
       : withWrittenHeaders(response, headers)
   }
   function answered(event: HamurEvent, chosen: EventHandler): MaybePromise<HandlerStepAnswer> {
-    const response = run(event, chosen)
-    return response instanceof Promise
-      ? response.then((late) => ended(event, chosen, late))
-      : ended(event, chosen, response)
+    return whenReady(run(event, chosen), (response) => ended(event, chosen, response))
   }
   return (ctx: PlanContext): MaybePromise<Response | typeof NEXT_STAGE> => {
     const { event, input, rule } = ctx
@@ -224,34 +221,39 @@ export function composeHandler(
   }
 }
 
-export async function runServerMiddleware(
+export function runServerMiddleware(
   ctx: PlanContext,
   { setupContext, serverMiddleware, redirectAnswer }: PlanFacts,
-): Promise<Response | undefined> {
+): MaybePromise<Answer> {
   const { event, entered, url } = ctx
   const trace = sampledTrace(event)
   const middlewareStart = setupContext.serverTiming ? performance.now() : 0
-  for (const entry of serverMiddleware) {
-    if (entered.has(entry)) continue
-    entered.add(entry)
-    const work = async () => {
-      try {
-        return await runHandler(await loadHandler(entry), event, "next")
-      } catch (error) {
-        if (isRedirect(error)) return redirectAnswer(error, event, url)
-        throw error
-      }
-    }
-    const response = trace
-      ? await inSpan(trace, `middleware ${entry.name}`, { "hamur.middleware": entry.name }, work)
-      : await work()
-    if (response) {
-      if (setupContext.serverTiming) addServerTiming(event, "mw", performance.now() - middlewareStart)
-      return response
-    }
+  let index = 0
+  function failed(error: unknown) {
+    if (isRedirect(error)) return redirectAnswer(error, event, url)
+    throw error
   }
-  if (setupContext.serverTiming) addServerTiming(event, "mw", performance.now() - middlewareStart)
-  return undefined
+  function resume(response?: Response): MaybePromise<Answer> {
+    while (!response && index < serverMiddleware.length) {
+      const entry = serverMiddleware[index++]!
+      if (entered.has(entry)) continue
+      entered.add(entry)
+      const work = () =>
+        attempt(
+          () => whenReady(loadHandler(entry), (handler) => handlerAnswer(handler, event, "next")),
+          (answer) => answer,
+          failed,
+        )
+      const result = trace
+        ? spanResult(trace, `middleware ${entry.name}`, { "hamur.middleware": entry.name }, work)
+        : work()
+      if (result instanceof Promise) return result.then(resume)
+      response = result
+    }
+    if (setupContext.serverTiming) addServerTiming(event, "mw", performance.now() - middlewareStart)
+    return response
+  }
+  return resume()
 }
 
 export async function maintenanceStep(
@@ -309,9 +311,6 @@ export async function fallbackProxy(ctx: PlanContext, fallbackPrefix: string) {
   )
 }
 
-export async function earlyChecks(ctx: PlanContext): Promise<Response | undefined> {
-  const endpoint = ctx.mode.target ? undefined : await revalidated(ctx)
-  if (endpoint) return endpoint
-  origin(ctx)
-  return undefined
+export function earlyChecks(ctx: PlanContext): MaybePromise<Answer> {
+  return whenReady(ctx.mode.target ? undefined : revalidated(ctx), (endpoint) => endpoint ?? originStep(ctx))
 }

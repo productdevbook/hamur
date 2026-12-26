@@ -21,7 +21,15 @@ import { isStreamBody } from "../../server/telemetry/trace.ts"
 import { hasNonce } from "../../shared/prerender.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { cdnCacheControl, cdnMayKeep, isStorable, sharedPastRule, withCdnTags } from "./cdn.ts"
-import { goOn, composeAnswer, type MaybePromise, type AnswerHalf, type AnswerStep } from "./compose.ts"
+import {
+  runHook,
+  attempt,
+  goOn,
+  composeAnswer,
+  type MaybePromise,
+  type AnswerHalf,
+  type AnswerStep,
+} from "./compose.ts"
 import { NOINDEX_VALUE } from "./document.ts"
 import { withSessionsWritten, report } from "./errors.ts"
 import type { PlanFacts, PlanRoute } from "./facts.ts"
@@ -246,12 +254,13 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     ({ context, event, input }, response) => withETag(context.responseContext, response, event, input),
   ),
 
-  answerStep("before response hook", asked, async ({ context, event }, response) => {
-    await context.hooks
-      .callHook("beforeResponse", event, response)
-      .catch((error) => report(context.errorsContext, error, event, "hook", { handled: false }))
-    return response
-  }),
+  answerStep("before response hook", asked, ({ context, event }, response) =>
+    attempt(
+      () => runHook(context.hooks, "beforeResponse", event, response),
+      () => response,
+      (error) => report(context.errorsContext, error, event, "hook", { handled: false }).then(() => response),
+    ),
+  ),
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
@@ -336,10 +345,17 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   ),
   answerStep("after response hook", asked, ({ context, event, state }, response) => {
     if (!state.platform.waitUntil && !context.latest().hooked.afterResponse) return response
+    let returned = false
+    const failed = (error: unknown) => report(context.errorsContext, error, event, "hook", { handled: false })
     event.waitUntil(
       Promise.resolve()
-        .then(() => context.hooks.callHook("afterResponse", event, response))
-        .catch((error) => report(context.errorsContext, error, event, "hook", { handled: false })),
+        .then(() => {
+          const result = runHook(context.hooks, "afterResponse", event, response)
+          returned = true
+          return result
+        })
+        // A local fetch receives its answer before the error hook sees even a synchronous throw.
+        .catch((error) => (returned ? failed(error) : Promise.resolve().then(() => failed(error)))),
     )
     return response
   }),
