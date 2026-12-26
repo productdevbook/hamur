@@ -234,6 +234,7 @@ describe('build-registry', () => {
       'calendar-heatmap',
       'emoji-picker',
       'image-compare',
+      'animated-image',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

@@ -2026,6 +2026,15 @@ export const registry: RegistryEntry[] = [
     only: { 'hidden-items': ['react', 'vue', 'svelte', 'solid'] },
   }),
   styleItem({
+    name: 'animated-image',
+    title: 'Animated Image',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['image', 'play-control', 'still'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

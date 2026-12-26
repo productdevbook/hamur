@@ -87,6 +87,7 @@ const hamurUiOnly = [
   'popconfirm',
   'skip-nav-link',
   'overflow-list',
+  'animated-image',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -108,6 +109,7 @@ const hamurUiDropped: Record<string, string[]> = { 'overflow-list': ['OverflowLi
 // Angular alone needs these: the row's `ng-template`, the scroll box a directive cannot wrap around its
 // own host, and the list of parts for `imports`.
 const angularOnly: Record<string, string[]> = {
+  'animated-image': ['AnimatedImagePicture', 'AnimatedImageSource'],
   'data-table': ['DataTableContainer', 'DataTableParts'],
   'json-tree-view': ['JsonTreeViewItemTemplate'],
 }
@@ -1542,6 +1544,10 @@ describe('Angular names', () => {
     {
       file: 'angular/overflow-list/overflow-list.ts',
       selectors: ['[uiOverflowList]', '[uiOverflowListItem]', '[uiOverflowListIndicator]'],
+    },
+    {
+      file: 'angular/animated-image/animated-image.ts',
+      selectors: ['[uiAnimatedImage]', '[uiAnimatedImagePlayControl]', '[uiAnimatedImageImage]', '[uiAnimatedImageStill]', '[uiAnimatedImagePicture]', '[uiAnimatedImageSource]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

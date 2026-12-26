@@ -93,6 +93,7 @@ const baseUiOnly = [
   'popconfirm',
   'skip-nav-link',
   'overflow-list',
+  'animated-image',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

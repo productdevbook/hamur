@@ -43,6 +43,13 @@
         "0.1.3": "dfb73960c43305ccd63e4292e7ef176f3697b2478d066b10c3623be2415c8496"
       }
     },
+    "animated-image": {
+      "version": "0.1.0",
+      "hash": "a9ac29a752244487845262f7a46a85c67fc9795a843ae06f4d03fd0b3c854d31",
+      "versions": {
+        "0.1.0": "a9ac29a752244487845262f7a46a85c67fc9795a843ae06f4d03fd0b3c854d31"
+      }
+    },
     "aspect-ratio": {
       "version": "0.1.0",
       "hash": "569860837d8601ade1c869e333d0bb185046a001b52a9f6476c4498b55c3e3aa",
@@ -1352,6 +1359,13 @@
         "0.1.1": "8c057faa5ba73b82e12f840caaf14f27111b2ced94b1ec945083acc7fab1c423",
         "0.1.2": "713c3b176b03613641c279ffe8e5a81b3b2b60fd8df334641cefed6850baf7b0",
         "0.1.3": "2147d950551ee3ec5b9245d6dc3843e510143a139aabfefd6db8c319f82252a9"
+      }
+    },
+    "animated-image": {
+      "version": "0.1.0",
+      "hash": "b61752c8142a9a82b74f0117ad816ef66fcf8da649b5a807c190877607be28f5",
+      "versions": {
+        "0.1.0": "b61752c8142a9a82b74f0117ad816ef66fcf8da649b5a807c190877607be28f5"
       }
     },
     "aspect-ratio": {
@@ -2665,6 +2679,13 @@
         "0.1.3": "6b7cc874d07ac474ca553caccbdd856f47378a347ec24c4c769bf7e6d0cbbdc0"
       }
     },
+    "animated-image": {
+      "version": "0.1.0",
+      "hash": "61f41b89a618ad1944dbc5bef28cbf54c2a290c0766c9c9b759a770485391f0e",
+      "versions": {
+        "0.1.0": "61f41b89a618ad1944dbc5bef28cbf54c2a290c0766c9c9b759a770485391f0e"
+      }
+    },
     "aspect-ratio": {
       "version": "0.1.0",
       "hash": "7c1fb6199a35ad8e72b23a08151d8c76b9c6ddc10d949778ca92e6f49878ab7a",
@@ -3976,6 +3997,13 @@
         "0.1.3": "bc10b0c6f2680973b300b71b1ad2165f9d727bbf99f3335edd9740a0d31d5e07"
       }
     },
+    "animated-image": {
+      "version": "0.1.0",
+      "hash": "a79a48249a884ea878c3fe94d8c463f135628c0426cb05e1b1f58a2f1590e247",
+      "versions": {
+        "0.1.0": "a79a48249a884ea878c3fe94d8c463f135628c0426cb05e1b1f58a2f1590e247"
+      }
+    },
     "aspect-ratio": {
       "version": "0.1.0",
       "hash": "eb2f5e0c1f571fbffd9d2ee4ac0ea48b13b13f09d85ae718d91d071c017cf988",
@@ -5285,6 +5313,13 @@
         "0.1.1": "5f3eccacb5848dd299ba8894e07f313dfa365302e258973a9f7c6ad91dca4f44",
         "0.1.2": "628a9843864ad458c27fcb521001a32952fa0c504426c8a20186c164c4d514c9",
         "0.1.3": "3c709260f72fef17f72e7490e32809149cd15f886e4cf54fd990667651d72172"
+      }
+    },
+    "animated-image": {
+      "version": "0.1.0",
+      "hash": "dc3ef0e007cbddeabfc09cce1a10c786f0b3e18c37ce05b7e08064bce2ab4719",
+      "versions": {
+        "0.1.0": "dc3ef0e007cbddeabfc09cce1a10c786f0b3e18c37ce05b7e08064bce2ab4719"
       }
     },
     "aspect-ratio": {
