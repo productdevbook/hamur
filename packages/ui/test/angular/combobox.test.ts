@@ -124,6 +124,7 @@ describe('Combobox', () => {
   it('renders the clear button, an InputGroupButton, with showClear and a value', async () => {
     await renderTemplate(parts, example({ input: 'showClear', value: 'Apple' }))
     const clear = slot('combobox-clear')!
+    expect(clear.getAttribute('aria-label')).toBe('Clear selection')
     expect(clear.tagName).toBe('BUTTON')
     expect(clear.classList).toContain('size-6')
     expect(classes(clear.querySelector('svg')!)).toEqual(classesOf(styles.comboboxIconClassName))
@@ -225,6 +226,7 @@ describe('Combobox', () => {
     const chip = slot('combobox-chip')!
     expect(classes(chip)).toEqual(classesOf(styles.comboboxChipClassName))
     const remove = slot('combobox-chip-remove')!
+    expect(remove.getAttribute('aria-label')).toBe('Remove item')
     expect(remove.classList).toContain('size-6')
     expect(remove.classList).toContain('-ml-1')
     expect(classes(slot('combobox-chip-input')!)).toEqual(

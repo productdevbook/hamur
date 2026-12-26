@@ -135,6 +135,7 @@ export function CopyButton({
   return (
     <Button
       {...rest}
+      disabled={text === '' || rest.disabled}
       className={className}
       onClick={() =>
         void copy(typeof text === 'string' ? text : text(), said).then((ok) => {

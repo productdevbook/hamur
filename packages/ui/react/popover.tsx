@@ -5,6 +5,7 @@ import type * as React from 'react'
 import { Popover as PopoverPrimitive } from '@hamur/ui-react/popover'
 import {
   popoverContentClassName,
+  popoverScrollClassName,
   popoverContentPositionerClassName,
   popoverDescriptionClassName,
   popoverHeaderClassName,
@@ -54,7 +55,7 @@ function PopoverContent({
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
-          className={cn(popoverContentClassName, className)}
+          className={cn(popoverContentClassName, popoverScrollClassName, className)}
           {...props}
         />
       </PopoverPrimitive.Positioner>

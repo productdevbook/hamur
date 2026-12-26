@@ -66,7 +66,7 @@ const filtered = computed(() => {
   }
   const key = current.column as 'status' | 'email' | 'amount'
   const order = current.direction === 'ascending' ? 1 : -1
-  return matching.toSorted((a, b) =>
+  return [...matching].sort((a, b) =>
     key === 'amount' ? (a.amount - b.amount) * order : a[key].localeCompare(b[key]) * order,
   )
 })

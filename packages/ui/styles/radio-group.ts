@@ -9,4 +9,4 @@ export const radioGroupIndicatorClassName = 'flex size-4 items-center justify-ce
 
 /** The dot inside the indicator. */
 export const radioGroupIndicatorDotClassName =
-  'absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground'
+  'absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground forced-colors:bg-[CanvasText]'

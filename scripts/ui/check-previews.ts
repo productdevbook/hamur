@@ -16,6 +16,61 @@ try {
   }
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  if (!process.argv[2] || process.argv[2] === 'narrow') {
+    const { registry } = await import('../../packages/ui/registry.ts')
+    const failures: string[] = []
+    await Promise.all(['react', 'vue', 'svelte', 'solid', 'angular'].map(async (fw) => {
+      const narrow = await browser.newPage({ viewport: { width: 320, height: 900 }, reducedMotion: 'reduce' })
+      const seen = new Set<string>()
+      for (const { name, type } of registry) {
+        if (type !== 'registry:ui') continue
+        await narrow.goto(site.url + '/ui/components/' + name + '?framework=' + fw, { waitUntil: 'domcontentloaded' })
+        await narrow.waitForFunction(() => {
+          const stages = Array.from(document.querySelectorAll('[data-ui-example] .cp-stage'))
+          return stages.length && stages.every(stage => stage.querySelector('.cp-status')?.textContent?.includes('mounted in'))
+        }, null, { timeout: 15000 })
+        if (name === 'chart') {
+          await narrow.locator('.cp-mount [data-slot=chart] svg text').first().waitFor()
+          await narrow.waitForLoadState('networkidle')
+        }
+        const sizes = await narrow.locator('[data-ui-example] .cp-stage').evaluateAll(async stages => {
+          await document.fonts.ready
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+          return stages.map(stage => {
+            const id = stage.closest('[data-ui-example]')!.getAttribute('data-ui-example')!
+            const bounds = stage.getBoundingClientRect()
+            const mount = stage.querySelector('.cp-mount')!
+            const clipped: string[] = []
+            function inspect(node: Element) {
+              const box = node.getBoundingClientRect()
+              const style = getComputedStyle(node)
+              if (style.visibility === 'hidden' || style.display === 'none' || style.position === 'fixed' || style.clipPath !== 'none') return
+              if (box.width > 1 && (box.left < bounds.left - 1 || box.right > bounds.right + 1)) {
+                clipped.push((node.getAttribute('data-slot') || node.tagName) + ' ' + Math.round(box.left) + '..' + Math.round(box.right))
+                return
+              }
+              if (style.overflowX === 'visible' || style.display === 'contents') {
+                for (const child of Array.from(node.children)) inspect(child)
+              }
+            }
+            inspect(mount)
+            return { id, clipped }
+          })
+        })
+        for (const { id, clipped } of sizes) {
+          seen.add(id)
+          if (clipped.length) failures.push(fw + ' ' + id + ' ' + clipped.slice(0, 3).join(', '))
+        }
+      }
+      const expected = readdirSync('apps/ui/app/ui-previews')
+        .filter(file => file.endsWith('.tsx'))
+        .map(file => file.slice(0, -4))
+      assert.deepEqual([...seen].sort(), expected.sort(), fw)
+      console.log(fw, seen.size, 'previews checked at 320px')
+      await narrow.close()
+    }))
+    assert.deepEqual(failures.sort(), [])
+  }
   if (!process.argv[2] || process.argv[2] === 'chart') {
     await page.goto(site.url + '/ui/components/chart?framework=vue', { waitUntil: 'networkidle' })
     const plot = page.locator('.cp-stage-main')
@@ -122,6 +177,52 @@ try {
       }
     }
     assert.deepEqual(failures, [])
+  }
+  if (!process.argv[2] || process.argv[2] === 'phone-input') {
+    const stage = await visit('react', 'phone-input')
+    await stage.locator('#phone').fill('4155551234')
+    assert.equal(await stage.locator('input[name=phone]').inputValue(), '+14155551234')
+  }
+  if (!process.argv[2] || process.argv[2] === 'copy-loading') {
+    const slow = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const pending = Promise.withResolvers<void>()
+    const source = Promise.withResolvers<void>()
+    await slow.route('**/*.js', async (route) => {
+      const response = await route.fetch()
+      const text = await response.text()
+      if (text.includes('@hamur/ui/react/button') && text.includes('export default function Button')) {
+        source.resolve()
+        await pending.promise
+      }
+      await route.fulfill({ contentType: 'text/javascript', body: text })
+    })
+    try {
+      await slow.goto(site.url + '/ui/components/button?framework=react', { waitUntil: 'domcontentloaded' })
+      await Promise.race([
+        source.promise,
+        slow.waitForTimeout(10000).then(() => assert.fail('No request for example code')),
+      ])
+      const copy = slow.locator('.ui-preview-code .u-copy')
+      await slow.locator('.cp-stage-main [data-slot=button]').first().waitFor({ timeout: 10000 })
+      const panel = slow.locator('.cp-example-code').last()
+      const example = panel.locator('.u-copy')
+      const code = slow.locator('.ui-preview-code pre')
+      assert.equal(await code.textContent(), '')
+      assert.ok(await copy.isDisabled(), 'Main preview offers empty code')
+      assert.ok(await example.isDisabled(), 'Secondary preview offers empty code')
+      pending.resolve()
+      await copy.click({ timeout: 5000 })
+      assert.match(await slow.evaluate(() => navigator.clipboard.readText()), /ButtonLooks/)
+      await example.click({ timeout: 5000 })
+      assert.equal(
+        (await slow.evaluate(() => navigator.clipboard.readText())).trim(),
+        (await panel.locator('pre').textContent())?.trim(),
+      )
+    } finally {
+      pending.resolve()
+      await slow.unrouteAll({ behavior: 'wait' })
+      await slow.close()
+    }
   }
   if (!process.argv[2] || process.argv[2] === 'edges') {
     const failures: string[] = []

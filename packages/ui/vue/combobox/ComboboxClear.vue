@@ -13,7 +13,7 @@ const button = h(InputGroupButton, { variant: 'ghost', size: 'icon-xs' })
 </script>
 
 <template>
-  <ComboboxPrimitive.Clear data-slot="combobox-clear" :render="button" :class="cn(props.class)">
+  <ComboboxPrimitive.Clear data-slot="combobox-clear" aria-label="Clear selection" :render="button" :class="cn(props.class)">
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"

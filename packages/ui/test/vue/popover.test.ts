@@ -53,7 +53,9 @@ describe('Popover', () => {
   it('renders the popup with its classes and class last, in its positioner', async () => {
     await render(() => example({ open: true }))
     const content = slot('popover-content')!
-    expect(content.getAttribute('class')).toBe(cn(styles.popoverContentClassName, 'mt-7'))
+    expect(content.getAttribute('class')).toBe(
+      cn(styles.popoverContentClassName, styles.popoverScrollClassName, 'mt-7'),
+    )
     expect(content.parentElement!.getAttribute('class')).toBe(
       styles.popoverContentPositionerClassName,
     )

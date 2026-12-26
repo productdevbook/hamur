@@ -53,7 +53,7 @@
       </InputGroupButton>
     {/if}
     {#if showClear}
-      <ComboboxPrimitive.Clear data-slot="combobox-clear" {disabled}>
+      <ComboboxPrimitive.Clear data-slot="combobox-clear" aria-label="Clear selection" {disabled}>
         {#snippet render(props)}
           <InputGroupButton {...props} variant="ghost" size="icon-xs" />
         {/snippet}

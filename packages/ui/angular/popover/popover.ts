@@ -12,6 +12,7 @@ import {
 } from '@hamur/ui-angular/popover'
 import {
   popoverContentClassName,
+  popoverScrollClassName,
   popoverContentPositionerClassName,
   popoverDescriptionClassName,
   popoverHeaderClassName,
@@ -126,7 +127,9 @@ class PopoverContent {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
   protected readonly positionerClassName = popoverContentPositionerClassName
-  protected readonly computedClass = computed(() => cn(popoverContentClassName, this.userClass()))
+  protected readonly computedClass = computed(() =>
+    cn(popoverContentClassName, popoverScrollClassName, this.userClass()),
+  )
 }
 
 @Directive({

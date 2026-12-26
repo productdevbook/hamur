@@ -5,9 +5,9 @@
 export const meterClassName = 'flex flex-wrap gap-3'
 
 export const meterTrackClassName =
-  'relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted'
+  'relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted forced-colors:outline-1'
 
-export const meterIndicatorClassName = 'h-full bg-primary transition-all'
+export const meterIndicatorClassName = 'h-full bg-primary transition-all forced-colors:bg-[Highlight]'
 
 export const meterLabelClassName = 'text-sm font-medium'
 

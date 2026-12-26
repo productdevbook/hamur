@@ -21,7 +21,7 @@ import { Button } from '@hamur/ui/angular/button/button'
     CardTitle,
   ],
   template: `
-    <div uiCard class="w-80">
+    <div uiCard class="w-80 max-w-full">
       <div uiCardHeader>
         <div uiCardTitle>Weekly report</div>
         <div uiCardDescription>Sent every Monday at 9:00.</div>

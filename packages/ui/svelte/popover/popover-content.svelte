@@ -7,6 +7,7 @@
   } from '@hamur/ui-svelte/popover'
   import {
     popoverContentClassName,
+    popoverScrollClassName,
     popoverContentPositionerClassName,
   } from '../../styles/popover.ts'
   import { cn } from '../../styles/utils.ts'
@@ -38,7 +39,7 @@
     <PopoverPrimitive.Popup
       bind:ref
       data-slot="popover-content"
-      class={cn(popoverContentClassName, className)}
+      class={cn(popoverContentClassName, popoverScrollClassName, className)}
       {...restProps}
     />
   </PopoverPrimitive.Positioner>
