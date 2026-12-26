@@ -2053,6 +2053,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'inline-completion',
+    title: 'Inline Completion',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['accept', 'ghost', 'input'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

@@ -49,6 +49,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'field',
       'number-field',
       'password-input',
+      'inline-completion',
       'masked-input',
       'currency-input',
       'rating',

@@ -67,6 +67,4 @@ export {
   AnimatedImageImage,
   AnimatedImagePlayControl,
   AnimatedImageStill,
-  AnimatedImagePicture,
-  AnimatedImageSource,
 }

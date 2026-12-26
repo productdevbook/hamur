@@ -97,6 +97,7 @@ const baseUiOnly = [
   'animated-image',
   'camera-capture',
   'citation',
+  'inline-completion',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

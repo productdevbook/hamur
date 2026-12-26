@@ -90,6 +90,7 @@ const hamurUiOnly = [
   'animated-image',
   'camera-capture',
   'citation',
+  'inline-completion',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1558,6 +1559,10 @@ describe('Angular names', () => {
     {
       file: 'angular/citation/citation.ts',
       selectors: ['[uiCitation]', '[uiCitationTrigger]', '[uiCitationNoteRef]', '[uiCitationPortal]', '[uiCitationPositioner]', '[uiCitationPopup]', '[uiCitationArrow]', '[uiCitationViewport]', '[uiCitationClose]', '[uiCitationTitle]', '[uiCitationPage]', '[uiCitationPrevious]', '[uiCitationNext]', '[uiCitationStatus]', '[uiCitationListLink]', '[uiCitationList]', '[uiCitationListItem]', '[uiCitationBackLink]'],
+    },
+    {
+      file: 'angular/inline-completion/inline-completion.ts',
+      selectors: ['[uiInlineCompletion]', '[uiInlineCompletionInput]', '[uiInlineCompletionGhost]', '[uiInlineCompletionAccept]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',
