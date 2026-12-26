@@ -1644,6 +1644,19 @@ describe('<Cascader />', () => {
       expect(input().value).toBe('japan')
     })
 
+    it('leaves Enter to the IME when confirming a search candidate', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Location rootProps={{ onValueChange }} options={{ input: true }} />,
+      )
+
+      await openWithInput(user)
+      await user.keyboard('japan{End}')
+      await fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(input().value).toBe('japan')
+    })
+
     it('Enter selects the highlighted result, closes and clears the query', async () => {
       const onValueChange = vi.fn()
       const onInputValueChange = vi.fn()
