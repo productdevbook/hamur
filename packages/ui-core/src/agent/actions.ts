@@ -205,17 +205,17 @@ export function prepare(
     const { model } = controller.getSnapshot()
     const { loader } = controller
     const pending: TreeNode[] = []
-    for (const value of next) {
-      const node = model.find(value)
+    for (const item of next) {
+      const node = model.find(item)
       if (!node || node.disabled || node.children === undefined) return
-      if (before?.includes(value)) continue
-      if (loader.isLoading(value)) return 'Wait for the folder to finish loading.'
+      if (before?.includes(item)) continue
+      if (loader.isLoading(item)) return 'Wait for the folder to finish loading.'
       if (kind === 'treegrid' ? loader.canLoad(node) : controller.needsLoad(node))
         pending.push(node)
     }
     if (pending.length) {
+      const abort = () => pending.forEach((node) => loader.abort(node.value))
       load = async (signal) => {
-        const abort = () => pending.forEach((node) => loader.abort(node.value))
         signal.addEventListener('abort', abort, { once: true })
         try {
           const counts = await Promise.all(pending.map((node) => loader.load(node)))

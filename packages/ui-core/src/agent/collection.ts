@@ -1,4 +1,4 @@
-import { realm, type AnyInstance } from '../primitive'
+import { realm, type AnyInstance, type BoundPart } from '../primitive'
 import type { Target } from './actions'
 import type { PageReader } from './bridge'
 
@@ -101,12 +101,12 @@ export function collection(target: Target, reader: PageReader) {
           reader.contains(main, p),
       )
     : []
-  const candidates =
-    kind === 'data-table' || kind === 'treegrid'
-      ? Array.from(realm.parts.keys())
-          .filter((p) => p.instance === instance && p.slot === 'row')
-          .sort(reader.compare)
-      : realm.parts.keys()
+  let candidates: Iterable<BoundPart> = realm.parts.keys()
+  if (kind === 'data-table' || kind === 'treegrid') {
+    const rows = Array.from(candidates).filter((p) => p.instance === instance && p.slot === 'row')
+    rows.sort((a, b) => reader.compare(a, b))
+    candidates = rows
+  }
   for (const p of candidates) {
     const child = groups[kind] === p.instance.primitive.name
     if (child && nested.some((root) => reader.contains(root, p))) continue
