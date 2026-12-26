@@ -523,6 +523,19 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'dates') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['calendar','range-calendar']) {
+        const stage = await visit(fw, id, 1280)
+        const months = stage.locator('[data-slot=calendar-month]')
+        const days = await stage.locator('[data-slot=calendar-day][data-selected]').allTextContents()
+        if (await months.count() !== (id === 'calendar' ? 1 : 2) || days.join() !== (id === 'calendar' ? '' : '10,11,12,13')) failures.push(fw + ' ' + id + ' ' + days)
+        if (process.env.PICTURES) console.log('PIC ' + (await months.first().screenshot({type:'jpeg',quality:40})).toString('base64'))
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
