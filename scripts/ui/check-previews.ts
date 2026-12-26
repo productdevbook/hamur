@@ -173,6 +173,7 @@ try {
       const stage = await visit(fw, 'checkbox')
       const box = stage.locator('[data-slot=checkbox]')
       await box.click()
+      await box.locator('svg path').first().waitFor({ state: 'visible' })
       const mark = () => box.locator('svg path').evaluateAll((paths) => paths.filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.getAttribute('d')))
       const checked = await mark()
       await box.evaluate((node) => {
