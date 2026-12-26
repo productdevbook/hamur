@@ -387,7 +387,7 @@ function routeAssetTags(
       assets: assetTags(assets, nonce, subresources),
       modules,
       preloads: modulePreloads(modules, nonce, subresources),
-      entry: entryScript(manifest.entry, nonce, subresources),
+      entry: bare ? "" : entryScript(manifest.entry, nonce, subresources),
       islandEntry: islands?.entry ? entryScript(islands.entry, nonce, subresources) : "",
       register: entryScript(manifest.registerSW ?? "", nonce, subresources),
     }
