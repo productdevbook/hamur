@@ -1658,7 +1658,7 @@ function withLock<R>(
 ): Promise<{ ran: true; value: R } | { ran: false }>
 ```
 
-`withLock` takes `lock:<key>` on the mount `storage` (default `"data"`) with `increment`, runs `fn` and releases the lock, also when `fn` throws or is aborted, whose error then reaches the caller. While another caller holds the lock it answers `{ ran: false }` at once without running `fn`; it never waits. `ttl` is a positive integer of seconds, default 60: a holder that crashed frees the lock after it. A `fn` that runs longer than `ttl` no longer holds the lock, and does not remove the lock a later caller took.
+`withLock` takes `lock:<key>` on the mount `storage` (default `"data"`) with a value of this caller, runs `fn` and releases the lock, also when `fn` throws or is aborted, whose error then reaches the caller. While another caller holds the lock it answers `{ ran: false }` at once without running `fn`; it never waits. `ttl` is a positive integer of seconds, default 60: a holder that crashed frees the lock after it. A `fn` that runs longer than `ttl` no longer holds the lock, and does not remove the lock a later caller took. When the storage answers only after `ttl`, `fn` does not run and the answer is `{ ran: false }`.
 
 The mount must give an atomic increment: `redis`, `db` or `sqlite` on every preset, and `memory` or `fs` under `hamur dev`, in tests and on the bun and node presets, where the lock holds in one process. Any other mount throws at the first call, before `fn` runs: `withLock needs an atomic increment; storage "data" uses fs on the cloudflare preset; mount it on redis, db or sqlite`. So does a `memory` mount with `max` or `maxBytes`, which can drop a lock that is still held.
 

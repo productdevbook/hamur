@@ -923,11 +923,11 @@ describe("runs and files", () => {
   /** Mounts a `data` storage; `tried` resolves once the lock `name` is asked for after the call. */
   const watchLocks = () => {
     const data = memoryDriver()
-    const increment = data.increment!.bind(data)
+    const getItem = data.getItem.bind(data)
     const waiting = new Map<string, () => void>()
-    data.increment = (key, ...rest) => {
+    data.getItem = (key) => {
       waiting.get(key)?.()
-      return increment(key, ...rest)
+      return getItem(key)
     }
     mountStorage("data", data)
     return (name: string) => new Promise<void>((resolve) => void waiting.set(name, resolve))
@@ -1146,11 +1146,11 @@ describe("runs and files", () => {
   const holdState = () => {
     const held = { now: false }
     const data = memoryDriver()
-    const increment = data.increment!.bind(data)
-    data.increment = (key, ...rest) => {
-      if (!held.now || key !== "lock:cms:search-state:a:posts") return increment(key, ...rest)
+    const getItem = data.getItem.bind(data)
+    data.getItem = (key) => {
+      if (!held.now || key !== "lock:cms:search-state:a:posts") return getItem(key)
       later(5000)
-      return Promise.resolve(2)
+      return Promise.resolve(new TextEncoder().encode("2"))
     }
     mountStorage("data", data)
     return held

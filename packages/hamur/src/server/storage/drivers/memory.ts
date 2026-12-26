@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2173 } from "../../../shared/diagnostics/texts/server.ts"
 import { MemoryCacheIndex } from "../../cache-generation.ts"
-import { evictsEntries, namedDriver, type StorageDriver } from "../index.ts"
+import { evictsEntries, inProcessLease, leasedDriver, namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 
 interface Entry {
@@ -132,7 +132,9 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
       return next
     },
   })
-  return max === undefined && maxBytes === undefined ? driver : evictsEntries(driver)
+  return max === undefined && maxBytes === undefined
+    ? leasedDriver(driver, inProcessLease(driver))
+    : evictsEntries(driver)
 }
 
 export default memoryDriver

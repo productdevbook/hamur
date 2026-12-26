@@ -3,7 +3,7 @@ import { HAMUR_E2172, HAMUR_E2178, HAMUR_E2179 } from "../../../shared/diagnosti
 import { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { namedDriver, type StorageDriver } from "../index.ts"
+import { leasedDriver, namedDriver, type StorageDriver } from "../index.ts"
 
 export interface SqliteDriverOptions {
   /** Database file, resolved against the working directory; `":memory:"` for a private in-memory database. */
@@ -13,6 +13,7 @@ export interface SqliteDriverOptions {
 }
 
 const SELECT_KEYS = 500
+const encoder = new TextEncoder()
 
 interface Row {
   value: Uint8Array
@@ -94,7 +95,7 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
       )
       .run(key, value, expires ?? null, Date.now())
 
-  return namedDriver("sqlite", {
+  const driver: StorageDriver & { dispose(): Promise<void> } = namedDriver("sqlite", {
     getItem: async (key) => read(key),
     async setItem(key, value, expires) {
       upsert(key, value, expires)
@@ -165,6 +166,30 @@ export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { di
       disposed = true
       db?.close()
       db = undefined
+    },
+  })
+  return leasedDriver(driver, {
+    shared: true,
+    async acquire(key, holder, expires) {
+      return (
+        open()
+          .query<{ held: number }, [string, Uint8Array, number, number]>(
+            `INSERT INTO "${table}" (key, value, expires, mtime) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires = excluded.expires, mtime = excluded.mtime
+             WHERE ${expired}
+             RETURNING 1 AS held`,
+          )
+          .get(key, encoder.encode(holder), expires, Date.now()) !== null
+      )
+    },
+    async release(key, holder) {
+      return (
+        open()
+          .query<{ gone: number }, [string, Uint8Array]>(
+            `DELETE FROM "${table}" WHERE key = ?1 AND value = ?2 RETURNING 1 AS gone`,
+          )
+          .get(key, encoder.encode(holder)) !== null
+      )
     },
   })
 }

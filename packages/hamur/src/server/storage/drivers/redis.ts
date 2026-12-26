@@ -3,7 +3,7 @@ import { HAMUR_E2176, HAMUR_E2178 } from "../../../shared/diagnostics/texts/serv
 import type { Socket } from "node:net"
 import { requestStore } from "../../context.ts"
 import { workersEnv } from "../cloudflare.ts"
-import { namedDriver, type StorageDriver } from "../index.ts"
+import { leasedDriver, namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 import {
   COMMAND_TIMEOUT,
@@ -83,6 +83,8 @@ if math.abs(number) > limit or math.abs(number + tonumber(ARGV[1])) > limit then
 local value = redis.call("INCRBY", KEYS[1], ARGV[1])
 if not current and ARGV[2] then redis.call("PEXPIREAT", KEYS[1], ARGV[2]) end
 return value`
+const RELEASE = `if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+return redis.call("DEL", KEYS[1])`
 const decoder = new TextDecoder()
 const text = (reply: unknown) => (typeof reply === "string" ? reply : decoder.decode(reply as Uint8Array))
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -296,7 +298,7 @@ export function redisDriver(
     )
   }
 
-  return namedDriver("redis", {
+  const driver: StorageDriver & { dispose(): Promise<void> } = namedDriver("redis", {
     async getItem(key) {
       return (await (await connection()).getBuffer(full(key))) ?? undefined
     },
@@ -343,6 +345,18 @@ export function redisDriver(
     async dispose() {
       disposed = true
       redis?.close()
+    },
+  })
+  return leasedDriver(driver, {
+    shared: true,
+    async acquire(key, holder, expires) {
+      const redis = await connection()
+      // The time left, not `PXAT`: the lease then ends no earlier than `expires` here, whatever the server's clock says.
+      const left = expires - Date.now()
+      return left > 0 && (await redis.send("SET", [full(key), holder, "NX", "PX", String(left)])) !== null
+    },
+    async release(key, holder) {
+      return Number(await (await connection()).send("EVAL", [RELEASE, "1", full(key), holder])) === 1
     },
   })
 }

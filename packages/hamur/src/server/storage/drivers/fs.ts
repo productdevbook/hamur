@@ -5,7 +5,15 @@ import { mkdirSync, watch, type FSWatcher } from "node:fs"
 import { link, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { HEADER_MAX } from "../envelope.ts"
-import { namedDriver, readOnlyError, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
+import {
+  inProcessLease,
+  leasedDriver,
+  namedDriver,
+  readOnlyError,
+  type StorageDriver,
+  type StorageEvent,
+  type StorageMeta,
+} from "../index.ts"
 import { globMatcher } from "../glob.ts"
 import { underPrefix } from "../keys.ts"
 import { replaceFile } from "../replace-file.ts"
@@ -284,7 +292,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
   }
   sweep()
 
-  return namedDriver("fs", {
+  const driver: StorageDriver = namedDriver("fs", {
     getItem: read,
     async setItem(key, value, expires) {
       writable()
@@ -367,6 +375,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       await sweeping
     },
   })
+  return leasedDriver(driver, inProcessLease(driver))
 }
 
 export default fsDriver
