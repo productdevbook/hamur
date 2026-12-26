@@ -869,6 +869,7 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
       describe()
       startOnReducedMotion()
     } else {
+      checkedMotion = false
       pan = { x: 0, y: 0 }
       if (zoom() !== 1)
         context.change('zoom' as never, 1 as never, { reason: REASONS.none } as never)
@@ -940,8 +941,11 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   // -------------------------------------------------------------------------------------------
 
   let hidden = false
+  let checkedMotion = false
 
   function startOnReducedMotion() {
+    if (!popup || !isOpen() || checkedMotion) return
+    checkedMotion = true
     if (state().playing && prefersCarouselReducedMotion(popup)) {
       changePlaying(false, REASONS.reducedMotion)
     }

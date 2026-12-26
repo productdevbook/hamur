@@ -1,7 +1,8 @@
 import * as React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { stubReducedMotion } from '../neutral/media'
 import { Gallery, ITEMS, byId, drag, key, loaded, reasons } from './fixtures'
 
 /**
@@ -180,6 +181,16 @@ describe('Lightbox', () => {
   describe('slideshow', () => {
     const played = (spy: { mock: { calls: unknown[][] } }) =>
       reasons(spy).filter((reason) => reason === 'autoplay').length
+
+    it('requests a controlled stop only once per opening under reduced motion', async () => {
+      stubReducedMotion(true)
+      onTestFinished(() => vi.unstubAllGlobals())
+      const onPlayingChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ playing: true, onPlayingChange }} />)
+
+      await user.click(byId('trigger-0'))
+      expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
+    })
 
     it('goes on after onValueChange cancels a change', async () => {
       const onValueChange = vi.fn((_value: number, details: any) => {
