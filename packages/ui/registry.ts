@@ -678,7 +678,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'scroll-area',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Scroll Area',
     base: true,
     parts: ['scrollbar'],
