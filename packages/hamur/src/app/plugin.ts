@@ -1,3 +1,4 @@
+import { keepsImports } from "../shared/memo-import.ts"
 import type { AppContext, AppContextBase } from "./app.ts"
 import { ran } from "./plugins-ran.ts"
 import type { AppHooks } from "./hooks.ts"
@@ -180,7 +181,17 @@ const running = new WeakMap<AppContext, Map<string, Promise<void>>>()
 const announced = new WeakSet<AppContext>()
 const registered = new WeakMap<AppContext, Set<string>>()
 
-async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext, created: boolean): Promise<void> {
+interface PluginOrder {
+  entries: Entry[]
+  dependencies: number[][]
+  rank: Map<Entry, number>
+}
+
+const orders = new WeakMap<AppPluginRecord[], PluginOrder>()
+
+async function pluginOrder(records: AppPluginRecord[]): Promise<PluginOrder> {
+  const held = orders.get(records)
+  if (held) return held
   const here = records.filter((record) => record.load)
   const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
   const modules = await Promise.all(here.map((record) => record.load!()))
@@ -188,6 +199,17 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
     here.map((record, index) => entryOf(record, modules[index]!.default)),
     elsewhere,
   )
+  const rank = new Map(entries.map((entry, index) => [entry, index]))
+  const dependencies = entries.map((entry) =>
+    entry.dependsOn.flatMap((name) => entries.flatMap((other, i) => (other.name === name ? [i] : []))),
+  )
+  const order = { entries, dependencies, rank }
+  if (keepsImports()) orders.set(records, order)
+  return order
+}
+
+async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext, created: boolean): Promise<void> {
+  const { entries, dependencies, rank } = await pluginOrder(records)
   const ranOn = ran.get(app) ?? []
   ran.set(app, ranOn)
   const hooked = registered.get(app) ?? new Set<string>()
@@ -198,7 +220,6 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
     for (const [name, fn] of Object.entries(hooks) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
       if (typeof fn === "function") app.hooks.hook(name, fn)
   }
-  const rank = new Map(entries.map((entry, index) => [entry, index]))
   const provided = new Map<string, Entry>()
   const errors: unknown[] = []
   let failed!: () => void
@@ -231,7 +252,7 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
           (await watchSlow("plugin", name, undefined, () => timed("plugin", name, () => setup(app)))) as
             AppPluginResult | undefined,
         )
-      ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
+      ranOn.push({ name, ...(file ? { file } : {}), dependsOn: dependsOn.slice() })
     }
     const task = run()
     if (file) pending.set(file, task)
@@ -243,17 +264,16 @@ async function runConfiguredPlugins(records: AppPluginRecord[], app: AppContext,
       if (file) pending.delete(file)
     }
   }
-  const runs = new Map<Entry, Promise<void>>()
+  const runs: Promise<void>[] = []
   const parallel: Promise<void>[] = []
-  for (const entry of entries) {
+  for (let i = 0; i < entries.length; i++) {
     if (errors.length) break
+    const entry = entries[i]!
     const run = start(
       entry,
-      entry.dependsOn
-        .flatMap((name) => entries.filter((other) => other.name === name))
-        .map((other) => runs.get(other)!),
+      dependencies[i]!.map((index) => runs[index]!),
     )
-    runs.set(entry, run)
+    runs.push(run)
     if (!entry.parallel) await Promise.race([run, failure])
     else {
       parallel.push(run)
