@@ -307,6 +307,7 @@ export function neutralProject(options: NeutralProjectOptions) {
           find: exact('@mui/internal-test-utils'),
           replacement: resolve(NEUTRAL, 'mui-test-utils.ts'),
         },
+        { find: exact('#test-act'), replacement: resolve(NEUTRAL, 'mui-test-utils.ts') },
         { find: exact('#test-utils'), replacement: resolve(NEUTRAL, 'test-utils.ts') },
         {
           find: exact('@testing-library/react'),

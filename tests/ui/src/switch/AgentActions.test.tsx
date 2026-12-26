@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { describe, it, expect } from 'vitest'
+import { act } from '#test-act'
 import { createRenderer } from '#test-utils'
 import { Toggle } from '#controls/toggle'
 import { Collapsible } from '#controls/collapsible'
@@ -34,7 +35,7 @@ describe('agent actions', () => {
       const entry = agent.query({ kind }).entries[0]
       expect(entry, kind).toBeDefined()
       let result: any
-      await React.act(async () => {
+      await act(async () => {
         result = await agent.act({
           steps: [
             {
@@ -96,7 +97,7 @@ describe('agent actions', () => {
     try {
       const entry = agent.query({ kind: 'listbox' }).entries[0]
       const value = entry.choices![0].key
-      await React.act(async () => {
+      await act(async () => {
         expect(
           (await agent.act({ steps: [{ ref: entry.ref, action: 'setValue', args: { value } }] }))
             .ok,
@@ -158,7 +159,7 @@ describe('agent actions', () => {
     try {
       const entry = agent.query({ kind: 'select', text: 'Oslo' }).entries[0]
       const value = entry.choices![0].key
-      await React.act(async () => {
+      await act(async () => {
         expect(
           (await agent.act({ steps: [{ ref: entry.ref, action: 'setValue', args: { value } }] }))
             .ok,
@@ -189,7 +190,7 @@ describe('agent actions', () => {
     const agent = createAgent({ allow: () => true })
     try {
       const entry = agent.query({ kind: 'form' }).entries[0]
-      await React.act(async () => {
+      await act(async () => {
         expect(
           (
             await agent.act({
@@ -212,7 +213,7 @@ describe('agent actions', () => {
       const option = entry.choices?.find((c) => c.label === label)
       expect(option, JSON.stringify(entry)).toBeDefined()
       const value = option!.key
-      await React.act(async () => {
+      await act(async () => {
         const result = await agent.act({
           steps: [{ ref: entry.ref, action: 'setValue', args: { value } }],
         })

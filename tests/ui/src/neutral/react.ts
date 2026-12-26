@@ -15,7 +15,6 @@ import {
   useTransition,
 } from './hooks'
 
-export { act } from './mui-test-utils'
 export {
   Fragment,
   cloneElement,

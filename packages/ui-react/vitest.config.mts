@@ -476,6 +476,7 @@ export default mergeConfig(
     resolve: {
       alias: {
         '#controls': resolve(DIR, 'src'),
+        '#test-act': 'react',
         '#test-utils': resolve(DIR, '../../tests/ui-upstream/react/test/index.ts'),
       },
     },
