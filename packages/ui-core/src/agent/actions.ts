@@ -35,7 +35,7 @@ export type Target={instance:AnyInstance,main:BoundPart,parts:BoundPart[]}
 const nativeText=new Set(['input','textarea-autosize','inline-completion-input','prompt-input-input','search-field','masked-input','mention-input','phone-input'])
 export function applicable(target:Target,action:Action,reader:PageReader){
  const kind=target.instance.primitive.name
- if(kind==='masked-input'&&!target.main.el.hasAttribute('data-public-format'))return false
+ if(kind==='masked-input'&&reader.marks(target.main).confirm===undefined)return false
  if(kind==='phone-input'&&reader.marks(target.main).confirm===undefined)return false
  if(nativeText.has(kind)&&action.key==='value')return !!reader.control(target.main)
  return true
@@ -86,7 +86,12 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  if(kind==='color-picker'&&key==='value')return api.setRaw(next,details)
  if(kind==='color-swatch-picker')return api.select(next,details)
  if(key==='pressed')return before===next||api.toggle(details.event)
- if(key==='open')return api.setOpen(next,details)
+ if(key==='open'){
+ const trigger=parts.find(p=>p.slot==='trigger')??main
+ const owner=api.setOpen?api:options.popover
+ if(!owner)return false
+ return owner.setOpen(next,createChangeEventDetails(REASONS.none,undefined,trigger.el))
+ }
  if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)
  return false
  }

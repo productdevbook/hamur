@@ -301,6 +301,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     for (const key of new Set(keys)) {
       const value = safeValue((instance.state as AgentState)[key])
       if (value !== undefined) state[key] = value
+ else if(instance.primitive.name==='slider'&&key==='value'&&Array.isArray((instance.state as any).value))state[key]=(instance.state as any).value.slice(0,20).filter(Number.isFinite)
     }
     return state
   }
