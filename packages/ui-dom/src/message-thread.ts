@@ -325,10 +325,8 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
     const rows = virtual()
     if (rows) {
       const keys = rows.getKeys()
-      const index = Math.max(
-        keys.indexOf(getMessageThreadRowKey(messageId)),
-        keys.indexOf(messageId),
-      )
+      const keyed = keys.indexOf(getMessageThreadRowKey(messageId))
+      const index = keyed === -1 ? keys.indexOf(messageId) : keyed
       if (index < 0) return
       release(REASONS.imperativeAction)
       revealRow(index, 'start', focus)

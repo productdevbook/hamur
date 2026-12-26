@@ -728,6 +728,15 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       return result
     }
 
+    it('finds a virtual message whose id is also a later row key', async () => {
+      const actionsRef = { current: null as any }
+      await open({ messages: [message('message-20'), ...many], rootProps: { actionsRef } })
+      await act(async () => actionsRef.current.scrollToMessage('message-20', { focus: true }))
+      await settle()
+      await settle()
+      expect(item('message-20')).toHaveFocus()
+    })
+
     it('jumps to a message that is not mounted and focuses it', async () => {
       const actionsRef = { current: null as any }
       await open({ rootProps: { actionsRef } })
