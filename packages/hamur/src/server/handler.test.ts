@@ -95,6 +95,36 @@ describe("toResponse: every row of the return table", () => {
     expect(toResponse(new Response("x", { headers: { vary: own } }), e).headers.get("vary")).toBe(both)
   })
 
+  test("merging event headers again keeps the answer, joins Vary and preserves cookie order and duplicates", () => {
+    const e = event()
+    const { headers } = e.response
+    headers.set("x-own", "event")
+    headers.set("vary", "Origin, Cookie")
+    headers.append("set-cookie", "a=1")
+    headers.append("set-cookie", "a=1")
+    const answer = new Response("hi", { headers: { "x-own": "answer", vary: "origin, Accept" } })
+    answer.headers.append("set-cookie", "a=1")
+    answer.headers.append("set-cookie", "b=2")
+    answer.headers.append("set-cookie", "b=2")
+    expect(toResponse(answer, e)).toBe(answer)
+    headers.set("x-late", "added")
+    expect(toResponse(answer, e)).toBe(answer)
+    expect(answer.headers.get("x-own")).toBe("answer")
+    expect(answer.headers.get("x-late")).toBe("added")
+    expect(answer.headers.get("vary")).toBe("Origin, Cookie, Accept")
+    expect(answer.headers.getSetCookie()).toEqual(["a=1", "a=1", "b=2", "b=2"])
+    expect(headers.getSetCookie()).toEqual(["a=1", "a=1"])
+  })
+
+  test("only a nonempty event normalizes the answer's Vary, even when the event supplies no Vary", () => {
+    const e = event()
+    const headers = e.response.headers
+    const answer = new Response(null, { headers: { vary: "Accept, accept" } })
+    expect(toResponse(answer, e).headers.get("vary")).toBe("Accept, accept")
+    headers.set("x-new", "1")
+    expect(toResponse(answer, e).headers.get("vary")).toBe("Accept")
+  })
+
   test("Response with immutable headers (Response.redirect) still gets event headers", () => {
     const e = event()
     e.response.headers.set("x-a", "1")
