@@ -51,6 +51,7 @@ export function getPreviouslyFocusedElement(skipHidden?: boolean) {
   clearDisconnectedPreviouslyFocusedElements()
   for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
     const element = previouslyFocusedElements[i].deref()
+    if (!element || element.matches(':disabled')) continue
     // The marker skips elements outside an open popup, such as behind a modal.
     if (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')) {
       return element
@@ -175,9 +176,12 @@ export function getReturnFocusTarget(
   previous: Element | null | undefined,
   preferPrevious: boolean,
 ): Element | null {
-  const preferredElement = preferred?.isConnected ? preferred : null
-  const previousElement =
-    previous?.isConnected && getNodeName(previous) !== 'body' ? previous : null
+  const available = (element: Element | null | undefined) =>
+    element?.isConnected && !element.matches(':disabled') && getNodeName(element) !== 'body'
+      ? element
+      : null
+  const preferredElement = available(preferred)
+  const previousElement = available(previous)
 
   const target = preferPrevious
     ? previousElement || preferredElement

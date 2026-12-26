@@ -1303,6 +1303,23 @@ describe('<FocusTrap />', () => {
       expect(byId('open').matches(':focus-visible')).toBe(true)
     })
 
+    it('returns to earlier focus when the opener becomes disabled', async () => {
+      const { activate, deactivate } = await renderInactive(render)
+      await focus(byId('before'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      await deactivate()
+      await waitFor(() => expect(byId('before')).toHaveFocus())
+
+      await focus(byId('open'))
+      await activate()
+      await waitFor(() => expect(byId('name')).toHaveFocus())
+      byId('open').setAttribute('disabled', '')
+      await deactivate()
+      await settle()
+      expect(byId('before')).toHaveFocus()
+    })
+
     it('falls back to the focus history when the return target was removed', async () => {
       const { activate, deactivate, setProps } = await renderInactive(render)
       await focus(byId('before'))
