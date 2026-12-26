@@ -142,7 +142,7 @@ export function createAssets(context: AssetsContext) {
   }
 
   const keptForNewer = (id: number, url: string) =>
-    wantedCss !== undefined && wantedCss.id !== id && wantedCss.urls.has(url)
+    wantedCss !== undefined && wantedCss.id > id && wantedCss.urls.has(url)
 
   /** A stopped navigation removes the links it added that the page on screen does not list. */
   function dropStyles(id: number, added: Element[]): void {
@@ -153,10 +153,10 @@ export function createAssets(context: AssetsContext) {
     }
   }
 
-  /** After `update`, the page has the stylesheets a direct load of it has. */
-  function settleStyles(id: number, urls: string[]): void {
+  /** An intercepted page keeps the background styles. Closing it settles an empty overlay. */
+  function settleStyles(id: number, urls: string[], overlay = false): void {
     if (!cssURL) return
-    const kept = (shownCss = new Set(urls))
+    const kept = overlay ? new Set([...shown(), ...urls]) : (shownCss = new Set(urls))
     for (const link of document.querySelectorAll(ROUTE_SHEETS)) {
       if (ofComponent(link)) continue
       const url = sheetURL(link)
