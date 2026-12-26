@@ -306,10 +306,15 @@ export class CalendarController {
    */
   flushFocus() {
     const pending = this.pendingFocus
+    const model = this.model()
     if (!pending) {
+      const focused = model.view === model.unit ? model.focusedDate : model.navFocused
+      if (focused && isCalendarPeriodDisabled(model, model.view, focused)) {
+        const target = model.view === model.unit ? model.tabStop : model.navTabStop
+        if (target) this.findCell(target)?.focus()
+      }
       return
     }
-    const model = this.model()
     this.pendingFocus = null
     if (model.view !== pending.view) {
       return
