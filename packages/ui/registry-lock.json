@@ -900,6 +900,13 @@
         "0.1.3": "01ddfb23aa19e45fbb14174fbebdbbe6b60b4dbb76172a2107cd41199f575b9a"
       }
     },
+    "search-highlight": {
+      "version": "0.1.0",
+      "hash": "0a25b4d8e88cd78def75b949d9a8f804b49264c47de6c7175268e4be7cd4e40b",
+      "versions": {
+        "0.1.0": "0a25b4d8e88cd78def75b949d9a8f804b49264c47de6c7175268e4be7cd4e40b"
+      }
+    },
     "segment-group": {
       "version": "0.1.3",
       "hash": "394f7fe03d1115a6ac10b8b16236c387b8fd03c82cc1c5fe1f5097be3ee3419f",
@@ -2237,6 +2244,13 @@
         "0.1.1": "aad5a42ec129c2da94d52cc641884b424bb37feb7f02b38d43b500311f8aa8f0",
         "0.1.2": "dc1102ecf06f6289ab4c17641083a5c42c62ec0be3ff0be2c5dbf0bb8d1eed01",
         "0.1.3": "ffd8f94cee78e25c67a2755ffcb13463ca7e2288c9fc0c433c2eefbed59db8b7"
+      }
+    },
+    "search-highlight": {
+      "version": "0.1.0",
+      "hash": "85612671b637a8a24de5674f6366b550ca5a5a37db4a461da516df75881d5e00",
+      "versions": {
+        "0.1.0": "85612671b637a8a24de5674f6366b550ca5a5a37db4a461da516df75881d5e00"
       }
     },
     "segment-group": {
@@ -3578,6 +3592,13 @@
         "0.1.3": "c47b009b97607e67fb02ad123e47b257014e8e84b01dd24fc3c7bf3ee175d568"
       }
     },
+    "search-highlight": {
+      "version": "0.1.0",
+      "hash": "893c3a87f7f2e23a6ea76482d1ae9a337538e56bebed5987496ebf01890984e7",
+      "versions": {
+        "0.1.0": "893c3a87f7f2e23a6ea76482d1ae9a337538e56bebed5987496ebf01890984e7"
+      }
+    },
     "segment-group": {
       "version": "0.1.3",
       "hash": "f81ab48ef93e6b3a3cc4190e2a36698f9fbd8f9e872826b36977b48a2f9f7908",
@@ -4917,6 +4938,13 @@
         "0.1.3": "fbe2ccbfb92b28a81fa54931f0b5a3270bbaf240b672e000a477529f5bee9d50"
       }
     },
+    "search-highlight": {
+      "version": "0.1.0",
+      "hash": "bcefc3549d16ac1db2c3dbbed679e05c2361b5e993f929f719829007cb1b8787",
+      "versions": {
+        "0.1.0": "bcefc3549d16ac1db2c3dbbed679e05c2361b5e993f929f719829007cb1b8787"
+      }
+    },
     "segment-group": {
       "version": "0.1.3",
       "hash": "3083010299a48ea736588ba308232f68db5c766886be72bae14ab4fdca7c54ef",
@@ -6254,6 +6282,13 @@
         "0.1.1": "ccd22bbc478287c0d3fbac0bfb87cddbbae780aebdb716bb419c7af5784717cd",
         "0.1.2": "f181990a5d3eadae10be306b9cd2cab53fdfaf10a737e54d9af036192595d2b1",
         "0.1.3": "6122d4667f5080744f804ff4fbc571e12fa8bdf6569d525e1e6abe2959924e12"
+      }
+    },
+    "search-highlight": {
+      "version": "0.1.0",
+      "hash": "005b0313f3397321ddc3c0d6b038270c6d50ea6e95837fce20ca17dfc37dab10",
+      "versions": {
+        "0.1.0": "005b0313f3397321ddc3c0d6b038270c6d50ea6e95837fce20ca17dfc37dab10"
       }
     },
     "segment-group": {

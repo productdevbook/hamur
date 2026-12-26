@@ -2128,4 +2128,12 @@ export const registry: RegistryEntry[] = [
     parts: ['action', 'actions', 'content', 'trigger'],
     registryDependencies: ['button'],
   }),
+  styleItem({
+    name: 'search-highlight',
+    title: 'Search Highlight',
+    base: true,
+    cva: true,
+    parts: ['content', 'count', 'next', 'previous', 'search'],
+    registryDependencies: ['button'],
+  }),
 ]

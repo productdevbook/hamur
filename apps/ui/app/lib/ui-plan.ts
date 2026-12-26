@@ -72,6 +72,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
       'phone-input',
       'editable',
       'search-field',
+      'search-highlight',
       'clipboard',
       'cascader',
       'image-cropper',

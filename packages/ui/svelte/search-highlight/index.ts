@@ -1,0 +1,6 @@
+export { default as SearchHighlight } from './search-highlight.svelte'
+export { default as SearchHighlightSearch } from './search-highlight-search.svelte'
+export { default as SearchHighlightContent } from './search-highlight-content.svelte'
+export { default as SearchHighlightCount } from './search-highlight-count.svelte'
+export { default as SearchHighlightPrevious } from './search-highlight-previous.svelte'
+export { default as SearchHighlightNext } from './search-highlight-next.svelte'
