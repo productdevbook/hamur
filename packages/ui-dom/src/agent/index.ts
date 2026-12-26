@@ -261,7 +261,12 @@ export function createPageReader(
       }
     },
     visible({ el }) {
-      if (!el.isConnected || el.ownerDocument !== doc) return false
+      if (
+        !el.isConnected ||
+        el.ownerDocument !== doc ||
+        el.closest('[hidden],[aria-hidden=true i]')
+      )
+        return false
       if (el.checkVisibility)
         return el.checkVisibility({
           checkVisibilityCSS: true,
@@ -294,7 +299,7 @@ export function createPageReader(
         !!state.pending ||
         Array.from(path(el)).some((node) =>
           node.matches(
-            ':disabled,[disabled],[readonly],[inert],[aria-disabled=true],[aria-readonly=true]',
+            ':disabled,[disabled],[readonly],[inert],[aria-disabled=true i],[aria-readonly=true i],[aria-hidden=true i]',
           ),
         )
       )
@@ -386,6 +391,21 @@ export function registerTools(agent: Agent, { allow, prefix = 'ui.' }: RegisterT
   return registerBrowserTools(agent, act, allow, prefix)
 }
 
+async function untilAbort(promise: Promise<void>, signal: AbortSignal) {
+  let cancel: () => void
+  const aborted = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    if (signal.aborted) cancel()
+    else signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    await Promise.race([promise, aborted])
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener('abort', cancel!)
+  }
+}
+
 function registerBrowserTools(
   agent: Agent,
   act: NonNullable<ReturnType<typeof actFor>>,
@@ -452,7 +472,7 @@ function registerBrowserTools(
             async execute(input: Record<string, unknown>, options?: { signal?: AbortSignal }) {
               const execution = options?.signal ?? activity.get(name)?.signal
               const call = execution ? AbortSignal.any([signal, execution]) : signal
-              await ready
+              await untilAbort(ready, call)
               call.throwIfAborted()
               if (tool === tools.act)
                 return act({ steps: input?.steps as AgentStep[] }, { allow, signal: call })
@@ -479,19 +499,11 @@ function registerBrowserTools(
       }
     }),
   ).then(() => undefined)
-  const ready: Promise<void> = new Promise((resolve, reject) => {
-    const cancel = () => reject(signal.reason)
-    const timer = setTimeout(() => reject(new Error('WebMCP registration timed out')), 10000)
-    signal.addEventListener('abort', cancel, { once: true })
-    registered.then(resolve, reject)
-    if (signal.aborted) cancel()
-    function clear() {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', cancel)
-    }
-    signal.addEventListener('abort', clear, { once: true })
-    registered.then(clear, clear)
-  })
+  const timer = setTimeout(
+    () => controller.abort(new Error('WebMCP registration timed out')),
+    10000,
+  )
+  const ready = untilAbort(registered, signal).finally(() => clearTimeout(timer))
   ready.catch(off)
   try {
     if (typeof context.waitForToolsUntil === 'function') context.waitForToolsUntil(ready)

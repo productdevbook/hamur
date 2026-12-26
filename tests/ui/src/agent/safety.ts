@@ -31,19 +31,24 @@ export function defineSafetySuite(
       expect((await agent.act({ steps: [change] })).ok).toBe(false)
       expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
     })
-    it.each(['data-agent-hidden', 'data-agent-secret', 'aria-disabled', 'aria-readonly', 'inert'])(
-      'checks %s again after approval',
-      async (mark) => {
-        await setup('control', {
-          allow: async () => {
-            host.querySelector('[role=switch]')!.setAttribute(mark, 'true')
-            return true
-          },
-        })
-        expect((await agent.act({ steps: [change] })).ok).toBe(false)
-        expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
-      },
-    )
+    it.each([
+      'data-agent-hidden',
+      'data-agent-secret',
+      'aria-disabled',
+      'aria-readonly',
+      'inert',
+      'hidden',
+      'aria-hidden',
+    ])('checks %s again after approval', async (mark) => {
+      await setup('control', {
+        allow: async () => {
+          host.querySelector('[role=switch]')!.setAttribute(mark, 'true')
+          return true
+        },
+      })
+      expect((await agent.act({ steps: [change] })).ok).toBe(false)
+      expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+    })
     it('keeps secrets, linked labels and validation messages out of results', async () => {
       await setup('secrets')
       host.querySelector<HTMLInputElement>('#native')!.type = 'text'

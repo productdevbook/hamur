@@ -263,7 +263,8 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     return restricted || options.disabled || options.readOnly || reader.held(main)
   }
   const actionsOf = (item: Found) =>
-    disabled(item) || (item.instance.primitive.name === 'popover' && item.main.slot !== 'trigger')
+    disabled(item) ||
+    item.main.slot !== (item.instance.primitive.name === 'popover' ? 'trigger' : 'root')
       ? []
       : actionSpecs(item.instance.primitive)
   const pressesOf = (item: Found) => {
@@ -506,6 +507,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         if (
           !next ||
           next.el !== part!.el ||
+          (!after && next !== part) ||
           next.slot !== part!.slot ||
           (reader.marks(next).confirm ?? target.marks.confirm) !== text ||
           (!after && stateOf(target)[key] !== before)
