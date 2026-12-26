@@ -1,4 +1,4 @@
-import { answerSent } from "./after.ts"
+import { answerSent, settleForks } from "./after.ts"
 import {
   HAMUR_E2385,
   HAMUR_E2386,
@@ -62,7 +62,7 @@ import {
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
-import { askerOf, callerOf, linkRequest } from "./telemetry/request-id.ts"
+import { askerOf, callerChain, callerOf, linkRequest, runningFor } from "./telemetry/request-id.ts"
 import { addServerTiming } from "./telemetry/server-timing.ts"
 import { activeTrace, inSpan, isStreamBody, markStreamBody, type RecordingSpan } from "./telemetry/trace.ts"
 import {
@@ -276,6 +276,9 @@ export interface CacheFill {
   reads?: Promise<void>[]
   /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
   ended?: true
+  /** Set once the callers have its value or its failure, the `reason`; `onSettled` then ends the after work of its forks. */
+  settled?: { reason: unknown }
+  onSettled?: Array<() => void>
 }
 
 /** A stored entry; a handler's `value` is its stored answer, `{ status, statusText, headers, body }`. */
@@ -674,22 +677,6 @@ const warnedOutside = new Set<string>()
 /** True when `noStore` ran on this event or within a fill whose answer goes to it. */
 export function calledNoStore(event: HamurEvent): boolean {
   return eventInternals(event).answer.noStore === true
-}
-
-/** The event, then each event it was forked or called in-process for, outermost last. */
-function callerChain(event: HamurEvent): HamurEvent[] {
-  const chain: HamurEvent[] = []
-  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(inputOf(at))) chain.push(at)
-  return chain
-}
-
-/** The events the code running now was forked or called in process for, up to `event` and without it; none when it does not run for `event`. */
-function runningFor(event: HamurEvent): HamurEvent[] {
-  const current = requestStore()?.event
-  if (!current || current === event) return []
-  const chain = callerChain(current)
-  const end = chain.indexOf(event)
-  return end === -1 ? [] : chain.slice(0, end)
 }
 
 function fillsOn(event: HamurEvent): CacheFill[] {
@@ -1799,9 +1786,11 @@ export function createCache<T>(
       .then(
         (answered) => {
           retryAt.delete(flight)
+          settleForks(fill)
           return answered
         },
         (error: unknown): typeof SKIPPED => {
+          settleForks(fill, error)
           if (fill.left) return SKIPPED
           if (!skipped() && evict && !run.detached) {
             const now = Date.now()
@@ -2271,6 +2260,7 @@ export function cacheFork(
     tenant: state.tenant,
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
+    platformWaitUntil: state.platformWaitUntil,
     unownedHost: unownedRequestHost(event),
     client: state.client === undefined ? event : state.client,
     tenantResolver: state.tenantResolver,
