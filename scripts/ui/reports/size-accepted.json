@@ -885,9 +885,9 @@
     "to": 32189
   },
   "next-react/sortable-list": {
-    "decision": "210",
-    "from": 31542,
-    "to": 31920
+    "decision": "819",
+    "from": 31920,
+    "to": 32241
   },
   "next-react/splitter": {
     "decision": "819",
@@ -1775,9 +1775,9 @@
     "to": 33219
   },
   "svelte/sortable-list": {
-    "decision": "210",
-    "from": 31700,
-    "to": 33475
+    "decision": "819",
+    "from": 33787,
+    "to": 34140
   },
   "svelte/splitter": {
     "decision": "819",
@@ -3628,5 +3628,10 @@
     "decision": "819",
     "from": 52667,
     "to": 53488
+  },
+  "svelte/availability-grid": {
+    "decision": "819",
+    "from": 32910,
+    "to": 33260
   }
 }

@@ -414,7 +414,7 @@
     },
     "sortable-list": {
       "min": 107182,
-      "gzip": 31920
+      "gzip": 32241
     },
     "splitter": {
       "min": 72136,
@@ -1706,7 +1706,7 @@
     },
     "sortable-list": {
       "min": 116051,
-      "gzip": 33787
+      "gzip": 34140
     },
     "splitter": {
       "min": 76684,
@@ -1878,7 +1878,7 @@
     },
     "availability-grid": {
       "min": 111159,
-      "gzip": 32910
+      "gzip": 33260
     },
     "inline-completion": {
       "min": 98639,
