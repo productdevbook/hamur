@@ -2,6 +2,9 @@ import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, within } from '@mui/internal-test-utils'
+import { createInstance } from '../../../../packages/ui-core/src/primitive/index'
+import { createTestHost } from '../../../../packages/ui-core/test/primitive/host'
+import { sidebarPrimitive } from '../../../../packages/ui-dom/src/sidebar'
 import { firePageShow } from '../neutral/visibility'
 import { settle } from '../neutral/timing'
 import { Shell, byId, focus, reasons, stubDrawer } from './fixtures'
@@ -193,14 +196,21 @@ describe('Sidebar', () => {
     })
 
     it('leaves controlled preferences alone on Back', async () => {
-      await render(
-        <Shell rootProps={{ storageKey: 'sidebar-test', storage: 'local', width: 300 }} />,
-      )
-      window.localStorage.setItem('sidebar-test', '{"open":false,"width":320}')
-      await firePageShow()
-      await settle()
-      expect(byId('root')).toHaveAttribute('data-open')
-      expect(byId('root').style.getPropertyValue('--sidebar-width')).toBe('300px')
+      const instance = createInstance(sidebarPrimitive, {
+        host: createTestHost().host(),
+        options: { storageKey: 'sidebar-test', storage: 'local', width: 300 },
+      })
+      const detach = instance.api.attachRoot(document.createElement('div'))
+      try {
+        window.localStorage.setItem('sidebar-test', '{"open":false,"width":320}')
+        await firePageShow()
+        await settle()
+        expect(instance.state.open).toBe(true)
+        expect(instance.state.width).toBe(300)
+      } finally {
+        detach()
+        instance.destroy()
+      }
     })
 
     it('stores the state on a change', async () => {

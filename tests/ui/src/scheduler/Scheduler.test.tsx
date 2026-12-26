@@ -1603,9 +1603,10 @@ describe.skipIf(!ported)('<Scheduler />', () => {
     ])('moves the grabbed event in the direction of $key in rtl', async ({ key, start }) => {
       const onEventChange = vi.fn()
       await render(<Rtl rootProps={{ onEventChange }} />)
-      await pickUp(moveHandle('standup'))
+      await pickUp(screen.getByRole('button', { name: `Move event ${eventName(STANDUP)}` }))
       await pressKey(key)
-      expect(placeholderSlot()).toBe(`slot-${start}`)
+      const preview = document.querySelector('[data-kind="move"]')?.closest('[role="gridcell"]')
+      expect(preview).toHaveAttribute('aria-label', slotName(start))
       await pressKey('Enter')
       expect(values(onEventChange)).toMatchObject([{ id: 'standup', start }])
     })

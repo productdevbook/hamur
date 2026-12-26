@@ -114,6 +114,26 @@ async function reachTarget(actionsRef: ActionsRef, target: TimerStatus) {
   }
 }
 
+function mountTarget(offset: number) {
+  const options = { target: T0 + offset, locale: 'en-US' }
+  const instance = createInstance(timerPrimitive, { host: createTestHost().host(), options })
+  const { controller, attachRoot } = instance.api
+  let detach = attachRoot(document.createElement('div'))
+  onTestFinished(() => {
+    detach()
+    instance.destroy()
+  })
+  return {
+    snapshot: () => controller.getSnapshot(),
+    pause: controller.actions.pause,
+    replace(next: number) {
+      detach()
+      instance.update({ ...options, target: T0 + next })
+      detach = attachRoot(document.createElement('section'))
+    },
+  }
+}
+
 interface AvailabilityRow {
   status: TimerStatus
   action: TimerAction
@@ -1316,26 +1336,6 @@ describe.skipIf(!ported)('<Timer />', () => {
       await tick(SECOND)
       expect(drawn()).toBe(digital({ minutes: 0, seconds: 59 }))
     })
-
-    function mountTarget(offset: number) {
-      const options = { target: T0 + offset, locale: 'en-US' }
-      const instance = createInstance(timerPrimitive, { host: createTestHost().host(), options })
-      const { controller, attachRoot } = instance.api
-      let detach = attachRoot(document.createElement('div'))
-      onTestFinished(() => {
-        detach()
-        instance.destroy()
-      })
-      return {
-        snapshot: () => controller.getSnapshot(),
-        pause: controller.actions.pause,
-        replace(next: number) {
-          detach()
-          instance.update({ ...options, target: T0 + next })
-          detach = attachRoot(document.createElement('section'))
-        },
-      }
-    }
 
     it('keeps the original target units when the root changes element', async () => {
       const timer = mountTarget(HOUR)
