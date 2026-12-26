@@ -322,6 +322,10 @@ export class NumberFieldScrubController {
         } finally {
           this.isScrubbing = false
           this.changeScrubbing(false, event)
+          if (event.type === 'pointercancel') {
+            this.pointerDownTarget = null
+            return
+          }
           params.commit(event)
 
           // Dispatch a click if no movement happened. While the pointer is locked, the
@@ -395,6 +399,7 @@ export class NumberFieldScrubController {
     const win = ownerWindow(initial.input)
     const unsubscribe = mergeCleanups(
       addEventListener(win, 'pointerup', handlePointerUp, true),
+      addEventListener(win, 'pointercancel', handlePointerUp, true),
       addEventListener(win, 'pointermove', handlePointerMove, true),
     )
 

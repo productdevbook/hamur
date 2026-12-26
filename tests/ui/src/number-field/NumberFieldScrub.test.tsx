@@ -1,0 +1,32 @@
+import { describe, expect, it, vi } from 'vitest'
+import { NumberField } from '@base-ui/react/number-field'
+import { createRenderer } from '#test-utils'
+import { fireEvent, screen } from '@mui/internal-test-utils'
+
+const touch = { pointerId: 7, pointerType: 'touch', button: 0 }
+
+describe('Number Field scrubbing', () => {
+  const { render } = createRenderer()
+
+  async function start() {
+    const onValueCommitted = vi.fn()
+    const result = await render(
+      <NumberField.Root data-testid="root" defaultValue={5} onValueCommitted={onValueCommitted}>
+        <NumberField.ScrubArea data-testid="area" />
+        <NumberField.Input />
+      </NumberField.Root>,
+    )
+    const root = screen.getByTestId('root')
+    await fireEvent.pointerDown(screen.getByTestId('area'), touch)
+    expect(root).toHaveAttribute('data-scrubbing')
+    return { ...result, root, onValueCommitted }
+  }
+
+  it('ends a canceled scrub without committing', async () => {
+    const { root, onValueCommitted } = await start()
+    await fireEvent.pointerCancel(document.body, touch)
+    expect(root).not.toHaveAttribute('data-scrubbing')
+    await fireEvent.pointerUp(document.body, touch)
+    expect(onValueCommitted).not.toHaveBeenCalled()
+  })
+})
