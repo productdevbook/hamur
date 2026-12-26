@@ -1433,9 +1433,9 @@
     },
     "announcement-banner": {
       "version": "0.1.0",
-      "hash": "e442a0747db484e42587d94d82a429a1629201e2fd91a9d3ccccfa5d6a47a7b6",
+      "hash": "31770f467b8c2aad5f624dc088acb47544e7d61a562472f2be1a6925d26a9a14",
       "versions": {
-        "0.1.0": "e442a0747db484e42587d94d82a429a1629201e2fd91a9d3ccccfa5d6a47a7b6"
+        "0.1.0": "31770f467b8c2aad5f624dc088acb47544e7d61a562472f2be1a6925d26a9a14"
       }
     },
     "aspect-ratio": {

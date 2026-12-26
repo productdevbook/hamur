@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import {
-  AnnouncementBanner as AnnouncementBannerPrimitive,
-  type AnnouncementBannerMessage,
-} from '@hamur/ui-vue/announcement-banner'
+import { AnnouncementBanner as AnnouncementBannerPrimitive } from '@hamur/ui-vue/announcement-banner'
 import { announcementBannerItemClassName } from '../../styles/announcement-banner.ts'
 import { cn } from '../../styles/utils.ts'
 
