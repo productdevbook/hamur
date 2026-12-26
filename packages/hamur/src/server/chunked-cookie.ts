@@ -75,7 +75,9 @@ export function setChunkedCookie(event: HamurEvent, name: string, value: string,
 /** The value `setChunkedCookie` wrote, or `undefined` when it is missing, a chunk is missing, or a chunk beyond the marker's count exists. A cookie that is not a marker is returned as it is. */
 export function getChunkedCookie(event: HamurEvent, name: string): string | undefined {
   assertStaticRead(event, `the cookie ${JSON.stringify(name)}`)
-  const cookies = parseCookies(requestHeaders(inputOf(event)).get("cookie"))
+  const header = requestHeaders(inputOf(event)).get("cookie")
+  if (!header) return undefined
+  const cookies = parseCookies(header)
   if (!Object.hasOwn(cookies, name)) return undefined
   const value = cookies[name]!
   const count = MARKER.exec(value)?.[1]

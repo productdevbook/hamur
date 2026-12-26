@@ -188,7 +188,16 @@ function asSealed(value: unknown): Sealed | undefined {
 
 const fresh = (): Sealed => {
   const now = Date.now()
-  return { id: crypto.randomUUID(), data: {}, flash: {}, createdAt: now, touchedAt: now }
+  let id: string | undefined
+  return {
+    get id() {
+      return (id ??= crypto.randomUUID())
+    },
+    data: {},
+    flash: {},
+    createdAt: now,
+    touchedAt: now,
+  }
 }
 
 /** A flash field that is not an object reads as no flash values. */
@@ -342,7 +351,7 @@ function merge(target: SessionData, patch: object): SessionData {
 }
 
 interface Cached {
-  passwords: string
+  passwords: readonly string[]
   maxAge: number | undefined
   idleTimeout: number | undefined
   header: string | undefined
@@ -503,9 +512,8 @@ export function useOwnedSession<
   if (!Array.isArray(given) || given.length === 0)
     throw new DiagnosticError(HAMUR_E2271, { name: "useSession", min: MIN_PASSWORD })
   if (given.length > MAX_PASSWORDS) throw new DiagnosticError(HAMUR_E2273, { name: "useSession", max: MAX_PASSWORDS })
-  const list: string[] = Array.from(given as unknown[]) as string[]
+  const list = typeof password === "string" ? (given as string[]) : Array.from(given as string[])
   if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2271, { name: "useSession", min: MIN_PASSWORD })
-  const listKey = JSON.stringify(list)
   if (maxAge !== undefined && !(maxAge >= 1 && Number.isFinite(maxAge))) throw new DiagnosticError(HAMUR_E2279, {})
   if (idleTimeout !== undefined && !(Number.isInteger(idleTimeout) && idleTimeout >= 1))
     throw new DiagnosticError(HAMUR_E2280, {})
@@ -522,7 +530,8 @@ export function useOwnedSession<
         hint: hint ? `; ${hint}` : "",
       })
   }
-  const cookie: CookieOptions = { ...COOKIE_DEFAULTS, ...options.cookie }
+  const overrides = options.cookie
+  const cookie = overrides ? { ...COOKIE_DEFAULTS, ...overrides } : COOKIE_DEFAULTS
   const name =
     options.name ??
     (header === undefined && cookie.secure === true && (cookie.path ?? "/") === "/" && cookie.domain === undefined
@@ -538,11 +547,12 @@ export function useOwnedSession<
   const cached = byName.get(name)
   if (cached) {
     if (
-      cached.passwords !== listKey ||
+      cached.passwords.length !== list.length ||
+      list.some((item, index) => cached.passwords[index] !== item) ||
       cached.maxAge !== maxAge ||
       cached.idleTimeout !== idleTimeout ||
       cached.header !== header ||
-      cookieKey(cached.cookie) !== cookieKey(cookie) ||
+      (cached.cookie !== cookie && cookieKey(cached.cookie) !== cookieKey(cookie)) ||
       cached.storage !== storage
     ) {
       throw new DiagnosticError(HAMUR_E2285, { cookie: name })
@@ -554,7 +564,7 @@ export function useOwnedSession<
     storage === undefined
       ? load<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, owns)
       : loadStored<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, storage, owns)
-  byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie, storage, session })
+  byName.set(name, { passwords: list, maxAge, idleTimeout, header, cookie, storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
     if (!writes) {
@@ -576,9 +586,9 @@ async function load<T extends SessionData, F extends Flash>(
   header: string | undefined,
   owns: (data: T) => boolean,
 ): Promise<Session<T, F>> {
-  const way = transport(event, name, cookie, header)
-  const raw = way.read()
-  const found = raw ? await open(raw, passwords, way.aad) : undefined
+  const way = header === undefined ? undefined : transport(event, name, cookie, header)
+  const raw = way ? way.read() : getChunkedCookie(event, name)
+  const found = raw ? await open(raw, passwords, way?.aad ?? name) : undefined
   const sealed = asSealed(found?.value)
   const opened = sealed && { ...sealed, touchedAt: usedAt(event, name, sealed.touchedAt) }
   const loadedAt = Date.now()
@@ -589,9 +599,9 @@ async function load<T extends SessionData, F extends Flash>(
   let stored = live
   const rotated = live && found!.index > 0
   let state: Sealed = live ? opened : fresh()
-  let queue: Promise<unknown> = Promise.resolve()
+  let queue: Promise<unknown> | undefined
   const serial = <R>(task: () => Promise<R>): Promise<R> => {
-    const run = queue.then(task)
+    const run = (queue ?? Promise.resolve()).then(task)
     queue = run.catch(() => {})
     return run
   }
@@ -652,9 +662,9 @@ async function load<T extends SessionData, F extends Flash>(
     if (left !== undefined && left <= 0) return drop()
     const touched = { ...next, touchedAt: now }
     const { flash, ...bare } = touched
-    const value = await seal({ ...bare, ...sealedFlash(flash) }, passwords, way.aad)
+    const value = await seal({ ...bare, ...sealedFlash(flash) }, passwords, way?.aad ?? name)
     let failure: Error | undefined
-    if (header === undefined) {
+    if (!way) {
       try {
         setChunkedCookie(event, name, value, left === undefined ? cookie : { ...cookie, maxAge: left })
       } catch (error) {
@@ -692,7 +702,7 @@ async function load<T extends SessionData, F extends Flash>(
     rewritten.set(session, use)
     state = fresh()
     stored = false
-    if (header === undefined) deleteChunkedCookie(event, name, cookie)
+    if (!way) deleteChunkedCookie(event, name, cookie)
     else way.send(way.end())
     return session
   }
