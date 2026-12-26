@@ -47,10 +47,11 @@ it('allows scrolling and text selection after Escape before the pointer lifts', 
   expect(send('selectstart')).toBe(true)
 })
 
+const moveTouch = (target: Element) =>
+  target.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }))
+
 it('does not cancel a second touch scrolling another surface', () => {
   const { capture } = startDrag()
-  const move = (target: Element) =>
-    target.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }))
-  expect(move(capture)).toBe(false)
-  expect(move(document.body)).toBe(true)
+  expect(moveTouch(capture)).toBe(false)
+  expect(moveTouch(document.body)).toBe(true)
 })

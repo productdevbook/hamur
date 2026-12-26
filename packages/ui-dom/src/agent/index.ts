@@ -121,6 +121,13 @@ function ancestors(el: Element, owners: Map<Element, Element[]>, slots = true) {
   return seen
 }
 
+const searchInput = (instance: BoundPart['instance']) =>
+  Array.from(realm.parts.keys()).find(
+    (p) =>
+      p.instance.primitive.name === 'search-field-input' &&
+      (p.state as { root?: { instance: unknown } }).root?.instance === instance,
+  )?.el
+
 export function createPageReader(
   root: Root | undefined = typeof document === 'undefined' ? undefined : document,
 ): PageReader {
@@ -194,12 +201,6 @@ export function createPageReader(
       confirm: confirm === undefined ? undefined : fold(confirm).slice(0, 200),
     }
   }
-  const searchInput = (instance: BoundPart['instance']) =>
-    Array.from(realm.parts.keys()).find(
-      (p) =>
-        p.instance.primitive.name === 'search-field-input' &&
-        (p.state as { root?: { instance: unknown } }).root?.instance === instance,
-    )?.el
   function read(el: Element | null | undefined) {
     if (!el) return ''
     let result = ''
