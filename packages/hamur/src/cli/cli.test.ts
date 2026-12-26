@@ -449,6 +449,10 @@ test("dev logs -f reads a new log from its top, however long it is, and drops th
   const dir = await mkdtemp(join(tmpdir(), "hamur-logs-"))
   const log = join(dir, ".hamur/dev.log")
   await mkdir(join(dir, ".hamur"))
+  await writeFile(
+    join(dir, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+  )
   await writeFile(log, "old line\n")
   const lines: string[] = []
   const written = async (line: string) => {
