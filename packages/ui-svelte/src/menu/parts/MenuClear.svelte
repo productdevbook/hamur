@@ -4,7 +4,7 @@
   import { useMenuClear } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuClearProps } from '../types'
 
   let { ref = $bindable(null), disabled, nativeButton, ...rest }: MenuClearProps & Partial<SlotPropsOf<typeof primitive, 'clear'>> & { ref?: HTMLElementTagNameMap['button'] | null | undefined } = $props()

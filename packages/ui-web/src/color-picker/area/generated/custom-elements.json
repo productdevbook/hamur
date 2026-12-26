@@ -69,7 +69,15 @@
           "name": "Thumb",
           "tagName": "hamur-color-picker-area-thumb",
           "attributes": [],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "(channel: import('@hamur/ui-core').ColorChannel, color: import('@hamur/ui-core').WorkingColor) => string"
+              }
+            }
+          ],
           "events": []
         },
         {

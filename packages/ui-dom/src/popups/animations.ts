@@ -1,5 +1,16 @@
 import { Frame } from './timeout'
 
+export function onFrame(view: Window | null, callback: () => void) {
+  let id = view?.requestAnimationFrame(() => {
+    id = undefined
+    callback()
+  })
+  return () => {
+    if (id !== undefined) view?.cancelAnimationFrame(id)
+    id = undefined
+  }
+}
+
 export function isFinite(animation: Animation) {
   return animation.effect?.getComputedTiming?.().iterations !== Infinity
 }
@@ -43,9 +54,6 @@ export function afterAnimations(
     )
   }
 
-  const frame = new Frame()
-  signal.addEventListener('abort', () => frame.cancel(), { once: true })
-
   if (waitForStartingStyle && element.hasAttribute('data-starting-style')) {
     const observer = new MutationObserver(() => {
       if (!element.hasAttribute('data-starting-style')) {
@@ -58,7 +66,9 @@ export function afterAnimations(
     return
   }
 
-  frame.request(exec)
+  signal.addEventListener('abort', onFrame(element.ownerDocument.defaultView ?? window, exec), {
+    once: true,
+  })
 }
 
 const STARTING_STYLE_ATTRIBUTE = 'data-starting-style'

@@ -5,7 +5,12 @@ import type { colorPickerChannelSliderPrimitive as primitive } from '@hamur/ui-d
 declare global {
   interface HTMLElementTagNameMap {
     'hamur-color-picker-channel-slider': RootElement<typeof primitive>
-    'hamur-color-picker-channel-slider-thumb': PartElementOf<typeof primitive, 'thumb'>
+    'hamur-color-picker-channel-slider-thumb': PartElementOf<typeof primitive, 'thumb'> & {
+      getAriaValueText?: (
+        channel: import('@hamur/ui-core').ColorChannel,
+        color: import('@hamur/ui-core').WorkingColor,
+      ) => string
+    }
     'hamur-color-picker-channel-slider-input': PartElementOf<typeof primitive, 'input'>
   }
 }

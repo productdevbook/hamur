@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu-base'
 import { anchoredPopupParts } from '../internals/primitive-popup-anchored'
 import { renderMenuRoot } from '../menu/MenuRoot'
 import type { MenuRootProps } from '../menu/MenuRoot'

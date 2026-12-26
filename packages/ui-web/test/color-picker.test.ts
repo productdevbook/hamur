@@ -114,3 +114,19 @@ it('exposes popup actions and reports completed transitions', async () => {
   picker.remove()
   await vi.waitFor(() => expect(actionsRef.current).toBeNull())
 })
+
+it('uses the channel and step set before a channel input upgrades', async () => {
+  const template = document.createElement('template')
+  template.innerHTML = `<hamur-color-picker value="#6699cc" aria-label="Color">
+    <hamur-color-picker-channel-input><input /></hamur-color-picker-channel-input>
+  </hamur-color-picker>`
+  const field = template.content.querySelector('hamur-color-picker-channel-input')!
+  Object.assign(field, { channel: 'red', step: 2 })
+  document.body.append(template.content)
+  await tick()
+  const input = field.querySelector('input')!
+  expect(input.value).toBe('102')
+  await userEvent.click(input)
+  await userEvent.keyboard('{ArrowUp}')
+  await vi.waitFor(() => expect(input.value).toBe('104'))
+})

@@ -4,6 +4,7 @@
  * a menubar's link), the filter provider, and the two parts with a model (`v-model:checked`,
  * `v-model:value`).
  */
+import { withMenuFilter, type MenuRuntime } from '@hamur/ui-dom/popups/menuRuntime'
 import {
   computed,
   defineComponent,
@@ -22,9 +23,8 @@ import type { InjectionKey, PropType, Ref, VNode } from 'vue'
 import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
 import { warn } from '@hamur/ui-utils/warn'
 import { getFilter } from '@hamur/ui-dom'
-import { MenuHandle, createMenuHandle, menuPrimitive, menuTags } from '@hamur/ui-dom/menu'
-import type { MenuParentLink } from '@hamur/ui-dom/menu'
-import type { MenuRuntime } from '@hamur/ui-dom/popups/menuRuntime'
+import { MenuHandle, createMenuHandle, menuPrimitive, menuTags } from '@hamur/ui-dom/menu-base'
+import type { MenuParentLink } from '@hamur/ui-dom/menu-base'
 import { MENU_FILTER_PART_ERROR } from '@hamur/ui-dom/popups/menuFilter'
 import type { FilterDropdownChangeEventDetails } from '@hamur/ui-dom/popups/filterDropdown'
 import type { FilterDropdownFilter } from '@hamur/ui-dom/popups/filterDropdown'
@@ -175,13 +175,7 @@ export const MenuFilterProvider = /* @__PURE__ */ defineComponent({
   setup(props, { emit, slots }) {
     provide(FilterProviderKey, {
       get options() {
-        return {
-          filter: props.filter,
-          value: props.value,
-          defaultValue: props.defaultValue,
-          autoHighlight: props.autoHighlight,
-          locale: props.locale,
-        }
+        return withMenuFilter(props)
       },
       onValueChange(value, details) {
         emit('valueChange', value, details)

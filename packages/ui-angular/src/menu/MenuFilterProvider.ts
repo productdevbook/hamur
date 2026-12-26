@@ -1,9 +1,9 @@
+import { withMenuFilter, type MenuFilterOptions } from '@hamur/ui-dom/popups/menuRuntime'
 import { Directive, booleanAttribute, inject, input, output } from '@angular/core'
 import type {
   FilterDropdownChangeEventDetails,
   FilterDropdownFilter,
 } from '@hamur/ui-dom/popups/filterDropdown'
-import type { MenuFilterOptions } from '@hamur/ui-dom/menu'
 import { MENU_FILTER_PROVIDER } from './context'
 
 export interface MenuFilterValueChangeEvent {
@@ -44,13 +44,13 @@ export class MenuFilterProvider {
 
   /** The options of the root directly inside this provider. */
   get options(): MenuFilterOptions {
-    return {
+    return withMenuFilter({
       filter: this.filter(),
       value: this.value(),
       defaultValue: this.defaultValue(),
       autoHighlight: this.autoHighlight(),
       locale: this.locale(),
       onValueChange: (value, details) => this.valueChange.emit({ value, details }),
-    }
+    })
   }
 }

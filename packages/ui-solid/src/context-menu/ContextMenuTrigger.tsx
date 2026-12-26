@@ -1,6 +1,6 @@
 import { useContext } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { contextMenuPrimitive } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive } from '@hamur/ui-dom/menu-base'
 import type { PartProps } from '../internals/Element'
 import { usePart } from '../internals/primitive'
 import type { UsePartProps } from '../internals/primitive'

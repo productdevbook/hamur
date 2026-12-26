@@ -4,7 +4,7 @@
   import { useMenuInput } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuInputProps } from '../types'
 
   let { ref = $bindable(null), disabled, ...rest }: MenuInputProps & Partial<SlotPropsOf<typeof primitive, 'input'>> & { ref?: HTMLElementTagNameMap['input'] | null | undefined } = $props()

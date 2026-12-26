@@ -101,7 +101,7 @@ const tests = (env: 'jsdom' | 'chromium', only: string) => [
   ...(env === 'jsdom' ? ['--jobs', '1'] : []),
 ]
 /** The checks `test-all` runs beside its suites (`BUILDS` rows with `check`), but the ui ones. */
-const QUICK_CHECKS = 'docs,agent-coverage,logic-budget,gen-parts,canary-targets'
+const QUICK_CHECKS = 'docs,surface,agent-coverage,logic-budget,gen-parts,canary-targets'
 
 /**
  * The units. Each is sized for about 20 minutes on one 8x16 instance; `seconds` is the unit's

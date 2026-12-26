@@ -64,6 +64,13 @@
                 "text": "unknown"
               },
               "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: Pick<import('@hamur/ui-core/form').FormApi, 'validate'> | null }"
+              }
             }
           ],
           "events": []

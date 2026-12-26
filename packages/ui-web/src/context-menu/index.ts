@@ -1,4 +1,4 @@
-import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu-base'
 import { menuHooks, menuRenderer, SUBMENU_ROOT } from '../menu/parts'
 import { definePopup } from '../internals/popup'
 

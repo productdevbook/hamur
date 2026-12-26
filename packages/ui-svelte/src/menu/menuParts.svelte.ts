@@ -1,6 +1,6 @@
 import { getContext, setContext, untrack } from 'svelte'
 import { mergeProps } from '@hamur/ui-core'
-import { menuPrimitive } from '@hamur/ui-dom/menu'
+import { menuPrimitive } from '@hamur/ui-dom/menu-base'
 import { isDevelopment } from '../internals/dev'
 import { useCompositeItem, useCompositeRootContext } from '../internals/composite.svelte'
 import { watchPre } from '../internals/effects.svelte'

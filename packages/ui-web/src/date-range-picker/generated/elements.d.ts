@@ -4,7 +4,12 @@ import type { dateRangePickerPrimitive as primitive } from '@hamur/ui-dom/date-r
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-date-range-picker': RootElement<typeof primitive>
+    'hamur-date-range-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-date-range-picker-control': PartElementOf<typeof primitive, 'control'>
     'hamur-date-range-picker-separator': PartElementOf<typeof primitive, 'separator'>
     'hamur-date-range-picker-clear': PartElementOf<typeof primitive, 'clear'>

@@ -4,7 +4,12 @@ import type { monthPickerPrimitive as primitive } from '@hamur/ui-dom/month-pick
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-month-picker': RootElement<typeof primitive>
+    'hamur-month-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-month-picker-preset': PartElementOf<typeof primitive, 'preset'>
   }
 }

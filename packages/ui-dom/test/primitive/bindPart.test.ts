@@ -335,6 +335,55 @@ describe('bindPart', () => {
     })
   })
 
+  it('allocates watchers on first use and dispatches a snapshot after waking', () => {
+    const seen: string[] = []
+    const cleanup = vi.fn()
+    let watch!: (fn: () => void) => () => void
+    const primitive = k.internals.extend(
+      defineTestPrimitive(k.kernel, new Map(), { sleepy: true }),
+      [
+        {
+          name: 'late',
+          slots: {
+            root: {
+              bind: (_: Element, part: any) => {
+                watch = part.watchProps
+                return cleanup
+              },
+            },
+          },
+        },
+      ],
+    )
+    const instance = create(primitive)
+    const unbind = bindPart(instance, 'root', document.createElement('button'))
+    unbind.update({ label: 'sleeping' })
+    expect(unbind.watching).toBe(false)
+    instance.wake()
+    expect(unbind.watching).toBe(false)
+    let stopLast = () => {}
+    const sets = vi.spyOn(globalThis, 'Set')
+    const stop = watch(() => {
+      seen.push('first')
+      stop()
+      stopLast = watch(() => seen.push('late'))
+    })
+    const stopSecond = watch(() => seen.push('second'))
+    const allocations = sets.mock.calls.length
+    sets.mockRestore()
+    expect(allocations).toBe(1)
+    unbind.update({ label: 'awake' })
+    unbind.update({ label: 'next' })
+    stopSecond()
+    stopLast()
+    expect(unbind.watching).toBe(true)
+    unbind.update({ label: 'stopped' })
+    expect(seen).toEqual(['first', 'second', 'second', 'late'])
+    unbind()
+    unbind()
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+
   it('calls the `watchProps` watchers when the renderer passes new props, until stopped', () => {
     const seen: unknown[] = []
     let stop = () => {}

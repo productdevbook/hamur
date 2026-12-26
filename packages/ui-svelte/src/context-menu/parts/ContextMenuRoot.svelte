@@ -3,7 +3,7 @@
   import { useAnchoredPopupRoot } from '../../internals/primitive-popup-anchored.svelte'
   import { useContextMenuRootOptions } from '../../menu/menuParts.svelte'
   import type { ContextMenuRootProps } from '../types'
-  import { contextMenuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import { contextMenuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
 
   let { open, defaultOpen, onOpenChange, onOpenChangeComplete, onItemHighlighted, actionsRef, disabled, loopFocus, orientation, highlightItemOnHover, children }: ContextMenuRootProps<any> = $props()
   const uid = $props.id()

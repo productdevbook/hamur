@@ -873,7 +873,9 @@ function readCreatePart(file: ParsedFile, call: Node, part: string): AdapterName
   }
   if (!isRoot || 'root' in tags)
     for (const key of ['className', 'style', 'render']) add(key, 'prop')
+  const hidden = part === 'Popup' ? popupOption(call, 'hiddenPopupProps')?.elements : undefined
   for (const [key, descriptor] of Object.entries<any>(primitive.slots[slot]?.props ?? {})) {
+    if (hidden?.some((entry: Node) => entry.value === key)) continue
     if (INTERNAL_OPTIONS.has(key) || descriptor.internal) continue
     const name = key === 'key' ? (isPopupParts(call) ? 'id' : 'partKey') : key
     if (!names.some((n) => n.name === name)) add(name, 'prop')
@@ -1040,6 +1042,7 @@ function readAngular(
     }
   }
   if (single) {
+    angularPartNames(found!, namespace, namespace, prefixes, selectors)
     parts.set(namespace, single)
   } else if (found?.kind === 'node' && array?.type === 'ArrayExpression') {
     // `export const Dialog = [DialogRoot, ...]`; a context menu lists Menu's classes too.
