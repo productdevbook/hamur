@@ -108,3 +108,14 @@ test("an onSsrError that throws or rejects is reported as an error of its own, n
   await Promise.resolve()
   expect(takeLateRenderErrors(target)).toContain(rejected)
 })
+
+test("each request reports a shared render error once", () => {
+  const error = new Error("shared")
+  for (const target of [app(), app()]) {
+    target.event = { response: { status: 200, headers: new Headers() } } as never
+    routeBoundary(context(target), entry, error)
+    expect(takeCaughtRenderError(target)?.error).toBe(error)
+    routeBoundary(context(target), entry, error)
+    expect(takeLateRenderErrors(target)).toEqual([])
+  }
+})
