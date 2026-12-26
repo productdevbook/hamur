@@ -79,9 +79,11 @@ import video from '../../../../ui-examples/app/assets/media-player-test-pattern.
             <div uiMediaPlayerVolumeThumb></div>
           </div>
         </div>
-        <time uiMediaPlayerTime></time>
-        <span aria-hidden="true">/</span>
-        <time uiMediaPlayerTime type="duration"></time>
+        <span class="me-auto inline-flex items-center gap-1 whitespace-nowrap">
+          <time uiMediaPlayerTime></time>
+          <span aria-hidden="true">/</span>
+          <time uiMediaPlayerTime type="duration"></time>
+        </span>
         <button uiMediaPlayerCaptionsButton></button>
         <button uiMediaPlayerPictureInPictureButton></button>
         <button uiMediaPlayerFullscreenButton></button>

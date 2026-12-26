@@ -53,9 +53,11 @@ export default function MediaPlayerDemo() {
             <MediaPlayerVolumeThumb />
           </MediaPlayerVolumeControl>
         </MediaPlayerVolume>
-        <MediaPlayerTime />
-        <span aria-hidden="true">/</span>
-        <MediaPlayerTime type="duration" />
+        <span class="me-auto inline-flex items-center gap-1 whitespace-nowrap">
+          <MediaPlayerTime />
+          <span aria-hidden="true">/</span>
+          <MediaPlayerTime type="duration" />
+        </span>
         <MediaPlayerCaptionsButton />
         <MediaPlayerPictureInPictureButton />
         <MediaPlayerFullscreenButton />

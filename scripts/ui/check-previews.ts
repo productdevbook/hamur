@@ -465,6 +465,19 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'time') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'media-player')
+      const controls = stage.locator('[data-slot=media-player-controls]')
+      await controls.hover()
+      const times = controls.locator('[data-slot=media-player-time]')
+      const positions = await times.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().y))
+      if (positions.length !== 2 || positions[0] !== positions[1]) failures.push(fw + ' ' + positions)
+      if (process.env.PICTURES) console.log('PIC ' + (await controls.screenshot({type:'jpeg'})).toString('base64'))
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()
