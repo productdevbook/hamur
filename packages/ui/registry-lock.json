@@ -883,9 +883,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "153f0d8f83532f8a7ad2fd14721cc2b66c1473839c019feec5496e42cbbbfd4a",
+      "hash": "b743f6fb2b6a17c6bd13754f09eb1e84f1b284c6e22b958faa6184558f101a71",
       "versions": {
-        "0.1.0": "153f0d8f83532f8a7ad2fd14721cc2b66c1473839c019feec5496e42cbbbfd4a"
+        "0.1.0": "b743f6fb2b6a17c6bd13754f09eb1e84f1b284c6e22b958faa6184558f101a71"
       }
     },
     "resizable": {
@@ -2264,9 +2264,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "3a2496f67719b8ea3587cb70e540ba74db2fe2fbe69f7a20546c7e80de31820f",
+      "hash": "49d781bff8b10d397ae0209d48fa97a6f592b7f8a40498e4d9b9d32f79975dbc",
       "versions": {
-        "0.1.0": "3a2496f67719b8ea3587cb70e540ba74db2fe2fbe69f7a20546c7e80de31820f"
+        "0.1.0": "49d781bff8b10d397ae0209d48fa97a6f592b7f8a40498e4d9b9d32f79975dbc"
       }
     },
     "resizable": {
@@ -3645,9 +3645,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "af0a5313e9ff8f9df931432a466551b3c0aebc9ea7367f199fc8a5d106d0f4ff",
+      "hash": "267f09d68525160edd1f97565c61f0822b0e8ed70caefaf0b455ca2784353987",
       "versions": {
-        "0.1.0": "af0a5313e9ff8f9df931432a466551b3c0aebc9ea7367f199fc8a5d106d0f4ff"
+        "0.1.0": "267f09d68525160edd1f97565c61f0822b0e8ed70caefaf0b455ca2784353987"
       }
     },
     "resizable": {
@@ -5026,9 +5026,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "6b06c6a5da9b9c13f08ab2586888283e3d664cb153cab57cecf1ce994d4c4584",
+      "hash": "885369c5ba0d204175304798dc9ee7ddd726703306ce9833abfc0a5a6a8b7c4f",
       "versions": {
-        "0.1.0": "6b06c6a5da9b9c13f08ab2586888283e3d664cb153cab57cecf1ce994d4c4584"
+        "0.1.0": "885369c5ba0d204175304798dc9ee7ddd726703306ce9833abfc0a5a6a8b7c4f"
       }
     },
     "resizable": {
@@ -6407,9 +6407,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "1113adc83f413c95bf136ea38a7b0f3f81479d0b09e7db6f71a1edd4f7ddc919",
+      "hash": "779a2f96dbad757e8ef8494c9e4c7d94d5ac073b975d9f6723194543f2e66781",
       "versions": {
-        "0.1.0": "1113adc83f413c95bf136ea38a7b0f3f81479d0b09e7db6f71a1edd4f7ddc919"
+        "0.1.0": "779a2f96dbad757e8ef8494c9e4c7d94d5ac073b975d9f6723194543f2e66781"
       }
     },
     "resizable": {
