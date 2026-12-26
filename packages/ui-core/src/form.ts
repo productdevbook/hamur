@@ -16,7 +16,8 @@ export function comesBeforeInSameTree(element: Node, reference: Node) {
 
 function focusInvalid(control: HTMLElement) {
   control.focus()
-  if ((control.getRootNode() as Document | ShadowRoot).activeElement !== control) return null
+  const root = control.getRootNode?.() as Document | ShadowRoot | undefined
+  if (root?.activeElement !== control) return null
   if (control.tagName === 'INPUT') {
     const input = control as HTMLInputElement
     input.select()
