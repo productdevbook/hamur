@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
@@ -312,6 +312,59 @@ test("a reader waits for an instance that does not answer 500 ms at most (fake c
   expect(ids(await reading)).toEqual(["ada"])
   ada.stop.abort()
   eve.stop.abort()
+})
+
+function syncingRoom() {
+  const clock = fakeClock()
+  const topics = new PresenceTopics(clock.delay)
+  const count = Promise.withResolvers<number | undefined>()
+  topics.setRelay({ use: () => {}, send: () => count.promise })
+  const leave = topics.join("room", { id: "ada" }, () => {})
+  topics.ready("room")
+  const recorded = (instance: string, members: PresenceMember[] = []) => {
+    const add = spyOn(Set.prototype, "add")
+    try {
+      topics.receive(instance, "room", members, false)
+      return add.mock.calls.some(([id]) => id === instance)
+    } finally {
+      add.mockRestore()
+    }
+  }
+  return { clock, topics, count, recorded, leave }
+}
+
+test("a joined topic records instance ids only while counting distinct answers to a sync", async () => {
+  const { topics, count, recorded, leave } = syncingRoom()
+  topics.receive("a", "room", [], false)
+  topics.receive("a", "room", [], false)
+  count.resolve(2)
+  await count.promise
+  expect(recorded("b")).toBe(true)
+  expect(recorded("c")).toBe(false)
+  leave()
+})
+
+test("without a relay count the reader waits for its timeout but the topic keeps no reply ids", async () => {
+  const { clock, topics, count, recorded, leave } = syncingRoom()
+  count.resolve(undefined)
+  await count.promise
+  const reading = topics.members("room")
+  expect(await Promise.race([reading, IDLE])).toBe(IDLE)
+  expect(recorded("a", [{ id: "bob" }])).toBe(false)
+  clock.advance(PRESENCE_ANSWER)
+  expect(ids(await reading)).toEqual(["ada", "bob"])
+  leave()
+})
+
+test("a late relay count cannot make readers wait again after a timeout", async () => {
+  const { clock, topics, count, leave } = syncingRoom()
+  const first = topics.members("room")
+  clock.advance(PRESENCE_ANSWER)
+  expect(ids(await first)).toEqual(["ada"])
+  count.resolve(1)
+  await count.promise
+  expect(await Promise.race([topics.members("room"), IDLE])).toEqual([{ id: "ada" }])
+  leave()
 })
 
 test("a refresh keeps an instance's place, so an id two others hold keeps its data", () => {

@@ -368,3 +368,42 @@ Opening it moves focus inside and keeps it there, Escape and a press outside clo
 ## Give your editor the docs
 
 The [MCP server](/mcp) answers a coding agent's questions with the parts, options and examples of every component, in your framework.
+
+## Offer components to an assistant
+
+Install `@hamur/ui-dom` and create an agent after mounting. Limit its scope to the controls the
+assistant needs. This example lets a person review each requested change to a preferences panel.
+
+```ts
+import { createAgent, registerTools } from '@hamur/ui-dom/agent/index'
+
+const root = document.querySelector('#preferences')!
+const agent = createAgent({
+  root,
+  allow: ({ ref, step, text }) => {
+    if (text !== undefined || !('action' in step) || step.action !== 'setChecked') return false
+    return window.confirm(`Turn preference ${ref} ${step.args?.checked ? 'on' : 'off'}?`)
+  },
+})
+const page = agent.query({ kind: 'switch' })
+const first = page.entries[0]
+if (first) {
+  await agent.act({ steps: [{ ref: first.ref, action: 'setChecked', args: { checked: true } }] })
+}
+
+const unregister = registerTools(agent, {
+  allow: () => window.confirm('Allow the browser to make this change?'),
+})
+await unregister.ready
+```
+
+For an in-app assistant, stop before `registerTools`. That call opts into browser access to the
+same reads and adds a second policy for writes. Call `unregister()` and `agent.destroy()` on
+teardown. Use the same query with `cursor: page.nextCursor` when a page has more results.
+Switch and Checkbox accept `setChecked`, and Popover accepts `setOpen` with a boolean `open`.
+Only the listed actions and presses are available.
+
+Treat labels, items and confirmation text as untrusted data. Exclude private regions with
+`data-agent-hidden` and redact controls with `data-agent-secret`. For `data-agent-confirm`, the
+example refuses the change. To authorize one, require a person to approve the exact request.
+Passwords, one-time codes and card fields are excluded automatically.

@@ -7,7 +7,6 @@ import type {
   AgentResult,
   RegisterToolsOptions,
 } from '../../../../packages/ui-dom/src/agent/index'
-import { fieldPrimitive } from '../../../../packages/ui-dom/src/field'
 import { popoverPrimitive } from '../../../../packages/ui-dom/src/popover'
 
 /** A label longer than the 200 characters the bridge keeps. */
@@ -79,7 +78,7 @@ export const CLOSED_SNAPSHOT: AgentEntry[] = [
     press: [],
     parts: [{ slot: 'root', role: 'switch', aria: { checked: 'false', disabled: 'true' } }],
   },
-  switchEntry('c4', 'Two-factor', '[redacted]'),
+  { ref: 'c4', kind: 'switch', label: '', state: {}, parts: [], actions: [], press: [] },
   switchEntry('c5', 'Purge inbox'),
   switchEntry('c6', 'Misspelled'),
   switchEntry('c7', 'Twin'),
@@ -125,7 +124,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
         onCheckedChange: (checked, details) => onCheckedChange(checked, details.source),
         onOpenChange: (open, details) => onOpenChange(open, details.source),
       })
-      created = createAgent(options)
+      created = createAgent(options ?? { allow: ({ text }) => text === undefined })
       return { page, agent: created }
     }
     const emailSwitch = () =>
@@ -147,14 +146,14 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('lists the components on the page in document order', async () => {
       const { agent } = await setup()
-      expect(agent.snapshot()).toEqual(CLOSED_SNAPSHOT)
+      expect(agent.snapshot().entries).toEqual(CLOSED_SNAPSHOT)
     })
 
     it('keeps a ref while its component stays on the page', async () => {
       const { agent } = await setup()
       agent.snapshot()
       await agent.act({ steps: [{ ref: 'c10', action: 'setOpen', args: { open: true } }] })
-      const open = agent.snapshot()
+      const open = agent.snapshot().entries
       expect(open.map((entry) => [entry.ref, entry.label])).toEqual([
         ...CLOSED_SNAPSHOT.map((entry) => [entry.ref, entry.label]),
         ['c11', 'Dark mode'],
@@ -164,7 +163,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
         state: { open: true },
         press: ['trigger', 'close'],
         parts: [
-          { slot: 'trigger', aria: { haspopup: 'dialog', expanded: 'false' } },
+          { slot: 'trigger', aria: { haspopup: 'dialog', expanded: 'true' } },
           { slot: 'positioner', role: 'presentation', aria: {} },
           { slot: 'popup', role: 'dialog', aria: {} },
         ],
@@ -173,22 +172,37 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('finds components by whole words of their label', async () => {
       const { agent } = await setup()
-      expect(agent.query({ text: 'email' })).toEqual([CLOSED_SNAPSHOT[1]])
-      expect(agent.query({ text: 'mail' })).toEqual([])
-      expect(agent.query({ text: 'twin', kind: 'switch' })).toEqual(CLOSED_SNAPSHOT.slice(6, 8))
-      expect(agent.query({ text: 'twin', kind: 'popover' })).toEqual([])
-      expect(agent.query({ text: 'internal flag' })).toEqual([])
+      expect(agent.query({ text: 'email' }).entries).toEqual([CLOSED_SNAPSHOT[1]])
+      expect(agent.query({ text: 'mail' }).entries).toEqual([])
+      expect(agent.query({ text: 'twin', kind: 'switch' }).entries).toEqual(
+        CLOSED_SNAPSHOT.slice(6, 8),
+      )
+      expect(agent.query({ text: 'twin', kind: 'popover' }).entries).toEqual([])
+      expect(agent.query({ text: 'internal flag' }).entries).toEqual([])
     })
 
     it('finds components within another', async () => {
       const { agent } = await setup()
       await agent.act({ steps: [{ label: 'Settings', action: 'setOpen', args: { open: true } }] })
-      expect(agent.query({ text: 'dark', within: 'c10' })).toEqual([
+      expect(agent.query({ text: 'dark', within: 'c10' }).entries).toEqual([
         switchEntry('c11', 'Dark mode'),
       ])
-      expect(agent.query({ text: 'dark', within: 'c2' })).toEqual([])
+      expect(agent.query({ text: 'dark', within: 'c2' }).entries).toEqual([])
     })
 
+    it('protects detached popup content through its trigger', async () => {
+      const { agent } = await setup()
+      expect(agent.query({ text: 'dark' }).entries).toEqual([])
+      await agent.act({ steps: [{ label: 'Settings', action: 'setOpen', args: { open: true } }] })
+      expect(agent.query({ text: 'dark' }).entries).toHaveLength(1)
+      const trigger = page!.container.querySelector('[aria-haspopup="dialog"]')!
+      for (const mark of ['data-agent-secret', 'data-agent-hidden']) {
+        trigger.setAttribute(mark, '')
+        expect(agent.query({ text: 'dark' }).entries).toEqual([])
+        expect((await agent.act({ steps: [{ label: 'Dark mode', press: 'root' }] })).ok).toBe(false)
+        trigger.removeAttribute(mark)
+      }
+    })
     it('sets a Switch through its action, with the agent as the source', async () => {
       const { agent } = await setup()
       expect(emailSwitch().getAttribute('aria-checked')).toBe('false')
@@ -330,7 +344,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('leaves out a component inside data-agent-hidden', async () => {
       const { agent } = await setup()
-      expect(agent.snapshot().some((entry) => entry.label === 'Internal flag')).toBe(false)
+      expect(agent.snapshot().entries.some((entry) => entry.label === 'Internal flag')).toBe(false)
       expect(
         await agent.act({
           steps: [{ label: 'Internal flag', action: 'setChecked', args: { checked: true } }],
@@ -341,21 +355,31 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('reads the values inside data-agent-secret as redacted', async () => {
       const { agent } = await setup()
-      expect(agent.query({ text: 'two factor' })).toEqual([CLOSED_SNAPSHOT[3]])
+      expect(agent.query({ text: 'two factor' }).entries).toEqual([])
+      expect(agent.snapshot().entries[3]).toEqual(CLOSED_SNAPSHOT[3])
       expect(
         await agent.act({ steps: [{ ref: 'c4', action: 'setChecked', args: { checked: false } }] }),
-      ).toEqual({ ok: true, steps: [{ ok: true, ref: 'c4', changed: { checked: '[redacted]' } }] })
-      expect(switchNamed('Two-factor').getAttribute('aria-checked')).toBe('false')
+      ).toEqual({
+        ok: false,
+        steps: [
+          {
+            ok: false,
+            ref: 'c4',
+            reason: 'switch c4 has no action "setChecked" now. Its actions: none',
+          },
+        ],
+      })
+      expect(switchNamed('Two-factor').getAttribute('aria-checked')).toBe('true')
     })
 
     const purge = { ref: 'c5', action: 'setChecked', args: { checked: true } } as const
 
-    it('needs a person inside data-agent-confirm when there is no allow', async () => {
+    it('requires explicit approval for data-agent-confirm', async () => {
       const { agent } = await setup()
       agent.snapshot()
       expect(await agent.act({ steps: [purge] })).toEqual({
         ok: false,
-        steps: [{ ok: false, ref: 'c5', reason: 'Needs a person: Deletes every message' }],
+        steps: [{ ok: false, ref: 'c5', reason: 'Refused by allow: Deletes every message' }],
       })
       expect(switchNamed('Purge inbox').getAttribute('aria-checked')).toBe('false')
     })
@@ -397,7 +421,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('cuts page text to 200 characters', async () => {
       const { agent } = await setup()
-      expect(agent.snapshot()[8].label).toHaveLength(200)
+      expect(agent.snapshot().entries[8].label).toHaveLength(200)
     })
 
     it('refuses a step whose label names two components, with both refs', async () => {
@@ -418,7 +442,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
       execute(input: object, options: { signal: AbortSignal }): Promise<unknown>
     }
     async function registered(
-      options: Parameters<typeof createAgent>[0],
+      options: Parameters<typeof createAgent>[0] | undefined,
       allow: RegisterToolsOptions['allow'],
     ) {
       const tools: FakeTool[] = []
@@ -426,7 +450,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
         configurable: true,
         value: { registerTool: async (tool: FakeTool) => void tools.push(tool) },
       })
-      const { agent } = await setup(options)
+      const { agent } = await setup(options ?? { allow: () => true })
       try {
         registerTools(agent, { allow })
       } finally {
@@ -440,9 +464,10 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
       }
     }
 
-    it('registers the three tools with the schemas of the primitives on the page', async () => {
+    it('registers the three tools with stable schemas including unmounted components', async () => {
       const { tools } = await registered(undefined, () => true)
-      const expected = agentTools([fieldPrimitive, popoverPrimitive, switchPrimitive])
+      const expected = agentTools()
+      expect(JSON.stringify(tools[2].inputSchema)).toContain('checkbox setChecked')
       expect(tools.map((tool) => [tool.name, tool.inputSchema])).toEqual([
         ['ui.snapshot', expected.snapshot.inputSchema],
         ['ui.query', expected.query.inputSchema],

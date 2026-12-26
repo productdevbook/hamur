@@ -51,19 +51,19 @@ export interface Column {
 }
 
 export const columns: Column[] = [
-  { id: 'next-react', label: 'Next React', pkg: '@hamur/ui-react', plugins: () => [react()] },
+  { id: 'next-react', label: 'Next React', pkg: '@hamur/ui-react', plugins: () => react() },
   { id: 'vue', label: 'Vue', pkg: '@hamur/ui-vue', plugins: () => [] },
-  { id: 'svelte', label: 'Svelte', pkg: '@hamur/ui-svelte', plugins: () => [svelte()] },
+  { id: 'svelte', label: 'Svelte', pkg: '@hamur/ui-svelte', plugins: () => svelte() },
   {
     id: 'angular',
     label: 'Angular',
     pkg: '@hamur/ui-angular',
     plugins: () => [
-      angular({
+      ...angular({
         jit: false,
         tsconfig: resolve(DIR, 'tsconfig.json'),
         workspaceRoot: DIR,
-      }) as Plugin,
+      }),
     ],
   },
   // The client build: the plugin resolves the `solid` condition (the shipped sources) and compiles
@@ -141,7 +141,7 @@ function runtimeEntries(): Record<string, { code: string; plugins: Plugin[] }> {
   return {
     react: {
       code: `import { createRoot } from 'react-dom/client'\nimport { createElement } from 'react'\ncreateRoot(document.body).render(createElement('div'))\n`,
-      plugins: [react()],
+      plugins: react(),
     },
     vue: {
       code: `import { createApp, h } from 'vue'\ncreateApp({ render: () => h('div') }).mount(document.body)\n`,
@@ -149,16 +149,16 @@ function runtimeEntries(): Record<string, { code: string; plugins: Plugin[] }> {
     },
     svelte: {
       code: `import { mount } from 'svelte'\nimport Empty from './Empty.svelte'\nmount(Empty, { target: document.body })\n`,
-      plugins: [svelte()],
+      plugins: svelte(),
     },
     angular: {
       code: `import { Component, provideZonelessChangeDetection } from '@angular/core'\nimport { bootstrapApplication } from '@angular/platform-browser'\n@Component({ selector: 'app-root', template: '<div></div>' })\nclass Root {}\nbootstrapApplication(Root, { providers: [provideZonelessChangeDetection()] })\n`,
       plugins: [
-        angular({
+        ...angular({
           jit: false,
           tsconfig: resolve(DIR, 'tsconfig.json'),
           workspaceRoot: DIR,
-        }) as Plugin,
+        }),
       ],
     },
     solid: {
@@ -416,14 +416,16 @@ export async function measureSizes() {
  * is not built yet has no entry. `kernel` (`floor/kernel.ts`) is the same primitive through the
  * kernel and `bindPart` alone. Angular's and the web's ceilings were raised to 12,800 and 12,500 B
  * when their elements began to take the nodes the server rendered (Angular's hydration keeps the
- * elements a part adds, the web's parts adopt the server's attributes): +406 and +226 B on a floor.
+ * elements a part adds, the web's parts adopt the server's attributes): +406 and +226 B on a floor. Solid's was raised to
+ * 11,100 B when a textarea's first line break began to survive the server's HTML: +32 B, counted here
+ * because `isServer` stays external.
  */
 const FLOORS: { column: string; file: string; ceiling: number }[] = [
   { column: 'next-react', file: 'react.tsx', ceiling: 10750 },
   { column: 'vue', file: 'vue.ts', ceiling: 11000 },
   { column: 'svelte', file: 'svelte.ts', ceiling: 11300 },
   { column: 'angular', file: 'angular.ts', ceiling: 12800 },
-  { column: 'solid', file: 'solid.tsx', ceiling: 11050 },
+  { column: 'solid', file: 'solid.tsx', ceiling: 11100 },
   { column: 'web', file: 'web.ts', ceiling: 12500 },
 ]
 const KERNEL_FLOOR = { file: 'kernel.ts', target: 1500 }

@@ -4,6 +4,8 @@ import { checkStandalone, freeNames, functionSource } from "./prehydrate.ts"
 describe("freeNames", () => {
   test("a function that reads only its parameters, its own declarations and page globals reads nothing from a closure", () => {
     const sources = [
+      `(el) => { if (el instanceof HTMLInputElement) el.value = ""; }`,
+      `(el) => el instanceof SVGPathElement || el instanceof HTMLTextAreaElement`,
       `(el) => { el.dataset.theme = localStorage.getItem("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }`,
       `function (el) { const { dataset: d, classList } = el; let [a, b = 2] = [1]; for (const key of Object.keys(d)) classList.add(key + a + b); }`,
       `(el) => { try { JSON.parse(el.textContent); } catch (error) { console.warn(error.message); } }`,

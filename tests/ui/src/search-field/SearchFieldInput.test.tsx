@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createInstance } from '../../../../packages/ui-core/src/primitive/index'
+import { searchFieldPrimitive } from '../../../../packages/ui-dom/src/search-field'
+import { createTestHost } from '../../../../packages/ui-core/test/primitive/host'
 import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { SearchField } from '@base-ui/react/search-field'
@@ -39,6 +42,28 @@ const submitted = () => vi.fn((event: Event) => event.preventDefault())
  */
 describe('<SearchField.Input />', () => {
   const { render } = createRenderer()
+
+  it('discards an unfinished composition when the root is replaced', async () => {
+    const instance = createInstance(searchFieldPrimitive, {
+      host: createTestHost().host(),
+      options: { value: 'old' },
+    })
+    const field = document.createElement('input')
+    const detach = instance.api.attachRoot()
+    const unbind = instance.api.attachInput(field)
+    await fireEvent.compositionStart(field, { data: '' })
+    instance.api.controller.handleInputChange('draft')
+    expect(instance.state.composingValue).toBe('draft')
+    unbind()
+    detach()
+    instance.update({ value: 'new' })
+    const release = instance.api.attachRoot()
+    const remove = instance.api.attachInput(document.createElement('input'))
+    expect(instance.state.composingValue ?? instance.state.value).toBe('new')
+    remove()
+    release()
+    instance.destroy()
+  })
 
   describe('attributes', () => {
     it('renders type text with role searchbox by default', async () => {
@@ -296,6 +321,32 @@ describe('<SearchField.Input />', () => {
       await waitFor(() => {
         expect(screen.queryByTestId(popup)).toBe(null)
       })
+    })
+
+    it('dismisses the hovered popover first with focus in the parent dialog', async () => {
+      const onDialogOpenChange = vi.fn()
+      const onPopoverOpenChange = vi.fn()
+      const { user } = await render(
+        <InPopup
+          kind="popover in dialog"
+          hover
+          onDialogOpenChange={onDialogOpenChange}
+          onPopoverOpenChange={onPopoverOpenChange}
+        />,
+      )
+      await settle()
+      const other = screen.getByText('Other')
+      await focus(other)
+      await user.hover(screen.getByTestId('popover-trigger'))
+      await waitFor(() => expect(screen.getByTestId('popover')).toBeInTheDocument())
+      await settle()
+      expect(other).toHaveFocus()
+      onPopoverOpenChange.mockClear()
+      await user.keyboard('{Escape}')
+      await settle()
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+      expect(onPopoverOpenChange).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('popover')).toBe(null)
     })
 
     it('closes a Popover inside a Dialog, then the Dialog, one per Escape after the clear', async () => {

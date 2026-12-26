@@ -14,13 +14,11 @@ import {
   searchHighlightTags,
 } from '@hamur/ui-dom/search-highlight'
 import type { SearchHighlightActions } from '@hamur/ui-dom/search-highlight'
-import { createTextVNode, defineComponent, h } from 'vue'
-import type { VNode } from 'vue'
+import { createTextVNode, defineComponent, h, type VNode } from 'vue'
 import { provideDefaultContexts } from '../internals'
 import { createParts, injectInstance, useOption, usePart } from '../primitive'
 import type { PartLife, Parts, RootCapability } from '../primitive'
-import { SearchFieldRoot } from '../search-field'
-import type { SearchFieldRootState } from '../search-field'
+import { SearchFieldRoot, type SearchFieldRootState } from '../search-field'
 
 export interface SearchHighlightRootState extends CoreSearchHighlightState {}
 export interface SearchHighlightContentState extends CoreSearchHighlightState {}
@@ -37,6 +35,8 @@ export type {
 }
 
 const searchHighlightRoot: RootCapability = {
+  // Moving the pending Suspense branch into the document collapses live ranges.
+  late: true,
   props: {},
   setup(instance) {
     const status = usePart(instance, 'status', 'div')

@@ -6,6 +6,7 @@ import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 import type { AnswerStep, MaybePromise } from "../runtime/handler/compose.ts"
 import type { PlatformContext, PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import type { Platform } from "../runtime/handler/response.ts"
+import { setShortCacheDigest } from "../server/cache.ts"
 import { useLogger } from "../server/event.ts"
 import { builtFrom } from "../server/handler.ts"
 import { pubsubUrl, startPubsub, type PubsubConnect } from "../server/pubsub.ts"
@@ -108,6 +109,8 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
 
 /** What the server entry gives its app handler to run around every answer. */
 export function platformSteps({ compress }: Pick<EntryOptions, "compress">): PlatformSteps {
+  if (typeof Bun !== "undefined" && Bun.CryptoHasher?.hash)
+    setShortCacheDigest((bytes) => Bun.CryptoHasher.hash("sha256", bytes, "hex"))
   const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
   return {
     open: [...previewHostSteps(globalThis.process?.env ?? {}), ...open],
@@ -261,7 +264,13 @@ function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBindi
 
 type ServerPlatform = Pick<Platform, "upgrade" | "disableTimeout">
 
-const servers = new Map<Bun.Server<SocketBinding>, { platform: ServerPlatform; unpublish: () => void }>()
+const servers = new WeakMap<Bun.Server<SocketBinding>, { platform: ServerPlatform; unpublish: () => void }>()
+const collected = new FinalizationRegistry<() => void>((unpublish) => unpublish())
+
+/** An embedded host can stop without calling the preset's close hook. Its publisher must not keep it alive. */
+function registerPublisher(ref: WeakRef<Bun.Server<SocketBinding>>): () => void {
+  return addPublisher((topic, data, json) => ref.deref()?.publish(topic, hasJsonSubscriber(topic) ? json() : data))
+}
 
 /** The requests that became sockets, which Bun wants no answer to. */
 const upgraded = new WeakSet<Request>()
@@ -278,13 +287,15 @@ function platformOf(server: Bun.Server<SocketBinding>): ServerPlatform {
     },
     disableTimeout: (request) => server.timeout(request, 0),
   }
-  const unpublish = addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data))
+  const unpublish = registerPublisher(new WeakRef(server))
+  collected.register(server, unpublish, server)
   servers.set(server, { platform, unpublish })
   return platform
 }
 
 /** Stops `publish` of `hamur/server` reaching a server that stops. */
 export function unpublishServer(server: Bun.Server<SocketBinding>): void {
+  collected.unregister(server)
   servers.get(server)?.unpublish()
   servers.delete(server)
 }

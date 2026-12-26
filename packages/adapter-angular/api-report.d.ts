@@ -29,8 +29,8 @@ declare module "@hamur/adapter-angular" {
   export { BlockerArgs } from "hamur/adapter"
   export { DataOf } from "hamur/app"
   export class DefaultErrorPage {
-    readonly error: import("@angular/core/types/core").InputSignal<ErrorPageProps>
-    readonly clearError: import("@angular/core/types/core").InputSignal<(() => void) | undefined>
+    readonly error: import("@angular/core/types/core.js").InputSignal<ErrorPageProps>
+    readonly clearError: import("@angular/core/types/core.js").InputSignal<(() => void) | undefined>
   }
   export class DevOnly {
     constructor()

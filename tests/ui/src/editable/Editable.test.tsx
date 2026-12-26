@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Editable } from '@base-ui/react/editable'
 import { Form } from '@base-ui/react/form'
 import { createRenderer, isJSDOM } from '#test-utils'
+import { shadowContainer } from '../neutral/shadow'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import * as React from 'react'
 import { cancelledReset } from '../neutral/formReset'
@@ -1765,6 +1766,13 @@ describe('<Editable />', () => {
       expect(label()).toHaveAttribute('for', input().id)
       await user.click(label())
       expect(input()).toHaveFocus()
+    })
+
+    it('focuses the control from a Field label inside a shadow root', async () => {
+      const { shadow, container } = shadowContainer()
+      const { user } = await render(<Page />, { container })
+      await user.click(container.querySelector<HTMLElement>('[data-testid="label"]')!)
+      expect(shadow.activeElement).toBe(container.querySelector('[data-testid="preview"]'))
     })
 
     it('a press on the Field label focuses the EditTrigger when there is one', async () => {

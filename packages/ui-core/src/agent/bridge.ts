@@ -1,22 +1,14 @@
+import { createChangeEventDetails, REASONS } from '../events'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
+import { policy } from './manifest'
 import { actionSpecs, checkSchema } from './schema'
-
-/** Resolves when the instance has no async action pending (decision 210, row 15). */
-const settledOf = (instance: AnyInstance) =>
-  new Promise<void>((resolve) => {
-    const stop = instance.watch((tracker) => {
-      if ((instance.view(tracker).state as { pending?: unknown }).pending) return
-      resolve()
-      queueMicrotask(() => stop())
-    })
-  })
 
 /** What the page says about an element and its ancestors (the marks). */
 export interface Marks {
   /** Inside `data-agent-hidden`: left out, as if not on the page. */
   readonly hidden: boolean
-  /** Inside `data-agent-secret`: its values read `"[redacted]"`. */
+  /** The entry exposes only its identity. */
   readonly secret: boolean
   /** The text of the nearest `data-agent-confirm`: a step needs a person's yes. */
   readonly confirm: string | undefined
@@ -27,6 +19,8 @@ export interface Marks {
  * `createPageReader` is the one for a page; core reads no DOM.
  */
 export interface PageReader {
+  refresh(): void
+  dispose(): void
   /** Whether the part's element is in the document and rendered. */
   visible(part: BoundPart): boolean
   marks(part: BoundPart): Marks
@@ -43,12 +37,12 @@ export interface PageReader {
   /** Runs the part's declared `press` through the binding runtime. */
   press(part: BoundPart): void
   /** Resolves once the frameworks have rendered what a step changed. */
-  settle(): Promise<void>
+  settle(signal: AbortSignal): Promise<void>
 }
 
 export type AgentState = Record<string, unknown>
 
-/** A rendered part with a role or an ARIA state, from its slot's `attrs` (decision 93). */
+/** A rendered part with a role or an ARIA state, from its slot's `attrs`. */
 export interface AgentPart {
   readonly slot: string
   readonly role?: string
@@ -65,7 +59,7 @@ export interface AgentEntry {
   /** Its accessible name, cut to 200 characters. */
   readonly label: string
   readonly state: AgentState
-  /** The actions it takes now, from its primitive's `agent.actions`. */
+  /** The actions it takes now, from the agent manifest. */
   readonly actions: readonly string[]
   /** The parts a `press` step may name now. */
   readonly press: readonly string[]
@@ -75,7 +69,14 @@ export interface AgentEntry {
   readonly items?: readonly string[]
 }
 
+export interface AgentPage {
+  readonly entries: AgentEntry[]
+  readonly nextCursor?: string
+  readonly truncated: boolean
+}
+
 export interface AgentQuery {
+  readonly cursor?: string
   /** Every word of it must be a whole word of the label or of one list item. */
   readonly text?: string
   /** The ref of a component the results sit inside. */
@@ -108,13 +109,7 @@ export interface AgentResult {
   readonly steps: readonly AgentStepResult[]
 }
 
-/** What `allow` is asked: a step on a component inside `data-agent-confirm`. */
-export interface AllowRequest {
-  readonly ref: string
-  readonly step: AgentStep
-  /** The mark's text. */
-  readonly text: string
-}
+export type AllowRequest = ToolAllowRequest
 
 /** What `registerTools`' `allow` is asked: every step the browser's agent runs. */
 export interface ToolAllowRequest {
@@ -126,28 +121,30 @@ export interface ToolAllowRequest {
 
 /** A caller of `act` beside the agent's own `allow`: `registerTools`' for the browser's agent. */
 export interface ActCaller {
-  readonly allow: (request: ToolAllowRequest) => boolean | Promise<boolean>
+  readonly allow?: (request: ToolAllowRequest) => boolean | Promise<boolean>
   readonly signal?: AbortSignal | undefined
 }
 
 export interface BridgeOptions {
   readonly reader: PageReader
-  /** Decides a step that needs a person; without it such a step fails. */
-  readonly allow?: ((request: AllowRequest) => boolean | Promise<boolean>) | undefined
-  /** How long `allow` may take, in milliseconds (default 30,000). */
+  readonly allow: (request: AllowRequest) => boolean | Promise<boolean>
+  /** How long a step may take, in milliseconds (default 30,000). */
   readonly timeout?: number | undefined
 }
 
 export interface Agent {
-  snapshot(): AgentEntry[]
-  query(query?: AgentQuery): AgentEntry[]
-  act(input: { readonly steps: readonly AgentStep[] }): Promise<AgentResult>
+  snapshot(input?: Pick<AgentQuery, 'cursor'>): AgentPage
+  query(query?: AgentQuery): AgentPage
+  act(
+    input: { readonly steps: readonly AgentStep[] },
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentResult>
   /** Stops following the page. */
   destroy(): void
 }
 
 const LIMIT = 200
-const REDACTED = '[redacted]'
+const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
 // Id references and text: page ids that differ per framework, and the label the entry already has.
 const NOT_STATE =
   /^aria-(?:activedescendant|controls|describedby|description|details|errormessage|flowto|label|labelledby|owns)$/
@@ -169,17 +166,45 @@ const hasWords = (text: string, wanted: string[]) => {
 }
 const list = (names: readonly string[]) => (names.length ? names.join(', ') : 'none')
 
-/**
- * The agent bridge (01 · Layers, Page; rule 15): `snapshot`, `query` and `act` over the kept
- * instances and each primitive's `agent.actions`. The page's facts come from `reader`.
- */
+function waitForIdle(instance: AnyInstance, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    let stop: (() => void) | undefined
+    const finish = () => {
+      signal.removeEventListener('abort', finish)
+      queueMicrotask(() => stop?.())
+      resolve()
+    }
+    if (signal.aborted) return finish()
+    signal.addEventListener('abort', finish)
+    stop = instance.watch((tracker) => {
+      if (!(instance.view(tracker).state as { pending?: unknown }).pending) finish()
+    })
+  })
+}
+
+const safeValue = (value: unknown) =>
+  typeof value === 'string'
+    ? pageText(value)
+    : typeof value === 'boolean' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        value === null
+      ? value
+      : undefined
+
+const lifetimes = new WeakMap<Agent, AbortSignal>()
+export const lifetimeOf = (agent: Agent) => lifetimes.get(agent)!
+
 export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions): Agent {
+  if (typeof allow !== 'function') throw new Error('createAgent requires allow')
+  const lifetime = new AbortController()
+  const running = new Map<AnyInstance, AbortController>()
   const live = new Set<AnyInstance>()
   const refs = new Map<AnyInstance, string>()
-  let next = 0
+  let nextRef = 0
   const unwatch = watchInstances({
     kept: (instance) => live.add(instance),
     destroyed(instance) {
+      running.get(instance)?.abort()
       live.delete(instance)
       refs.delete(instance)
     },
@@ -190,11 +215,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     readonly main: BoundPart
     readonly parts: BoundPart[]
     readonly marks: Marks
+    readonly restricted: boolean
   }
   const found = (): Found[] => {
+    if (lifetime.signal.aborted) return []
+    reader.refresh()
     const bound = new Map<AnyInstance, BoundPart[]>()
     for (const part of realm.parts.keys()) {
-      if (live.has(part.instance) && reader.visible(part)) {
+      if (live.has(part.instance) && policy(part.instance.primitive.name)) {
         const parts = bound.get(part.instance)
         if (parts) parts.push(part)
         else bound.set(part.instance, [part])
@@ -206,64 +234,76 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       // In its slots' order: the first slot bound is the component's element.
       const order = Object.keys(instance.primitive.slots)
       parts.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot))
-      const main = parts[0]
+      const main = parts.find((p) => reader.visible(p))
       if (!main) continue
       const marks = reader.marks(main)
-      if (!marks.hidden) all.push({ instance, main, parts, marks })
+      if (marks.hidden) continue
+      const publicParts = parts.filter((p) => {
+        const m = reader.marks(p)
+        return !m.hidden && !m.secret
+      })
+      const restricted = publicParts.length !== parts.length
+      all.push({
+        instance,
+        main,
+        parts: marks.secret ? [] : publicParts.filter(reader.visible),
+        marks,
+        restricted,
+      })
     }
     all.sort((a, b) => reader.compare(a.main, b.main))
     for (const { instance } of all) {
-      if (!refs.has(instance)) refs.set(instance, `c${(next += 1)}`)
+      if (!refs.has(instance)) refs.set(instance, `c${(nextRef += 1)}`)
     }
     return all
   }
 
-  const disabled = ({ instance, parts }: Found) => {
-    if (!('root' in instance.primitive.slots)) {
-      return Boolean((instance.options as { disabled?: unknown }).disabled)
-    }
-    const props = parts.find((part) => part.slot === 'root')?.props
-    return Boolean(
-      (instance.part('root' as never, props).evaluate(props).state as { disabled?: unknown })
-        ?.disabled,
+  const disabled = ({ main, restricted, instance }: Found) => {
+    const options = instance.options as { disabled?: boolean; readOnly?: boolean }
+    return restricted || options.disabled || options.readOnly || reader.held(main)
+  }
+  const actionsOf = (item: Found) =>
+    disabled(item) ||
+    item.main.slot !== (item.instance.primitive.name === 'popover' ? 'trigger' : 'root')
+      ? []
+      : actionSpecs(item.instance.primitive)
+  const pressesOf = (item: Found) => {
+    const slots: readonly string[] = policy(item.instance.primitive.name)?.press ?? []
+    if (!slots.length || disabled(item)) return []
+    return item.parts.filter(
+      (part, i, parts) =>
+        slots.includes(part.slot) &&
+        part.instance.primitive.slots[part.slot].press.length > 0 &&
+        !reader.held(part) &&
+        parts.findIndex((p) => p.slot === part.slot) === i,
     )
   }
-  const actionsOf = (item: Found) => (disabled(item) ? [] : actionSpecs(item.instance.primitive))
-  const pressesOf = (item: Found) =>
-    disabled(item)
-      ? []
-      : item.parts.filter(
-          (part, index, parts) =>
-            item.instance.primitive.slots[part.slot].press.length > 0 &&
-            !reader.held(part) &&
-            parts.findIndex((other) => other.slot === part.slot) === index,
-        )
-
-  const stateOf = ({ instance }: Found): AgentState => {
-    const keys = new Set<string>()
-    for (const [key, descriptor] of Object.entries(instance.primitive.options)) {
-      if (descriptor.controlled) keys.add(key)
-    }
-    for (const spec of actionSpecs(instance.primitive)) for (const key of spec.keys) keys.add(key)
+  const stateOf = ({ instance, restricted }: Found): AgentState => {
     const state: AgentState = {}
-    for (const key of keys) {
-      const value =
-        key in (instance.state as object)
-          ? (instance.state as AgentState)[key]
-          : (instance.options as AgentState)[key]
-      state[key] = value
+    if (
+      restricted ||
+      [
+        'image-cropper',
+        'media-player',
+        'file-upload',
+        'voice-recorder',
+        'camera-capture',
+        'signature-pad',
+      ].includes(instance.primitive.name)
+    )
+      return state
+    const keys = Object.keys(instance.primitive.options).filter(
+      (k) => instance.primitive.options[k].controlled,
+    )
+    for (const spec of actionSpecs(instance.primitive)) keys.push(...spec.keys)
+    for (const key of new Set(keys)) {
+      const value = safeValue((instance.state as AgentState)[key])
+      if (value !== undefined) state[key] = value
     }
     return state
   }
-  const redact = (state: AgentState, { marks }: Found) => {
-    if (!marks.secret) return state
-    const out: AgentState = {}
-    for (const key in state) out[key] = REDACTED
-    return out
-  }
-
-  const partsOf = ({ instance, parts, marks }: Found) => {
-    const out: AgentPart[] = []
+  function* partsOf({ instance, parts, restricted }: Found): Generator<AgentPart> {
+    if (restricted) return
     for (const { slot, props } of parts) {
       const { attrs } = instance.part(slot as never, props).evaluate(props)
       // Hidden from assistive technology, as from an agent: a hidden input, an arrow.
@@ -273,190 +313,295 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       for (const name in attrs) {
         const value = attrs[name]
         if (value == null || !name.startsWith('aria-') || NOT_STATE.test(name)) continue
-        aria[name.slice(5)] = marks.secret ? REDACTED : String(value)
+        if (safeValue(value) === undefined) continue
+        aria[name.slice(5)] = pageText(String(value))
         some = true
       }
       const role = attrs.role
-      if (role != null) out.push({ slot, role: String(role), aria })
-      else if (some) out.push({ slot, aria })
+      if (typeof role === 'string') yield { slot, role: pageText(role), aria }
+      else if (some) yield { slot, aria }
     }
-    return out
   }
 
-  const entryOf = (item: Found): AgentEntry => ({
-    ref: refs.get(item.instance)!,
-    kind: item.instance.primitive.name,
-    label: pageText(reader.label(item.main)),
-    state: redact(stateOf(item), item),
-    actions: actionsOf(item).map((spec) => spec.name),
-    press: pressesOf(item).map((part) => part.slot),
-    parts: partsOf(item),
-  })
-
-  const snapshot = () => found().map(entryOf)
-
-  function query({ text = '', within, kind }: AgentQuery = {}) {
+  const labelOf = (item: Found) => (item.marks.secret ? '' : pageText(reader.label(item.main)))
+  const cursors = new Map<string, { key: string; ref: string; offset: number }>()
+  let serial = 0
+  function query({ text = '', within, kind, cursor }: AgentQuery = {}): AgentPage {
+    const entries: AgentEntry[] = []
+    const empty = { entries, truncated: false }
+    if (
+      [text, within, kind, cursor].some(
+        (v) => v !== undefined && (typeof v !== 'string' || v.length > LIMIT),
+      )
+    )
+      return empty
+    const key = JSON.stringify([text, within, kind])
+    const resume = cursor ? cursors.get(cursor) : undefined
+    if (cursor !== undefined && resume?.key !== key) return empty
     const all = found()
     const outer =
       within === undefined ? undefined : all.find((item) => refs.get(item.instance) === within)
-    if (within !== undefined && !outer) return []
+    if (within !== undefined && !outer) return empty
     const wanted = words(text)
-    const results: AgentEntry[] = []
-    for (const item of all) {
-      if (kind !== undefined && item.instance.primitive.name !== kind) continue
-      if (item === outer) continue
-      if (outer && !outer.parts.some((part) => reader.contains(part, item.main))) continue
-      const entry = entryOf(item)
-      if (hasWords(entry.label, wanted)) {
-        results.push(entry)
+    const start = resume ? all.findIndex((item) => refs.get(item.instance) === resume.ref) : 0
+    if (start < 0) return empty
+    let size = 100
+    function more(ref: string, offset: number) {
+      const nextCursor = 'p' + ++serial
+      if (cursors.size >= 32) cursors.delete(cursors.keys().next().value!)
+      cursors.set(nextCursor, { ref, key, offset })
+      return { entries, nextCursor, truncated: true }
+    }
+    for (let index = start; index < all.length; index++) {
+      const item = all[index]
+      const name = item.instance.primitive.name
+      if (kind !== undefined && kind !== name) continue
+      if (item === outer || (outer && !outer.parts.some((p) => reader.contains(p, item.main))))
         continue
+      const label = labelOf(item)
+      const items = hasWords(label, wanted)
+        ? undefined
+        : item.parts
+            .filter((p) => p.slot === 'item')
+            .map((p) => pageText(reader.text(p)))
+            .filter((t) => hasWords(t, wanted))
+      if (items && !items.length) continue
+      const ref = refs.get(item.instance)!
+      const offset = index === start ? (resume?.offset ?? 0) : 0
+      if (entries.length >= 25) return more(ref, offset)
+      const parts: AgentPart[] = []
+      const matched: string[] = []
+      const entry = {
+        ref,
+        kind: name,
+        label,
+        state: stateOf(item),
+        actions: actionsOf(item).map((a) => a.name),
+        press: pressesOf(item).map((p) => p.slot),
+        parts,
+        ...(items ? { items: matched } : {}),
       }
-      const items = item.parts
-        .filter((part) => part.slot === 'item')
-        .map((part) => pageText(reader.text(part)))
-        .filter((itemText) => wanted.length > 0 && hasWords(itemText, wanted))
-      if (items.length) results.push({ ...entry, items })
+      if (bytes(entry) > 4000) entry.state = {}
+      const base = bytes(entry) + 1
+      if (size + base > 8192 && entries.length) return more(ref, offset)
+      entries.push(entry)
+      size += base
+      let indexInEntry = 0
+      function* details() {
+        yield* partsOf(item)
+        if (items) yield* items
+      }
+      for (const value of details()) {
+        if (indexInEntry++ < offset) continue
+        const count = bytes(value) + 1
+        if (count > 4000) continue
+        if (size + count > 8192) {
+          if (entries.length > 1) {
+            entries.pop()
+            return more(ref, 0)
+          }
+          return more(ref, indexInEntry - 1)
+        }
+        size += count
+        if (typeof value === 'string') matched.push(value)
+        else parts.push(value)
+      }
     }
-    return results
+    return empty
   }
+  const snapshot = (input?: Pick<AgentQuery, 'cursor'>) => query({ cursor: input?.cursor })
 
-  const ask = <R>(
-    check: (request: R) => boolean | Promise<boolean>,
-    request: R,
-    signal: AbortSignal | undefined,
-  ) =>
-    new Promise<boolean | 'timeout' | 'cancelled'>((resolve, reject) => {
-      const cancel = () => done(resolve, 'cancelled')
-      const timer = setTimeout(() => done(resolve, 'timeout'), timeout)
-      const done = <V>(settle: (value: V) => void, value: V) => {
-        clearTimeout(timer)
-        signal?.removeEventListener('abort', cancel)
-        settle(value)
-      }
-      signal?.addEventListener('abort', cancel)
-      Promise.resolve()
-        .then(() => check(request))
-        .then(
-          (answer) => done(resolve, answer === true),
-          (error) => done(reject, error),
-        )
-    })
-
-  async function runStep(step: AgentStep, caller?: ActCaller): Promise<AgentStepResult> {
-    const signal = caller?.signal
-    if (signal?.aborted) return { ok: false, ref: step.ref, reason: 'Cancelled by the caller' }
+  function find(step: AgentStep) {
     const all = found()
-    let item: Found | undefined
-    if (step.ref !== undefined) {
-      item = all.find((candidate) => refs.get(candidate.instance) === step.ref)
-    } else if (step.label !== undefined) {
-      const label = pageText(step.label)
-      const named = all.filter(
-        (candidate) => pageText(reader.label(candidate.main)).toLowerCase() === label.toLowerCase(),
+    if (step.ref !== undefined) return all.filter((item) => refs.get(item.instance) === step.ref)
+    const label = pageText(step.label ?? '').toLowerCase()
+    return label ? all.filter((item) => labelOf(item).toLowerCase() === label) : []
+  }
+  async function runStep(
+    step: AgentStep,
+    signal: AbortSignal,
+    caller?: ActCaller,
+  ): Promise<AgentStepResult> {
+    if (signal.aborted) return { ok: false, reason: 'Cancelled by the caller' }
+    if (
+      !step ||
+      typeof step !== 'object' ||
+      (step.ref === undefined) === (step.label === undefined) ||
+      Object.hasOwn(step, 'press') === Object.hasOwn(step, 'action') ||
+      Object.keys(step).some(
+        (k) => !['ref', 'label', ...('press' in step ? ['press'] : ['action', 'args'])].includes(k),
+      ) ||
+      [step.ref, step.label, 'press' in step ? step.press : step.action].some(
+        (v) => v !== undefined && (typeof v !== 'string' || v.length > LIMIT),
       )
-      if (named.length > 1) {
-        const both = named.map((candidate) => refs.get(candidate.instance)!)
-        return { ok: false, reason: `The label "${label}" names ${both.join(' and ')}`, refs: both }
-      }
-      item = named[0]
-    }
-    if (!item) {
+    )
+      return { ok: false, reason: 'Invalid step' }
+    const matches = find(step)
+    const item = matches[0]
+    if (!item)
       return { ok: false, reason: `Not found: ${step.ref ?? JSON.stringify(step.label ?? '')}` }
+    if (matches.length > 1) {
+      const both = matches.slice(0, 25).map((i) => refs.get(i.instance)!)
+      return {
+        ok: false,
+        reason: `The label "${step.label}" names ${both.join(' and ')}`,
+        refs: both,
+      }
     }
     const ref = refs.get(item.instance)!
+    const fail = (reason: string) => ({ ok: false as const, ref, reason })
     const { instance } = item
+    if (running.has(instance)) return fail('Busy')
     const name = instance.primitive.name
+    const partOf = (candidate: Found) =>
+      'press' in step ? pressesOf(candidate).find((p) => p.slot === step.press) : candidate.main
+    const part = partOf(item)
+    const key = name === 'popover' ? 'open' : 'checked'
+    const before = stateOf(item)[key]
+    let expected: unknown
     let run: () => void
-    let marks = item.marks
     if ('press' in step) {
-      const part = pressesOf(item).find((candidate) => candidate.slot === step.press)
-      if (!part) {
-        return {
-          ok: false,
-          ref,
-          reason: `${name} ${ref} has no part "${step.press}" to press now. Its parts: ${list(pressesOf(item).map((candidate) => candidate.slot))}`,
-        }
-      }
-      marks = reader.marks(part)
+      if (!part)
+        return fail(
+          `${name} ${ref} has no part "${step.press}" to press now. Its parts: ${list(pressesOf(item).map((p) => p.slot))}`,
+        )
+      expected = step.press === 'close' ? false : !before
       run = () => reader.press(part)
     } else {
       const available = actionsOf(item)
-      const spec = available.find((candidate) => candidate.name === step.action)
-      if (!spec) {
-        return {
-          ok: false,
-          ref,
-          reason: `${name} ${ref} has no action "${step.action}" now. Its actions: ${list(available.map((candidate) => candidate.name))}`,
-        }
-      }
+      const spec = available.find((s) => s.name === step.action)
+      if (!spec)
+        return fail(
+          `${name} ${ref} has no action "${step.action}" now. Its actions: ${list(available.map((s) => s.name))}`,
+        )
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
-      if (error) return { ok: false, ref, reason: `${spec.name}: ${error}` }
+      if (error) return fail(spec.name + ': ' + pageText(error))
+      expected = args[key]
+      if (typeof expected !== 'boolean') return fail('Invalid arguments')
+      Object.freeze(args)
       run = () => {
         const api = instance.as('agent') as Record<string, (...values: unknown[]) => unknown>
-        const values = spec.keys.map((key) => args[key])
-        if (spec.call) api[spec.call](...values)
-        else api['~change'](spec.keys[0], values[0], { reason: 'none' })
+        if (spec.call)
+          api[spec.call](expected, createChangeEventDetails(REASONS.none, undefined, part!.el))
+        else api['~change'](key, expected, { reason: 'none' })
       }
     }
-    const text = marks.confirm
-    const asks: [(request: any) => boolean | Promise<boolean>, string][] = []
-    if (text !== undefined) {
-      if (!allow) return { ok: false, ref, reason: `Needs a person: ${text}` }
-      asks.push([allow, 'allow'])
-    }
-    if (caller) asks.push([caller.allow, "registerTools' allow"])
-    for (const [check, by] of asks) {
-      const answer = await ask(check, { ref, step, text }, signal)
-      const what = text === undefined ? ref : text
-      if (answer === 'cancelled') return { ok: false, ref, reason: 'Cancelled by the caller' }
-      if (answer === 'timeout') {
-        return { ok: false, ref, reason: `No answer from ${by} in ${timeout} ms: ${what}` }
+    const text = reader.marks(part!).confirm ?? item.marks.confirm
+    const label = labelOf(item)
+    function current(after = false) {
+      const targets = find(step)
+      const target = targets[0]
+      if (
+        targets.length !== 1 ||
+        target.instance !== instance ||
+        refs.get(instance) !== ref ||
+        target.main.el !== item.main.el ||
+        disabled(target) ||
+        target.marks.confirm !== item.marks.confirm ||
+        labelOf(target) !== label
+      )
+        return undefined
+      if (!after || part!.slot !== 'close' || realm.parts.has(part!)) {
+        const next = partOf(target)
+        if (
+          !next ||
+          next.el !== part!.el ||
+          (!after && next !== part) ||
+          next.slot !== part!.slot ||
+          (reader.marks(next).confirm ?? target.marks.confirm) !== text ||
+          (!after && stateOf(target)[key] !== before)
+        )
+          return undefined
       }
-      if (!answer) return { ok: false, ref, reason: `Refused by ${by}: ${what}` }
-      if (instance.destroyed) return { ok: false, ref, reason: `Not found: ${ref}` }
+      return target
     }
-    const before = stateOf(item)
-    // Every change the step makes carries the agent's source, through the user api too.
-    realm.source = 'agent'
+    const controller = new AbortController()
+    running.set(instance, controller)
+    const stop = () => controller.abort()
+    signal.addEventListener('abort', stop)
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      stop()
+    }, timeout)
+    const cancelled = new Promise<false>((resolve) =>
+      controller.signal.addEventListener('abort', () => resolve(false), { once: true }),
+    )
     try {
-      run()
+      const request = Object.freeze({ ref, step: Object.freeze(step), text })
+      for (const [by, check] of [
+        ['allow', allow],
+        ["registerTools' allow", caller?.allow],
+      ] as const) {
+        if (!check) continue
+        const approved = await Promise.race([check(request), cancelled])
+        if (timedOut) return fail(`No answer from ${by} in ${timeout} ms: ${text ?? ref}`)
+        if (controller.signal.aborted) return fail('Cancelled by the caller')
+        if (approved !== true) return fail(`Refused by ${by}: ${text ?? ref}`)
+        if (!current()) return fail('Target changed')
+      }
+      const previous = realm.source
+      realm.source = 'agent'
+      try {
+        run()
+      } finally {
+        realm.source = previous
+      }
+      await waitForIdle(instance, controller.signal)
+      if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
+      if (!current(true)) return fail('Target changed')
+      await reader.settle(controller.signal)
+      if (controller.signal.aborted) return fail(timedOut ? 'Timed out' : 'Cancelled by the caller')
+      const final = current(true)
+      if (!final) return fail('Target changed')
+      if (stateOf(final)[key] !== expected) return fail('Refused by the application')
+      return { ok: true, ref, changed: expected === before ? {} : { [key]: expected } }
+    } catch {
+      return fail('Refused by the application')
     } finally {
-      realm.source = undefined
+      clearTimeout(timer)
+      signal.removeEventListener('abort', stop)
+      running.delete(instance)
+      stop()
     }
-    await settledOf(instance)
-    await reader.settle()
-    const after = stateOf(item)
-    const changed: AgentState = {}
-    for (const key in after) {
-      if (!Object.is(before[key], after[key])) changed[key] = after[key]
-    }
-    return { ok: true, ref, changed: redact(changed, item) }
   }
-
   async function act(
-    { steps }: { readonly steps: readonly AgentStep[] },
+    input: { readonly steps: readonly AgentStep[] },
     caller?: ActCaller,
   ): Promise<AgentResult> {
     const results: AgentStepResult[] = []
-    for (const step of steps) {
-      const result = await runStep(step, caller)
-      results.push(result)
-      if (!result.ok) return { ok: false, steps: results }
+    if (!Array.isArray(input?.steps) || !input.steps.length || input.steps.length > 8)
+      return { ok: false, steps: [{ ok: false, reason: 'Invalid steps' }] }
+    const signal = caller?.signal
+      ? AbortSignal.any([lifetime.signal, caller.signal])
+      : lifetime.signal
+    try {
+      for (const step of structuredClone(input.steps)) {
+        const result = await runStep(step, signal, caller)
+        results.push(result)
+        if (!result.ok) return { ok: false, steps: results }
+      }
+    } catch {
+      results.push({ ok: false, reason: 'Invalid step' })
+      return { ok: false, steps: results }
     }
     return { ok: true, steps: results }
   }
-
   const agent: Agent = {
     snapshot,
     query,
-    act: (input) => act(input),
+    act: (input, options) => act(input, options),
     destroy() {
+      lifetime.abort()
+      cursors.clear()
+      reader.dispose()
       unwatch()
       live.clear()
       refs.clear()
     },
   }
+  lifetimes.set(agent, lifetime.signal)
   callers.set(agent, act)
   return agent
 }

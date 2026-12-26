@@ -4,6 +4,7 @@ import { REFUSED_PATHNAMES } from "./static-paths.fixture.ts"
 import {
   acceptedEncodings,
   contentType,
+  embeddedFile,
   etagOf,
   matchesETag,
   publicNames,
@@ -433,4 +434,88 @@ describe("servePublic byte ranges", () => {
       "gzgz",
     ])
   })
+})
+
+test("an embedded file opens on its first body and the next request gets its own headers and range", async () => {
+  const opened: string[] = []
+  const entry = (path: string, text: string, encodings: string[] = []) =>
+    embeddedFile(path, { size: text.length, mtimeMs: 1, etag: '"' + path + '"', encodings }, () => {
+      opened.push(path)
+      return new Blob([text])
+    })
+  const { read } = source({
+    "docs/index.html": entry("docs/index.html", "abcdef", ["gzip"]),
+    "docs/index.html.gz": entry("docs/index.html.gz", "xyz"),
+    "note.txt": entry("note.txt", "note"),
+  })
+  const ask = async (path: string, headers: HeadersInit = {}, method = "GET", guarded = false) =>
+    (await servePublic(new Request("http://x/site/" + path, { headers, method }), {
+      baseURL: "/site/",
+      read,
+      guarded,
+    }))!
+  const gzip = { "accept-encoding": "gzip" }
+  const tag = '"docs/index.html"'
+  const compressed = '"docs/index.html-gzip"'
+  for (const headers of [{}, gzip] as Record<string, string>[]) {
+    const head = await ask("docs", headers, "HEAD")
+    expect([head.status, head.headers.get("vary"), await head.text()]).toEqual([200, "Accept-Encoding", ""])
+    const cached = await ask("docs/", { ...headers, "if-none-match": head.headers.get("etag")! })
+    expect([cached.status, cached.headers.get("vary"), cached.headers.get("etag")]).toEqual([
+      304,
+      "Accept-Encoding",
+      headers === gzip ? compressed : tag,
+    ])
+    for (const name of ["content-length", "content-type", "content-encoding", "accept-ranges"])
+      expect(cached.headers.has(name)).toBe(false)
+  }
+  const short = await ask("docs", { range: "bytes=8-" })
+  expect([
+    short.status,
+    short.headers.get("content-range"),
+    short.headers.get("vary"),
+    short.headers.get("content-length"),
+  ]).toEqual([416, "bytes */6", "Accept-Encoding", null])
+  expect(opened).toEqual([])
+  const part = await ask("docs/index.html", { range: "bytes=1-3" })
+  expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 1-3/6", "bcd"])
+  const zipped = await ask("docs", { ...gzip, range: "bytes=8-", "if-none-match": tag })
+  expect([
+    zipped.status,
+    zipped.headers.get("content-encoding"),
+    zipped.headers.get("etag"),
+    await zipped.text(),
+  ]).toEqual([200, "gzip", compressed, "xyz"])
+  const direct = await ask("docs/index.html.gz")
+  expect([direct.headers.get("content-encoding"), direct.headers.get("content-type"), await direct.text()]).toEqual([
+    null,
+    "application/octet-stream",
+    "xyz",
+  ])
+  const other = await ask("note.txt", { "if-none-match": tag })
+  expect([
+    other.headers.get("content-type"),
+    other.headers.get("etag"),
+    other.headers.get("vary"),
+    await other.text(),
+  ]).toEqual(["text/plain; charset=utf-8", '"note.txt"', null, "note"])
+  const full = await ask("%64ocs", { "if-match": '"other"', range: "bytes=1-2", "if-range": tag })
+  expect([
+    full.status,
+    full.headers.get("content-length"),
+    full.headers.get("content-range"),
+    await full.text(),
+  ]).toEqual([200, "6", null, "abcdef"])
+  full.headers.set("x-client", "one")
+  full.headers.delete("etag")
+  const guarded = await ask("docs", {}, "GET", true)
+  expect(guarded.headers.get("cache-control")).toBe("private, max-age=0, must-revalidate")
+  const next = await ask("docs")
+  expect([
+    next.headers.get("cache-control"),
+    next.headers.get("content-type"),
+    next.headers.get("etag"),
+    next.headers.get("x-client"),
+  ]).toEqual(["max-age=0, must-revalidate", "text/html; charset=utf-8", tag, null])
+  expect(opened).toEqual(["docs/index.html", "docs/index.html.gz", "note.txt"])
 })

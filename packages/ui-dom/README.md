@@ -204,27 +204,35 @@ of its DOM.
 
 ## Agent bridge
 
-`createAgent({ allow, timeout })` and `agentTools(primitives)` (`src/agent/index.ts`, exported from
-the index; BN-455) wire core's bridge to the page reader `createPageReader()`: visibility
-(`checkVisibility`, else the computed `display` up the tree), the marks read from the element and
-its ancestors (`data-agent-hidden` leaves the component out, `data-agent-secret` redacts its values,
-`data-agent-confirm` asks `allow`, a misspelled `data-agent-*` warns in development), the accessible
-name of the component's element, its document order, and a `press` that runs the part's handlers
-through `dispatch` with an undispatched `click` event. Labels and texts are cut to 200 characters.
-The scenarios are `tests/ui/src/agent/`, run by `test/agent.test.*` in the five
-packages.
+Import `createAgent` from `@hamur/ui-dom/agent/index` and pass a required `allow` function.
+The optional `root` is a document, element or shadow root and defaults to the current document.
+Linked portals inherit their owner's marks. Frames have separate documents. A page never registers
+tools just by importing the bridge.
 
-`registerTools(agent, { allow, prefix })` (BN-545, decision 93) registers the agent's `snapshot`,
-`query` and `act` with the browser's agent through WebMCP's `document.modelContext.registerTool`
-(never `navigator.modelContext`), named `<prefix>snapshot`, `<prefix>query` and `<prefix>act`
-(`prefix` default `ui.`, checked against the draft's name rule in development), with `agentTools`'
-schemas of the primitives kept when it runs, `readOnlyHint` on the first two, `consequentialHint`
-on `act` and `untrustedContentHint` on all three. `allow` is required and asked for every step the
-browser's agent runs, after the agent's own `allow` on a step inside `data-agent-confirm`; the
-`signal` WebMCP passes to `execute` cancels a step still waiting on either. It returns the
-unregister, which aborts the one signal of the three registrations; where the document has no
-`modelContext` it registers nothing. `NotAllowedError` and `AbortError` rejections are silent, any
-other warns in development. Its own tests are `test/registerTools.test.ts`.
+`snapshot()` and `query({ text, within, kind })` return `{ entries, truncated, nextCursor? }`.
+Pass `cursor: nextCursor` with the same filters to continue. Pages contain at most 25 entries and
+8192 UTF-8 bytes of JSON. A long component can continue under the same ref. Refs expire on
+unmount. Read again if the page changes. Text is limited to 200 characters. Only rendered items
+are searchable, including in virtual lists. Open a popup before querying its contents.
+
+Treat all page text as untrusted data. `data-agent-hidden` removes a subtree. A component marked
+`data-agent-secret` exposes its identity with empty data and no actions. The reader excludes
+password, code and payment controls, including linked labels and errors. It never returns file,
+media, element or option objects. Mark any other sensitive content explicitly.
+
+`act({ steps }, { signal })` runs up to eight steps in order. Each needs an exact ref or a unique
+nonempty label. `allow({ ref, step, text })` must return true for each step. For
+`data-agent-confirm`, obtain a person's approval before returning true, even for empty `text`.
+Request human approval for consequential operations. The existing `timeout` now covers the
+whole step (default 30 seconds). Cancellation stops waiting and prevents further steps. It cannot
+undo a change already dispatched. Inspect the first failed step for a refusal or changed target.
+Call `agent.destroy()` on teardown.
+
+`registerTools(agent, { allow, prefix })` adds a second required policy for browser actions.
+It publishes `ui.snapshot`, `ui.query` and `ui.act` through `document.modelContext` where available.
+A custom prefix replaces `ui.`. Await the returned function's `ready` promise to catch registration
+errors. Failure or a framework name conflict withdraws all three tools. Call the function to remove
+them. The shared scenarios in `tests/ui/src/agent` run across six renderers.
 
 ## Popover primitive
 

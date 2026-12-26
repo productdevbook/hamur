@@ -305,6 +305,7 @@ export class TreegridController {
       const params = this.getParams()
       return {
         getSelection: () => ({
+          enabled: this.isCascade() && params.selectable && !params.disabled,
           model: this.getSnapshot().model,
           value: toArray(params.getValue()),
           cascadeValue: params.cascadeValue,

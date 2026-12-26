@@ -3,7 +3,7 @@ import { unrevived } from "./parse.ts"
 import { messageOf, put, ReducedValue, type PayloadTypes } from "./payload-types.ts"
 
 /**
- * Replaces, in place, every `ReducedValue` a `defer` parse left in `value`'s plain objects, arrays, maps and sets with
+ * Replaces, in place, every `ReducedValue` a `defer` parse left in `value`'s plain objects, arrays, maps, errors and sets with
  * what the reviver of `types` makes of it, or with its data (calling `onMissing`) when there is none. `memo` maps each
  * placeholder to its value, so a shared one becomes one instance; the returned value stands for `value` itself.
  */
@@ -44,7 +44,12 @@ export function reviveDeferred(
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) value[i] = swap(value[i])
   } else if (value instanceof Map) {
-    for (const [key, item] of value) value.set(key, swap(item))
+    const entries = [...value]
+    const next = entries.map(([key, item]) => [swap(key), swap(item)] as const)
+    if (next.some(([key], i) => key !== entries[i]![0])) value.clear()
+    for (const [key, item] of next) value.set(key, item)
+  } else if (value instanceof Error) {
+    if ("data" in value) value.data = swap(value.data)
   } else if (value instanceof Set) {
     const items = [...value]
     const next = items.map(swap)

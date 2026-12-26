@@ -15,6 +15,7 @@ import {
   mentionInputPrimitive,
 } from '@hamur/ui-dom/mention-input'
 import type { MentionInputView } from '@hamur/ui-dom/mention-input'
+import { textareaContent } from '@hamur/ui-dom/primitive/attributes'
 import { injectKindRoot } from '../combobox/comboboxParts'
 import { createBaseUiId } from '../internals/ids'
 import { injectModel } from '../internals/instanceModel'
@@ -81,11 +82,7 @@ export function injectMentionInputRootState(_owner: Owner) {
   return computed(() => state().value)
 }
 
-/**
- * The text field shows the text the Root holds: a textarea's first value is also its text, as
- * React renders it (the server's DOM serializes the text, not the `value` property), and its
- * `value` property follows it.
- */
+// The server serializes a textarea's text, while the browser edits its value property.
 export function injectMentionInputInput(owner: Owner): PartHooks {
   const context = inject(MENTION_INPUT_ROOT, { optional: true })
   if (!context) {
@@ -106,7 +103,8 @@ export function injectMentionInputInput(owner: Owner): PartHooks {
   )
   if (multiline) {
     effect(() => {
-      const first = untracked(text).value
+      const value = untracked(text).value
+      const first = root.server ? textareaContent(value) : value
       untracked(() => {
         if (host.textContent !== first) host.textContent = first
       })

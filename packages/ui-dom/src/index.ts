@@ -254,6 +254,7 @@ export type {
   Agent,
   AgentEntry,
   AgentPart,
+  AgentPage,
   AgentQuery,
   AgentResult,
   AgentStep,

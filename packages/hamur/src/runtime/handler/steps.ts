@@ -30,7 +30,7 @@ import {
 } from "./cache.ts"
 import { NEXT_STAGE, type Answer, type MaybePromise } from "./compose.ts"
 import { responseHooks } from "./document.ts"
-import { rendered } from "./errors.ts"
+import { defaultMiss, rendered } from "./errors.ts"
 import { MODES, type PlanFacts, type PlanRoute } from "./facts.ts"
 import type { Found } from "./find.ts"
 import { functionIdOf } from "./match.ts"
@@ -116,6 +116,19 @@ export async function pageAnswer(ctx: PlanContext): Promise<Response> {
   if (!requestNonce(event) && !kept && !skipsCaches(event) && !pageAsk) noteKeptByCdnAlone(event)
   if (!cached) noteBypass(cacheContext, event, rule, request)
   if (cached && setupContext.metrics) notePageRoute(event, ctx.found)
+  if (
+    !cached &&
+    !ctx.found.asksApp &&
+    !ctx.found.page &&
+    !ctx.found.entry.malformed?.page &&
+    !context.rootNotFound &&
+    context.notFoundMode === "root" &&
+    !collectsTags(cacheContext, event) &&
+    !eventInternals(event).answer.keptByPlatform
+  ) {
+    const answer = defaultMiss(ctx)
+    if (answer) return answer
+  }
   return await rendered(errorsContext, event, async () =>
     responseHooks(
       documentContext,

@@ -17,6 +17,7 @@ import {
   getTransferListShown,
   getTransferListSides,
   getTreeDropPosition,
+  isComposingKeyEvent,
   isTransferListActionApplicable,
   mergeTagListLabels,
   serializeValue,
@@ -1039,6 +1040,7 @@ export class TransferListController {
 
   filterKeyDown(side: TransferListSide, raw: unknown) {
     const event = toNativeEvent(raw as never) as KeyboardEvent
+    if (isComposingKeyEvent(event)) return
     const current = this.getParams()
     if (
       event.key === 'ArrowDown' &&

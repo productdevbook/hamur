@@ -776,6 +776,14 @@ describe.skipIf(!ported)('<TextareaAutosize />', () => {
       expect(element).toHaveAttribute('name', 'message')
       expect(element).toHaveAttribute('placeholder', PLACEHOLDER)
       expect(element.value).toBe(THREE_LINES)
+
+      const draft = '\nSecond line'
+      const { container: page, hydrate } = await renderToString(<Basic defaultValue={draft} />)
+      expect(page.querySelector('textarea')!.value).toBe(draft)
+      await act(async () => {
+        await hydrate()
+      })
+      expect(page.querySelector('textarea')!.value).toBe(draft)
     })
 
     it('hydrates with no warning or error and keeps every attribute the server rendered', async () => {

@@ -917,17 +917,16 @@ export function getJsonTreeViewMatchRanges(
   if (query === '' || text === '') {
     return []
   }
-  let lowered = ''
+  const lowered = lower(text, locale)
   const starts: number[] = []
   const ends: number[] = []
   let offset = 0
-  for (const char of text) {
+  for (const [char] of text.matchAll(/.\p{M}*/gsu)) {
     const part = lower(char, locale)
     for (let index = 0; index < part.length; index += 1) {
       starts.push(offset)
       ends.push(offset + char.length)
     }
-    lowered += part
     offset += char.length
   }
   const needle = lower(query, locale)

@@ -1085,7 +1085,7 @@ async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promi
   const file = spec.file ?? componentFile(ctx.rootDir, spec.kind, spec.name)
   if (!file) throw new DiagnosticError(HAMUR_E4607, { name: spec.name, kind: spec.kind })
   const emitted = ctx.dev ? await angularDevProgram(ctx).load(real(file)) : (await angularProgram(ctx)).get(real(file))
-  const definition = emitted && readDefinition(emitted.code)
+  const definition = emitted && readDefinition(emitted.code, (await loadAngular(ctx.rootDir)).ts)
   if (!definition) throw new DiagnosticError(HAMUR_E4608, { file: shown(ctx.rootDir, file), kind: spec.kind })
   const q = JSON.stringify
   const fields = definition.inputs.map((_, index) => `i${index}`)

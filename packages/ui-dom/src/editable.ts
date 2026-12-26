@@ -46,6 +46,7 @@ import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/sha
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { FormReset } from './form-reset'
+import { getControlById } from './label'
 import { LiveStatus } from './live-status'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
@@ -235,7 +236,7 @@ export class EditableController {
   /** Follows the Field label: a press on it focuses the tab stop and starts nothing. */
   syncLabel() {
     const { labelId } = this.getParams()
-    const label = labelId && this.root ? ownerDocument(this.root).getElementById(labelId) : null
+    const label = labelId && this.root ? getControlById(this.root, labelId) : null
     this.setLabelElement(label)
   }
 

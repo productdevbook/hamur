@@ -94,10 +94,40 @@ const baseUiOnly = [
   'popconfirm',
   'skip-nav-link',
   'overflow-list',
+  'alphabet-index',
+  'announcement-banner',
+  'bottom-navigation',
+  'drill-down-menu',
+  'header',
+  'link-card',
+  'list-detail',
+  'save-bar',
+  'section-nav',
+  'table-of-contents',
+  'animated-image',
+  'camera-capture',
+  'citation',
+  'inline-completion',
+  'log',
+  'message-thread',
+  'reasoning-disclosure',
+  'stories',
+  'voice-recorder',
+  'zoomable-view',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
   'prompt-input',
+  'duration-field',
+  'loading-overlay',
+  'payment-card',
+  'swipe-actions',
+  'search-highlight',
+  'truncated-text',
+  'wheel-picker',
+  'repeater',
+  'availability-grid',
+  'token-field',
 ]
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
 // so their names are checked against the React file alone, as in test/react/names.test.ts.
@@ -165,7 +195,7 @@ describe('Vue names', () => {
         'chart',
       ]),
     )
-    expect(all).toHaveLength(134)
+    expect(all).toHaveLength(164)
     expect(ownItems.map((item) => item.name)).toEqual(baseUiOnly)
     expect(unmatched.map((item) => item.name)).toEqual(noFixture)
     for (const { name, vue } of all) expect(vue).toBe(`vue/${name}/index.ts`)

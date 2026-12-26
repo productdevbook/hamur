@@ -1,0 +1,5 @@
+export { default as SectionNav } from './SectionNav.vue'
+export { default as SectionNavList } from './SectionNavList.vue'
+export { default as SectionNavItem } from './SectionNavItem.vue'
+export { default as SectionNavLink } from './SectionNavLink.vue'
+export { default as SectionNavIndicator } from './SectionNavIndicator.vue'

@@ -1,0 +1,5 @@
+export { default as SaveBar } from './SaveBar.vue'
+export { default as SaveBarBar } from './SaveBarBar.vue'
+export { default as SaveBarStatus } from './SaveBarStatus.vue'
+export { default as SaveBarSave } from './SaveBarSave.vue'
+export { default as SaveBarDiscard } from './SaveBarDiscard.vue'

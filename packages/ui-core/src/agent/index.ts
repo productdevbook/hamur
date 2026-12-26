@@ -1,9 +1,10 @@
-export { actFor, createBridge, pageText } from './bridge'
+export { lifetimeOf, actFor, createBridge, pageText } from './bridge'
 export type {
   ActCaller,
   Agent,
   AgentEntry,
   AgentPart,
+  AgentPage,
   AgentQuery,
   AgentResult,
   AgentState,

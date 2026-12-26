@@ -20,8 +20,8 @@ import {
   HAMUR_W2032,
   HAMUR_W2033,
 } from "../../shared/diagnostics/texts/server.ts"
-import { parse, stringify } from "../../shared/serialize.ts"
-import { memoryDriver } from "./drivers/memory.ts"
+import { ambientPayloadTypes, parse, stringify, transport } from "../../shared/serialize.ts"
+import { memoryDriver, memoryStore, type MemoryResponse } from "./drivers/memory.ts"
 import { readFilesAsValues } from "./files.ts"
 import { normalizeKey, underPrefix } from "./keys.ts"
 import { activeTrace, inSpan } from "../telemetry/trace.ts"
@@ -513,6 +513,13 @@ export function readOnlyError(message: string): TypeError {
 export const isReadOnlyError = (error: unknown): error is TypeError =>
   typeof error === "object" && error !== null && readOnlyErrors.has(error)
 
+/** Update the metadata expiry alongside the value, including on drivers without native metadata. */
+async function writeWithMeta(driver: StorageDriver, key: string, written: Promise<void>, expires: number | undefined) {
+  const [, record] = await together(written, recordOf(driver, key))
+  if (record) await putRecord(driver, key, { fields: record.fields, ...withExpiry(expires) })
+  else if (!driver.getMeta && expires !== undefined) await putRecord(driver, key, { fields: {}, expires })
+}
+
 /** `mount` names the storage in its tracing spans; without it the storage makes none. */
 export function createStorage(driver: StorageDriver, mount?: string): Storage {
   const storage = buildStorage(driver, mount)
@@ -563,12 +570,8 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
     return found ? record?.expires : null
   }
 
-  /** Writes an item and gives its metadata the same expiry; a driver without `getMeta` gets `<key>$` for any expiry. */
-  async function write(key: string, bytes: Uint8Array, expires: number | undefined): Promise<void> {
-    const [, record] = await together(driver.setItem(key, bytes, expires), readRecord(key))
-    if (record) await writeRecord(key, { fields: record.fields, ...withExpiry(expires) })
-    else if (!driver.getMeta && expires !== undefined) await writeRecord(key, { fields: {}, expires })
-  }
+  const write = (key: string, bytes: Uint8Array, expires: number | undefined) =>
+    writeWithMeta(driver, key, driver.setItem(key, bytes, expires), expires)
 
   /** `write` and `removeBoth` for many items in one `putMany`: the `<key>$` of the written keys is read first, then values, refreshed records and removals go in one call, which `sqlite` runs as one transaction. */
   async function applyMany(
@@ -770,7 +773,13 @@ interface Mount {
   /** Set once the mount opens: `encrypt` seals its values. */
   sealed?: boolean
   /** Set when `useStorage` made the mount in memory because nothing named it. */
-  implicit?: boolean
+  implicit?: {
+    store: ReturnType<typeof memoryStore>
+    methods: Pick<Storage, "getItem" | "getItems" | "setItem">
+    driverRead: StorageDriver["getItem"]
+    driverWrite: StorageDriver["setItem"]
+    increment: StorageDriver["increment"]
+  }
 }
 
 const STORAGE_METHODS = [
@@ -1033,6 +1042,57 @@ export function setStorage(name: string, storage: Storage, driver?: StorageDrive
   if (previous) void retire(previous).catch(() => {})
 }
 
+/** The live factory mount, with the original operation and the built-in payload codec. */
+function implicitMemory(name: string, method: "getItem" | "getItems" | "setItem") {
+  const mount = mounts.get(name)
+  const memory = mount?.implicit
+  if (!memory || mount.retired || mount.sealed !== false || !mount.driver || activeTrace()?.span) return
+  if (ambientPayloadTypes() || transport.reducers.size || transport.revivers.size) return
+  if (Object.getOwnPropertyDescriptor(mount.storage, method)?.value !== memory.methods[method]) return
+  if (Object.getOwnPropertyDescriptor(mount.driver, "getItem")?.value !== memory.driverRead) return
+  if (method === "getItems" && "getItems" in mount.driver) return
+  if (
+    method === "setItem" &&
+    (Object.getOwnPropertyDescriptor(mount.driver, "setItem")?.value !== memory.driverWrite ||
+      Object.getOwnPropertyDescriptor(mount.driver, "increment")?.value !== memory.increment)
+  )
+    return
+  return memory.store
+}
+
+/** A raw value or a batch spanning more than one wave needs the ordinary storage reader. */
+export function memoryValues(name: string, keys: string[]): (number | MemoryResponse | undefined)[] | undefined {
+  if (keys.length > BATCH_CONCURRENCY) return
+  const store = implicitMemory(name, "getItems")
+  if (!store) return
+  const values = []
+  for (const key of keys.map(itemKey)) {
+    const value = store.read(key)
+    if (value === null) return
+    values.push(value)
+  }
+  return values
+}
+
+export function memoryResponse(name: string, key: string, storage?: Storage): MemoryResponse | undefined {
+  if (storage && mounts.get(name)?.storage !== storage) return
+  const store = implicitMemory(name, "getItem")
+  if (!store) return
+  const value = store.read(itemKey(key))
+  if (value && typeof value === "object") return value
+}
+
+export function writeMemoryResponse(name: string, key: string, entry: MemoryResponse, options?: SetItemOptions) {
+  const store = implicitMemory(name, "setItem")
+  if (!store) return
+  return mounts.get(name)!.enter!(async (driver) => {
+    const normalized = itemKey(key)
+    const expires = expiry(options)
+    await writeWithMeta(driver, normalized, store.write(normalized, entry, expires), expires)
+    announce(driver, "update", normalized)
+  })
+}
+
 const DEFAULT_CACHE_MAX = 10_000
 const DEFAULT_CACHE_MAX_BYTES = 104_857_600
 
@@ -1065,7 +1125,7 @@ export function storageMounts(): string[] {
 /** True when the config, `mountStorage` or the build's default named `name`; a memory mount `useStorage` made for an unknown name does not count. */
 export function namedMount(name: string): boolean {
   const mount = mounts.get(name)
-  return mount ? mount.implicit !== true : defaults.has(name)
+  return mount ? !mount.implicit : defaults.has(name)
 }
 
 /** The memory driver of a default mount on a preset whose file system does not keep files; one `warn` per process and mount. */
@@ -1139,10 +1199,16 @@ export function useStorage<S extends StorageSchema = any>(name: string): Storage
   if (existing) return existing.storage as unknown as Storage<S, "">
   const create = defaults.get(name)
   if (create) return mountStorage(name, create()) as unknown as Storage<S, "">
-  const storage = mountStorage(
-    name,
-    memoryDriver(name === "cache" ? { max: DEFAULT_CACHE_MAX, maxBytes: DEFAULT_CACHE_MAX_BYTES } : {}),
-  )
-  mounts.get(name)!.implicit = true
+  const store = memoryStore(name === "cache" ? { max: DEFAULT_CACHE_MAX, maxBytes: DEFAULT_CACHE_MAX_BYTES } : {})
+  const { driver } = store
+  const storage = mountStorage(name, driver)
+  const { getItem, getItems, setItem } = storage
+  mounts.get(name)!.implicit = {
+    store,
+    methods: { getItem, getItems, setItem },
+    driverRead: driver.getItem,
+    driverWrite: driver.setItem,
+    increment: driver.increment,
+  }
   return storage as unknown as Storage<S, "">
 }

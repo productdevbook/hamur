@@ -148,6 +148,47 @@ describe("the bun-compile preset", () => {
     expect({ status: ranged.status, body: await ranged.text() }).toEqual({ status: 206, body: "User" })
   })
 
+  test("the executable serves ranges only on identity GET without If-Range and revalidates each coding", async () => {
+    const path = "/img/a.txt"
+    const read = async (base: string, method: string, headers: Record<string, string>) => {
+      const response = await fetch(base + path, { method, headers, decompress: false })
+      const names = [
+        "accept-ranges",
+        "cache-control",
+        "content-encoding",
+        "content-length",
+        "content-range",
+        "content-type",
+        "etag",
+        "vary",
+      ]
+      return [
+        response.status,
+        ...names.map((name) => response.headers.get(name)),
+        Buffer.from(await response.arrayBuffer()).toString("base64"),
+      ]
+    }
+    for (const coding of ["identity", "gzip", "br", "zstd", "gzip;q=0", "identity"]) {
+      const headers = { "accept-encoding": coding }
+      const { etag, encoding } = await answer(origin, path, headers)
+      for (const [method, extra] of [
+        ["HEAD", { range: "bytes=0-4" }],
+        ["GET", { "if-none-match": etag! }],
+        ["GET", { range: "bytes=4999-" }],
+        ["GET", { range: "bytes=1-4" }],
+        ["GET", { range: "bytes=2-", "if-range": etag! }],
+        ["GET", { "if-match": '"wrong"' }],
+        ["GET", {}],
+      ] as const) {
+        const asked = { ...headers, ...extra }
+        // Bun can apply Range itself to a whole disk file after the handler has chosen a 200.
+        const whole = "range" in extra && (encoding !== null || "if-range" in extra || method === "HEAD")
+        const expected = await read(referenceServer.origin, method, whole ? headers : asked)
+        expect(await read(origin, method, asked)).toEqual(expected)
+      }
+    }
+  })
+
   test("it loads no .env from the directory it runs in", async () => {
     expect(await (await fetch(`${origin}/api/env`)).json()).toEqual({ probe: null })
   })

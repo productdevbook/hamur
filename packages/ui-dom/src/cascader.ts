@@ -28,6 +28,7 @@ import {
   isCascaderParent,
   isCascaderPointerHeadingTo,
   isCascaderValueIn,
+  isComposingKeyEvent,
   normalizeTreeCascadeValue,
   isTreeDirty,
   isTreeFilled,
@@ -2104,6 +2105,7 @@ const cascaderSlots = (slot: any) => ({
           REASONS.inputChange,
         ),
       keydown: (event: KeyboardEvent, part: PartContext) => {
+        if (isComposingKeyEvent(event)) return
         const input = part.el as HTMLInputElement
         const state = part.state as V
         const options = part.options as O

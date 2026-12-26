@@ -61,3 +61,11 @@ only while the path and file contents match. Run `bun run ui:format --all` to se
 When touching a listed file, format it with
 `scripts/ui/node_modules/.bin/oxfmt -c scripts/ui/oxfmt.config.json --write <file>` and remove its
 entry from the baseline.
+
+## Agent bridge
+
+`bun scripts/ui/check-agent.ts` checks the manifest against the public entries, primitive exports and documented components. It runs in `test-all` even with a component filter.
+
+Run `bunx vitest run --config scripts/ui/vitest.agent.config.mts` in the browser lane for the native WebMCP smoke tests. The configuration enables WebMCP in Chromium. The tests require a browser that exposes `document.modelContext` and fail if it is absent.
+
+For the unused bridge comparison, run `NODE_OPTIONS=--import=../lib/typescript6.mjs bun --preload ../lib/typescript6.bun.ts agent-size.ts` in `scripts/ui/perf`. Each row shows production bytes, gzip bytes and the two differences after stripping the bridge export. Both differences must be zero.

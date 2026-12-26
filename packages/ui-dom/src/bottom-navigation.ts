@@ -171,7 +171,7 @@ function createRootApi(context: {
 
       let width = win.innerWidth
       let largest = win.innerHeight
-      const keyboard = (focused: EventTarget | null) => {
+      const keyboard = (focused: EventTarget | null, geometryChanged = false) => {
         if (win.innerWidth !== width) {
           width = win.innerWidth
           largest = win.innerHeight
@@ -181,17 +181,19 @@ function createRootApi(context: {
         const virtual = (
           win.navigator as { virtualKeyboard?: { boundingRect?: DOMRect | undefined } }
         ).virtualKeyboard
+        const field = resolveKeyboardInputTarget(focused)
         const open = isBottomNavigationKeyboardOpen({
-          editable: resolveKeyboardInputTarget(focused) !== null,
+          editable: field !== null && !field.matches('[readonly]'),
           layoutHeight: win.innerHeight,
           largestLayoutHeight: largest,
           visualHeight: viewport ? viewport.height : null,
           scale: viewport ? viewport.scale : 1,
           keyboardHeight: virtual?.boundingRect?.height ?? 0,
         })
-        if (open !== null && open !== state.keyboardOpen) set('keyboardOpen', open)
+        const next = open ?? (geometryChanged ? false : state.keyboardOpen)
+        if (next !== state.keyboardOpen) set('keyboardOpen', next)
       }
-      const read = () => keyboard(activeElement(doc))
+      const read = (event?: Event) => keyboard(activeElement(doc), event?.type === 'geometrychange')
       stops.push(
         addEventListener(doc, 'focusin', (event) => keyboard(getTarget(event))),
         addEventListener(doc, 'focusout', (event) => keyboard(event.relatedTarget)),
