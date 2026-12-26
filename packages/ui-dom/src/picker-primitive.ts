@@ -1358,13 +1358,13 @@ export function definePicker(name: string, unit: CalendarUnit, range: boolean) {
         return ok
       }
       const setOpen = (open: boolean, details: object) => view()[1].popover?.setOpen(open, details)
-      let previous = pickerValueOf(...view())
+      let previousValue = pickerValueOf(...view())
       context.own(
         instance.watch((tracker) => {
           const { state, options } = instance.view(tracker)
           const value = pickerValueOf(state, options)
-          const changed = !isDatePickerValueEqual(kind, previous, value)
-          previous = value
+          const changed = !isDatePickerValueEqual(kind, previousValue, value)
+          previousValue = value
           if (changed && options.open) followValue(value)
           if (range) {
             syncValidity(

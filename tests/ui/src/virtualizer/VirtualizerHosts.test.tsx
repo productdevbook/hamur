@@ -85,12 +85,12 @@ function selectWindow(collection = SELECT_ITEMS) {
       `
       element.renderItem = (
         row: HTMLElement,
-        item: (typeof SELECT_ITEMS)[number],
+        option: (typeof SELECT_ITEMS)[number],
         index: number,
       ) => {
         row.dataset.testid = `item-${index}`
-        row.setAttribute('value', item.value)
-        row.firstElementChild!.textContent = item.label
+        row.setAttribute('value', option.value)
+        row.firstElementChild!.textContent = option.label
       }
       queueMicrotask(() => {
         const select = root.instanceOf(document.querySelector('hamur-select'))
@@ -98,7 +98,7 @@ function selectWindow(collection = SELECT_ITEMS) {
           componentName: 'Select',
           itemAria: 'set',
           registry: select.api.virtualizer,
-          getItemKey: (item) => item.value,
+          getItemKey: (option) => option.value,
         })
       })
     },

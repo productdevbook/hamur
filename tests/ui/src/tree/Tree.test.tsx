@@ -2324,7 +2324,7 @@ describe('<Tree />', () => {
     it('does not expand a removed branch after its request completes', async () => {
       const gate = deferred<string[]>()
       const onExpandedChange = vi.fn()
-      function Files({ present }: { present: boolean }) {
+      function ReportTree({ present }: { present: boolean }) {
         return (
           <Tree.Root
             aria-label="Files"
@@ -2342,7 +2342,7 @@ describe('<Tree />', () => {
           </Tree.Root>
         )
       }
-      const { user, setProps } = await render(<Files present />)
+      const { user, setProps } = await render(<ReportTree present />)
       await user.click(toggle('reports'))
       expect(toggle('reports')).toHaveAttribute('data-loading')
       await setProps({ present: false })
