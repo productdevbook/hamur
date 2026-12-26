@@ -46,7 +46,7 @@ export default defineProject({
   optimizeDeps: { include: ['@unovis/ts', '@unovis/react', 'react', 'react-dom/client'] },
   test: {
     name: 'ui-react-chromium',
-    include: ['test/react/chart.test.tsx', 'test/browser/*.test.tsx'],
+    include: ['test/react/chart.test.tsx', 'test/chromium/*.test.tsx'],
     setupFiles: ['test/react/chromium-setup.ts'],
     browser: {
       enabled: true,
