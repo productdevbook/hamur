@@ -1,3 +1,4 @@
+import { waitDocument } from "./document-names.ts"
 import { escapeHtml } from "../shared/escape.ts"
 import { whenIdle } from "./triggers/idle.ts"
 import { whenInteraction } from "./triggers/interaction.ts"
@@ -102,4 +103,41 @@ export function whenTriggered(el: Element, on: HydrateOn, options: HydrateOnOpti
     return taps?.held.some(([target]) => taps.rootOf(target) === el) ? Promise.resolve() : whenInteraction(el, options)
   if ("media" in on) return whenMedia(on.media, options)
   return whenTime(on.time, options)
+}
+
+/** Releases held taps to the page and browser when the part could not hydrate. */
+export function failHydration(el: Element): void {
+  earlyTaps()?.(el, true)
+}
+
+let deferredApp: object | undefined
+
+/** A deferred part renders synchronously after the adapter's page render has finished collecting imports. */
+export function renderDeferred(app: object | undefined, render: () => string): string {
+  const previous = deferredApp
+  deferredApp = app
+  try {
+    return render()
+  } finally {
+    deferredApp = previous
+  }
+}
+
+/** Shares a lazy import across server renders. Only renders that read it while pending wait for it and retry. */
+export function lazyModule<T>(loader: () => Promise<T>): (wait: (loading: Promise<void>) => void) => T | undefined {
+  let loading: Promise<void> | undefined
+  let result: { value: T } | { error: unknown } | undefined
+  return (wait) => {
+    if (result) {
+      if ("error" in result) throw result.error
+      return result.value
+    }
+    loading ??= loader().then(
+      (value) => void (result = { value }),
+      (error: unknown) => void (result = { error }),
+    )
+    if (deferredApp) waitDocument(deferredApp, loading)
+    else wait(loading)
+    return undefined
+  }
 }

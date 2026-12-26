@@ -43,8 +43,10 @@ export { isHeld, settledOf } from "../shared/deferred.ts"
 export type { Settled } from "../shared/deferred.ts"
 export {
   HYDRATE_ELEMENT,
+  failHydration,
   hydrateOnAttribute,
   hydrateWrapper,
+  lazyModule,
   parseHydrateOn,
   replayInteraction,
   whenTriggered,

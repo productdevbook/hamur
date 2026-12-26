@@ -155,6 +155,7 @@ import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
+import { renderDeferred } from "../../app/hydrate-on.ts"
 import { documentsSettled, renderedDocumentComponents } from "../../app/document-names.ts"
 import {
   chunkTable,
@@ -1532,7 +1533,9 @@ async function renderPart(
   const settled = settledOf(promise)!
   try {
     for (;;) {
-      const html = part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason })
+      const html = renderDeferred(app, () =>
+        part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason }),
+      )
       const loading = app && documentsSettled(app)
       if (!loading) return html
       // The next render throws the error of a file that failed, so this wait rejects for its timeout alone.

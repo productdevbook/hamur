@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import { currentState } from "./context.ts"
-import { Await, ErrorBoundary, onPrehydrate, read, useData } from "./index.ts"
+import { Await, defineLazyHydrationComponent, ErrorBoundary, onPrehydrate, read, useData } from "./index.ts"
 import { render } from "./runtime/server.ts"
 import { FakeElement, parseHTML } from "../../../tests/utils/fake-dom.ts"
 import { readHandler } from "../../../tests/utils/server-reads.ts"
@@ -124,6 +124,25 @@ test("a streamed html page sends each fallback in <hamur-defer> first, then each
     body.descendants().filter((node) => node.localName === "hamur-defer" || node.localName === "template"),
   ).toEqual([])
 })
+
+for (const mode of ["stream", "prerender"]) {
+  test(`a lazy component first rendered in Await loads before the ${mode} sends its content`, async () => {
+    const Lazy = defineLazyHydrationComponent("never", async () => ({ default: () => "<b>deferred</b>" }))
+    const Page = () => Await(Promise.resolve("ready"), { then: () => Lazy({}) })
+    const handler = createAppHandler({
+      routes: [pageRoute(Page)],
+      adapter: { render },
+      rootId: "app",
+      manifest: MANIFEST,
+      writeLine: () => {},
+    })
+    const request = new Request("http://localhost/", { headers: { accept: "text/html" } })
+    const response = await handler.fetch(mode === "stream" ? request : markPrerender(request))
+    const html = await response.text()
+    expect(html).toContain("<b>deferred</b></hamur-hydrate>")
+    expect(html.includes("<template data-hamur-defer")).toBe(mode === "stream")
+  })
+}
 
 describe("a document in a deferred part whose component is not loaded yet", () => {
   const handlerOf = (load: () => Promise<{ default: () => string }>, rules: object = {}, options: object = {}) => {
