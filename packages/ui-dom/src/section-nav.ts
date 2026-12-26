@@ -1,3 +1,4 @@
+import { getParentNode } from '@floating-ui/utils/dom'
 import {
   SCROLL_EDGE_TOLERANCE_PX,
   SECTION_NAV_DEFAULTS,
@@ -262,7 +263,11 @@ function createRootApi(context: ApiContext): SectionNavApi {
       lists.set(instance, list)
       watchers.add(schedule)
       const changes = new win.MutationObserver(schedule)
-      changes.observe(list, { childList: true, subtree: true })
+      changes.observe(list, { childList: true, subtree: true, attributeFilter: ['dir'] })
+      let ancestor: Node = list
+      while (ancestor !== (ancestor = getParentNode(ancestor))) {
+        changes.observe(ancestor, { attributeFilter: ['dir', 'style', 'class'] })
+      }
       const stops = [
         instance.watch((tracker) => {
           // Read for the tracker: turned on, it scrolls to the Link at once.
