@@ -22,6 +22,15 @@ describe('Number Field scrubbing', () => {
     return { ...result, root, onValueCommitted }
   }
 
+  it('ignores a second pointer released outside the scrub area', async () => {
+    const { root, onValueCommitted } = await start()
+    await fireEvent.pointerUp(document.body, { ...touch, pointerId: 8 })
+    expect(root).toHaveAttribute('data-scrubbing')
+    expect(onValueCommitted).not.toHaveBeenCalled()
+    await fireEvent.pointerUp(document.body, touch)
+    expect(root).not.toHaveAttribute('data-scrubbing')
+  })
+
   it('ends a canceled scrub without committing', async () => {
     const { root, onValueCommitted } = await start()
     await fireEvent.pointerCancel(document.body, touch)

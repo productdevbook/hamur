@@ -169,6 +169,7 @@ export interface NumberFieldScrubParams {
 /** The scrub area: click and drag to change the value, with pointer lock and a virtual cursor. */
 export class NumberFieldScrubController {
   private isScrubbing = false
+  private pointerId = 0
   private didMove = false
   private pointerDownTarget: EventTarget | null = null
   private nativeClickReceived = false
@@ -265,6 +266,7 @@ export class NumberFieldScrubController {
       return
     }
 
+    if (this.isScrubbing && this.pointerId !== event.nativeEvent.pointerId) return
     const isTouch = event.pointerType === 'touch'
     params.setTouchInput(isTouch)
 
@@ -273,6 +275,7 @@ export class NumberFieldScrubController {
       params.focusInput()
     }
 
+    this.pointerId = event.nativeEvent.pointerId
     this.isScrubbing = true
     this.didMove = false
     this.nativeClickReceived = false
@@ -313,6 +316,7 @@ export class NumberFieldScrubController {
     let cumulativeDelta = 0
 
     const handlePointerUp = (event: PointerEvent) => {
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) return
       const handler = () => {
         const params = this.getParams()
         try {
@@ -368,7 +372,7 @@ export class NumberFieldScrubController {
       // The listeners can tear down and re-run without unmounting (`<Activity>`), which clears
       // this flag while scrubbing stays `true`. It is the source of truth for whether a pointer
       // is actually down.
-      if (!this.isScrubbing) {
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) {
         return
       }
 
