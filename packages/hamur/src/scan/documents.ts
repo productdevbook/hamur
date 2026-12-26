@@ -3,12 +3,11 @@ import { join, relative } from "node:path"
 import type { DocumentFile, RouteRecord } from "./types.ts"
 import { ScanError } from "./pages.ts"
 import { parseDocumentTemplate } from "../shared/document-template.ts"
-import { pageSourceOf } from "./markdown-pages.ts"
+import { metaName } from "./page-meta.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DOCUMENT_NAME = /^[a-z][a-z0-9-]*$/
-const DOCUMENT_KEY = /\bdocument\s*:\s*(["'`])([^"'`]+)\1/g
 
 export interface ScanDocumentsOptions {
   documentsDir: string
@@ -40,7 +39,7 @@ export async function scanDocuments({ documentsDir, rootDir }: ScanDocumentsOpti
   return documents
 }
 
-/** Document names written as `document: "<name>"` in page sources that no file of `app/documents` provides. */
+/** The `meta.document` of each page that no file of `app/documents` provides. */
 export async function unknownDocuments(
   routes: RouteRecord[],
   documents: DocumentFile[],
@@ -50,15 +49,9 @@ export async function unknownDocuments(
   const warnings: string[] = []
   const visit = async (records: RouteRecord[]) => {
     for (const route of records) {
-      const source = pageSourceOf(
-        route.file,
-        await Bun.file(route.file).text(),
-        slashPath(relative(rootDir, route.file)),
-      )
-      for (const match of source.matchAll(DOCUMENT_KEY)) {
-        if (!known.has(match[2]!))
-          warnings.push(diagnostic("HAMUR_W1191", { file: slashPath(relative(rootDir, route.file)), name: match[2]! }))
-      }
+      const shown = slashPath(relative(rootDir, route.file))
+      const name = metaName(route.file, await Bun.file(route.file).text(), "document", shown)
+      if (name && !known.has(name)) warnings.push(diagnostic("HAMUR_W1191", { file: shown, name }))
       await visit(route.children)
     }
   }
