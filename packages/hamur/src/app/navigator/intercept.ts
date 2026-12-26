@@ -123,6 +123,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         context,
       })
       for (const { fn } of redirect === undefined ? [...guards] : []) {
+        if (stale()) return
         const answer = await deciding(() => fn(route, record.from))
         if (answer === false) redirect = false
         else if (typeof answer === "string" || isLocation(answer)) redirect = redirectTo(answer)

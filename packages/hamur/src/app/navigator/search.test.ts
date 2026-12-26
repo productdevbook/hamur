@@ -214,3 +214,24 @@ test("updaters in the same tick chain on the search last requested, and a write 
   expect(await write).toEqual({ type: "superseded" })
   expect(location.href).toBe("http://localhost/")
 })
+
+test("a superseded search cannot call navigation hooks or blockers", async () => {
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  searchSetup(
+    schemaOf(async () => {
+      started.resolve()
+      await gate.promise
+      return { value: {} }
+    }),
+  )
+  const asked: string[] = []
+  navigator!.onBeforeNavigate(({ to }) => void asked.push(to!.path))
+  navigator!.block(({ to }) => (asked.push(to!.path), false))
+  const old = navigator!.navigate("/posts?page=2")
+  await started.promise
+  await navigator!.navigate("/")
+  gate.resolve()
+  await old
+  expect(asked).not.toContain("/posts")
+})

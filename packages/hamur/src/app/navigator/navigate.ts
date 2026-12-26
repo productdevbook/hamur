@@ -833,6 +833,7 @@ export function createNavigate(context: NavigateState) {
     try {
       await refuseUnlisted(match, fixedParams, caught)
       route = target = await resolveSearch(toResolvedRoute(url, match, modules), modules, caught)
+      if (stale()) return
       preloadRender(undefined, layoutOf(route))
       record.nav.to = route
       gate.setMs(route.meta.pendingMs)
