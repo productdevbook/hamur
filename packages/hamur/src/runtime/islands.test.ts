@@ -1055,6 +1055,40 @@ test("a removed island element unmounts after a microtask, and one moved within 
     expect(calls).toEqual(["hydrate i0", "unmount i0"])
   }))
 
+for (const [label, order] of [
+  ["put back after the library loaded", ["remove", "task", "load", "return"]],
+  ["put back before the library loaded", ["remove", "task", "return", "load"]],
+  ["moved within the task before the library loaded", ["remove", "return", "load"]],
+  [
+    "removed, put back and removed again before the library loaded, then put back",
+    ["remove", "task", "return", "task", "remove", "task", "load", "return"],
+  ],
+] as const)
+  test(`an island whose library was loading as it left the document hydrates once when it is ${label}`, () =>
+    onIslandPage(async ({ make, reports, settle }) => {
+      const { entry, calls } = recordingEntry()
+      const library = Promise.withResolvers<never>()
+      defineIslands({ app: pageApp(reports) }, (specifier) =>
+        specifier.includes("island-libraries/") ? library.promise : Promise.resolve({ default: () => {} }),
+      )
+      const el = make({ component: COUNTER, library: "vue" })
+      for (const step of order) {
+        if (step === "remove") {
+          el.isConnected = false
+          el.disconnectedCallback()
+        } else if (step === "return") {
+          el.isConnected = true
+          el.connectedCallback()
+        } else {
+          if (step === "load") library.resolve(entry as never)
+          await settle()
+        }
+      }
+      await settle()
+      expect(calls).toEqual(["hydrate i0"])
+      expect(reports.infos).toEqual([])
+    }))
+
 /** Writes `attributes` on `el` as a host does, calling the element's callback for each. */
 function rewrite(el: IslandElement, attributes: Record<string, string>): void {
   for (const [name, value] of Object.entries(attributes)) {
