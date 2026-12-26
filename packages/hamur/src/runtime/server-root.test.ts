@@ -19,7 +19,7 @@ import {
   renderChain,
   runErrorChain,
   runRenderChain,
-  runRequestList,
+  composeRequestList,
   type ErrorHandler,
   type RenderHandler,
   type ServerRootEntry,
@@ -469,14 +469,19 @@ test("the answer of next() a middleware drops has its body cancelled, and a wrap
   }
   for (const [name, work] of Object.entries(steps)) {
     let cancelled = false
-    await runRequestList({ context: {}, response: { headers: new Headers() } } as unknown as HamurEvent, {
+    const run = composeRequestList({
+      always: new Set(),
       steps: [{ name, server: (({ next }: { next: Next }) => work(next)) as never }],
       applies: () => true,
-      rest: async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
-      answer: (value) => (value instanceof Response ? value : new Response("answered")),
+      answer: (_ctx, value) => (value instanceof Response ? value : new Response("answered")),
       after: (response) => response,
-      run: async (_step, inner) => inner(),
-    }).catch(() => {})
+      run: async (_ctx, _step, work) => work(),
+    })
+    const event = { context: {}, response: { headers: new Headers() } } as unknown as HamurEvent
+    await run(
+      { event, entered: new Set() },
+      async () => new Response(new ReadableStream({ cancel: () => void (cancelled = true) })),
+    ).catch(() => {})
     await Bun.sleep(0)
     expect([name, cancelled]).toEqual([name, name !== "wrap"])
   }
@@ -487,19 +492,20 @@ test("a long list of matching entries without a server step falls through once",
   const steps = Array.from({ length: 20_000 }, () => empty)
   let visited = 0
   let calls = 0
-  const response = await runRequestList({} as HamurEvent, {
+  const run = composeRequestList({
+    always: new Set(),
     steps,
     applies: () => {
       visited++
       return true
     },
-    rest: async () => new Response(String(++calls)),
     answer: () => {
       throw new Error("unexpected answer")
     },
     after: (answer) => answer,
-    run: async (_step, work) => work(),
+    run: async (_ctx, _step, work) => work(),
   })
+  const response = await run({ event: {} as HamurEvent, entered: new Set() }, async () => new Response(String(++calls)))
   expect(visited).toBe(steps.length)
   expect(await response.text()).toBe("1")
 })

@@ -84,7 +84,7 @@ export function collection(target: Target, reader: PageReader) {
         : (options.itemToStringLabel?.(value) ??
           options.rowToStringLabel?.(value) ??
           (typeof row === 'object' ? (row.label ?? row.textValue ?? row.name) : row))
-      add(value, label, disabled)
+      add(value, label, disabled || values.has(value))
       const children = options.getItemChildren?.(row) ?? row.children
       if (Array.isArray(children)) items(children, depth + 1)
     }
@@ -92,8 +92,18 @@ export function collection(target: Target, reader: PageReader) {
   if (Array.isArray(list)) items(list)
   else if (kind === 'select' && list && typeof list === 'object')
     for (const [v, label] of Object.entries(list)) add(v, label)
+  const nested = groups[kind]
+    ? Array.from(realm.parts.keys()).filter(
+        (p) =>
+          p.instance !== instance &&
+          p.instance.primitive.name === kind &&
+          p.slot === 'root' &&
+          reader.contains(main, p),
+      )
+    : []
   for (const p of realm.parts.keys()) {
     const child = groups[kind] === p.instance.primitive.name
+    if (child && nested.some((root) => reader.contains(root, p))) continue
     if (
       child
         ? !reader.contains(main, p) || !['root', 'trigger'].includes(p.slot)
@@ -122,7 +132,7 @@ export function collection(target: Target, reader: PageReader) {
 
 export function catalogs() {
   let serial = 0
-  const keys = new WeakMap<AnyInstance, Map<unknown, string>>()
+  const keys = new WeakMap<AnyInstance, Map<unknown, AgentChoice>>()
   return (target: Target, reader: PageReader) => {
     const values = collection(target, reader)
     if (!values) return
@@ -130,13 +140,17 @@ export function catalogs() {
     const ids = new Map<unknown, string>()
     const byKey = new Map<string, unknown>()
     const choices: AgentChoice[] = []
+    const current = new Map<unknown, AgentChoice>()
     for (const [value, label] of values) {
-      const key = old?.get(value) ?? 'k' + ++serial
+      const prior = old?.get(value)
+      const choice = prior?.label === label ? prior : { key: 'k' + ++serial, label }
+      current.set(value, choice)
+      const { key } = choice
       ids.set(value, key)
       byKey.set(key, value)
-      choices.push({ key, label })
+      choices.push({ ...choice })
     }
-    keys.set(target.instance, ids)
+    keys.set(target.instance, current)
     return { choices, byKey, ids }
   }
 }

@@ -49,7 +49,7 @@ import { locationHeaders, redirectTarget, stripBase, rewriteTarget } from "../..
 import { ruleRequest } from "../rule-request.ts"
 import { serverComponentNameOf } from "../server-components.ts"
 import { serverIslandNameOf } from "../server-islands.ts"
-import { runRequestList } from "../server-root.ts"
+import { composeRequestList } from "../server-root.ts"
 import { accessStep } from "./access.ts"
 import { ANSWER_STEPS, masksOf } from "./answer-steps.ts"
 import {
@@ -222,6 +222,8 @@ export class PlanContext {
   closed: boolean
   /** A target pass took the request over. */
   rewritten: boolean
+  /** Each rewrite has a fresh pass and therefore a fresh path matcher. */
+  matchesRequest?: ReturnType<typeof requestMatcher>
   #entered: Set<object> | undefined
 
   constructor(
@@ -477,14 +479,14 @@ const around = (
   group: Group,
   name: string,
   { needed, runs = always, marks }: When,
-  make: (facts: PlanFacts, mode: Mode) => AroundStep["run"],
+  make: (facts: PlanFacts, mode: Mode, route: PlanRoute) => AroundStep["run"],
 ): StepRow => ({
   name,
   group,
   runs,
   needed,
   marks,
-  make: (facts, mode) => ({ name, kind: "around", run: make(facts, mode) }),
+  make: (facts, mode, route) => ({ name, kind: "around", run: make(facts, mode, route) }),
 })
 
 /** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where one may answer every access rule may match. */
@@ -778,38 +780,41 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: ({ serverMiddleware, setupContext }) => serverMiddleware.length > 0 || setupContext.serverTiming,
       marks: IN_MIDDLEWARE,
     },
-    (facts) => (ctx) =>
-      facts.serverMiddleware.length || facts.setupContext.serverTiming ? runServerMiddleware(ctx, facts) : undefined,
+    (facts) =>
+      facts.serverMiddleware.length || facts.setupContext.serverTiming
+        ? (ctx) => runServerMiddleware(ctx, facts)
+        : () => undefined,
   ),
   around(
     "middleware",
     "request list",
     { needed: (_facts, { list }) => list.steps.length > 0, marks: IN_MIDDLEWARE },
-    ({ baseURL, caseSensitive, redirectAnswer }) =>
-      (ctx, next) => {
-        const { event, url, entered, plan } = ctx
-        const { steps, always } = plan.route.list
-        if (!steps.length) return next()
-        const trace = sampledTrace(event)
-        const matches = requestMatcher(url.pathname, baseURL, caseSensitive)
-        return runRequestList(event, {
-          steps,
-          applies: (step) => always.has(step) || matches(step, inputOf(event).method),
-          entered,
-          rest: next as () => Promise<Response>,
-          answer: (value) =>
-            isRewrite(value)
-              ? rewritten(ctx, value, ctx)
-              : isRedirect(value)
-                ? redirectAnswer(value, event, url)
-                : toResponse(value, event),
-          after: (response, before) => withAddedHeaders(response, event, before),
-          run: (step, work) =>
-            trace
-              ? inSpan(trace, `middleware ${step.name}`, { "hamur.middleware": step.name }, work)
-              : Promise.resolve().then(work),
-        })
-      },
+    ({ baseURL, caseSensitive, redirectAnswer, setupContext }, _mode, { list }) => {
+      if (!list.steps.length) return (_ctx, next) => next()
+      const run = composeRequestList<PlanContext>({
+        ...list,
+        applies: (ctx, step) => {
+          const matches = (ctx.matchesRequest ??= requestMatcher(ctx.url.pathname, baseURL, caseSensitive))
+          return matches(step, inputOf(ctx.event).method)
+        },
+        answer: (ctx, value) =>
+          isRewrite(value)
+            ? rewritten(ctx, value, ctx)
+            : isRedirect(value)
+              ? redirectAnswer(value, ctx.event, ctx.url)
+              : toResponse(value, ctx.event),
+        after: withAddedHeaders,
+        run: setupContext.tracer
+          ? ({ event }, step, work) => {
+              const trace = sampledTrace(event)
+              return trace
+                ? inSpan(trace, `middleware ${step.name}`, { "hamur.middleware": step.name }, work)
+                : Promise.resolve().then(work)
+            }
+          : (_ctx, _step, work) => Promise.resolve().then(work),
+      })
+      return (ctx, next) => run(ctx, next as () => Promise<Response>)
+    },
   ),
 
   before(
@@ -885,25 +890,31 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: (_facts, { terminal }) => !terminal || terminal.kind === "handler" || terminal.kind === "malformed",
       marks: IN_ROUTES,
     },
-    (facts, _mode, route) => {
-      const known = route.terminal
-      if (known?.kind === "handler" && !known.negotiates) return composeHandler(facts, known.route, route)
-      // The fallback plan for app-defined matching can see different terminals.
-      const handlers = new Map<Terminal, ReturnType<typeof composeHandler>>()
+    (facts, _mode, plan) => {
+      const handler = (terminal: Terminal): BeforeStep["run"] => {
+        if (terminal.kind === "malformed")
+          return () => {
+            throw createError({ status: 400 })
+          }
+        if (terminal.kind !== "handler") return () => undefined
+        const run = composeHandler(facts, terminal.route, plan)
+        if (!terminal.negotiates) return run
+        return (ctx) => {
+          noteNegotiated(ctx.event)
+          return acceptsHtml(ctx.input) ? undefined : run(ctx)
+        }
+      }
+      if (plan.terminal) return handler(plan.terminal)
+      const handlers = new Map<Terminal, BeforeStep["run"]>()
+      // An app matcher decides which terminal runs only when this stage asks.
       return (ctx) => {
         const { terminal } = ctx.found
-        if (terminal.kind === "malformed") throw createError({ status: 400 })
-        if (terminal.kind !== "handler") return undefined
-        if (terminal.negotiates) {
-          noteNegotiated(ctx.event)
-          if (acceptsHtml(ctx.input)) return undefined
+        let run = handlers.get(terminal)
+        if (!run) {
+          run = handler(terminal)
+          handlers.set(terminal, run)
         }
-        let runHandler = handlers.get(terminal)
-        if (!runHandler) {
-          runHandler = composeHandler(facts, terminal.route, ctx.plan.route)
-          handlers.set(terminal, runHandler)
-        }
-        return runHandler(ctx)
+        return run(ctx)
       }
     },
   ),
@@ -1153,7 +1164,7 @@ const composeStages = (
   const refuses = outlivesAnswer(rows)
   const stages = names.reduceRight<Composed<PlanContext>>((rest, name) => {
     const stage = composeGroup((group) => group === name, rows, facts, mode, route, rest)
-    return refuses ? refusable(name, stage) : stage
+    return refuses && stage !== rest ? refusable(name, stage) : stage
   }, toTail)
   return refuses ? closing(stages) : stages
 }

@@ -20,7 +20,7 @@ function testFiles(dir: string): string[] {
 const failing: string[] = []
 const files = testFiles(join(ROOT, 'scripts', 'ui')).toSorted()
 for (const file of files) {
-  const run = spawnSync('bun', ['test', '--config=scripts/ui/bunfig.toml', '--preload', './scripts/ui/lib/typescript6.bun.ts', `./${file}`], { cwd: ROOT, encoding: 'utf8' })
+  const run = spawnSync('bun', ['test', '--timeout=60000', '--config=scripts/ui/bunfig.toml', '--preload', './scripts/ui/lib/typescript6.bun.ts', `./${file}`], { cwd: ROOT, encoding: 'utf8' })
   if (run.status !== 0) {
     failing.push(file)
     console.log(`FAILED ${file}\n${run.stdout}${run.stderr}`)

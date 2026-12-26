@@ -745,6 +745,23 @@ describe.skipIf(!ported)('<LiveAnnouncer />', () => {
         },
       )
 
+      it('follows slotted focus to the nearest region in the shadow tree', async () => {
+        const shadow = createShadowHost()
+        onTestFinished(shadow.remove)
+        const button = shadow.host.appendChild(document.createElement('button'))
+        const other = shadow.shadowRoot.appendChild(document.createElement('div'))
+        shadow.container.append(document.createElement('slot'))
+        const nearby = shadow.container.appendChild(document.createElement('div'))
+        await render(<LiveAnnouncer />, { container: nearby })
+        await render(<LiveAnnouncer />, { container: other })
+        await tick(1000)
+        button.focus()
+        expect(document.activeElement).toBe(button)
+        await say('Saved')
+        expect(messages(nearby.querySelector('[role=status]')!)).toEqual(['Saved'])
+        expect(messages(other.querySelector('[role=status]')!)).toEqual([])
+      })
+
       it('sends the message to the part beside the focus when it has no attribute that hides it', async () => {
         await render(<Scene />)
         await tick(1000)

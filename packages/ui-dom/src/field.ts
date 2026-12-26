@@ -654,7 +654,7 @@ export const fieldPrimitive = /* @__PURE__ */ definePrimitive({
           if (!isNative(props)) interactWithLabel(event, el, props.scope?.controlId)
         },
         pointerdown(event, { props }) {
-          if (!isNative(props)) event.preventDefault()
+          if (!isNative(props) && isLabelPress(event)) event.preventDefault()
         },
       },
       bind: (el, part) => part.api.attachLabel(el, part),

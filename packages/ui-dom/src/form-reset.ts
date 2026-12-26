@@ -53,7 +53,8 @@ class ResetBinding {
   }
 
   private handleReset = (event: Event) => {
-    if (getTarget(event) !== (this.owner ? this.owner() : this.target)) return
+    const form = getTarget(event)
+    if (form !== (this.owner ? this.owner() : this.target)) return
     // A later cancelled reset must not replace an earlier accepted one.
     const control = this.control
     const commit = () => {
@@ -62,7 +63,7 @@ class ResetBinding {
       }
       clearTimeout(timeout)
       this.timeouts.delete(timeout)
-      if (!event.defaultPrevented) {
+      if (!event.defaultPrevented && (!this.owner || this.owner() === form)) {
         this.onReset(event)
       }
     }

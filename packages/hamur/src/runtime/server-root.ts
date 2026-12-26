@@ -1,6 +1,6 @@
 import { isFunctionMiddleware, type FunctionMiddleware, type ServerStep } from "../app/server-function.ts"
 import { isRedirect, isRewrite } from "../app/redirect.ts"
-import type { HamurEvent } from "../server/event.ts"
+import { markHeaders, type HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2089 } from "../shared/diagnostics/server/HAMUR_E2089.ts"
@@ -304,65 +304,69 @@ function setContext(event: HamurEvent, context: Record<string, unknown>): void {
       })
 }
 
-export interface RequestList {
+interface RequestList<C> {
   steps: readonly RequestStep[]
-  /** Whether a step's `route` matches the request. */
-  applies(step: RequestStep): boolean
-  /** The steps a target pass skips, those this request already entered; each step run is added. */
-  entered?: Set<object>
-  /** What runs after the list: the router, then the page. */
-  rest(): Promise<Response>
-  /** The answer for a value a step returned or a redirect or rewrite it threw. */
-  answer(value: unknown): Response | Promise<Response>
-  /** `response` with the headers a step set after `next`, those not in `before`. */
-  after(response: Response, before: ReadonlyArray<[string, string]>): Response
-  /** Wraps a step's run, for its span. */
-  run<T>(step: RequestStep, work: () => T | Promise<T>): Promise<T>
+  always: ReadonlySet<RequestStep>
+  applies(ctx: C, step: RequestStep): boolean
+  answer(ctx: C, value: unknown): Response | Promise<Response>
+  after(response: Response, event: HamurEvent, before: Headers | undefined): Response
+  run(ctx: C, step: RequestStep, work: () => unknown): Promise<unknown>
 }
 
-/** The steps that match, each around the rest, in the order written. */
-export function runRequestList(
-  event: HamurEvent,
-  { steps, applies, entered, rest, answer, after, run }: RequestList,
-): Promise<Response> {
-  const from = async (start: number): Promise<Response> => {
-    let index = start
-    for (; index < steps.length; index++) {
-      const step = steps[index]!
-      if (!entered?.has(step) && applies(step) && step.server) break
+type Rest = () => Promise<Response>
+
+/** The steps that match, each around the rest, in the order written. Only a rewrite can revisit an entered step. */
+export function composeRequestList<C extends { event: HamurEvent; entered: Set<object> }>({
+  steps,
+  always,
+  applies,
+  answer,
+  after,
+  run,
+}: RequestList<C>) {
+  const links = steps.map((step) => ({ step, test: !always.has(step) }))
+
+  async function from(ctx: C, rest: Rest, index: number): Promise<Response> {
+    const { event, entered } = ctx
+    while (index < links.length) {
+      const { step, test } = links[index]!
+      if (!entered.has(step) && (!test || applies(ctx, step)) && step.server) break
+      index++
     }
-    if (index === steps.length) return rest()
-    const step = steps[index]!
-    entered?.add(step)
+    const step = steps[index]
+    if (!step) return rest()
+    entered.add(step)
     let called: Promise<Response> | undefined
     let passed: Response | undefined
-    let before: Array<[string, string]> = []
+    let before: Headers | undefined
     const next = (more: { context?: Record<string, unknown> } = {}) => {
       if (called) throw new DiagnosticError(HAMUR_E2103, {})
       if (more.context) setContext(event, more.context)
-      return (called = from(index + 1).then((response) => {
-        before = [...event.response.headers]
+      return (called = from(ctx, rest, index + 1).then((response) => {
+        before = markHeaders(event, true)
         return (passed = response)
       }))
     }
-    const instead = async (value: unknown): Promise<Response> => {
+    async function instead(value: unknown): Promise<Response> {
       let kept: Response | undefined
       try {
-        return (kept = await answer(value))
+        return (kept = await answer(ctx, value))
       } finally {
         discard(called, kept)
       }
     }
+    const work = () => step.server!({ event, input: undefined, context: event.context, next })
     let value: unknown
     try {
-      value = await run(step, () => step.server!({ event, input: undefined, context: event.context, next }))
+      value = await run(ctx, step, work)
     } catch (error) {
       if (isRedirect(error) || isRewrite(error)) return instead(error)
       discard(called, undefined)
       throw error
     }
     if (value !== undefined && value !== passed) return instead(value)
-    return called ? after(await called, before) : from(index + 1)
+    return called ? after(await called, event, before) : from(ctx, rest, index + 1)
   }
-  return from(0)
+
+  return (ctx: C, rest: Rest) => from(ctx, rest, 0)
 }

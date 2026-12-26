@@ -105,7 +105,7 @@ const sensitiveToken = /(?:^|\s)(?:current-password|new-password|one-time-code|c
 const sensitive = (el: Element) =>
   el.matches('input[type=password i]') || sensitiveToken.test(el.getAttribute('autocomplete') ?? '')
 
-function ancestors(el: Element, owners: Map<Element, Element[]>) {
+function ancestors(el: Element, owners: Map<Element, Element[]>, slots = true) {
   const seen = new Set<Element>()
   const pending = [el]
   while (pending.length) {
@@ -114,12 +114,19 @@ function ancestors(el: Element, owners: Map<Element, Element[]>) {
     seen.add(node)
     const parent = parentOf(node) ?? node.ownerDocument.defaultView?.frameElement
     if (parent) pending.push(parent)
-    if (node.assignedSlot) pending.push(node.assignedSlot)
+    if (slots && node.assignedSlot) pending.push(node.assignedSlot)
     const extra = owners.get(node)
     if (extra) pending.push(...extra)
   }
   return seen
 }
+
+const searchInput = (instance: BoundPart['instance']) =>
+  Array.from(realm.parts.keys()).find(
+    (p) =>
+      p.instance.primitive.name === 'search-field-input' &&
+      (p.state as { root?: { instance: unknown } }).root?.instance === instance,
+  )?.el
 
 export function createPageReader(
   root: Root | undefined = typeof document === 'undefined' ? undefined : document,
@@ -158,12 +165,15 @@ export function createPageReader(
     }
   }
   const path = (el: Element) => ancestors(el, owners)
+  const inScope = (el: Element) =>
+    root &&
+    el.ownerDocument === doc &&
+    (root === doc ||
+      root.contains(el) ||
+      Array.from(ancestors(el, owners, false)).some((node) => root.contains(node)))
   function inspect(el: Element) {
     const nodes = path(el)
-    let hidden =
-      !root ||
-      el.ownerDocument !== doc ||
-      !(root === doc || root.contains(el) || Array.from(nodes).some((node) => root.contains(node)))
+    let hidden = !inScope(el)
     let secret = false
     let confirm: string | undefined
     for (const node of nodes) {
@@ -282,13 +292,19 @@ export function createPageReader(
     },
     marks({ instance, el }) {
       const flags = inspect(el)
+      if (instance.primitive.name === 'search-field') {
+        const input = searchInput(instance)
+        if (input) {
+          const marks = inspect(input)
+          flags.secret ||= marks.secret || marks.hidden
+          flags.confirm ??= marks.confirm
+        }
+      }
       if (!['password-input', 'payment-card', 'otp-field'].includes(instance.primitive.name))
         return flags
       const nodes = Array.from(path(el))
       if (
-        !root ||
-        el.ownerDocument !== doc ||
-        !nodes.some((node) => root.contains(node)) ||
+        !inScope(el) ||
         nodes.some((node) => node.hasAttribute(HIDDEN) || node.hasAttribute(SECRET))
       )
         return flags
@@ -312,9 +328,12 @@ export function createPageReader(
     },
     control(part) {
       const el = part.el
-      const input = el.matches('input,textarea')
-        ? el
-        : el.querySelector('input:not([type=hidden]),textarea')
+      const input =
+        part.instance.primitive.name === 'search-field'
+          ? searchInput(part.instance)
+          : el.matches('input,textarea')
+            ? el
+            : el.querySelector('input:not([type=hidden]),textarea')
       if (
         !input ||
         !input.isConnected ||
@@ -498,9 +517,12 @@ function registerBrowserTools(
         (event) => {
           const name = (event as Event & { toolName: string }).toolName
           if (!names.has(name)) return
-          activity.get(name)?.abort()
-          if (type === 'toolactivated') activity.set(name, new AbortController())
-          else activity.delete(name)
+          if (type === 'toolactivated') {
+            if (!activity.has(name)) activity.set(name, new AbortController())
+          } else {
+            activity.get(name)?.abort()
+            activity.delete(name)
+          }
         },
         { signal },
       )

@@ -441,6 +441,31 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
       inputSchema: object
       execute(input: object, options: { signal: AbortSignal }): Promise<unknown>
     }
+    it('does not cancel a running call when a second activation arrives', async () => {
+      const tools: FakeTool[] = []
+      const context = Object.assign(new EventTarget(), {
+        ontoolactivated: null,
+        ontoolcancel: null,
+        registerTool: async (tool: FakeTool) => void tools.push(tool),
+      })
+      const { agent } = await setup({ allow: () => true })
+      Object.defineProperty(document, 'modelContext', { configurable: true, value: context })
+      try {
+        const off = registerTools(agent, { allow: () => true })
+        await off.ready
+        const tool = tools.find((t) => t.name === 'ui.act')!
+        const run = () => {
+          context.dispatchEvent(Object.assign(new Event('toolactivated'), { toolName: 'ui.act' }))
+          return tool.execute({ steps: [purge] }, {} as never)
+        }
+        const first = run()
+        const second = run()
+        await expect(first).resolves.toMatchObject({ ok: true })
+        await expect(second).resolves.toMatchObject({ ok: false })
+      } finally {
+        delete (document as { modelContext?: unknown }).modelContext
+      }
+    })
     async function registered(
       options: Parameters<typeof createAgent>[0] | undefined,
       allow: RegisterToolsOptions['allow'],

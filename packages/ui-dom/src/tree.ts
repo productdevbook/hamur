@@ -62,8 +62,8 @@ import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
-import { RegistrationOrder } from './document-order'
-import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
+import { RegistrationOrder, registeredByValue } from './document-order'
+import { SelectionEffects, rangeStart, selectionMatches, selectionPress } from './row-selection'
 import type { RangeAnchor } from './row-selection'
 import { LiveStatus } from './live-status'
 import {
@@ -327,7 +327,7 @@ export class TreeController {
   private dropTarget: { value: unknown; position: TreeDropPosition } | null = null
   private dragExpand = new Timeout()
   private dragExpandValue: unknown = undefined
-  private pending: { index: number; restore: boolean } | null = null
+  private pending: { value: unknown; restore: boolean } | null = null
   private pendingTimeout = new Timeout()
   private status = new LiveStatus()
   private root: HTMLElement | null = null
@@ -412,7 +412,7 @@ export class TreeController {
         if ((wasFocused || this.hasFocus) && !this.pending && previous) {
           const index = previous.rows.findIndex((row) => row.node === node)
           if (index !== -1) {
-            this.pending = { index, restore: true }
+            this.pending = { value: meta.value, restore: true }
           }
         }
         this.invalidateItems()
@@ -513,16 +513,11 @@ export class TreeController {
 
   /** The registration of a value, if the item is mounted. */
   private getRegistration(value: unknown): Registration | undefined {
-    const comparer = this.getParams().isItemEqualToValue
-    for (const entry of this.registrations.values()) {
-      if (
-        entry.element.isConnected &&
-        compareItemEquality(entry.getMeta().value, value, comparer)
-      ) {
-        return entry
-      }
-    }
-    return undefined
+    return registeredByValue(
+      this.registrations.values(),
+      value,
+      this.getParams().isItemEqualToValue,
+    )
   }
 
   private buildModel(isOpen: (value: unknown) => boolean, filtering: boolean): TreeModel {
@@ -882,7 +877,7 @@ export class TreeController {
       element?.scrollIntoView?.({ block: 'nearest' })
       return
     }
-    this.pending = !element && virtual ? { index, restore: false } : null
+    this.pending = !element && virtual ? { value: row.value, restore: false } : null
     if (virtual && !element) {
       params.onItemHighlighted?.(row.value, { reason, index, event })
     }
@@ -894,8 +889,7 @@ export class TreeController {
     if (!pending) {
       return
     }
-    const row = this.getSnapshot().rows[pending.index]
-    const entry = row ? this.getRegistration(row.value) : undefined
+    const entry = this.getRegistration(pending.value)
     if (!entry) {
       return
     }
@@ -1281,7 +1275,12 @@ export class TreeController {
   }
 
   /** Selects the range from the anchor to the row at `targetIndex`. */
-  private selectRange(targetIndex: number, event: Event, reason: TreeCommitReason) {
+  private selectRange(
+    targetIndex: number,
+    event: Event,
+    reason: TreeCommitReason,
+    origin = targetIndex,
+  ) {
     const params = this.getParams()
     const snapshot = this.getSnapshot()
     const rows = snapshot.rows
@@ -1289,18 +1288,20 @@ export class TreeController {
     if (!target || params.readOnly || params.disabled) {
       return
     }
-    const anchor = (this.effects.anchor ??= {
-      value: target.value,
-      baseValue: toArray(params.getValue()),
-    })
-    const anchorIndex = rows.findIndex((row) => this.matches(row.value, anchor.value))
+    const { anchor, index } = rangeStart(
+      this.effects.anchor,
+      (value) => rows.findIndex((row) => this.matches(row.value, value)),
+      origin === -1 ? targetIndex : origin,
+      (rows[origin] ?? target).value,
+      params.getValue(),
+    )
     const commit = (next: unknown[]) => {
       this.commitValue(next, target.node, reason, event, anchor)
     }
     const data = getTreeRowSelectionData(rows)
     if (params.cascade) {
-      const from = Math.min(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
-      const to = Math.max(anchorIndex === -1 ? targetIndex : anchorIndex, targetIndex)
+      const from = Math.min(index, targetIndex)
+      const to = Math.max(index, targetIndex)
       const items = data.itemValues.slice(from, to + 1).filter((_, i) => !data.disabled[from + i])
       this.loader.select(checkRange(items, anchor.baseValue), commit, (entry) =>
         this.needsLoad(entry),
@@ -1312,7 +1313,7 @@ export class TreeController {
         baseValue: anchor.baseValue,
         itemValues: data.itemValues,
         disabled: data.disabled,
-        anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
+        anchorIndex: index,
         targetIndex,
         comparer: params.isItemEqualToValue,
       }),
@@ -1578,9 +1579,6 @@ export class TreeController {
     if (key === ' ' && event.shiftKey && params.multiple && !fromInput) {
       event.preventDefault()
       if (from !== -1) {
-        if (!this.effects.anchor) {
-          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
-        }
         this.selectRange(from, native, 'keyboard')
       }
       return true
@@ -1630,10 +1628,7 @@ export class TreeController {
       }
       const action = getTreeKeyTarget({ move, rows, from, loop: params.loopFocus })
       if (event.shiftKey && params.multiple && !params.readOnly && action?.type === 'focus') {
-        if (!this.effects.anchor) {
-          this.effects.anchor = { value: node.value, baseValue: toArray(params.getValue()) }
-        }
-        this.selectRange(action.index, native, 'keyboard')
+        this.selectRange(action.index, native, 'keyboard', from)
       }
       if (action?.type === 'focus') {
         this.goTo(rows, action.index, 'keyboard', native)
