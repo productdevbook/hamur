@@ -1052,7 +1052,10 @@ export function createHead({
       const nonceOf = (tag: HeadTag) =>
         takesNonce(tag) && (documentNonce ??= cspNonce(document.head)) ? documentNonce : undefined
       const reused = new Set<HeadElement>()
-      const created = { head: [] as Applied[], bodyOpen: [] as Applied[], bodyClose: [] as Applied[] }
+      const placed: Applied[] = []
+      const created = { bodyOpen: [] as Applied[], bodyClose: [] as Applied[] }
+      // A structured property belongs to the root tag before it, so what follows a new one of its root is moved after it.
+      const renewed = new Set<string>()
       for (const [where, list] of [
         ["head", [...before, ...after]],
         ["body", bodyOpen],
@@ -1063,8 +1066,13 @@ export function createHead({
           const tag = withSubresource(found, subresource)
           const signature = tagSignature(tag)
           const reuse = existing[where].get(signature)?.shift()
+          const root = tag.tag === "meta" ? structuredRoot(String(tag.attrs.property ?? tag.attrs.name)) : undefined
           if (reuse) {
             reused.add(reuse)
+            if (where === "head") {
+              placed.push({ signature, el: reuse })
+              if (root !== undefined && renewed.has(root)) document.head.append(reuse)
+            }
             continue
           }
           const el = document.createElement(tag.tag)
@@ -1079,7 +1087,8 @@ export function createHead({
           if (text) el.textContent = tag.tag === "script" ? trustedScript(text) : text
           if (where === "head") {
             document.head.append(el)
-            created.head.push({ signature, el })
+            placed.push({ signature, el })
+            if (root !== undefined) renewed.add(root)
           } else if (tag.position === "bodyOpen") created.bodyOpen.push({ signature, el })
           else {
             body!.append(el)
@@ -1091,7 +1100,7 @@ export function createHead({
       for (const stale of [...existing.head.values(), ...existing.body.values()]) for (const el of stale) el.remove()
       const kept = (list: Applied[]) => list.filter(({ el }) => reused.has(el))
       last = {
-        head: [...kept(known.head), ...created.head],
+        head: placed,
         body: [...created.bodyOpen, ...kept(known.body), ...created.bodyClose],
         serverHeld,
       }

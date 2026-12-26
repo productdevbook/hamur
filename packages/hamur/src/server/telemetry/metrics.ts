@@ -1,4 +1,10 @@
-import { HAMUR_E2418, HAMUR_E2419, HAMUR_E2420, HAMUR_W2040 } from "../../shared/diagnostics/texts/server.ts"
+import {
+  HAMUR_E2418,
+  HAMUR_E2419,
+  HAMUR_E2420,
+  HAMUR_W2040,
+  HAMUR_W2492,
+} from "../../shared/diagnostics/texts/server.ts"
 import type { Logger } from "../../log/index.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { createOtlpMetricExporter } from "./otlp-metrics.ts"
@@ -309,13 +315,13 @@ class RequestDuration implements Instrument, Histogram {
 
   private point(rawMethod: string, route: string | undefined, status: number): Point {
     const method = KNOWN_METHODS.has(rawMethod) ? rawMethod : "_OTHER"
+    let point = this.byMethod.get(method)?.get(route)?.get(status)
+    if (point) return point
+    if (this.size >= MAX_ATTRIBUTE_SETS) return (this.overflow ??= this.make({ [OVERFLOW_KEY]: true }))
     let byRoute = this.byMethod.get(method)
     if (!byRoute) this.byMethod.set(method, (byRoute = new Map()))
     let byStatus = byRoute.get(route)
     if (!byStatus) byRoute.set(route, (byStatus = new Map()))
-    let point = byStatus.get(status)
-    if (point) return point
-    if (this.size >= MAX_ATTRIBUTE_SETS) return (this.overflow ??= this.make({ [OVERFLOW_KEY]: true }))
     const attributes: MetricAttributes =
       route === undefined ? { "http.request.method": method } : { "http.request.method": method, "http.route": route }
     attributes["http.response.status_code"] = status
@@ -459,6 +465,12 @@ export function createServerMetrics(
   }
 
   const exporters = new Set<MetricExporter>()
+  const leftOut = new Set<string>()
+  function warnLeftOut(skipped: string, kept: string, name: string): void {
+    if (leftOut.has(skipped)) return
+    leftOut.add(skipped)
+    log.warn(diagnostic(HAMUR_W2492, { skipped, kept, name }))
+  }
   let timer: ReturnType<typeof setInterval> | undefined
   let failedWarnedAt = -Infinity
 
@@ -487,6 +499,7 @@ export function createServerMetrics(
   }
 
   let last: MetricsSnapshot | undefined
+  const running = new Set<Promise<void>>()
   function startTimer(): void {
     if (timer !== undefined || delta) return
     timer = detach(() => setInterval(() => void exportAll(), interval))
@@ -501,7 +514,12 @@ export function createServerMetrics(
       last = current
       if (!snapshot.metrics.length) return Promise.resolve()
     }
-    return detach(() => Promise.all([...exporters].map((exporter) => exportTo(exporter, snapshot)))).then(() => {})
+    const exported = detach(() => Promise.all([...exporters].map((exporter) => exportTo(exporter, snapshot)))).then(
+      () => {},
+    )
+    running.add(exported)
+    void exported.then(() => running.delete(exported))
+    return exported
   }
 
   const otlp = createOtlpMetricExporter(config.otlp, env, log, resource, delta ? "delta" : "cumulative")
@@ -537,7 +555,9 @@ export function createServerMetrics(
       if (token === undefined) return unauthorized(404)
       if (!authorized(request)) return unauthorized(401)
       const headers = { "content-type": PROMETHEUS_TYPE, "cache-control": "no-store" }
-      return new Response(request.method === "HEAD" ? null : renderPrometheus(registry.snapshot()), { headers })
+      return new Response(request.method === "HEAD" ? null : renderPrometheus(registry.snapshot(), warnLeftOut), {
+        headers,
+      })
     },
     begin() {
       activeRequests.value++
@@ -558,6 +578,7 @@ export function createServerMetrics(
     async close() {
       if (timer !== undefined) clearInterval(timer)
       timer = undefined
+      if (running.size) await Promise.all(running)
       await exportAll()
       await Promise.all([...exporters].map((exporter) => Promise.resolve(exporter.shutdown?.()).catch(warnFailed)))
     },

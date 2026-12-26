@@ -135,7 +135,7 @@ export interface DevServerHttps {
   passphrase?: string
 }
 
-/** What a config's function is called with, once per load. */
+/** What a config's function is called with. Unless `mode` is `production` it is called a second time with that mode, to compare `outputDir`, so it has no side effects. */
 export interface ConfigContext {
   /** `--mode`, else `development` under `hamur dev` and `production` otherwise. */
   mode: string

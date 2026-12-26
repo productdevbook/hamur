@@ -74,6 +74,9 @@ interface OperationPlan {
   collected?: Collected | typeof DYNAMIC
 }
 
+/** A request's variables pick which field nodes merge, so the combinations are the client's to choose. */
+const MAX_GROUP_VARIANTS = 8
+
 /** What is kept per cached document: the collected fields and coerced arguments of each operation. */
 export interface PlanStore {
   readonly operations: Map<OperationDefinitionNode, OperationPlan>
@@ -353,8 +356,8 @@ function collect(
     const info = fieldInfo(run, objectType, first)
     if (!info) continue
     const group: FieldGroup = { key, nodes, info }
-    if (known) known.push(group)
-    else run.store.groups.set(first, [group])
+    if (!known) run.store.groups.set(first, [group])
+    else if (known.length < MAX_GROUP_VARIANTS) known.push(group)
     out.push(group)
   }
   return { groups: out }

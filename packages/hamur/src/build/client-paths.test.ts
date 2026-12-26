@@ -465,3 +465,11 @@ test("a server build's client path list has the prerendered patterns; dev and a 
   expect(await source("static")).not.toContain(`"prerender"`)
   expect(await source("bun", true)).not.toContain(`"prerender"`)
 })
+
+test("with caseSensitive false a public folder is not collapsed over a page of another case", () => {
+  const files = many("/Docs")
+  const listed = (caseSensitive: boolean) =>
+    clientPaths([], files, {}, caseSensitive, undefined, false, ["/docs/help"]).public
+  expect(listed(true)).toEqual(["/Docs/**"])
+  expect(listed(false)).toEqual([...files].sort())
+})

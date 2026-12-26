@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { existsSync, mkdirSync, readdirSync, utimesSync } from "node:fs"
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { layPackages } from "./published.ts"
+import { layPackages, modulesOf, pruneUnused, takeLock } from "./published.ts"
 
 let root: string
 
@@ -58,6 +59,37 @@ beforeAll(async () => {
 })
 
 afterAll(() => rm(root, { recursive: true, force: true }))
+
+const ago = (path: string, ms: number) => {
+  const time = new Date(Date.now() - ms)
+  utimesSync(path, time, time)
+}
+const DAY = 24 * 60 * 60_000
+
+test("a build removes only the builds no command asked for in days, not one another command runs on", () => {
+  const cache = join(root, "cache")
+  const [running, asked, unused] = ["0".repeat(16), "1".repeat(16), "2".repeat(16)]
+  for (const hash of [running, asked, unused]) mkdirSync(join(cache, hash, "node_modules"), { recursive: true })
+  mkdirSync(join(cache, `${unused}.lock`))
+  ago(join(cache, running), DAY)
+  for (const old of [asked, unused, `${unused}.lock`]) ago(join(cache, old), 4 * DAY)
+  expect(modulesOf(join(cache, asked))).toBe(join(cache, asked, "node_modules"))
+  expect(modulesOf(join(cache, "3".repeat(16)))).toBeUndefined()
+  pruneUnused(cache)
+  expect(readdirSync(cache).sort()).toEqual([running, asked, `${unused}.lock`])
+})
+
+test("the build lock is waited for while it exists, and any other error is thrown with its path", () => {
+  const lock = join(root, "build.lock")
+  expect(takeLock(lock)).toBe(true)
+  expect(takeLock(lock)).toBe(false)
+  ago(lock, 16 * 60_000)
+  expect(takeLock(lock)).toBe(false)
+  expect(existsSync(lock)).toBe(false)
+  expect(takeLock(lock)).toBe(true)
+  const unreachable = join(root, "missing", "build.lock")
+  expect(() => takeLock(unreachable)).toThrow(unreachable)
+})
 
 test.each(["bun", "node"] as const)(
   "on %s a package reads what another one set in a package whose sources are copied",

@@ -18,6 +18,7 @@ import {
   islandChunkEntries,
   islandDirectivesOption,
   islandPageFile,
+  islandReferenceServerFile,
   islandServerFile,
   islandPluginTable,
   islandsRuntimeModule,
@@ -297,8 +298,22 @@ test("an island's server module marks the real component with its chunk key", as
   const { hamur, rootDir } = await appWith("")
   const file = join(rootDir, "app/islands/blog/Like.tsx")
   const text = await readFile(islandServerFile(hamur, { name: "blog/Like", key: "islands/blog/Like", file }), "utf8")
-  expect(text).toContain(`import component from "../../app/islands/blog/Like.tsx";`)
+  expect(text).toContain(`import component from "../../../app/islands/blog/Like.tsx";`)
   expect(text).toContain(`export default markIsland(component, "islands/blog/Like");`)
+})
+
+test("islands cart/Item and cart__Item get server and reference modules of their own", async () => {
+  const { hamur, rootDir } = await appWith("")
+  const entries = ["cart/Item", "cart__Item"].map((name) => ({
+    name,
+    key: `islands/${name}`,
+    file: join(rootDir, `app/islands/${name}.tsx`),
+  }))
+  for (const written of [islandServerFile, islandReferenceServerFile]) {
+    const [nested, flat] = entries.map((entry) => written(hamur, entry))
+    expect(nested).not.toBe(flat)
+    expect(await readFile(nested!, "utf8")).toContain(`"islands/cart/Item"`)
+  }
 })
 
 test("#hamur/islands starts the runtime with the app's own library by name, imports no island entry, no app entry and no chunk graph, and imports the graph only when a chunk needs it", () => {

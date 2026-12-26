@@ -18,7 +18,7 @@ import { eventHandler } from "../handler.ts"
 import type { HamurServer } from "../plugin.ts"
 import type { LogRecord } from "../../log/index.ts"
 import { useStorage } from "../storage/index.ts"
-import { NOOP_SPAN, withSpan, type ReadonlySpan } from "./trace.ts"
+import { NOOP_SPAN, RecordingSpan, withSpan, type ReadonlySpan } from "./trace.ts"
 import type { RequestStore } from "../context.ts"
 import { rawRoutes, rootPlugins } from "../../../../../tests/utils/route.ts"
 
@@ -781,4 +781,25 @@ test("NOOP_SPAN is frozen and does nothing", () => {
   expect(NOOP_SPAN.sampled).toBe(false)
   NOOP_SPAN.setAttribute("a", 1)
   NOOP_SPAN.end()
+})
+
+test("an ended span keeps its own copies of event attributes and of array values", () => {
+  const ended: ReadonlySpan[] = []
+  const processor = {
+    onEnd: (span: ReadonlySpan) => void ended.push(span),
+    flush: async () => {},
+    close: async () => {},
+    addExporter: () => () => {},
+  }
+  const list = ["a"]
+  const event = { ids: list, kept: 1 }
+  const span = new RecordingSpan(processor, TRACE, undefined, "work", "internal", { first: list })
+  span.setAttribute("one", list)
+  span.setAttributes({ all: list })
+  span.addEvent("sent", event)
+  span.end()
+  list.push("b")
+  event.kept = 2
+  expect(ended[0]!.attributes).toEqual({ first: ["a"], one: ["a"], all: ["a"] })
+  expect(ended[0]!.events[0]!.attributes).toEqual({ ids: ["a"], kept: 1 })
 })

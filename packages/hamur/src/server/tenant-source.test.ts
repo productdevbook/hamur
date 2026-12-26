@@ -739,6 +739,65 @@ describe("a forgotten host", () => {
     expect((await first)?.tenant).toBe("c")
     expect((await resolver.resolve("shop.com"))?.tenant).toBe("c")
   })
+
+  const turns = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+  }
+
+  test("asks a running lookup again only for a host it asked or answers", async () => {
+    const answers: Array<(answer: Answer) => void> = []
+    const resolver = resolverOf({ lookup: () => new Promise((resolve) => answers.push(resolve)) })
+    const answer = { ...A, hosts: ["shop.com", "www.shop.com"] }
+    const unrelated = resolver.resolve("shop.com")
+    resolver.forget(["other.com"])
+    answers[0]!(answer)
+    expect((await unrelated)?.tenant).toBe("a")
+    expect(answers).toHaveLength(1)
+    resolver.forget(["shop.com"])
+    const named = resolver.resolve("shop.com")
+    resolver.forget(["www.shop.com"])
+    answers[1]!(answer)
+    await turns()
+    expect(answers).toHaveLength(3)
+    answers[2]!(answer)
+    expect((await named)?.tenant).toBe("a")
+  })
+
+  test("gives a lookup one time limit, however often it is asked again", async () => {
+    jest.useFakeTimers()
+    const answers: Array<(answer: Answer) => void> = []
+    const resolver = resolverOf({ lookup: () => new Promise((resolve) => answers.push(resolve)) })
+    const failed = resolver.resolve("shop.com").catch((error: Error) => error.message)
+    for (let attempt = 0; attempt < 4; attempt++) {
+      jest.advanceTimersByTime(1_000)
+      resolver.forget(["shop.com"])
+      answers[attempt]!({ ...A, hosts: ["shop.com"] })
+      await turns()
+    }
+    expect(answers).toHaveLength(5)
+    jest.advanceTimersByTime(1_000)
+    expect(await failed).toBe("the lookup did not answer in 5 seconds")
+  })
+
+  test("keeps the primary host of an id without bound only when the source has no byId", async () => {
+    for (const withById of [true, false]) {
+      const asked: string[] = []
+      let made = 0
+      const source: TenantSource = {
+        lookup: async (host) =>
+          host === "a.com" ? A : { ...A, id: `t${++made}`, hosts: ["x.com"], url: "https://x.com" },
+        ...(withById ? { byId: async (id: string) => (asked.push(id), id === "a" ? A : undefined) } : {}),
+      }
+      const resolver = resolverOf(source)
+      await resolver.resolve("a.com")
+      for (let i = 0; i < 10_000; i++) {
+        resolver.forget(["x.com"])
+        await resolver.resolve("x.com")
+      }
+      expect((await resolver.byId("a"))?.tenant).toBe("a")
+      expect(asked).toEqual(withById ? ["a"] : [])
+    }
+  })
 })
 
 describe("a socket route on cloudflare", () => {

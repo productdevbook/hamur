@@ -10,6 +10,7 @@ import {
 import { createPatternProbe, type PageAddresses } from "../app/service-worker-pages.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
+import { sameText } from "../router/fold.ts"
 import { expandOptional, parsePattern, type Segment } from "../router/index.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -94,18 +95,18 @@ export function pagePatterns(routes: RouteRecord[]): string[] {
 }
 
 /** A page of `page` can answer a URL below the directory `dir` (its segments), or is the directory's own index. */
-function pageUnder(page: Segment[], dir: string[]): boolean {
+function pageUnder(page: Segment[], dir: string[], caseSensitive: boolean): boolean {
   for (const [at, text] of dir.entries()) {
     const segment = page[at]
     if (!segment) return false
     if (segment.kind === "catchAll" || segment.kind === "optionalCatchAll") return true
-    if (segment.kind === "static" && segment.text !== text) return false
+    if (segment.kind === "static" && !sameText(segment.text, text, caseSensitive)) return false
   }
   return page.length > dir.length || page.every((segment) => segment.kind === "static")
 }
 
 /** Files as they are, and each topmost directory holding more than `MAX_DIR_FILES` files and no page as `/<dir>/**`. */
-function collapse(files: string[], pages: string[]): string[] {
+function collapse(files: string[], pages: string[], caseSensitive: boolean): string[] {
   const parsed = pages.map((page) => parsePattern(page))
   const out: string[] = []
   const walk = (prefix: string, entries: string[]) => {
@@ -122,7 +123,8 @@ function collapse(files: string[], pages: string[]): string[] {
     }
     for (const [dir, inside] of dirs) {
       const segments = dir.slice(1).split("/")
-      if (inside.length > MAX_DIR_FILES && !parsed.some((page) => pageUnder(page, segments))) out.push(`${dir}/**`)
+      if (inside.length > MAX_DIR_FILES && !parsed.some((page) => pageUnder(page, segments, caseSensitive)))
+        out.push(`${dir}/**`)
       else walk(dir, inside)
     }
   }
@@ -279,7 +281,7 @@ export function clientPaths(
   const sockets = socketsOf(serverRoutes)
   return {
     server: [...new Set(server)].sort(),
-    public: [...new Set(collapse(publicFiles, pages))].sort(),
+    public: [...new Set(collapse(publicFiles, pages, caseSensitive))].sort(),
     proxy: patternsWith(routeRules, "proxy"),
     redirect: patternsWith(routeRules, "redirect"),
     ...(when ? { redirectWhen: when } : {}),

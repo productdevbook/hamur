@@ -8,6 +8,7 @@ import { buildClient } from "./client.ts"
 import { createContext, type HamurContext } from "./context.ts"
 import { workerModule } from "./query.ts"
 import { devWorkerFile, rewriteWorkers, workerChunkName } from "./workers.ts"
+import { createSourceMapper, type RawSourceMap } from "../shared/sourcemap.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -173,6 +174,24 @@ test("?worker and ?sharedworker are classes over the worker URL in the client; a
   expect(client).toMatch(/extends SharedWorker/)
   expect(client).toContain(`"/_hamur/${outer}"`)
   expect(client).toContain(`"/_hamur/${inner}"`)
+}, 60_000)
+
+test("the source map of a worker follows the URL of a nested worker written into it", async () => {
+  const { root } = await app(
+    {
+      "app/workers/inner.ts": `postMessage("inner-marker-${"x".repeat(200)}");\n`,
+      "app/workers/outer.ts": `import Inner from "./inner.ts?worker&inline";\nnew Inner();\nconsole.log("after-marker");\nself.onmessage = () => postMessage("tail-marker");\n`,
+      "app/pages/index.ts": `export const start = () => new Worker(new URL("../workers/outer.ts", import.meta.url));\nexport default () => typeof start;`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "external" } }));`,
+  )
+  const [file] = await workerFiles(root, await builtChunks(root))
+  const path = join(root, ".output/public/_hamur", file!)
+  const text = await readFile(path, "utf8")
+  const before = text.slice(0, text.indexOf("console.log"))
+  const map = JSON.parse(await readFile(`${path}.map`, "utf8")) as RawSourceMap
+  const original = createSourceMapper(map)(before.split("\n").length, before.length - before.lastIndexOf("\n"))
+  expect(original).toMatchObject({ line: 3, column: 1 })
 }, 60_000)
 
 test("shared workers preserve string names and inline constructors reuse one lazy URL", async () => {

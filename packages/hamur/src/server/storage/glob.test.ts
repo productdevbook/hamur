@@ -32,6 +32,11 @@ describe("globMatcher", () => {
     expect(matches("*.{bak,tmp}", "x.log")).toBe(false)
     expect(matches("{a,b/*}", "b/c")).toBe(true)
     expect(matches("a{b", "a{b")).toBe(true)
+    expect(matches("{a\\,b,c}", "a,b")).toBe(true)
+    expect(matches("{a\\,b,c}", "c")).toBe(true)
+    expect(matches("{a\\,b,c}", "a")).toBe(false)
+    expect(matches("{a\\\\,b}", "b")).toBe(true)
+    expect(matches("{a\\\\,b}", "a\\")).toBe(true)
   })
 
   test("! [ ] and the regex characters are ordinary, a backslash escapes", () => {

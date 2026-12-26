@@ -202,7 +202,7 @@ test(
     const app = await appOf(
       API,
       config("bun", {
-        routeRules: { "/api/**": { rateLimit: { limit: 3, window: 60 } } },
+        routeRules: { "/api/**": { rateLimit: { limit: 3, window: 86_400 } } },
         storage: { ratelimit: redisMount({ url: redis.url, base: "rl" }) },
       }),
     )

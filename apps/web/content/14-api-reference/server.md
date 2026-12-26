@@ -563,6 +563,8 @@ On Bun and in dev, return the `ReadableStream` directly when disposal must wait 
 
 `onDispose(event, fn)` runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client leaves first (an abort, a cancelled body). Disposers run before the after tasks. A promise `fn` returns is handed to `waitUntil` where the preset has one. A value that is not a function throws `after takes a function` (`onDispose takes a function`).
 
+Code that a cache runs (a cached page or server route, a `GET` handler with `cache`, a `defineCachedFunction` getter) runs on a cache fork, the event `useEvent()` returns there. The callbacks it registers on the fork, or on the request's event that a getter took as an argument, run when the request that started the fill ends, and never before the fill has its value or its failure. Where that request ended first, as with a background refresh, they run as soon as the fill has settled: `onDispose` then gets the error of a failed fill, else the reason the request ended with. A hit runs no code, so it runs no callbacks. Without the request context (`server.asyncContext: false`) a getter has no fork, and its callbacks belong to the event it was given.
+
 ```ts
 function after(event: HamurEvent, fn: () => unknown): void
 function onDispose(event: HamurEvent, fn: (reason?: unknown) => unknown): void

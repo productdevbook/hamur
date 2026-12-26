@@ -538,6 +538,18 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       )
   }
 
+  /** The fallback increment's read-modify-write would write its old sum over what `work` writes. */
+  const holding = <T>(keys: string[], work: () => Promise<T>): Promise<T> =>
+    driver.increment
+      ? work()
+      : // one order for every batch, and a turn between two locks so a large batch does not nest on the stack
+        [...keys]
+          .sort()
+          .reduceRight<() => Promise<T>>(
+            (next, key) => () => locked(driver, key, () => Promise.resolve().then(next)),
+            work,
+          )()
+
   const readRecord = (key: string) => recordOf(driver, key)
   const writeRecord = (key: string, record: MetaRecord) => putRecord(driver, key, record)
 
@@ -615,8 +627,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       together(driver.removeItem(key), driver.removeItem(key + META)).then(() => {
         announce(driver, "remove", key)
       })
-    // the fallback increment's read-modify-write would write a removed counter back
-    return driver.increment ? remove() : locked(driver, key, remove)
+    return holding([key], remove)
   }
 
   const storage: Storage = {
@@ -629,7 +640,9 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       traced(mount, "setItem", async () => {
         const normalized = itemKey(key)
         if (value === undefined) return removeBoth(normalized)
-        await write(normalized, encoder.encode(stringify(value, normalized)), expiry(options))
+        const bytes = encoder.encode(stringify(value, normalized))
+        const expires = expiry(options)
+        await holding([normalized], () => write(normalized, bytes, expires))
         announce(driver, "update", normalized)
       }),
     hasItem: async (key) => driver.hasItem(itemKey(key)),
@@ -670,7 +683,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
           if (value === undefined) removals.push(key)
           else writes.push({ key, value: encoder.encode(stringify(value, key)), expires })
         }
-        await applyMany(writes, removals)
+        await holding([...last.keys()], () => applyMany(writes, removals))
         for (const key of removals) announce(driver, "remove", key)
         for (const { key } of writes) announce(driver, "update", key)
       }),
@@ -687,7 +700,8 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
     async setItemRaw(key, value, options) {
       if (!(value instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2217, {})
       const normalized = itemKey(key)
-      await write(normalized, value, expiry(options))
+      const expires = expiry(options)
+      await holding([normalized], () => write(normalized, value, expires))
       announce(driver, "update", normalized)
     },
     getMeta: (key) =>
@@ -785,6 +799,8 @@ interface Opened {
 const mounts = new Map<string, Mount>()
 const disposals = new WeakMap<StorageDriver, Promise<void>>()
 const releases = new Set<Promise<void>>()
+/** Retired mounts with calls in flight; the last of them that shares a driver disposes it. */
+const retiring = new Set<Mount>()
 
 function countedCalls(name: string, mount: Mount) {
   const settle = () => {
@@ -870,10 +886,12 @@ function disposeOnce(driver: StorageDriver): Promise<void> {
 /** Refuses new calls on `mount`, waits for those in flight, then disposes its driver unless a live mount still uses it; the drain awaits it. */
 function retire(mount: Mount): Promise<void> {
   mount.retired = true
+  retiring.add(mount)
   const release = settled(mount).then(async () => {
+    retiring.delete(mount)
     const driver = mount.driver
     if (!driver?.dispose) return
-    for (const other of mounts.values()) if (other.driver === driver) return
+    for (const other of [...mounts.values(), ...retiring]) if (other.driver === driver) return
     await disposeOnce(driver)
   })
   const tracked = release.catch(() => {})
@@ -990,11 +1008,9 @@ export async function unmountStorage(name: string): Promise<void> {
 export async function disposeStorage(): Promise<void> {
   const all = [...mounts.values()]
   mounts.clear()
-  for (const mount of all) mount.retired = true
-  await Promise.all(all.map(settled))
+  const released = all.map(retire)
   await Promise.all([...releases])
-  const drivers = new Set(all.flatMap((mount) => (mount.driver ? [mount.driver] : [])))
-  await Promise.all([...drivers].map(disposeOnce))
+  await Promise.all(released)
 }
 
 /** Types a driver factory, `(options, mount) => StorageDriver`, the default export of the file a `hamur/storage` `defineStorageDriver` names, and gives it back as it is. */

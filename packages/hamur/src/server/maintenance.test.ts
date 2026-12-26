@@ -4,7 +4,7 @@ import type { LazyRoute } from "../app/routes.ts"
 import { setEnvValues } from "../runtime/env.ts"
 import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
 import type { RequestStore } from "./context.ts"
-import { down, downProblem, MAINTENANCE_KEY, up, type MaintenanceState } from "./maintenance.ts"
+import { down, downProblem, MAINTENANCE_KEY, setMaintenanceStorage, up, type MaintenanceState } from "./maintenance.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, useStorage } from "./storage/index.ts"
 import { runTask } from "./task.ts"
@@ -171,6 +171,54 @@ describe("server.maintenance", () => {
     await storage.removeItem(MAINTENANCE_KEY)
     setSystemTime(new Date(Date.now() + 5100))
     expect((await get(handler, "/")).status).toBe(200)
+  })
+
+  async function slowMount() {
+    const inner = memoryDriver({})
+    let held: { reached: () => void; released: Promise<void> } | undefined
+    await unmountStorage("maintenance-test")
+    mountStorage("maintenance-test", {
+      ...inner,
+      getItem: async (key) => {
+        const value = await inner.getItem(key)
+        const hold = held
+        held = undefined
+        hold?.reached()
+        await hold?.released
+        return value
+      },
+    })
+    return async (handler: ReturnType<typeof app>, change: () => unknown) => {
+      let release!: () => void
+      let reached!: () => void
+      const started = new Promise<void>((resolve) => (reached = resolve))
+      held = { reached, released: new Promise<void>((resolve) => (release = resolve)) }
+      const first = get(handler, "/")
+      await started
+      await change()
+      release()
+      return [(await first).status, (await get(handler, "/")).status]
+    }
+  }
+
+  test("a read that began before hamur:down or hamur:up is not kept", async () => {
+    const during = await slowMount()
+    const handler = app()
+    expect(await during(handler, () => runTask("hamur:down", {}))).toEqual([503, 503])
+    setSystemTime(new Date(Date.now() + 5100))
+    expect(await during(handler, () => runTask("hamur:up", undefined))).toEqual([200, 200])
+  })
+
+  test("a read of the mount named before is not kept", async () => {
+    const during = await slowMount()
+    const handler = app()
+    mountStorage("maintenance-other", memoryDriver({}))
+    try {
+      await useStorage("maintenance-other").setItem(MAINTENANCE_KEY, { since: "2026-12-03T00:00:00.000Z" })
+      expect(await during(handler, () => setMaintenanceStorage("maintenance-other"))).toEqual([503, 503])
+    } finally {
+      await unmountStorage("maintenance-other")
+    }
   })
 
   test("without server.maintenance the mount is never read", async () => {

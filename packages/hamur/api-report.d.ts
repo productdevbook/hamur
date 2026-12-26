@@ -654,6 +654,7 @@ declare module "hamur" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -10446,6 +10447,7 @@ declare module "hamur/kit" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -18999,6 +19001,12 @@ declare module "hamur/kit" {
       readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
       readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
     }
+    readonly HAMUR_W2492: {
+      readonly title: "Two metrics have the same Prometheus name"
+      readonly message: 'metrics: "{skipped}" is left out of the Prometheus endpoint, because "{kept}" is already written there as {name}'
+      readonly cause: "Two instruments of `useMetrics()` have names that come out the same in the Prometheus format, such as `orders.created` and `orders_created`, so only the first is written."
+      readonly fix: "Rename one of the two instruments."
+    }
   }
   const DIR_CONFIG: {
     readonly pages: ConfigKey<string | string[], string[], false>
@@ -23428,6 +23436,7 @@ declare module "hamur/adapter" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string
@@ -32062,6 +32071,12 @@ declare module "hamur/adapter" {
       readonly cause: "The server recognises the handler but cannot find its definition in this runtime. Separate installations keep separate handler definitions even when their versions match."
       readonly fix: "Check for a nested `node_modules/hamur` under the handler or its package. Use the app's installation of `hamur` and declare it as a peer dependency in a shared package. Restart the server."
     }
+    readonly HAMUR_W2492: {
+      readonly title: "Two metrics have the same Prometheus name"
+      readonly message: 'metrics: "{skipped}" is left out of the Prometheus endpoint, because "{kept}" is already written there as {name}'
+      readonly cause: "Two instruments of `useMetrics()` have names that come out the same in the Prometheus format, such as `orders.created` and `orders_created`, so only the first is written."
+      readonly fix: "Rename one of the two instruments."
+    }
   }
   const DIR_CONFIG: {
     readonly pages: ConfigKey<string | string[], string[], false>
@@ -39465,6 +39480,7 @@ declare module "hamur/test" {
   }
   interface CompactSchema {
     v: 1
+    d?: string
     roots: {
       query: string
       mutation?: string

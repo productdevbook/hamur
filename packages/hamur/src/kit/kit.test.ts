@@ -1,5 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
 import { mkdir, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -518,6 +520,12 @@ test("createResolver takes a file URL, a file or a directory", () => {
   expect(kit.createResolver(pathToFileURL(file).href).resolve("./x", "y.ts")).toBe(join(import.meta.dir, "x/y.ts"))
   expect(kit.createResolver(file).resolve("a.ts")).toBe(join(import.meta.dir, "a.ts"))
   expect(kit.createResolver(import.meta.dir).resolvePath("./kit.ts")).toBe(file)
+  const dotted = mkdtempSync(join(tmpdir(), "shop.v2-"))
+  try {
+    expect(kit.createResolver(dotted).resolve("a.ts")).toBe(join(dotted, "a.ts"))
+  } finally {
+    rmSync(dotted, { recursive: true, force: true })
+  }
 })
 
 test("extendPages edits the scanned routes; addPage appends with children", async () => {
@@ -1579,6 +1587,36 @@ test("useServerPlugins gives a frozen server plugin count and files; the registr
   expect(Object.isFrozen(seen.files)).toBe(true)
   for (const name of ["addImports", "addComponent", "addComponentsDir", "addComponentExports", "useResolvedImports"])
     expect(kit).not.toHaveProperty(name)
+})
+
+test("useServerPlugins gives no files when the count is unknown", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "server/index.ts": `import { defineServer } from "hamur/server";\nimport { list } from "./p.ts";\nexport default defineServer({ plugins: list });\n`,
+    "server/p.ts": `export const list = [() => {}];\n`,
+    "modules/one/server.ts": `import { defineServer } from "hamur/server";\nimport { a } from "./p.ts";\nexport default defineServer({ plugins: [a] });\n`,
+    "modules/one/p.ts": `export const a = () => {};\n`,
+  })
+  apps.push(app)
+  let registry: kit.DevtoolsRegistry | undefined
+  await createContext({
+    rootDir: app.root,
+    dev: true,
+    overrides: {
+      use: [
+        kit.defineModule({
+          meta: { name: "reader" },
+          setup() {
+            kit.addServer(join(app.root, "modules/one/server.ts"))
+            kit.extendDevtoolsRpc("reader:read", () => kit.useServerPlugins())
+            registry = kit.useDevtoolsRegistry()
+          },
+        })(),
+      ],
+    },
+  })
+  const seen = (await registry!.rpc.get("reader:read")!.call(undefined)) as kit.ServerPlugins
+  expect(seen).toEqual({ count: undefined, files: [] })
 })
 
 test("useDevServerConfig and setDevRuntimeConfig reach the runner's bridge with a public path and a JSON value", async () => {

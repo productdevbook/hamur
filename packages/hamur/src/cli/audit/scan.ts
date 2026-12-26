@@ -74,7 +74,7 @@ function blank(match: string): string {
 
 const words = (value: string | undefined): string[] => (value ?? "").toLowerCase().split(/\s+/).filter(Boolean)
 
-/** What one page's HTML says of the document and of what it loads; an element inside `<noscript>` or `<template>` loads nothing. */
+/** What one page's HTML says of the document and of what it loads; what `<template>` holds is not of the page, and what `<noscript>` holds loads nothing. */
 export function scan(path: string, html: string): Page {
   const source = html.replace(INERT, blank)
   const page: Page = {
@@ -107,7 +107,7 @@ export function scan(path: string, html: string): Page {
       const key = name as keyof typeof depth
       depth[key] = Math.max(0, depth[key] + (closes ? -1 : 1))
     } else if (name === "picture") picture = closes ? undefined : { srcset: false, modern: false }
-    if (closes) continue
+    if (closes || depth.template > 0) continue
     const attrs = attributes(match[3]!)
     if (name === "html") page.lang = (attrs.get("lang") ?? "").trim() !== ""
     else if (name === "h1") page.h1++
@@ -126,7 +126,7 @@ export function scan(path: string, html: string): Page {
       const end = source.slice(at + match[0].length).search(/<\/title\s*>/i)
       if (end !== -1) page.title = decode(source.slice(at + match[0].length, at + match[0].length + end)).trim()
     }
-    if (depth.noscript === 0 && depth.template === 0)
+    if (depth.noscript === 0)
       load(page, name, attrs, { head: beforeBody(at), chrome: depth.nav > 0 || depth.footer > 0, picture })
   }
   return page
@@ -150,7 +150,12 @@ function load(page: Page, name: string, attrs: Map<string, string>, { head, chro
     page.named.push(value)
     if (kind) page.assets.push({ url: value, kind })
   }
+  const addCandidates = () => {
+    for (const [, candidate] of (attrs.get("srcset") ?? "").matchAll(SRCSET))
+      if (!/^data:/i.test(candidate!)) add(candidate!, "image")
+  }
   if (name === "img") {
+    addCandidates()
     if (src === "" && attrs.has("src") && attrs.get("src")!.trim() !== "") return
     add(src, "image")
     page.images.push({
@@ -165,8 +170,7 @@ function load(page: Page, name: string, attrs: Map<string, string>, { head, chro
     })
   } else if (name === "source") {
     add(src)
-    for (const [, candidate] of (attrs.get("srcset") ?? "").matchAll(SRCSET))
-      if (!/^data:/i.test(candidate!)) add(candidate!)
+    addCandidates()
     if (picture) {
       picture.srcset ||= attrs.has("srcset")
       picture.modern ||= /^image\/(?:webp|avif)$/i.test((attrs.get("type") ?? "").trim())

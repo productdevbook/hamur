@@ -102,6 +102,14 @@ describe("hamur init --theme", () => {
     expect(result.written).toBeUndefined()
   })
 
+  test("an answer over 1 MB of bytes is refused, however few characters it has", async () => {
+    const large = { ...APP, files: { "large.txt": "é".repeat(600_000) } }
+    const result = await init("large", large, "--framework", "react")
+    expect(result.code).toBe(1)
+    expect(result.err).toContain("the answer is larger than 1 MB")
+    expect(result.written).toBeUndefined()
+  })
+
   test("a path outside the app is refused", async () => {
     const outside = { ...APP, files: { "../outside.txt": "x" } }
     const result = await init("escaping", outside, "--framework", "react")
