@@ -110,9 +110,14 @@ function svgLength(attributes: string, name: string): number | undefined {
   return value ? Number(value[1]) : undefined
 }
 
+/** The attributes of the root element; undefined when `text` holds no `<svg>`. */
+function svgRoot(text: string): string | undefined {
+  return [...text.matchAll(SVG_ROOT)].find((found) => found[1] !== undefined)?.[1]
+}
+
 /** `width` and `height` of the root element in pixels, else the last two numbers of its `viewBox`; `undefined` for a percentage, another unit or no `<svg>`. */
 export function svgSize(text: string): ImageSize | undefined {
-  const attributes = [...text.matchAll(SVG_ROOT)].find((found) => found[1] !== undefined)?.[1]
+  const attributes = svgRoot(text)
   if (attributes === undefined) return undefined
   const width = svgLength(attributes, "width")
   const height = svgLength(attributes, "height")
@@ -150,7 +155,8 @@ export function iconSizes(bytes: Uint8Array, extension: string, shown: string): 
       return sizeList(sizes)
     }
     case "svg": {
-      if (!SVG_ROOT.test(new TextDecoder().decode(bytes))) throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
+      if (svgRoot(new TextDecoder().decode(bytes)) === undefined)
+        throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
       return "any"
     }
     default:
@@ -350,7 +356,7 @@ export function readImageMeta(bytes: Uint8Array, extension: string, shown = "ima
     }
     case "svg": {
       const text = new TextDecoder().decode(bytes)
-      if (!SVG_ROOT.test(text)) throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
+      if (svgRoot(text) === undefined) throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
       const size = svgSize(text)
       if (!size) throw new DiagnosticError(HAMUR_E1462, {}, { at: shown })
       return { ...size, format: "svg" }
