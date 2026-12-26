@@ -18,11 +18,11 @@ export interface DocumentTemplate {
   end: string
 }
 
-const HTML_TAG = /<html(?=[\s>])([^>]*)>/i
-const HEAD_OPEN = /<head(?=[\s>])[^>]*>/i
+const HTML_TAG = /<html(?=[\s>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i
+const HEAD_OPEN = /<head(?=[\s>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i
 const HEAD_CLOSE = /<\/head\s*>/i
 const BODY_CLOSE = /<\/body\s*>/i
-const BODY_OPEN = /<body(?=[\s>])([^>]*)>/i
+const BODY_OPEN = /<body(?=[\s>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g
 
 /** The template cut into its parts, or `undefined` when the head marker is not inside `<head>` or the body marker not inside `<body>`. */
