@@ -874,6 +874,21 @@ describe("a drop of the cache", () => {
     expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
   })
 
+  test("destroy aborts a pending slot read after its page committed", async () => {
+    const { navigator, answers } = site({ pending: true, ...FRESH })
+    await navigator.navigate("/about")
+    getCacheDropper()!()
+    let current: AbortSignal | undefined
+    answers.who = (_, signal) => {
+      current = signal
+      return new Promise(() => {})
+    }
+    await navigator.navigate("/posts/2")
+    await until(() => current !== undefined && !current.aborted)
+    navigator.destroy()
+    expect(current!.aborted).toBe(true)
+  })
+
   test("while a slot with a pending component waits: its answer of before is never painted", async () => {
     const { navigator, answers, given, ids, paints } = site({ pending: true, ...FRESH })
     await navigator.navigate("/about")
