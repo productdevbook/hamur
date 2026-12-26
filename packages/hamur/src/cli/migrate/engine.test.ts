@@ -503,6 +503,25 @@ describe("planApp", () => {
     expect(await readFile(join(dir, "pages/broken.vue"), "utf8")).toBe(broken)
   })
 
+  test("an element that keeps its name is renamed at both tags", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "app/pages/index.vue": "<template>\n  <client-only><p>x</p></client-only>\n</template>\n",
+    })
+    const plan = await planApp(dir, nuxt)
+    expect(plan.changes.find((change) => change.path === "app/pages/index.vue")?.after).toContain(
+      "<ClientOnly><p>x</p></ClientOnly>",
+    )
+  })
+
+  test("a write that fails for another reason than a taken target keeps its own error", async () => {
+    const dir = await tree({})
+    const to = "a".repeat(300)
+    await expect(writePlan(dir, { changes: [{ path: "a", to, before: undefined, after: "x" }] })).rejects.toThrow(
+      "ENAMETOOLONG",
+    )
+  })
+
   test('a .vue file whose <script setup lang="tsx"> renders an element is rewritten and passes the parse check', async () => {
     const dir = await tree({
       "nuxt.config.ts": "export default {};\n",

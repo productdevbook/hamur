@@ -3176,6 +3176,21 @@ export const load = async ({ params: { id } }) => ({ name: (await getPost({ id }
   })
 })
 
+test("a value the load only spreads goes to the handler with it", async () => {
+  const { after, left } = await planned(
+    app(`import { api } from "@acme/api"
+
+const defaults = { theme: "dark" }
+
+export const load = async () => {
+  return { name: await api.get({ ...defaults, id: "1" }), posts: 0 }
+}
+`),
+  )
+  expect(left).toEqual([])
+  expect(Object.values(after).join("\n")).toContain('const defaults = { theme: "dark" }')
+})
+
 test("a param only the promise reads is no input of the other handler", async () => {
   const { left, after } = await planned({
     "app/pages/posts/[id].load.ts": `const late = async (id: string) => (await fetch("https://api.test/" + id)).text()
