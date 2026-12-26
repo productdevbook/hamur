@@ -15,6 +15,21 @@ function routerOf(...patterns: string[]) {
   return router
 }
 
+test("path splitting keeps interior empty segments and removes one slash at each edge", () => {
+  const router = routerOf("/**:rest")
+  for (const path of ["x//y", "/x//y/", "x//y/"]) expect(router.match(path)?.params.rest).toEqual(["x", "", "y"])
+  expect(router.match("//x///")?.params.rest).toEqual(["", "x", "", ""])
+  expect(router.match("///")?.params.rest).toEqual(["", ""])
+})
+
+test("folding uses decoded segments to match and the original escapes for captures", () => {
+  const router = createRouter<true>({ caseSensitive: false })
+  router.insert("/posts/:id", true)
+  expect(router.match("/Posts/A/")).toEqual({ data: true, params: { id: "A" }, canonical: "/posts/A/" })
+  expect(router.match("/%50osts/a%2Fb/")).toEqual({ data: true, params: { id: "a/b" }, canonical: "/posts/a%2Fb/" })
+  expect(() => router.match("/unmatched/%GG")).toThrow(MalformedPathError)
+})
+
 describe("ranking pairs", () => {
   const cases: [string, string, string, string][] = [
     ["static over mixed", "/shop/sale", "/shop/:category-:id", "/shop/sale"],

@@ -410,15 +410,17 @@ export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptio
     list: () => leavesOf(root).map(({ pattern, data }) => ({ pattern, data })),
     match(path) {
       const raw = splitPath(path)
-      const segments = fold ? [...raw] : raw
-      for (let i = 0; i < segments.length; i++) {
-        const segment = segments[i]!
-        if (segment.includes("%")) {
-          try {
-            segments[i] = decodeURIComponent(segment)
-          } catch {
-            throw new MalformedPathError(path)
+      let segments = raw
+      if (path.includes("%")) {
+        // Canonical paths keep the original spelling of captured segments.
+        if (fold) segments = raw.slice()
+        try {
+          for (let i = 0; i < segments.length; i++) {
+            const segment = segments[i]!
+            if (segment.includes("%")) segments[i] = decodeURIComponent(segment)
           }
+        } catch {
+          throw new MalformedPathError(path)
         }
       }
       if (!fold) return walk(root, segments, 0, [], [])
