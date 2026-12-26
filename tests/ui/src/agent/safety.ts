@@ -46,6 +46,7 @@ export function defineSafetySuite(
     )
     it('keeps secrets, linked labels and validation messages out of results', async () => {
       await setup('secrets')
+      host.querySelector<HTMLInputElement>('#native')!.type = 'text'
       const page = agent.snapshot()
       expect(JSON.stringify(page)).not.toMatch(/canary|1234|payment-card|password-input|otp-field/i)
       expect(agent.query({ text: 'canary' }).entries).toEqual([])
@@ -84,6 +85,12 @@ export function defineSafetySuite(
       const unmount = await mount('shadow', shadow)
       const dispose = await mount('frame', frame.contentDocument!.body)
       try {
+        const nested = createAgent({ root: frame.contentDocument!, allow: () => true })
+        expect(nested.query({ text: 'frame' }).entries).toHaveLength(1)
+        host.setAttribute('data-agent-secret', '')
+        expect(nested.query({ text: 'frame' }).entries).toEqual([])
+        host.removeAttribute('data-agent-secret')
+        nested.destroy()
         const scoped = createAgent({ root: shadow, allow: () => true })
         expect(scoped.snapshot().entries.map((e) => e.label)).toEqual([''])
         expect(JSON.stringify(agent.snapshot())).not.toMatch(/canary|frame/)
@@ -94,7 +101,64 @@ export function defineSafetySuite(
         unmount()
       }
     })
-    it('advertises late mounts and withdraws every registration on conflict', async () => {
+    it('follows a long list across pages without losing an item', async () => {
+      await setup('many-items')
+      const items: string[] = []
+      let page = agent.query({ text: 'City' })
+      for (;;) {
+        expect(new TextEncoder().encode(JSON.stringify(page)).length).toBeLessThanOrEqual(8192)
+        items.push(...page.entries.flatMap((e) => e.items ?? []))
+        if (!page.nextCursor) break
+        page = agent.query({ text: 'City', cursor: page.nextCursor })
+      }
+      expect(items).toEqual(Array.from({ length: 200 }, (_, i) => 'City ' + i))
+    })
+    it('rejects a replacement under the same name during approval', async () => {
+      await setup('control', {
+        allow: async () => {
+          clear()
+          clear = await mount('control', host)
+          return true
+        },
+      })
+      expect((await agent.act({ steps: [change] })).ok).toBe(false)
+      expect(host.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+    })
+    it('releases the target on cancellation while awaiting approval', async () => {
+      const controller = new AbortController()
+      const allow = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockReturnValue(true)
+      await setup('control', { allow })
+      const pending = agent.act({ steps: [change] }, { signal: controller.signal })
+      controller.abort()
+      expect((await pending).ok).toBe(false)
+      expect((await agent.act({ steps: [change] })).ok).toBe(true)
+      expect(allow).toHaveBeenCalledTimes(2)
+    })
+    it('acts on a checkbox mounted after registration', async () => {
+      await setup('control')
+      const registerTool = vi.fn(
+        async (_tool: { name: string; execute(input: unknown): Promise<{ ok: boolean }> }) => {},
+      )
+      Object.defineProperty(document, 'modelContext', {
+        configurable: true,
+        value: { registerTool },
+      })
+      try {
+        const off = registerTools(agent, { allow: () => true })
+        await off.ready
+        clear()
+        clear = await mount('late', host)
+        const tool = registerTool.mock.calls.find(([t]) => t.name === 'ui.act')![0]
+        expect((await tool.execute({ steps: [{ ...change, label: 'Late' }] })).ok).toBe(true)
+        expect(host.querySelector('[role=checkbox]')?.getAttribute('aria-checked')).toBe('true')
+      } finally {
+        delete (document as { modelContext?: unknown }).modelContext
+      }
+    })
+    it('withdraws every registration on conflict', async () => {
       const signals: AbortSignal[] = []
       const ready = vi.fn()
       Object.defineProperty(document, 'modelContext', {
@@ -130,6 +194,7 @@ export function defineSafetySuite(
       expect(agent.query({ text: 'Oslo' }).entries[0].items).toEqual(['Oslo'])
       expect(agent.query({ text: 'canary' }).entries).toEqual([])
       expect(agent.query({ kind: 'listbox' }).entries[0].press).toEqual([])
+      expect(JSON.stringify(agent.snapshot())).not.toContain('canary')
     })
     it('keeps dates readable without writing, validation or virtual list side effects', async () => {
       await setup('form')

@@ -134,7 +134,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
     it('warns in development about a misspelled mark', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { agent } = await setup()
-      agent.snapshot().entries
+      agent.snapshot()
       const marks = warn.mock.calls
         .map((call) => String(call[0]))
         .filter((text) => text.includes('data-agent'))
@@ -151,7 +151,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('keeps a ref while its component stays on the page', async () => {
       const { agent } = await setup()
-      agent.snapshot().entries
+      agent.snapshot()
       await agent.act({ steps: [{ ref: 'c10', action: 'setOpen', args: { open: true } }] })
       const open = agent.snapshot().entries
       expect(open.map((entry) => [entry.ref, entry.label])).toEqual([
@@ -376,7 +376,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('requires explicit approval for data-agent-confirm', async () => {
       const { agent } = await setup()
-      agent.snapshot().entries
+      agent.snapshot()
       expect(await agent.act({ steps: [purge] })).toEqual({
         ok: false,
         steps: [{ ok: false, ref: 'c5', reason: 'Refused by allow: Deletes every message' }],
@@ -387,7 +387,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
     it('waits for allow inside data-agent-confirm', async () => {
       const allow = vi.fn(async () => true)
       const { agent } = await setup({ allow })
-      agent.snapshot().entries
+      agent.snapshot()
       expect(await agent.act({ steps: [purge] })).toEqual({
         ok: true,
         steps: [{ ok: true, ref: 'c5', changed: { checked: true } }],
@@ -399,7 +399,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('refuses a step allow answers false', async () => {
       const { agent } = await setup({ allow: () => false })
-      agent.snapshot().entries
+      agent.snapshot()
       expect(await agent.act({ steps: [purge] })).toEqual({
         ok: false,
         steps: [{ ok: false, ref: 'c5', reason: 'Refused by allow: Deletes every message' }],
@@ -409,7 +409,7 @@ export function defineAgentSuite(name: string, harness: AgentHarness) {
 
     it('refuses a step allow does not answer in time', async () => {
       const { agent } = await setup({ allow: () => new Promise<boolean>(() => {}), timeout: 20 })
-      agent.snapshot().entries
+      agent.snapshot()
       expect(await agent.act({ steps: [purge] })).toEqual({
         ok: false,
         steps: [

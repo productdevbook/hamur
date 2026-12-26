@@ -1,9 +1,8 @@
 import { createChangeEventDetails, REASONS } from '../events'
 import { realm, watchInstances } from '../primitive'
 import type { AnyInstance, BoundPart } from '../primitive'
-import { actionSpecs, checkSchema } from './schema'
-
 import { policy } from './manifest'
+import { actionSpecs, checkSchema } from './schema'
 
 /** What the page says about an element and its ancestors (the marks). */
 export interface Marks {
@@ -129,7 +128,7 @@ export interface ActCaller {
 export interface BridgeOptions {
   readonly reader: PageReader
   readonly allow: (request: AllowRequest) => boolean | Promise<boolean>
-  /** How long `allow` may take, in milliseconds (default 30,000). */
+  /** How long a step may take, in milliseconds (default 30,000). */
   readonly timeout?: number | undefined
 }
 
@@ -201,7 +200,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
   const running = new Map<AnyInstance, AbortController>()
   const live = new Set<AnyInstance>()
   const refs = new Map<AnyInstance, string>()
-  let next = 0
+  let nextRef = 0
   const unwatch = watchInstances({
     kept: (instance) => live.add(instance),
     destroyed(instance) {
@@ -216,12 +215,14 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     readonly main: BoundPart
     readonly parts: BoundPart[]
     readonly marks: Marks
+    readonly restricted: boolean
   }
   const found = (): Found[] => {
+    if (lifetime.signal.aborted) return []
     reader.refresh()
     const bound = new Map<AnyInstance, BoundPart[]>()
     for (const part of realm.parts.keys()) {
-      if (live.has(part.instance) && policy(part.instance.primitive.name) && reader.visible(part)) {
+      if (live.has(part.instance) && policy(part.instance.primitive.name)) {
         const parts = bound.get(part.instance)
         if (parts) parts.push(part)
         else bound.set(part.instance, [part])
@@ -233,28 +234,33 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       // In its slots' order: the first slot bound is the component's element.
       const order = Object.keys(instance.primitive.slots)
       parts.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot))
-      const main = parts[0]
+      const main = parts.find((p) => reader.visible(p))
       if (!main) continue
       const marks = reader.marks(main)
       if (marks.hidden) continue
-      const exposed = marks.secret
-        ? []
-        : parts.filter((p) => {
-            const m = reader.marks(p)
-            return !m.hidden && !m.secret
-          })
-      all.push({ instance, main, parts: exposed, marks })
+      const publicParts = parts.filter((p) => {
+        const m = reader.marks(p)
+        return !m.hidden && !m.secret
+      })
+      const restricted = publicParts.length !== parts.length
+      all.push({
+        instance,
+        main,
+        parts: marks.secret ? [] : publicParts.filter(reader.visible),
+        marks,
+        restricted,
+      })
     }
     all.sort((a, b) => reader.compare(a.main, b.main))
     for (const { instance } of all) {
-      if (!refs.has(instance)) refs.set(instance, `c${(next += 1)}`)
+      if (!refs.has(instance)) refs.set(instance, `c${(nextRef += 1)}`)
     }
     return all
   }
 
-  const disabled = ({ main, marks, instance }: Found) => {
+  const disabled = ({ main, restricted, instance }: Found) => {
     const options = instance.options as { disabled?: boolean; readOnly?: boolean }
-    return marks.secret || options.disabled || options.readOnly || reader.held(main)
+    return restricted || options.disabled || options.readOnly || reader.held(main)
   }
   const actionsOf = (item: Found) =>
     disabled(item) || (item.instance.primitive.name === 'popover' && item.main.slot !== 'trigger')
@@ -271,13 +277,18 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         parts.findIndex((p) => p.slot === part.slot) === i,
     )
   }
-  const stateOf = ({ instance, marks }: Found): AgentState => {
+  const stateOf = ({ instance, restricted }: Found): AgentState => {
     const state: AgentState = {}
     if (
-      marks.secret ||
-      ['file-upload', 'voice-recorder', 'camera-capture', 'signature-pad'].includes(
-        instance.primitive.name,
-      )
+      restricted ||
+      [
+        'image-cropper',
+        'media-player',
+        'file-upload',
+        'voice-recorder',
+        'camera-capture',
+        'signature-pad',
+      ].includes(instance.primitive.name)
     )
       return state
     const keys = Object.keys(instance.primitive.options).filter(
@@ -290,8 +301,8 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     }
     return state
   }
-  const partsOf = ({ instance, parts }: Found) => {
-    const out: AgentPart[] = []
+  function* partsOf({ instance, parts, restricted }: Found): Generator<AgentPart> {
+    if (restricted) return
     for (const { slot, props } of parts) {
       const { attrs } = instance.part(slot as never, props).evaluate(props)
       // Hidden from assistive technology, as from an agent: a hidden input, an arrow.
@@ -306,10 +317,9 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         some = true
       }
       const role = attrs.role
-      if (typeof role === 'string') out.push({ slot, role: String(role), aria })
-      else if (some) out.push({ slot, aria })
+      if (typeof role === 'string') yield { slot, role: pageText(role), aria }
+      else if (some) yield { slot, aria }
     }
-    return out
   }
 
   const labelOf = (item: Found) => (item.marks.secret ? '' : pageText(reader.label(item.main)))
@@ -356,40 +366,44 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
             .filter((t) => hasWords(t, wanted))
       if (items && !items.length) continue
       const ref = refs.get(item.instance)!
-      let offset = index === start ? (resume?.offset ?? 0) : 0
+      const offset = index === start ? (resume?.offset ?? 0) : 0
       if (entries.length >= 25) return more(ref, offset)
-      const entry: AgentEntry = {
+      const parts: AgentPart[] = []
+      const matched: string[] = []
+      const entry = {
         ref,
         kind: name,
         label,
         state: stateOf(item),
         actions: actionsOf(item).map((a) => a.name),
         press: pressesOf(item).map((p) => p.slot),
-        parts: [],
-        ...(items ? { items: [] } : {}),
+        parts,
+        ...(items ? { items: matched } : {}),
       }
+      if (bytes(entry) > 4000) entry.state = {}
       const base = bytes(entry) + 1
       if (size + base > 8192 && entries.length) return more(ref, offset)
-      if (base > 4000) return { entries, truncated: true }
       entries.push(entry)
       size += base
-      const parts = partsOf(item)
-      const total = parts.length + (items?.length ?? 0)
-      for (; offset < total; offset++) {
-        const part = offset < parts.length ? parts[offset] : undefined
-        const value = part ?? items![offset - parts.length]
+      let indexInEntry = 0
+      function* details() {
+        yield* partsOf(item)
+        if (items) yield* items
+      }
+      for (const value of details()) {
+        if (indexInEntry++ < offset) continue
         const count = bytes(value) + 1
-        if (count > 4000) return { entries, truncated: true }
+        if (count > 4000) continue
         if (size + count > 8192) {
           if (entries.length > 1) {
             entries.pop()
             return more(ref, 0)
           }
-          return more(ref, offset)
+          return more(ref, indexInEntry - 1)
         }
         size += count
-        if (part) (entry.parts as AgentPart[]).push(part)
-        else (entry.items as string[]).push(items![offset - parts.length])
+        if (typeof value === 'string') matched.push(value)
+        else parts.push(value)
       }
     }
     return empty
@@ -412,7 +426,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       !step ||
       typeof step !== 'object' ||
       (step.ref === undefined) === (step.label === undefined) ||
-      'press' in step === 'action' in step ||
+      Object.hasOwn(step, 'press') === Object.hasOwn(step, 'action') ||
       Object.keys(step).some(
         (k) => !['ref', 'label', ...('press' in step ? ['press'] : ['action', 'args'])].includes(k),
       ) ||
@@ -438,8 +452,8 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
     const { instance } = item
     if (running.has(instance)) return fail('Busy')
     const name = instance.primitive.name
-    const partOf = (current: Found) =>
-      'press' in step ? pressesOf(current).find((p) => p.slot === step.press) : current.main
+    const partOf = (candidate: Found) =>
+      'press' in step ? pressesOf(candidate).find((p) => p.slot === step.press) : candidate.main
     const part = partOf(item)
     const key = name === 'popover' ? 'open' : 'checked'
     const before = stateOf(item)[key]
@@ -461,8 +475,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         )
       const args = step.args ?? {}
       const error = checkSchema(spec.args, args, 'args')
-      if (error)
-        return fail(error.startsWith('args') ? spec.name + ': ' + error : 'Invalid arguments')
+      if (error) return fail(spec.name + ': ' + pageText(error))
       expected = args[key]
       if (typeof expected !== 'boolean') return fail('Invalid arguments')
       Object.freeze(args)
@@ -488,7 +501,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         labelOf(target) !== label
       )
         return undefined
-      if (!after || part!.slot !== 'close') {
+      if (!after || part!.slot !== 'close' || realm.parts.has(part!)) {
         const next = partOf(target)
         if (
           !next ||

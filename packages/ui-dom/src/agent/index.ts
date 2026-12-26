@@ -5,7 +5,6 @@ import type {
   Agent,
   AgentStep,
   AllowRequest,
-  Marks,
   PageReader,
   ToolAllowRequest,
 } from '@hamur/ui-core/agent/index'
@@ -113,7 +112,7 @@ function ancestors(el: Element, owners: Map<Element, Element[]>) {
     const node = pending.pop()!
     if (seen.has(node)) continue
     seen.add(node)
-    const parent = parentOf(node)
+    const parent = parentOf(node) ?? node.ownerDocument.defaultView?.frameElement
     if (parent) pending.push(parent)
     if (node.assignedSlot) pending.push(node.assignedSlot)
     const extra = owners.get(node)
@@ -197,7 +196,8 @@ export function createPageReader(
     let result = ''
     const walk = (node: Element) => {
       const marks = inspect(node)
-      if (marks.hidden || marks.secret || node.matches('script,style,textarea,input')) return
+      if (marks.hidden || marks.secret || node.matches('script,style,textarea,input,video,audio'))
+        return
       for (const child of Array.from(node.childNodes)) {
         if (result.length >= 1000) break
         if (child.nodeType === 3) result += (child.nodeValue ?? '').slice(0, 1000)
@@ -231,6 +231,7 @@ export function createPageReader(
         for (const el of tree.querySelectorAll('input,textarea,select,[autocomplete]')) {
           if (sensitive(el)) protectedNodes.add(el)
           if (protectedNodes.has(el)) privateNodes.add(el)
+          if (el.closest('[data-agent-secret],[data-agent-hidden]')) hideLinked(el)
         }
       }
       for (const [instance, parts] of groups) {
@@ -241,7 +242,8 @@ export function createPageReader(
           credentials.test(instance.primitive.name) || parts.some((p) => protectedNodes.has(p.el))
         for (const { el, slot } of parts) {
           if (denied) privateNodes.add(el)
-          if (anchors.length && slot !== 'root') owners.set(el, anchors)
+          if (anchors.length && slot !== 'root')
+            owners.set(el, [...(owners.get(el) ?? []), ...anchors])
         }
       }
       for (const el of privateNodes) hideLinked(el)

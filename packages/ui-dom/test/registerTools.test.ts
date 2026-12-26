@@ -156,12 +156,13 @@ describe('registerTools', () => {
   })
 })
 
+const register = (detail: string) =>
+  document.dispatchEvent(new CustomEvent('hamur:webmcp-register', { cancelable: true, detail }))
+
 it('withdraws the trio if a framework tool takes a name later', async () => {
   const { calls } = fakeContext('document')
   const off = registerTools(newAgent(), { allow })
   await off.ready
-  const register = (detail: string) =>
-    document.dispatchEvent(new CustomEvent('hamur:webmcp-register', { cancelable: true, detail }))
   expect(register('search')).toBe(true)
   expect(register('ui.act')).toBe(false)
   expect(calls.every(({ options }) => options.signal.aborted)).toBe(true)
