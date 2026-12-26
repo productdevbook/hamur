@@ -182,5 +182,5 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   await rescanSources(hamur)
 
   expect(hamur.tools.map((tool) => tool.name)).toEqual(["search", "lookup"])
-  expect(hamur.pageTools).toEqual([{ route: "about", file: "app/pages/about.ts", names: ["about"] }])
+  expect(hamur.pageTools).toEqual([{ route: "about", file: join(app.root, "app/pages/about.ts"), names: ["about"] }])
 })
