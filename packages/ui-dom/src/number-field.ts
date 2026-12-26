@@ -21,6 +21,7 @@ import {
   getNumberFieldStepAmount,
   getNumberFieldWheelDirection,
   getSteppedValue,
+  isComposingKeyEvent,
   isNumberFieldAtBoundary,
   parseNumber,
   resolveNumberFieldStep,
@@ -1139,8 +1140,7 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       const shown = inputValueOf(state, opts)
       const action = getNumberFieldKeyDownAction({
         key: event.key,
-        // `isComposing` is unreliable in Safari: https://bugs.webkit.org/show_bug.cgi?id=165004
-        isComposition: event.keyCode === 229,
+        isComposition: isComposingKeyEvent(event),
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
