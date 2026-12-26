@@ -96,6 +96,7 @@ const hamurUiOnly = [
   'reasoning-disclosure',
   'stories',
   'voice-recorder',
+  'zoomable-view',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1588,6 +1589,10 @@ describe('Angular names', () => {
     {
       file: 'angular/voice-recorder/voice-recorder.ts',
       selectors: ['[uiVoiceRecorder]', '[uiVoiceRecorderTrigger]', '[uiVoiceRecorderPause]', '[uiVoiceRecorderCancel]', '[uiVoiceRecorderTime]', '[uiVoiceRecorderWaveform]', '[uiVoiceRecorderAudio]', '[uiVoiceRecorderError]', '[uiVoiceRecorderStatus]'],
+    },
+    {
+      file: 'angular/zoomable-view/zoomable-view.ts',
+      selectors: ['[uiZoomableView]', '[uiZoomableViewViewport]', '[uiZoomableViewContent]', '[uiZoomableViewZoomOut]', '[uiZoomableViewValue]', '[uiZoomableViewZoomIn]', '[uiZoomableViewReset]', '[uiZoomableViewPan]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

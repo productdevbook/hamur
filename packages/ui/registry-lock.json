@@ -1371,6 +1371,13 @@
         "0.1.2": "a4afeab2a76aa10e419302d3e147ba7ad004d75f372cbc2a9e695b431ceb8295",
         "0.1.3": "359b330675e765440d91b8d3de3c6c29b14cb40ac4f3874daf6cc7ffd3127f58"
       }
+    },
+    "zoomable-view": {
+      "version": "0.1.0",
+      "hash": "43761b23804c247c0eda806fb964048cfc2944cf96122a4e34c2204bd79ca484",
+      "versions": {
+        "0.1.0": "43761b23804c247c0eda806fb964048cfc2944cf96122a4e34c2204bd79ca484"
+      }
     }
   },
   "vue": {
@@ -2744,6 +2751,13 @@
         "0.1.1": "a2b5b984a4cae5258acb8ef4c08a61956c0bcdf73f3121330b43877212e1616b",
         "0.1.2": "a2b5b984a4cae5258acb8ef4c08a61956c0bcdf73f3121330b43877212e1616b",
         "0.1.3": "957ad277313bea7db1ac8d6f91f29cb0ade12a689df6cc666dbca9ae8c9cd299"
+      }
+    },
+    "zoomable-view": {
+      "version": "0.1.0",
+      "hash": "e688eba427094de2640deec33b0f41f4d03a545ce8e26e20da0468ff367d6d6c",
+      "versions": {
+        "0.1.0": "e688eba427094de2640deec33b0f41f4d03a545ce8e26e20da0468ff367d6d6c"
       }
     }
   },
@@ -4119,6 +4133,13 @@
         "0.1.2": "7f1b6e7c4315d4e970105a1e03bb6e8ac32651ea3c14d4775dbd9a6cfd7ffc16",
         "0.1.3": "e4690ddd60f234d81b57a2502e9fe0868343bdc5d697f286367b2b801aaa9238"
       }
+    },
+    "zoomable-view": {
+      "version": "0.1.0",
+      "hash": "ba3063d26359351e592928e3ff1e6fe3d5bccf6f52f74716cab023e4eda4df4e",
+      "versions": {
+        "0.1.0": "ba3063d26359351e592928e3ff1e6fe3d5bccf6f52f74716cab023e4eda4df4e"
+      }
     }
   },
   "angular": {
@@ -5493,6 +5514,13 @@
         "0.1.2": "64b51eb43bc87734df11808d1b7e6539675511e4cc99aebc2cfe51a394c02c18",
         "0.1.3": "78edd0604707841e484d746e8ecd10b487073e6f6d764fa28e15cb38bfa4ea63"
       }
+    },
+    "zoomable-view": {
+      "version": "0.1.0",
+      "hash": "69ba431fcf240a2032afa00af3cb26d6c5b52334dc32aa84c759caacb62d985d",
+      "versions": {
+        "0.1.0": "69ba431fcf240a2032afa00af3cb26d6c5b52334dc32aa84c759caacb62d985d"
+      }
     }
   },
   "solid": {
@@ -6866,6 +6894,13 @@
         "0.1.1": "3cb7647dd8b7e65520d1d5db28e4e45fb44afff1025936206d618f79a6b99a00",
         "0.1.2": "3cb7647dd8b7e65520d1d5db28e4e45fb44afff1025936206d618f79a6b99a00",
         "0.1.3": "77aa5b73531de9ba7e3c38ad39dbb987ea226ee715acc84a4a0cd207f6945d29"
+      }
+    },
+    "zoomable-view": {
+      "version": "0.1.0",
+      "hash": "9cd76c03932008a7b823f9a98b1eb39435a35df214bfd2ff1fc360500af4700b",
+      "versions": {
+        "0.1.0": "9cd76c03932008a7b823f9a98b1eb39435a35df214bfd2ff1fc360500af4700b"
       }
     }
   }

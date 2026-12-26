@@ -2107,6 +2107,15 @@ export const registry: RegistryEntry[] = [
     registryDependencies: ['button'],
   }),
   styleItem({
+    name: 'zoomable-view',
+    title: 'Zoomable View',
+    version: '0.1.0',
+    base: true,
+    cva: true,
+    parts: ['content', 'pan', 'reset', 'value', 'viewport', 'zoom-in', 'zoom-out'],
+    registryDependencies: ['button'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',

@@ -102,6 +102,7 @@ const baseUiOnly = [
   'reasoning-disclosure',
   'stories',
   'voice-recorder',
+  'zoomable-view',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
