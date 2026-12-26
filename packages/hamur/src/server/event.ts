@@ -2,6 +2,7 @@ import { requestOf, type RequestInput } from "../shared/request-input.ts"
 import { createConsoleSink, createLogger, type Logger } from "../log/index.ts"
 import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-context.ts"
 import { getRequestId } from "./telemetry/request-id.ts"
+import type { FunctionFailure } from "../runtime/function.ts"
 import type { RequestNotes } from "../runtime/handler/notes.ts"
 import type { AnswerMasks } from "./answer-mask.ts"
 import { requestHeaders } from "./static-guard.ts"
@@ -176,6 +177,7 @@ export interface EventInternals {
   cachePattern?: string
   /** Set while the reads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
   staticGuard?: (what: string, stack: string | undefined) => void
+  functionFailure?: FunctionFailure
   /** What `getCallContext` answers, set by the app handler. */
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
   /** The draft state of a request that carried a cookie, in an app with a key; `enabled` when it was a valid draft cookie. */

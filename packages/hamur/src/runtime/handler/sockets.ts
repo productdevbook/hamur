@@ -1,15 +1,15 @@
 import type { LazyServerRoute } from "../../server/routes.ts"
 import type { SyncedStore } from "../../server/synced-state.ts"
 import type { Platform } from "./response.ts"
-import { eventStage, requestEvent, type EventSettings, type RuntimeInfo } from "../../server/event.ts"
+import { eventInternals, eventStage, requestEvent, type EventSettings, type RuntimeInfo } from "../../server/event.ts"
 import {
   socketBinding,
   type SocketBinding,
   type WebSocketHooks,
   type WebSocketOptions,
 } from "../../server/websocket.ts"
-import { functionInternals, isServerFunction, setFunctionFailure } from "../function.ts"
-import { failInProcess, type ServerFunctionContext } from "./server-function.ts"
+import { functionInternals, isServerFunction } from "../function.ts"
+import type { ServerFunctionContext } from "./server-function.ts"
 import { resolveRequestTenant, type TenantResolver } from "../../server/tenant-source.ts"
 
 /**
@@ -49,7 +49,7 @@ export async function socketRoute(
   })
   await resolveRequestTenant(sockets.tenants, event)
   Object.assign(event.context, context)
-  setFunctionFailure(event, failInProcess(serverFunctionContext, event))
+  eventInternals(event).functionFailure = serverFunctionContext.failInProcess
   eventStage(event).route = path
   return socketBinding(hooks, event, path)
 }

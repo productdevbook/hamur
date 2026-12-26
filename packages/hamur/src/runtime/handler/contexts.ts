@@ -48,7 +48,7 @@ import type { ErrorPageContext } from "./error-page.ts"
 import { createFinder } from "./find.ts"
 import type { FormPost } from "./render.ts"
 import type { DocumentContext } from "./document.ts"
-import type { ServerFunctionContext, FunctionInstallers } from "./server-function.ts"
+import { failInProcess, type ServerFunctionContext, type FunctionInstallers } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import { answersPage, findRoute, functionIdOf, routeOf, serverPrefixesOf, type MatchContext } from "./match.ts"
 import { withHeaders, type Platform, type ResponseContext } from "./response.ts"
@@ -588,6 +588,7 @@ export function buildContexts(values: HandlerValues, installers: HandlerInstalle
   const serverFunctionContext: ServerFunctionContext = {
     composeEndpoint: installers.composeEndpoint,
     createRoute: installers.createRoute,
+    failInProcess: (event, raw, fn) => failInProcess(serverFunctionContext, event, raw, fn),
     queryRecord: installers.queryRecord,
     serverFunctions,
     hooks,
