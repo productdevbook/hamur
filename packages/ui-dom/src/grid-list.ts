@@ -42,6 +42,7 @@ import { TabEntry, getItemControls, getTabbableOutside, handleItemTab } from './
 import { isInsideControl } from './surface-press'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent } from './row-selection'
+import { watchItemMoves } from './document-order'
 import { LiveStatus } from './live-status'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
@@ -1939,6 +1940,7 @@ function createApi(context: Context<any, any>): GridListApi {
     attachRoot(element, part) {
       const nameCheck = new GridListNameCheck()
       controller.setRootElement(element)
+      const stopMoves = watchItemMoves(element, () => controller.itemChanged())
       context.set('mounted', true)
       let highlighted = options().highlightedValue
       controller.highlightValue(highlighted)
@@ -1980,6 +1982,7 @@ function createApi(context: Context<any, any>): GridListApi {
         }
       })
       return () => {
+        stopMoves?.()
         stop()
         stopProps?.()
         setRef(ref, null)

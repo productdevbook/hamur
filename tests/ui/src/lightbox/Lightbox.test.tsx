@@ -1,7 +1,10 @@
 import * as React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { setReducedMotion, stubReducedMotion } from '../neutral/media'
+import { realWait } from '../neutral/timing'
+import { setPageHidden } from '../neutral/visibility'
 import { Gallery, ITEMS, byId, drag, key, loaded, reasons } from './fixtures'
 
 /**
@@ -43,6 +46,19 @@ describe('Lightbox', () => {
       await waitFor(() => {
         expect(byId('value')).toHaveTextContent('4 of 4')
       })
+    })
+
+    it('refreshes the description when the current item is replaced in place', async () => {
+      const rootProps = { defaultOpen: true, value: 1 }
+      const { setProps } = await render(<Gallery rootProps={rootProps} />)
+      const popup = byId('popup')
+      const description = () => document.getElementById(popup.getAttribute('aria-describedby')!)
+      expect(description()).toHaveTextContent('Image 2 of 4: A hill')
+
+      const items = ITEMS.map((item, index) => (index === 1 ? { ...item, alt: 'A valley' } : item))
+      await setProps({ rootProps: { ...rootProps, items } })
+      expect(byId('image-1')).toHaveAttribute('alt', 'A valley')
+      expect(description()).toHaveTextContent('Image 2 of 4: A valley')
     })
 
     it('describes the Popup by the position of the item shown', async () => {
@@ -181,6 +197,46 @@ describe('Lightbox', () => {
     const played = (spy: { mock: { calls: unknown[][] } }) =>
       reasons(spy).filter((reason) => reason === 'autoplay').length
 
+    it('requests a controlled stop only once per opening under reduced motion', async () => {
+      stubReducedMotion(true)
+      onTestFinished(() => vi.unstubAllGlobals())
+      const onPlayingChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ playing: true, onPlayingChange }} />)
+
+      await user.click(byId('trigger-0'))
+      expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
+    })
+
+    it('stops a running slideshow when reduced motion turns on', async () => {
+      stubReducedMotion(false)
+      onTestFinished(() => vi.unstubAllGlobals())
+      const onPlayingChange = vi.fn()
+      const rootProps = { defaultOpen: true, defaultPlaying: true, onPlayingChange }
+      await render(<Gallery rootProps={rootProps} />)
+
+      await setReducedMotion(true)
+      expect(reasons(onPlayingChange)).toEqual(['reduced-motion'])
+      expect(byId('popup')).not.toHaveAttribute('data-playing')
+    })
+
+    it('holds a slideshow opened on a hidden page until the page is shown', async () => {
+      await setPageHidden(true)
+      onTestFinished(() => setPageHidden(null))
+      const onValueChange = vi.fn()
+      const rootProps = {
+        defaultOpen: true,
+        defaultPlaying: true,
+        autoplayInterval: 40,
+        onValueChange,
+      }
+      await render(<Gallery rootProps={rootProps} />)
+      await realWait(120)
+      expect(played(onValueChange)).toBe(0)
+
+      await setPageHidden(false)
+      await waitFor(() => expect(played(onValueChange)).toBeGreaterThan(0))
+    })
+
     it('goes on after onValueChange cancels a change', async () => {
       const onValueChange = vi.fn((_value: number, details: any) => {
         if (played(onValueChange) === 1) details.cancel()
@@ -242,6 +298,22 @@ describe('Lightbox', () => {
   })
 
   describe('zoom', () => {
+    it('announces the zoom chosen by the app after a zoom step', async () => {
+      const appliedZoom = 2
+      function Controlled() {
+        const [zoom, setZoom] = React.useState(1)
+        const rootProps = { defaultOpen: true, zoom, onZoomChange: () => setZoom(appliedZoom) }
+        return <Gallery rootProps={rootProps} />
+      }
+      const { user } = await render(<Controlled />)
+      await loaded(0)
+      await user.click(byId('zoom-in'))
+      expect(byId('image-0').style.getPropertyValue('--lightbox-zoom')).toBe('2')
+      await waitFor(() => {
+        expect(byId('popup').querySelector('[role="status"]')).toHaveTextContent('200%')
+      })
+    })
+
     it('updates the image transform when the controlled zoom changes', async () => {
       let setZoom!: (zoom: number) => void
       function Controlled() {

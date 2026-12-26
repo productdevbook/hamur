@@ -3,6 +3,7 @@ import {
   getListboxToggleAllValue,
   getListboxValueAfterPress,
   isListboxItemSelected,
+  isSelectedValueDirty,
 } from '@hamur/ui-core'
 import type { ItemEqualityComparer } from '@hamur/ui-core'
 
@@ -41,7 +42,7 @@ export interface RowSelectionParams<Reason> {
 }
 
 export class RowSelection<Reason> {
-  private anchor: { value: unknown; baseValue: unknown[] } | null = null
+  private anchor: { value: unknown; baseValue: unknown[]; lastValue: unknown[] } | null = null
 
   constructor(private readonly getParams: () => RowSelectionParams<Reason>) {}
 
@@ -57,13 +58,24 @@ export class RowSelection<Reason> {
   /** Makes `value` the anchor unless there is one, with the current selection as the base. */
   ensureAnchor(value: unknown) {
     if (!this.anchor) {
-      this.anchor = { value, baseValue: toArray(this.getParams().getValue()) }
+      const baseValue = toArray(this.getParams().getValue())
+      this.anchor = { value, baseValue, lastValue: baseValue }
     }
   }
 
   isSelected(value: unknown) {
     const params = this.getParams()
     return isListboxItemSelected(params.getValue(), value, params.multiple, params.comparer)
+  }
+
+  private announceChange(next: unknown, event: RowSelectionEvent) {
+    // A controlled value can be provisional until the renderer finishes the event.
+    setTimeout(() => {
+      const params = this.getParams()
+      if (!isSelectedValueDirty(next, params.getValue(), params.comparer)) {
+        params.announce(event)
+      }
+    }, 0)
   }
 
   /**
@@ -92,10 +104,6 @@ export class RowSelection<Reason> {
     ) {
       return
     }
-    this.anchor = {
-      value,
-      baseValue: Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
-    }
     const next =
       result ??
       (options.clearSingle && !params.multiple && !params.disallowEmptySelection
@@ -105,8 +113,16 @@ export class RowSelection<Reason> {
       return
     }
     const wasSelected = this.isSelected(value)
-    if (params.commit(next.value, reason, event) && !options.silent) {
-      params.announce(wasSelected ? { type: 'deselected', value } : { type: 'selected', value })
+    if (!params.commit(next.value, reason, event)) {
+      return
+    }
+    const baseValue = toArray(next.value)
+    this.anchor = { value, baseValue, lastValue: baseValue }
+    if (!options.silent) {
+      this.announceChange(
+        next.value,
+        wasSelected ? { type: 'deselected', value } : { type: 'selected', value },
+      )
     }
   }
 
@@ -115,6 +131,10 @@ export class RowSelection<Reason> {
     const params = this.getParams()
     this.ensureAnchor(view.value(targetIndex))
     const anchor = this.anchor!
+    const current = toArray(params.getValue())
+    if (isSelectedValueDirty(anchor.lastValue, current, params.comparer)) {
+      anchor.baseValue = current
+    }
     const anchorIndex = view.indexOf(anchor.value)
     const next = getListboxRangeValue({
       baseValue: anchor.baseValue,
@@ -125,7 +145,8 @@ export class RowSelection<Reason> {
       comparer: params.comparer,
     })
     if (params.commit(next, reason, event)) {
-      params.announce({ type: 'selectedCount', count: next.length })
+      anchor.lastValue = next
+      this.announceChange(next, { type: 'selectedCount', count: next.length })
     }
   }
 
@@ -142,14 +163,16 @@ export class RowSelection<Reason> {
     if (params.disallowEmptySelection && next.length === 0) {
       return
     }
-    this.anchor = null
     if (!params.commit(next, reason, event)) {
       return
     }
-    if (next.length < value.length || next.length === 0) {
-      params.announce({ type: 'clearedAll' })
+    this.anchor = null
+    if (next.length === 0) {
+      this.announceChange(next, { type: 'clearedAll' })
+    } else if (next.length < value.length) {
+      this.announceChange(next, { type: 'selectedCount', count: next.length })
     } else {
-      params.announce({ type: 'selectedAll', count: next.length })
+      this.announceChange(next, { type: 'selectedAll', count: next.length })
     }
   }
 }
