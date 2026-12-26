@@ -145,14 +145,12 @@ export class RowSelection<Reason> {
     this.effects.anchor = null
   }
 
-  rangeAnchor(view: RowSelectionView, origin: number) {
-    return rangeStart(
-      this.effects.anchor,
-      view.indexOf,
-      origin,
-      view.value(origin),
-      this.getParams().getValue(),
-    )
+  /** Makes `value` the anchor unless there is one, with the current selection as the base. */
+  ensureAnchor(value: unknown) {
+    if (!this.effects.anchor) {
+      const baseValue = toArray(this.getParams().getValue())
+      this.effects.anchor = { value, baseValue, lastValue: baseValue }
+    }
   }
 
   isSelected(value: unknown) {
@@ -194,8 +192,14 @@ export class RowSelection<Reason> {
     origin = targetIndex,
   ) {
     const params = this.getParams()
-    const { anchor, index } = this.rangeAnchor(view, origin)
     const current = toArray(params.getValue())
+    const { anchor, index } = rangeStart(
+      this.effects.anchor,
+      view.indexOf,
+      origin,
+      view.value(origin),
+      current,
+    )
     const baseValue = isSelectedValueDirty(anchor.lastValue, current, params.comparer)
       ? current
       : anchor.baseValue

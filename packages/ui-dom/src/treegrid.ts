@@ -58,7 +58,7 @@ import {
   selectAllBranches,
   toggleBranch,
 } from './child-loader'
-import { RowSelection } from './row-selection'
+import { RowSelection, rangeStart } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'
 
@@ -1254,7 +1254,13 @@ export class TreegridController {
       return
     }
     const rows = this.getSnapshot().rows
-    const { anchor, index } = this.selection.rangeAnchor(view, origin)
+    const { anchor, index } = rangeStart(
+      this.selection.effects.anchor,
+      view.indexOf,
+      origin,
+      view.value(origin),
+      this.getParams().getValue(),
+    )
     const from = Math.min(index, target)
     const to = Math.max(index, target)
     const items = rows
