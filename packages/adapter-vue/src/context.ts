@@ -112,7 +112,11 @@ function level(tree: RenderTree, index: number, painting: Painting, source: () =
     },
     (inner ? { default: inner } : undefined) as never,
   )
-  let child = id === APP_ROOT_ID || id.startsWith("layout:") ? entry : h(PageLevel, { painting, entry })
+  // PageLevel tracks the pending client patch. The server renderer already awaits async setup.
+  let child =
+    typeof document === "undefined" || id === APP_ROOT_ID || id.startsWith("layout:")
+      ? entry
+      : h(PageLevel, { painting, entry })
   if (caught) {
     const view = child
     child = h(Guard, null, { default: () => view })

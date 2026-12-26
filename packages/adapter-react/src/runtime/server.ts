@@ -50,15 +50,10 @@ function formReplayingScript(): Promise<string | undefined> {
     .catch(() => (formReplaying = undefined)))
 }
 
-const prepared = new WeakSet<object>()
-
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   resetAnnouncerClaims(ctx.app)
   const app = ctx.app
-  if (!app || !prepared.has(app) || app.adapter !== null) {
-    await setAdapterInstance(app, null)
-    if (app) prepared.add(app)
-  }
+  await setAdapterInstance(app, null)
   const { renderToReadableStream } = (renderer ??= await import("#renderer"))
   const bare = ctx.route?.meta?.scripts === false
   const registry = createRegistry()
@@ -167,7 +162,10 @@ function unwrapShell(html: string): string {
   const start = html.indexOf(SHELL_OPEN)
   const end = html.indexOf(SHELL_CLOSE, start)
   if (start < 0 || end < 0) return html
-  return html.slice(0, start) + html.slice(start + SHELL_OPEN.length, end) + html.slice(end + SHELL_CLOSE.length)
+  const body = html.slice(start + SHELL_OPEN.length, end)
+  return start === 0 && end + SHELL_CLOSE.length === html.length
+    ? body
+    : html.slice(0, start) + body + html.slice(end + SHELL_CLOSE.length)
 }
 
 function oneChunk(html: string): ReadableStream<Uint8Array> {

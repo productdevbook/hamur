@@ -399,7 +399,7 @@ export function renderTree(
         { id, component, props, caught, outlets }: RenderEntry,
         leaf = false,
       ): string => {
-        const input: HtmlProps = { ...props, route: state.route }
+        const input: HtmlProps = props ? { ...props, route: state.route } : { route: state.route }
         let inner: (() => string) | undefined
         if (!leaf && index + 1 < components.length) {
           inner = once(() => renderLevel(index + 1))
@@ -414,14 +414,12 @@ export function renderTree(
               once(() => intercepted(tree, () => (tree.components.length ? chain(tree.components)(0) : ""))),
             ]),
           )
-        const outer = {
-          id: state.id,
-          outlet: state.outlet,
-          slots: state.slots,
-          slotTrees: state.slotTrees,
-          pending: state.pending,
-          boundaryError: state.boundaryError,
-        }
+        const outerId = state.id
+        const outerOutlet = state.outlet
+        const outerSlots = state.slots
+        const outerSlotTrees = state.slotTrees
+        const outerPending = state.pending
+        const outerBoundaryError = state.boundaryError
         state.id = id
         state.outlet = inner
         state.slots = slots
@@ -439,12 +437,12 @@ export function renderTree(
           if (caught && typeof error === "object" && error !== null) rethrown.add(error)
           throw error
         } finally {
-          state.id = outer.id
-          state.outlet = outer.outlet
-          state.slots = outer.slots
-          state.slotTrees = outer.slotTrees
-          state.pending = outer.pending
-          state.boundaryError = outer.boundaryError
+          state.id = outerId
+          state.outlet = outerOutlet
+          state.slots = outerSlots
+          state.slotTrees = outerSlotTrees
+          state.pending = outerPending
+          state.boundaryError = outerBoundaryError
         }
       }
       const renderLevel = (index: number): string => {
