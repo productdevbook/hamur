@@ -111,7 +111,7 @@ export function collection(target: Target, reader: PageReader) {
     )
       continue
     const props = (child ? p.instance.options : p.props) as any
-    const v = kind === 'navigation-menu' ? props.key : (props.value ?? props.item ?? props.id)
+    const v = kind === 'navigation-menu' ? props.key : (props.value ?? (kind === 'stepper' ? props.item?.value : props.item) ?? props.id)
     if (v == null) continue
     const marks = reader.marks(p)
     if (
