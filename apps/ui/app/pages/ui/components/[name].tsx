@@ -40,6 +40,9 @@ export const reads = { page: read(getUiItem, { name: param('name') }) }
 type Page = DataOf<typeof reads>['page']
 
 /** A paragraph of the prose file as HTML (code spans, bold, links). */
+const docsLinks = (text: string, fw: string) =>
+  text.replace(/\]\((\/docs\/[^)]+)\)/g, (_, href) => '](' + withFramework(href, fw) + ')')
+
 const html = (text: string) =>
   text
     .split(/\n\s*\n/)
@@ -102,7 +105,7 @@ export default function UiComponentPage() {
                 <UiPreviewCode fw={fw} id={main} install={{ item, tools: page.tools }} onFramework={setFramework} />
               </div>
             )}
-            <Article toc={toc} links={railLinks(page)}>
+            <Article toc={toc} links={railLinks(page, fw.id)}>
               {!page.ready.includes(fw.id) && (
                 <div role="note" className="u-callout" data-ui-not-ready="">
                   <p>
@@ -126,7 +129,7 @@ export default function UiComponentPage() {
                   />
                 )}
                 {page.prose?.usage && (
-                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.usage)) }} />
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.usage, fw.id))) }} />
                 )}
               </Section>
               {item && (
@@ -146,7 +149,7 @@ export default function UiComponentPage() {
                 {examples.map((e) => (
                   <div key={e.id}>
                     <h3 id={`ex-${e.id}`}>{e.title}</h3>
-                    {e.how && <p dangerouslySetInnerHTML={{ __html: named(inline(e.how)) }} />}
+                    {e.how && <p dangerouslySetInnerHTML={{ __html: named(inline(docsLinks(e.how, fw.id))) }} />}
                     {/* Mounting the preview at the top again would run it twice: Toast's two
                         Toasters share one manager, so a click showed two toasts. */}
                     {e.id === main ? (
@@ -165,17 +168,17 @@ export default function UiComponentPage() {
                   </div>
                 ))}
                 {page.prose?.notes && (
-                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.notes)) }} />
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.notes, fw.id))) }} />
                 )}
               </Section>
               <Section id="api" title="API reference">
                 {page.prose?.api ? (
-                  <div dangerouslySetInnerHTML={{ __html: named(html(page.prose.api)) }} />
+                  <div dangerouslySetInnerHTML={{ __html: named(html(docsLinks(page.prose.api, fw.id))) }} />
                 ) : page.headless ? (
                   <p>
                     The styled parts pass every prop to the headless part they wrap and add classes.
                     The props, data attributes and keyboard are on{' '}
-                    <a href={`/docs/${page.headless}`}>
+                    <a href={withFramework(`/docs/${page.headless}`, fw.id)}>
                       {headless?.label ?? page.title}&apos;s API reference
                     </a>
                     .
@@ -252,13 +255,14 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
         lead,
         command: item ? addCommand(fw.id, item.url, page.tools) : null,
         adds: item?.registryDependencies ?? [],
-        usage: page.prose?.usage ?? '',
+        usage: docsLinks(page.prose?.usage ?? '', fw.id),
+        apiText: docsLinks(page.prose?.api ?? '', fw.id),
         importCode: item ? importCode(fw.id, page.name, exportedNames(item.files)) : null,
         example,
         api: headless
           ? {
               label: headless.label,
-              url: new URL(`/docs/${headless.id}`, window.location.href).href,
+              url: new URL(withFramework(`/docs/${headless.id}`, fw.id), window.location.href).href,
             }
           : null,
       }),
@@ -285,9 +289,9 @@ function Actions({ page, fw, lead }: { page: Page; fw: FrameworkInfo; lead: stri
   )
 }
 
-function railLinks(page: Page): RailLink[] {
+function railLinks(page: Page, fw: string): RailLink[] {
   return [
-    ...(page.headless ? [{ href: `/docs/${page.headless}`, label: 'Headless docs' }] : []),
+    ...(page.headless ? [{ href: withFramework(`/docs/${page.headless}`, fw), label: 'Headless docs' }] : []),
     {
       href: `${GITHUB_URL}/blob/HEAD/packages/ui/docs/${page.name}.md`,
       label: 'Edit this page',

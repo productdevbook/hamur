@@ -398,6 +398,25 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'links') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      for (const id of ['button', 'chart', 'command', 'resizable', 'sonner']) {
+        await visit(fw, id, 1280)
+        const links = page.locator('[data-section-id] a[href^="/docs/"],a[data-cross=docs]').or(page.getByRole('link',{name:'Headless docs'}))
+        const urls = await links.evaluateAll(nodes => nodes.map(n => (n as HTMLAnchorElement).href))
+        if (!urls.length || urls.some(url => new URL(url).searchParams.get('framework') !== fw)) failures.push(fw + ' ' + id)
+        assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex')
+        if (id === 'button') {
+          await page.context().grantPermissions(['clipboard-read','clipboard-write'])
+          await page.locator('[data-page-copy]').click()
+          const copy = await page.evaluate(() => navigator.clipboard.readText())
+          if (!copy.includes('/docs/button?framework=' + fw)) failures.push(fw + ' markdown')
+        }
+      }
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

@@ -118,6 +118,7 @@ export function uiPageMarkdown(o: {
   command: string | null
   /** The registry items the command also adds. */
   adds: string[]
+  apiText: string
   usage: string
   importCode: string | null
   /** The default example's file, or empty until it is read. */
@@ -133,16 +134,16 @@ export function uiPageMarkdown(o: {
     if (o.adds.length) lines.push(`It also adds ${o.adds.join(', ')}.`, '')
   } else lines.push(`No ${o.fwLabel} item yet.`, '')
   lines.push('## Usage', '')
-  if (o.usage) lines.push(plain(o.usage), '')
+  if (o.usage) lines.push(o.usage, '')
   if (o.importCode) lines.push(`\`\`\`${o.lang}`, o.importCode, '```', '')
   if (o.example) {
     lines.push('## Example', '', `\`\`\`${o.lang}`, forCopy(o.example).trimEnd(), '```', '')
   }
   lines.push('## API reference', '')
   lines.push(
-    o.api
+    o.apiText || (o.api
       ? `The styled parts pass every prop to the headless part they wrap and add classes. The props, data attributes and keyboard are on ${o.api.label}'s API reference: ${o.api.url}`
-      : `${o.title} wraps no headless component of its own: its parts are elements with classes, and their props are the element's.`,
+      : `${o.title} wraps no headless component of its own: its parts are elements with classes, and their props are the element's.`),
   )
   return lines.join('\n')
 }
