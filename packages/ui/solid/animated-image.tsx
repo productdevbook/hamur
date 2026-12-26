@@ -66,9 +66,4 @@ function AnimatedImageStill(props: AnimatedImageStillProps) {
   )
 }
 
-export {
-  AnimatedImage,
-  AnimatedImageImage,
-  AnimatedImagePlayControl,
-  AnimatedImageStill,
-}
+export { AnimatedImage, AnimatedImageImage, AnimatedImagePlayControl, AnimatedImageStill }

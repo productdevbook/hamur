@@ -28,6 +28,7 @@ const props = withDefaults(
         props.class,
       )
     "
-    ><template v-if="$slots.default" #default><slot /></template
-  ></ZoomableViewPrimitive.Reset>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </ZoomableViewPrimitive.Reset>
 </template>

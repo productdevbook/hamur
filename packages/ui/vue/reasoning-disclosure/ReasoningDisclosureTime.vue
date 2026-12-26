@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <ReasoningDisclosurePrimitive.Time
     data-slot="reasoning-disclosure-time"
     :class="cn(reasoningDisclosureTimeClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></ReasoningDisclosurePrimitive.Time>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </ReasoningDisclosurePrimitive.Time>
 </template>

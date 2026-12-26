@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <CitationPrimitive.Title
     data-slot="citation-title"
     :class="cn(citationTitleClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></CitationPrimitive.Title>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </CitationPrimitive.Title>
 </template>

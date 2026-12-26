@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <MessageThreadPrimitive.Author
     data-slot="message-thread-author"
     :class="cn(messageThreadAuthorClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></MessageThreadPrimitive.Author>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </MessageThreadPrimitive.Author>
 </template>

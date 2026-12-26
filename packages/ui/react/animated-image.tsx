@@ -62,9 +62,4 @@ function AnimatedImageStill({ className, ...props }: AnimatedImagePrimitive.Stil
   )
 }
 
-export {
-  AnimatedImage,
-  AnimatedImageImage,
-  AnimatedImagePlayControl,
-  AnimatedImageStill,
-}
+export { AnimatedImage, AnimatedImageImage, AnimatedImagePlayControl, AnimatedImageStill }

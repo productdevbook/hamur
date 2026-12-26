@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <MessageThreadPrimitive.BranchCount
     data-slot="message-thread-branch-count"
     :class="cn(messageThreadBranchCountClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></MessageThreadPrimitive.BranchCount>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </MessageThreadPrimitive.BranchCount>
 </template>

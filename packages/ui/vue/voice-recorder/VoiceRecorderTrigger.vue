@@ -28,6 +28,7 @@ const props = withDefaults(
         props.class,
       )
     "
-    ><template v-if="$slots.default" #default><slot /></template
-  ></VoiceRecorderPrimitive.Trigger>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </VoiceRecorderPrimitive.Trigger>
 </template>

@@ -4,11 +4,15 @@ import { Stories as StoriesPrimitive } from '@hamur/ui-vue/stories'
 import { storiesClassName } from '../../styles/stories.ts'
 import { cn } from '../../styles/utils.ts'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ count: number; class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
-  <StoriesPrimitive.Root data-slot="stories" :class="cn(storiesClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></StoriesPrimitive.Root>
+  <StoriesPrimitive.Root
+    :count="props.count"
+    data-slot="stories"
+    :class="cn(storiesClassName, props.class)"
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </StoriesPrimitive.Root>
 </template>

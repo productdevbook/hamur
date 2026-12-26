@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <StoriesPrimitive.Progress
     data-slot="stories-progress"
     :class="cn(storiesProgressClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></StoriesPrimitive.Progress>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </StoriesPrimitive.Progress>
 </template>

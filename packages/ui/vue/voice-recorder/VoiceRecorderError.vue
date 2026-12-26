@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <VoiceRecorderPrimitive.Error
     data-slot="voice-recorder-error"
     :class="cn(voiceRecorderErrorClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></VoiceRecorderPrimitive.Error>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </VoiceRecorderPrimitive.Error>
 </template>

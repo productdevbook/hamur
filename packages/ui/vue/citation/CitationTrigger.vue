@@ -10,6 +10,7 @@ type ButtonVariants = VariantProps<typeof buttonVariants>
 
 const props = withDefaults(
   defineProps<{
+    sources: string | readonly string[]
     class?: HTMLAttributes['class']
     variant?: ButtonVariants['variant']
     size?: ButtonVariants['size']
@@ -20,6 +21,7 @@ const props = withDefaults(
 
 <template>
   <CitationPrimitive.Trigger
+    :sources="props.sources"
     data-slot="citation-trigger"
     :class="
       cn(
@@ -28,6 +30,7 @@ const props = withDefaults(
         props.class,
       )
     "
-    ><template v-if="$slots.default" #default><slot /></template
-  ></CitationPrimitive.Trigger>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </CitationPrimitive.Trigger>
 </template>

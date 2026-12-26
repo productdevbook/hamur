@@ -28,6 +28,7 @@ const props = withDefaults(
         props.class,
       )
     "
-    ><template v-if="$slots.default" #default><slot /></template
-  ></MessageThreadPrimitive.JumpToEnd>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </MessageThreadPrimitive.JumpToEnd>
 </template>

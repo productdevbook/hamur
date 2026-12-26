@@ -45,9 +45,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "8b442f96ef09ff64d3fc758a118189552d928703faf990cd29e606ae8895920b",
+      "hash": "10b79d29107e40359f6f276e3c44e12bb652c2029638cf98e09dc128c9f7b569",
       "versions": {
-        "0.1.0": "8b442f96ef09ff64d3fc758a118189552d928703faf990cd29e606ae8895920b"
+        "0.1.0": "10b79d29107e40359f6f276e3c44e12bb652c2029638cf98e09dc128c9f7b569"
       }
     },
     "aspect-ratio": {
@@ -1426,9 +1426,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "b61752c8142a9a82b74f0117ad816ef66fcf8da649b5a807c190877607be28f5",
+      "hash": "b1326b04b0f5b2b7ceea53554d63272d7f61da4e6aeff31844ef435db79d875c",
       "versions": {
-        "0.1.0": "b61752c8142a9a82b74f0117ad816ef66fcf8da649b5a807c190877607be28f5"
+        "0.1.0": "b1326b04b0f5b2b7ceea53554d63272d7f61da4e6aeff31844ef435db79d875c"
       }
     },
     "aspect-ratio": {
@@ -1590,9 +1590,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "7fb89c453cf0d801439421b410d62959a99f3c39c060418e712a42818ca489d0",
+      "hash": "d0c54d14835ca3eaf185ccce5daea4086c012204dcd47cf9ebb0abd7f567468f",
       "versions": {
-        "0.1.0": "7fb89c453cf0d801439421b410d62959a99f3c39c060418e712a42818ca489d0"
+        "0.1.0": "d0c54d14835ca3eaf185ccce5daea4086c012204dcd47cf9ebb0abd7f567468f"
       }
     },
     "clipboard": {
@@ -1981,9 +1981,9 @@
     },
     "log": {
       "version": "0.1.0",
-      "hash": "3be02375ce15e44e0b72c6ac27bbd478bafc242de23b246441460e43304556bf",
+      "hash": "ddcedb449ee09001d6fe196db20aebca5c5ed59ce89dda0b83a3c2c80d99412a",
       "versions": {
-        "0.1.0": "3be02375ce15e44e0b72c6ac27bbd478bafc242de23b246441460e43304556bf"
+        "0.1.0": "ddcedb449ee09001d6fe196db20aebca5c5ed59ce89dda0b83a3c2c80d99412a"
       }
     },
     "marquee": {
@@ -2039,9 +2039,9 @@
     },
     "message-thread": {
       "version": "0.1.0",
-      "hash": "8be6964d37cbbc49e6ae1713d6d12eeb33c32a70372017aba163e2c99a42057e",
+      "hash": "a073219794ee368d1ebaf517d6c0d9fdf3e72130f97027a55029c3cc3a061849",
       "versions": {
-        "0.1.0": "8be6964d37cbbc49e6ae1713d6d12eeb33c32a70372017aba163e2c99a42057e"
+        "0.1.0": "a073219794ee368d1ebaf517d6c0d9fdf3e72130f97027a55029c3cc3a061849"
       }
     },
     "meter": {
@@ -2264,9 +2264,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "43b84f0971989f76e06338fec83a5d60cd375df9016cd56b71dbbfce7ee89826",
+      "hash": "3a2496f67719b8ea3587cb70e540ba74db2fe2fbe69f7a20546c7e80de31820f",
       "versions": {
-        "0.1.0": "43b84f0971989f76e06338fec83a5d60cd375df9016cd56b71dbbfce7ee89826"
+        "0.1.0": "3a2496f67719b8ea3587cb70e540ba74db2fe2fbe69f7a20546c7e80de31820f"
       }
     },
     "resizable": {
@@ -2436,9 +2436,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "5e80bb10c8bae9be54137777527c0c6094e9c71b3c45bb08fe1f3e891965856a",
+      "hash": "e30dad8ddd27b4da2e3177c7ede467cfe7c29b47c3a175572ef0b17a597c3894",
       "versions": {
-        "0.1.0": "5e80bb10c8bae9be54137777527c0c6094e9c71b3c45bb08fe1f3e891965856a"
+        "0.1.0": "e30dad8ddd27b4da2e3177c7ede467cfe7c29b47c3a175572ef0b17a597c3894"
       }
     },
     "switch": {
@@ -2680,9 +2680,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "cd4a4c07054621ea5af26e473d7426b44422ea90258b13fc7c201043ff3aa373",
+      "hash": "c4bd48095e58e53c58603102eed868df2c74c969e190bac0df937b628f665cf5",
       "versions": {
-        "0.1.0": "cd4a4c07054621ea5af26e473d7426b44422ea90258b13fc7c201043ff3aa373"
+        "0.1.0": "c4bd48095e58e53c58603102eed868df2c74c969e190bac0df937b628f665cf5"
       }
     },
     "week-calendar": {
@@ -2755,9 +2755,9 @@
     },
     "zoomable-view": {
       "version": "0.1.0",
-      "hash": "e688eba427094de2640deec33b0f41f4d03a545ce8e26e20da0468ff367d6d6c",
+      "hash": "1192fb8164b6e5a49be884a64637bb8a9c0bf05bfbb5e86dd1010728d7545332",
       "versions": {
-        "0.1.0": "e688eba427094de2640deec33b0f41f4d03a545ce8e26e20da0468ff367d6d6c"
+        "0.1.0": "1192fb8164b6e5a49be884a64637bb8a9c0bf05bfbb5e86dd1010728d7545332"
       }
     }
   },
@@ -2807,9 +2807,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "61f41b89a618ad1944dbc5bef28cbf54c2a290c0766c9c9b759a770485391f0e",
+      "hash": "df54cd43ff261111140b84a0fb292686b21e380aacbfc9e70ce81b3a59973e0a",
       "versions": {
-        "0.1.0": "61f41b89a618ad1944dbc5bef28cbf54c2a290c0766c9c9b759a770485391f0e"
+        "0.1.0": "df54cd43ff261111140b84a0fb292686b21e380aacbfc9e70ce81b3a59973e0a"
       }
     },
     "aspect-ratio": {
@@ -2905,9 +2905,9 @@
     },
     "camera-capture": {
       "version": "0.1.0",
-      "hash": "d6fcf99ac9db7f66f0209204030a59844a61be5264f2eafb3382d55c45ce2e33",
+      "hash": "17c2c0d4f5af9facd4fd5ab2047757ca9b7334c6a7fc4753c50b8faac6f157e2",
       "versions": {
-        "0.1.0": "d6fcf99ac9db7f66f0209204030a59844a61be5264f2eafb3382d55c45ce2e33"
+        "0.1.0": "17c2c0d4f5af9facd4fd5ab2047757ca9b7334c6a7fc4753c50b8faac6f157e2"
       }
     },
     "card": {
@@ -2971,9 +2971,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "cbbfa10ea764acbc5fa6a0461ea431e3445509c351738e5f6d05ec4c8dde5e0e",
+      "hash": "ffed68e175ccc4ec41c75372b0cad589ace1c123bad486110a359cc0b354232d",
       "versions": {
-        "0.1.0": "cbbfa10ea764acbc5fa6a0461ea431e3445509c351738e5f6d05ec4c8dde5e0e"
+        "0.1.0": "ffed68e175ccc4ec41c75372b0cad589ace1c123bad486110a359cc0b354232d"
       }
     },
     "clipboard": {
@@ -3280,9 +3280,9 @@
     },
     "inline-completion": {
       "version": "0.1.0",
-      "hash": "4ca787265f603cf6c679b42581757ab783612290d0d732f26187ae7e7e940d98",
+      "hash": "35651471b26b335dc7885fff3b22a5152e89195313c5048df5c6d720ea691e16",
       "versions": {
-        "0.1.0": "4ca787265f603cf6c679b42581757ab783612290d0d732f26187ae7e7e940d98"
+        "0.1.0": "35651471b26b335dc7885fff3b22a5152e89195313c5048df5c6d720ea691e16"
       }
     },
     "input": {
@@ -3362,9 +3362,9 @@
     },
     "log": {
       "version": "0.1.0",
-      "hash": "c894aebfb0078f86d3a801088316551e2aed9c1a8342ce80ff43cd20bf1f7307",
+      "hash": "21b1b45c694894d3ce66359f987160c2b501df6d7058def42f0c53182ab957ed",
       "versions": {
-        "0.1.0": "c894aebfb0078f86d3a801088316551e2aed9c1a8342ce80ff43cd20bf1f7307"
+        "0.1.0": "21b1b45c694894d3ce66359f987160c2b501df6d7058def42f0c53182ab957ed"
       }
     },
     "marquee": {
@@ -3420,9 +3420,9 @@
     },
     "message-thread": {
       "version": "0.1.0",
-      "hash": "af7b644c5a48cce779aa5954e86b0dd7a7dcdc4e7baee8029ba170b6ce5be521",
+      "hash": "05e202fc1afdb09598e2218125533fd919e43620fafabdedb7ee5f65f217b551",
       "versions": {
-        "0.1.0": "af7b644c5a48cce779aa5954e86b0dd7a7dcdc4e7baee8029ba170b6ce5be521"
+        "0.1.0": "05e202fc1afdb09598e2218125533fd919e43620fafabdedb7ee5f65f217b551"
       }
     },
     "meter": {
@@ -3645,9 +3645,9 @@
     },
     "reasoning-disclosure": {
       "version": "0.1.0",
-      "hash": "205aa3de0c7c1586249baf8276a07639d0a502e447870029acd1dc4b313abac2",
+      "hash": "5bd1ae4b41ae7fe552a578e43964d92be8648e1bdb35e2b7799636cd29c8129d",
       "versions": {
-        "0.1.0": "205aa3de0c7c1586249baf8276a07639d0a502e447870029acd1dc4b313abac2"
+        "0.1.0": "5bd1ae4b41ae7fe552a578e43964d92be8648e1bdb35e2b7799636cd29c8129d"
       }
     },
     "resizable": {
@@ -3817,9 +3817,9 @@
     },
     "stories": {
       "version": "0.1.0",
-      "hash": "0db123bce52935405de06dc76a65bc002f200682a06c9075fc090b24d32bae07",
+      "hash": "7a31179eb754cf244eca4af25ca708f7a89ba044534daf5309e4f979533bcc35",
       "versions": {
-        "0.1.0": "0db123bce52935405de06dc76a65bc002f200682a06c9075fc090b24d32bae07"
+        "0.1.0": "7a31179eb754cf244eca4af25ca708f7a89ba044534daf5309e4f979533bcc35"
       }
     },
     "switch": {
@@ -4061,9 +4061,9 @@
     },
     "voice-recorder": {
       "version": "0.1.0",
-      "hash": "05528dfa4b68bdce371b0bd844b1adf141d0b6402e5594b361a43e358321b217",
+      "hash": "c247bca0fcf3ff55037b593f3ca66853ec3418eaa6e71d0ba351239e03dfac7f",
       "versions": {
-        "0.1.0": "05528dfa4b68bdce371b0bd844b1adf141d0b6402e5594b361a43e358321b217"
+        "0.1.0": "c247bca0fcf3ff55037b593f3ca66853ec3418eaa6e71d0ba351239e03dfac7f"
       }
     },
     "week-calendar": {
@@ -4136,9 +4136,9 @@
     },
     "zoomable-view": {
       "version": "0.1.0",
-      "hash": "ba3063d26359351e592928e3ff1e6fe3d5bccf6f52f74716cab023e4eda4df4e",
+      "hash": "cfb9e43a39146a0a510b370cee3a16d08f631c4ae80ce6011cda64ada76ca099",
       "versions": {
-        "0.1.0": "ba3063d26359351e592928e3ff1e6fe3d5bccf6f52f74716cab023e4eda4df4e"
+        "0.1.0": "cfb9e43a39146a0a510b370cee3a16d08f631c4ae80ce6011cda64ada76ca099"
       }
     }
   },
@@ -4188,9 +4188,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "a79a48249a884ea878c3fe94d8c463f135628c0426cb05e1b1f58a2f1590e247",
+      "hash": "3346d4b3b9dcf2828e262db5ee698887b661296be4cb6f1a3fc801e600799daf",
       "versions": {
-        "0.1.0": "a79a48249a884ea878c3fe94d8c463f135628c0426cb05e1b1f58a2f1590e247"
+        "0.1.0": "3346d4b3b9dcf2828e262db5ee698887b661296be4cb6f1a3fc801e600799daf"
       }
     },
     "aspect-ratio": {
@@ -5569,9 +5569,9 @@
     },
     "animated-image": {
       "version": "0.1.0",
-      "hash": "c3ca6fa0ee8e1d39ed1e28dd3833a5f62f7bf1df1a366b31698233ceee1dbce8",
+      "hash": "7ebf510355f9a26cb4f673f25da8fcb13d1974c151d2002e36fae90626a5813f",
       "versions": {
-        "0.1.0": "c3ca6fa0ee8e1d39ed1e28dd3833a5f62f7bf1df1a366b31698233ceee1dbce8"
+        "0.1.0": "7ebf510355f9a26cb4f673f25da8fcb13d1974c151d2002e36fae90626a5813f"
       }
     },
     "aspect-ratio": {
@@ -5733,9 +5733,9 @@
     },
     "citation": {
       "version": "0.1.0",
-      "hash": "a7816ed111937f46661aae60f180a624afb120819d38315bdcc34d29c74530b6",
+      "hash": "df689f734302d701e81dc6342d6f612dc13c8c6a131e0f682f027617547ff6ee",
       "versions": {
-        "0.1.0": "a7816ed111937f46661aae60f180a624afb120819d38315bdcc34d29c74530b6"
+        "0.1.0": "df689f734302d701e81dc6342d6f612dc13c8c6a131e0f682f027617547ff6ee"
       }
     },
     "clipboard": {

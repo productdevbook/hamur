@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <VoiceRecorderPrimitive.Root
     data-slot="voice-recorder"
     :class="cn(voiceRecorderClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></VoiceRecorderPrimitive.Root>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </VoiceRecorderPrimitive.Root>
 </template>

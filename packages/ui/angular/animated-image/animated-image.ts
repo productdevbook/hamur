@@ -66,7 +66,7 @@ class AnimatedImagePlayControl {
   hostDirectives: [
     {
       directive: AnimatedImageImagePrimitive,
-      inputs: ['stillSrc', 'src', 'id', 'srcSet', 'sizes', 'className', 'styleFn'],
+      inputs: ['stillSrc', 'src', 'id', 'srcset', 'sizes', 'className', 'styleFn'],
     },
   ],
   host: { 'data-slot': 'animated-image-image', '[class]': 'computedClass()' },

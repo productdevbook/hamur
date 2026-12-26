@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <MessageThreadPrimitive.UnreadMarker
     data-slot="message-thread-unread-marker"
     :class="cn(messageThreadUnreadMarkerClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></MessageThreadPrimitive.UnreadMarker>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </MessageThreadPrimitive.UnreadMarker>
 </template>

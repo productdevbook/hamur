@@ -181,7 +181,7 @@ function CitationPrevious(props: CitationPagerProps & ButtonVariants) {
   )
 }
 
-function CitationNext(props: CitationNextProps & ButtonVariants) {
+function CitationNext(props: CitationPagerProps & ButtonVariants) {
   const rest = omit(props, 'class', 'variant', 'size')
   return (
     <CitationPrimitive.Next

@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <CitationPrimitive.ListLink
     data-slot="citation-list-link"
     :class="cn(citationListLinkClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></CitationPrimitive.ListLink>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </CitationPrimitive.ListLink>
 </template>

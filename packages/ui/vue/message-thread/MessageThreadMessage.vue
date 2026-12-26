@@ -4,13 +4,15 @@ import { MessageThread as MessageThreadPrimitive } from '@hamur/ui-vue/message-t
 import { messageThreadMessageClassName } from '../../styles/message-thread.ts'
 import { cn } from '../../styles/utils.ts'
 
-const props = defineProps<{ class?: HTMLAttributes['class'] }>()
+const props = defineProps<{ messageId: string; class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
   <MessageThreadPrimitive.Message
+    :messageId="props.messageId"
     data-slot="message-thread-message"
     :class="cn(messageThreadMessageClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></MessageThreadPrimitive.Message>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </MessageThreadPrimitive.Message>
 </template>

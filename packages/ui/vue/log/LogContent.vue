@@ -8,7 +8,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 </script>
 
 <template>
-  <LogPrimitive.Content data-slot="log-content" :class="cn(logContentClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></LogPrimitive.Content>
+  <LogPrimitive.Content data-slot="log-content" :class="cn(logContentClassName, props.class)">
+    <template v-if="$slots.default" #default><slot /></template>
+  </LogPrimitive.Content>
 </template>

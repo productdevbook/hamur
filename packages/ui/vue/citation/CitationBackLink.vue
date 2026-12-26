@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <CitationPrimitive.BackLink
     data-slot="citation-back-link"
     :class="cn(citationBackLinkClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></CitationPrimitive.BackLink>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </CitationPrimitive.BackLink>
 </template>

@@ -10,6 +10,7 @@ type ButtonVariants = VariantProps<typeof buttonVariants>
 
 const props = withDefaults(
   defineProps<{
+    direction: 'left' | 'right' | 'up' | 'down'
     class?: HTMLAttributes['class']
     variant?: ButtonVariants['variant']
     size?: ButtonVariants['size']
@@ -20,6 +21,7 @@ const props = withDefaults(
 
 <template>
   <ZoomableViewPrimitive.Pan
+    :direction="props.direction"
     data-slot="zoomable-view-pan"
     :class="
       cn(
@@ -28,6 +30,7 @@ const props = withDefaults(
         props.class,
       )
     "
-    ><template v-if="$slots.default" #default><slot /></template
-  ></ZoomableViewPrimitive.Pan>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </ZoomableViewPrimitive.Pan>
 </template>

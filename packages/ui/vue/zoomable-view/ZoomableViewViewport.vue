@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <ZoomableViewPrimitive.Viewport
     data-slot="zoomable-view-viewport"
     :class="cn(zoomableViewViewportClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></ZoomableViewPrimitive.Viewport>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </ZoomableViewPrimitive.Viewport>
 </template>

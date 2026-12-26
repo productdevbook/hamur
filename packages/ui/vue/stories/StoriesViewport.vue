@@ -11,6 +11,7 @@ const props = defineProps<{ class?: HTMLAttributes['class'] }>()
   <StoriesPrimitive.Viewport
     data-slot="stories-viewport"
     :class="cn(storiesViewportClassName, props.class)"
-    ><template v-if="$slots.default" #default><slot /></template
-  ></StoriesPrimitive.Viewport>
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </StoriesPrimitive.Viewport>
 </template>
