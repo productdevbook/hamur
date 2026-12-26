@@ -256,7 +256,10 @@ export function prepare(
   if (key === 'snapPoint' && !options.snapPoints?.includes(next)) return
   if (key === 'width' && (next <= 0 || next < options.minWidth || next > options.maxWidth)) return
   if (kind.startsWith('color-') && key === 'value' && next !== null && !parseColor(next)) return
-  if (temporal(kind) && !acceptsTemporal(kind, options, key!, next)) return
+  if (temporal(kind)) {
+    const accepted = acceptsTemporal(kind, options, key!, next)
+    if (accepted !== true) return typeof accepted === 'string' ? accepted : undefined
+  }
   if (kind === 'pagination') {
     const pages = options.totalPages ?? Math.ceil(options.itemCount / state.pageSize)
     if (next < 1 || (key === 'value' && next > pages)) return

@@ -51,7 +51,7 @@ export function acceptsTemporal(
         v.end.length === 5 &&
         v.start < v.end,
     )
-  const accepts = (value: string) => {
+  const accepts = (value: string, anchor: string | null = null) => {
     const unit: DateFieldKind =
       kind.startsWith('date-time') || (kind === 'scheduler' && isValidDateTime(value))
         ? 'datetime'
@@ -75,27 +75,24 @@ export function acceptsTemporal(
       )
         return false
     }
-    return !(options.isDateDisabled?.(value) || options.isDateUnavailable?.(value))
+    return !(options.isDateDisabled?.(value) || options.isDateUnavailable?.(value, anchor))
   }
   if (options.multiple)
     return (
       Array.isArray(next) &&
       (!options.required || next.length > 0) &&
-      next.every(accepts) &&
+      next.every((value) => accepts(value)) &&
       new Set(next).size === next.length
     )
   if (next === null) return !options.required
   if (!kind.includes('range') && kind !== 'scheduler' && options.selectionMode !== 'range')
     return accepts(next)
   const { start, end } = next
-  if (
-    !accepts(start) ||
-    !accepts(end) ||
-    start > end ||
-    start.length !== end.length ||
-    (kind === 'scheduler' && start === end)
-  )
-    return false
+  if (!accepts(start)) return 'Choose a valid, available start.'
+  if (!accepts(end, start))
+    return isValidDate(end) ? `Choose another end. ${end} is unavailable.` : 'Choose a valid, available end.'
+  if (start > end || start.length !== end.length || (kind === 'scheduler' && start === end))
+    return 'Choose an end after the start with the same precision.'
   if (
     isValidDate(start) &&
     isValidDate(end) &&
@@ -105,7 +102,7 @@ export function acceptsTemporal(
     for (let count = 0; day < end; count++) {
       if (count >= 3660) return false
       day = addDays(day, 1)
-      if (!accepts(day)) return false
+      if (day !== end && !accepts(day, start)) return `Choose a range without ${day}. It is unavailable.`
     }
   }
   return true
