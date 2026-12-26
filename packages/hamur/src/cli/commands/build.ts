@@ -288,6 +288,7 @@ async function buildOnce(
       await writeDockerFiles(hamur.options.rootDir, docker, out.line, {
         http3: flag(process.env, "HAMUR_HTTP3", hamur.options.server.http3),
         https: configuresHttps(hamur.options.server.https),
+        outputDir: slashPath(outputDir),
       })
     if (values.archive) {
       const { file, size } = await archiveOutput(hamur.options.outputDir)

@@ -1,4 +1,4 @@
-import { join } from "node:path"
+import { join, posix } from "node:path"
 import { getPreset } from "../presets/index.ts"
 import { lockfileIn } from "./lockfile.ts"
 import { CliError } from "./types.ts"
@@ -22,6 +22,8 @@ export interface DockerOptions {
   https?: boolean
   /** The lockfile beside `package.json`; Bun installs from another package manager's too. */
   lockfile?: string
+  /** `outputDir` from the app root, with `/` separators. */
+  outputDir?: string
 }
 
 /** The server serves TLS from `server.https`, or from `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` in the container; the check follows the first. */
@@ -48,7 +50,7 @@ export const probe = (runtime: DockerRuntime, https = false) =>
 /** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
 export function dockerfile(
   runtime: DockerRuntime,
-  { http3 = false, https = false, lockfile = "bun.lock" }: DockerOptions = {},
+  { http3 = false, https = false, lockfile = "bun.lock", outputDir = ".output" }: DockerOptions = {},
 ): string {
   return `FROM oven/bun:1.5 AS build
 WORKDIR /app
@@ -61,7 +63,7 @@ FROM ${RUN_IMAGE[runtime]}
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
-COPY --from=build --chown=${runtime}:${runtime} /app/.output ./.output
+COPY --from=build --chown=${runtime}:${runtime} ${posix.join("/app", outputDir)} ./.output
 USER ${runtime}
 EXPOSE 3000
 ${http3 && runtime === "bun" ? "EXPOSE 3000/udp\n" : ""}HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ${probe(runtime, https)}
@@ -69,8 +71,8 @@ CMD ["${runtime}", ".output/server/index.mjs"]
 `
 }
 
-export const DOCKERIGNORE = `node_modules
-.output
+export const dockerignore = (outputDir = ".output") => `node_modules
+${outputDir}
 .hamur
 .git
 .env*
@@ -88,7 +90,7 @@ export async function writeDockerFiles(
   const lockfile = (await lockfileIn(root))?.lockfile
   for (const [name, content] of [
     ["Dockerfile", dockerfile(runtime, { ...options, ...(lockfile ? { lockfile } : {}) })],
-    [".dockerignore", DOCKERIGNORE],
+    [".dockerignore", dockerignore(options.outputDir)],
   ] as const) {
     const file = Bun.file(join(root, name))
     if (await file.exists()) {
