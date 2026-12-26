@@ -44,6 +44,13 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
     browserTest("a load island hydrates and an only island mounts over its fallback at once", target, async (page) => {
       await page.gotoScriptFree("/directives")
       await waitHydrated(page, "eager")
+      if (library === "react") {
+        const ids = await page.evaluate<string[]>(`(() => {
+          const {renderId, clickId} = document.getElementById("eager").dataset
+          return [renderId, clickId]
+        })()`)
+        expect(ids).toEqual(["_i0R_2_", "_i0R_2_"])
+      }
       await waitHydrated(page, "only")
       expect(await page.evaluate<boolean>(`document.getElementById("only-fallback") === null`)).toBe(true)
       expect(requested(page, chunkURL("Eager"))).toBe(true)

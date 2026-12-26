@@ -1,4 +1,5 @@
-import { createElement, type ReactElement, type ReactNode } from "react"
+import { createElement, type Provider, type ReactElement, type ReactNode } from "react"
+import { jsx, jsxs } from "react/jsx-runtime"
 import type { Head } from "hamur/app"
 import type {
   ClientContext,
@@ -81,6 +82,11 @@ export interface RootParts {
   initialError: ErrorSource["initial"]
 }
 
+/** The JSX runtime can take ownership of these fresh props. Keep user props on createElement. */
+export function provide<T>(provider: Provider<T>, value: NoInfer<T>, children: ReactNode): ReactElement {
+  return jsx(provider, { value, children })
+}
+
 /** The contexts of a root around `children`; a page and an island give the same tree, which `useId` counts on. */
 export function rootElement(
   ctx: Source,
@@ -90,46 +96,47 @@ export function rootElement(
   const error: ErrorSource = { store: ctx.app.error, initial: initialError }
   const route = routeValue(ctx)
   const search = searchStoreOf(ctx.app, route.search, router)
-  const page = createElement(LevelsContext.Provider, { value: levelsOf(ctx) }, children)
-  return createElement(
+  const page = provide(LevelsContext.Provider, levelsOf(ctx), children)
+  return provide(
     RouteContext.Provider,
-    { value: route },
-    createElement(
-      SearchContext.Provider,
-      { value: search.store },
-      // Keep the sibling position React counts for useId. Effects only run in a browser.
-      typeof window === "undefined" ? null : createElement(SearchCommit, { commit: search.commit }),
-      createElement(
-        RouterContext.Provider,
-        { value: router },
-        createElement(
-          ErrorContext.Provider,
-          { value: error },
-          createElement(
-            HeadContext.Provider,
-            { value: head },
-            createElement(
-              StateContext.Provider,
-              { value: ctx.app.state },
-              createElement(
-                AppContextContext.Provider,
-                { value: ctx.app },
-                createElement(
-                  SubmittedContext.Provider,
-                  { value: { handlerState: ctx.payload?.handlerState } },
-                  createElement(
-                    NavigationContext.Provider,
-                    { value: navigationOf(ctx.navigator) },
-                    createElement(
-                      BaseURLContext.Provider,
-                      { value: ctx.baseURL ?? "/" },
-                      createElement(
-                        HrefContext.Provider,
-                        { value: ctx.href },
-                        createElement(
-                          LayoutContext.Provider,
-                          { value: layout },
-                          createElement(MarkdownPageContext.Provider, { value: markdownPage }, page),
+    route,
+    jsxs(SearchContext.Provider, {
+      value: search.store,
+      children: [
+        // Keep the sibling position React counts for useId. Effects only run in a browser.
+        typeof window === "undefined" ? null : createElement(SearchCommit, { commit: search.commit }),
+        provide(
+          RouterContext.Provider,
+          router,
+          provide(
+            ErrorContext.Provider,
+            error,
+            provide(
+              HeadContext.Provider,
+              head,
+              provide(
+                StateContext.Provider,
+                ctx.app.state,
+                provide(
+                  AppContextContext.Provider,
+                  ctx.app,
+                  provide(
+                    SubmittedContext.Provider,
+                    { handlerState: ctx.payload?.handlerState },
+                    provide(
+                      NavigationContext.Provider,
+                      navigationOf(ctx.navigator),
+                      provide(
+                        BaseURLContext.Provider,
+                        ctx.baseURL ?? "/",
+                        provide(
+                          HrefContext.Provider,
+                          ctx.href,
+                          provide(
+                            LayoutContext.Provider,
+                            layout,
+                            provide(MarkdownPageContext.Provider, markdownPage, page),
+                          ),
                         ),
                       ),
                     ),
@@ -139,7 +146,7 @@ export function rootElement(
             ),
           ),
         ),
-      ),
-    ),
+      ],
+    }),
   )
 }

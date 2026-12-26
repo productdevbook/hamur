@@ -4,7 +4,7 @@ import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, SLOT_ELEMENT, emptyServerHTML, islandHref, routeStateOf, setServerHTML } from "hamur/adapter"
 import { EntryContext, OutletContext, SlotsContext } from "./contexts.ts"
 import { HAMUR_E4002 } from "./diagnostics/HAMUR_E4002.ts"
-import { rootElement, type Source } from "./root.ts"
+import { provide, rootElement, type Source } from "./root.ts"
 
 const ISLAND_ENTRY = "island"
 let keptSlot: { __html: string } | undefined
@@ -59,15 +59,15 @@ export function islandElement(
       // The server of a full page has no error store, so an island takes the app's error into its render.
       initialError: routeStateOf({ app, tree }).error,
     },
-    createElement(
+    provide(
       EntryContext.Provider,
-      { value: ISLAND_ENTRY },
-      createElement(
+      ISLAND_ENTRY,
+      provide(
         SlotsContext.Provider,
-        { value: null },
-        createElement(
+        null,
+        provide(
           OutletContext.Provider,
-          { value: null },
+          null,
           createElement(component as ComponentType<Record<string, unknown>>, entryProps),
         ),
       ),
