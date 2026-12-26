@@ -598,6 +598,17 @@ describe('<GridList />', () => {
       expect(row('report')).toHaveFocus()
     })
 
+    it('follows keyed rows reordered below focus', async () => {
+      const { user, setProps } = await render(<Files />)
+
+      await user.tab()
+      await user.keyboard('{ArrowDown}{ArrowUp}')
+      expect(row('report')).toHaveFocus()
+      await setProps({ rows: ['report', 'photo', 'notes', 'budget', 'slides'] })
+      await user.keyboard('{ArrowDown}')
+      expect(row('photo')).toHaveFocus()
+    })
+
     it('lands on disabled rows', async () => {
       const { user } = await render(<Files options={{ disabled: ['notes'] }} />)
 
