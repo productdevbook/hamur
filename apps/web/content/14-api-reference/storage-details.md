@@ -234,7 +234,7 @@ The entry in `wrangler.jsonc` for a `cloudflare-kv` mount:
 ## Server assets
 
 - Files a server reads and never serves by URL go in `server/assets/` of the app and its layers (the app's file wins by path). They are the read-only mount `useStorage("assets:server")`; a module adds `assets:<name>` with `addServerAssets`.
-- A path becomes a key with `/` turned into `:`, so `server/assets/data/a.json` is `data:a.json`.
+- A path becomes a key with `/` turned into `:`, so `server/assets/data/a.json` is `data:a.json`. Use the literal file name in the key, including characters such as `#` or `%`.
 - `getItem` parses a `.json` file, gives other text files as a string and anything else as bytes, `getItemRaw` gives the bytes, and `getMeta` gives `size` and `mtime`.
 - A write throws `TypeError: assets:server is read-only`, and a `storage` mount named `assets:…` fails at load.
 - On `bun`, `node`, `vercel` and `netlify` a file up to 1 MB is inlined in the bundle and a larger one is copied next to it. On `cloudflare` every file is inlined, because the assets binding serves public files and a server asset there would be public; the build warns when the assets pass 32 MiB, half of the 64 MiB a Worker may be.
