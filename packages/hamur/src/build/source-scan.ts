@@ -407,7 +407,7 @@ export interface CallSite {
 }
 
 /** The offset after the `>` that closes the type argument list opening at `open`, or -1; `=>` is an arrow, and brackets inside nest. */
-function typeArgumentsEnd(masked: string, open: number): number {
+export function typeArgumentsEnd(masked: string, open: number): number {
   let angle = 0
   let nest = 0
   for (let i = open; i < masked.length; i++) {
