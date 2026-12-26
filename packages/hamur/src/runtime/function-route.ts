@@ -95,19 +95,27 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 export type QueryRecord = (params: URLSearchParams) => Record<string, string | string[]>
 
-// Only unescaped fields can be read verbatim. Bound the temporary split array even for runs of "&".
+// Read short, unescaped fields directly. Leave decoding and long queries to the platform.
 function plainQuery(text: string): Record<string, string | string[]> | undefined {
   if (text.length > 1024 || /[^a-zA-Z0-9._~=&-]/.test(text)) return
   const fields: Record<string, string | string[]> = {}
-  for (const field of text.split("&")) {
-    if (!field) continue
-    const equal = field.indexOf("=")
-    const key = equal < 0 ? field : field.slice(0, equal)
-    const value = equal < 0 ? "" : field.slice(equal + 1)
-    if (!(key in fields)) fields[key] = value
-    else {
-      // Leave inherited names to the reader that defines own properties.
-      if (!Object.hasOwn(fields, key)) return
+  for (let start = 0; start < text.length;) {
+    let end = text.indexOf("&", start)
+    if (end < 0) end = text.length
+    if (start === end) {
+      start++
+      continue
+    }
+    // Stop at this field's boundary even when a run of flags has no equals sign.
+    let equal = start
+    while (equal < end && text.charCodeAt(equal) !== 61) equal++
+    const key = text.slice(start, equal)
+    const value = equal === end ? "" : text.slice(equal + 1, end)
+    start = end + 1
+    if (!Object.hasOwn(fields, key)) {
+      if (key in fields) return
+      fields[key] = value
+    } else {
       const previous = fields[key]!
       if (typeof previous === "string") fields[key] = [previous, value]
       else previous.push(value)
