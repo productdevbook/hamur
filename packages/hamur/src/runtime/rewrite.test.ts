@@ -593,3 +593,16 @@ test("a rewrite after a request step consumed the raw body fails instead of send
   expect((await get("/start", { method: "POST", body: "x" })).status).toBe(500)
   expect(ran).toEqual([])
 })
+
+test("the redirect loop guard of a rewritten page compares with the URL asked for, not with the target", async () => {
+  const { get } = setup({
+    routes: [
+      guarded("catalog", "/catalog", () => redirect("/catalog")),
+      guarded("offers", "/offers", () => redirect("/promo")),
+    ],
+    routeRules: { "/sale": { rewrite: "/catalog" }, "/promo": { rewrite: "/offers" } },
+  })
+  const moved = await get("/sale", html)
+  expect([moved.status, moved.headers.get("location")]).toEqual([302, "/catalog"])
+  expect((await get("/promo", html)).status).toBe(500)
+})
