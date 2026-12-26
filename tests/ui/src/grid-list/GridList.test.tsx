@@ -2378,6 +2378,19 @@ describe('<GridList />', () => {
   })
 
   describe('announcements', () => {
+    it('stays silent when the app refuses a controlled selection', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Files rootProps={{ selectable: true, value: 'report', onValueChange }} />,
+      )
+
+      await user.click(content('notes'))
+      await settle()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(selected()).toEqual(['report'])
+      expect(announced()).toBe('')
+    })
+
     it('announces the remaining selection when a disabled row stays selected', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(

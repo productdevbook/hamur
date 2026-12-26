@@ -68,6 +68,18 @@ export class RowSelection<Reason> {
     return isListboxItemSelected(params.getValue(), value, params.multiple, params.comparer)
   }
 
+  private announceChange(next: unknown, event: RowSelectionEvent) {
+    const announce = () => {
+      const params = this.getParams()
+      if (!isSelectedValueDirty(next, params.getValue(), params.comparer)) {
+        params.announce(event)
+        return true
+      }
+      return false
+    }
+    if (!announce()) queueMicrotask(announce)
+  }
+
   /**
    * Selects or toggles one row and makes it the anchor. `silent` skips the announcement;
    * `clearSingle` lets a single selection be cleared by toggling its selected row.
@@ -109,7 +121,10 @@ export class RowSelection<Reason> {
     const baseValue = toArray(next.value)
     this.anchor = { value, baseValue, lastValue: baseValue }
     if (!options.silent) {
-      params.announce(wasSelected ? { type: 'deselected', value } : { type: 'selected', value })
+      this.announceChange(
+        next.value,
+        wasSelected ? { type: 'deselected', value } : { type: 'selected', value },
+      )
     }
   }
 
@@ -133,7 +148,7 @@ export class RowSelection<Reason> {
     })
     if (params.commit(next, reason, event)) {
       anchor.lastValue = next
-      params.announce({ type: 'selectedCount', count: next.length })
+      this.announceChange(next, { type: 'selectedCount', count: next.length })
     }
   }
 
@@ -155,11 +170,11 @@ export class RowSelection<Reason> {
     }
     this.anchor = null
     if (next.length === 0) {
-      params.announce({ type: 'clearedAll' })
+      this.announceChange(next, { type: 'clearedAll' })
     } else if (next.length < value.length) {
-      params.announce({ type: 'selectedCount', count: next.length })
+      this.announceChange(next, { type: 'selectedCount', count: next.length })
     } else {
-      params.announce({ type: 'selectedAll', count: next.length })
+      this.announceChange(next, { type: 'selectedAll', count: next.length })
     }
   }
 }
