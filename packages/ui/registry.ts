@@ -2032,6 +2032,12 @@ export const registry: RegistryEntry[] = [
     parts: ['section', 'list', 'item', 'bubble'],
   }),
   styleItem({
+    name: 'announcement-banner',
+    title: 'Announcement Banner',
+    base: true,
+    parts: ['region', 'item', 'close', 'status'],
+  }),
+  styleItem({
     name: 'infinite-scroll',
     title: 'Infinite Scroll',
     version: '0.1.0',
