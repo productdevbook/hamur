@@ -36,3 +36,37 @@ test("getCachedData gets the app itself, the key and the cause", () => {
     ])
   }
 })
+
+test("a watch refreshes once for changed inputs unless the new key started its own read", () => {
+  const changed = built.asyncDataWatch()
+  expect(changed("a", [1], true)).toBe(false)
+  expect(changed("b", [2], true)).toBe(false)
+  expect(changed("b", [3], true)).toBe(true)
+  expect(changed("c", [3], false)).toBe(false)
+  expect(changed("d", [4], false)).toBe(true)
+  expect(changed("d", [4], false)).toBe(false)
+})
+
+test("each input gets a fresh slot while a previous run keeps its own handler", () => {
+  let input = "first"
+  const slots = built.asyncDataSlot(() => {
+    const values = new Map<string, string>()
+    return {
+      keyOf() {
+        values.set(input, input)
+        expect(values.size).toBe(1)
+        return input
+      },
+      handlerFor(key) {
+        const value = values.get(key)
+        return () => value
+      },
+    }
+  })
+  slots.keyOf()
+  const first = slots.handlerFor()
+  input = "second"
+  slots.keyOf()
+  expect(slots.handlerFor()({} as never)).toBe("second")
+  expect(first({} as never)).toBe("first")
+})

@@ -31,6 +31,8 @@ import {
   fetchSlots,
   handlerSlots,
   askCached,
+  asyncDataSlot,
+  asyncDataWatch,
   keepCached,
   refreshCached,
   valueOf,
@@ -117,7 +119,8 @@ export function useAsyncData(...args: unknown[]): UseAsyncDataResult<any, any> {
   const options = given ?? {}
   if (!isHandlerReference(first))
     return keyedAsyncData(first as string | Accessor<string>, () => second as AsyncDataHandler<unknown>, options)
-  const { keyOf, handlerFor } = handlerSlots<unknown>(useHeldApp(), first as HandlerReference, second)
+  const app = useHeldApp()
+  const { keyOf, handlerFor } = asyncDataSlot(() => handlerSlots<unknown>(app, first as HandlerReference, second))
   return keyedAsyncData(keyOf, handlerFor, options)
 }
 
@@ -184,10 +187,15 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     }
   })
   if (watch && watch.length) {
+    const changed = asyncDataWatch()
+    let previous: string | undefined
     createEffect(
-      () => watch.map((source) => source()),
-      () => void again("watch"),
-      { defer: true },
+      () => ({ key: active(), values: watch.map((source) => source()) }),
+      ({ key, values }) => {
+        const refresh = changed(key, values, entry.status === "pending") || previous === key
+        previous = key
+        if (refresh) void again("watch")
+      },
     )
   }
   if (isServer && entry.status === "pending") markWaiting(store)
@@ -274,7 +282,8 @@ function fetchWith<T, R, K extends keyof T & string, D>(
     getCachedData,
     ...rest
   } = options
-  const { keyOf, handlerFor } = fetchSlots<R>(url, rest, client ?? useHeldApp().fetch, key)
+  const fetcher = client ?? useHeldApp().fetch
+  const { keyOf, handlerFor } = asyncDataSlot(() => fetchSlots<R>(url, rest, fetcher, key))
   return keyedAsyncData<T, R, K, D>(keyOf, handlerFor, {
     server,
     lazy,
