@@ -706,7 +706,8 @@ export async function resolveSearch(
   caught?: BoundaryCatch,
 ): Promise<ResolvedRoute> {
   const { route, failed } = await resolveParams(given, modules, caught)
-  return failed ? route : searchOutputs(route, modules, caught)
+  if (failed && !caught?.failure?.index) return route
+  return searchOutputs(route, failed ? modules.slice(0, caught?.failure?.index) : modules, caught)
 }
 
 /** `route` with the outputs of the search schemas of its chain, as `resolveSearch` gives them, and its params as they are. */
