@@ -468,6 +468,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       const ref = refs.get(item.instance)!
       const offset = index === start ? (resume?.offset ?? 0) : 0
       if (entries.length >= 25) return more(ref, offset)
+      const press: string[] = []
       const parts: AgentPart[] = []
       const matched: string[] = []
       const choices: AgentChoice[] = []
@@ -484,7 +485,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
             ? { person: policy(name)?.person }
             : {}),
         actions: actionsOf(item).map((a) => a.name),
-        press: pressesOf(item).map(pressName),
+        press,
         parts,
         ...(items ? { items: matched } : {}),
         ...(options?.length ? { choices } : {}),
@@ -496,6 +497,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
       size += base
       let indexInEntry = 0
       function* details() {
+        for (const p of pressesOf(item)) yield { press: pressName(p) }
         if (options) yield* options
         yield* partsOf(item)
         if (items) yield* items
@@ -513,6 +515,7 @@ export function createBridge({ reader, allow, timeout = 30_000 }: BridgeOptions)
         }
         size += count
         if (typeof value === 'string') matched.push(value)
+        else if ('press' in value) press.push(value.press)
         else if ('key' in value) choices.push(value)
         else parts.push(value)
       }
