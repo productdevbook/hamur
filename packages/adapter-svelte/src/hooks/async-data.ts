@@ -31,12 +31,14 @@ import {
   fetchSlots,
   handlerSlots,
   askCached,
+  asyncDataSlot,
+  asyncDataWatch,
   keepCached,
   refreshCached,
   valueOf,
   asyncDataOf,
 } from "hamur/adapter"
-import { watch, watchPre } from "../effect.svelte.ts"
+import { watchPre, watchSources } from "../effect.svelte.ts"
 import { NEVER_HYDRATED_KEY } from "../contexts.ts"
 import { useHeldApp } from "./held-app.ts"
 
@@ -121,7 +123,8 @@ export function useAsyncData(...args: unknown[]): UseAsyncDataResult<any, any> {
   const options = given ?? {}
   if (!isHandlerReference(first))
     return keyedAsyncData(first as string | (() => string), () => second as AsyncDataHandler<unknown>, options)
-  const { keyOf, handlerFor } = handlerSlots<unknown>(useHeldApp(), first as HandlerReference, second)
+  const app = useHeldApp()
+  const { keyOf, handlerFor } = asyncDataSlot(() => handlerSlots<unknown>(app, first as HandlerReference, second))
   return keyedAsyncData(keyOf, handlerFor, options)
 }
 
@@ -162,7 +165,8 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   const again = (cause: GetCachedDataCause) =>
     refreshCached(app, active, handlerFor(active), settings, getCachedData, cause)
   let active = valueOf(key)
-  if (initial(active).status === "pending" && isServer) markWaiting(store)
+  let started = initial(active).status === "pending"
+  if (started && isServer) markWaiting(store)
   const hold = (name: string) => (isServer ? () => {} : store.subscribe(name, () => {}))
   let held = hold(active)
   let unhook = store.onRefresh(active, () => again("refresh:hook"))
@@ -196,7 +200,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
       const next = key()
       if (next === active) return
       active = next
-      untrack(() => initial(next))
+      started = untrack(() => initial(next)).status === "pending"
       const previous = held
       held = hold(next)
       unhook()
@@ -206,11 +210,9 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     })
   }
   if (sources && sources.length) {
-    let first = true
-    watch(() => {
-      for (const source of sources) source()
-      if (first) first = false
-      else void again("watch")
+    const changed = asyncDataWatch()
+    watchSources(sources, (values) => {
+      if (changed(valueOf(key), [values], started)) untrack(() => void again("watch"))
     })
   }
   const refresh = () => again("refresh:manual")
@@ -304,7 +306,8 @@ function fetchWith<T, R, K extends keyof T & string, D>(
     getCachedData,
     ...rest
   } = options
-  const { keyOf, handlerFor } = fetchSlots<R>(url, rest, client ?? useHeldApp().fetch, key)
+  const fetcher = client ?? useHeldApp().fetch
+  const { keyOf, handlerFor } = asyncDataSlot(() => fetchSlots<R>(url, rest, fetcher, key))
   return keyedAsyncData<T, R, K, D>(keyOf, handlerFor, {
     server,
     lazy,

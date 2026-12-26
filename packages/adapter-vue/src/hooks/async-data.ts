@@ -218,22 +218,6 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   let unhook = scoped ? store.onRefresh(active.value, () => again("refresh:hook")) : () => {}
   let disposed = false
   if (scoped) onScopeDispose(() => ((disposed = true), unsubscribe(), unhook()))
-  if (typeof key !== "string") {
-    watch(
-      () => toValue(key),
-      (next, previous) => {
-        unsubscribe()
-        unhook()
-        entry = first(next)
-        if (scoped) {
-          unsubscribe = store.subscribe(next, changed)
-          unhook = store.onRefresh(next, () => again("refresh:hook"))
-        }
-        active.value = next
-        if (previous !== next) release?.(previous)
-      },
-    )
-  }
   const snapshot = computed<AsyncDataEntry<T>>(() => {
     void changes.value
     return store.get<T>(active.value) ?? entry
@@ -253,7 +237,25 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
       hold?.()
     }
   }
-  if (Array.isArray(sources) && sources.length) watch(sources, () => void again("watch"))
+  const watched = sources || []
+  if (typeof key !== "string" || watched.length) {
+    watch([() => toValue(key), ...watched] as const, ([next, ...values], [previous, ...before]) => {
+      if (next === previous) {
+        void again("watch")
+        return
+      }
+      unsubscribe()
+      unhook()
+      entry = first(next)
+      if (scoped) {
+        unsubscribe = store.subscribe(next, changed)
+        unhook = store.onRefresh(next, () => again("refresh:hook"))
+      }
+      active.value = next
+      release?.(previous)
+      if (entry.status !== "pending" && values.some((value, i) => !Object.is(value, before[i]))) void again("watch")
+    })
+  }
   const refresh = () => again("refresh:manual")
   const result: UseAsyncDataResult<PickFrom<T, K>, D> = {
     data: computed(() => {
