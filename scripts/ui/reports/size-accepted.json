@@ -3683,5 +3683,10 @@
     "decision": "819",
     "from": 24985,
     "to": 25235
+  },
+  "next-react/wheel-picker": {
+    "decision": "819",
+    "from": 22970,
+    "to": 23203
   }
 }
