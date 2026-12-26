@@ -903,6 +903,19 @@ test("with --debug a scan error in a running dev server prints its stack", async
   )
 }, 60_000)
 
+test("a server island added while hamur dev runs is served", async () => {
+  const { root, base, output } = await start({
+    "hamur.config.ts": `import { defineConfig } from "hamur"\nexport default defineConfig(() => ({ framework: "html", islands: true }))\n`,
+  })
+  await Bun.write(join(root, "app/server-islands/Cart.ts"), `export default () => "<p>your cart</p>";\n`)
+  await until(
+    () => fetch(`${base}/_hamur/islands/Cart`).then((response) => response.text()),
+    (text) => text.includes("your cart"),
+    "the new server island",
+    output,
+  )
+}, 60_000)
+
 test("a busy --port is a one-line error and exit 1", async () => {
   const held = hold(0)!
   const root = await app({})
