@@ -4,7 +4,12 @@ import type { treeSelectPrimitive as primitive } from '@hamur/ui-dom/tree-select
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-tree-select': RootElement<typeof primitive>
+    'hamur-tree-select': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-tree-select-tree': PartElementOf<typeof primitive, 'tree'>
     'hamur-tree-select-item': PartElementOf<typeof primitive, 'item'>
     'hamur-tree-select-item-content': PartElementOf<typeof primitive, 'itemContent'>

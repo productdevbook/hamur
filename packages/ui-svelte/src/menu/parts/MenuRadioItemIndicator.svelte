@@ -4,7 +4,7 @@
   import { useMenuRadioItemIndicator } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuRadioItemIndicatorProps } from '../types'
 
   let { ref = $bindable(null), keepMounted, ...rest }: MenuRadioItemIndicatorProps & Partial<Omit<SlotPropsOf<typeof primitive, 'radioItemIndicator'>, 'item' | 'disabled' | 'transitionStatus'>> = $props()

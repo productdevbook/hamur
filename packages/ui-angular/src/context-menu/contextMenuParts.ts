@@ -1,5 +1,5 @@
 import { ElementRef, PLATFORM_ID, inject } from '@angular/core'
-import { contextMenuPrimitive } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive } from '@hamur/ui-dom/menu-base'
 import { rootHooks } from '../menu'
 import { tokenOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'

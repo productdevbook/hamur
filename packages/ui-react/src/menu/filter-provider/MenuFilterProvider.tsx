@@ -1,4 +1,5 @@
 'use client'
+import { withMenuFilter } from '@hamur/ui-dom/popups/menuRuntime'
 import * as React from 'react'
 import type { MenuFilterProviderOptions } from './MenuFilterProviderOptions'
 import { MenuFilterProviderContext } from './MenuFilterProviderContext'
@@ -15,7 +16,7 @@ import type { FilterDropdownRoot } from '../../filter-dropdown/root/FilterDropdo
 export function MenuFilterProvider(props: MenuFilterProvider.Props): React.JSX.Element {
   const { children, filter, value, defaultValue, onValueChange, autoHighlight, locale } = props
   const contextValue = React.useMemo(
-    () => ({ options: { filter, value, defaultValue, onValueChange, autoHighlight, locale } }),
+    () => ({ options: withMenuFilter(props) }),
     [filter, value, defaultValue, onValueChange, autoHighlight, locale],
   )
   return (

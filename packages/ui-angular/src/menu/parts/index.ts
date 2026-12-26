@@ -8,7 +8,7 @@ import type {
   SlotPropsOf,
   SlotStateOf,
 } from '@hamur/ui-core/primitive/index'
-import { menuPrimitive as PRIMITIVE } from '@hamur/ui-dom/menu'
+import { menuPrimitive as PRIMITIVE } from '@hamur/ui-dom/menu-base'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { providePrimitive } from '../../internals/primitive'
 import type { PositionerDefaultInputs } from '../../internals/defaultInputs'

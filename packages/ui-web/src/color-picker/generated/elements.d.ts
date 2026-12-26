@@ -4,7 +4,19 @@ import type { colorPickerPrimitive as primitive } from '@hamur/ui-dom/color-pick
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-color-picker': RootElement<typeof primitive>
+    'hamur-color-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
+    'hamur-color-picker-channel-input': HTMLElement & {
+      channel?: import('@hamur/ui-core').ColorChannel
+      step?: number
+      largeStep?: number
+      smallStep?: number
+      format?: Intl.NumberFormatOptions
+    }
     'hamur-color-picker-value': PartElementOf<typeof primitive, 'value'>
     'hamur-color-picker-eye-dropper': PartElementOf<typeof primitive, 'eyeDropper'>
   }

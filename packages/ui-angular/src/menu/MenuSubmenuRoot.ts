@@ -1,5 +1,5 @@
 import { Directive, type OnInit, booleanAttribute, effect, input, output } from '@angular/core'
-import { menuPrimitive } from '@hamur/ui-dom/menu'
+import { menuPrimitive } from '@hamur/ui-dom/menu-base'
 import { providePrimitive } from '../internals/primitive'
 import { injectPopupPart, providePopupRoot } from '../internals/primitive-popup'
 import {

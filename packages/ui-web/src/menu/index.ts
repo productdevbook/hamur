@@ -1,5 +1,5 @@
 import { getFilter } from '@hamur/ui-dom'
-import { createMenuHandle, MenuHandle, menuPrimitive, menuTags } from '@hamur/ui-dom/menu'
+import { createMenuHandle, MenuHandle, menuPrimitive, menuTags } from '@hamur/ui-dom/menu-base'
 import { definePopup } from '../internals/popup'
 import type { PopupEntry } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'

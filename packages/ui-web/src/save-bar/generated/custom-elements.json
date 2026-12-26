@@ -109,6 +109,13 @@
                 "text": "unknown"
               },
               "description": "The name of the Bar and the announced texts, in English by default. An empty text announces\nnothing."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "{ current: import('@hamur/ui-core').SaveBarActions | null }"
+              }
             }
           ],
           "events": []

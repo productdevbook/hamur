@@ -367,7 +367,10 @@
               "name": "actionsRef",
               "via": "prop"
             },
-            "web": null
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
           }
         }
       ],
@@ -1102,13 +1105,6 @@
     }
   ],
   "otherExports": [],
-  "parity": [
-    {
-      "id": "web:Root:actionsRef:missing",
-      "message": "web Root lacks `actionsRef`",
-      "allowed": "A property the element reads as it connects; the manifest declares the primitive's options only.",
-      "tracked": null
-    }
-  ],
+  "parity": [],
   "upstream": []
 }

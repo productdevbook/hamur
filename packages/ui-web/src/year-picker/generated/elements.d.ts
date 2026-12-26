@@ -4,7 +4,12 @@ import type { yearPickerPrimitive as primitive } from '@hamur/ui-dom/year-picker
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-year-picker': RootElement<typeof primitive>
+    'hamur-year-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-year-picker-preset': PartElementOf<typeof primitive, 'preset'>
   }
 }

@@ -1,6 +1,6 @@
 import { dispatchClickWithModifiers, makeEventPreventable, realm } from '@hamur/ui-core'
 import type { AnyInstance, BoundPart, PartHandle, SlotRecord } from '@hamur/ui-core'
-import { afterAnimations } from '../popups/animations'
+import { afterAnimations, onFrame } from '../popups/animations'
 
 type Props = Record<string, unknown>
 
@@ -32,9 +32,7 @@ export const DEFER_PART: unique symbol = Symbol('defer part')
  * its state is `disabled`, as `getButtonProps` did; its keyboard activation is skipped too.
  */
 export const DISABLED_PRESS_TYPES: ReadonlySet<string> = new Set([
-  'click',
-  'keydown',
-  'keyup',
+  ...PRESS,
   'mousedown',
   'pointerdown',
 ])
@@ -140,11 +138,10 @@ export function bindPart(
   const release = handle.retain()
   const record = handle.slot
   const { press, on } = record
-  const cleanups: (() => void)[] = []
+  let cleanups: (() => void)[] | undefined
   let current = props
   let stopLive: (() => void) | undefined
-  const watchers = new Set<() => void>()
-  let watching = false
+  let watchers: Set<() => void> | undefined
   const context: BoundPart = {
     el: element,
     instance,
@@ -162,9 +159,9 @@ export function bindPart(
       return current
     },
     watchProps(fn) {
-      watching = true
-      watchers.add(fn)
-      return () => watchers.delete(fn)
+      unbind.watching = true
+      const set = (watchers ??= new Set()).add(fn)
+      return () => set.delete(fn)
     },
   }
 
@@ -237,10 +234,12 @@ export function bindPart(
     if (event.target !== element) listener(event)
   }
   const removers = slotEventTypes(record).flatMap((type) =>
-    outer ? [add(type, own, true), add(type, descendants, false)] : [add(type, listener, false)],
+    outer ? [add(type, own, true), add(type, descendants, false)] : add(type, listener, false),
   )
 
   const writeLive = () => {
+    if (!record.liveNames.length) return
+    stopLive?.()
     const written: Record<string, string | undefined> = {}
     stopLive = instance.watch((tracker) => {
       const values = handle.live(current, tracker)
@@ -254,60 +253,50 @@ export function bindPart(
       }
     })
   }
-  // Built once the instance is awake: `bind`, the `live` writes and presence.
-  const cancelWake = instance.whenAwake(() => {
-    if (record.liveNames.length) writeLive()
-    if (presence && record.present.length && !record.instant)
-      cleanups.push(bindPresence(handle, element))
-    for (const bind of record.bind) {
-      const cleanup = bind(element, context)
-      if (cleanup) cleanups.push(cleanup)
-    }
-  })
-
   const unbind = (() => {
-    realm.parts.delete(context)
+    if (!realm.parts.delete(context)) return
     cancelWake()
     for (const remove of removers) remove()
     stopLive?.()
-    const pending = cleanups.splice(0)
-    while (pending.length) pending.pop()!()
+    while (cleanups?.length) cleanups.pop()!()
     release()
-  }) as Unbind
+  }) as Unbind & { watching: boolean }
+  unbind.watching = false
   unbind.dispatch = (event) => {
     if (!instance.destroyed) {
       ;(event as { baseUIHandlerPrevented?: boolean }).baseUIHandlerPrevented = false
       run(event)
     }
   }
-  Object.defineProperty(unbind, 'watching', { get: () => watching })
-  realm.parts.set(context, unbind)
   unbind.update = (next) => {
     const changed = current !== next
     current = next
-    if (changed && instance.awake) for (const fn of Array.from(watchers)) fn()
-    if (record.liveNames.length && instance.awake) {
-      stopLive?.()
-      writeLive()
+    if (changed && watchers && instance.awake) {
+      const snapshot = [...watchers]
+      for (const fn of snapshot) fn()
     }
+    if (instance.awake) writeLive()
   }
+  const cancelWake = instance.whenAwake(() => {
+    writeLive()
+    if (presence && record.present.length && !record.instant)
+      cleanups = [bindPresence(handle, element)]
+    for (const bind of record.bind) {
+      const cleanup = bind(element, context)
+      if (cleanup) (cleanups ??= []).push(cleanup)
+    }
+  })
+  realm.parts.set(context, unbind)
   return unbind
 }
 
 /** Enter and exit styles of a part that has `present`, with today's attributes. */
 function bindPresence(handle: PartHandle, element: Element) {
-  const view = element.ownerDocument.defaultView
-  let frame: number | undefined
   let abort: AbortController | undefined
-  const cancelFrame = () => {
-    if (frame !== undefined) view?.cancelAnimationFrame(frame)
-    frame = undefined
-  }
   element.setAttribute(STARTING, '')
-  frame = view?.requestAnimationFrame(() => {
-    frame = undefined
-    element.removeAttribute(STARTING)
-  })
+  const cancelFrame = onFrame(element.ownerDocument.defaultView, () =>
+    element.removeAttribute(STARTING),
+  )
   const release = handle.bindPresence({
     exit() {
       cancelFrame()

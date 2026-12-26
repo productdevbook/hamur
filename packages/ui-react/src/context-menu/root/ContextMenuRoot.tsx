@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu-base'
 import { anchoredPopupParts } from '../../internals/primitive-popup-anchored'
 import type { Menu } from '../../menu'
 import { MenuRootWith } from '../../menu/root/MenuRoot'

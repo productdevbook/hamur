@@ -6,7 +6,10 @@
  * (https://github.com/webcomponents/custom-elements-manifest). The package's own
  * `custom-elements.json` gathers the components' modules.
  */
-import type { OptionDescriptor, OptionDescriptors } from '../../../packages/ui-core/src/primitive/index'
+import type {
+  OptionDescriptor,
+  OptionDescriptors,
+} from '../../../packages/ui-core/src/primitive/index'
 import { isAttributeOption } from '../../../packages/ui-core/src/primitive/options'
 import type { PartsSpec } from '../gen-parts'
 import { ELEMENT_PREFIX } from '../../../packages/ui-web/src/internals/prefix'
@@ -38,6 +41,44 @@ const defaultText = (descriptor: OptionDescriptor) =>
   ['string', 'number', 'boolean'].includes(typeof descriptor.default)
     ? JSON.stringify(descriptor.default)
     : undefined
+
+const picker = new RegExp(
+  `^${ELEMENT_PREFIX}-(?:(?:date|month|year|time)-(?:range-)?picker|week-picker|color-picker|tree-select|cascader)$`,
+)
+
+function webHooks(tag: string): Record<string, string> {
+  const name = tag.slice(ELEMENT_PREFIX.length + 1)
+  if (name === 'field' || name === 'form') {
+    const api =
+      name === 'field'
+        ? "import('@hamur/ui-dom/field').FieldApi"
+        : "import('@hamur/ui-core/form').FormApi"
+    return { actionsRef: `{ current: Pick<${api}, 'validate'> | null }` }
+  }
+  if (name === 'color-picker-channel-input')
+    return {
+      channel: "import('@hamur/ui-core').ColorChannel",
+      step: 'number',
+      largeStep: 'number',
+      smallStep: 'number',
+      format: 'Intl.NumberFormatOptions',
+    }
+  if (name === 'save-bar')
+    return { actionsRef: "{ current: import('@hamur/ui-core').SaveBarActions | null }" }
+  if (name === 'color-picker-area-thumb' || name === 'color-picker-channel-slider-thumb')
+    return {
+      getAriaValueText:
+        "(channel: import('@hamur/ui-core').ColorChannel, color: import('@hamur/ui-core').WorkingColor) => string",
+    }
+  if (picker.test(tag))
+    return {
+      open: 'boolean',
+      onOpenChange: "(open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void",
+      onOpenChangeComplete: '(open: boolean) => void',
+      actionsRef: '{ current: { close(): void; unmount(): void } | null }',
+    }
+  return {}
+}
 
 /** An element's attributes, fields and events in the manifest's terms. */
 function declaration(name: string, tagName: string, descriptors: OptionDescriptors) {
@@ -77,6 +118,24 @@ function declaration(name: string, tagName: string, descriptors: OptionDescripto
           '`event.detail.details.cancel()` keeps the value.',
       })
   }
+  for (const [key, text] of Object.entries(webHooks(tagName))) {
+    members.push({
+      kind: 'field',
+      name: key,
+      type: { text },
+      description: key === 'open' ? 'Initial open state when the popup connects.' : undefined,
+    })
+  }
+  if (picker.test(tagName)) {
+    attributes.push(
+      { name: 'default-open', type: { text: 'boolean' } },
+      { name: 'modal', type: { text: "boolean | 'trap-focus'" } },
+    )
+    events.push({
+      name: 'openchange',
+      type: { text: 'CustomEvent<{ value: boolean; details: ChangeEventDetails }>' },
+    })
+  }
   return { kind: 'class', customElement: true, name, tagName, attributes, members, events }
 }
 
@@ -93,6 +152,9 @@ export function webElements(spec: PartsSpec) {
   const rootSlot = 'root' in tags ? 'root' : spec.web?.rootSlot
   return [
     { slot: rootSlot, name: 'Root', tagName: root },
+    ...(root === `${ELEMENT_PREFIX}-color-picker`
+      ? [{ slot: undefined, name: 'ChannelInput', tagName: root + '-channel-input' }]
+      : []),
     ...partSlots(primitive, tags)
       .filter((slot) => slot !== 'root' && slot !== rootSlot && !inner.has(slot))
       .map((slot) => ({ slot, name: capitalize(slot), tagName: `${parts}-${kebab(slot)}` })),
@@ -105,16 +167,20 @@ export function generateWeb(spec: PartsSpec): Record<string, string> {
   const elements = webElements(spec)
   const imported = spec.primitiveExport ? `${spec.primitiveExport} as primitive` : 'primitive'
   const innerOf = (slot: string | undefined) => (slot ? spec.web?.inner?.[slot] : undefined)
-  const types = elements.map(({ slot, tagName }) => {
+  const types = elements.map(({ slot, tagName, name }) => {
+    const fields = Object.entries(webHooks(tagName)).map(([key, text]) => `${key}?: ${text}`)
+    const hooks = fields.length ? ` & { ${fields.join('; ')} }` : ''
+    if (name === 'ChannelInput') return `    '${tagName}': HTMLElement${hooks}`
     if (slot === undefined || slot === 'root' || slot === spec.web?.rootSlot)
-      return `    '${tagName}': RootElement<typeof primitive>`
+      return `    '${tagName}': RootElement<typeof primitive>${hooks}`
     const inner = innerOf(slot)
     const own = `PartElementOf<typeof primitive, '${slot}'>`
-    return `    '${tagName}': ${inner ? `${own} & PartElementOf<typeof primitive, '${inner}'>` : own}`
+    return `    '${tagName}': ${inner ? `${own} & PartElementOf<typeof primitive, '${inner}'>` : own}${hooks}`
   })
   const declarations = `// Generated by scripts/ui/gen-parts.ts from the primitive; do not edit.
 import type { PartElementOf, RootElement } from '${spec.internals}/primitive'
 import type { ${imported} } from '${spec.primitiveImport}'
+${elements[0].tagName === 'hamur-json-tree-view-group' ? "import type {} from '../../../tree/group/generated/elements'" : ''}
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -130,9 +196,7 @@ ${types.join('\n')}
         path: module,
         declarations: elements.map(({ slot, name, tagName }) =>
           declaration(name, tagName, {
-            ...(slot === undefined || slot === 'root' || slot === spec.web?.rootSlot
-              ? primitive.options
-              : {}),
+            ...(name === 'Root' ? primitive.options : {}),
             ...(slot ? primitive.slots[slot].props : {}),
             ...(innerOf(slot) ? primitive.slots[innerOf(slot)!].props : {}),
           }),
