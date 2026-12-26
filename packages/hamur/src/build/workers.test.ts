@@ -6,6 +6,7 @@ import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../.
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext, type HamurContext } from "./context.ts"
+import { workerModule } from "./query.ts"
 import { devWorkerFile, rewriteWorkers, workerChunkName } from "./workers.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -173,6 +174,35 @@ test("?worker and ?sharedworker are classes over the worker URL in the client; a
   expect(client).toContain(`"/_hamur/${outer}"`)
   expect(client).toContain(`"/_hamur/${inner}"`)
 }, 60_000)
+
+test("shared workers preserve string names and inline constructors reuse one lazy URL", async () => {
+  const { hamur, root } = await rewriting()
+  class Connection {
+    readonly url: string
+    readonly options: object
+    constructor(url: string, options: object) {
+      this.url = url
+      this.options = options
+    }
+  }
+  for (const query of ["sharedworker", "sharedworker&inline", "worker&inline"]) {
+    const code = workerModule(hamur, join(root, "app/workers/w.ts"), query, "client")
+    let created = 0
+    const Start = new Function("SharedWorker", "Worker", "URL", code.replace("export default", "return"))(
+      Connection,
+      Connection,
+      { createObjectURL: () => `blob:${++created}` },
+    ) as new (options: string | object) => Connection
+    expect(created).toBe(0)
+    const shared = query.startsWith("sharedworker")
+    const first = new Start(shared ? "one" : { name: "one" })
+    const second = new Start({ name: "two", credentials: "include" })
+    expect(first.options).toEqual({ type: "module", name: "one" })
+    expect(second.options).toEqual({ type: "module", name: "two", credentials: "include" })
+    expect(first.url).toBe(second.url)
+    expect(created).toBe(query.endsWith("&inline") ? 1 : 0)
+  }
+})
 
 test("a cycle of workers fails with the chain of files", async () => {
   const { root } = await app({
