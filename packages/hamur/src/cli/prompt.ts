@@ -40,17 +40,18 @@ type Key = "up" | "down" | "enter" | "space" | "cancel" | "other" | (string & {}
 
 const decoder = new TextDecoder()
 
-/** Splits one chunk of terminal input into keys; a chunk may carry several (a paste, or keys typed faster than the read). */
-function keysOf(chunk: Uint8Array | string): Key[] {
-  const text = typeof chunk === "string" ? chunk : decoder.decode(chunk)
+/** The keys of terminal input, which may hold several (a paste, or keys typed faster than the read), and the escape sequence it ends inside of. */
+function keysOf(text: string): { keys: Key[]; rest: string } {
   const keys: Key[] = []
   for (let at = 0; at < text.length; at++) {
     const char = text[at]!
     if (char === "\x1b") {
       const next = text[at + 1]
+      if (next === undefined) return { keys, rest: char }
       if (next === "[" || next === "O") {
         let end = at + 2
         while (end < text.length && !/[\x40-\x7e]/.test(text[end]!)) end++
+        if (end === text.length) return { keys, rest: text.slice(at) }
         const final = text[end]
         keys.push(final === "A" ? "up" : final === "B" ? "down" : "other")
         at = end
@@ -63,7 +64,7 @@ function keysOf(chunk: Uint8Array | string): Key[] {
     else if (char === " ") keys.push("space")
     else keys.push(char)
   }
-  return keys
+  return { keys, rest: "" }
 }
 
 interface Frame<T> {
@@ -98,13 +99,16 @@ async function ask<T>(io: PromptIO, question: Frame<T>): Promise<T> {
   try {
     return await new Promise<T>((resolve, reject) => {
       let settled = false
+      let held = ""
       onEnd = () => {
         if (settled) return
         settled = true
         reject(new PromptCancel())
       }
       onData = (chunk) => {
-        for (const key of keysOf(chunk)) {
+        const { keys, rest } = keysOf(held + (typeof chunk === "string" ? chunk : decoder.decode(chunk)))
+        held = rest
+        for (const key of keys) {
           if (settled) return
           if (key === "cancel") {
             settled = true

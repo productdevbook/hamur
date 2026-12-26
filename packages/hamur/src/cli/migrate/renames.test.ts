@@ -53,3 +53,11 @@ test("nextLinkHref: href of the Link imported from next/link becomes to; another
     'import Link from "next/link";\nimport Other from "./link";\nexport const a = <Link to="/a">A</Link>;\nexport const b = <Other href="/b">B</Other>;\nexport const c = <p>{\'<Link href="/c">\'}</p>;\nexport const d = <Link to="/d" href="/e" />;\n',
   )
 })
+
+test("nextLinkHref: a Link in a string is left, also after a closing tag on its line", () => {
+  const source =
+    'import Link from "next/link";\nexport const a = <p><b>x</b><Link href="/a">A</Link>{\'<Link href="/c">\'}</p>;\n'
+  expect(apply(nextLinkHref, "app/a.tsx", source)).toBe(
+    'import Link from "next/link";\nexport const a = <p><b>x</b><Link to="/a">A</Link>{\'<Link href="/c">\'}</p>;\n',
+  )
+})

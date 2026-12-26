@@ -91,6 +91,17 @@ describe("select, multiselect and confirm", () => {
     expect(await answer).toBe("html")
   })
 
+  test("an arrow key that comes in two chunks is read", async () => {
+    const { input, io } = terminal()
+    const answer = select(io, {
+      message: "Library",
+      flag: "--framework",
+      choices: [{ value: "react" }, { value: "vue" }, { value: "html" }],
+    })
+    input.send("\x1b", "[B", "\x1b[", "B", ENTER)
+    expect(await answer).toBe("html")
+  })
+
   test("multiselect toggles with Space and returns the picked values in list order", async () => {
     const { input, io } = terminal()
     const answer = multiselect(io, {
