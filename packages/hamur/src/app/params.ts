@@ -45,3 +45,21 @@ export function inMatcherOrder<T>(
   const key = (item: T) => Object.values(names(item) ?? {}).join(",")
   return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
 }
+
+/** `app.caseSensitive` and `app.trailingSlash: "strict"`. */
+export interface RouteMatching {
+  caseSensitive: boolean
+  strict: boolean
+}
+
+export let matching: RouteMatching = { caseSensitive: true, strict: false }
+
+/** Set by `createAppHandler` and the client `start` before they build a table; every page table built after it matches so. */
+export function setRouteMatching({
+  caseSensitive = true,
+  trailingSlash,
+}: { caseSensitive?: boolean; trailingSlash?: string } = {}): void {
+  matching = { caseSensitive, strict: trailingSlash === "strict" }
+}
+
+export const strictMismatch = (path: string, strict: boolean) => strict && path.length > 1 && path.endsWith("/")
