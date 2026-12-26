@@ -7,6 +7,7 @@ import {
   MalformedPathError,
   parsePagePath,
   parsePattern,
+  splitPath,
 } from "./index.ts"
 
 function routerOf(...patterns: string[]) {
@@ -552,4 +553,18 @@ describe("an optional param before other segments of a page path", () => {
     expect(parsePagePath("/blog/:slug")).toEqual(parsePattern("/blog/:slug"))
     expect(() => parsePattern("/:lang?/about")).toThrow(InvalidPatternError)
   })
+})
+
+test("splitting a path removes at most one slash at either end", () => {
+  for (const [path, parts] of [
+    ["", []],
+    ["/", []],
+    ["//", []],
+    ["///", ["", ""]],
+    ["a/", ["a"]],
+    ["//a///b//", ["", "a", "", "", "b", ""]],
+    ["/a/%2F/", ["a", "%2F"]],
+  ] as const) {
+    expect(splitPath(path)).toEqual([...parts])
+  }
 })
