@@ -70,6 +70,20 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
         },
       )
 
+    if (["solid", "svelte", "vue"].includes(library))
+      browserTest("a client-mounted greeting follows changed props", target, async (page) => {
+        await page.goto("/")
+        await waitText(page, "user", "Signed in as Ada")
+        await page.evaluate('document.getElementById("to-greeting").click()')
+        await waitText(page, "greeting", "Hello Grace")
+        await page.click("Change greeting")
+        await waitText(page, "greeting", "Hello Ada")
+        const requests = islandRequests(page, "Greeting")
+        expect(requests).toHaveLength(2)
+        expect(new URL(requests[1]!).searchParams.has("props")).toBe(true)
+        expect(page.problems()).toEqual([])
+      })
+
     browserTest(
       "sealed props: a server render sends p, and the island renders with the props it was given",
       target,
@@ -77,6 +91,12 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
         await page.goto("/greeting")
         await waitText(page, "greeting", "Hello Grace")
         expect(await text(page, "greeting-fallback")).toBeNull()
+        if (["solid", "svelte", "vue"].includes(library)) {
+          await page.click("Change greeting")
+          await page.waitForText("Selected Ada")
+          expect(await text(page, "greeting")).toBe("Hello Grace")
+          expect(islandRequests(page, "Greeting")).toHaveLength(1)
+        }
         const [request] = islandRequests(page, "Greeting")
         expect(new URL(request!).searchParams.has("p")).toBe(true)
         expect(new URL(request!).searchParams.has("props")).toBe(false)
