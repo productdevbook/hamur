@@ -97,7 +97,8 @@ export function rootElement(
     createElement(
       SearchContext.Provider,
       { value: search.store },
-      createElement(SearchCommit, { commit: search.commit }),
+      // Keep the sibling position React counts for useId. Effects only run in a browser.
+      typeof window === "undefined" ? null : createElement(SearchCommit, { commit: search.commit }),
       createElement(
         RouterContext.Provider,
         { value: router },
