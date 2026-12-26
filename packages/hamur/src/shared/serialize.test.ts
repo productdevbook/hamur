@@ -759,3 +759,25 @@ test("a payload type name that is not an identifier, a transport entry without e
   )
   expect(() => stringify({ run() {} })).toThrow(/^HAMUR_E2481 Cannot serialize a function at data.run/)
 })
+
+test("deferred plugin values keep their identity as Map keys and in error data", () => {
+  const types = { ...createPayloadTypes(), defer: true }
+  types.reducers.set("Money", moneyTransport.Money!.encode)
+  const price = new Money(5, "USD")
+  const offers = new Map<unknown, unknown>([
+    [price, "sale"],
+    ["regular", price],
+  ])
+  const error = Object.assign(new Error("sold out"), { data: price })
+  const payload = { price, offers, error }
+  const back = parse(stringify(payload, "data", undefined, types), undefined, types) as typeof payload
+  const map = back.offers
+  types.revivers.set("Money", moneyTransport.Money!.decode)
+  reviveDeferred(back, types)
+  expect(back.price).toBeInstanceOf(Money)
+  expect(back.offers).toBe(map)
+  expect(map.get(back.price)).toBe("sale")
+  expect([...map.keys()]).toEqual([back.price, "regular"])
+  expect(map.get("regular")).toBe(back.price)
+  expect(back.error.data).toBe(back.price)
+})
