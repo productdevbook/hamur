@@ -11,7 +11,7 @@ const caughtOnServer = new WeakMap<object, { error: unknown }>()
 const lateOnServer = new WeakMap<object, unknown[]>()
 const fallbackOnServer = new WeakMap<object, Map<string, Fallback>>()
 const shellSent = new WeakSet<object>()
-const reportedOnServer = new WeakSet<object>()
+const reportedOnServer = new WeakMap<object, WeakSet<object>>()
 const reportedOnClient = new WeakSet<object>()
 const lastPrimitive = new WeakMap<object, unknown>()
 
@@ -80,8 +80,10 @@ function reportCaught(
 ): void {
   if (ctx.app.event) {
     if (typeof error === "object" && error !== null) {
-      if (reportedOnServer.has(error)) return
-      reportedOnServer.add(error)
+      let reported = reportedOnServer.get(ctx.app)
+      if (!reported) reportedOnServer.set(ctx.app, (reported = new WeakSet()))
+      if (reported.has(error)) return
+      reported.add(error)
     }
     if (!shellSent.has(ctx.app)) return void caughtOnServer.set(ctx.app, { error })
     const late = lateOnServer.get(ctx.app)
