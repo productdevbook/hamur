@@ -20,8 +20,8 @@ import {
   HAMUR_W2032,
   HAMUR_W2033,
 } from "../../shared/diagnostics/texts/server.ts"
-import { parse, stringify } from "../../shared/serialize.ts"
-import { memoryDriver } from "./drivers/memory.ts"
+import { ambientPayloadTypes, parse, stringify, transport } from "../../shared/serialize.ts"
+import { memoryDriver, memoryStore } from "./drivers/memory.ts"
 import { readFilesAsValues } from "./files.ts"
 import { normalizeKey, underPrefix } from "./keys.ts"
 import { activeTrace, inSpan } from "../telemetry/trace.ts"
@@ -770,7 +770,11 @@ interface Mount {
   /** Set once the mount opens: `encrypt` seals its values. */
   sealed?: boolean
   /** Set when `useStorage` made the mount in memory because nothing named it. */
-  implicit?: boolean
+  implicit?: {
+    counter: ReturnType<typeof memoryStore>["counter"]
+    getItems: Storage["getItems"]
+    driverRead: StorageDriver["getItem"]
+  }
 }
 
 const STORAGE_METHODS = [
@@ -1033,6 +1037,36 @@ export function setStorage(name: string, storage: Storage, driver?: StorageDrive
   if (previous) void retire(previous).catch(() => {})
 }
 
+/** A live, opened implicit mount with the original readers and the built-in payload codec. */
+function implicitMemory(name: string) {
+  const mount = mounts.get(name)
+  const memory = mount?.implicit
+  if (!memory || mount.retired || mount.sealed !== false || !mount.driver || activeTrace()?.span) return
+  if (ambientPayloadTypes() || transport.reducers.size || transport.revivers.size) return
+  if (Object.getOwnPropertyDescriptor(mount.driver, "getItem")?.value !== memory.driverRead) return
+  return { mount, memory }
+}
+
+/** A batch larger than one wave of driver reads must keep its intervening awaits. */
+export function memoryCounters(name: string, keys: string[]): (number | undefined)[] | undefined {
+  if (keys.length > BATCH_CONCURRENCY) return
+  const local = implicitMemory(name)
+  if (!local) return
+  const { mount, memory } = local
+  if (
+    "getItems" in mount.driver! ||
+    Object.getOwnPropertyDescriptor(mount.storage, "getItems")?.value !== memory.getItems
+  )
+    return
+  const values = []
+  for (const key of keys.map(itemKey)) {
+    const value = memory.counter(key)
+    if (value === null) return
+    values.push(value)
+  }
+  return values
+}
+
 const DEFAULT_CACHE_MAX = 10_000
 const DEFAULT_CACHE_MAX_BYTES = 104_857_600
 
@@ -1065,7 +1099,7 @@ export function storageMounts(): string[] {
 /** True when the config, `mountStorage` or the build's default named `name`; a memory mount `useStorage` made for an unknown name does not count. */
 export function namedMount(name: string): boolean {
   const mount = mounts.get(name)
-  return mount ? mount.implicit !== true : defaults.has(name)
+  return mount ? !mount.implicit : defaults.has(name)
 }
 
 /** The memory driver of a default mount on a preset whose file system does not keep files; one `warn` per process and mount. */
@@ -1139,10 +1173,10 @@ export function useStorage<S extends StorageSchema = any>(name: string): Storage
   if (existing) return existing.storage as unknown as Storage<S, "">
   const create = defaults.get(name)
   if (create) return mountStorage(name, create()) as unknown as Storage<S, "">
-  const storage = mountStorage(
-    name,
-    memoryDriver(name === "cache" ? { max: DEFAULT_CACHE_MAX, maxBytes: DEFAULT_CACHE_MAX_BYTES } : {}),
+  const { driver, counter } = memoryStore(
+    name === "cache" ? { max: DEFAULT_CACHE_MAX, maxBytes: DEFAULT_CACHE_MAX_BYTES } : {},
   )
-  mounts.get(name)!.implicit = true
+  const storage = mountStorage(name, driver)
+  mounts.get(name)!.implicit = { counter, getItems: storage.getItems, driverRead: driver.getItem }
   return storage as unknown as Storage<S, "">
 }
