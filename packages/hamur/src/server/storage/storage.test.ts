@@ -3300,6 +3300,44 @@ describe("sqlite driver database", () => {
   })
 })
 
+test("a write or a removal waits for the fallback increment that holds its key", async () => {
+  const inner = memoryDriver()
+  let held: { reading: () => void; released: Promise<void> } | undefined
+  const storage = createStorage({
+    ...inner,
+    increment: undefined,
+    getItem: async (key) => {
+      const value = await inner.getItem(key)
+      const hold = key === "n" ? held : undefined
+      if (hold) {
+        held = undefined
+        hold.reading()
+        await hold.released
+      }
+      return value
+    },
+  })
+  const writes: Array<[() => Promise<unknown>, number | undefined]> = [
+    [() => storage.setItem("n", 0), 0],
+    [() => storage.setItemRaw("n", new TextEncoder().encode("0")), 0],
+    [() => storage.setItems([{ key: "n", value: 0 }]), 0],
+    [() => storage.setItems([{ key: "n", value: undefined }]), undefined],
+  ]
+  for (const [write, expected] of writes) {
+    await storage.setItem("n", 5)
+    const release = Promise.withResolvers<void>()
+    const reading = Promise.withResolvers<void>()
+    held = { reading: reading.resolve, released: release.promise }
+    const counted = storage.increment("n")
+    await reading.promise
+    const written = write()
+    await Bun.sleep(1)
+    release.resolve()
+    await Promise.all([counted, written])
+    expect(await storage.getItem<number>("n")).toBe(expected)
+  }
+})
+
 describe("mounting at run time", () => {
   const disposable = () => {
     const driver = Object.assign(memoryDriver(), { disposed: 0, dispose: async () => void driver.disposed++ })
@@ -3353,6 +3391,29 @@ describe("mounting at run time", () => {
     expect([shared.disposed, other.disposed]).toEqual([1, 1])
     expect(await useStorage("hamur-test-e").getItem("k")).toBeUndefined()
     await unmountStorage("hamur-test-e")
+  })
+
+  test("mounts that share a driver dispose it after the last call of either has settled", async () => {
+    for (const drain of [false, true]) {
+      const release = Promise.withResolvers<void>()
+      const driver = Object.assign(disposable(), {
+        getItem: async () => {
+          await release.promise
+          return undefined
+        },
+      })
+      mountStorage("hamur-test-f", driver)
+      mountStorage("hamur-test-g", driver)
+      const slow = useStorage("hamur-test-g").getItem("slow")
+      const ended = drain
+        ? disposeStorage()
+        : Promise.all([unmountStorage("hamur-test-f"), unmountStorage("hamur-test-g")])
+      await Bun.sleep(0)
+      expect(driver.disposed).toBe(0)
+      release.resolve()
+      await Promise.all([slow, ended])
+      expect(driver.disposed).toBe(1)
+    }
   })
 
   const gated = () => {
