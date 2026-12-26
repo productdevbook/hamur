@@ -804,7 +804,9 @@ export function formatCurrencyInputText(
     config.locale,
     accounting ? { ...config.options, currencySign: 'accounting' } : config.options,
   )
-  const allParts = formatToParts(formatter, number)
+  const allParts = Number.isFinite(Number(number))
+    ? formatToParts(formatter, number)
+    : formatter.formatToParts(BigInt(number.split('.')[0]))
   const parts = dropOutsideCurrency(allParts, config.placement)
   const firstNumber = parts.findIndex((part) => NUMBER_PART_TYPES.has(part.type))
   let lastNumber = firstNumber

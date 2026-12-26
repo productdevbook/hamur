@@ -17,6 +17,7 @@ import {
   tokenFieldPrimitive,
 } from '@hamur/ui-dom/token-field'
 import type { TokenFieldView } from '@hamur/ui-dom/token-field'
+import { textareaContent } from '@hamur/ui-dom/primitive/attributes'
 import { injectKindRoot } from '../combobox/comboboxParts'
 import { applyProps, createAppliedProps, removeListeners } from '../internals/applyProps'
 import { injectFieldContext } from '../internals/fieldContext'
@@ -49,13 +50,11 @@ function injectTokenFieldControl(root: Root, owner: Owner) {
     presence: false,
   })
   effect(() => {
-    const attrs = hidden.attrs() as Record<string, string | undefined>
+    const { value = '', ...attrs } = hidden.attrs() as Record<string, string | undefined>
     const name = field.name() ?? (owner.name() as string | undefined)
     const disabled = Boolean(field.disabled()) || Boolean((root.options!() as Props)['disabled'])
     const own: Props = {}
-    for (const [key, value] of Object.entries(attrs)) {
-      if (key !== 'value') own[key] = value === '' ? true : value
-    }
+    for (const [key, entry] of Object.entries(attrs)) own[key] = entry === '' ? true : entry
     const props: Props = {
       ...field.validation.getValidationProps(disabled, {
         onFocus: () => (instanceOf(root).api as unknown as ComboboxRuntime).focusControl(),
@@ -64,11 +63,10 @@ function injectTokenFieldControl(root: Root, owner: Owner) {
       style: getHiddenInputStyle(name),
       onInvalid: handleHiddenInputInvalid,
     }
-    const value = attrs['value'] ?? ''
     untracked(() => {
       applyProps(element, props, applied)
-      // The server's markup holds the text, and a form's reset restores it.
-      if (element.textContent !== value) element.textContent = value
+      const text = root.server ? textareaContent(value) : value
+      if (element.textContent !== text) element.textContent = text
       if (element.value !== value) element.value = value
       field.validation.inputRef.current = element as unknown as HTMLInputElement
     })

@@ -1,6 +1,7 @@
 import { ElementRef, effect, inject, signal, untracked } from '@angular/core'
 import type { TextareaAutosizeActions } from '@hamur/ui-core'
 import type { Primitive } from '@hamur/ui-core/primitive/index'
+import { textareaContent } from '@hamur/ui-dom/primitive/attributes'
 import { injectModel } from '../internals/instanceModel'
 import { dropAuthoredAttributes } from '../internals/ownAttributes'
 import { injectRoot } from '../internals/primitive'
@@ -42,15 +43,14 @@ export function injectTextareaAutosize(
   })
   const actionsRef = { current: null }
   actions.set(owner, actionsRef)
-  const server = ssr.server
-  const node = server
+  const node = ssr.server
     ? element.appendChild(markAdded(element.ownerDocument.createTextNode('')))
     : null
   let shown = false
   effect(() => {
     const next = text().value
     untracked(() => {
-      if (node) node.data = next
+      if (node) node.data = textareaContent(next)
       else if (!shown && element.defaultValue !== next) element.defaultValue = next
       shown = true
     })

@@ -86,15 +86,18 @@ export type PopupKind = 'dialog' | 'popover' | 'popover in dialog'
 
 export interface InPopupProps extends SearchProps {
   kind: PopupKind
+  hover?: boolean
   onDialogOpenChange?: (open: boolean, details: any) => void
   onPopoverOpenChange?: (open: boolean, details: any) => void
 }
 
 export function InPopup(props: InPopupProps) {
-  const { kind, onDialogOpenChange, onPopoverOpenChange, ...rest } = props
+  const { kind, hover, onDialogOpenChange, onPopoverOpenChange, ...rest } = props
   const popover = (search: React.ReactNode) => (
     <Popover.Root defaultOpen={kind === 'popover'} onOpenChange={onPopoverOpenChange}>
-      <Popover.Trigger data-testid="popover-trigger">Filter</Popover.Trigger>
+      <Popover.Trigger data-testid="popover-trigger" openOnHover={hover}>
+        Filter
+      </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner>
           <Popover.Popup data-testid="popover">{search}</Popover.Popup>
@@ -107,6 +110,7 @@ export function InPopup(props: InPopupProps) {
       <Dialog.Portal>
         <Dialog.Popup data-testid="dialog">
           <Dialog.Title>Find</Dialog.Title>
+          {hover && <button type="button">Other</button>}
           {content}
         </Dialog.Popup>
       </Dialog.Portal>
