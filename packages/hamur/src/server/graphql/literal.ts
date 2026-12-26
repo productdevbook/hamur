@@ -20,7 +20,7 @@ export function literalToJSON(node: ValueNode, variables?: Record<string, unknow
       return null
     case "Variable":
       if (!variables) throw new InputError(`Variable "$${node.name.value}" is not allowed here.`)
-      return variables[node.name.value]
+      return Object.hasOwn(variables, node.name.value) ? variables[node.name.value] : undefined
     case "ListValue":
       return node.values.map((item) => literalToJSON(item, variables) ?? null)
     case "ObjectValue": {
