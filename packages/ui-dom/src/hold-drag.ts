@@ -3,6 +3,49 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { Frame, Timeout } from './popups/timeout'
 import { isTouchLikePointerType } from './press-and-hold'
 
+export class DragOwner extends AbortController {
+  constructor(readonly pointerId: number) {
+    super()
+  }
+
+  owns(event: Pick<PointerEvent, 'pointerId'>) {
+    return event.pointerId === this.pointerId
+  }
+
+  capture(element: Element, cancel: (event: PointerEvent) => void) {
+    const { pointerId, signal } = this
+    element.addEventListener(
+      'lostpointercapture',
+      (event) => {
+        if (event.target === element && this.owns(event as PointerEvent)) cancel(event as PointerEvent)
+      },
+      { signal },
+    )
+    try {
+      element.setPointerCapture(pointerId)
+      signal.onabort = () => {
+        if (element.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId)
+      }
+    } catch {
+      // Synthetic events may have no active pointer.
+    }
+  }
+}
+
+export function followDrag(
+  target: Document | Element | Window,
+  signal: AbortSignal,
+  move: (event: PointerEvent) => void,
+  release: (event: PointerEvent) => void,
+  cancel = release,
+  capture = false,
+) {
+  const options = { signal, capture }
+  target.addEventListener('pointermove', move as EventListener, options)
+  target.addEventListener('pointerup', release as EventListener, options)
+  target.addEventListener('pointercancel', cancel as EventListener, options)
+}
+
 /** A finger that moves farther than this before the hold is over scrolls instead. */
 export const HOLD_DRAG_DISTANCE = 8
 
