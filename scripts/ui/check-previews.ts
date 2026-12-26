@@ -496,6 +496,15 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'timeHeader') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      const stage = await visit(fw, 'scheduler')
+      const first = stage.getByRole('columnheader').first()
+      if (await first.getAttribute('aria-label') !== 'Time' && (await first.innerText()).trim() !== 'Time') failures.push(fw)
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

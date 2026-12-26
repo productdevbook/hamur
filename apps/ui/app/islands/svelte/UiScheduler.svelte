@@ -58,7 +58,7 @@
     {#snippet children(grid)}
       <SchedulerGridHeader class="min-w-4xl">
         <SchedulerGridRow>
-          <SchedulerHeaderCell />
+          <SchedulerHeaderCell aria-label="Time" />
           {#each grid.days as day (day.date)}
             <SchedulerHeaderCell date={day.date} />
           {/each}

@@ -63,7 +63,7 @@ import {
         <ng-template uiSchedulerGridContent let-grid>
           <div uiSchedulerGridHeader class="min-w-4xl">
             <div uiSchedulerGridRow>
-              <div uiSchedulerHeaderCell></div>
+              <div uiSchedulerHeaderCell aria-label="Time"></div>
               @for (day of grid.days; track day.date) {
                 <div uiSchedulerHeaderCell [date]="day.date"></div>
               }

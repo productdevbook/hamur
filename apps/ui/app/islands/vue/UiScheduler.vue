@@ -59,7 +59,7 @@ const eventOf = (id: string) => events.value.find((e) => e.id === id)!
     <SchedulerGrid v-slot="grid" class="max-h-96">
       <SchedulerGridHeader class="min-w-4xl">
         <SchedulerGridRow>
-          <SchedulerHeaderCell />
+          <SchedulerHeaderCell aria-label="Time" />
           <SchedulerHeaderCell v-for="day in grid.days" :key="day.date" :date="day.date" />
         </SchedulerGridRow>
         <SchedulerGridRow>

@@ -59,7 +59,7 @@ export default function SchedulerDemo() {
           <>
             <SchedulerGridHeader className="min-w-4xl">
               <SchedulerGridRow>
-                <SchedulerHeaderCell />
+                <SchedulerHeaderCell aria-label="Time" />
                 {grid.days.map((day) => (
                   <SchedulerHeaderCell key={day.date} date={day.date} />
                 ))}
