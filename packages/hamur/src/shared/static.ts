@@ -192,6 +192,32 @@ export function staticHeaders(path: string, file: StaticFile, assetsPath = "", g
   })
 }
 
+interface FileTemplate {
+  body: StaticFile
+  headers: Headers
+}
+
+interface Embedded {
+  path: string
+  templates: Map<string, FileTemplate>
+}
+
+const embedded = new WeakMap<StaticFile, Embedded>()
+
+/** Only files imported into the executable have stable content. A disk reader may even reuse a mutable metadata object. */
+export function embeddedFile(path: string, meta: Omit<StaticFile, "open">, load: () => Blob): StaticFile {
+  let blob: Blob | undefined
+  const file: StaticFile = {
+    ...meta,
+    open(range) {
+      blob ??= load()
+      return range ? blob.slice(range.start, range.end + 1) : blob
+    },
+  }
+  embedded.set(file, { path, templates: new Map() })
+  return file
+}
+
 /** Answers GET and HEAD for a public file; undefined when the request is not for one. */
 export async function servePublic(
   request: RequestInput,
@@ -213,53 +239,82 @@ export async function servePublic(
 
   let body = file
   let encoding: string | undefined
-  const accepted = new Set(acceptedEncodings(request.headers.get("accept-encoding")).map(([name]) => name))
-  let varies = (file.encodings?.length ?? 0) > 0
-  for (const [name, suffix] of ENCODINGS) {
-    if (encoding) break
-    const wanted = accepted.has(name)
-    if (file.encodings ? !wanted || !file.encodings.includes(name) : varies && !wanted) continue
-    const variant = await read(`${path}${suffix}`)
-    if (!variant) continue
-    varies = true
-    if (wanted) {
-      body = variant
-      encoding = name
+  const listed = file.encodings
+  let varies = (listed?.length ?? 0) > 0
+  if (varies || !listed) {
+    const accepted = acceptedEncodings(request.headers.get("accept-encoding"))
+    for (const [name, suffix] of ENCODINGS) {
+      const wanted = accepted.some(([coding]) => coding === name)
+      if (listed ? !wanted || !listed.includes(name) : varies && !wanted) continue
+      const variant = await read(`${path}${suffix}`)
+      if (!variant) continue
+      varies = true
+      if (wanted) {
+        body = variant
+        encoding = name
+        break
+      }
     }
   }
+
+  const source = embedded.get(file)
+  const templates = source?.path === path && listed && embedded.has(body) ? source.templates : undefined
+  const key = templates ? `${guarded}:${assetsPath !== "" && path.startsWith(assetsPath)}:${encoding ?? ""}` : ""
+  const template = templates?.get(key)
+  if (template?.body === body) return answerFile(request, body, template)
+
   const headers = staticHeaders(path, body, assetsPath, guarded)
   if (varies) headers.set("vary", "Accept-Encoding")
   if (encoding) {
     headers.set("content-encoding", encoding)
     headers.set("etag", `${etagOf(file.etag ? file : body).slice(0, -1)}-${encoding}"`)
   }
-  return answerFile(request, body, headers)
+  if (!templates) return answerFile(request, body, headers)
+  if (!encoding) headers.set("accept-ranges", "bytes")
+  headers.set("content-length", String(body.size))
+  const prepared = { body, headers }
+  templates.set(key, prepared)
+  return answerFile(request, body, prepared)
 }
 
 function notModified(request: RequestInput, headers: Headers): boolean {
   const ifNoneMatch = request.headers.get("if-none-match")
-  const etag = headers.get("etag")
-  if (ifNoneMatch !== null) return etag !== null && matchesETag(ifNoneMatch, etag)
+  if (ifNoneMatch !== null) {
+    const etag = headers.get("etag")
+    return etag !== null && matchesETag(ifNoneMatch, etag)
+  }
+  if (!headers.has("last-modified")) return false
   const since = Date.parse(request.headers.get("if-modified-since") ?? "")
   const modified = Date.parse(headers.get("last-modified") ?? "")
   return !Number.isNaN(since) && !Number.isNaN(modified) && modified <= since
 }
 
 /** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for the `Range` of a `GET`, else 200. Shared by public files and `serveStatic`. */
-export async function answerFile(request: RequestInput, file: StaticFile, headers: Headers): Promise<Response> {
+export async function answerFile(
+  request: RequestInput,
+  file: StaticFile,
+  init: Headers | FileTemplate,
+): Promise<Response> {
+  const prepared = "body" in init
+  let headers = prepared ? init.headers : init
   if (notModified(request, headers)) {
+    if (prepared) {
+      headers = new Headers(headers)
+      headers.delete("content-length")
+      headers.delete("accept-ranges")
+    }
     headers.delete("content-type")
     headers.delete("content-encoding")
     return new Response(null, { status: 304, headers })
   }
-  const head = request.method === "HEAD"
-  if (headers.has("content-encoding")) {
-    headers.set("content-length", String(file.size))
-    return new Response(head ? null : await file.open(), { headers })
-  }
-  headers.set("accept-ranges", "bytes")
-  const ranged = request.method === "GET" && !request.headers.has("if-range")
+  const encoded = headers.has("content-encoding")
+  const ranged = !encoded && request.method === "GET" && !request.headers.has("if-range")
   const range = ranged ? parseRange(request.headers.get("range"), file.size) : undefined
+  if (!prepared && !encoded) headers.set("accept-ranges", "bytes")
+  if (range && prepared) {
+    headers = new Headers(headers)
+    headers.delete("content-length")
+  }
   if (range === "unsatisfiable") {
     headers.delete("content-type")
     headers.set("content-range", `bytes */${file.size}`)
@@ -270,8 +325,8 @@ export async function answerFile(request: RequestInput, file: StaticFile, header
     headers.set("content-length", String(range.end - range.start + 1))
     return new Response(await file.open(range), { status: 206, headers })
   }
-  headers.set("content-length", String(file.size))
-  return new Response(head ? null : await file.open(), { headers })
+  if (!prepared) headers.set("content-length", String(file.size))
+  return new Response(request.method === "HEAD" ? null : await file.open(), { headers })
 }
 
 /** One `bytes=` range of a file of `size` bytes; undefined when the header is absent, malformed or lists several ranges (the caller sends the whole file). */
