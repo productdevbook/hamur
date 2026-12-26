@@ -1,4 +1,4 @@
-import { answerSent } from "./after.ts"
+import { answerSent, settleForks } from "./after.ts"
 import {
   HAMUR_E2385,
   HAMUR_E2386,
@@ -276,6 +276,9 @@ export interface CacheFill {
   reads?: Promise<void>[]
   /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
   ended?: true
+  /** Set once the callers have its value or its failure, the `reason`; `onSettled` then ends the after work of its forks. */
+  settled?: { reason: unknown }
+  onSettled?: Array<() => void>
 }
 
 /** A stored entry; a handler's `value` is its stored answer, `{ status, statusText, headers, body }`. */
@@ -1797,9 +1800,11 @@ export function createCache<T>(
       .then(
         (answered) => {
           retryAt.delete(flight)
+          settleForks(fill)
           return answered
         },
         (error: unknown): typeof SKIPPED => {
+          settleForks(fill, error)
           if (fill.left) return SKIPPED
           if (!skipped() && evict && !run.detached) {
             const now = Date.now()
@@ -2269,6 +2274,7 @@ export function cacheFork(
     tenant: state.tenant,
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
+    platformWaitUntil: state.platformWaitUntil,
     unownedHost: unownedRequestHost(event),
     client: state.client === undefined ? event : state.client,
     tenantResolver: state.tenantResolver,

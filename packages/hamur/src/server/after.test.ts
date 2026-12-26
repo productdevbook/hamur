@@ -1,15 +1,18 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
 import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
 import { after, closeAfterTasks, endRequest, holdAfterWork, onDispose } from "./after.ts"
+import { cachedHandler, defineCachedFunction, type CachedHandlerOptions } from "./cache.ts"
 import { useEvent, type RequestStore } from "./context.ts"
 import type { ErrorContext } from "./error-context.ts"
 import { createEvent, useLogger, type HamurEvent } from "./event.ts"
 import { eventHandler } from "./handler.ts"
 import type { HamurServer } from "./plugin.ts"
+import { memoryDriver } from "./storage/drivers/memory.ts"
+import { mountStorage } from "./storage/index.ts"
 import { createStream } from "./stream.ts"
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -283,6 +286,214 @@ test("the handler's close, which the drain awaits, waits for pending after tasks
   await (await get("/api/d")).text()
   await handler.close()
   expect(log).toEqual(["flushed"])
+})
+
+describe("the after work of a cache fill", () => {
+  let mounts = 0
+  const freshBase = () => {
+    const base = `after-test-${++mounts}`
+    mountStorage(base, memoryDriver())
+    return base
+  }
+  function cachedApp(run: (event: HamurEvent) => unknown, options: Partial<CachedHandlerOptions> = {}) {
+    const cached = cachedHandler(run, { maxAge: 60, base: freshBase(), ...options })
+    return {
+      ...app([{ name: "cached", path: "/api/cached", handler: async () => ({ default: cached }) }]),
+      expire: () => cached.expire("http://localhost/api/cached"),
+    }
+  }
+  /** Gives `a` at once, and `b` with the end once `hold` resolves. */
+  const heldStream = (hold: Promise<void>) =>
+    new ReadableStream<Uint8Array>({
+      start: (controller) => controller.enqueue(new TextEncoder().encode("a")),
+      async pull(controller) {
+        await hold
+        controller.enqueue(new TextEncoder().encode("b"))
+        controller.close()
+      },
+    })
+
+  test("a miss runs it once the answer is sent, and a hit has none", async () => {
+    const log: string[] = []
+    const ran = Promise.withResolvers<void>()
+    const { get, handler } = cachedApp((event) => {
+      after(event, () => {
+        log.push(`after ${useEvent().url.pathname}`)
+        ran.resolve()
+      })
+      onDispose(event, (...args) => void log.push(`dispose ${args.length}`))
+      return "ok"
+    })
+    const response = await get("/api/cached")
+    expect(log).toEqual([])
+    expect(await response.text()).toBe("ok")
+    await ran.promise
+    expect(log).toEqual(["dispose 0", "after /api/cached"])
+    expect(await (await get("/api/cached")).text()).toBe("ok")
+    await handler.close()
+    expect(log).toHaveLength(2)
+  })
+
+  test("a fill inside another fill runs it when the request ends, not when its own value is there", async () => {
+    const log: string[] = []
+    const filled = Promise.withResolvers<void>()
+    const hold = Promise.withResolvers<void>()
+    const ran = Promise.withResolvers<void>()
+    const read = defineCachedFunction(
+      async () => {
+        onDispose(useEvent(), () => {
+          log.push("dispose")
+          ran.resolve()
+        })
+        return "value"
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    const { get } = cachedApp(async () => {
+      const value = await read()
+      filled.resolve()
+      await hold.promise
+      return value
+    })
+    const pending = get("/api/cached")
+    await filled.promise
+    expect(log).toEqual([])
+    hold.resolve()
+    const response = await pending
+    expect(log).toEqual([])
+    expect(await response.text()).toBe("value")
+    await ran.promise
+    expect(log).toEqual(["dispose"])
+  })
+
+  test.each([
+    ["the drain", false],
+    ["the platform's waitUntil", true],
+  ])("a background refresh runs it when the fill settles, kept by %s", async (_name, platform) => {
+    const log: string[] = []
+    const waited: Promise<unknown>[] = []
+    const started = Promise.withResolvers<void>()
+    const hold = Promise.withResolvers<void>()
+    let runs = 0
+    const { get, handler, expire } = cachedApp(async (event) => {
+      const run = ++runs
+      after(event, () => void log.push(`after ${run}`))
+      if (run === 2) {
+        onDispose(event, (...args) => void log.push(`dispose ${args.length}`))
+        started.resolve()
+        await hold.promise
+      }
+      return `run ${run}`
+    })
+    expect(await (await get("/api/cached")).text()).toBe("run 1")
+    await expire()
+    const stale = await get("/api/cached", platform ? { waitUntil: (promise) => void waited.push(promise) } : undefined)
+    expect(await stale.text()).toBe("run 1")
+    await started.promise
+    expect(log).toEqual(["after 1"])
+    const kept = platform
+      ? (async () => {
+          while (waited.length) await Promise.all(waited.splice(0))
+        })()
+      : handler.close()
+    hold.resolve()
+    await kept
+    expect(log).toEqual(["after 1", "dispose 0", "after 2"])
+  })
+
+  test("a fill that throws runs it too: with the request's end, or with the error where the request has ended", async () => {
+    const error = new Error("fill failed")
+    const calls: unknown[][] = []
+    const disposed = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    let runs = 0
+    const { get, expire } = cachedApp((event) => {
+      const run = ++runs
+      if (run === 2) return "ok"
+      onDispose(event, (...args) => {
+        calls.push(args)
+        disposed[run === 1 ? 0 : 1]!.resolve()
+      })
+      throw error
+    })
+    const failed = await get("/api/cached")
+    expect(failed.status).toBe(500)
+    expect(calls).toEqual([])
+    await failed.text()
+    await disposed[0]!.promise
+    expect(calls).toEqual([[]])
+    expect(await (await get("/api/cached")).text()).toBe("ok")
+    await expire()
+    expect(await (await get("/api/cached")).text()).toBe("ok")
+    await disposed[1]!.promise
+    expect(calls).toEqual([[], [error]])
+  })
+
+  test("a fill past its deadline runs it when the 504 is sent, although its handler still runs", async () => {
+    const calls: unknown[][] = []
+    const hold = Promise.withResolvers<void>()
+    const ran = Promise.withResolvers<void>()
+    const { get } = cachedApp(
+      async (event) => {
+        onDispose(event, (...args) => {
+          calls.push(args)
+          ran.resolve()
+        })
+        await hold.promise
+        return "late"
+      },
+      { maxResolveTime: 0.01 },
+    )
+    expect((await get("/api/cached")).status).toBe(504)
+    await ran.promise
+    expect(calls).toEqual([[]])
+    hold.resolve()
+  })
+
+  test("a client that leaves during a fill releases nothing the fill still uses", async () => {
+    const calls: unknown[][] = []
+    const hold = Promise.withResolvers<void>()
+    const ran = Promise.withResolvers<void>()
+    const { get } = cachedApp(
+      (event) => {
+        onDispose(event, (...args) => {
+          calls.push(args)
+          ran.resolve()
+        })
+        return heldStream(hold.promise)
+      },
+      { streamFill: true },
+    )
+    const reader = (await get("/api/cached")).body!.getReader()
+    await reader.read()
+    await reader.cancel("gone")
+    expect(calls).toEqual([])
+    hold.resolve()
+    await ran.promise
+    expect(calls).toEqual([["gone"]])
+    expect(await (await get("/api/cached")).text()).toBe("ab")
+  })
+
+  test("an answer the cache does not store is sent to its last chunk first", async () => {
+    const calls: unknown[][] = []
+    const hold = Promise.withResolvers<void>()
+    const ran = Promise.withResolvers<void>()
+    const { get } = cachedApp((event) => {
+      event.response.headers.set("cache-control", "no-store")
+      onDispose(event, (...args) => {
+        calls.push(args)
+        ran.resolve()
+      })
+      return heldStream(hold.promise)
+    })
+    const reader = (await get("/api/cached")).body!.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("a")
+    expect(calls).toEqual([])
+    hold.resolve()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("b")
+    expect((await reader.read()).done).toBe(true)
+    await ran.promise
+    expect(calls).toEqual([[]])
+  })
 })
 
 test("after work added by a disposer follows earlier registrations", async () => {

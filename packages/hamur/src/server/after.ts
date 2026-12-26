@@ -2,8 +2,10 @@ import { ask } from "./answer-mask.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
-import { eventInternals, reportError, type HamurEvent } from "./event.ts"
+import type { CacheFill } from "./cache.ts"
+import { eventInternals, inputOf, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"
+import { callerOf } from "./telemetry/request-id.ts"
 
 interface AfterState {
   queue: Array<() => unknown>
@@ -43,7 +45,38 @@ function stateOf(event: HamurEvent): AfterState {
   }
   states.set(event, state)
   ask(event, "after work")
+  if (eventInternals(event).cacheFork) followRequest(event, state)
   return state
+}
+
+/** The state of the request `fork` was made for; none when nothing reports the end of that request. */
+function callerState(fork: HamurEvent): AfterState | undefined {
+  const caller = callerOf(inputOf(fork))
+  if (!caller) return
+  const { masks, cacheFork } = eventInternals(caller)
+  if (!masks && !cacheFork) return
+  const state = stateOf(caller)
+  return masks || state.held || state.ended ? state : undefined
+}
+
+/** Ends the cache fork `fork` with the request it was made for, and not before the fill it runs has settled. */
+function followRequest(fork: HamurEvent, state: AfterState): void {
+  const { cacheFill: fill } = eventInternals(fork)
+  const caller = callerState(fork)
+  if (!fill && !caller) return
+  state.held = true
+  const follow = () => {
+    if (!caller || caller.ended) return endRequest(fork, fill?.settled?.reason ?? caller?.reason)
+    caller.disposers.push((reason) => endRequest(fork, reason))
+  }
+  if (!fill || fill.settled) follow()
+  else (fill.onSettled ??= []).push(follow)
+}
+
+/** Called once by the cache when `fill` gave its value or failed with `reason`; code of a fill past its deadline may still run. */
+export function settleForks(fill: CacheFill, reason?: unknown): void {
+  fill.settled = { reason }
+  for (const follow of fill.onSettled?.splice(0) ?? []) follow()
 }
 
 function inRequest<R>(state: AfterState, fn: () => R): R {
