@@ -1248,7 +1248,6 @@ export class TreegridController {
 
   /** Selects the rows from the anchor to the visible row at `target`. */
   private selectRange(target: number, reason: TreegridCommitReason, event: Event) {
-    const params = this.getParams()
     const view = this.createBodyView()
     if (!this.isCascade()) {
       this.selection.selectRange(view, target, reason, event)
