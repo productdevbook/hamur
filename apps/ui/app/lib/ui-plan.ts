@@ -102,6 +102,7 @@ export const UI_GROUPS: { name: string; items: string[] }[] = [
     name: 'Disclosure and display',
     items: [
       'accordion',
+      'reasoning-disclosure',
       'collapsible',
       'tabs',
       'avatar',

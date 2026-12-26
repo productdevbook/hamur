@@ -93,6 +93,7 @@ const hamurUiOnly = [
   'inline-completion',
   'log',
   'message-thread',
+  'reasoning-disclosure',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1573,6 +1574,10 @@ describe('Angular names', () => {
     {
       file: 'angular/message-thread/message-thread.ts',
       selectors: ['[uiMessageThread]', '[uiMessageThreadViewport]', '[uiMessageThreadContent]', '[uiMessageThreadMessage]', '[uiMessageThreadAuthor]', '[uiMessageThreadTime]', '[uiMessageThreadBody]', '[uiMessageThreadDateSeparator]', '[uiMessageThreadUnreadMarker]', '[uiMessageThreadBranches]', '[uiMessageThreadBranchPrevious]', '[uiMessageThreadBranchNext]', '[uiMessageThreadBranchCount]', '[uiMessageThreadJumpToEnd]', '[uiMessageThreadStatus]'],
+    },
+    {
+      file: 'angular/reasoning-disclosure/reasoning-disclosure.ts',
+      selectors: ['[uiReasoningDisclosure]', '[uiReasoningDisclosureTrigger]', '[uiReasoningDisclosureTime]', '[uiReasoningDisclosurePanel]', '[uiReasoningDisclosureViewport]', '[uiReasoningDisclosureStatus]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

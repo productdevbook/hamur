@@ -240,6 +240,7 @@ describe('build-registry', () => {
       'inline-completion',
       'log',
       'message-thread',
+      'reasoning-disclosure',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

@@ -99,6 +99,7 @@ const baseUiOnly = [
   'inline-completion',
   'log',
   'message-thread',
+  'reasoning-disclosure',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
