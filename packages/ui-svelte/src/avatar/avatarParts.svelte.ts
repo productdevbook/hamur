@@ -29,29 +29,20 @@ export function useAvatarImage(slotProps: () => Props, restProps: () => Props) {
   }
 
   $effect(() => api().mountImage())
-  useEffectOn(
-    () => {
-      const { src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted } = slot()
-      return [
-        src,
-        srcSet,
-        sizes,
-        crossOrigin,
-        referrerPolicy,
-        keepMounted,
-        keepMounted ? restProps().render : undefined,
-      ]
-    },
-    () => api().image(),
-  )
+  const sources = () => {
+    const own = slot()
+    // A stable snippet can supply a different image source on each update.
+    if (own.keepMounted && restProps().render) return [own]
+    const { src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted } = own
+    return [src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted]
+  }
+  useEffectOn(sources, () => api().image())
   return { slot, rest }
 }
 
 export function useAvatarFallback(slotProps: () => Props, restProps: () => Props) {
   const api = apiOf()
-  useEffectOn(
-    () => [slotProps().delay ?? 0],
-    () => api().fallback(),
-  )
+  const delay = () => [slotProps().delay ?? 0]
+  useEffectOn(delay, () => api().fallback())
   return { slot: slotProps, rest: restProps }
 }

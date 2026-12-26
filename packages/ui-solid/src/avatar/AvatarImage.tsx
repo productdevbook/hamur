@@ -46,15 +46,12 @@ export function AvatarImage(props: AvatarImageProps) {
   // A second pass, so the element carries the new source when `keepMounted` reads its status.
   const [revision, setRevision] = createSignal(0, { ownedWrite: true })
   createEffectOn(
-    () => [
-      slot.keepMounted,
-      slot.src,
-      slot.srcSet,
-      slot.sizes,
-      slot.crossOrigin,
-      slot.referrerPolicy,
-      slot.keepMounted ? props.render : undefined,
-    ],
+    () => {
+      const { src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted } = slot
+      const sources = [src, srcSet, sizes, crossOrigin, referrerPolicy, keepMounted]
+      // A stable render function can supply a different image source on each update.
+      return keepMounted && props.render ? [sources] : sources
+    },
     () => {
       setRevision((n) => n + 1)
     },
