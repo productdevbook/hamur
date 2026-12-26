@@ -1474,6 +1474,20 @@ describe('<DataTable />', () => {
       expect(cell('ada', 'role')).toHaveFocus()
     })
 
+    it('does not sort the same rows on each arrow', async () => {
+      const { user } = await render(<Members rootProps={GRID} />)
+      await user.tab()
+      await user.keyboard('{ArrowDown}')
+      const compare = vi.spyOn(row('grace'), 'compareDocumentPosition')
+      try {
+        await user.keyboard('{ArrowDown}')
+        expect(cell('alan', 'name')).toHaveFocus()
+        expect(compare).not.toHaveBeenCalled()
+      } finally {
+        compare.mockRestore()
+      }
+    })
+
     it('Down and Up move between rows in the same column and stop at the edges', async () => {
       const { user } = await render(<Members rootProps={GRID} />)
 
