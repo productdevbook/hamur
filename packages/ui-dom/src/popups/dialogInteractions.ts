@@ -68,7 +68,7 @@ export function shouldDialogCloseOnOutsidePress(
       const backdrop = store.context.backdropRef.current
       return internalBackdrop || backdrop
         ? internalBackdrop === target ||
-            backdrop === target ||
+            contains(backdrop, target) ||
             // `target` can be the document, which contains the popup but isn't an element.
             (contains(target, popupElement) &&
               !(isElement(target) && target.hasAttribute('data-base-ui-portal')))
