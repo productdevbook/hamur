@@ -1,6 +1,5 @@
 import { isElement } from '@floating-ui/utils/dom'
-import { getTarget } from '@hamur/ui-utils/shadowDom'
-import { Timeout } from './popups/timeout'
+import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
 
 /** The forms whose controls a Save Bar resets: a custom element does not reset itself there. */
 export const heldForms = new WeakMap<object, number>()
@@ -20,10 +19,10 @@ export function flushFormReset(control: object) {
  * formResetCallback when available, or check defaultPrevented in the next task.
  */
 export class FormReset {
-  private form: HTMLFormElement | null = null
+  private target: Node | null = null
   private control: object | null = null
-  private ownerRoot: Node | null = null
-  private readonly timeouts = new Set<Timeout>()
+  private owner: (() => HTMLFormElement | null) | undefined
+  private readonly timeouts = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(private readonly onReset: (event: Event) => void) {}
 
@@ -39,56 +38,76 @@ export class FormReset {
 
   /** Watches `form`; another form, or `null`, drops the reset that waits. */
   watch(form: HTMLFormElement | null, control?: object | null) {
-    if (this.control && (control !== this.control || form !== this.form)) {
-      pendingByControl.delete(this.control)
+    if (isElement(control) && 'form' in control && control.hasAttribute('form')) {
+      this.listen(control.getRootNode(), control, () => (control as HTMLInputElement).form)
+    } else {
+      this.listen(form, control)
     }
-    const root =
-      isElement(control) && 'form' in control && control.hasAttribute('form')
-        ? control.getRootNode()
-        : null
-    if (root !== this.ownerRoot) {
-      this.ownerRoot?.removeEventListener('reset', this.refreshOwner, true)
-      this.ownerRoot = root
-      root?.addEventListener('reset', this.refreshOwner, true)
-    }
-    this.control = form || root ? (control ?? null) : null
-    if (form === this.form) return
-    for (const timeout of this.timeouts) timeout.clear()
+  }
+
+  protected listen(
+    target: Node | null,
+    control?: object | null,
+    owner?: () => HTMLFormElement | null,
+  ) {
+    this.owner = owner
+    if (this.target === target && this.control === control) return
+    if (this.control) pendingByControl.delete(this.control)
+    for (const timeout of this.timeouts) clearTimeout(timeout)
     this.timeouts.clear()
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.target?.removeEventListener('reset', this.handleReset, true)
+    this.control = control ?? null
+    this.target = target
+    target?.addEventListener('reset', this.handleReset, true)
   }
 
   dispose() {
-    this.watch(null)
-  }
-
-  // A named form can be replaced without rendering its controls.
-  private refreshOwner = () => {
-    const input = this.control as HTMLInputElement
-    if (input.form !== this.form) this.sync(input)
+    this.listen(null)
   }
 
   private handleReset = (event: Event) => {
-    if (getTarget(event) !== this.form) {
-      return
-    }
+    if (getTarget(event) !== (this.owner ? this.owner() : this.target)) return
     // A later cancelled reset must not replace an earlier accepted one.
-    const timeout = new Timeout()
     this.timeouts.add(timeout)
     const control = this.control
     const commit = () => {
       if (control && pendingByControl.get(control) === commit) {
         pendingByControl.delete(control)
       }
-      timeout.clear()
+      clearTimeout(timeout)
       this.timeouts.delete(timeout)
       if (!event.defaultPrevented) {
         this.onReset(event)
       }
     }
     if (control) pendingByControl.set(control, commit)
-    timeout.start(0, commit)
+    const timeout = setTimeout(commit, 0)
   }
+}
+
+export function formOwner(root: Element, id?: string) {
+  if ('form' in root && root.form) return root.form as HTMLFormElement
+  if (!id) return closest(root, 'form')
+  const form = (root.getRootNode() as Document | ShadowRoot).getElementById?.(id)
+  return form?.tagName === 'FORM' ? (form as HTMLFormElement) : null
+}
+
+export class RootFormReset extends FormReset {
+  bind(root: Element | null, id?: string) {
+    if (root && id) this.listen(root.getRootNode(), root, () => formOwner(root, id))
+    else this.watch(root && formOwner(root), root)
+  }
+}
+
+export function onFormSubmit(
+  control: Element,
+  owner: () => HTMLFormElement | null,
+  submit: (event: Event) => void,
+) {
+  const root = control.getRootNode()
+  const handle = (event: Event) => {
+    if (getTarget(event) === owner()) submit(event)
+  }
+  root.addEventListener('submit', handle, true)
+  return () => root.removeEventListener('submit', handle, true)
 }

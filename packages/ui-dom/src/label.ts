@@ -1,4 +1,7 @@
-function focusElementWithVisible(element: HTMLElement) {
+import { isHTMLElement } from '@floating-ui/utils/dom'
+import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
+
+export function focusElementWithVisible(element: HTMLElement) {
   element.focus({ focusVisible: true } as FocusOptions)
 }
 
