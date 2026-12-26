@@ -4,7 +4,7 @@ import type { AppContext } from "hamur/app"
 import type { IslandContext, ResolvedRoute } from "hamur/adapter"
 import { DiagnosticError, routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT, islandHref } from "hamur/adapter"
 import { HAMUR_E4402 } from "./diagnostics/HAMUR_E4402.ts"
-import { EntryContext, OutletContext, SlotsContext } from "./contexts.ts"
+import { EntryContext } from "./contexts.ts"
 import type { Source } from "./root.ts"
 import { rootElement } from "./root.ts"
 
@@ -50,6 +50,7 @@ export function islandElement(
   const root: VNode & { __m?: [string, number] } = rootElement(
     { app, route, baseURL, navigator, href, tree } as Source,
     {
+      island: ctx,
       router: { navigator, baseURL, href, route },
       // `useHead` reads the app's, which its own module brings.
       head: null,
@@ -59,15 +60,7 @@ export function islandElement(
     createElement(
       EntryContext.Provider as never,
       { value: ISLAND_ENTRY },
-      createElement(
-        SlotsContext.Provider as never,
-        { value: null },
-        createElement(
-          OutletContext.Provider as never,
-          { value: null },
-          createElement(component as never, entryProps) as VNode,
-        ),
-      ),
+      createElement(component as never, entryProps) as VNode,
     ),
   )
   // Preact's `useId` counts from the nearest vnode holding its mangled `_mask`, else the root; seeding it gives each island `P<uid>-<n>`.

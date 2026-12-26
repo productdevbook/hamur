@@ -66,8 +66,6 @@ export function searchStoreOf(
   return entry.store
 }
 
-export const BaseURLContext = createContext("/")
-
 export const HrefContext = createContext<RenderContext["href"]>(
   islandHref({ baseURL: "/" }, (name) => new DiagnosticError(HAMUR_E4401, { name: `Link to the route "${name}"` })),
 )
@@ -84,10 +82,6 @@ export interface ErrorSource {
 }
 
 export const ErrorContext = createContext<ErrorSource>({})
-
-export const HeadContext = createContext<Head | null>(null)
-
-export const StateContext = createContext<State | null>(null)
 
 export const OutletContext = createContext<ComponentChildren>(null)
 
@@ -123,9 +117,21 @@ export const SubmittedContext = createContext<Submitted>({})
 
 export const FormStatusContext = createContext<FormStatusStore | null>(null)
 
-export const AppContextContext = createContext<AppContext | null>(null)
-
-export const NavigationContext = createContext<NavigationSource | null>(null)
-
 /** The `href` of the `Link` whose children render, read by `useLinkStatus()`. */
 export const LinkHrefContext = createContext<string | null>(null)
+
+export interface RootValues {
+  app: AppContext | null
+  head: Head | null
+  state: State | null
+  navigation: NavigationSource | null
+  baseURL: string
+}
+
+export const RootContext = createContext<RootValues>({
+  app: null,
+  head: null,
+  state: null,
+  navigation: null,
+  baseURL: "/",
+})

@@ -5,7 +5,7 @@ import { useContext, useId, useLayoutEffect, useState as useLocalState } from "p
 import type { ErrorBoundaryFallbackProps } from "hamur/adapter"
 import { publicError, clientFallback, clientFallbackIds } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
-import { AppContextContext } from "../contexts.ts"
+import { RootContext } from "../contexts.ts"
 
 const isServer = typeof window === "undefined"
 
@@ -24,7 +24,7 @@ const recordError = ({ name, message }: BoundaryRecord) => Object.assign(new Err
 /** Gives its boundary an id and the app; on the client a boundary that failed in the server HTML hydrates the fallback with the server's error. */
 function BoundaryChildren({ boundary, children }: { boundary: ErrorBoundary; children?: ComponentChildren }) {
   const key = `$boundary:${useId()}`
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   boundary.key = key
   boundary.app = app
   const seeded = isServer ? undefined : app?.state?.get<BoundaryRecord>(key)
@@ -69,7 +69,7 @@ export interface ClientFallbackProps {
 function FallbackChildren({ boundary, children }: { boundary: ClientFallback; children?: ComponentChildren }) {
   const id = useId()
   boundary.id = id
-  boundary.app = useContext(AppContextContext)
+  boundary.app = useContext(RootContext).app
   const [rendered] = useLocalState(() => !isServer && clientFallbackIds.has(id))
   const [fresh, setFresh] = useLocalState(false)
   useLayoutEffect(() => {

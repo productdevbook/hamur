@@ -8,7 +8,7 @@ import {
   serverIslandProps,
   asyncDataOf,
 } from "hamur/adapter"
-import { AppContextContext } from "./contexts.ts"
+import { RootContext } from "./contexts.ts"
 import { settledIsland } from "./island-html.ts"
 import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
 
@@ -29,7 +29,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   props,
   fallback,
 }: ServerIslandProps<P>): ComponentChild {
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   if (!app) throw new DiagnosticError(HAMUR_E4401, { name: "ServerIsland" })
   const id = useId()
   const [kept] = useState(() => !isServer && asyncDataOf(app).hydrating)

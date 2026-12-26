@@ -27,7 +27,7 @@ import {
   isQueryLocation,
   searchTarget,
 } from "hamur/adapter"
-import { AppContextContext, BaseURLContext, HrefContext, LinkHrefContext, RouteContext } from "../contexts.ts"
+import { RootContext, HrefContext, LinkHrefContext, RouteContext } from "../contexts.ts"
 import { useHeldRouter } from "./held-router.ts"
 import { useNavigationOf } from "./peek-navigation.ts"
 
@@ -107,7 +107,7 @@ export function useLink<T extends string = string>(
   to: CheckedTarget<T> | RouteLocation,
   options?: UseLinkOptions,
 ): LinkSlot {
-  return useLinkSlot({ to, ...options } as never, linkDefaultsOf(useContext(AppContextContext)))
+  return useLinkSlot({ to, ...options } as never, linkDefaultsOf(useContext(RootContext).app))
 }
 
 function useLinkTarget<A extends object>(props: LinkProps, attrs: A) {
@@ -115,14 +115,14 @@ function useLinkTarget<A extends object>(props: LinkProps, attrs: A) {
   const { to: target, query, relative } = props
   const route = useContext(RouteContext)
   const hrefOf = useContext(HrefContext)
-  const app = useContext(AppContextContext)
+  const app = useContext(RootContext).app
   const searched = route ? searchTarget(relativeTarget(target, route, relative), route, query) : target
   const { to, props: rest } = resolveLinkTarget(app, searched, attrs, hrefOf, props.external)
   return { to, route, hrefOf, href: hrefOf(to), rest }
 }
 
 function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: LinkDefaults }) {
-  const d = linkDefaultsOf(useContext(AppContextContext), defaults)
+  const d = linkDefaultsOf(useContext(RootContext).app, defaults)
   const {
     to: _to,
     href: _href,
@@ -150,7 +150,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
     children,
     ...attrs
   } = props as LinkProps & { children?: ComponentChildren }
-  const baseURL = useContext(BaseURLContext)
+  const baseURL = useContext(RootContext).baseURL
   const { to, route, hrefOf, href, rest } = useLinkTarget(props, attrs)
   const anchor = useRef<HTMLAnchorElement | null>(null)
   const appRef = rest.ref as AppRef | undefined
@@ -207,7 +207,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
 }
 
 function CustomLink({ link: props, defaults }: { link: LinkProps; defaults: LinkDefaults }) {
-  const slot = useLinkSlot(props, linkDefaultsOf(useContext(AppContextContext), defaults))
+  const slot = useLinkSlot(props, linkDefaultsOf(useContext(RootContext).app, defaults))
   return createElement(
     LinkHrefContext.Provider,
     { value: slot.href },
@@ -236,7 +236,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
     rel,
     target,
   } = props
-  const baseURL = useContext(BaseURLContext)
+  const baseURL = useContext(RootContext).baseURL
   const router = useHeldRouter()
   const navigation = useNavigationOf(true)
   const { to, route, hrefOf, href } = useLinkTarget(props, props)
