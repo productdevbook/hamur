@@ -244,6 +244,16 @@ describe('build-registry', () => {
       'skip-nav-link',
       'spotlight',
       'treegrid',
+      'alphabet-index',
+      'announcement-banner',
+      'bottom-navigation',
+      'drill-down-menu',
+      'header',
+      'link-card',
+      'list-detail',
+      'save-bar',
+      'section-nav',
+      'table-of-contents',
     ]
     expect(registry.map((entry) => entry.name).toSorted()).toEqual(items.toSorted())
     expect([...build.output.keys()].filter((p) => !p.includes('@')).toSorted()).toEqual(
