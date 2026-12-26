@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import * as adapterIndex from "./index.ts"
 import { join } from "node:path"
-import { Fragment, Suspense, createElement, use, type ReactNode } from "react"
+import { Fragment, Suspense, createElement, use, useId, type ReactNode } from "react"
 import { renderToString } from "react-dom/server"
 import type { RenderContext, ResolvedRoute } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
@@ -2787,6 +2787,29 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
   // @ts-expect-error a plain function needs a key first
   expect(() => useShort(async () => 1)).toThrow(
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+  )
+})
+
+test("a suspended island keeps its route, slot and id under the second search child", async () => {
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    url: new URL("http://localhost/post"),
+    route: route({ name: "post", path: "/post", fullPath: "/post" }),
+    baseURL: "/",
+    idPrefix: "i4",
+    slots: { default: "<b>slot</b>" },
+  }
+  const value = Promise.resolve("ready")
+  function Content({ children }: { children?: ReactNode }) {
+    const id = useId()
+    const { path } = useRoute()
+    return createElement("section", { id, title: path }, use(value), children)
+  }
+  const Island = ({ children }: { children?: ReactNode }) =>
+    createElement(Suspense, { fallback: "waiting" }, createElement(Content, null, children))
+  const { html } = await renderComponent(Island, {}, ctx)
+  expect(html).toContain(
+    '<section id="_i4R_2_" title="/post">ready<hamur-slot uid="si4"><b>slot</b></hamur-slot></section>',
   )
 })
 

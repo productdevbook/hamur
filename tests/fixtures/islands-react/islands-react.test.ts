@@ -123,7 +123,7 @@ const islandChunks = (html: string) =>
 test("each directive's server HTML: the only island holds its fallback and not the component's markup", async () => {
   const html = await app.html("/directives")
   expect(html).toMatch(
-    /<hamur-island uid="i0" component="#hamur-chunk\/islands\/Eager" library="react" on="load" props="[^"]*" ssr=""><button type="button" id="eager">eager 0<\/button><\/hamur-island>/,
+    /<hamur-island uid="i0" component="#hamur-chunk\/islands\/Eager" library="react" on="load" props="[^"]*" ssr=""><button type="button" id="eager" data-render-id="_i0R_2_">eager 0<\/button><\/hamur-island>/,
   )
   expect(html).toMatch(
     /<hamur-island uid="i1" component="#hamur-chunk\/islands\/Idle" library="react" on="idle" props="[^"]*" ssr=""><button type="button" id="idle">idle 0<\/button><\/hamur-island>/,
