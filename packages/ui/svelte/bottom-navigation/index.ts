@@ -1,0 +1,7 @@
+export { default as BottomNavigation } from './bottom-navigation.svelte'
+export { default as BottomNavigationList } from './bottom-navigation-list.svelte'
+export { default as BottomNavigationItem } from './bottom-navigation-item.svelte'
+export { default as BottomNavigationLink } from './bottom-navigation-link.svelte'
+export { default as BottomNavigationIcon } from './bottom-navigation-icon.svelte'
+export { default as BottomNavigationLabel } from './bottom-navigation-label.svelte'
+export { default as BottomNavigationBadge } from './bottom-navigation-badge.svelte'

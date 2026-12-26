@@ -1,0 +1,6 @@
+export { default as SearchHighlight } from './SearchHighlight.vue'
+export { default as SearchHighlightSearch } from './SearchHighlightSearch.vue'
+export { default as SearchHighlightContent } from './SearchHighlightContent.vue'
+export { default as SearchHighlightCount } from './SearchHighlightCount.vue'
+export { default as SearchHighlightPrevious } from './SearchHighlightPrevious.vue'
+export { default as SearchHighlightNext } from './SearchHighlightNext.vue'
