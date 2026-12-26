@@ -56,25 +56,36 @@ export function collection(target: Target, reader: PageReader) {
       typeof label === 'string' || typeof label === 'number' ? String(label).slice(0, 200) : ''
     if (title || !values.has(value)) values.set(value, title)
   }
-  const list = options.items ?? options.rows ?? (['sortable-list','repeater'].includes(kind)?(instance.state as any).value:undefined)
-  const seen=new Set<object>()
+  const list =
+    options.items ??
+    options.rows ??
+    (['sortable-list', 'repeater'].includes(kind) ? (instance.state as any).value : undefined)
+  const seen = new Set<object>()
   function items(rows: any[], depth = 0) {
     if (depth > 12) return
     for (const row of rows) {
       if (row == null) continue
-      if(typeof row==='object'){
-        if(Object.prototype.toString.call(row)!=='[object Object]'||seen.has(row))continue
+      if (typeof row === 'object') {
+        if (Object.prototype.toString.call(row) !== '[object Object]' || seen.has(row)) continue
         seen.add(row)
       }
       if (Array.isArray(row.items)) {
         items(row.items, depth + 1)
         continue
       }
-      const value = kind === 'select'||kind==='announcement-banner' ? (row.value ?? row) : row
-      const disabled=row.disabled===true||options.disabledItems?.includes?.(value)||options.isItemDisabled?.(value)||options.isRowDisabled?.(value)
-      const label = disabled?'':options.itemToStringLabel?.(value)??options.rowToStringLabel?.(value)??(typeof row === 'object' ? row.label ?? row.textValue ?? row.name : row)
+      const value = kind === 'select' || kind === 'announcement-banner' ? (row.value ?? row) : row
+      const disabled =
+        row.disabled === true ||
+        options.disabledItems?.includes?.(value) ||
+        options.isItemDisabled?.(value) ||
+        options.isRowDisabled?.(value)
+      const label = disabled
+        ? ''
+        : (options.itemToStringLabel?.(value) ??
+          options.rowToStringLabel?.(value) ??
+          (typeof row === 'object' ? (row.label ?? row.textValue ?? row.name) : row))
       add(value, label, disabled)
-      const children=options.getItemChildren?.(row)??row.children
+      const children = options.getItemChildren?.(row) ?? row.children
       if (Array.isArray(children)) items(children, depth + 1)
     }
   }
@@ -90,10 +101,17 @@ export function collection(target: Target, reader: PageReader) {
     )
       continue
     const props = (child ? p.instance.options : p.props) as any
-    const v = kind==='navigation-menu'?props.key:props.value ?? props.item ?? props.id
+    const v = kind === 'navigation-menu' ? props.key : (props.value ?? props.item ?? props.id)
     if (v == null) continue
     const marks = reader.marks(p)
-    if (marks.hidden || marks.secret || marks.confirm!==reader.marks(main).confirm || props.disabled || props.selectable===false || reader.held(p)) {
+    if (
+      marks.hidden ||
+      marks.secret ||
+      marks.confirm !== reader.marks(main).confirm ||
+      props.disabled ||
+      props.selectable === false ||
+      reader.held(p)
+    ) {
       add(v, '', true)
       continue
     }
