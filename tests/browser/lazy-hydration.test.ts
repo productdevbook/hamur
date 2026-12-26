@@ -18,6 +18,35 @@ browserDescribe("lazy hydration", () => {
   eachPreview((library, target) => {
     if (library === "html" || !pageFile(library, "lazy-hydration")) return
 
+    if (library === "react")
+      browserTest("a new callback leaves the part pending and runs when it hydrates", target, async (page) => {
+        await page.goto("/lazy-hydration")
+        await page.click("Step 1")
+        await page.waitForLines(["Step 2", "lazy-count: 2", "hydrated-calls: 0"])
+        expect(await loaded(page)).toEqual([false, false])
+        await hover(page, "lazy-count: 2")
+        await page.waitForLines(["hydrated-calls: 2"])
+        expect(page.problems()).toEqual([])
+      })
+
+    if (library === "svelte" || library === "solid")
+      browserTest("a failed lazy import reaches its boundary", target, async (page) => {
+        await page.goto("/lazy-hydration")
+        await page.waitForLines(["lazy-count: 9"])
+        await hover(page, "lazy-count: 9")
+        await page.waitForLines(["Caught lazy import"])
+        expect(page.problems()).toEqual([])
+      })
+
+    if (["react", "preact", "svelte", "vue"].includes(library))
+      browserTest("an empty server part still waits for its trigger", target, async (page) => {
+        await page.goto("/lazy-hydration")
+        await page.waitForLines(["hydrated-calls: 0"])
+        await page.settle()
+        expect(await page.evaluate("globalThis.__lazyEmptyLoaded === true")).toBe(false)
+        expect(page.problems()).toEqual([])
+      })
+
     browserTest(
       "/lazy-hydration keeps the server markup and loads no lazy chunk until the pointer enters, then hydrates once; the never part never loads",
       target,

@@ -11,7 +11,7 @@ import * as keptOutlet from "../KeptOutlet.svelte"
 import { islandsSettled, renderSettled } from "../island-html.ts"
 import { rememberOriginal, serializeError } from "../boundary-error.ts"
 import Root from "../Root.svelte"
-import { lazyModules, setLazyRenderer } from "../lazy-hydration.ts"
+import { setLazyRenderer } from "../lazy-hydration.ts"
 import ServerComponent from "../ServerComponent.svelte"
 import { withServer } from "../server-component.ts"
 import ClientComponent from "../ClientComponent.svelte"
@@ -28,7 +28,6 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     app: ctx.app,
     head: ctx.head,
     async render(headOfPass) {
-      await lazyModules()
       const pending: Promise<void>[] = []
       const { body, head, hashes } = await renderSvelte(Root, {
         props: { source: appSource({ ...ctx, head: headOfPass }) },
@@ -53,7 +52,6 @@ export async function renderComponent(
 ): Promise<{ html: string; head?: string }> {
   // `renderIsland` calls this inside the page's synchronous render, whose renderer state a nested render would overwrite.
   await Promise.resolve()
-  await lazyModules()
   const { body: html, head } = await renderSettled(async (pending) =>
     renderSvelte(IslandRoot, {
       props: { source: islandSource(component, props, ctx), idPrefix: `${ctx.idPrefix}-` },

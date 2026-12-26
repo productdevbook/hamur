@@ -36067,6 +36067,7 @@ declare module "hamur/adapter" {
   export function documentReady(): Promise<void> | undefined
   export function emptyServerHTML(): string | TrustedHTML
   export function equalSearch(a: unknown, b: unknown): boolean
+  export function failHydration(el: Element): void
   export function fetchKey(url: string, options?: FetchOptions): string
   export function fetchServerComponent(
     app: AppContext,
@@ -36157,6 +36158,7 @@ declare module "hamur/adapter" {
     > | null,
     dev?: boolean,
   ): string[]
+  export function lazyModule<T>(loader: () => Promise<T>): (wait: (loading: Promise<void>) => void) => T | undefined
   export function linkActionRunner(
     app: object,
     id: string,

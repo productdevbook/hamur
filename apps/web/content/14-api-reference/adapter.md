@@ -719,6 +719,14 @@ For an `Await` component, while the build renders the shell of a `prerender: "sh
 function isHeld(value: unknown): boolean
 ```
 
+### `lazyModule`
+
+Create one reader per lazy component definition on the server. Call it when rendering that component. While the import is pending, the reader gives the current render's `wait` callback a promise and returns `undefined`. Render again once the promise settles. The reader returns the module or throws the import error on that pass. Concurrent renders share the import.
+
+```ts
+function lazyModule<T>(loader: () => Promise<T>): (wait: (loading: Promise<void>) => void) => T | undefined
+```
+
 ### `HydrateOn`, `HydrateOnOptions`, `whenTriggered`, `replayInteraction`
 
 For `defineLazyHydrationComponent`. `whenTriggered(el, on, options?)` resolves once when the trigger fires for the `<hamur-hydrate>` element `el`: `"load"` at once, `"idle"` on `requestIdleCallback` (with `timeout`, default 2000 ms) or after 200 ms where the browser has none, `"visible"` when an `IntersectionObserver` with `rootMargin` (default `"0px"`) sees any element child of the element (the children of a child with `display: contents` in its place), or, with none, the element itself, or, when it has `display: contents`, an empty absolutely positioned `span` it holds at its place until the trigger fires, `"interaction"` on the first of `events` (default `pointerenter`, `focusin`, `click`) inside the element, listened for in the window's capture phase so a UI library's root listener cannot stop them first (`pointerenter`, `pointerleave`, `mouseenter` and `mouseleave` on the element, since browsers do not send them to the window), `{ media }` when `matchMedia(media)` matches now or later, `{ time }` after that many milliseconds. `"never"` never resolves. The promise never rejects. Firing, or an abort of `signal`, removes every observer, listener and timer it set up; after an abort the promise stays pending, so an adapter passes the signal it aborts when the component unmounts. `"interaction"` fires at once when the visitor already tapped inside the element: the page's inline script [keeps such a tap](/recipes/hydration#taps-before-hydration), and the listeners stop nothing. `whenTriggered` marks the element, for a `{ media }` once the query matches, as a part that keeps its taps until `replayInteraction(el)`, which gives it, once and in order, what was kept, and keeps nothing for it from then on, so an adapter calls it after the subtree hydrated. An unknown trigger throws `TypeError: defineLazyHydrationComponent: unknown trigger "hover"; use load, idle, visible, interaction, never, { media } or { time }`, and a `{ time }` that is not a non-negative finite number throws `TypeError: defineLazyHydrationComponent: time must be a number of milliseconds (got -1)`.
@@ -734,6 +742,14 @@ interface HydrateOnOptions {
 
 function whenTriggered(el: Element, on: HydrateOn, options?: HydrateOnOptions): Promise<void>
 function replayInteraction(el: Element): void
+```
+
+### `failHydration`
+
+If the lazy import fails, call `failHydration(el)` to release held events to the browser and the page's scripts.
+
+```ts
+function failHydration(el: Element): void
 ```
 
 ### `holdPendingParts`
