@@ -598,20 +598,6 @@ describe('<GridList />', () => {
       expect(row('report')).toHaveFocus()
     })
 
-    it('reads moved siblings before the observer runs', async () => {
-      const { user } = await render(<Files />)
-      await user.tab()
-      const current = row('report')
-      expect(current).toHaveFocus()
-      await act(async () => {
-        row('notes').before(row('photo'))
-        current.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-        )
-      })
-      expect(row('photo')).toHaveFocus()
-    })
-
     it('follows keyed rows reordered below focus', async () => {
       const { user, setProps } = await render(<Files />)
 

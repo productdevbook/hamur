@@ -493,6 +493,7 @@ function createApi(context: Context<any, any>): TreegridApi {
     sync() {
       flush()
       const current = options()
+      controller.invalidateOrder()
       const next = [current.cascade, current.multiple]
       if (!next.every((entry, index) => Object.is(entry, props[index]))) {
         props = next

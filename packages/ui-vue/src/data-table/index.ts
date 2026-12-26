@@ -246,11 +246,14 @@ const keyed: PartLife = (_instance, props) => {
   return { props: withProps(props, { partKey: () => key }) }
 }
 
+/** A row group: its Rows are in its section, and the order of the rows is read again after each update. */
 const sectionLife =
   (section: DataTableSection): PartLife =>
-  (_instance, props) => {
+  (instance, props) => {
     const key = useId()
     provide(SectionKey, section)
+    const { controller } = instance.api as unknown as DataTableApi
+    onUpdated(() => controller.invalidateOrder())
     return { props: withProps(props, { partKey: () => key }) }
   }
 

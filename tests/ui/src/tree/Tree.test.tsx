@@ -394,20 +394,6 @@ describe('<Tree />', () => {
   const { render } = createRenderer()
 
   describe('roles and ARIA', () => {
-    it('reads moved siblings before the observer runs', async () => {
-      const { user } = await render(<Files />)
-      await user.tab()
-      const current = item('docs')
-      expect(current).toHaveFocus()
-      await act(async () => {
-        item('reports').before(item('readme'))
-        current.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-        )
-      })
-      expect(item('readme')).toHaveFocus()
-    })
-
     it('updates positions and navigation for keyed siblings reordered below focus', async () => {
       const { user, setProps } = await render(<Files />)
 

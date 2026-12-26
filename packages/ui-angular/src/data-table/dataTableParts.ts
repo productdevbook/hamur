@@ -1,6 +1,7 @@
 import {
   ElementRef,
   InjectionToken,
+  afterEveryRender,
   afterRenderEffect,
   computed,
   DestroyRef,
@@ -170,6 +171,8 @@ export function injectDataTableRoot(owner: Owner): PartHooks {
     void root.options!()
     untracked(() => apiOf(root).sync())
   })
+  // Rows a sort moved keep their registrations: the document order is read again.
+  afterEveryRender(() => apiOf(root).controller.invalidateOrder())
   return {
     root,
     options: () => ({

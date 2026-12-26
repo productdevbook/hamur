@@ -42,7 +42,7 @@ import { TabEntry, getItemControls, getTabbableOutside, handleItemTab } from './
 import { isInsideControl } from './surface-press'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent } from './row-selection'
-import { RegistrationOrder } from './document-order'
+import { watchItemMoves } from './document-order'
 import { LiveStatus } from './live-status'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
@@ -188,8 +188,10 @@ const NON_EDITABLE_INPUT_TYPES = ['checkbox', 'button', 'submit', 'reset', 'imag
 
 export class GridListController {
   private registrations = new Map<HTMLElement, Registration>()
-  private order = new RegistrationOrder(this.registrations, () => this.notify())
+  private revision = 0
   private stateRevision = 0
+  private ordered: Registration[] = []
+  private orderedRevision = -1
   private tabStopCache: { key: unknown[]; value: unknown } | null = null
   private typeahead: Typeahead
   private labelsList: Array<string | null> = []
@@ -264,7 +266,7 @@ export class GridListController {
     return () => {
       const doc = ownerDocument(element)
       const wasFocused = contains(element, activeElement(doc))
-      const previousOrder = this.order.read()
+      const previousOrder = this.getOrdered()
       const meta = getMeta()
       this.registrations.delete(element)
       this.invalidate()
@@ -319,7 +321,7 @@ export class GridListController {
   }
 
   private invalidate() {
-    this.order.invalidate()
+    this.revision += 1
     this.notify()
   }
 
@@ -335,6 +337,25 @@ export class GridListController {
   private isVirtual() {
     const params = this.getParams()
     return Boolean(params.virtualized) && params.items != null
+  }
+
+  private getOrdered() {
+    if (this.orderedRevision === this.revision) {
+      return this.ordered
+    }
+    const list = Array.from(this.registrations.values()).filter(
+      (entry) => entry.element.isConnected,
+    )
+    list.sort((a, b) =>
+      a.element === b.element
+        ? 0
+        : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+    )
+    this.ordered = list
+    this.orderedRevision = this.revision
+    return list
   }
 
   private getRegistration(value: unknown): Registration | undefined {
@@ -375,7 +396,7 @@ export class GridListController {
     const rowSelectable = (disabled: boolean, own: boolean | undefined) =>
       params.selectable && own !== false && !disabled && !params.disabled
     if (!this.isVirtual()) {
-      const ordered = this.order.read()
+      const ordered = this.getOrdered()
       return {
         count: ordered.length,
         value: (index) => ordered[index].getMeta().value,
@@ -458,7 +479,7 @@ export class GridListController {
       return null
     }
     const key = [
-      this.order.revision,
+      this.revision,
       this.stateRevision,
       params.getValue(),
       params.items,
@@ -562,7 +583,6 @@ export class GridListController {
       this.root.removeEventListener('focusin', this.handleFocusIn)
       this.root.removeEventListener('focusout', this.handleFocusOut)
     }
-    this.order.invalidate()
     this.root = element
     if (element) {
       element.addEventListener('focusin', this.handleFocusIn)
@@ -721,7 +741,7 @@ export class GridListController {
       }
     }
     if (!target) {
-      target = this.order.read()[0]
+      target = this.getOrdered()[0]
     }
     this.focusedValue = target ? target.getMeta().value : undefined
     this.touch()
@@ -739,7 +759,7 @@ export class GridListController {
     if (!this.focusOutsideRows) {
       return
     }
-    const first = this.order.read()[0]
+    const first = this.getOrdered()[0]
     if (!first) {
       return
     }
@@ -1920,6 +1940,7 @@ function createApi(context: Context<any, any>): GridListApi {
     attachRoot(element, part) {
       const nameCheck = new GridListNameCheck()
       controller.setRootElement(element)
+      const stopMoves = watchItemMoves(element, () => controller.itemChanged())
       context.set('mounted', true)
       let highlighted = options().highlightedValue
       controller.highlightValue(highlighted)
@@ -1961,6 +1982,7 @@ function createApi(context: Context<any, any>): GridListApi {
         }
       })
       return () => {
+        stopMoves?.()
         stop()
         stopProps?.()
         setRef(ref, null)

@@ -15,84 +15,19 @@ export function mergeInDocumentOrder<T extends Element>(list: T[], added: T[]): 
   return all
 }
 
-function observe(root: Node, moved: (node: Node) => boolean, change: () => void) {
-  const Observer = root.ownerDocument?.defaultView?.MutationObserver
+export function watchItemMoves(root: HTMLElement, onMove: () => void) {
+  const Observer = root.ownerDocument.defaultView?.MutationObserver
   if (!Observer) return
-  const check = (records: MutationRecord[]) => {
+  const observer = new Observer((records) => {
     for (const record of records) {
       for (const node of record.removedNodes) {
-        if (node.nodeType === 1 && moved(node)) return change()
+        if (node.nodeType === 1 && root.contains(node)) {
+          onMove()
+          return
+        }
       }
     }
-  }
-  const observer = new Observer(check)
+  })
   observer.observe(root, { childList: true, subtree: true })
-  return {
-    drain: () => check(observer.takeRecords()),
-    stop: () => observer.disconnect(),
-  }
-}
-
-export function watchItemMoves(root: HTMLElement, onMove: () => void) {
-  return observe(root, (node) => root.contains(node), onMove)?.stop
-}
-
-const sections = { header: 0, body: 1, footer: 2 }
-
-export function sectionOf(row: { getMeta(): { section: keyof typeof sections } }) {
-  return sections[row.getMeta().section]
-}
-
-export class RegistrationOrder<T extends { element: HTMLElement }> {
-  private cached?: T[] | undefined
-  private watch?: ReturnType<typeof observe>
-  private version = 0
-
-  constructor(
-    private items: Map<HTMLElement, T>,
-    private notify?: () => void,
-    private rank?: (item: T) => number,
-  ) {}
-
-  get revision() {
-    this.watch?.drain()
-    return this.version
-  }
-
-  invalidate() {
-    this.watch?.stop()
-    this.watch = undefined
-    this.cached = undefined
-    this.version++
-  }
-
-  read() {
-    this.watch?.drain()
-    if (this.cached && this.cached[0].element.isConnected) return this.cached
-    if (this.cached) this.invalidate()
-    const list = Array.from(this.items.values()).filter((item) => item.element.isConnected)
-    const { rank } = this
-    list.sort(
-      (a, b) =>
-        (rank && rank(a) - rank(b)) || (a === b ? 0 : follows(a.element, b.element) ? -1 : 1),
-    )
-    if (list.length && list.length === this.items.size) {
-      let root = list[0].element.parentNode
-      for (const item of list) {
-        while (root && !root.contains(item.element)) root = root.parentNode
-      }
-      if (root) {
-        this.watch = observe(
-          root,
-          (node) => list.some((item) => node.contains(item.element)),
-          () => {
-            this.invalidate()
-            if (this.notify) queueMicrotask(this.notify)
-          },
-        )
-        if (this.watch) this.cached = list
-      }
-    }
-    return list
-  }
+  return () => observer.disconnect()
 }

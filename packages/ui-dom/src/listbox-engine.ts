@@ -8,7 +8,7 @@ import {
 import type { ItemEqualityComparer, ListboxMove, ListboxOrientation } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
 import type { Behavior, KeyedInit, PartContext } from '@hamur/ui-core/primitive/index'
-import { RegistrationOrder } from './document-order'
+import { ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { enqueueFocus } from './popups/enqueueFocus'
 import { Typeahead } from './popups/typeahead'
@@ -180,6 +180,13 @@ interface PendingFocus {
   restore: boolean
 }
 
+const byDocumentOrder = (a: RegisteredItem, b: RegisteredItem) =>
+  a.element === b.element
+    ? 0
+    : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
+      ? -1
+      : 1
+
 /**
  * The listbox engine (BN-451): highlight, typeahead, selection and real or virtual focus over a
  * collection that is data (`items`) or registered parts, shared by Listbox, Select, Combobox,
@@ -209,7 +216,8 @@ export class ListboxEngine {
   /** Why the next real focus of an item happens: the move that focused it. */
   private cause: ListboxHighlightCause | null = null
   /** The items in document order, kept until a registration or a move in their subtree. */
-  private order = new RegistrationOrder(this.items)
+  private ordered: RegisteredItem[] | null = null
+  private orderObserver: MutationObserver | null = null
 
   constructor(private readonly getParams: () => ListboxEngineParams) {
     this.typeahead = new Typeahead(
@@ -249,7 +257,7 @@ export class ListboxEngine {
   registerItem = (element: HTMLElement, getMeta: () => ListboxItemMeta) => {
     const entry = { element, getMeta }
     this.items.set(element, entry)
-    this.order.invalidate()
+    this.invalidateOrder()
     this.getParams().onItemsChange?.(this.items.size)
     if (this.pending) {
       // The inputs of an item are set, and the composite has indexed it, a tick after it exists.
@@ -260,7 +268,7 @@ export class ListboxEngine {
         return
       }
       this.items.delete(element)
-      this.order.invalidate()
+      this.invalidateOrder()
       const data = this.isData()
       // A virtualized row can unmount while a range is anchored on it, or while it holds focus.
       if (this.anchor?.element === element && !data) {
@@ -309,12 +317,55 @@ export class ListboxEngine {
     this.pendingTimeout.clear()
     this.anchor = null
     this.pending = null
-    this.order.invalidate()
+    this.invalidateOrder()
   }
 
   /** The registered, connected items in document order. */
   getOrderedItems() {
-    return this.order.read().slice()
+    const ordered = this.ordered
+    if (
+      ordered &&
+      !this.orderObserver?.takeRecords().length &&
+      ordered.every((item) => item.element.isConnected)
+    ) {
+      return ordered.slice()
+    }
+    this.invalidateOrder()
+    const list = Array.from(this.items.values()).filter((item) => item.element.isConnected)
+    list.sort(byDocumentOrder)
+    if (list.length === this.items.size) {
+      this.keepOrder(list)
+    }
+    return list
+  }
+
+  private invalidateOrder() {
+    this.ordered = null
+    this.orderObserver?.disconnect()
+  }
+
+  /**
+   * Keeps the sorted items while no node is added, removed or moved under their common ancestor:
+   * a keyed list reorder moves the elements of mounted items without registering them again.
+   */
+  private keepOrder(list: RegisteredItem[]) {
+    if (list.length === 0) {
+      return
+    }
+    // The tree's own `contains`: a MutationObserver's subtree stops at a shadow root.
+    let root: Node | null = list[0].element.parentNode
+    for (const item of list) {
+      while (root && !root.contains(item.element)) {
+        root = root.parentNode
+      }
+    }
+    if (!root) {
+      return
+    }
+    const Observer = ownerWindow(list[0].element).MutationObserver
+    this.orderObserver ??= new Observer(() => this.invalidateOrder())
+    this.orderObserver.observe(root, { childList: true, subtree: true })
+    this.ordered = list.slice()
   }
 
   /** The position of an item in `items`: its `index`, else found by value. */

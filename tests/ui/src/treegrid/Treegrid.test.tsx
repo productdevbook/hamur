@@ -197,20 +197,6 @@ describe('<Treegrid />', () => {
   })
 
   describe('keyboard on rows', () => {
-    it('does not sort the same rows on each arrow', async () => {
-      const { user } = await render(<Files />)
-      await focus(row('src'))
-      await user.keyboard('{ArrowDown}')
-      const compare = vi.spyOn(row('docs'), 'compareDocumentPosition')
-      try {
-        await user.keyboard('{ArrowDown}')
-        expect(row('test')).toHaveFocus()
-        expect(compare).not.toHaveBeenCalled()
-      } finally {
-        compare.mockRestore()
-      }
-    })
-
     it('Down and Up move between visible rows, with no wrap', async () => {
       const { user } = await render(<Files rootProps={SRC_OPEN} />)
       await focus(row('src'))

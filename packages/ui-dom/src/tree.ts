@@ -63,7 +63,7 @@ import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
-import { RegistrationOrder } from './document-order'
+import { watchItemMoves } from './document-order'
 import { LiveStatus } from './live-status'
 import { ChildLoader, checkRange, selectAllBranches, toggleBranch } from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
@@ -301,7 +301,7 @@ const DRAG_EXPAND_DELAY = 800
 
 export class TreeController {
   private registrations = new Map<HTMLElement, Registration>()
-  private order = new RegistrationOrder(this.registrations, () => this.itemChanged())
+  private revision = 0
   private stateRevision = 0
   private snapshot: Snapshot | null = null
   private snapshotKey: unknown[] = []
@@ -472,12 +472,12 @@ export class TreeController {
   }
 
   private invalidate() {
-    this.order.invalidate()
+    this.revision += 1
     this.notify()
   }
 
   private invalidateItems() {
-    this.order.invalidate()
+    this.revision += 1
     const params = this.getParams()
     if (params.onItemsChange) {
       params.onItemsChange()
@@ -498,6 +498,20 @@ export class TreeController {
   private isVirtual() {
     const params = this.getParams()
     return Boolean(params.virtualized) && params.items != null
+  }
+
+  private getOrderedRegistrations() {
+    const list = Array.from(this.registrations.values()).filter(
+      (entry) => entry.element.isConnected,
+    )
+    list.sort((a, b) =>
+      a.element === b.element
+        ? 0
+        : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+    )
+    return list
   }
 
   /** The registration of a value, if the item is mounted. */
@@ -544,7 +558,7 @@ export class TreeController {
         isItemEqualToValue: comparer,
       })
     }
-    const entries: TreeEntry[] = this.order.read().map((entry) => {
+    const entries: TreeEntry[] = this.getOrderedRegistrations().map((entry) => {
       const meta = entry.getMeta()
       const emptied = this.loader.emptied.has(meta.value)
       const branch = (meta.hasGroup || meta.expandable) && !emptied
@@ -571,7 +585,7 @@ export class TreeController {
     const value = params.getValue()
     const filterInput = params.getFilter?.() ?? null
     const key = [
-      this.order.revision,
+      this.revision,
       this.stateRevision,
       params.items,
       params.getItemChildren,
@@ -617,7 +631,7 @@ export class TreeController {
         : null
     const selectedValues = getTreeSelectedValues(value, params.multiple)
     const isSelected = createTreeValueMatcher(selectedValues, comparer)
-    const active = this.order.read().find((entry) => entry.getMeta().active)
+    const active = this.getOrderedRegistrations().find((entry) => entry.getMeta().active)
     const tabStop = params.disabled
       ? null
       : getTreeTabStop({
@@ -919,7 +933,7 @@ export class TreeController {
       }
       if (target === undefined) {
         const remaining = createTreeModel(
-          this.order.read().map((entry) => ({
+          this.getOrderedRegistrations().map((entry) => ({
             value: entry.getMeta().value,
             parent: entry.getMeta().parent,
           })),
@@ -1922,7 +1936,6 @@ export class TreeController {
 
   /** Registers the tree element (for focus checks). */
   setRootElement(element: HTMLElement | null) {
-    this.order.invalidate()
     this.root = element
   }
 
@@ -2597,6 +2610,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
     },
     attachRoot(element) {
       controller.setRootElement(element)
+      const stopMoves = watchItemMoves(element, () => controller.itemChanged())
       context.set('mounted', true)
       let highlighted = options().highlightedValue
       controller.highlightValue(highlighted)
@@ -2641,6 +2655,7 @@ export function createTreeApi(context: Context<any, any>): TreeApi {
         }
       })
       return () => {
+        stopMoves?.()
         stop()
         setActionsRef(ref, null)
         controller.setRootElement(null)

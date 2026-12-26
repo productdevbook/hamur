@@ -430,6 +430,7 @@ function createApi(context: Context<any, any>): DataTableApi {
     sync() {
       flush()
       const current = options()
+      controller.invalidateOrder()
       const next = [isVirtualized(state(), current), current.rows]
       if (!next.every((entry, index) => Object.is(entry, props[index]))) {
         props = next
