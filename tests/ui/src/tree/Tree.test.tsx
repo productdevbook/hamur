@@ -283,6 +283,7 @@ function Windowed(props: {
   const { first, onHighlighted, rootProps = {} } = props
   const [requested, setRequested] = React.useState<number | null>(null)
   const start = requested ?? first
+  const data: typeof MANY = rootProps.items ?? MANY
   return (
     <Tree.Root
       aria-label="Rows"
@@ -296,7 +297,7 @@ function Windowed(props: {
       }}
       {...rootProps}
     >
-      {MANY.slice(start, start + WINDOW).map((value, offset) => (
+      {data.slice(start, start + WINDOW).map((value, offset) => (
         <Tree.Item key={value} value={value} index={start + offset} data-testid={`item-${value}`}>
           <Tree.ItemContent>
             <Tree.ItemText>{`Row ${start + offset + 1}`}</Tree.ItemText>
@@ -793,6 +794,16 @@ describe('<Tree />', () => {
       expect(item('row-1')).toHaveFocus()
       await user.keyboard('{ArrowDown}{ArrowDown}')
       expect(item('row-3')).toHaveFocus()
+    })
+
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(item('row-1')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { items: data } })
+      await waitFor(() => expect(item('row-1')).toHaveFocus())
     })
 
     it('in the flat shape, returns focus to a row that unmounted and mounted again', async () => {

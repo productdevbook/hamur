@@ -2019,6 +2019,16 @@ describe('<GridList />', () => {
       expect(row('r40')).not.toHaveAttribute('aria-setsize')
     })
 
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(row('r0')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { items: data } })
+      await waitFor(() => expect(row('r0')).toHaveFocus())
+    })
+
     it('calls onItemHighlighted for an unmounted target and focuses it once mounted', async () => {
       const onHighlighted = vi.fn()
       const { user } = await render(<Windowed onHighlighted={onHighlighted} />)

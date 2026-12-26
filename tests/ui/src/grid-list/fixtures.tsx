@@ -170,6 +170,7 @@ export function Windowed(props: {
   const { first = 0, onHighlighted, rootProps = {} } = props
   const [requested, setRequested] = React.useState<number | null>(null)
   const start = requested ?? first
+  const data: typeof MANY = rootProps.items ?? MANY
   return (
     <GridList.Root
       aria-label="Rows"
@@ -183,7 +184,7 @@ export function Windowed(props: {
       }}
       {...rootProps}
     >
-      {MANY.slice(start, start + WINDOW).map((value, offset) => (
+      {data.slice(start, start + WINDOW).map((value, offset) => (
         <GridList.Item
           key={value}
           value={value}

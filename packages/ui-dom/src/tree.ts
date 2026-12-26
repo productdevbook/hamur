@@ -62,7 +62,7 @@ import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
-import { RegistrationOrder } from './document-order'
+import { RegistrationOrder, registeredByValue } from './document-order'
 import { SelectionEffects, rangeStart, selectionMatches, selectionPress } from './row-selection'
 import type { RangeAnchor } from './row-selection'
 import { LiveStatus } from './live-status'
@@ -327,7 +327,7 @@ export class TreeController {
   private dropTarget: { value: unknown; position: TreeDropPosition } | null = null
   private dragExpand = new Timeout()
   private dragExpandValue: unknown = undefined
-  private pending: { index: number; restore: boolean } | null = null
+  private pending: { value: unknown; restore: boolean } | null = null
   private pendingTimeout = new Timeout()
   private status = new LiveStatus()
   private root: HTMLElement | null = null
@@ -412,7 +412,7 @@ export class TreeController {
         if ((wasFocused || this.hasFocus) && !this.pending && previous) {
           const index = previous.rows.findIndex((row) => row.node === node)
           if (index !== -1) {
-            this.pending = { index, restore: true }
+            this.pending = { value: meta.value, restore: true }
           }
         }
         this.invalidateItems()
@@ -513,16 +513,11 @@ export class TreeController {
 
   /** The registration of a value, if the item is mounted. */
   private getRegistration(value: unknown): Registration | undefined {
-    const comparer = this.getParams().isItemEqualToValue
-    for (const entry of this.registrations.values()) {
-      if (
-        entry.element.isConnected &&
-        compareItemEquality(entry.getMeta().value, value, comparer)
-      ) {
-        return entry
-      }
-    }
-    return undefined
+    return registeredByValue(
+      this.registrations.values(),
+      value,
+      this.getParams().isItemEqualToValue,
+    )
   }
 
   private buildModel(isOpen: (value: unknown) => boolean, filtering: boolean): TreeModel {
@@ -882,7 +877,7 @@ export class TreeController {
       element?.scrollIntoView?.({ block: 'nearest' })
       return
     }
-    this.pending = !element && virtual ? { index, restore: false } : null
+    this.pending = !element && virtual ? { value: row.value, restore: false } : null
     if (virtual && !element) {
       params.onItemHighlighted?.(row.value, { reason, index, event })
     }
@@ -894,8 +889,7 @@ export class TreeController {
     if (!pending) {
       return
     }
-    const row = this.getSnapshot().rows[pending.index]
-    const entry = row ? this.getRegistration(row.value) : undefined
+    const entry = this.getRegistration(pending.value)
     if (!entry) {
       return
     }

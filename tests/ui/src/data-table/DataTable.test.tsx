@@ -2553,6 +2553,16 @@ describe('<DataTable />', () => {
       })
     })
 
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(cell('r0', 'name')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [MANY[1], MANY[0], ...MANY.slice(2)]
+      await setProps({ first: 0, rootProps: { rows: data } })
+      await waitFor(() => expect(cell('r0', 'name')).toHaveFocus())
+    })
+
     it('calls onRowHighlighted for an unmounted row and focuses the same column once it mounts', async () => {
       const onHighlighted = vi.fn()
       const { user } = await render(<Windowed onHighlighted={onHighlighted} />)

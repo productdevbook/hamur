@@ -42,7 +42,7 @@ import { TabEntry, getItemControls, getTabbableOutside, handleItemTab } from './
 import { isInsideControl } from './surface-press'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent } from './row-selection'
-import { RegistrationOrder } from './document-order'
+import { RegistrationOrder, registeredByValue } from './document-order'
 import { LiveStatus } from './live-status'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
@@ -215,7 +215,7 @@ export class GridListController {
   private dragSource: HTMLElement | null = null
   private dropped = false
   private dropTarget: { value: unknown; position: GridListDropPosition } | null = null
-  private pending: { index: number; restore: boolean } | null = null
+  private pending: { value: unknown; restore: boolean } | null = null
   private pendingTimeout = new Timeout()
   private refocusTimeout = new Timeout()
   private status = new LiveStatus()
@@ -276,7 +276,7 @@ export class GridListController {
         if ((wasFocused || this.hasFocus) && !this.pending) {
           const index = this.resolveIndex({ element, getMeta })
           if (index !== -1) {
-            this.pending = { index, restore: true }
+            this.pending = { value: meta.value, restore: true }
           }
         }
         return
@@ -338,12 +338,12 @@ export class GridListController {
   }
 
   private getRegistration(value: unknown): Registration | undefined {
-    for (const entry of this.registrations.values()) {
-      if (entry.element.isConnected && this.matches(entry.getMeta().value, value)) {
-        return entry
-      }
-    }
-    return undefined
+    if (value === undefined) return undefined
+    return registeredByValue(
+      this.registrations.values(),
+      value,
+      this.getParams().isItemEqualToValue,
+    )
   }
 
   private findRegistration(target: EventTarget | null): Registration | undefined {
@@ -672,7 +672,7 @@ export class GridListController {
   private goTo(view: View, index: number, reason: 'keyboard' | 'none', event?: Event) {
     const element = view.element(index)
     if (!element && this.isVirtual()) {
-      this.pending = { index, restore: false }
+      this.pending = { value: view.value(index), restore: false }
       this.getParams().onItemHighlighted?.(view.value(index), { reason, index, event })
       return
     }
@@ -685,9 +685,7 @@ export class GridListController {
     if (!pending) {
       return
     }
-    const entry = Array.from(this.registrations.values()).find(
-      (item) => item.element.isConnected && this.resolveIndex(item) === pending.index,
-    )
+    const entry = this.getRegistration(pending.value)
     if (!entry) {
       return
     }

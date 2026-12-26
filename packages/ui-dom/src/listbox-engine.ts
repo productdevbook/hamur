@@ -8,7 +8,7 @@ import {
 import type { ItemEqualityComparer, ListboxMove, ListboxOrientation } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
 import type { Behavior, KeyedInit, PartContext } from '@hamur/ui-core/primitive/index'
-import { RegistrationOrder } from './document-order'
+import { RegistrationOrder, registeredByValue } from './document-order'
 import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { enqueueFocus } from './popups/enqueueFocus'
 import { SelectionEffects, selectionMatches, selectionPress } from './row-selection'
@@ -177,7 +177,7 @@ interface Anchor {
 
 /** A move of real focus that waits for an item to mount: a navigation target, or a remounting row. */
 interface PendingFocus {
-  index: number
+  value: unknown
   restore: boolean
 }
 
@@ -271,7 +271,7 @@ export class ListboxEngine {
         this.highlighted = null
         // A move that is waiting for its target comes first: that row left because of it.
         if (data && !this.pending && !this.isVirtualFocus()) {
-          this.pending = { index: this.highlightedAt, restore: true }
+          this.pending = { value: getMeta().value, restore: true }
         }
       }
       this.getParams().onItemsChange?.(this.items.size)
@@ -704,7 +704,7 @@ export class ListboxEngine {
       return
     }
     // Set before the app is asked: its scroll may mount the item right away.
-    this.pending = !element && data ? { index, restore: false } : null
+    this.pending = !element && data ? { value: view.value(index), restore: false } : null
     if (data) {
       this.getParams().onItemHighlighted?.(view.value(index), { reason, index, event })
     }
@@ -751,10 +751,13 @@ export class ListboxEngine {
   /** Focuses the mounted item that a pending move waits for, if it is there. */
   private flushPending() {
     const pending = this.pending
-    const entry = Array.from(this.items.values()).find(
-      (item) => item.element.isConnected && this.resolveIndex(item) === pending?.index,
+    if (!pending) return
+    const entry = registeredByValue(
+      this.items.values(),
+      pending.value,
+      this.getParams().isItemEqualToValue,
     )
-    if (!pending || !entry) {
+    if (!entry) {
       return
     }
     this.pending = null

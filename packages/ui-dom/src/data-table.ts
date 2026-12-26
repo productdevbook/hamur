@@ -218,7 +218,8 @@ export class DataTableController {
   private focusedCell: HTMLElement | null = null
   /** The row of `focusedCell`, which an adapter may have taken the cell out of before the row unregisters. */
   private focusedRow: HTMLElement | null = null
-  private pending: { bodyIndex: number; column: number; restore: boolean } | null = null
+  private pending: { bodyIndex: number; value: unknown; column: number; restore: boolean } | null =
+    null
   private pendingTimeout = new Timeout()
   private pendingObserver: MutationObserver | null = null
   private status = new LiveStatus()
@@ -324,6 +325,7 @@ export class DataTableController {
           if (!this.pending && meta.index != null) {
             this.pending = {
               bodyIndex: meta.index,
+              value: meta.value,
               column: Math.max(column, 0),
               restore: true,
             }
@@ -913,7 +915,7 @@ export class DataTableController {
     const columnWindow = this.getColumnWindow()
     if (!row.element) {
       if (this.isVirtual() && row.bodyIndex !== -1) {
-        this.pending = { bodyIndex: row.bodyIndex, column, restore: false }
+        this.pending = { bodyIndex: row.bodyIndex, value: row.value, column, restore: false }
         if (columnWindow) {
           this.watchPending()
           columnWindow.scrollToColumn(column)
@@ -932,7 +934,7 @@ export class DataTableController {
     if (cell) {
       this.focusElement(this.getCellTarget(cell))
     } else if (columnWindow && row.bodyIndex !== -1) {
-      this.pending = { bodyIndex: row.bodyIndex, column, restore: false }
+      this.pending = { bodyIndex: row.bodyIndex, value: row.value, column, restore: false }
       this.watchPending()
       columnWindow.scrollToColumn(column)
     }
@@ -943,8 +945,10 @@ export class DataTableController {
     if (!pending) {
       return
     }
-    const entry = this.getSection('body').find(
-      (item) => this.resolveIndex(item) === pending.bodyIndex,
+    const entry = this.getSection('body').find((item) =>
+      pending.value === undefined
+        ? this.resolveIndex(item) === pending.bodyIndex
+        : this.matches(item.getMeta().value, pending.value),
     )
     if (!entry) {
       return

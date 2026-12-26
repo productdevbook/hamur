@@ -68,6 +68,7 @@ function Windowed(props: {
   const { first, onHighlighted, rootProps = {}, before = false } = props
   const [requested, setRequested] = React.useState<number | null>(null)
   const start = requested ?? first
+  const data: typeof ROWS = rootProps.items ?? ROWS
   return (
     <div>
       {before ? <button type="button">Outside</button> : null}
@@ -82,7 +83,7 @@ function Windowed(props: {
         }}
         {...rootProps}
       >
-        {ROWS.slice(start, start + WINDOW).map((row, offset) => (
+        {data.slice(start, start + WINDOW).map((row, offset) => (
           <Listbox.Item key={row.id} value={row} index={start + offset}>
             {`Row ${row.id}`}
           </Listbox.Item>
@@ -827,6 +828,16 @@ describe('<Listbox />', () => {
   })
 
   describe('virtualized lists', () => {
+    it('restores focus by value after sorting offscreen rows', async () => {
+      const { user, setProps } = await render(<Windowed first={0} onHighlighted={vi.fn()} />)
+      await user.tab()
+      expect(getOption('Row 0')).toHaveFocus()
+      await setProps({ first: 40 })
+      const data = [ROWS[1], ROWS[0], ...ROWS.slice(2)]
+      await setProps({ first: 0, rootProps: { items: data } })
+      await waitFor(() => expect(getOption('Row 0')).toHaveFocus())
+    })
+
     it('sets aria-posinset and aria-setsize from index and count', async () => {
       await render(
         <Listbox.Root aria-label="Rows">
