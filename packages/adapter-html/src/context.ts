@@ -268,19 +268,6 @@ export function takeAnnouncerRendered(): boolean {
   return rendered
 }
 
-let announcerClaims: Array<() => void> = []
-
-/** html has no unmount: every paint starts by releasing the `RouteAnnouncer` claims of the one before. */
-export function keepAnnouncerClaim(release: () => void): void {
-  announcerClaims.push(release)
-}
-
-export function releaseAnnouncerClaims(): void {
-  const releases = announcerClaims
-  announcerClaims = []
-  for (const release of releases) release()
-}
-
 const followed = new WeakSet<object>()
 
 /** Binds the loading indicator of `app` to `navigator` for the life of the app; html has no component lifecycle to remove it from. */
@@ -299,8 +286,9 @@ export function currentRoute(): RouteValue | undefined {
   return current?.route
 }
 
-export function setCurrent(ctx: TreeContext | undefined): void {
+export function setCurrent(ctx: TreeContext | undefined, scoped?: Current["scoped"]): void {
   current = ctx ? currentOf(ctx) : undefined
+  if (current) current.scoped = scoped
 }
 
 /** Runs `render` in a copy of `state` taken during a render that has ended; it collects no deferred parts of its own. */

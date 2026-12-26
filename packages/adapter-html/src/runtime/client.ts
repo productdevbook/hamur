@@ -26,7 +26,6 @@ import {
   renderTree,
   setCurrent,
   setRepaint,
-  releaseAnnouncerClaims,
   takeAnnouncerRendered,
   takeIndicatorRendered,
   type LinkEntry,
@@ -49,9 +48,10 @@ function keepLinkStates(root: Element, states: Map<string, LinkEntry>): void {
   }
 }
 
-function renderOut(): Required<Omit<RenderOut, "deferred">> {
+function renderOut(ctx: ClientContext): Required<Omit<RenderOut, "deferred">> {
   for (const remove of scoped) remove()
   scoped = []
+  setCurrent(ctx, scoped)
   return { linkStates: new Map(), scoped }
 }
 
@@ -105,20 +105,14 @@ function restoreFocus(root: Element, held: Held): void {
   if (held.start !== null && held.end !== null) next.setSelectionRange?.(held.start, held.end)
 }
 
-function repaint(ctx: ClientContext): void {
-  paint(ctx)
-  setCurrent(ctx)
-}
-
 function paint(ctx: ClientContext, completesNavigation = false): void {
   setRepaint(() => paint(ctx))
-  if (import.meta.hot) void import("./hmr.ts").then((hmr) => hmr.track(ctx, repaint))
+  if (import.meta.hot) void import("./hmr.ts").then((hmr) => hmr.track(ctx, paint))
   for (const entry of entries) entry.dispose()
   entries = []
   takeIndicatorRendered()
   takeAnnouncerRendered()
-  releaseAnnouncerClaims()
-  const out = renderOut()
+  const out = renderOut(ctx)
   const held = holdFocus(ctx.root)
   ctx.setRootHTML(renderTree(ctx, entries, completesNavigation, out))
   if (held) restoreFocus(ctx.root, held)
@@ -258,7 +252,7 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
   warnKeepAlive(ctx)
   shownMatch = ctx.route.matched
   setRepaint(() => paint(ctx))
-  if (import.meta.hot) void import("./hmr.ts").then((hmr) => hmr.track(ctx, repaint))
+  if (import.meta.hot) void import("./hmr.ts").then((hmr) => hmr.track(ctx, paint))
   // Rendered to a string that is thrown away: the composables meet their keys, so a restored entry gets its handler for
   // `router.refresh(key)`, a deferred `server: false` run repaints when it settles, a live handler's entry follows its stream,
   // a `useSyncedState` call opens its socket, the `useHead` entries the server wrote are pushed so the next `apply()` keeps their tags,
@@ -272,15 +266,13 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
     ctx.root.querySelector(`a[${LINK_STATE_ATTRIBUTE}]`)
   takeIndicatorRendered()
   takeAnnouncerRendered()
-  releaseAnnouncerClaims()
   // In dev every first page renders its string, so the hydration report can compare it with the server's; a deferred value's placeholder differs by design.
+  const out = renderOut(ctx)
   if (rendered || watch) {
-    const out = renderOut()
     const html = renderTree(ctx, entries, false, out)
     if (data?.$deferred !== true) watch?.done(html)
     if (out.linkStates.size) keepLinkStates(ctx.root, out.linkStates)
   }
-  setCurrent(ctx)
   if (takeIndicatorRendered() || (!rendered && ctx.root.querySelector(INDICATOR))) driveLoadingIndicators(ctx)
   if (takeAnnouncerRendered() || (!rendered && ctx.root.querySelector(ANNOUNCER))) driveAnnouncers(ctx)
 }
@@ -290,7 +282,6 @@ export async function mount(ctx: ClientContext): Promise<void> {
   warnKeepAlive(ctx)
   shownMatch = ctx.route.matched
   paint(ctx)
-  setCurrent(ctx)
 }
 
 export function update(ctx: ClientContext): void {
@@ -300,7 +291,6 @@ export function update(ctx: ClientContext): void {
   if (ctx.route.matched === shownMatch && previewDraft(ctx.app)) keepingEntries(() => paint(ctx, !isPending))
   else paint(ctx, !isPending)
   if (!isPending) shownMatch = ctx.route.matched
-  setCurrent(ctx)
 }
 
 function findComment(parent: Node, data: string): Node | undefined {
