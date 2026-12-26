@@ -1,28 +1,25 @@
 import type { ReadRun } from "../runtime/handler/reads.ts"
 
-/** The reads of the dev server's renders, kept only for the paths someone watches. */
+/** The reads of the dev server's `compile_route` renders, by the id of each. */
 export interface DevReads {
-  /** A read ended in a render of `url`. */
-  add(url: string, run: ReadRun): void
-  /** Collects the reads that end in renders of `path` (with `app.baseURL`) until the returned function is called, which gives the last run of each. */
-  watch(path: string): () => ReadRun[]
+  /** A read ended in the render `compile`. */
+  add(compile: string, run: ReadRun): void
+  /** Collects the reads that end in the render `compile` until the returned function is called, which gives the last run of each. */
+  watch(compile: string): () => ReadRun[]
 }
 
-const pathOf = (url: string) => new URL(url, "http://localhost").pathname
-
 export function createDevReads(): DevReads {
-  const watching = new Set<{ path: string; runs: Map<string, ReadRun> }>()
+  const watching = new Map<string, Map<string, ReadRun>>()
   return {
-    add(url, run) {
-      const path = pathOf(url)
-      for (const each of watching) if (each.path === path) each.runs.set(`${run.level}\0${run.name}`, run)
+    add(compile, run) {
+      watching.get(compile)?.set(`${run.level}\0${run.name}`, run)
     },
-    watch(path) {
-      const own = { path: pathOf(path), runs: new Map<string, ReadRun>() }
-      watching.add(own)
+    watch(compile) {
+      const runs = new Map<string, ReadRun>()
+      watching.set(compile, runs)
       return () => {
-        watching.delete(own)
-        return [...own.runs.values()]
+        watching.delete(compile)
+        return [...runs.values()]
       }
     },
   }

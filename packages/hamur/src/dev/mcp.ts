@@ -19,6 +19,7 @@ import pkg from "../../package.json" with { type: "json" }
 import { jsonOf } from "./json-of.ts"
 import type { LogBuffer } from "./logs.ts"
 import { serverOverlayInfo } from "./overlay.ts"
+import { COMPILE_HEADER } from "./protocol.ts"
 import type { DevReads } from "./reads.ts"
 import { devRouteTable, matchDevRoute } from "./routes.ts"
 
@@ -40,16 +41,14 @@ export interface DevError {
 export type RenderError = Pick<OverlayInfo, "message" | "file" | "line" | "column" | "frame">
 
 export interface DevErrors {
-  /** The last error of each path, 20 paths at most; `undefined` clears the path. */
-  ssr(url: string, error: RenderError | undefined): void
+  /** The last error of each path, 20 paths at most; `undefined` clears the path. `compile` is the id of a `compile_route` render. */
+  ssr(url: string, error: RenderError | undefined, compile?: string): void
   /** The last 20 client reports. */
   client(error: RenderError, url?: string): void
   /** Newest first, the build error included. */
   list(): Promise<DevError[]>
-  /** A mark for `since`. */
-  mark(): number
-  /** The render and client errors recorded after `mark`, then the build error. */
-  since(mark: number): Promise<DevError[]>
+  /** The error of the render `compile`, given once, then the build error. */
+  of(compile: string): Promise<DevError[]>
 }
 
 const KEPT = 20
@@ -119,11 +118,10 @@ async function buildEntry(rootDir: string, error: Error, time: string): Promise<
 }
 
 export function createDevErrors(rootDir: string, buildError: () => Error | undefined): DevErrors {
-  let sequence = 0
-  const ssr = new Map<string, DevError & { seq: number }>()
-  const client: Array<DevError & { seq: number }> = []
+  const ssr = new Map<string, DevError>()
+  const client: DevError[] = []
+  const compiles = new Map<string, DevError>()
   const firstSeen = new WeakMap<Error, string>()
-  const strip = ({ seq: _seq, ...entry }: DevError & { seq: number }): DevError => entry
   const build = async (): Promise<DevError[]> => {
     const error = buildError()
     if (!error) return []
@@ -132,19 +130,20 @@ export function createDevErrors(rootDir: string, buildError: () => Error | undef
   }
   const byTime = (a: DevError, b: DevError) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0)
   return {
-    ssr(url, error) {
+    ssr(url, error, compile) {
       const path = new URL(url, "http://localhost").pathname
       ssr.delete(path)
       if (!error) return
-      ssr.set(path, {
+      const entry: DevError = {
         kind: "ssr",
         message: error.message,
         ...placed(rootDir, error),
         url: path,
         time: new Date().toISOString(),
-        seq: ++sequence,
-      })
+      }
+      ssr.set(path, entry)
       if (ssr.size > KEPT) ssr.delete(ssr.keys().next().value!)
+      if (compile !== undefined) compiles.set(compile, entry)
     },
     client(error, url) {
       client.push({
@@ -153,20 +152,16 @@ export function createDevErrors(rootDir: string, buildError: () => Error | undef
         ...placed(rootDir, error),
         ...(url !== undefined ? { url } : {}),
         time: new Date().toISOString(),
-        seq: ++sequence,
       })
       if (client.length > KEPT) client.shift()
     },
     async list() {
-      return [...(await build()), ...[...ssr.values(), ...client].map(strip)].sort(byTime)
+      return [...(await build()), ...ssr.values(), ...client].sort(byTime)
     },
-    mark: () => sequence,
-    async since(mark) {
-      const recorded = [...ssr.values(), ...client]
-        .filter((entry) => entry.seq > mark)
-        .map(strip)
-        .sort(byTime)
-      return [...recorded, ...(await build())]
+    async of(compile) {
+      const own = compiles.get(compile)
+      compiles.delete(compile)
+      return [...(own ? [own] : []), ...(await build())]
     },
   }
 }
@@ -371,11 +366,11 @@ async function renderedReads(hamur: HamurContext, path: string, runs: ReadRun[])
 
 async function compiled(context: DevMcpContext, path: string): Promise<McpToolValue> {
   const { baseURL } = context.hamur.options.app
-  const mark = context.errors.mark()
   const target = baseURL.replace(/\/+$/, "") + path
-  const runs = context.reads.watch(target)
+  const id = crypto.randomUUID()
+  const runs = context.reads.watch(id)
   try {
-    return await compiledPage(context, path, target, mark, runs)
+    return await compiledPage(context, path, target, id, runs)
   } finally {
     runs()
   }
@@ -385,11 +380,12 @@ async function compiledPage(
   context: DevMcpContext,
   path: string,
   target: string,
-  mark: number,
+  id: string,
   runs: () => ReadRun[],
 ): Promise<McpToolValue> {
   const started = performance.now()
-  const response = await context.compile(target, { accept: "text/html", "x-hamur-warm": "1" })
+  const headers = { accept: "text/html", "x-hamur-warm": "1", [COMPILE_HEADER]: id }
+  const response = await context.compile(target, headers)
   if (!response) return fail([`No answer for ${path}`])
   const ms = Math.round(performance.now() - started)
   const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null
@@ -399,7 +395,7 @@ async function compiledPage(
     if (found)
       head = new TextDecoder().decode(new TextEncoder().encode(found[0]).slice(0, HEAD_BYTES)).replace(/\uFFFD$/, "")
   } else await response.body?.cancel()
-  const errors = await context.errors.since(mark)
+  const errors = await context.errors.of(id)
   const reads = await renderedReads(context.hamur, path, runs())
   return {
     json: {
