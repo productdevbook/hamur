@@ -301,22 +301,26 @@ function encodeTree(
       const key = keys[i]!
       taint?.(key, where)
       const item = obj[key]
-      let encoded = item
       if (typeof item === "string") {
         if (taint) {
           path[depth++] = key
           taint(item, where)
           depth--
         }
-      } else if (
-        typeof item !== "boolean" &&
-        item !== null &&
-        !(typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0))
-      ) {
-        path[depth++] = key
-        encoded = encode(item)
-        depth--
+        if (out) put(out, key, item)
+        continue
       }
+      if (
+        item === null ||
+        typeof item === "boolean" ||
+        (typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0))
+      ) {
+        if (out) put(out, key, item)
+        continue
+      }
+      path[depth++] = key
+      const encoded = encode(item)
+      depth--
       if (!out && encoded !== item) {
         out = {}
         for (let j = 0; j < i; j++) put(out, keys[j]!, obj[keys[j]!])
