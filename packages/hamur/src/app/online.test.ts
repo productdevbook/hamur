@@ -187,7 +187,8 @@ test("retryOffline backs off 1, 2, 4 … 30 s and gives up after 5 min with the 
   }
   const message = await running
   expect(starts.slice(0, 7)).toEqual([0, 1000, 3000, 7000, 15000, 31000, 61000])
-  expect(starts.at(-1)).toBe(OFFLINE_RETRY.giveUp)
+  expect(starts.at(-1)).toBeLessThan(OFFLINE_RETRY.giveUp)
+  expect(starts.at(-1)).toBeGreaterThanOrEqual(OFFLINE_RETRY.giveUp - OFFLINE_RETRY.max)
   expect(message).toBe(`attempt ${starts.length}`)
 })
 

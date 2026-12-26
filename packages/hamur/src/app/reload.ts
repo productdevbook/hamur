@@ -79,8 +79,9 @@ export function saveReloadState(
 export function loadReserved(path?: string, ttl = RELOAD_TTL, persistState = restoreByDefault): void {
   const href = resolve(path)
   saveReloadState(href, ttl, persistState)
-  if (withoutHash(href) === withoutHash(location.href)) location.reload()
-  else location.assign(href)
+  if (withoutHash(href) !== withoutHash(location.href)) return location.assign(href)
+  if (href !== location.href) documentEntries.replace(href, history.state)
+  location.reload()
 }
 
 const documentEntries: Pick<History, "push" | "replace"> = {
