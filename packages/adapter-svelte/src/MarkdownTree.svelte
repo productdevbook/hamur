@@ -17,4 +17,4 @@
   const views = $derived(markdownView(prose.value, { html: raw !== undefined, components: prose.components }))
 </script>
 
-<MarkdownNodes {views} components={prose.components} />
+<MarkdownNodes {views} {raw} components={prose.components} />
