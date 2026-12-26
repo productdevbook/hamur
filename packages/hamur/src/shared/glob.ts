@@ -46,7 +46,7 @@ function characterClass(glob: string, open: number): { source: string; end: numb
   }
   if (i >= glob.length) return undefined
   const body = glob.slice(start, i).replace(/[\\^\]]/g, "\\$&")
-  return { source: `[${negated ? "^" : ""}${body}]`, end: i }
+  return { source: `(?!/)[${negated ? "^" : ""}${body}]`, end: i }
 }
 
 function translate(glob: string): string {
