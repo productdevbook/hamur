@@ -102,13 +102,10 @@ test("compile_route answers status, redirect, head and the errors recorded while
   const seen: Array<{ path: string; headers: Record<string, string> }> = []
   const compile: DevMcpContext["compile"] = async (path, headers) => {
     seen.push({ path, headers })
-    errors.ssr("http://localhost" + path, {
-      message: "Error: boom",
-      file: "/app/app/pages/x.ts",
-      line: 3,
-      column: 7,
-      frame: "> 3 | x",
-    })
+    const boom = { message: "Error: boom", file: "/app/app/pages/x.ts", line: 3, column: 7, frame: "> 3 | x" }
+    errors.ssr("http://localhost" + path, boom, headers["x-hamur-compile"])
+    errors.ssr("http://localhost" + path, { message: "of another render" }, "another")
+    errors.ssr("http://localhost" + path, undefined)
     return path === "/moved"
       ? new Response(null, { status: 302, headers: { location: "/there" } })
       : new Response("<!doctype html><html><head><title>X</title></head><body></body></html>", {
@@ -120,7 +117,10 @@ test("compile_route answers status, redirect, head and the errors recorded while
   const tools = devMcpTools(context({ errors, compile }))
   const result = (await rpc(tools, "tools/call", { name: "compile_route", arguments: { path: "/x" } })).body.result
     .structuredContent
-  expect(seen[0]).toEqual({ path: "/x", headers: { accept: "text/html", "x-hamur-warm": "1" } })
+  expect(seen[0]).toEqual({
+    path: "/x",
+    headers: { accept: "text/html", "x-hamur-warm": "1", "x-hamur-compile": expect.any(String) },
+  })
   expect(result).toMatchObject({ path: "/x", status: 500, head: "<head><title>X</title></head>" })
   expect(result.errors).toEqual([
     expect.objectContaining({
@@ -251,12 +251,13 @@ test("the dev endpoint answers 405 with Allow: POST and 415 without a JSON body 
   expect(text.status).toBe(415)
 })
 
-test("compile_route answers the last run of each read of its own path, with what the render ran it with", async () => {
+test("compile_route answers the last run of each read of its own render, with what the render ran it with", async () => {
   const reads = createDevReads()
-  const compile = async (path: string) => {
-    reads.add("http://localhost/x?tab=1", { level: "x", name: "post", input: { id: "1" }, cache: "miss", ms: 3 })
-    reads.add(path, { level: "x", name: "post", input: { id: "2" }, cache: "hit", ms: 1.26 })
-    reads.add("/other", { level: "other", name: "post", cache: "miss", ms: 9 })
+  const compile: DevMcpContext["compile"] = async (_path, headers) => {
+    const own = headers["x-hamur-compile"]!
+    reads.add("another", { level: "x", name: "post", input: { id: "1" }, cache: "miss", ms: 3 })
+    reads.add(own, { level: "x", name: "post", input: { id: "2" }, cache: "hit", ms: 1.26 })
+    reads.add("another", { level: "x", name: "post", input: { id: "3" }, cache: "miss", ms: 9 })
     return new Response("<!doctype html><head></head>", { headers: { "content-type": "text/html" } })
   }
   const tools = devMcpTools(context({ reads, compile }))

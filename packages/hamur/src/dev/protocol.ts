@@ -133,10 +133,13 @@ export interface TaskRunCancelledMessage {
   taskRunCancelled: { id: string; cancelled: boolean }
 }
 
-/** Worker → runner: a read of a page ended in the render of `url`; it comes before the end of the answer's body. */
+/** The request header of a `compile_route` render: its id, which sets its reads and errors apart from another render of the path. */
+export const COMPILE_HEADER = "x-hamur-compile"
+
+/** Worker → runner: a read of a page ended in the `compile_route` render `compile`; it comes before the end of the answer's body. */
 export interface ReadMessage {
   read: ReadRun
-  url: string
+  compile: string
 }
 
 export type WorkerMessage =
