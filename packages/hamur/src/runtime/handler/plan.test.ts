@@ -976,7 +976,11 @@ test("after a failed start every path but the health path answers its error", as
 describe("the answer of a returned value", () => {
   afterEach(() => composeEverything(false))
 
-  const answering = (handle: (event: HamurEvent) => { item: number }, options: Partial<AppHandlerOptions> = {}) =>
+  const answering = (
+    handle: (event: HamurEvent) => { item: number },
+    options: Partial<AppHandlerOptions> = {},
+    raw = false,
+  ) =>
     createAppHandler({
       ...OPTIONS(),
       serverRoutes: [
@@ -984,9 +988,10 @@ describe("the answer of a returned value", () => {
           name: "value",
           path: "/api/value",
           method: "GET",
-          fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw: false },
+          fn: { id: "0123456789abcdef", name: "value", file: "server/value.ts", export: "value", raw },
           handler: async () => ({
             default: defineHandler({
+              raw,
               method: "GET",
               route: "/api/value",
               handler: (_input: unknown, { event }: HandlerContext) => handle(event),
@@ -1032,6 +1037,47 @@ describe("the answer of a returned value", () => {
     expect(await responses(() => handler.fetch(get("/api/value")))).toBe(1)
     composeEverything(true)
     expect(await headersOf(answering(() => ({ item: 1 })))).toEqual(headers)
+  })
+
+  test("raw JSON keeps the event status and isolates default and custom headers across requests", async () => {
+    let count = 0
+    const handler = answering(
+      (event) => {
+        event.response.status = 201
+        event.response.statusText = "Stored"
+        if (++count === 2) {
+          setHeader(event, "content-type", "application/vnd.item+json")
+          setHeader(event, "x-content-type-options", "own")
+        }
+        return { item: count }
+      },
+      {},
+      true,
+    )
+    for (const item of [1, 2, 3]) {
+      const answer = await handler.fetch(get("/api/value"))
+      expect(answer.status).toBe(201)
+      expect(answer.statusText).toBe("Stored")
+      expect(answer.headers.get("content-type")).toBe(
+        item === 2 ? "application/vnd.item+json" : "application/json; charset=utf-8",
+      )
+      expect(answer.headers.get("x-content-type-options")).toBe(item === 2 ? "own" : "nosniff")
+      answer.headers.set("x-content-type-options", "changed")
+      expect(await answer.json()).toEqual({ item })
+    }
+  })
+
+  test("request middleware sees raw JSON before security headers are added", async () => {
+    let observed: string | null | undefined
+    const middleware = defineMiddleware(async ({ next }) => {
+      const answer = (await next()) as Response
+      observed = answer.headers.get("x-content-type-options")
+      return answer
+    })
+    const handler = answering(() => ({ item: 1 }), root({ middleware: [middleware] }), true)
+    const headers = await headersOf(handler)
+    expect(observed).toBeNull()
+    expect(headers["x-content-type-options"]).toBe("nosniff")
   })
 
   test("keeps the headers the handler set, one of them a security header", async () => {

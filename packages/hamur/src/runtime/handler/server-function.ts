@@ -490,7 +490,7 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     if (!raw) return answerOf(call, value, statusOf(event.response.status), heldHeaders(event))
     if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, heldHeaders(event))
     event.response.status = statusOf(event.response.status)
-    return toResponse(value, event)
+    return toResponse(value, event, notesOf(event))
   }
   const kept = async (
     call: FunctionRequest,

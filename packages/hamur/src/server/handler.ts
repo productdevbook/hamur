@@ -248,12 +248,16 @@ export function answerHeaders(written: Headers | undefined, type: string | undef
 }
 
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
-export function toResponse(value: unknown, event: HamurEvent): Response {
+export function toResponse(
+  value: unknown,
+  event: HamurEvent,
+  route?: { prepared?: Headers | undefined; made?: Response },
+): Response {
   if (value instanceof Response) return withWrittenHeaders(value, heldHeaders(event))
   const { status, statusText } = event.response
   const written = heldHeaders(event)
-  const init = (type?: string): ResponseInit => {
-    const headers = answerHeaders(written, written?.has("content-type") ? undefined : type)
+  const init = (type?: string, prepared?: Headers): ResponseInit => {
+    const headers = prepared ?? answerHeaders(written, written?.has("content-type") ? undefined : type)
     return statusText === undefined ? { status, headers } : { status, statusText, headers }
   }
 
@@ -273,6 +277,13 @@ export function toResponse(value: unknown, event: HamurEvent): Response {
     json = true
   }
   if (!NULL_BODY_STATUS.has(status) && event.method !== "HEAD") {
+    if (json && typeof body === "string") {
+      // Only a final route can use the app defaults. A toJSON hook can write headers too.
+      const prepared = !written && route?.prepared && !heldHeaders(event) ? route.prepared : undefined
+      const answer = markJsonText(new Response(body, init(type, prepared)), body)
+      if (route && prepared) route.made = answer
+      return answer
+    }
     if (body instanceof ReadableStream) return markStreamBody(new Response(body, init(type)))
     const answer = markBufferedBody(new Response(body, init(type)))
     if (typeof body === "string") holdBody(answer, body)
