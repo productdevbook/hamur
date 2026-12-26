@@ -36,8 +36,11 @@ export function markShown(error: object): void {
   shown.add(error)
 }
 
-export function setRenderFailureHandler(app: object, handler: RenderFailureHandler): void {
+export function setRenderFailureHandler(app: object, handler: RenderFailureHandler): () => void {
   handlers.set(app, handler)
+  return () => {
+    if (handlers.get(app) === handler) handlers.delete(app)
+  }
 }
 
 /** A `HamurError` below 500 is something the app throws on purpose (a 404 from a catch-all page), not a crash. */

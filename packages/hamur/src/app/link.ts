@@ -210,8 +210,11 @@ export interface LinkExtraInput extends LinkRelInput {
 let linkCheck: ((href: string) => void) | undefined
 
 /** `hamur dev` sets the check every rendered `Link` calls with its href; builds never do. */
-export function setLinkCheck(check: ((href: string) => void) | undefined): void {
+export function setLinkCheck(check: ((href: string) => void) | undefined): () => void {
   linkCheck = check
+  return () => {
+    if (linkCheck === check) linkCheck = undefined
+  }
 }
 
 /** The attributes the `Link` adds to the anchor of a `Link`, only for the props that are set. */
