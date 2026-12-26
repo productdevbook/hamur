@@ -59,7 +59,7 @@ import {
   withSessionHeaders,
   type SessionHeader,
 } from "./session.ts"
-import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
+import { memoryCounters, memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
 import { askerOf, callerChain, callerOf, linkRequest, runningFor } from "./telemetry/request-id.ts"
@@ -572,10 +572,13 @@ async function tagVersions(tags: string[]): Promise<TagVersions[]> {
     else (pending ??= []).push(tagKey(tag).then((key) => add(i, key)))
   })
   if (pending) await Promise.all(pending)
-  const items = await tagIndex().getItems(keys)
+  const base = providerMount("cache:tags")
+  const local = memoryCounters(base, keys)
+  const items = local ? undefined : await useStorage(base).getItems(keys)
   // a stored version is at least 1, so a counter the driver lost never matches one
   const count = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : ABSENT)
-  return tags.map((_, i): TagVersions => [count(items[2 * i]?.value), count(items[2 * i + 1]?.value)])
+  const version = (i: number) => count(local ? local[i] : items![i]?.value)
+  return tags.map((_, i): TagVersions => [version(2 * i), version(2 * i + 1)])
 }
 
 let sequence = 0
