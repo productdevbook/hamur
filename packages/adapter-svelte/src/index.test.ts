@@ -2143,6 +2143,14 @@ const { default: MarkdownAlert } = await import("./test/MarkdownAlert.svelte")
 const { default: MarkdownBadge } = await import("./test/MarkdownBadge.svelte")
 
 describe("MarkdownTree", () => {
+  test("raw transforms each HTML node and omitting it leaves the nodes out", async () => {
+    const value = ["root", {}, ["html", {}, "<b>one</b>"], ["p", {}, ["html", {}, "<b>two</b>"]]]
+    const show = (raw?: (text: string) => string) => html([{ id: "p", component: MarkdownTree, props: { value, raw } }])
+    const body = await show((text) => text.replaceAll("b>", "i>"))
+    expect(body).toContain("<i>one</i>")
+    expect(body).toContain("<i>two</i>")
+    expect(await show()).not.toContain("hamur-html")
+  })
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
     expectMarkdownHtml(await html([{ id: "p", component: MarkdownTree, props: { value: MARKDOWN_AST } }]))
   })
