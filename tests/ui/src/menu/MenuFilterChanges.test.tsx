@@ -62,6 +62,8 @@ function Mixed(props: { filterChild: boolean }) {
   return props.filterChild ? parent : <Menu.FilterProvider>{parent}</Menu.FilterProvider>
 }
 
+const deleteItem = () => screen.queryByRole('menuitem', { name: 'Delete' })
+
 describe('Menu filtering', () => {
   const { render } = createRenderer()
 
@@ -88,13 +90,12 @@ describe('Menu filtering', () => {
   it('switches filtering off and on with an open query', async () => {
     const { setProps } = await render(<Actions external={false} />)
     const input = screen.getByRole('searchbox')
-    const remove = () => screen.queryByRole('menuitem', { name: 'Delete' })
     await waitFor(() => expect(input).toHaveFocus())
-    expect(remove()).toBe(null)
+    expect(deleteItem()).toBe(null)
     await setProps({ external: true })
-    await waitFor(() => expect(remove()).not.toBe(null))
+    await waitFor(() => expect(deleteItem()).not.toBe(null))
     await setProps({ external: false })
-    await waitFor(() => expect(remove()).toBe(null))
+    await waitFor(() => expect(deleteItem()).toBe(null))
     expect(input).toHaveValue('ren')
     expect(input).toHaveFocus()
   })

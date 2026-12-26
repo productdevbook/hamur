@@ -193,7 +193,7 @@ export class RowSelection<Reason> {
   ) {
     const params = this.getParams()
     const current = toArray(params.getValue())
-    const { anchor, index } = rangeStart(
+    const { anchor, index: anchorIndex } = rangeStart(
       this.effects.anchor,
       view.indexOf,
       origin,
@@ -207,7 +207,7 @@ export class RowSelection<Reason> {
       baseValue,
       itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
       disabled: Array.from({ length: view.count }, (_, index) => !view.selectable(index)),
-      anchorIndex: index,
+      anchorIndex,
       targetIndex,
       comparer: params.comparer,
     })
