@@ -364,7 +364,7 @@ export function prepare(
     }
     if (control) return control.write(next)
     if (action.name === 'validate') {
-      if (kind === 'field') return api.validate()
+      if (kind === 'field') return api.validateAsync()
       const fields = api.context(state, options).formRef.current.fields as Map<
         string,
         import('../field').FormField
