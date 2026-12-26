@@ -248,3 +248,31 @@ test("pagehide closes the socket without a retry; pageshow persisted reopens it 
     { t: "sub", room: "default", key: "b" },
   ])
 })
+
+test("idle rooms share surviving handles but release abandoned values", async () => {
+  jest.useRealTimers()
+  const { syncedState } = await fresh()
+  const held = syncedState("held", { count: 1 })
+  const leave = () => {
+    const state = syncedState("gone", { count: 2 })
+    state.subscribe(() => {})()
+    return new WeakRef(state.get())
+  }
+  const gone = leave()
+  for (let index = 0; index < 128; index++) syncedState(String(index), 0)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  Bun.gc(true)
+  expect(gone.deref()).toBeUndefined()
+  expect(syncedState("held", { count: 0 }).get()).toBe(held.get())
+})
+
+test("an open socket keeps a recent write across collection without a retained handle", async () => {
+  jest.useRealTimers()
+  const { syncedState } = await fresh()
+  syncedState("active", 0).subscribe(() => {})
+  last().open()
+  syncedState("k", 0).set(5)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  Bun.gc(true)
+  expect(syncedState("k", 0).get()).toBe(5)
+})
