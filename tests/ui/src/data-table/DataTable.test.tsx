@@ -2196,6 +2196,19 @@ describe('<DataTable />', () => {
       expect(onValueChange.mock.calls[0][1].reason).toBe('pointer')
     })
 
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-data-table')) details.cancel()
+      })
+      const rootProps = { grid: true, ...MULTIPLE, selectOnPress: true, value: [], onValueChange }
+      const { user } = await render(<Members rootProps={rootProps} />)
+      await user.click(cell('ada', 'role'))
+      await user.keyboard('{Shift>}')
+      await user.click(cell('alan', 'role'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['alan'])
+    })
+
     it('Shift+press selects the range from the anchor', async () => {
       const { user } = await render(
         <Members rootProps={{ grid: true, ...MULTIPLE, selectOnPress: true }} />,

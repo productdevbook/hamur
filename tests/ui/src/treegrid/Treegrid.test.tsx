@@ -403,6 +403,19 @@ describe('<Treegrid />', () => {
       expect(selected()).toEqual([])
     })
 
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-treegrid')) details.cancel()
+      })
+      const rootProps = { ...MULTIPLE, value: [], onValueChange }
+      const { user } = await render(<Files rootProps={rootProps} />)
+      await user.click(cell('src', 'size'))
+      await user.keyboard('{Shift>}')
+      await user.click(cell('test', 'size'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['test'])
+    })
+
     it('Shift+Down extends the selection and Ctrl+A selects every row', async () => {
       const { user } = await render(<Files rootProps={MULTIPLE} />)
       await focus(row('src'))

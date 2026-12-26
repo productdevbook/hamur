@@ -1471,6 +1471,19 @@ describe('<GridList />', () => {
       expect(selected()).toEqual(['photo'])
     })
 
+    it('discards the anchor of a refused controlled press', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (customElements.get('hamur-grid-list')) details.cancel()
+      })
+      const rootProps = { ...multiple, value: [], onValueChange }
+      const { user } = await render(<Files rootProps={rootProps} />)
+      await user.click(content('report'))
+      await user.keyboard('{Shift>}')
+      await user.click(content('photo'))
+      await user.keyboard('{/Shift}')
+      expect(onValueChange.mock.calls[1][0]).toEqual(['photo'])
+    })
+
     it('keeps the range anchor after a canceled toggle', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(<Files rootProps={{ ...multiple, onValueChange }} />)
