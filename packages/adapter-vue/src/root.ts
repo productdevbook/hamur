@@ -32,7 +32,7 @@ import {
   type NavigationSource,
   type Submitted,
 } from "./keys.ts"
-import { createPainting, type Painting } from "./page-level.ts"
+import { createPainting, type Painting } from "./suspense.ts"
 
 export function routeValue(
   ctx: Pick<RenderContext, "route"> & Partial<Pick<RenderContext, "app" | "payload" | "tree">>,
@@ -87,7 +87,7 @@ export interface RootParts {
   markdownPage(tree: RenderTree): RenderEntry["markdownPage"]
   /** Whether `useError()` below `tree` reads the app's error store. */
   readsStore(tree: RenderTree): boolean
-  render(tree: RenderTree, painting: Painting, source: () => Source): VNode | undefined
+  setup(painting: Painting, source: () => Source): (tree: RenderTree) => VNode | undefined
 }
 
 export function rootOf(ctx: Source, parts: RootParts): HamurRoot {
@@ -108,7 +108,10 @@ export function rootOf(ctx: Source, parts: RootParts): HamurRoot {
   const source = () => current
   return {
     component: {
-      setup: () => () => parts.render(tree.value, painting, source),
+      setup() {
+        const render = parts.setup(painting, source)
+        return () => render(tree.value)
+      },
     },
     install(app) {
       app.provide(RouteKey, route)

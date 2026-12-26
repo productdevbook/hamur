@@ -78,7 +78,7 @@ export async function renderComponent(
 ): Promise<{ html: string }> {
   // `renderIsland` calls this inside the page's render, whose current instance a nested app would take over.
   await Promise.resolve()
-  const root = createIslandRoot(component, props, ctx)
+  const root = createIslandRoot(component, props, ctx, true)
   const app = createSSRApp(root.component)
   app.config.idPrefix = ctx.idPrefix
   root.install(app)
