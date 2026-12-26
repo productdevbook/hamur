@@ -1435,3 +1435,62 @@ test("concurrent continuations resume independently after a pending step", async
   expect(await textOf(plan(ctx, named("tail")))).toBe("answer answer")
   expect(ctx.seen).toEqual(["wait", "wait", "end", "end"])
 })
+
+test("exact GET dispatch keeps each request's params, URL and response separate", async () => {
+  const { serving, fetch, setupContext } = await served({
+    serverRoutes: rawRoutes([
+      {
+        name: "item",
+        path: "/api/item",
+        method: "GET",
+        handler: async () => ({
+          default: eventHandler(async (event) => {
+            const id = event.request.headers.get("x-id") ?? "first"
+            const previous = event.params.id
+            event.params.id = id
+            event.url.searchParams.set("id", id)
+            await Promise.resolve()
+            return { id: event.params.id, previous, url: event.url.href }
+          }),
+        }),
+      },
+    ]),
+  })
+  const table = serving.facts!.dispatches
+  expect(table.has("http://localhost/api/item")).toBe(true)
+  await Promise.all(
+    ["a", "b", "c"].map(async (id) => {
+      const response = await fetch(get("/api/item", { headers: { "x-id": id } }))
+      expect(await response.json()).toEqual({ id, url: "http://localhost/api/item?id=" + id })
+    }),
+  )
+  const query = await fetch(get("/api/item?private=value"))
+  expect(await query.json()).toEqual({ id: "first", url: "http://localhost/api/item?private=value&id=first" })
+  expect((await fetch(get("/api/item", { method: "POST" }))).status).toBe(405)
+  expect((await fetch(get("/api/item", { method: "HEAD" }))).body).toBeNull()
+  expect([...table.keys()]).toEqual(["http://localhost/api/item"])
+  const elsewhere = await fetch(new Request("http://other.example/api/item"))
+  expect(await elsewhere.json()).toEqual({ id: "first", url: "http://other.example/api/item?id=first" })
+  setupContext.hooks.hook("request", (event) => {
+    event.response.headers.set("x-late", "yes")
+  })
+  expect(serving.facts!.dispatches).not.toBe(table)
+  expect((await fetch(get("/api/item"))).headers.get("x-late")).toBe("yes")
+})
+
+test("parameterized routes and unknown paths never populate exact GET dispatch", async () => {
+  const { serving, fetch } = await served({
+    serverRoutes: rawRoutes([
+      {
+        name: "person",
+        path: "/people/:id",
+        method: "GET",
+        handler: async () => ({ default: eventHandler((event) => ({ id: event.params.id })) }),
+      },
+    ]),
+  })
+  for (const id of ["1", "2"]) {
+    expect(await (await fetch(get("/people/" + id))).json()).toEqual({ id })
+  }
+  expect(serving.facts!.dispatches.size).toBe(0)
+})

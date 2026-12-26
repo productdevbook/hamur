@@ -19,16 +19,48 @@ import type { RenderedPage, RenderPageOptions } from "./options.ts"
 import type { HandlerParts } from "./parts.ts"
 import { runAnswer, runFinish } from "./answer-steps.ts"
 import type { MaybePromise } from "./compose.ts"
-import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
+import { makeFacts, MODES, type Mode, type PlanFacts, type Dispatch } from "./facts.ts"
 import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
 import { afterSent, type Platform } from "./response.ts"
 import { failInProcess } from "./server-function.ts"
 import { ready, setup } from "./setup.ts"
 
+/** Bound the number and length of keys derived from Host. Only canonical URLs without credentials, query or fragment qualify. */
+function remember(ctx: PlanContext, url: URL): void {
+  const { context, found, input, mode } = ctx
+  if (
+    context.dev ||
+    context.custom ||
+    context.dispatches.size >= 256 ||
+    mode !== MODES.request.first ||
+    input.method !== "GET" ||
+    found.asksApp ||
+    found.terminal.kind !== "handler" ||
+    found.terminal.route.path !== url.pathname ||
+    found.file ||
+    found.page ||
+    Object.keys(found.params).length ||
+    input.url.length > 2048 ||
+    url.origin + url.pathname !== input.url
+  )
+    return
+  context.dispatches.set(input.url, {
+    pathname: url.pathname,
+    plan: ctx.plan,
+    // composeHandler gives this record to app code. Never retain a request's writes.
+    found: {
+      ...found,
+      get params() {
+        return {}
+      },
+    },
+  })
+}
+
 /** A request as it came, with the mode its plan is for. */
 interface Call {
   request: RequestInput
-  url: URL
+  url: URL | Dispatch
   platform: Platform
   mode: Mode
   pageAsk: PageAsk | undefined
@@ -90,7 +122,16 @@ export function createServing(parts: HandlerParts): Serving {
     if (facts && name in facts.hooked) facts = makeFacts(parts, build, latest)
   })
   return {
-    answer: (request, platform) => answerCall(callOf(request, platform, modeOf(request))),
+    answer(request, platform) {
+      const mode = modeOf(request)
+      const dispatch =
+        facts && answerCall === started && mode === MODES.request.first && request.method === "GET"
+          ? facts.dispatches.get(request.url)
+          : undefined
+      return answerCall(
+        dispatch ? { request, platform, mode, pageAsk: undefined, url: dispatch } : callOf(request, platform, mode),
+      )
+    },
     renderPage: (request, options = {}) => renderedPage((call) => answerCall(call), request, options),
     get facts() {
       return facts
@@ -139,7 +180,7 @@ function planned(
   trace: TraceState | undefined,
   store: RequestStore | undefined,
 ): MaybePromise<Response> {
-  const { setupContext, log, matchContext, dev } = facts
+  const { setupContext, log, dev } = facts
   const { request, url, platform, mode, pageAsk } = call
   const warmup = dev && isWarmup(requestOf(request))
   const counted = warmup ? undefined : setupContext.metrics
@@ -164,8 +205,8 @@ function planned(
   internals.masks = state.masks
   // The request that made this in-process call may be a draft.
   if (callerOf(request)) ask(event, "cdn tags")
-  const found = matchContext.find(url.pathname, request.method)
-  const ctx = new PlanContext(facts, mode, request, url, event, state, found)
+  const ctx = new PlanContext(facts, mode, request, url, event, state)
+  if (url instanceof URL) remember(ctx, url)
   let routed: MaybePromise<Response>
   try {
     routed = runPass(ctx)

@@ -7,7 +7,8 @@ import { DEFAULT_MAX_BODY_SIZE } from "../../server/event.ts"
 import { getReroute } from "../../shared/reroute.ts"
 import type { ScopedRules } from "../../shared/route-rules.ts"
 import type { RequestStep } from "../server-root.ts"
-import type { PlanEntry, Terminal } from "./find.ts"
+import type { RoutePlan } from "./plan.ts"
+import type { Found, PlanEntry, Terminal } from "./find.ts"
 import type { HandlerParts } from "./parts.ts"
 import { JSON_TYPE } from "./server-function.ts"
 
@@ -28,6 +29,13 @@ export const MODES: Record<Mode["from"], { first: Mode; target: Mode }> = {
   request: /* @__PURE__ */ modesOf("request", 0),
   renderPage: /* @__PURE__ */ modesOf("renderPage", 2),
   prerender: /* @__PURE__ */ modesOf("prerender", 4),
+}
+
+/** A resolved, parameterless handler and its plan. The request supplies the URL if a step reads it. */
+export interface Dispatch {
+  pathname: string
+  plan: RoutePlan
+  found: Found
 }
 
 /** What the start settled, made once setup and the plugins are done and again when a hook gains its first listener or loses its last. */
@@ -54,6 +62,8 @@ export interface PlanFacts extends HandlerParts {
   unknown: Pick<PlanEntry, "methods" | "plans">
   /** The headers of a JSON answer whose request set none; absent where a security header is one an answer step reads or writes. */
   prepared: Headers | undefined
+  /** Exact GET matches for this generation of hooks. Never holds an event or response. */
+  dispatches: Map<string, Dispatch>
   /** The facts as they are now, for the answer half of a request that began under earlier ones. */
   latest: () => PlanFacts
 }
@@ -115,6 +125,7 @@ export function makeFacts(context: HandlerParts, build: string, latest: () => Pl
     bodyLimit: server.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
     everything,
     unknown: { methods: new Map(), plans: undefined },
+    dispatches: new Map(),
     prepared: preparedHeaders(responseContext.securityHeaders),
     latest,
   }

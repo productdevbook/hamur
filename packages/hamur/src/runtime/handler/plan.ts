@@ -71,7 +71,7 @@ import { responseHooks } from "./document.ts"
 import { buildEntriesContext, entriesStep } from "./entries.ts"
 import { buildErrorMarkContext, errorMarkStep } from "./error-mark.ts"
 import { FALL_THROUGH, rendered, failed } from "./errors.ts"
-import { MODES, type Mode, type PlanFacts, type PlanRoute } from "./facts.ts"
+import { MODES, type Dispatch, type Mode, type PlanFacts, type PlanRoute } from "./facts.ts"
 import { post } from "./form.ts"
 import type { Found, PlanEntry, Terminal } from "./find.ts"
 import { actionCallOf, functionIdOf, pageMayAnswer } from "./match.ts"
@@ -135,7 +135,7 @@ export interface StepRow {
   /** Whether a plan needs it: false only where the start or the entry proves that it would let every request go on. */
   needed(facts: PlanFacts, route: PlanRoute, mode: Mode): boolean
   marks: Marks | undefined
-  make(facts: PlanFacts, mode: Mode): PlanStep
+  make(facts: PlanFacts, mode: Mode, route: PlanRoute): PlanStep
 }
 
 export interface RoutePlan {
@@ -200,7 +200,10 @@ export class PlanContext {
   plan: RoutePlan
   readonly input: RequestInput
   /** The URL the pass answers; no step writes on it. */
-  url: URL
+  #url: URL | undefined
+  get url(): URL {
+    return (this.#url ??= new URL(this.input.url))
+  }
   event: HamurEvent
   state: AnswerState
   matched: RouteRuleMatch
@@ -226,25 +229,29 @@ export class PlanContext {
     context: PlanFacts,
     mode: Mode,
     request: RequestInput,
-    url: URL,
+    url: URL | Dispatch,
     event: HamurEvent,
     state: AnswerState,
-    found: Found,
     pass?: TargetPass,
   ) {
     this.context = context
     this.mode = mode
-    this.plan = planOf(context, found, request.method, mode)
+    if (url instanceof URL) {
+      this.#url = url
+      this.found = context.matchContext.find(url.pathname, request.method)
+      this.plan = planOf(context, this.found, request.method, mode)
+    } else {
+      this.found = url.found
+      this.plan = url.plan
+    }
     mergeMasks(state.masks, this.plan.asked)
     mergeMasks(state.foreign, this.plan.foreign)
     if (!this.plan.prepares) state.prepared = undefined
     this.input = request
-    this.url = url
     this.event = event
     this.state = state
     this.matched = NO_RULE
     this.rule = NO_RULE.rule
-    this.found = found
     this.pass = pass
     this.bodyLimit = pass?.bodyLimit ?? context.bodyLimit
     this.api = false
@@ -292,6 +299,7 @@ function passedOn(ctx: PlanContext): MaybePromise<Answer> {
     rowsOf(context, { ...plan.route, terminal: { kind: "none" } }, mode),
     context,
     mode,
+    plan.route,
   )
   return plan.rest(ctx, noAnswer)
 }
@@ -422,16 +430,12 @@ function targetPass(
   context.at(event, "request")
   ctx.rewritten = true
   return runPass(
-    new PlanContext(
-      context,
-      MODES[ctx.mode.from].target,
-      next,
-      asked,
-      event,
-      ctx.state,
-      context.matchContext.find(asked.pathname, next.method),
-      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit, within },
-    ),
+    new PlanContext(context, MODES[ctx.mode.from].target, next, asked, event, ctx.state, {
+      visited: [...visited, path],
+      entered: ctx.entered,
+      bodyLimit: ctx.bodyLimit,
+      within,
+    }),
   )
 }
 
@@ -460,14 +464,14 @@ const before = (
   group: Group,
   name: string,
   { needed, runs = always, marks }: When,
-  make: (facts: PlanFacts, mode: Mode) => BeforeStep["run"],
+  make: (facts: PlanFacts, mode: Mode, route: PlanRoute) => BeforeStep["run"],
 ): StepRow => ({
   name,
   group,
   runs,
   needed,
   marks,
-  make: (facts, mode) => ({ name, kind: "before", run: make(facts, mode) }),
+  make: (facts, mode, route) => ({ name, kind: "before", run: make(facts, mode, route) }),
 })
 
 const around = (
@@ -882,7 +886,9 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: (_facts, { terminal }) => !terminal || terminal.kind === "handler" || terminal.kind === "malformed",
       marks: IN_ROUTES,
     },
-    (facts) => {
+    (facts, _mode, route) => {
+      const known = route.terminal
+      if (known?.kind === "handler" && !known.negotiates) return composeHandler(facts, known.route, route)
       // The fallback plan for app-defined matching can see different terminals.
       const handlers = new Map<Terminal, ReturnType<typeof composeHandler>>()
       return (ctx) => {
@@ -1061,8 +1067,8 @@ function rowsOf(facts: PlanFacts, route: PlanRoute, mode: Mode): StepRow[] {
   ]
 }
 
-function stepOf(row: StepRow, facts: PlanFacts, mode: Mode): PlanStep {
-  const step = row.make(facts, mode)
+function stepOf(row: StepRow, facts: PlanFacts, mode: Mode, route: PlanRoute): PlanStep {
+  const step = row.make(facts, mode, route)
   if (!row.marks) return step
   const { phase } = row.marks
   // Only an app's own order can reach the not-found stage as a handler's stage left it.
@@ -1093,10 +1099,11 @@ const composeGroup = (
   rows: readonly StepRow[],
   facts: PlanFacts,
   mode: Mode,
+  route: PlanRoute,
   end?: Composed<PlanContext>,
 ) =>
   compose(
-    rows.filter(({ group }) => taken(group)).map((row) => stepOf(row, facts, mode)),
+    rows.filter(({ group }) => taken(group)).map((row) => stepOf(row, facts, mode, route)),
     end,
   )
 
@@ -1140,10 +1147,11 @@ const composeStages = (
   rows: readonly StepRow[],
   facts: PlanFacts,
   mode: Mode,
+  route: PlanRoute,
 ): Composed<PlanContext> => {
   const refuses = outlivesAnswer(rows)
   const stages = names.reduceRight<Composed<PlanContext>>((rest, name) => {
-    const stage = composeGroup((group) => group === name, rows, facts, mode, rest)
+    const stage = composeGroup((group) => group === name, rows, facts, mode, route, rest)
     return refuses ? refusable(name, stage) : stage
   }, toTail)
   return refuses ? closing(stages) : stages
@@ -1154,7 +1162,7 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
   const rows = facts.startError ? taken.filter(({ group }) => group === "rules" || group === "open") : taken
   const needs = new Map(ANSWER_STEPS.map((row) => [row, facts.everything || row.needed(facts, route)]))
   const apart = rows.some(({ group }) => group === "pipeline")
-  const stages = apart ? undefined : composeStages(stagesOf(facts, mode), rows, facts, mode)
+  const stages = apart ? undefined : composeStages(stagesOf(facts, mode), rows, facts, mode, route)
   return {
     route,
     steps: [...rows, ...ANSWER_STEPS.filter((row) => needs.get(row))].map(({ name }) => name),
@@ -1163,11 +1171,12 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
       rows,
       facts,
       mode,
+      route,
       stages && composedByApp(facts, mode) ? releasing(stages) : stages,
     ),
     stages: apart
       ? (Object.fromEntries(
-          STAGE_NAMES.map((name) => [name, composeGroup((group) => group === name, rows, facts, mode)]),
+          STAGE_NAMES.map((name) => [name, composeGroup((group) => group === name, rows, facts, mode, route)]),
         ) as Record<StageName, Composed<PlanContext>>)
       : undefined,
     asked: masksOf((row) => needs.get(row) === true),
