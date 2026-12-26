@@ -536,6 +536,20 @@ try {
     }
     assert.deepEqual(failures, [])
   }
+  if (!process.argv[2] || process.argv[2] === 'radio') {
+    const failures: string[] = []
+    for (const fw of ['react', 'vue', 'svelte', 'solid', 'angular']) {
+      await visit(fw, 'radio-group', 768)
+      const api = page.locator('[data-section-id=api]')
+      for (const id of ['radio','radio-group']) {
+        if (!(await api.locator('a[href="/docs/' + id + '?framework=' + fw + '"]').count())) failures.push(fw + ' ' + id)
+      }
+      if (process.env.PICTURES) console.log('PIC ' + (await api.locator('p').first().screenshot({type:'jpeg'})).toString('base64'))
+      await page.goto(site.url + '/docs/radio?framework=' + fw, {waitUntil:'networkidle'})
+      if (!await page.locator('[data-cross=ui][href="/ui/components/radio-group?framework=' + fw + '"]').count()) failures.push(fw + ' reverse')
+    }
+    assert.deepEqual(failures, [])
+  }
 } finally {
   await browser.close()
   site.stop()

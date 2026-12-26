@@ -209,4 +209,4 @@ export const headlessOf = (name: string) => HEADLESS_OF[name] ?? name
  * (Menu → Dropdown Menu); null when the styled layer has none.
  */
 export const styledOf = (docId: string, names: string[]) =>
-  names.includes(docId) ? docId : (names.find((name) => HEADLESS_OF[name] === docId) ?? null)
+  names.includes(docId) ? docId : (names.find((name) => HEADLESS_OF[name] === docId || (docId === 'radio' && name === 'radio-group')) ?? null)
