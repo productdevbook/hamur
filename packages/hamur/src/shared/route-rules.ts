@@ -117,7 +117,8 @@ export const WHEN_KEYS = ["redirect", "rewrite", "proxy", "headers", "noindex", 
 export interface AppRule {
   scripts?: false
   appLayout?: string | false
-  noindex?: true
+  noindex?: boolean
+  robots?: Record<string, boolean>
 }
 
 interface CompiledCondition {
@@ -364,9 +365,13 @@ const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*/
 /** The index of the `)` that balances the `(` at `open`, a `\` escaping the next character; `-1` when none does. */
 function constraintEnd(text: string, open: number): number {
   let depth = 0
+  let inClass = false
   for (let i = open; i < text.length; i++) {
     const char = text[i]
     if (char === "\\") i++
+    else if (char === "[") inClass = true
+    else if (char === "]") inClass = false
+    else if (inClass) continue
     else if (char === "(") depth++
     else if (char === ")" && --depth === 0) return i
   }
@@ -865,7 +870,7 @@ export function fillTarget(to: string, rest: string, params: Record<string, stri
       return `${separator}${value}`
     },
   )
-  return target === "" && to.startsWith("/") ? "/" : target
+  return to.startsWith("/") && /^(?:[?#]|$)/.test(target) ? `/${target}` : target
 }
 
 function safeRest(rest: string, upstream = false): boolean {
@@ -921,7 +926,11 @@ export function ruleRedirect(
   if (!redirect) return undefined
   const { to, status = 307 } = typeof redirect === "string" ? { to: redirect } : redirect
   const location = ruleTarget(to, matched, "redirect", env)
-  return { to: location.includes("?") || !keepsQuery(to) ? location : `${location}${search}`, status }
+  if (!search || !keepsQuery(to)) return { to: location, status }
+  const hash = location.indexOf("#")
+  const before = hash === -1 ? location : location.slice(0, hash)
+  const fragment = location.slice(before.length)
+  return { to: before.includes("?") ? location : `${before}${search}${fragment}`, status }
 }
 
 /** The target a matched rule's `rewrite` fills, before the request's query is put over it (`rewriteQuery`). */
@@ -1121,14 +1130,15 @@ export function accessRuleOf(
   return Object.assign(ruleOf, { empty: !keys.length, lacks })
 }
 
+function robotsHeaders(rule: RouteRule) {
+  return Object.entries(rule.headers ?? {}).filter(([name]) => name.toLowerCase() === "x-robots-tag")
+}
+
+const excludesIndexing = (value: unknown) => typeof value === "string" && NOINDEX.test(value)
+
 /** Whether a rule says `noindex: true` or has an `x-robots-tag` header whose tokens hold `noindex` or `none`. */
 export function ruleNoindex(rule: RouteRule): boolean {
-  return (
-    rule.noindex === true ||
-    Object.entries(rule.headers ?? {}).some(
-      ([name, value]) => name.toLowerCase() === "x-robots-tag" && typeof value === "string" && NOINDEX.test(value),
-    )
-  )
+  return rule.noindex === true || robotsHeaders(rule).some(([, value]) => excludesIndexing(value))
 }
 
 /** The `appLayout`, `scripts` and `noindex` of each pattern without a method that sets one, in the table's order; the server and the client path list both read this. */
@@ -1137,12 +1147,17 @@ export function appRules(rules: RouteRuleTable = {}): Record<string, AppRule> {
   for (const [pattern, value] of Object.entries(rules)) {
     const rule = unconditionalRule(value)
     if (!rule || splitRuleKey(pattern).method !== undefined) continue
-    const noindex = ruleNoindex(rule)
-    if (rule.appLayout === undefined && rule.scripts !== false && !noindex) continue
+    const robots = robotsHeaders(rule)
+    if (rule.appLayout === undefined && rule.scripts !== false && rule.noindex === undefined && !robots.length) continue
     out[pattern] = {
       ...(rule.scripts === false ? { scripts: false as const } : {}),
       ...(rule.appLayout === undefined ? {} : { appLayout: rule.appLayout }),
-      ...(noindex ? { noindex: true as const } : {}),
+      ...(rule.noindex === undefined ? {} : { noindex: rule.noindex }),
+      ...(robots.length
+        ? {
+            robots: Object.fromEntries(robots.map(([name, value]) => [name, excludesIndexing(value)])),
+          }
+        : {}),
     }
   }
   return out
@@ -1183,10 +1198,12 @@ export function matchAppRule(
   }
   if (!compiled.length) return {}
   const { raw, decoded } = pathSegments(path)
-  return merge<AppRule>(
+  const { robots, ...rule } = merge<AppRule>(
     ...compiled
       .filter((entry) => matchRule(entry.pattern, decoded, raw) !== undefined)
       .map((entry) => entry.rule)
       .reverse(),
   )
+  if (robots && Object.values(robots).some(Boolean)) rule.noindex = true
+  return rule
 }

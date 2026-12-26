@@ -147,7 +147,7 @@ export function minifyHtml(html: string): string {
   let out = ""
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!
-    if (token.tag === undefined && /^\s*$/.test(token.text) && /[\r\n]/.test(token.text)) {
+    if (token.tag === undefined && /^[\t\n\f\r ]*$/.test(token.text) && /[\r\n]/.test(token.text)) {
       const before = tokens[index - 1]
       const after = tokens[index + 1]
       if (before?.tag !== undefined && after?.tag !== undefined && (BLOCK.has(before.tag) || BLOCK.has(after.tag)))

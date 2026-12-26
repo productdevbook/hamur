@@ -103,6 +103,38 @@ describe("$fetch.stream", () => {
     expect(requests.map((request) => request.headers.get("last-event-id"))).toEqual([null, "1", "1"])
   })
 
+  test("a byte limit reached after a complete event stops the stream", async () => {
+    const { $fetch, requests } = client((_, index) =>
+      index ? new Response(null, { status: 204 }) : sse(body(["retry: 0\ndata: a\n\n", "x".repeat(32)])),
+    )
+    await expect(collect($fetch.stream("/feed", { maxBytes: 32 }))).rejects.toThrow("HAMUR_E3076")
+    expect(requests).toHaveLength(1)
+  })
+
+  test("a declared length over the limit stops a reconnect", async () => {
+    const { $fetch, requests } = client((_, index) => {
+      if (!index) return sse(body(["retry: 0\ndata: a\n\n"]))
+      if (index > 1) return new Response(null, { status: 204 })
+      const response = sse(body(["x".repeat(33)]))
+      response.headers.set("content-length", "33")
+      return response
+    })
+    await expect(collect($fetch.stream("/feed", { maxBytes: 32 }))).rejects.toThrow("HAMUR_E3076")
+    expect(requests).toHaveLength(2)
+  })
+
+  test("an empty id clears the initial cursor from call headers and client defaults", async () => {
+    for (const inherited of [false, true]) {
+      const { $fetch, requests } = client((_, index) =>
+        index ? new Response(null, { status: 204 }) : sse(body(["retry: 0\ndata: a\n\nid:\ndata: b\n\n"])),
+      )
+      const options = { headers: { "Last-Event-ID": "41" } }
+      const events = inherited ? $fetch.create(options).stream("/feed") : $fetch.stream("/feed", options)
+      expect((await collect(events)).map(({ id }) => id)).toEqual(["41", undefined])
+      expect(requests.map((request) => request.headers.get("last-event-id"))).toEqual(["41", null])
+    }
+  })
+
   test("a refused first connection throws", async () => {
     const { $fetch, requests } = client(() => Promise.reject(new TypeError("connection refused")))
     await expect(collect($fetch.stream("/api/ticks", { retry: 0 }))).rejects.toThrow("connection refused")

@@ -78,3 +78,11 @@ test("gitignore: comments, blank lines, escaped # and !, trailing spaces", () =>
   expect(matchRules(parseRules(["a.ts   "], "gitignore"), "a.ts")).toBe(true)
   expect(matchRules(parseRules(["*.md", "!README.md"], "gitignore"), "docs/README.md")).toBe(false)
 })
+
+test("a character class in an ignore pattern cannot consume a directory separator", () => {
+  for (const set of ["[!0-9]", "[.-0]"]) {
+    const rules = parseRules([`app/pages/story${set}edit.tsx`], "gitignore")
+    expect(matchRules(rules, "app/pages/story/edit.tsx")).toBe(false)
+    expect(matchRules(rules, "app/pages/story.edit.tsx")).toBe(true)
+  }
+})
