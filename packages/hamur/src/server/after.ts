@@ -2,8 +2,10 @@ import { ask } from "./answer-mask.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
-import { eventInternals, reportError, type HamurEvent } from "./event.ts"
+import type { CacheFill } from "./cache.ts"
+import { eventInternals, inputOf, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"
+import { callerOf, runningFor } from "./telemetry/request-id.ts"
 
 interface AfterState {
   queue: Array<() => unknown>
@@ -33,7 +35,8 @@ function stateOf(event: HamurEvent): AfterState {
     queue: [],
     disposers: [],
     chain: Promise.resolve(),
-    store: store?.reason ? store : { ...store, event },
+    // The first call decides the store of all the work, and may come from a part of the request that marks its own code.
+    store: store?.reason ? store : { ...store, event, authz: undefined, run: undefined, lazyRead: undefined },
     ended: eventInternals(event).handedOver === true,
     held: false,
     kept: false,
@@ -43,7 +46,43 @@ function stateOf(event: HamurEvent): AfterState {
   }
   states.set(event, state)
   ask(event, "after work")
+  if (eventInternals(event).cacheFork) followRequest(event, state)
   return state
+}
+
+/** The event whose end the running code's work on `event` waits for: its cache fork, where a cache runs it for `event`. */
+function workEvent(event: HamurEvent): HamurEvent {
+  return runningFor(event).find((at) => eventInternals(at).cacheFork) ?? event
+}
+
+/** The state of the request `fork` was made for; none when nothing reports the end of that request. */
+function callerState(fork: HamurEvent): AfterState | undefined {
+  const caller = callerOf(inputOf(fork))
+  if (!caller) return
+  const { masks, cacheFork } = eventInternals(caller)
+  if (!masks && !cacheFork) return
+  const state = stateOf(caller)
+  return masks || state.held || state.ended ? state : undefined
+}
+
+/** Ends the cache fork `fork` with the request it was made for, and not before the fill it runs has settled. */
+function followRequest(fork: HamurEvent, state: AfterState): void {
+  const { cacheFill: fill } = eventInternals(fork)
+  const caller = callerState(fork)
+  if (!fill && !caller) return
+  state.held = true
+  const follow = () => {
+    if (!caller || caller.ended) return endRequest(fork, fill?.settled?.reason ?? caller?.reason)
+    caller.disposers.push((reason) => endRequest(fork, reason))
+  }
+  if (!fill || fill.settled) follow()
+  else (fill.onSettled ??= []).push(follow)
+}
+
+/** Called once by the cache when `fill` gave its value or failed with `reason`; code of a fill past its deadline may still run. */
+export function settleForks(fill: CacheFill, reason?: unknown): void {
+  fill.settled = { reason }
+  for (const follow of fill.onSettled?.splice(0) ?? []) follow()
 }
 
 function inRequest<R>(state: AfterState, fn: () => R): R {
@@ -108,6 +147,7 @@ export function answerSent(event: HamurEvent): Promise<void> | undefined {
 /** Runs `fn` once the answer's body is fully sent, after the request's earlier after tasks; at once when it already was. */
 export function after(event: HamurEvent, fn: () => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "after", verb: "takes" })
+  event = workEvent(event)
   const state = stateOf(event)
   const task = keepIdentity(fn)
   if (state.ended && !state.queue.length) return keep(event, run(state, event, task))
@@ -118,6 +158,7 @@ export function after(event: HamurEvent, fn: () => unknown): void {
 /** Runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client left first. */
 export function onDispose(event: HamurEvent, fn: (reason?: unknown) => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "onDispose", verb: "takes" })
+  event = workEvent(event)
   const state = stateOf(event)
   const disposer = keepIdentity(fn)
   if (state.ended) return dispose(state, event, disposer)
