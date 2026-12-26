@@ -68,7 +68,6 @@ export class FormReset {
   private handleReset = (event: Event) => {
     if (getTarget(event) !== (this.owner ? this.owner() : this.target)) return
     // A later cancelled reset must not replace an earlier accepted one.
-    this.timeouts.add(timeout)
     const control = this.control
     const commit = () => {
       if (control && pendingByControl.get(control) === commit) {
@@ -82,6 +81,7 @@ export class FormReset {
     }
     if (control) pendingByControl.set(control, commit)
     const timeout = setTimeout(commit, 0)
+    this.timeouts.add(timeout)
   }
 }
 

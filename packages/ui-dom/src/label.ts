@@ -26,21 +26,24 @@ export function handleLabelInteraction(
   event: MouseEvent,
   options: { nativeLabel: boolean; controlId: string | null | undefined },
 ) {
-  const target = event.composedPath()[0] as HTMLElement | null
-  if (target?.closest?.('button,input,select,textarea')) {
-    return
-  }
-  // Prevent text selection when double clicking label.
-  if (!event.defaultPrevented && event.detail > 1) {
-    event.preventDefault()
-  }
-  if (options.nativeLabel || !options.controlId) {
-    return
-  }
-  const control = getControlById(event.currentTarget as Element, options.controlId)
-  if (control instanceof HTMLElement) {
-    focusElementWithVisible(control)
-  }
+  interactWithLabel(event, event.currentTarget as Element, options.nativeLabel, options.controlId)
+}
+
+export function interactWithLabel(
+  event: MouseEvent,
+  label: Element,
+  native: boolean,
+  id?: string | null,
+  fallback?: () => Element | null | undefined,
+  focus?: () => void,
+) {
+  if (closest(getTarget(event) as Node | null, 'button,input,select,textarea')) return
+  if (!event.defaultPrevented && event.detail > 1) event.preventDefault()
+  if (native) return
+  if (focus) return focus()
+  const control = id ? getControlById(label, id) : null
+  const target = isHTMLElement(control) ? control : fallback?.()
+  if (isHTMLElement(target)) focusElementWithVisible(target)
 }
 
 /**
