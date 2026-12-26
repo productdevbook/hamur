@@ -1292,6 +1292,9 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
     expect(source.includes(JSON.stringify(value)) || source.includes(`\`${value}\``)).toBe(true)
   }
   expect(new Uint8Array(await (await fetch(`${base}${url}`)).arrayBuffer())).toEqual(PNG)
+  // the page is not saved, so the client loads it again only through the runner's write back of its first byte
+  await writeFile(join(root, "app/q.svg"), `<!-- saved --><svg></svg>`)
+  await clientBundle(base, "<!-- saved -->")
   await rm(join(root, "app/pages/queries.ts"))
 }, 60_000)
 
