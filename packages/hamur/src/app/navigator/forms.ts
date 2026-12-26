@@ -45,7 +45,8 @@ export function createForms(state: FormsState) {
     })
     if (!decision.intercept) {
       const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target")
-      if (!event.defaultPrevented && (!target || target === "_self")) nativeSubmit = event
+      if (decision.reason !== "method" && !event.defaultPrevented && (!target || target === "_self"))
+        nativeSubmit = event
       return
     }
     event.preventDefault()

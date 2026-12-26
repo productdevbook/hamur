@@ -643,6 +643,22 @@ describe("the redirect of a server function", () => {
   })
 })
 
+test("a dialog submit, by method or formmethod, is not the form submission that unloads the page", () => {
+  const { navigator } = actionSetup(() => routesAnswer({}))
+  const unload = () => {
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn(new Event("beforeunload") as never)
+    return navigator.unloadLetGo()
+  }
+  submitForm(fakeForm({ method: "dialog" }))
+  expect(unload()).toBe(false)
+  submitForm(fakeForm({ method: "post" }), button({ formmethod: "dialog" }))
+  expect(unload()).toBe(false)
+  submitForm(fakeForm({ method: "dialog", "data-hamur-reload": "" }))
+  expect(unload()).toBe(false)
+  submitForm(fakeForm({ method: "post" }))
+  expect(unload()).toBe(true)
+})
+
 test("a GET form on a page whose path starts with // navigates on its own origin", async () => {
   history.replaceState(null, "", "http://localhost//evil.test/x")
   actionSetup(() => routesAnswer({}), { routes: [page("all", "/**:slug")] })
