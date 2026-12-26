@@ -136,9 +136,10 @@ export function createRendering(values: HandlerValues, services: RenderServices,
 
   /** One app context per request; the plugins run before middleware. */
   async function setupApp(event: HamurEvent, head: Head = createRequestHead(siteOf(event))): Promise<AppContext> {
+    const mask = maskRendered(errorsContext, event)
     const asyncData = createAsyncData({
       ssr: true,
-      mask: maskRendered(errorsContext, event),
+      mask,
       redirect: (target) => answerable(target, event, new URL(event.request.url)),
       shared: (key, run) => sharedPrerenderRun(event, key, run),
     })
@@ -153,7 +154,7 @@ export function createRendering(values: HandlerValues, services: RenderServices,
       fetch: requestFetch(event),
       event,
     })
-    app.maskError = maskRendered(errorsContext, event)
+    app.maskError = mask
     if (isDraftRequest(event)) startPreviewMode(app, true)
     notesOf(event).app = app
     if (serverIslands.size) {
