@@ -228,7 +228,11 @@ export class SliderControlController {
 
   syncDisabled(disabled: boolean) {
     if (disabled) {
+      this.focusFrame.cancel()
       this.stopListening()
+      this.resetPressedThumb()
+      const params = this.getParams()
+      if (params.dragging) params.setDragging(false)
     }
   }
 
@@ -1272,9 +1276,10 @@ function createSliderRuntime(context: {
       control = el as HTMLElement
       controller.captureStyles(control)
       const unmount = controller.mount()
-      const sync = () => controller.syncDisabled(isDisabled(state, options))
-      const stop = part.watchProps?.(sync)
-      sync()
+      const stop = instance.watch((tracker) => {
+        const view = instance.view(tracker)
+        controller.syncDisabled(isDisabled(view.state as SliderView, view.options as SliderOptions))
+      })
       return () => {
         stop?.()
         unmount()

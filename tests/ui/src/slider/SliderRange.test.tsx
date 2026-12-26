@@ -182,6 +182,19 @@ describe('<Slider.Root /> range variables', () => {
     expect(range()).toEqual(['21%', '100%'])
   })
 
+  it('clears the dragging state when disabled mid-drag', async () => {
+    const rootProps = { defaultValue: [20, 60] }
+    const { setProps } = await render(<RangeSlider rootProps={rootProps} />)
+    if (isJSDOM) {
+      vi.spyOn(control(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 20))
+    }
+    const box = control().getBoundingClientRect()
+    await fireEvent.pointerDown(control(), pointerAt(box.left + box.width / 2))
+    expect(root()).toHaveAttribute('data-dragging')
+    await setProps({ rootProps: { ...rootProps, disabled: true } })
+    expect(root()).not.toHaveAttribute('data-dragging')
+  })
+
   it('follows a drag before the release', async () => {
     const onValueCommitted = vi.fn()
     await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueCommitted }} />)
