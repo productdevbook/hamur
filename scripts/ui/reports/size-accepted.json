@@ -2551,8 +2551,8 @@
   },
   "solid/slider": {
     "decision": "819",
-    "from": 29848,
-    "to": 31319
+    "from": 31319,
+    "to": 31636
   },
   "solid/sortable-list": {
     "decision": "210",
@@ -3488,5 +3488,20 @@
     "decision": "819",
     "from": 23492,
     "to": 23815
+  },
+  "next-react/token-field": {
+    "decision": "819",
+    "from": 102606,
+    "to": 103715
+  },
+  "svelte/token-field": {
+    "decision": "819",
+    "from": 104601,
+    "to": 105665
+  },
+  "solid/token-field": {
+    "decision": "819",
+    "from": 105469,
+    "to": 106548
   }
 }
