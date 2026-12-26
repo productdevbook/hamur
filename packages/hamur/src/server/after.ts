@@ -5,7 +5,7 @@ import { currentRequestContext, requestStore, type RequestStore } from "./contex
 import type { CacheFill } from "./cache.ts"
 import { eventInternals, inputOf, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"
-import { callerOf } from "./telemetry/request-id.ts"
+import { callerOf, runningFor } from "./telemetry/request-id.ts"
 
 interface AfterState {
   queue: Array<() => unknown>
@@ -35,7 +35,8 @@ function stateOf(event: HamurEvent): AfterState {
     queue: [],
     disposers: [],
     chain: Promise.resolve(),
-    store: store?.reason ? store : { ...store, event },
+    // The first call decides the store of all the work, and may come from a part of the request that marks its own code.
+    store: store?.reason ? store : { ...store, event, authz: undefined, run: undefined, lazyRead: undefined },
     ended: eventInternals(event).handedOver === true,
     held: false,
     kept: false,
@@ -47,6 +48,11 @@ function stateOf(event: HamurEvent): AfterState {
   ask(event, "after work")
   if (eventInternals(event).cacheFork) followRequest(event, state)
   return state
+}
+
+/** The event whose end the running code's work on `event` waits for: its cache fork, where a cache runs it for `event`. */
+function workEvent(event: HamurEvent): HamurEvent {
+  return runningFor(event).find((at) => eventInternals(at).cacheFork) ?? event
 }
 
 /** The state of the request `fork` was made for; none when nothing reports the end of that request. */
@@ -141,6 +147,7 @@ export function answerSent(event: HamurEvent): Promise<void> | undefined {
 /** Runs `fn` once the answer's body is fully sent, after the request's earlier after tasks; at once when it already was. */
 export function after(event: HamurEvent, fn: () => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "after", verb: "takes" })
+  event = workEvent(event)
   const state = stateOf(event)
   const task = keepIdentity(fn)
   if (state.ended && !state.queue.length) return keep(event, run(state, event, task))
@@ -151,6 +158,7 @@ export function after(event: HamurEvent, fn: () => unknown): void {
 /** Runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client left first. */
 export function onDispose(event: HamurEvent, fn: (reason?: unknown) => unknown): void {
   if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "onDispose", verb: "takes" })
+  event = workEvent(event)
   const state = stateOf(event)
   const disposer = keepIdentity(fn)
   if (state.ended) return dispose(state, event, disposer)

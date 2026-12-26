@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
 import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
+import { defineEntities, getPrincipal, setAuthz } from "./authz/define.ts"
 import { after, closeAfterTasks, endRequest, holdAfterWork, onDispose } from "./after.ts"
 import { cachedHandler, defineCachedFunction, type CachedHandlerOptions } from "./cache.ts"
 import { useEvent, type RequestStore } from "./context.ts"
@@ -364,6 +365,69 @@ describe("the after work of a cache fill", () => {
     expect(await response.text()).toBe("value")
     await ran.promise
     expect(log).toEqual(["dispose"])
+  })
+
+  test("work on the event a cached function was given waits for its fill too", async () => {
+    const log: string[] = []
+    const started = Promise.withResolvers<void>()
+    const hold = Promise.withResolvers<void>()
+    let runs = 0
+    const read = defineCachedFunction(
+      async (event: HamurEvent) => {
+        const run = ++runs
+        after(event, () => void log.push(`after ${run}`))
+        onDispose(event, () => void log.push(`dispose ${run}`))
+        if (run === 2) {
+          started.resolve()
+          await hold.promise
+          log.push("filled 2")
+        }
+        return `run ${run}`
+      },
+      { maxAge: 60, base: freshBase(), getKey: () => "key" },
+    )
+    const { get, handler } = app([route("a", "/api/a", (event) => read(event))])
+    expect(await (await get("/api/a")).text()).toBe("run 1")
+    await read.expire(createEvent(new Request("http://localhost/")))
+    expect(await (await get("/api/a")).text()).toBe("run 1")
+    await started.promise
+    expect(log).toEqual(["dispose 1", "after 1"])
+    const closed = handler.close()
+    hold.resolve()
+    await closed
+    expect(log).toEqual(["dispose 1", "after 1", "filled 2", "dispose 2", "after 2"])
+  })
+
+  test("work a cached read of the principal registers leaves the request's own work free to ask for the principal", async () => {
+    const ada = { type: "User", id: "ada" }
+    const log: unknown[] = []
+    const read = defineCachedFunction(
+      async () => {
+        onDispose(useEvent(), () => void log.push("dispose"))
+        return ada
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    setAuthz({
+      entities: async () => ({ default: defineEntities({ principal: () => read(), sources: {} }) }),
+      policies: () => Promise.reject(new Error("no check runs")),
+      engine: () => import("./authz/check.ts"),
+    })
+    try {
+      const { get, handler, seen } = app([
+        route("a", "/api/a", async (event) => {
+          await getPrincipal(event)
+          after(event, async () => void log.push(await getPrincipal(event)))
+          return "ok"
+        }),
+      ])
+      expect(await (await get("/api/a")).text()).toBe("ok")
+      await handler.close()
+      expect(seen).toEqual([])
+      expect(log).toEqual(["dispose", ada])
+    } finally {
+      setAuthz(undefined)
+    }
   })
 
   test.each([

@@ -62,7 +62,7 @@ import {
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
-import { askerOf, callerOf, linkRequest } from "./telemetry/request-id.ts"
+import { askerOf, callerChain, callerOf, linkRequest, runningFor } from "./telemetry/request-id.ts"
 import { addServerTiming } from "./telemetry/server-timing.ts"
 import { activeTrace, inSpan, isStreamBody, markStreamBody, type RecordingSpan } from "./telemetry/trace.ts"
 import {
@@ -677,22 +677,6 @@ const warnedOutside = new Set<string>()
 /** True when `noStore` ran on this event or within a fill whose answer goes to it. */
 export function calledNoStore(event: HamurEvent): boolean {
   return eventInternals(event).answer.noStore === true
-}
-
-/** The event, then each event it was forked or called in-process for, outermost last. */
-function callerChain(event: HamurEvent): HamurEvent[] {
-  const chain: HamurEvent[] = []
-  for (let at: HamurEvent | undefined = event; at && !chain.includes(at); at = callerOf(inputOf(at))) chain.push(at)
-  return chain
-}
-
-/** The events the code running now was forked or called in process for, up to `event` and without it; none when it does not run for `event`. */
-function runningFor(event: HamurEvent): HamurEvent[] {
-  const current = requestStore()?.event
-  if (!current || current === event) return []
-  const chain = callerChain(current)
-  const end = chain.indexOf(event)
-  return end === -1 ? [] : chain.slice(0, end)
 }
 
 function fillsOn(event: HamurEvent): CacheFill[] {
