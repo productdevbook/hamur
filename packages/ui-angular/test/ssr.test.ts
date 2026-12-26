@@ -16,6 +16,7 @@ import { SaveBar } from '../src/save-bar'
 import { ReasoningDisclosure } from '../src/reasoning-disclosure'
 import { PaymentCard } from '../src/payment-card'
 import { Select } from '../src/select'
+import { TextareaAutosize } from '../src/textarea-autosize'
 import { PRESENCE, compositions } from './ssr/compositions'
 import {
   appMarkup,
@@ -31,6 +32,20 @@ import {
 const cases = Object.entries(compositions).map(([name, root]) => ({ name, root }))
 
 describe('server rendering and hydration', () => {
+  it('preserves an initial blank line in a textarea', async () => {
+    @Component({
+      selector: 'app-root',
+      imports: [TextareaAutosize],
+      template: '<textarea hamurTextareaAutosize [defaultValue]="draft"></textarea>',
+    })
+    class Root {
+      draft = '\nSecond line'
+    }
+    const { html } = await serverRender(Root)
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    expect(page.querySelector('textarea')!.value).toBe('\nSecond line')
+  })
+
   it.each(cases)(
     '$name hydrates without a mismatch and keeps the server markup',
     async ({ root }) => {

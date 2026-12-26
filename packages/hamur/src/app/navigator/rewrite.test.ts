@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { callOnce } from "../once.ts"
 import { redirect, rewrite } from "../redirect.ts"
 import { createFixedSource } from "../fixed-params.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
@@ -59,6 +60,42 @@ describe("rewrites in the navigator", () => {
     })
     return { shown, navigator }
   }
+
+  for (const hop of ["redirect", "rewrite"]) {
+    test("callOnce shares one navigation key across a " + hop + " and the destination", async () => {
+      const app = testApp()
+      const calls: string[] = []
+      const run = (source: string) => callOnce(app, "seed", () => void calls.push(source), { mode: "navigation" })
+      const { navigator } = open(
+        [
+          page("index", "/"),
+          guarded("old", "/old", () => (hop === "redirect" ? redirect("/new") : rewrite("/new"))),
+          page("new", "/new"),
+        ],
+        {
+          app,
+          middleware: [{ name: "global", load: async () => ({ default: (to: ResolvedRoute) => run(to.path) }) }],
+          adapter: { update: () => run("page") },
+        },
+      )
+      await navigator.navigate("/")
+      await navigator.navigate("/old")
+      expect(navigator.currentRoute.name).toBe("new")
+      expect(calls).toEqual(["/", "/old"])
+    })
+  }
+
+  test("a cancelled destination leaves the current page's callOnce keys alone", async () => {
+    const app = testApp()
+    const { navigator } = open([page("index", "/"), guarded("blocked", "/blocked", () => false)], { app })
+    await navigator.navigate("/")
+    let calls = 0
+    const run = () => callOnce(app, "page", () => void calls++, { mode: "navigation" })
+    await run()
+    expect(await navigator.navigate("/blocked")).toEqual({ type: "cancelled" })
+    await run()
+    expect(calls).toBe(1)
+  })
 
   test("a rewrite rule of the client path list renders its target under the URL asked for, without hamurMask; useRoute().mask is the URL", async () => {
     const { shown, navigator } = open([page("index", "/"), page("new-x", "/new/:x")], {

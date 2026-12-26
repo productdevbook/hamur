@@ -13,7 +13,7 @@
   const app = getContext<Source<AppState> | undefined>(APP_KEY)?.get().app
   if (!app) throw new DiagnosticError(HAMUR_E4202, { name: "ServerIsland" })
   // While hydrating, the server's element keeps its attributes and Svelte hydrates the fallback it wrote, so the spread is empty.
-  const attributes =
+  const initial =
     typeof document === "undefined"
       ? (settledIsland(
           renderServerIsland(app, id, name, props).attributes,
@@ -21,7 +21,10 @@
         ) ?? {})
       : asyncDataOf(app).hydrating
         ? {}
-        : { name, ...(Object.keys(props).length ? { props: serverIslandProps(name, props) } : {}) }
+        : undefined
+  const attributes = $derived(
+    initial ?? { name, ...(Object.keys(props).length ? { props: serverIslandProps(name, props) } : {}) },
+  )
 </script>
 
 <hamur-server-island {...attributes}>{@render fallback?.()}</hamur-server-island>

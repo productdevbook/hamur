@@ -1,3 +1,4 @@
+import {AgentLine} from '../../components/AgentLine'
 /**
  * `/docs/:component`: one component in the framework of `?framework=`. This is the template for
  * every page of `app/lib/pages.ts`, and it names no part and no prop.
@@ -177,6 +178,7 @@ function Docs({ page }: { page: DocsPageData }) {
             <PreviewCode ctx={ctx} fw={fw} raw={raw} />
           </div>
           <Article toc={toc} links={links}>
+ {UI_ON&&<AgentLine id={page.id}/>}
             {!web && <StatusCard ctx={ctx} />}
             <Installation ctx={ctx} fw={fw} />
             {!web && <Anatomy ctx={ctx} />}

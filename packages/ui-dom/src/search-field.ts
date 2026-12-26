@@ -333,7 +333,10 @@ export class SearchFieldController {
     this.listeners?.abort()
     this.listeners = null
     this.formReset.dispose()
-    this.composingInput = null
+    if (this.composingInput) {
+      this.composingInput = null
+      this.getParams().setComposingValue(null)
+    }
     this.compositionEndPending = false
     this.compositionTimeout.clear()
     this.writeBackTimeout.clear()

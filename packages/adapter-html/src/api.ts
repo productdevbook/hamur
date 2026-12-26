@@ -174,7 +174,6 @@ import {
   currentRoute,
   currentState,
   followNavigation,
-  keepAnnouncerClaim,
   markAnnouncerRendered,
   markIndicatorRendered,
   linkStateKey,
@@ -650,7 +649,7 @@ export function RouteAnnouncer(props: RouteAnnouncerProps = {}): string {
   const store = createRouteAnnouncer(current.app)
   const key = {}
   const claimed = store.claim(key)
-  keepAnnouncerClaim(() => store.release(key))
+  scoped(() => store.release(key))
   if (!claimed)
     return `<div${attributeString([
       ["aria-live", "off"],
@@ -1053,6 +1052,7 @@ const readyOfApp = new WeakMap<AppContext, ReadyVisit>()
 
 /** The page function runs again on each repaint: the calls of one render are counted, and only those beyond the count already scheduled in this visit run. A navigation starts a new visit. */
 export function onAppReady(fn: () => void | Promise<unknown>): void {
+  rerunOnHydrate()
   if (typeof window === "undefined") return
   const app = useApp()
   let visit = readyOfApp.get(app)
@@ -1127,6 +1127,7 @@ const pollsOfApp = new WeakMap<object, Map<string, PagePoll>>()
 
 export function usePoll(ms: number, options: { keys?: string[] } = {}): () => void {
   pollInterval(ms)
+  rerunOnHydrate()
   const router = useRouter()
   if (typeof document === "undefined") return () => {}
   const state = currentState()!
@@ -1138,7 +1139,7 @@ export function usePoll(ms: number, options: { keys?: string[] } = {}): () => vo
       for (const [, poll] of [...registry]) if (poll.page !== to?.name) poll.stop()
     })
   }
-  const id = JSON.stringify([ms, options.keys ?? null])
+  const id = JSON.stringify([state.route.name, ms, options.keys ?? null])
   const running = polls.get(id)
   if (running) return running.stop
   const registry = polls
@@ -1164,7 +1165,7 @@ export function useOnline(): { readonly value: boolean } {
 
 /** During a server render, asks `hydrate` to run the page again in the browser, for a composable whose work happens only there. */
 export function rerunOnHydrate(): void {
-  if (typeof document === "undefined") currentState()?.app.state.set(RERUN_STATE_KEY, true)
+  if (typeof document === "undefined") currentState()?.app.state?.set(RERUN_STATE_KEY, true)
 }
 
 export function useSyncedState<T>(
@@ -1359,39 +1360,30 @@ export interface UseAsyncDataResult<T, D = undefined> {
 
 const isServer = typeof document === "undefined"
 
-interface Hold {
-  paint: number
-  store: AsyncData
-  key: string
-  waiting: boolean
-  stop: () => void
-}
+const holds = new WeakMap<object, Map<string, { waiting: boolean }>>()
 
-let holds: Hold[] = []
-
-// Every key a paint read stays subscribed until a later paint has subscribed its own, so the store never purges an
-// entry the page still shows; the earlier paint's keys are let go only then, purged and their runs aborted. A paint
-// that `follows` is painted again by every change of the data it shows, else only by the first value of one it waited for.
+// The store checks for remaining subscribers in a microtask, after the next paint has subscribed its keys.
 function holdForPaint(store: AsyncData, key: string, pending: boolean, follows: boolean): void {
   const paint = paintCount()
-  let hold = holds.find((item) => item.paint === paint && item.store === store && item.key === key)
+  const state = currentState()!
+  const scope = state.dataScope ?? state
+  let keys = holds.get(scope)
+  if (!keys) holds.set(scope, (keys = new Map()))
+  let hold = keys.get(key)
   if (!hold) {
-    const created: Hold = { paint, store, key, waiting: false, stop: () => {} }
+    const created = { waiting: false }
     const painted = store.get(key)?.data
-    created.stop = store.subscribe(key, () => {
+    const stop = store.subscribe(key, () => {
       const { status, data } = store.get(key) ?? {}
       if (!(created.waiting || follows) || status === "pending") return
       if (status === "idle" && (!follows || data === painted)) return
       created.waiting = false
       queueMicrotask(() => repaintWithData(paint))
     })
-    holds.push((hold = created))
+    state.dataScope?.push(stop)
+    keys.set(key, (hold = created))
   }
   if (pending) hold.waiting = true
-  const earlier = holds.filter((item) => item.paint !== paint)
-  if (!earlier.length) return
-  holds = holds.filter((item) => item.paint === paint)
-  for (const item of earlier) item.stop()
 }
 
 export function useAsyncData<I, R, T = R, K extends keyof T & string = never, D = T>(
@@ -1477,8 +1469,10 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     )
   const read = () => store.get<T>(key) ?? entry
   const refresh = () => refreshCached(app, key, handler, settings, getCachedData, "refresh:manual")
-  if (!isServer && !store.refreshHook(key))
-    store.onRefresh(key, () => refreshCached(app, key, handler, settings, getCachedData, "refresh:hook"))
+  if (!isServer && !store.refreshHook(key)) {
+    const remove = store.onRefresh(key, () => refreshCached(app, key, handler, settings, getCachedData, "refresh:hook"))
+    currentState()?.dataScope?.push(remove)
+  }
   return {
     get data() {
       return read().data as PickFrom<T, K> | D

@@ -12,7 +12,7 @@ import type {
   shallowRef,
   watchEffect,
 } from "vue"
-import type { KeptUnit, RenderEntry, RouteValue } from "hamur/adapter"
+import type { KeptUnit, RenderEntry, RenderTree, RouteValue } from "hamur/adapter"
 import type { Source, readsOf, routeValue } from "./context.ts"
 
 /** What the outlet takes from the adapter's base: this module imports nothing at run time, so loading it splits no chunk of the base. */
@@ -54,10 +54,10 @@ export function createKeptOutlet({
   routeValue,
   readsOf,
 }: KeepAliveBase): KeptOutlet {
-  const keptPages = new Map<string, Component>()
+  const pages = new WeakMap<() => Source, { tree: RenderTree; definitions: Map<string, Component> }>()
 
   /** One component per keep-alive key, named by it, so `KeepAlive`'s `include` drops exactly the units the core dropped; a hidden one keeps the route and reads it was shown with. */
-  function keptPage(name: string): Component {
+  function keptPage(keptPages: Map<string, Component>, name: string): Component {
     let page = keptPages.get(name)
     if (!page) {
       page = defineComponent({
@@ -85,8 +85,37 @@ export function createKeptOutlet({
     const key = below?.keepalive
     const include = [...(item.kept ?? []).map((unit) => unit.key), ...(key === undefined ? [] : [key])].map(exact)
     const ctx = source()
+    let root = pages.get(source)
+    if (!root || root.tree !== ctx.tree) {
+      const definitions = root?.definitions ?? new Map<string, Component>()
+      prunePages(definitions, ctx.tree)
+      pages.set(source, (root = { tree: ctx.tree, definitions }))
+    }
     const view =
-      child && h(keptPage(key ?? SHOWN), { key, route: routeValue(ctx), reads: readsOf(ctx) }, { default: () => child })
+      child &&
+      h(
+        keptPage(root.definitions, key ?? SHOWN),
+        { key, route: routeValue(ctx), reads: readsOf(ctx) },
+        { default: () => child },
+      )
     return h(KeepAlive, { include }, { default: () => view })
   }
+}
+
+export function prunePages(definitions: Map<string, Component>, tree: RenderTree): void {
+  const live = new Set([SHOWN])
+  const visit = (tree: RenderTree) => {
+    for (const owner of [tree, ...tree.components]) {
+      for (const unit of owner.kept ?? []) {
+        live.add(unit.key)
+        visit(unit.tree)
+      }
+    }
+    for (const entry of tree.components) {
+      if (entry.keepalive !== undefined) live.add(entry.keepalive)
+      for (const slot of Object.values(entry.outlets ?? {})) visit(slot)
+    }
+  }
+  visit(tree)
+  for (const name of definitions.keys()) if (!live.has(name)) definitions.delete(name)
 }

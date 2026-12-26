@@ -17,6 +17,7 @@ import type { Logger } from "../../log/logger.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
 import type { SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
+import { HTML_HEADERS } from "./page-document.ts"
 import type { DocumentPolicy, StandaloneContext } from "./standalone.ts"
 import type { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
 import { type DeferredWrite, type PayloadTypes, stringify } from "../../shared/serialize.ts"
@@ -118,7 +119,7 @@ import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../sc
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { notesOf } from "./notes.ts"
 import { createReadClock, pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
-import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
+import { inSettleOrder, type ShellContext, type shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues } from "../../app/route-context.ts"
 import { abortedError, type MiddlewareRecord, runMiddleware } from "../../app/middleware.ts"
@@ -155,6 +156,7 @@ import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
+import { renderDeferred } from "../../app/hydrate-on.ts"
 import { documentsSettled, renderedDocumentComponents } from "../../app/document-names.ts"
 import {
   chunkTable,
@@ -176,8 +178,6 @@ import {
   tableIslandKeys,
   waitingOf,
 } from "./assets.ts"
-
-export const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" }
 
 /** What a resumable adapter's client reads of the route before its modules load: the `meta` keys the payload can carry, and the validated `params` and `search`. */
 function resumedRoute(
@@ -270,7 +270,7 @@ export interface PageRenderContext {
   log: { hamur: Pick<Logger, "warn"> }
   readonly metrics: ServerMetrics | undefined
   readonly serverTiming: boolean
-  shellContext: ShellContext
+  shellContext: (ShellContext & { step: typeof shellStep }) | undefined
   assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
   warnedSlots: Set<string>
@@ -610,7 +610,7 @@ export async function pageResponse(
     (event.method !== "GET" && event.method !== "HEAD") ||
     url.search !== ""
       ? undefined
-      : storedShell(shellContext, url)
+      : shellContext && storedShell(shellContext, url)
 
   const mode = documentMode(event, cached)
   const nonce = requestNonce(event)
@@ -655,7 +655,8 @@ export async function pageResponse(
   }
   if (building && app) limitSettled(app.asyncData, building, streamTimeout)
   event.params = route.params
-  if (stored && app) return shellStep(shellContext, event, url, stored, match, chain, route, app)
+  if (stored && app && shellContext)
+    return shellContext.step(shellContext, event, url, stored, match, chain, route, app)
   const hints =
     server.earlyHints &&
     page &&
@@ -1532,7 +1533,9 @@ async function renderPart(
   const settled = settledOf(promise)!
   try {
     for (;;) {
-      const html = part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason })
+      const html = renderDeferred(app, () =>
+        part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason }),
+      )
       const loading = app && documentsSettled(app)
       if (!loading) return html
       // The next render throws the error of a file that failed, so this wait rejects for its timeout alone.

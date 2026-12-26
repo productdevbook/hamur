@@ -23,6 +23,7 @@ export class EventStreamParser {
   #buffer = ""
   /** How much of `#buffer` holds no line end, so the next chunk is scanned from there. */
   #scanned = 0
+  #skipLF = false
   #first = true
   #data = ""
   #hasData = false
@@ -33,6 +34,7 @@ export class EventStreamParser {
   restart(): void {
     this.#buffer = ""
     this.#scanned = 0
+    this.#skipLF = false
     this.#first = true
     this.#data = ""
     this.#hasData = false
@@ -41,6 +43,9 @@ export class EventStreamParser {
   }
 
   feed(chunk: string): ParsedEvent[] {
+    if (!chunk) return []
+    if (this.#skipLF && chunk.startsWith("\n")) chunk = chunk.slice(1)
+    this.#skipLF = false
     let buffer = this.#buffer + chunk
     if (this.#first && buffer.length > 0) {
       this.#first = false
@@ -52,8 +57,7 @@ export class EventStreamParser {
     for (; at < buffer.length; at++) {
       const code = buffer.charCodeAt(at)
       if (code !== 10 && code !== 13) continue
-      // A CR that ends the chunk may be the first half of CR LF.
-      if (code === 13 && at + 1 === buffer.length) break
+      if (code === 13 && at + 1 === buffer.length) this.#skipLF = true
       const line = buffer.slice(start, at)
       if (code === 13 && buffer.charCodeAt(at + 1) === 10) at++
       start = at + 1

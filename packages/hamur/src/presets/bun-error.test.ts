@@ -3,7 +3,8 @@ import { createLogger, type LogRecord } from "../log/logger.ts"
 import { setServerLogger, useLogger } from "../server/event.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { SocketBinding } from "../server/websocket.ts"
-import serve, { bunServe, unpublishServer, type AppHandler } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
+import serve, { unpublishServer, type AppHandler } from "./bun.ts"
 
 const records: LogRecord[] = []
 const previous = useLogger()

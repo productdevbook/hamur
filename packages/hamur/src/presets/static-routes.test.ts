@@ -1,3 +1,4 @@
+import { staticEncoder } from "./encode.ts"
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -89,7 +90,11 @@ test("with server.compress, a file of the threshold or more is answered from mem
     "_hamur/font-3.woff2": "z".repeat(2000),
   }
   const paths = await publicDir(shared, 0)
-  const routes = staticRoutes(option(paths, Object.keys(shared)), fallback, { threshold: 1024, encodings: ["gzip"] })
+  const routes = staticRoutes(
+    option(paths, Object.keys(shared)),
+    fallback,
+    staticEncoder({ threshold: 1024, encodings: ["gzip"] }),
+  )
   const ask = (path: string, headers: Record<string, string> = {}, method = "GET") =>
     (routes[path]![method as "GET"] as (request: Request) => Promise<Response>)(
       new Request(`http://localhost${path}`, { method, headers }),

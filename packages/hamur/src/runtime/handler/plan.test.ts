@@ -38,8 +38,12 @@ import type { HamurServer } from "../../server/plugin.ts"
 import { getRouteRules } from "../../server/route-rules.ts"
 import { setReroute } from "../../shared/reroute.ts"
 import type { ServerDefinition } from "../server-root.ts"
-import "../../presets/node-handler.ts"
 import { createAppHandler } from "../handler.ts"
+import { shellStep } from "./shell.ts"
+import { submitForm } from "./form.ts"
+import { createPages } from "./pages.ts"
+import { componentHandlers } from "./server-component.ts"
+import { composeEndpoint, createRoute } from "./server-function.ts"
 import { buildContexts } from "./contexts.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 import { noteFile, noteKeptByCdnAlone, noteNegotiated, noteProxied, noteShell } from "./notes.ts"
@@ -343,7 +347,16 @@ const get = (path: string, init?: RequestInit) => new Request(`http://localhost$
 
 /** A served app, with the plan of a path as its requests get it. */
 async function served(options: Partial<AppHandlerOptions> = {}) {
-  const contexts = buildContexts(derivedOptions(handlerOptions({ ...OPTIONS(), ...options })))
+  const app = { ...OPTIONS(), ...options }
+  const contexts = buildContexts(derivedOptions(handlerOptions(app)), {
+    createPages,
+    adapter: app.adapter,
+    shellStep,
+    submitForm,
+    composeEndpoint,
+    createRoute,
+    componentHandlers,
+  })
   await (await contexts.fetch(get("/api/item"))).text()
   const planAt = (path: string, method = "GET", mode: Mode = MODES.request.first) => {
     const facts = contexts.serving.facts!
@@ -1493,4 +1506,110 @@ test("parameterized routes and unknown paths never populate exact GET dispatch",
     expect(await (await fetch(get("/people/" + id))).json()).toEqual({ id })
   }
   expect(serving.facts!.dispatches.size).toBe(0)
+})
+
+describe("an unmatched request", () => {
+  const json = "application/json"
+  const miss = (accept = json, method = "GET") =>
+    get("/site/missing", { method, headers: { accept, origin: "https://client.test" } })
+
+  test("the default answer has the same body and headers as a reported miss, across clients and formats", async () => {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      baseURL: "/site/",
+      trailingSlash: "redirect",
+      routeRules: { "/missing": { cors: { origin: ["https://client.test"] } } },
+    })
+    const answer = async (accept: string, method: string) => {
+      const response = await handler.fetch(miss(accept, method))
+      expect(response.status).toBe(404)
+      expect(response.headers.get("vary")?.toLowerCase()).toContain("accept")
+      expect(response.headers.get("access-control-allow-origin")).toBe("https://client.test")
+      return [response.statusText, [...response.headers], await response.text()]
+    }
+    for (const accept of [json, "text/html", "*/*", "image/webp, text/html;q=0.8", json]) {
+      for (const method of ["GET", "HEAD"]) {
+        const plain = await answer(accept, method)
+        const off = handler.hooks.hook("error", () => {})
+        expect(plain).toEqual(await answer(accept, method))
+        off()
+      }
+    }
+    expect(await handler.fetch(miss(), { fallthrough: true })).toBeUndefined()
+    const redirect = await handler.fetch(get("/site/about/?q=1"))
+    expect([redirect.status, redirect.headers.get("location")]).toEqual([308, "/site/about?q=1"])
+    const refused = await handler.fetch(get("/site/api/item", { method: "POST" }))
+    expect([refused.status, refused.headers.get("allow")]).toEqual([405, "GET, HEAD"])
+    expect((await handler.fetch(get("/site/%E0%A4%A"))).status).toBe(400)
+  })
+
+  test("an error listener installed during the request sees a fresh error, and its changes stop with it", async () => {
+    const handler = createAppHandler(OPTIONS())
+    const errors: unknown[] = []
+    const listen = handler.hooks.hook("request", async () => {
+      await Promise.resolve()
+      handler.hooks.hookOnce("error", (error, event, context) => {
+        errors.push(error)
+        event.response.headers.set("x-phase", context.phase)
+        ;(error as Error).message = "Changed"
+      })
+    })
+    for (let n = 0; n < 2; n++) {
+      const observed = await handler.fetch(miss())
+      expect(observed.headers.get("x-phase")).toBe("render")
+      expect(await observed.json()).toEqual({ status: 404, message: "Changed" })
+    }
+    expect(errors).toHaveLength(2)
+    expect(errors[0]).not.toBe(errors[1])
+    listen()
+    expect(await (await handler.fetch(miss())).text()).toBe('{"status":404,"message":"Not Found"}')
+  })
+
+  test("request middleware can catch the miss before the error chain", async () => {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      ...root({
+        middleware: [
+          defineMiddleware(async ({ next }) => {
+            try {
+              return await next()
+            } catch (error) {
+              return new Response((error as Error).message, { status: 410 })
+            }
+          }),
+        ],
+        error: () => new Response("mapped", { status: 418 }),
+      }),
+    })
+    for (const accept of [json, "text/html"]) {
+      const response = await handler.fetch(miss(accept))
+      expect([response.status, await response.text()]).toEqual([410, "Not Found"])
+    }
+    const mapped = createAppHandler({
+      ...OPTIONS(),
+      ...root({ error: (error) => new Response((error as Error).message, { status: 418 }) }),
+    })
+    expect((await mapped.fetch(miss())).status).toBe(418)
+  })
+
+  test("only a logger that writes debug records receives a handled miss", async () => {
+    for (const logLevel of ["silent", "info", "debug", "trace"] as const) {
+      const records: unknown[] = []
+      const handler = createAppHandler({
+        ...OPTIONS(),
+        server: { logLevel },
+        ...withPlugin((server) =>
+          server.addLogSink({
+            write(record) {
+              if (record.err) records.push([record.level, record.fields])
+            },
+          }),
+        ),
+      })
+      await handler.fetch(miss())
+      expect(records).toEqual(
+        logLevel === "debug" || logLevel === "trace" ? [["debug", { phase: "render", status: 404 }]] : [],
+      )
+    }
+  })
 })

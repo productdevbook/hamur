@@ -8,6 +8,8 @@ export { activation, detach, later, setHidden, shown } from "./activation.ts"
 export { clientFallbackIds } from "./client-fallback.ts"
 export {
   askCached,
+  asyncDataSlot,
+  asyncDataWatch,
   callHandler,
   defaultGetCachedData,
   fetchSlots,
@@ -41,8 +43,10 @@ export { isHeld, settledOf } from "../shared/deferred.ts"
 export type { Settled } from "../shared/deferred.ts"
 export {
   HYDRATE_ELEMENT,
+  failHydration,
   hydrateOnAttribute,
   hydrateWrapper,
+  lazyModule,
   parseHydrateOn,
   replayInteraction,
   whenTriggered,

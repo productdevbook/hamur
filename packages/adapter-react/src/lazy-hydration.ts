@@ -4,67 +4,58 @@ import {
   memo,
   use,
   useEffect,
+  useCallback,
+  useContext,
   useRef,
   useState,
   type ComponentType,
   type ReactNode,
 } from "react"
-import { LazyPartContext, NeverHydratedContext } from "./contexts.ts"
-import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
+import { AppContextContext, LazyPartContext, NeverHydratedContext } from "./contexts.ts"
+import {
+  asyncDataOf,
+  lazyModule,
+  HYDRATE_ELEMENT,
+  documentReady,
+  hydrateOnAttribute,
+  replayInteraction,
+  whenTriggered,
+} from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 
 type Loaded<P> = Promise<{ default: ComponentType<P> }>
 
 const isServer = typeof window === "undefined"
-const pending = new Set<Promise<unknown>>()
-/** The files of the documents each store's page waits on. */
-const documents = new WeakMap<object, Set<Promise<unknown>>>()
+/** The modules each store's page waits on. */
+const modules = new WeakMap<object, Set<Promise<unknown>>>()
 
-/** Stores whose lazy part suspended on async data this pass, or whose page on a document's files; the server renders again once they settled, since a boundary around them would otherwise stream its fallback. */
+/** A page that suspended on a lazy module, its data or a document's files renders again to avoid streaming a fallback. */
 export const lazyWaiting = new WeakSet<object>()
 
-/** A part whose module is still loading would suspend and be outlined, so `render` awaits the lazy modules before each pass, with the files of the documents of its own `store`. */
+/** The imports this page is waiting for before its next pass. */
 export function lazyModules(store: object | undefined): Promise<unknown> | undefined {
-  const waits = [...pending, ...((store && documents.get(store)) ?? [])]
-  return waits.length ? Promise.allSettled(waits) : undefined
+  const waits = store && modules.get(store)
+  return waits?.size ? Promise.allSettled(waits) : undefined
 }
 
-/** Makes the server render the page again once `loading` settled, for a document that suspended on it. */
+/** Makes the server render this page again once `loading` settles. */
 export function renderAgainAfter(store: object, loading: Promise<unknown>): void {
   if (!isServer) return
   lazyWaiting.add(store)
-  let own = documents.get(store)
-  if (!own) documents.set(store, (own = new Set()))
+  let own = modules.get(store)
+  if (!own) modules.set(store, (own = new Set()))
   own.add(loading)
   const settled = () => void own.delete(loading)
   loading.then(settled, settled)
 }
 
-/** Hydration keeps the server markup in the element; a client render has put nothing there yet. */
-const served = (element: Element) => element.firstElementChild !== null || (element.textContent ?? "") !== ""
+/** Even an empty server render has Suspense markers. A fresh client mount has no children yet. */
+const served = (element: Element) => element.hasChildNodes()
 
 function Hydrated<P>({ loaded, props, done }: { loaded: Loaded<P>; props: P; done: () => void }): ReactNode {
   const { default: Component } = use(loaded)
   useEffect(done, [done])
   return createElement(Component as ComponentType<object>, props as object)
-}
-
-/** React's thenable fields, so a server render that starts after the module loaded reads it in place instead of outlining the boundary. */
-function settling<T>(promise: Promise<T>): Promise<T> {
-  pending.add(promise)
-  promise.then(
-    (value) => (Object.assign(promise, { status: "fulfilled", value }), pending.delete(promise)),
-    (reason: unknown) => (Object.assign(promise, { status: "rejected", reason }), pending.delete(promise)),
-  )
-  return promise
-}
-
-function sameProps(previous: Record<string, unknown>, next: Record<string, unknown>): boolean {
-  const keys = Object.keys(previous)
-  return (
-    keys.length === Object.keys(next).length &&
-    keys.every((key) => key === "onHydrated" || Object.is(previous[key], next[key]))
-  )
 }
 
 /** Renders the component on the server and, after hydration, keeps its server HTML until `on` fires; after a client navigation it mounts at once. */
@@ -74,13 +65,19 @@ export function defineLazyHydrationComponent<P extends object>(
   options: Omit<HydrateOnOptions, "signal"> = {},
 ): ComponentType<P & { onHydrated?: () => void }> {
   const attribute = hydrateOnAttribute(on)
-  const server = isServer ? settling(loader()) : undefined
+  const read = lazyModule(loader)
+  function ServerPart({ props }: { props: P }): ReactNode {
+    const app = useContext(AppContextContext)
+    const loaded = read((loading) => {
+      if (app?.asyncData) renderAgainAfter(asyncDataOf(app), loading)
+      throw loading
+    })
+    return createElement(loaded!.default as ComponentType<object>, props as object)
+  }
   function LazyHydration({ onHydrated, ...props }: P & { onHydrated?: () => void }): ReactNode {
     const wrapper = useRef<HTMLElement>(null)
-    const hydrated = useRef(onHydrated)
-    hydrated.current = onHydrated
     const [gate] = useState(() => {
-      if (server) return { loaded: server }
+      if (isServer) return undefined
       let release!: () => void
       const triggered = new Promise<void>((resolve) => (release = resolve))
       const loaded = triggered.then(loader).then((module) => documentReady()?.then(() => module) ?? module)
@@ -91,13 +88,13 @@ export function defineLazyHydrationComponent<P extends object>(
       return () => {
         if (called) return
         called = true
-        hydrated.current?.()
+        onHydrated?.()
         if (wrapper.current) replayInteraction(wrapper.current)
       }
     })
     useEffect(() => {
       const element = wrapper.current
-      if (!gate.release || !element) return
+      if (!gate || !element) return
       if (!served(element)) return void gate.release()
       const controller = new AbortController()
       void whenTriggered(element, on, { ...options, signal: controller.signal }).then(gate.release)
@@ -106,7 +103,9 @@ export function defineLazyHydrationComponent<P extends object>(
     const part = createElement(
       Suspense,
       { fallback: null },
-      createElement(Hydrated<P>, { loaded: gate.loaded, props: props as P, done }),
+      gate
+        ? createElement(Hydrated<P>, { loaded: gate.loaded, props: props as P, done })
+        : createElement(ServerPart, { props: props as P }),
     )
     const inner = createElement(LazyPartContext.Provider, { value: true }, part)
     return createElement(
@@ -116,5 +115,11 @@ export function defineLazyHydrationComponent<P extends object>(
     )
   }
   // A dehydrated Suspense boundary that receives new props before the trigger is client-rendered, so a re-render with the same props must not reach it.
-  return memo(LazyHydration, sameProps as never) as unknown as ComponentType<P & { onHydrated?: () => void }>
+  const Part = memo(LazyHydration)
+  return function Lazy(props: P & { onHydrated?: () => void }) {
+    const hydrated = useRef(props.onHydrated)
+    hydrated.current = props.onHydrated
+    const done = useCallback(() => hydrated.current?.(), [])
+    return createElement(Part as unknown as ComponentType<object>, { ...props, onHydrated: done } as object)
+  }
 }

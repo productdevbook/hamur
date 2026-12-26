@@ -262,7 +262,7 @@ export default function UiDarkMode() {
               </Section>
               <UiPager
                 prev={{ href: '/ui/theming', label: 'Theming' }}
-                next={{ href: '/ui/cli', label: 'CLI' }}
+                next={{ href: '/ui/agents', label: 'Agents' }}
               />
             </Article>
           </>

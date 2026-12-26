@@ -18,7 +18,8 @@ import { islandDirectivesOption } from "../islands.ts"
 import { withTrustedTypes } from "../../runtime/csp.ts"
 import { scopedApp } from "../../shared/app-id.ts"
 import type { McpMetadataRecord } from "../../server/mcp/metadata.ts"
-import { doorFiles, serverExports, doorTable } from "../functions.ts"
+import { hasShellRule } from "../../shared/shells.ts"
+import { callableById, doorFiles, serverExports, doorTable, withoutAddress } from "../functions.ts"
 import { readFileSync } from "node:fs"
 import { ISR_SEED_PRESETS } from "../../presets/isr-seeds.ts"
 import { nodeReadsMaps } from "../defines.ts"
@@ -93,9 +94,6 @@ const AWS_LAMBDA_EXPORTS = ["const { handler: __hamurLambda } = __hamurEntry;", 
 
 const TELEMETRY = join(import.meta.dir, "../../presets/telemetry.ts")
 
-/** The `fromNodeHandler` bridge, imported by the entry of every preset whose server target is not `browser`. */
-const NODE_HANDLER = join(import.meta.dir, "../../presets/node-handler.ts")
-
 /** Asks Node to read the server's linked maps; the first import of the entry, so a load-time error of any module is mapped. */
 const SOURCE_MAPS = join(import.meta.dir, "../../presets/source-maps.ts")
 
@@ -157,10 +155,20 @@ function listenOption(hamur: HamurContext): string {
 /** The bun entry registers the shared client files as `routes`, which Bun answers before the handler runs; a build whose answers carry per-request layers (a policy, the request log, tracing, metrics, `Server-Timing`) keeps the handler's. */
 function staticRoutesOption(hamur: HamurContext): string {
   const { preset, server, app } = hamur.options
-  if (preset !== "bun" || server.csp || server.requestLog || server.tracing || server.metrics || server.serverTiming)
+  if (
+    preset !== "bun" ||
+    server.staticRoutesMax <= 0 ||
+    server.csp ||
+    server.requestLog ||
+    server.tracing ||
+    server.metrics ||
+    server.serverTiming
+  )
     return ""
   const rules = Object.keys(hamur.routeRules).length ? `, rules: ${routeRulesSource(hamur.routeRules)}` : ""
-  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: files.table, files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}, caseSensitive: ${app.caseSensitive}${rules} }`
+  const shared = sharedClientFiles(hamur.manifest, assetsPath(hamur))
+  if (!shared.length) return ""
+  return `{ dir: new URL("../public/", import.meta.url), table: files.table, files: ${q(shared)}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}, caseSensitive: ${app.caseSensitive}${rules} }`
 }
 
 /** `awsLambda.streaming` for the aws-lambda entry. */
@@ -168,17 +176,48 @@ function awsLambdaOption(hamur: HamurContext): string {
   return hamur.options.preset === "aws-lambda" ? `, awsLambda: ${q(hamur.options.awsLambda)}` : ""
 }
 
-/** `server.pubsub` for the bun entry, which starts it; `checkPreset` refuses it on every other preset. */
-function pubsubOption(hamur: HamurContext): string {
-  const { preset, server } = hamur.options
-  return preset === "bun" && server.pubsub ? `, pubsub: ${q(server.pubsub)}` : ""
-}
-
-/** The bun entry reads the checked options of the socket routes at start, after `handler.ready()`, for Bun's per-server settings. */
-function bunSocketOption(hamur: HamurContext): string {
-  return hamur.options.preset === "bun" && hamur.serverRoutes.some((route) => route.fn?.websocket)
-    ? ", sockets: await handler.socketOptions()"
-    : ""
+/** The options used after ready are factories so an imported entry starts no tasks or relay. */
+function bunInstallers(hamur: HamurContext) {
+  const {
+    options: { server, preset, dev },
+    serverRoutes,
+  } = hamur
+  const imports: string[] = []
+  const options: string[] = []
+  const ready: string[] = []
+  const use = (file: string, names: string) =>
+    imports.push(`import { ${names} } from ${q(join(import.meta.dir, "../../presets", file))};`)
+  const routes = staticRoutesOption(hamur)
+  const compress = server.compress
+  if (compress) {
+    use("encode.ts", routes ? "compressionSteps, staticEncoder" : "compressionSteps")
+    imports.push(`const compression = ${q(compress)};`)
+  }
+  if (routes) {
+    use("static-routes.ts", "staticRoutes")
+    options.push(
+      `routes: fallback => staticRoutes(${routes}, fallback${compress ? ", staticEncoder(compression)" : ""})`,
+    )
+  }
+  if (server.pubsub && preset === "bun") {
+    use("bun-pubsub.ts", "startRelay")
+    options.push(`startRelay: () => startRelay(${q(server.pubsub)})`)
+  }
+  const schedules = scheduledTaskTable(hamur)
+  if (schedules.length) {
+    use("bun-cron.ts", "startCron")
+    options.push(`startCron: () => startCron(${q(schedules)})`)
+  }
+  const socketRoute = serverRoutes.some((route) => route.fn?.websocket)
+  if (socketRoute || server.syncedState || dev) {
+    const settings = socketRoute && preset === "bun"
+    use("bun-sockets.ts", settings ? "bunSockets, bunSocketSettings" : "bunSockets")
+    if (settings) ready.push("const socketSettings = bunSocketSettings(await handler.socketOptions());")
+    options.push(
+      `sockets: maxPayloadLength => bunSockets({ maxPayloadLength${settings ? ", ...socketSettings" : ""} })`,
+    )
+  }
+  return { imports, ready, options, steps: compress ? "compressionSteps(compression)" : "" }
 }
 
 /** The cloudflare entry's `cloudflare.websocket`, and in `"durable"` mode with a socket route the `HamurWebSocket` class beside the default export. */
@@ -271,7 +310,7 @@ export function runtimeConfigLines(): string[] {
  * `createOpenAPI` is imported only when `server.openapi` is on, so a disabled build carries no OpenAPI code;
  * `createOtlpLogSink` only with `server.logOtlp` on; `createServerMetrics` only with `server.metrics` on in `hamur dev` or on a preset whose `features.metrics` is not `unsupported`.
  */
-export function serverEntryOptions(hamur: HamurContext): { imports: string[]; options: string[] } {
+export function serverEntryOptions(hamur: HamurContext, components = true): { imports: string[]; options: string[] } {
   const { openapi, graphql, cdnPurge, ...server } = hamur.options.server
   void graphql
   void cdnPurge
@@ -287,8 +326,12 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
   const metadata = mcpMetadataRecords(hamur)
   return {
     imports: [
-      `import serverComponents from ${q(SERVER_COMPONENTS_MODULE)};`,
-      `import serverIslands from "#hamur/server-islands";`,
+      ...(components
+        ? [
+            `import serverComponents from ${q(SERVER_COMPONENTS_MODULE)};`,
+            `import serverIslands from "#hamur/server-islands";`,
+          ]
+        : []),
       ...(speculationRules || hamur.options.dev ? [`import paths from "#hamur/client-paths";`] : []),
       ...(openapi === false ? [] : [`import { createOpenAPI } from ${q(OPENAPI)};`]),
       ...(metrics ? [`import { createServerMetrics } from ${q(METRICS)};`] : []),
@@ -298,8 +341,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       ...(kitState(hamur).tenantSource ? [`import tenantSource from "#hamur/tenant-source";`] : []),
     ],
     options: [
-      "serverComponents",
-      "serverIslands",
+      ...(components ? ["serverComponents", "serverIslands"] : []),
       ...islandDirectivesOption(hamur),
       `server: ${q({ ...server, csp: server.csp && withTrustedTypes(server.csp, hamur.adapter.trustedTypesPolicies, hamur.options.dev) })}`,
       ...(speculationRules ? [`speculationRules: ${q(speculationRules)}`] : []),
@@ -409,12 +451,37 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     options.preset === "netlify-edge" ||
     options.preset === "lambda-edge" ||
     (options.preset === "vercel" && view.vercel.runtime === "edge")
+  const bun = options.preset === "bun" || options.preset === "bun-compile"
+  const installers = bun ? bunInstallers(hamur) : undefined
+  const adapterPath = q(resolveFromRoot(adapter.serverEntry))
+  const components = Boolean(options.dev || hamur.serverComponents?.length || hamur.serverIslands?.length)
+  const pages = Boolean(
+    components ||
+    hamur.routes.length ||
+    hamur.layouts.length ||
+    hamur.appRoot ||
+    hamur.errorPage ||
+    hamur.notFound ||
+    redirectPageFile(hamur) ||
+    hamur.islands?.length ||
+    hamur.clientComponents?.length ||
+    hamur.documents.length ||
+    hamur.documentComponents?.length,
+  )
+  const http = options.dev || hamur.serverRoutes.length > 0
+  const callable = callableById(withoutAddress(hamur))
+  const functions = options.dev || doorFiles(hamur).some((file) => file.exports.some(callable))
+  const shells = options.dev || (pages && !!options.islands && hasShellRule(hamur.routeRules))
+  const endpoints = [...(functions ? ["composeEndpoint"] : []), ...(http ? ["createRoute"] : [])]
+  const rendering = pages
+    ? ["createPages", "adapter", ...(functions ? ["submitForm"] : []), ...(shells ? ["shellStep"] : [])]
+    : ["loadErrorRenderer"]
   const serveFiles = preset.serveStatic
   const guarded = withholdsGuardedFiles(preset)
   // a process of its own writes lines to stdout and stderr; a worker, a host's function and the static build keep the console sink
   const lineSink = preset.ownsProcess && !onEdge
   const contextFactory = serverTargetOf(view) === "browser" ? "workersAsyncContext" : "asyncContext"
-  const entry = serverEntryOptions(hamur)
+  const entry = serverEntryOptions(hamur, components)
   const graphql = graphqlEntry(hamur)
   const logSink = logSinkEntry(hamur)
   const socket = socketEntry(hamur, entryOf(view))
@@ -425,30 +492,39 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     `import ${q(APP_SIDE)};`,
     ...mcpImport(hamur),
     ...(preset.runtimeEnv ? [`import ${q(preset.runtimeEnv)};`] : []),
-    ...(serverTargetOf(view) === "browser" ? [] : [`import ${q(NODE_HANDLER)};`]),
     ...envEntryImports(hamur),
     ...(serveFiles ? [staticReader(hamur, preset.serverTarget)] : []),
     ...(guarded ? [guardedReader(hamur, serverTargetOf(view))] : []),
     ...storageEntry(hamur, { edge: onEdge }),
     ...passwordEntry(view),
     ...(preset.serveStatic || preset.prerender ? [`import "#hamur/asset-reader";`] : []),
-    `import routes, { notFound, notFoundHydrate } from "#hamur/routes";`,
-    `import layouts from "#hamur/layouts";`,
-    `import documents from "#hamur/documents";`,
-    ...appRootImport(hamur),
-    `import middleware from "#hamur/middleware";`,
+    ...(pages
+      ? [
+          `import routes, { notFound, notFoundHydrate } from "#hamur/routes";`,
+          `import layouts from "#hamur/layouts";`,
+          `import documents from "#hamur/documents";`,
+          ...appRootImport(hamur),
+          `import middleware from "#hamur/middleware";`,
+        ]
+      : []),
     `import plugins from "#hamur/plugins";`,
     `import manifest, { buildId } from "#hamur/manifest";`,
     `import "#hamur/transport";`,
     `import "#hamur/search-codec";`,
     `import "#hamur/reroute";`,
     `import redirects from "#hamur/redirects";`,
-    `import fixedParams from "#hamur/fixed-params";`,
-    `import shells from "#hamur/shells";`,
+    ...(pages ? [`import fixedParams from "#hamur/fixed-params";`] : []),
+    ...(shells
+      ? [`import shells from "#hamur/shells";`, `import { shellStep } from ${q(join(RUNTIME, "handler/shell.ts"))};`]
+      : []),
     `import "#hamur/params";`,
     `import "#hamur/route-paths";`,
-    `import serverRoutes from "#hamur/server-routes";`,
-    `import serverFunctions from "#hamur/server-handlers";`,
+    ...(http ? [`import serverRoutes from "#hamur/server-routes";`] : []),
+    ...(functions ? [`import serverFunctions from "#hamur/server-handlers";`] : []),
+    ...(components ? [`import { componentHandlers } from ${q(join(RUNTIME, "handler/server-component.ts"))};`] : []),
+    ...(endpoints.length
+      ? [`import { ${endpoints.join(", ")} } from ${q(join(RUNTIME, "handler/server-function.ts"))};`]
+      : []),
     `import serverMiddleware from "#hamur/server-middleware";`,
     `import serverRoot from "#hamur/server-root";`,
     `import tasks from "#hamur/tasks";`,
@@ -457,24 +533,39 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ...(redirectPageFile(hamur) ? [`import redirectPage from "#hamur/redirect-page";`] : []),
     `import { app, ssr, site } from "#hamur/config";`,
     ...runtimeConfigLines(),
-    `import * as adapter from ${q(resolveFromRoot(adapter.serverEntry))};`,
-    `import { createAppHandler } from ${q(join(RUNTIME, "handler.ts"))};`,
+    `import { createHandler } from ${q(join(RUNTIME, "handler/index.ts"))};`,
+    ...(pages
+      ? [
+          `import * as adapter from ${adapterPath};`,
+          ...(functions ? [`import { submitForm } from ${q(join(RUNTIME, "handler/form.ts"))};`] : []),
+          `import { createPages } from ${q(join(RUNTIME, "handler/pages.ts"))};`,
+        ]
+      : [
+          `async function loadErrorRenderer() {`,
+          `  const [{ createRendering }, adapter] = await Promise.all([import(${q(join(RUNTIME, "handler/rendering.ts"))}), import(${adapterPath})]);`,
+          `  return { createRendering, adapter };`,
+          `}`,
+        ]),
     ...(seeds ? [`import { isrSeedReader } from ${q(ISR_SEEDS)};`] : []),
     ...entry.imports,
     ...graphql.imports,
     ...logSink.imports,
     `import { ${[...(lineSink ? ["writeLine"] : []), contextFactory].join(", ")} } from ${q(TELEMETRY)};`,
-    `const handler = createAppHandler(${objectLines([
-      "routes",
-      "layouts",
-      "documents",
-      ...appRootOption(hamur),
-      "notFound",
-      "notFoundHydrate",
-      "notFoundMode: app.notFoundMode",
-      "middleware",
+    ...(installers?.imports ?? []),
+    `const handler = createHandler(${objectLines([
+      ...(pages
+        ? [
+            "routes",
+            "layouts",
+            "documents",
+            ...appRootOption(hamur),
+            "notFound",
+            "notFoundHydrate",
+            "notFoundMode: app.notFoundMode",
+            "middleware",
+          ]
+        : ["routes: []"]),
       "plugins",
-      "adapter",
       "rootId: app.rootId",
       ...appIdOption(hamur),
       "baseURL: app.baseURL",
@@ -514,8 +605,8 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       `startup: ${q(preset.startup)}`,
       "loadErrorPage",
       ...(redirectPageFile(hamur) ? ["redirectPage"] : []),
-      "serverRoutes",
-      "serverFunctions",
+      ...(http ? ["serverRoutes"] : []),
+      ...(functions ? ["serverFunctions"] : []),
       "serverMiddleware",
       "serverRoot",
       "tasks",
@@ -527,11 +618,13 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...entry.options,
       `routeRules: ${routeRulesSource(hamur.routeRules)}`,
       "redirects",
-      "...fixedParams",
-      "shells",
+      ...(pages ? ["...fixedParams"] : []),
+      ...(shells ? ["shells"] : []),
       ...(preset.cdnCacheHeader ? [`cdnCacheHeader: ${q(preset.cdnCacheHeader)}`] : []),
       ...(preset.cdnTagHeader ? [`cdnTagHeader: ${q(preset.cdnTagHeader)}`] : []),
-      ...(platformSteps ? [`platformSteps: __hamurPlatformSteps({ compress: ${q(options.server.compress)} })`] : []),
+      ...(platformSteps
+        ? [`platformSteps: __hamurPlatformSteps(${installers?.steps ?? `{ compress: ${q(options.server.compress)} }`})`]
+        : []),
       ...(seeds ? [`isrSeeds: isrSeedReader(new URL("./", import.meta.url))`] : []),
       "dev: import.meta.dev",
       ...(serveFiles ? ["files"] : []),
@@ -549,12 +642,20 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...(resumes(hamur) ? [`earlyImport: ${q(earlyImportSource())}`] : []),
       ...earlyTapsOption(hamur),
       `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
-    ])});`,
+    ])}, { ${[...rendering, ...endpoints, ...(components ? ["componentHandlers"] : [])].join(", ")} });`,
     ...(preset.startup === "request" ? [] : ["await handler.ready();"]),
     ...runOnStartLines(hamur),
     `import { prerenderEntry as __hamurPrerenderEntry } from ${q(PRERENDER)};`,
     `import serve${entryNames.length ? `, { ${entryNames.join(", ")} }` : ""} from ${q(entryOf(view))};`,
-    `const __hamurServeOptions = { maxBodySize: ${q(options.server.maxBodySize)}, maxRequestBodySize: ${q(options.server.maxRequestBodySize)}, compress: ${q(options.server.compress)}, node: ${q(options.node)}${scheduledOption(hamur)}${isrOption(hamur)}${cdnPurgeOption(hamur)}${pubsubOption(hamur)}${listenOption(hamur)}${staticRoutesOption(hamur)}${awsLambdaOption(hamur)}${azureOption(hamur)}${bunSocketOption(hamur)}${socket.option} };`,
+    ...(installers?.ready ?? []),
+    installers
+      ? `const __hamurServeOptions = ${objectLines([
+          `maxBodySize: ${q(options.server.maxBodySize)}`,
+          `maxRequestBodySize: ${q(options.server.maxRequestBodySize)}`,
+          ...installers.options,
+          ...[listenOption(hamur), cdnPurgeOption(hamur)].filter(Boolean).map((option) => option.slice(2)),
+        ])};`
+      : `const __hamurServeOptions = { maxBodySize: ${q(options.server.maxBodySize)}, maxRequestBodySize: ${q(options.server.maxRequestBodySize)}, compress: ${q(options.server.compress)}, node: ${q(options.node)}${scheduledOption(hamur)}${isrOption(hamur)}${cdnPurgeOption(hamur)}${listenOption(hamur)}${awsLambdaOption(hamur)}${azureOption(hamur)}${socket.option} };`,
     `${options.preset === "node-middleware" || HANDLER_EXPORT_PRESETS.has(options.preset) ? "const __hamurEntry =" : "export default"} __hamurPrerenderEntry(handler) ?? serve(handler, __hamurServeOptions);`,
     ...(entryExports ? ENTRY_EXPORTS : []),
     ...(options.preset === "node-middleware" ? NODE_MIDDLEWARE_EXPORTS : []),

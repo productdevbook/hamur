@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, type PropType } from "vue"
+import { computed, inject, watchEffect, provide, ref, type PropType } from "vue"
 import { enhance, type FormSubmitArgs, type RouteLocation } from "hamur/app"
 import {
   assertFormMethod,
@@ -39,8 +39,8 @@ const props = defineProps({
 const resolve = inject(HrefKey, detachedHref)
 const route = inject(RouteKey, null)
 const element = ref<HTMLFormElement>()
-assertFormMethod(props.action, props.method)
 const target = computed(() => {
+  assertFormMethod(props.action, props.method)
   const page = route ? route.fullPath.replace(/#.*$/, "") : undefined
   if (typeof props.action === "function")
     return functionFormAction(props.action as never, resolve(page ?? "/"), props.instance)
@@ -51,29 +51,31 @@ provide(FormStatusKey, status)
 const app = inject(AppKey, null)
 const heldRouter = inject(RouterKey, null)
 const router = heldRouter && routerFrom(heldRouter)
-let stop: (() => void) | undefined
-onMounted(() => {
-  stop = enhance(element.value!, {
-    onSubmit: (args) => props.onSubmit?.(args),
-    ...(typeof props.action === "function" && app
-      ? {
-          call: (input: Record<string, unknown>, formData: FormData) => {
-            status.submitted(formData)
-            return runFunctionForm(
-              app,
-              props.action as never,
-              input,
-              formData,
-              () => router?.refresh() ?? Promise.resolve(),
-              status,
-              { refresh: props.refresh, instance: props.instance },
-            )
-          },
-        }
-      : {}),
-  })
+watchEffect((cleanup) => {
+  if (!element.value) return
+  const action = props.action
+  cleanup(
+    enhance(element.value, {
+      onSubmit: (args) => props.onSubmit?.(args),
+      ...(typeof action === "function" && app
+        ? {
+            call: (input: Record<string, unknown>, formData: FormData) => {
+              status.submitted(formData)
+              return runFunctionForm(
+                app,
+                action as never,
+                input,
+                formData,
+                () => router?.refresh() ?? Promise.resolve(),
+                status,
+                { refresh: props.refresh, instance: props.instance },
+              )
+            },
+          }
+        : {}),
+    }),
+  )
 })
-onBeforeUnmount(() => stop?.())
 </script>
 
 <template>

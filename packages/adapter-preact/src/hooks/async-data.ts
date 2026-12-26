@@ -1,3 +1,4 @@
+import { useSourceValue } from "./source-value.ts"
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState as useLocalState } from "preact/hooks"
 import type {
   Handler,
@@ -18,6 +19,7 @@ import {
   callHandler,
   defaultGetCachedData,
   askCached,
+  asyncDataWatch,
   keepCached,
   refreshCached,
   requestOf,
@@ -50,11 +52,13 @@ export function useAsyncDataEntry<T = unknown>(
 ): { data: T | undefined; setData(data: T): void } {
   const key = typeof target === "string" ? target : asyncDataKey(target, input)
   const app = useHeldApp()
-  const [data, setLocal] = useLocalState(() => asyncDataOf(app).get<T>(key)?.data)
-  useEffect(() => {
-    setLocal(asyncDataOf(app).get<T>(key)?.data)
-    return asyncDataOf(app).subscribe(key, () => setLocal(asyncDataOf(app).get<T>(key)?.data))
-  }, [app, key])
+  const store = asyncDataOf(app)
+  const data = useSourceValue(
+    store,
+    key,
+    () => store.get<T>(key)?.data,
+    (sync) => store.subscribe(key, sync),
+  )
   const setData = useCallback((next: T) => asyncDataOf(app).setData(key, next), [app, key])
   return { data, setData }
 }
@@ -158,6 +162,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
   }
   const read = (): AsyncDataEntry<T> =>
     store.get<T>(key) ?? { data: init?.() as T | undefined, error: undefined, status: "idle", promise: undefined }
+  const startedRead = useRef(false)
   const created = useRef<string | undefined>(undefined)
   if (created.current !== key) {
     created.current = key
@@ -166,6 +171,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
       ...settings,
       cached: askCached(app, key, getCachedData, "initial"),
     })
+    startedRead.current = started.status === "pending"
     if (isServer && started.status === "pending") markWaiting(store)
   }
   const [state, setState] = useLocalState(() => ({ key, entry: read() }))
@@ -186,11 +192,11 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
     refreshCached(app, key, latest.current.handler, latest.current.settings, latest.current.getCachedData, cause)
   const refresh = useCallback(() => again("refresh:manual"), [app, key])
   useEffect(() => store.onRefresh(key, () => again("refresh:hook")), [store, key])
-  const first = useRef(true)
+  const watched = useRef<ReturnType<typeof asyncDataWatch> | undefined>(undefined)
   useEffect(() => {
-    if (first.current) first.current = false
-    else void again("watch")
-  }, watch || [])
+    const changed = (watched.current ??= asyncDataWatch())
+    if (changed(key, watch || [], startedRead.current)) void again("watch")
+  }, [key, ...(watch || [])])
   const clear = () => clearAsyncData(app, key)
   return {
     data: entry.data as PickFrom<T, K> | D,

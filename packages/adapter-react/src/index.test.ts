@@ -2681,7 +2681,7 @@ describe("transitionName", () => {
 })
 
 import type { MdNode } from "hamur/markdown"
-import { lazyModules, renderAgainAfter } from "./lazy-hydration.ts"
+import { defineLazyHydrationComponent, lazyModules, renderAgainAfter } from "./lazy-hydration.ts"
 import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
@@ -2912,4 +2912,27 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
     },
     connects: [true],
   })
+})
+
+test("an unused lazy component leaves other pages free to render", async () => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  let calls = 0
+  const Part = defineLazyHydrationComponent("never", async () => {
+    calls++
+    await promise
+    return { default: () => createElement("b", null, "chart") }
+  })
+  try {
+    expect(lazyModules({})).toBeUndefined()
+    expect(calls).toBe(0)
+  } finally {
+    resolve()
+  }
+  const result = await render(
+    context([{ id: "index", component: Part }], {
+      app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    }),
+  )
+  expect(await text(result.body)).toContain("<b>chart</b>")
+  expect(calls).toBe(1)
 })

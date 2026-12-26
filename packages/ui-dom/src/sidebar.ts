@@ -299,6 +299,7 @@ const NAV_ITEMS =
   '[data-slot="sidebar-menu-item-button"],[data-slot="sidebar-menu-item-submenu-trigger"],[data-slot="sidebar-group-trigger"]'
 
 export interface SidebarApi {
+  readonly actions: SidebarActions
   toggle(event?: Event, trigger?: Element): void
   setOpen(open: boolean, details: ChangeEventDetails<any>): void
   setDrawerOpen(open: boolean, details: ChangeEventDetails<any>): void
@@ -529,6 +530,7 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
   }
 
   const api: SidebarApi = {
+    actions,
     toggle: (event, trigger) => toggle(event, trigger),
     setOpen,
     setDrawerOpen,
@@ -549,6 +551,19 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
       measure()
       win.addEventListener('resize', measure)
       cleanups.push(() => win.removeEventListener('resize', measure))
+      const restore = (event: PageTransitionEvent) => {
+        if (!event.persisted || !options.storageKey || isControlled(options)) return
+        const saved = readStorage(ownerDocument(element), options.storageKey, options.storage)
+        if (!saved) return
+        instance.batch(() => {
+          if (saved.collapsedTo !== undefined) set('storedCollapsedTo', saved.collapsedTo)
+          if (saved.width !== undefined) set('width', saved.width)
+          moveFocusBefore(saved.open ?? state.open)
+          if (saved.open !== undefined) set('open', saved.open)
+        })
+      }
+      win.addEventListener('pageshow', restore)
+      cleanups.push(() => win.removeEventListener('pageshow', restore))
       let query: string | null | undefined
       let stopQuery: (() => void) | undefined
       let hotkey: (() => void) | undefined

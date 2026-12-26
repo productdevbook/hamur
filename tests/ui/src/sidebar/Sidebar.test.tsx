@@ -2,6 +2,10 @@ import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, within } from '@mui/internal-test-utils'
+import { createInstance } from '../../../../packages/ui-core/src/primitive/index'
+import { createTestHost } from '../../../../packages/ui-core/test/primitive/host'
+import { sidebarPrimitive } from '../../../../packages/ui-dom/src/sidebar'
+import { firePageShow } from '../neutral/visibility'
 import { settle } from '../neutral/timing'
 import { Shell, byId, focus, reasons, stubDrawer } from './fixtures'
 
@@ -173,6 +177,40 @@ describe('Sidebar', () => {
       await render(<Shell rootProps={{ storageKey: 'sidebar-test', storage: 'local' }} />)
       expect(byId('root')).toHaveAttribute('data-collapsed', 'rail')
       expect(byId('root').style.getPropertyValue('--sidebar-width')).toBe('320px')
+    })
+
+    it.each(['cookie', 'local'])('restores the latest %s preferences on Back', async (storage) => {
+      const { user } = await render(<Shell rootProps={{ storageKey: 'sidebar-test', storage }} />)
+      const saved = '{"open":false,"collapsedTo":"hidden","width":320}'
+      if (storage === 'local') window.localStorage.setItem('sidebar-test', saved)
+      else document.cookie = `sidebar-test=${encodeURIComponent(saved)}; path=/`
+      await firePageShow(false)
+      expect(byId('root')).toHaveAttribute('data-open')
+      await firePageShow()
+      await settle()
+      expect(byId('root')).toHaveAttribute('data-collapsed', 'hidden')
+      expect(byId('root').style.getPropertyValue('--sidebar-width')).toBe('320px')
+      await user.click(byId('trigger'))
+      expect(byId('root')).toHaveAttribute('data-open')
+      expect(byId('root').style.getPropertyValue('--sidebar-width')).toBe('320px')
+    })
+
+    it('leaves controlled preferences alone on Back', async () => {
+      const instance = createInstance(sidebarPrimitive, {
+        host: createTestHost().host(),
+        options: { storageKey: 'sidebar-test', storage: 'local', width: 300 },
+      })
+      const detach = instance.api.attachRoot(document.createElement('div'))
+      try {
+        window.localStorage.setItem('sidebar-test', '{"open":false,"width":320}')
+        await firePageShow()
+        await settle()
+        expect(instance.state.open).toBe(true)
+        expect(instance.state.width).toBe(300)
+      } finally {
+        detach()
+        instance.destroy()
+      }
     })
 
     it('stores the state on a change', async () => {

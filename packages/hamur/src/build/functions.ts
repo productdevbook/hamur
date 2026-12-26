@@ -1383,11 +1383,17 @@ export function serverExports(table: DoorTable): Array<ServerExport & { door: Do
   return listed
 }
 
+/** HTTP routes also have a function address unless they are raw or the build closed the address. */
+export const callableById =
+  (closed?: ReadonlySet<string>) =>
+  ({ id, raw }: ServerFunctionExport) =>
+    !raw && !closed?.has(id)
+
 /** `#hamur/server-handlers` on the server: id → name, label, method and a loader of the export. */
 export function functionTableModule(files: ServerFunctionFile[], closed?: ReadonlySet<string>): string {
   const entries = files.flatMap((found) =>
     found.exports
-      .filter(({ id, raw }) => !raw && !closed?.has(id))
+      .filter(callableById(closed))
       .map(
         ({ export: name, id, name: fnName, label, method }) =>
           `  [${q(id)}, { name: ${q(fnName)}, label: ${q(label)}, method: ${q(method)}, load: () => import(${q(found.file)}).then((module) => module[${q(name)}]) }],`,

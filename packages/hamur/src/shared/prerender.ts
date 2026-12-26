@@ -433,6 +433,8 @@ export function carryMarks(from: Request, to: Request): Request {
   if (islandKeys) (globalThis as IslandKeysRegistry)[ISLAND_KEYS_KEY]!.set(to, islandKeys)
   const reads = (globalThis as StaticRegistry)[STATIC_KEY]?.get(from)
   if (reads) (globalThis as StaticRegistry)[STATIC_KEY]!.set(to, reads)
+  const tags = (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]?.get(from)
+  if (tags) (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]!.set(to, tags)
   const errors = (globalThis as ErrorRegistry)[ERRORS_KEY]?.get(from)
   if (errors) (globalThis as ErrorRegistry)[ERRORS_KEY]!.set(to, errors)
   const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(from)

@@ -79,7 +79,7 @@ export function injectDeferred<T>(promise: PromiseLike<T> | T): Resource<Awaited
     snapshot: read,
     hasValue: () => {
       const current = read()
-      return current.status === "resolved"
+      return current.status === "resolved" && current.value !== undefined
     },
   } as unknown as Resource<V>
 }

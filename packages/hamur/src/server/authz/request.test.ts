@@ -1,3 +1,4 @@
+import { socketHandlers } from "../socket-peers.ts"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
@@ -10,7 +11,7 @@ import type { EntityRef } from "../../shared/authz.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { useEvent, type RequestStore } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
-import { socketHandlers, type PlatformSocket } from "../websocket.ts"
+import { type PlatformSocket } from "../websocket.ts"
 import { defineEntities, getPrincipal, setAuthz } from "./define.ts"
 import { requestEntities } from "./entities.ts"
 

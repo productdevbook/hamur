@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { dropDevOnly } from "../adapter/dev-only.ts"
+import { dropMdxChildren } from "../adapter/dev-only.ts"
 import { shownPath } from "../config/errors.ts"
 import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
 import type { MdHeading } from "../markdown/ast.ts"
@@ -157,7 +157,7 @@ function outsideCodeBlocks(body: string, change: (text: string) => string): stri
 
 /** Production: the children of each `<DevOnly>` imported from the adapter's package are emptied before MDX compiles, as in a `.tsx` file, so no adapter repeats it. */
 export const mdxDropDevOnly = (adapter: string, body: string): string =>
-  outsideCodeBlocks(body, (text) => dropDevOnly(text, adapter, "markup"))
+  outsideCodeBlocks(body, (text) => dropMdxChildren(text, adapter))
 
 const compilers = new Map<string, Promise<MdxCompiler>>()
 

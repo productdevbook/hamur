@@ -195,26 +195,42 @@ function bothVary(first: string | null, second: string): string {
 
 /** The event's headers on a handler's own `Response`, whose own win but for `Vary`, which both add to; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
 export function withWrittenHeaders(response: Response, extra: Headers | undefined): Response {
-  if (!extra || extra.keys().next().done) return response
-  const headers = new Headers(extra)
-  for (const [name, value] of response.headers)
-    if (name !== "set-cookie") headers.set(name, name === "vary" ? bothVary(headers.get(name), value) : value)
-  const own = new Set(extra.getSetCookie())
-  for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
+  if (!extra) return response
+  let written = false
+  const added: [string, string][] = []
+  extra.forEach((value, name) => {
+    written = true
+    if (name !== "set-cookie" && !response.headers.has(name)) added.push([name, value])
+  })
+  if (!written) return response
+  const headers = response.headers
+  const vary = headers.get("vary")
+  if (vary !== null) {
+    const combined = bothVary(extra.get("vary"), vary)
+    if (combined !== vary) added.push(["vary", combined])
+  }
+  const cookies = extra.getSetCookie()
+  let replaceCookies = false
+  if (cookies.length) {
+    const own = new Set(cookies)
+    const have = headers.getSetCookie()
+    for (const cookie of have) if (!own.has(cookie)) cookies.push(cookie)
+    replaceCookies = cookies.length !== have.length || cookies.some((cookie, at) => cookie !== have[at])
+  }
+  if (!added.length && !replaceCookies) return response
+  const apply = (target: Headers) => {
+    for (const [name, value] of added) target.set(name, value)
+    if (replaceCookies) {
+      target.delete("set-cookie")
+      for (const cookie of cookies) target.append("set-cookie", cookie)
+    }
+  }
   try {
-    for (const [name, value] of headers) {
-      if (name === "set-cookie") continue
-      if (response.headers.get(name) !== value) response.headers.set(name, value)
-    }
-    const cookies = headers.getSetCookie()
-    const have = response.headers.getSetCookie()
-    if (cookies.length !== have.length || cookies.some((cookie, at) => cookie !== have[at])) {
-      response.headers.delete("set-cookie")
-      for (const cookie of cookies) response.headers.append("set-cookie", cookie)
-    }
+    apply(headers)
     return response
   } catch {
     const copy = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+    apply(copy.headers)
     if (isSerializedJson(response)) markSerializedJson(copy)
     if (isReadyBody(response)) markReadyBody(copy)
     return isStreamBody(response) ? markStreamBody(copy) : copy
@@ -364,12 +380,16 @@ export function acceptsHtml(request: RequestInput): boolean {
 }
 
 /** A `HamurError`'s status text as it goes on the status line: its own when custom, else the HTTP/1.1 reason phrase. */
-export function wireStatusText(error: HamurError): string {
+export function wireStatusText(error: Pick<HamurError, "status" | "statusText">): string {
   return error.statusText === statusText(error.status) ? reasonPhrase(error.status) : error.statusText
 }
 
 /** A thrown `HamurError` as `{ status, message, data }` JSON with its status; `headers` (the event's) go out too, the content type is the error's own. */
-export function errorJson(error: HamurError, headers?: Headers, stack?: string[]): Response {
+export function errorJson(
+  error: Pick<HamurError, "status" | "statusText" | "toJSON">,
+  headers?: Headers,
+  stack?: string[],
+): Response {
   const merged = new Headers(headers)
   merged.set("content-type", JSON_TYPE)
   const text = JSON.stringify(stack?.length && error.status >= 500 ? { ...error.toJSON(), stack } : error.toJSON())

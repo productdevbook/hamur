@@ -26,6 +26,34 @@ const statuses = (page: Page) => page.evaluate<string[]>("window.__statuses.spli
 
 browserDescribe("component data", () => {
   eachPreview((library, target) => {
+    if (pageFile(library, "watch-search"))
+      browserTest("a new search key and watch value start one read", target, async (page) => {
+        await page.goto("/watch-search")
+        await page.click("Search again")
+        await page.waitForLines(["b1"])
+        await page.settle()
+        expect(await page.text()).toContain("b1")
+        expect(page.problems()).toEqual([])
+      })
+
+    if (library === "svelte")
+      browserTest("reevaluating the same search key leaves unrelated watch sources alone", target, async (page) => {
+        await page.goto("/watch-search")
+        await page.click("Pad category")
+        await page.settle()
+        await page.click("Refresh filters")
+        await page.waitForLines(["a1"])
+        expect(page.problems()).toEqual([])
+      })
+
+    if (["solid", "svelte", "vue"].includes(library))
+      browserTest("a watch notification with the same object refreshes the search", target, async (page) => {
+        await page.goto("/watch-search")
+        await page.click("Refresh filters")
+        await page.waitForLines(["a1"])
+        expect(page.problems()).toEqual([])
+      })
+
     if (pageFile(library, "async")) {
       browserTest(
         "K15 · /async hydrates with the server's useFetch data and no /api/async request",

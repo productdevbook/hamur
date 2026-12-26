@@ -25,7 +25,7 @@ export type { ButtonProps } from './popups/popupSlots'
 const value = <T>() => /* @__PURE__ */ opt.value<T>()
 
 const popoverOptions = /* @__PURE__ */ defineOptions({
-  open: /* @__PURE__ */ opt.value<boolean | undefined>({ schema: { type: 'boolean' } }),
+  open: /* @__PURE__ */ opt.value<boolean | undefined>(),
   defaultOpen: /* @__PURE__ */ opt.boolean({ default: false }),
   onOpenChange: /* @__PURE__ */ opt.callback<(open: boolean, details: any) => void>(),
   onOpenChangeComplete: /* @__PURE__ */ opt.callback<(open: boolean) => void>(),
@@ -74,8 +74,6 @@ export const popoverPrimitive = /* @__PURE__ */ definePrimitive({
   api: /* @__PURE__ */ retainedRuntime((kernel) =>
     createPopoverRuntime(kernel, { announce: (options) => options.announce }),
   ),
-  // The api's type is not inferred through `retainedRuntime`: the member is checked on the runtime.
-  agent: { actions: [{ call: 'setOpen' satisfies keyof PopoverRuntime as never, args: ['open'] }] },
   slots: (slot) => ({
     trigger: slot({
       props: {

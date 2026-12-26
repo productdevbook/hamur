@@ -1,3 +1,4 @@
+import { answerFile } from "../shared/static.ts"
 import { requestOf, type RequestInput } from "../shared/request-input.ts"
 import { hash } from "node:crypto"
 import { constants, createBrotliCompress, createDeflate, createGzip } from "node:zlib"
@@ -364,4 +365,41 @@ function suffixedNotModified(request: RequestInput, response: Response, coding: 
   appendVary(headers)
   suffixETag(headers, coding)
   return new Response(null, { status: 304, statusText: response.statusText, headers })
+}
+
+const revalidates = (request: Request) =>
+  request.headers.has("if-none-match") || request.headers.has("if-modified-since")
+
+export function staticEncoder(compress: CompressOptions) {
+  return (bytes: Uint8Array<ArrayBuffer>, headers: Headers, etag: string) => {
+    const compressed = bytes.length >= compress.threshold && COMPRESSIBLE.test(headers.get("content-type") ?? "")
+    if (!compressed) return undefined
+    const slow = compressing(
+      {
+        fetch: (request) =>
+          answerFile(request, { size: bytes.length, mtimeMs: 0, open: () => bytes }, new Headers(headers)),
+      },
+      compress,
+    )
+    const variants = new Map<CompressCoding, { body: Uint8Array; headers: Headers }>()
+    return (request: Request) => {
+      const coding =
+        request.method === "GET" && !request.headers.has("range") && !revalidates(request)
+          ? negotiate(request.headers.get("accept-encoding"), compress.encodings)
+          : undefined
+      if (coding === undefined) return slow.fetch(request)
+      let variant = variants.get(coding)
+      if (!variant) {
+        const body = compressSync(bytes, coding)
+        const sent = new Headers(headers)
+        sent.set("vary", "Accept-Encoding")
+        sent.set("content-encoding", coding)
+        sent.set("content-length", String(body.byteLength))
+        sent.delete("accept-ranges")
+        sent.set("etag", `${etag.slice(0, -1)}-${coding}"`)
+        variants.set(coding, (variant = { body, headers: sent }))
+      }
+      return new Response(variant.body as BodyInit, { headers: variant.headers })
+    }
+  }
 }

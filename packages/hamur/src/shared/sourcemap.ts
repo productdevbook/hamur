@@ -58,8 +58,13 @@ function decodeLine(text: string, state: { source: number; line: number; column:
   return segments
 }
 
-function mappedLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
-  return decodeLine(text, state).filter((segment): segment is Segment => segment.length === 4)
+function segmentAt(line: Array<Segment | Unmapped>, column: number): Segment | undefined {
+  let found: Segment | undefined
+  for (const segment of line) {
+    if (segment[0] > column) break
+    found = segment.length === 4 ? segment : undefined
+  }
+  return found
 }
 
 function encode(value: number): string {
@@ -216,10 +221,7 @@ export function composeMappings(outer: string, inner: string | ReadonlyArray<str
         const lines = decoded[single ? 0 : at.source]
         let found: Segment | undefined
         if (lines) {
-          for (const segment of lines[at.line] ?? []) {
-            if (segment[0] > at.column) break
-            found = segment.length === 4 ? segment : undefined
-          }
+          found = segmentAt(lines[at.line] ?? [], at.column)
           if (found && !single) found = [found[0], at.source, found[2], found[3]]
         } else found = [at.column, at.source, at.line, at.column]
         if (!found) {
@@ -431,16 +433,12 @@ export function throughInlineMap(position: OriginalPosition): OriginalPosition {
 /** Source map v3 lookup (decoded lazily, line by line): generated 1-based line and column → original position. */
 export function createSourceMapper(map: RawSourceMap): (line: number, column: number) => OriginalPosition | undefined {
   const lines = map.mappings.split(";")
-  const decoded: Segment[][] = []
+  const decoded: Array<Array<Segment | Unmapped>> = []
   const state = { source: 0, line: 0, column: 0 }
   return (line, column) => {
     if (line < 1 || line > lines.length) return undefined
-    while (decoded.length < line) decoded.push(mappedLine(lines[decoded.length]!, state))
-    let found: Segment | undefined
-    for (const segment of decoded[line - 1]!) {
-      if (segment[0] > column - 1) break
-      found = segment
-    }
+    while (decoded.length < line) decoded.push(decodeLine(lines[decoded.length]!, state))
+    const found = segmentAt(decoded[line - 1]!, column - 1)
     if (!found) return undefined
     const source = map.sources[found[1]]
     if (source === undefined) return undefined

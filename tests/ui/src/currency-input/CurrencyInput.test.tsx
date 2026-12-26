@@ -318,6 +318,12 @@ describe.skipIf(!ported)('<CurrencyInput />', () => {
       }
     })
 
+    it('keeps every digit of a very long amount in the visible price', async () => {
+      const integer = '1234567890'.repeat(32)
+      await render(<Price rootProps={{ defaultValue: `${integer}.25` }} />)
+      expect(input().value.replaceAll(',', '')).toBe(`$${integer}.25`)
+    })
+
     it('shows the formatted 1234.5 in Price and an empty text in the empty Price', async () => {
       await render(<Price rootProps={{ defaultValue: '1234.5' }} />)
       await render(<Price suffix="-empty" />)

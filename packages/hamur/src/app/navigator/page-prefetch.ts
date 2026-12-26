@@ -172,7 +172,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     try {
       const modules = await loadModules(match.chain, false)
       const resolved = toResolvedRoute(url, match, modules)
-      if (resolved.meta.scripts === false) return prefetchDocument(url)
+      if (resolved.meta.scripts === false) return prefetchDocument(asked, true)
       const name = layoutName(resolved.meta, layouts)
       if (!visible) preloadRender(undefined, name)
       if (cssURL) void targetCss(match.chain, name).then(prefetchStyles, () => {})
@@ -201,5 +201,12 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     return chunkError === undefined ? { type: "chunks" } : { type: "error", error: toPageError(chunkError) }
   }
 
-  return { prefetch }
+  return {
+    prefetch: (...args: Parameters<typeof prefetch>): Promise<PrefetchResult> =>
+      prefetch(...args).catch((error: unknown) =>
+        (error as { name?: unknown } | null)?.name === "AbortError" || state.destroyed
+          ? { type: "skipped" }
+          : { type: "error", error: toPageError(error) },
+      ),
+  }
 }

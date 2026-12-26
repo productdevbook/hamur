@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createInstance } from '../../../../packages/ui-core/src/primitive/index'
+import { timerPrimitive } from '../../../../packages/ui-dom/src/timer'
+import { createTestHost } from '../../../../packages/ui-core/test/primitive/host'
 import { createRenderer, isJSDOM, mockRuntimeLocale, waitSingleFrame } from '#test-utils'
 import { act, screen } from '@mui/internal-test-utils'
 import {
@@ -108,6 +111,26 @@ async function reachTarget(actionsRef: ActionsRef, target: TimerStatus) {
   }
   if (target === 'completed') {
     await tick(MINUTE)
+  }
+}
+
+function mountTarget(offset: number) {
+  const options = { target: T0 + offset, locale: 'en-US' }
+  const instance = createInstance(timerPrimitive, { host: createTestHost().host(), options })
+  const { controller, attachRoot } = instance.api
+  let detach = attachRoot(document.createElement('div'))
+  onTestFinished(() => {
+    detach()
+    instance.destroy()
+  })
+  return {
+    snapshot: () => controller.getSnapshot(),
+    pause: controller.actions.pause,
+    replace(next: number) {
+      detach()
+      instance.update({ ...options, target: T0 + next })
+      detach = attachRoot(document.createElement('section'))
+    },
   }
 }
 
@@ -1312,6 +1335,25 @@ describe.skipIf(!ported)('<Timer />', () => {
       expect(drawn()).toBe(digital({ minutes: 1, seconds: 0 }))
       await tick(SECOND)
       expect(drawn()).toBe(digital({ minutes: 0, seconds: 59 }))
+    })
+
+    it('keeps the original target units when the root changes element', async () => {
+      const timer = mountTarget(HOUR)
+      await tick(SECOND)
+      const expected = digital({ hours: 0, minutes: 59, seconds: 59 })
+      expect(timer.snapshot().formatted).toBe(expected)
+      timer.replace(HOUR)
+      expect(timer.snapshot().formatted).toBe(expected)
+    })
+
+    it('starts the replacement target even when the paused root changes element', async () => {
+      const timer = mountTarget(10 * SECOND)
+      timer.pause()
+      expect(timer.snapshot().status).toBe('paused')
+      timer.replace(30 * SECOND)
+      await tick(SECOND)
+      expect(timer.snapshot().formatted).toBe(digital({ minutes: 0, seconds: 29 }))
+      expect(timer.snapshot().status).toBe('running')
     })
 
     it('freezes the drawn and spoken time while paused and jumps to the current time on resume', async () => {

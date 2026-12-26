@@ -111,6 +111,49 @@ test("the run-time check names where the refused value stands", () => {
   ])
 })
 
+test("the JSON check forgets finished branches and finds cycles back to shallow and deep ancestors", () => {
+  const end: unknown[] = []
+  const middle = [end]
+  let root: unknown[] = [middle, middle]
+  for (let i = 0; i < 24; i++) root = [root]
+  const check = () => checkJsonValue(root, "output", "GET /tree")
+  check()
+  for (const parent of [root, middle]) {
+    end.push(parent)
+    expect(check).toThrow(`a cycle at output${"[0]".repeat(27)}`)
+    end.pop()
+    check()
+  }
+})
+
+test("the JSON check visits getters, keys, toJSON and values in order on every occurrence", () => {
+  const seen: string[] = []
+  const shared = {
+    get value() {
+      seen.push("get")
+      return {
+        toJSON() {
+          seen.push("toJSON")
+          return "ok"
+        },
+      }
+    },
+  }
+  checkJsonValue([shared, shared], "output", "GET /tree", (value, path) => {
+    if (typeof value === "string") seen.push(`${value} at ${path()}`)
+  })
+  expect(seen).toEqual([
+    "get",
+    "value at output[0]",
+    "toJSON",
+    "ok at output[0].value",
+    "get",
+    "value at output[1]",
+    "toJSON",
+    "ok at output[1].value",
+  ])
+})
+
 test("a route parameter missing from input refuses the definition", () => {
   const refused = defineHandler({
     method: "GET",

@@ -3,9 +3,11 @@ import type { ResolvedRoute, RouteValue } from "hamur/adapter"
 import {
   type StoreEntry,
   type StoreTree,
+  holdLink,
   inRoot,
   keepSlotRoutes,
   linkMatch,
+  linkOwners,
   navigationOf,
   refreshLinks,
   routeAt,
@@ -225,4 +227,24 @@ test("a navigation writes the match of each known link path that changed and lea
   expect({ ...links }).toEqual({ "/": 0, "/docs": 1, "/docs/about": 2, "/blog": 0 })
   expect(written.sort()).toEqual(["/", "/docs", "/docs/about"])
   expect(linkMatch("/docs/about?tab=1", about as RouteValue)).toBe(1)
+})
+
+test("a shared destination leaves the route store with its last link", () => {
+  const links: Record<string, number> = { "/next": 0 }
+  linkOwners(links)
+  links["/first"] = 1
+  const release = holdLink(links, "/first")
+  const other = holdLink(links, "/first")
+  release()
+  expect(links["/first"]).toBe(1)
+  other()
+  expect(links).toEqual({ "/next": 0 })
+})
+
+test("a resumed link still follows navigation after a browser link to the same path leaves", () => {
+  const links = { "/next": 0 }
+  const release = holdLink(links, "/next")
+  release()
+  refreshLinks({ links, route: page("/next") as RouteValue })
+  expect(links["/next"]).toBe(2)
 })

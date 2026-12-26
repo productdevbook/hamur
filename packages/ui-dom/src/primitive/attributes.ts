@@ -277,3 +277,7 @@ export const isTextControl = (element: Element) =>
   element.localName === 'textarea' ||
   (element.localName === 'input' &&
     !/^(?:checkbox|radio|file|range|color)$/.test((element as HTMLInputElement).type))
+
+// HTML parsing consumes the first line break after a textarea start tag.
+export const textareaContent = <T>(value: T) =>
+  typeof value === 'string' && /^[\r\n]/.test(value) ? '\n' + value : value

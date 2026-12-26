@@ -106,6 +106,38 @@ describe('Timer (react-next)', () => {
     expect(container.querySelector('[aria-hidden="true"]')!.textContent).toBe('02:30seconds')
   })
 
+  it('starts the replacement target when a paused activity returns', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanup = () => {
+      act(() => root.unmount())
+      container.remove()
+    }
+    const show = (mode: 'visible' | 'hidden', seconds: number) =>
+      act(async () =>
+        root.render(
+          <React.StrictMode>
+            <React.Activity mode={mode}>
+              <Timer.Root target={START + seconds * 1000}>
+                <Timer.Value aria-label="Left" />
+                <Timer.Trigger action="toggle">Toggle</Timer.Trigger>
+              </Timer.Root>
+            </React.Activity>
+          </React.StrictMode>,
+        ),
+      )
+    await show('visible', 10)
+    await act(async () => container.querySelector('button')!.click())
+    expect(container.firstElementChild!.hasAttribute('data-paused')).toBe(true)
+    await show('hidden', 10)
+    await show('visible', 30)
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(container.querySelector('time')!.getAttribute('datetime')).toBe('PT29S')
+  })
+
   it('leaves a target countdown pending on the server', () => {
     const html = renderToString(
       <Timer.Root target={START + 60000}>

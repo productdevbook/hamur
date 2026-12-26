@@ -354,7 +354,7 @@ describe("useBlocker's store", () => {
     stop()
   })
 
-  test("a blocked navigation that another navigation supersedes leaves the store unblocked", async () => {
+  test("another navigation supersedes a blocker while a refresh leaves it open", async () => {
     const { navigator, updates } = setup(async () => routesAnswer({}))
     const store = createBlocker(({ to }) => to?.path === "/plain")
     const stop = store.start()
@@ -365,11 +365,13 @@ describe("useBlocker's store", () => {
     await Bun.sleep(1)
     expect(store.get().state).toBe("unblocked")
     expect(updates.map((update) => update.path)).toEqual(["/login"])
-    void navigator.navigate("/plain")
-    await Bun.sleep(1)
-    expect(store.get().state).toBe("blocked")
+    const going = navigator.navigate("/plain")
+    await until(() => store.get().state === "blocked")
     await navigator.refresh()
-    await Bun.sleep(1)
+    expect(store.get().state).toBe("blocked")
+    store.get().proceed()
+    expect(await going).toBeUndefined()
+    expect(navigator.currentRoute.path).toBe("/plain")
     expect(store.get().state).toBe("unblocked")
     stop()
   })

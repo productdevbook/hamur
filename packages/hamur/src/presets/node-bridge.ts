@@ -8,8 +8,8 @@ type HeaderValue = string | number | readonly string[]
 
 const TOKEN = /^[\^`\-\w!#$%&'*+.|~]+$/
 const BAD_VALUE = /[^\t\x20-\x7e\x80-\xff]/
-const NO_BODY = new Set([101, 204, 205, 304])
-const encoder = new TextEncoder()
+const NO_BODY = /* @__PURE__ */ new Set([101, 204, 205, 304])
+const encoder = /* @__PURE__ */ new TextEncoder()
 
 function codeError<E extends Error>(error: E, code: string): E {
   return Object.assign(error, { code })
@@ -378,8 +378,10 @@ class NodeResponse extends Writable {
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => void (this.#controller = controller),
       pull: () => {
-        this.#pending?.()
+        // The callback can synchronously queue the next write.
+        const pending = this.#pending
         this.#pending = undefined
+        pending?.()
       },
       cancel: () => {
         this.#closed = true

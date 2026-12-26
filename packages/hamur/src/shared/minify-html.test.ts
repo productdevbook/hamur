@@ -37,3 +37,7 @@ test("a template's markers count as tags", () => {
     ),
   ).toBe("<!DOCTYPE html><html><head><!--hamur-head--></head><body><!--hamur-body--></body></html>\n")
 })
+
+test("a line break beside a nonbreaking space is visible content", () => {
+  expect(minifyHtml("<p>\n\u00a0</p>\n<p>\t\f\n</p>")).toBe("<p>\n\u00a0</p><p></p>")
+})

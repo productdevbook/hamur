@@ -1,3 +1,4 @@
+import { socketHandlers } from "../server/socket-peers.ts"
 import { createError, HamurError } from "../app/error.ts"
 import type { CdnPurgeConfig } from "../config/types.ts"
 import { hasHook, type Hooks } from "../hooks/index.ts"
@@ -27,7 +28,6 @@ import {
   fellBehind,
   readTopic,
   setTopicSource,
-  socketHandlers,
   TopicMap,
   TopicReaders,
   type JsonForm,

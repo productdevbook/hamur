@@ -16,7 +16,7 @@ import {
   type WebSocketPeer,
 } from "../server/websocket.ts"
 import { setHeader } from "../server/utils.ts"
-import { bunServe } from "./bun.ts"
+import { bunServe } from "./bun-sockets.ts"
 import { listenNode, nodeListener, nodeUpgradeListener } from "./node.ts"
 import {
   acceptKey,

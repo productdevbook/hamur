@@ -56,8 +56,10 @@ export const Time = component$((props: TimeProps) => {
   const now = useSignal<number>()
   const input = Object.fromEntries(TIME_PROPS.map((name) => [name, props[name]])) as unknown as TimeInput
   const view = timeView(ctx.app, route.path, input, now.value)
-  const interval = view.interval
-  useVisibleTask$(({ cleanup }) => {
+  const rate = useSignal(view.interval)
+  rate.value = view.interval
+  useVisibleTask$(({ cleanup, track }) => {
+    const interval = track(() => rate.value)
     if (interval !== undefined)
       cleanup(
         watchTime(interval, (at) => {

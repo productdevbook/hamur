@@ -26,7 +26,7 @@ import type { CdnContext } from "./cdn.ts"
 import type { DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import type { ErrorsContext } from "./errors.ts"
-import type { FormContext } from "./form.ts"
+import type { createPages } from "./pages.ts"
 import type { MatchContext } from "./match.ts"
 import type { AppHandlerOptions, GraphQLEndpoint } from "./options.ts"
 import type { FormPost } from "./render.ts"
@@ -34,7 +34,6 @@ import type { ResponseContext } from "./response.ts"
 import type { ServerComponentContext } from "./server-component.ts"
 import type { ServerFunctionContext } from "./server-function.ts"
 import type { ServerLog, SetupContext } from "./setup.ts"
-import type { StandaloneContext } from "./standalone.ts"
 import type { StaticContext } from "./static.ts"
 import type { TracingContext } from "./tracing.ts"
 
@@ -54,6 +53,7 @@ export interface HandlerParts {
   cdnTagHeader: string | undefined
   devFetchLog: FetchLogOptions | undefined
   rootNotFound: AppHandlerOptions["notFound"]
+  notFoundMode: AppHandlerOptions["notFoundMode"]
   redirectPage: unknown
   redirects: AppHandlerOptions["redirects"]
   caseSensitive: boolean
@@ -94,10 +94,9 @@ export interface HandlerParts {
   tracingContext: TracingContext
   documentContext: DocumentContext
   errorPageContext: ErrorPageContext
-  standaloneContext: StandaloneContext
+  pages: ReturnType<typeof createPages> | undefined
   serverFunctionContext: ServerFunctionContext
   serverComponentContext: ServerComponentContext
-  formContext: FormContext
   errorsContext: ErrorsContext
   runsStage: (name: StageName, event?: HamurEvent) => boolean
   siteOf: (event: HamurEvent) => SiteConfig | undefined

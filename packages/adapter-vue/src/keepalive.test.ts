@@ -236,3 +236,12 @@ test("a page on screen keeps its state when the last unit beside it is dropped",
   expect(parentCount).toBe(3)
   app.unmount()
 })
+
+test("an evicted page releases its definition while nested units keep theirs", () => {
+  const definitions = new Map(["now", "parent", "child", "old"].map((key) => [key, {}]))
+  keptOutlet.prunePages(definitions, {
+    components: [{ keepalive: "now" }],
+    kept: [{ key: "parent", tree: { components: [{ kept: [{ key: "child", tree: { components: [] } }] }] } }],
+  } as never)
+  expect([...definitions.keys()]).toEqual(["now", "parent", "child"])
+})

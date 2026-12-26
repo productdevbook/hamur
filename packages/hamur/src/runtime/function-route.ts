@@ -261,9 +261,10 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     }
     return text
   }
-  // The direct parent travels with the call. A list of flat records needs no set.
-  let ancestors: Set<object> | undefined
-  const check = (item: unknown, level: number, parent?: object): void => {
+  // Bound the ancestor scan even when a handler returns a deeply nested object.
+  const parents: object[] = []
+  let deep: Set<object> | undefined
+  const check = (item: unknown, level: number): void => {
     depth = level
     if (item === null || typeof item === "boolean") return
     if (typeof item === "string") {
@@ -278,28 +279,22 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
     taint?.(item, path)
     if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
       const json = (item as { toJSON(): unknown }).toJSON()
-      if (json !== item && json !== undefined) check(json, level, parent)
+      if (json !== item && json !== undefined) check(json, level)
       return
     }
-    if (item === parent || ancestors?.has(item)) throw refusal(label, "a cycle", path())
+    if (parents.includes(item) || deep?.has(item)) throw refusal(label, "a cycle", path())
     const array = Array.isArray(item)
     const prototype = Object.getPrototypeOf(item)
     if (!array && prototype !== Object.prototype && prototype !== null)
       throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
-    // When descending into another object, the caller's parent must remain visible as an ancestor.
-    let saved: object | undefined
-    const visit = (one: unknown, key: string | number) => {
-      if (parent && !saved && typeof one === "object" && one !== null) {
-        ancestors ??= new Set()
-        ancestors.add(parent)
-        saved = parent
-      }
-      keys[level] = key
-      check(one, level + 1, item)
-    }
+    const shallow = level < 16
+    if (shallow) parents.push(item)
+    else (deep ??= new Set()).add(item)
     if (array) {
       for (let i = 0, length = item.length; i < length; i++) {
-        if (i in item) visit(item[i], i)
+        if (!(i in item)) continue
+        keys[level] = i
+        check(item[i], level + 1)
       }
     } else {
       for (const key of Object.keys(item)) {
@@ -308,14 +303,15 @@ export function checkJsonValue(value: unknown, root: string, label: string, tain
         depth = level
         taint?.(key, path)
         if (one === null || typeof one === "boolean" || (typeof one === "number" && Number.isFinite(one))) continue
+        keys[level] = key
         if (typeof one === "string") {
-          keys[level] = key
           depth = level + 1
           taint?.(one, path)
-        } else visit(one, key)
+        } else check(one, level + 1)
       }
     }
-    if (saved) ancestors!.delete(saved)
+    if (shallow) parents.pop()
+    else deep!.delete(item)
   }
   check(value, 0)
 }

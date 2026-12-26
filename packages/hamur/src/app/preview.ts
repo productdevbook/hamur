@@ -57,8 +57,12 @@ export interface DraftPage {
 const DRAFT_PAGE = Symbol.for("hamur.draftPage")
 
 /** Leaves `page` at `globalThis[Symbol.for("hamur.draftPage")]`; only under draft mode, so a visitor's page has no such global. */
-export function shareDraftPage(page: DraftPage): void {
-  ;(globalThis as Record<symbol, unknown>)[DRAFT_PAGE] = page
+export function shareDraftPage(page: DraftPage): () => void {
+  const scope = globalThis as Record<symbol, unknown>
+  scope[DRAFT_PAGE] = page
+  return () => {
+    if (scope[DRAFT_PAGE] === page) delete scope[DRAFT_PAGE]
+  }
 }
 
 /** Preview mode of the app: enabled by the payload's `draft` or by `?preview=true` on the first URL; it never turns draft mode on at the server. */

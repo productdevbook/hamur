@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
-import { setRepaint } from "./context.ts"
+import { createAppContext, createState, createHead } from "hamur/adapter"
+import { mount, update } from "./runtime/client.ts"
+import { repaintPage, setCurrent, setRepaint } from "./context.ts"
 
 const delay = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
 
@@ -45,4 +47,45 @@ test("on the client a rejection with an error option paints again with the error
   await delay(80, undefined)
   expect(shown).toBe("error: late")
   setRepaint(undefined)
+})
+
+test("a paint replaces refresh callbacks and leaving for a static page releases its last data subscription", async () => {
+  const app = createAppContext({ state: createState(), head: createHead(), config: { public: {} } })
+  const globals = globalThis as { document?: unknown }
+  globals.document = {}
+  const specifier = "./api.ts?client"
+  const { useAsyncData, useFetch } = (await import(specifier)) as typeof import("./api.ts")
+  delete globals.document
+  const calls: string[] = []
+  let current = "a"
+  const component = () => {
+    const page = current
+    if (page) useAsyncData("item", async () => calls.push(page), { immediate: false })
+    return ""
+  }
+  const ctx = {
+    app,
+    head: { apply() {} },
+    root: {},
+    setRootHTML() {},
+    route: { name: "page", path: "/", meta: {}, matched: [] },
+    tree: { components: [{ id: "page", component }] },
+  } as never
+  await mount(ctx)
+  useAsyncData("late", async () => 1, { immediate: false })
+  repaintPage()
+  useFetch("/after", { key: "after", immediate: false })
+  current = "b"
+  update(ctx)
+  await app.asyncData.refreshHook("item")!()
+  expect(calls).toEqual(["b"])
+  current = ""
+  update(ctx)
+  await Promise.resolve()
+  setCurrent(undefined)
+  setRepaint(undefined)
+  expect(app.asyncData.has("late")).toBe(false)
+  expect(app.asyncData.has("after")).toBe(false)
+  expect(app.asyncData.hookedKeys()).toEqual([])
+  expect(app.asyncData.has("item")).toBe(false)
 })

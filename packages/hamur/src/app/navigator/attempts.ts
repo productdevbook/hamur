@@ -190,6 +190,7 @@ export function createAttempts(context: AttemptsContext) {
       resolve,
       reject,
       parent,
+      once: parent?.once ?? {},
       fromPath: parent?.fromPath ?? new URL(appLocation()).pathname,
       started: parent?.started ?? now(),
       dataMs: 0,
