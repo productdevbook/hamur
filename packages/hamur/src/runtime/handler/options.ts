@@ -6,7 +6,6 @@ import type { HeadInput, SpeculationRules, PubsubConfig, ResolvedCsp } from "../
 import { emptyClientPaths, type ClientPaths } from "../../app/client-paths.ts"
 import { createHooks, type Hooks } from "../../hooks/index.ts"
 import {
-  createNotFoundTable,
   createRouteTable,
   type AppRootLoader,
   type LayoutMap,
@@ -16,8 +15,8 @@ import {
   type FixedSource,
   type RouteTable,
 } from "../../app/routes.ts"
-import { normalizeRuntimeApp, type AppConfigs } from "../../app/app.ts"
-import { fixedHead } from "../../app/head.ts"
+import { normalizeRuntimeApp } from "../../app/app-context.ts"
+import type { AppConfigs } from "../../app/app.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import { createHref } from "../../app/location.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
@@ -67,7 +66,6 @@ import { defaultPipeline } from "../../pipeline/index.ts"
 import { composedStages, type PipelineFetch } from "../../pipeline/stages.ts"
 import { pathSegment } from "../../app/route-manifest.ts"
 import { buildIdOf } from "../build-id.ts"
-import { chunkClosure } from "../chunk-closure.ts"
 import {
   pinManifest,
   relocateManifest,
@@ -79,7 +77,6 @@ import {
 } from "../public-path.ts"
 import { publicPathOf } from "../../shared/public-url.ts"
 import { minifyHtml } from "../../shared/minify-html.ts"
-import { parseDocumentTemplate, type DocumentTemplate } from "../../shared/document-template.ts"
 import { HTML_LIMITED_BOTS } from "../../shared/bots.ts"
 import type { ServerFunctionEntry } from "../function.ts"
 import { MAX_SYNCED_KEYS, MAX_SYNCED_SUBSCRIPTIONS, SYNCED_PATH } from "../../server/synced-state.ts"
@@ -91,12 +88,10 @@ import {
   DEFAULT_ROOT,
   DEFAULT_TELEPORT,
   startTriggerScript,
-  startTriggerText,
   earlyImportText,
   earlyTapsText,
   importMapTag,
   importMapText,
-  speculationRulesText,
 } from "../document.ts"
 
 /** What `renderPage` of the bun and node entries answers; `html` is empty and `redirect` set for a redirect, and `error` is the value a page error was made from. */
@@ -375,7 +370,6 @@ export function handlerOptions({
   notFoundMode = "root",
   middleware = [],
   plugins: appPlugins = [],
-  adapter,
   rootId,
   appId = DEFAULT_APP_ID,
   baseURL: builtBaseURL = "/",
@@ -472,7 +466,7 @@ export function handlerOptions({
   createMetrics,
   createLogOtlp,
   createClientReports: makeClientReports,
-}: AppHandlerOptions) {
+}: Omit<AppHandlerOptions, "adapter">) {
   /** The base and the files' prefix are chosen once, from the env at server start. */
   const startEnv = stringEnv(siteEnv ?? globalThis.process?.env)
   const baseURL = dev ? builtBaseURL : startBaseURL(builtBaseURL, startEnv, runtimeBaseURL)
@@ -494,7 +488,6 @@ export function handlerOptions({
     notFoundMode,
     middleware: middleware.map((record) => ({ ...record, load: memoImport(record.load) })),
     appPlugins: appPlugins.map((record) => (record.load ? { ...record, load: memoImport(record.load) } : record)),
-    adapter,
     rootId,
     appId,
     builtBaseURL,
@@ -605,9 +598,6 @@ export type HandlerOptions = ReturnType<typeof handlerOptions>
 export function derivedOptions(options: HandlerOptions) {
   const {
     routes,
-    documents,
-    rootNotFound,
-    notFoundMode,
     rootId,
     appId,
     builtBaseURL,
@@ -627,35 +617,16 @@ export function derivedOptions(options: HandlerOptions) {
     caseSensitive,
     crossOrigin,
     minifying,
-    speculationRules,
-    documentPages,
-    paths,
     routeRules,
-    fixedParams,
     paramsId,
     dev,
-    startTrigger,
-    entryImports,
-    renderPreload,
     earlyImport,
     earlyTaps,
     baseURL,
     deploymentId,
     manifest,
   } = options
-  const fixedTable = typeof fixedParams === "function" ? {} : (fixedParams ?? {})
-  const fixedSource: FixedSource | undefined =
-    typeof fixedParams === "function"
-      ? fixedParams
-      : Object.keys(fixedTable).length
-        ? (route) => (Object.hasOwn(fixedTable, route.name) ? fixedTable[route.name] : undefined)
-        : undefined
   const minifyBody = (html: string) => (minifying?.body ? minifyHtml(html) : html)
-  const documentTemplates = new Map<string, DocumentTemplate>()
-  for (const [name, source] of Object.entries(documents)) {
-    const template = parseDocumentTemplate(source)
-    if (template) documentTemplates.set(name, template)
-  }
   const devTasks = taskEndpointOptions?.dev !== undefined
   const maintenance = server.maintenance || undefined
   const synced = server.syncedState
@@ -677,7 +648,6 @@ export function derivedOptions(options: HandlerOptions) {
   const appRuleTable = appRules(routeRules)
   const appRule = (path: string) => matchAppRule(appRuleTable, path, caseSensitive)
   const table = createRouteTable(routes, baseURL, appRule)
-  const notFoundTable = createNotFoundTable(routes, baseURL, rootNotFound, notFoundMode, appRule)
   const renderBase = `${baseURL.replace(/\/+$/, "")}/`
   const sharedHref = createHref(routes, baseURL, trailingSlash)
   /** The `href` of one request's render: `output` of `app/reroute.ts` gets the origin of `getRequestURL`, whose host is in the key of every cached render. */
@@ -718,47 +688,6 @@ export function derivedOptions(options: HandlerOptions) {
   const cspHeader = csp && cspHeaderName(dev || csp.reportOnly)
   const fileCsp = csp && headerOnlyPolicy(csp)
   const reportingHeader = csp ? reportingEndpoints(csp) : []
-  const prefetchURLs =
-    link?.prefetch === false
-      ? []
-      : [
-          ...new Set([
-            manifest.entry,
-            ...entryImports.flatMap((specifier) => manifest.importMap?.[specifier] ?? []),
-            ...chunkClosure(manifest, [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]),
-          ]),
-        ]
-  const triggerText =
-    startTrigger &&
-    startTriggerText(
-      startTrigger,
-      manifest.entry,
-      renderBase,
-      appId,
-      rootId,
-      [
-        ...prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
-        ...(graphURL && prefetchURLs.length
-          ? [
-              {
-                url: graphURL,
-                as: "fetch" as const,
-                ...(buildIntegrity?.[graphURL] ? { integrity: buildIntegrity[graphURL] } : {}),
-              },
-            ]
-          : []),
-      ],
-      crossOrigin,
-      renderPreload && prefetchURLs.length ? graphURL : undefined,
-    )
-  const speculationSources = { baseURL, paths, routeRules, documentPages, caseSensitive }
-  const speculation = speculationRules
-    ? {
-        client: speculationRulesText(speculationRules, "client", speculationSources),
-        islands: speculationRulesText(speculationRules, "islands", speculationSources),
-        bare: speculationRulesText(speculationRules, "bare", speculationSources),
-      }
-    : undefined
   const originCheck = server.originCheck ?? { allow: [] }
   const appConfigs: AppConfigs = {
     ...config,
@@ -771,7 +700,7 @@ export function derivedOptions(options: HandlerOptions) {
   const rules = createRouteRules(routeRules, caseSensitive)
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
-  const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
+  const configHead = withHeadBase(head, builtBaseURL, baseURL)
   /** `server.fallbackProxy` without its query, hash and trailing slash; the request path and query follow it. */
   const fallbackPrefix = server.fallbackProxy === undefined ? undefined : fallbackTarget(server.fallbackProxy)
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
@@ -787,9 +716,7 @@ export function derivedOptions(options: HandlerOptions) {
   }
   return {
     ...options,
-    fixedSource,
     minifyBody,
-    documentTemplates,
     devTasks,
     maintenance,
     synced,
@@ -801,7 +728,7 @@ export function derivedOptions(options: HandlerOptions) {
     appFetch,
     appStages,
     table,
-    notFoundTable,
+    appRule,
     renderBase,
     hrefOf,
     subresources,
@@ -816,9 +743,6 @@ export function derivedOptions(options: HandlerOptions) {
     cspHeader,
     fileCsp,
     reportingHeader,
-    prefetchURLs,
-    triggerText,
-    speculation,
     originCheck,
     appConfigs,
     baseConfigs,
