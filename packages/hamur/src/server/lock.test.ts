@@ -252,6 +252,43 @@ describe("withLock", () => {
       expect(await storage.hasItem("lock:job")).toBe(false)
     })
 
+  for (const [name, client] of [
+    ["redis", undefined],
+    ["redis over RESP", "node"],
+  ] as const)
+    for (const [clock, skew] of [
+      ["ahead", 3_600_000],
+      ["behind", -3_600_000],
+    ] as const)
+      test(`on ${name} a lease lasts its ttl when the server's clock is ${clock}`, async () => {
+        const server = fakeRedis(() => Date.now() + skew)
+        try {
+          mountStorage("data", redisDriver({ url: server.url }, client))
+          setSystemTime(new Date(NOW))
+          const first = await hold<string>("job", { ttl: 30 })
+          setSystemTime(new Date(NOW + 29_999))
+          expect(await withLock("job", async () => 1)).toEqual({ ran: false })
+          setSystemTime(new Date(NOW + 30_000))
+          expect(await withLock("job", async () => 2)).toEqual({ ran: true, value: 2 })
+          first.release("late")
+          expect(await first.result).toEqual({ ran: true, value: "late" })
+        } finally {
+          await unmountStorage("data")
+          server.stop()
+        }
+      })
+
+  test("a lease that ended before redis is asked is not taken", async () => {
+    mountStorage("data", redisDriver({ url: redis.url, base: "ended:" }))
+    setSystemTime(new Date(NOW))
+    await withLock("job", async () => {})
+    const sent = redis.commands.length
+    const late = withLock("job", async () => 1, { ttl: 30 })
+    setSystemTime(new Date(NOW + 30_000))
+    expect(await late).toEqual({ ran: false })
+    expect(redis.commands.slice(sent)).toEqual([])
+  })
+
   test("a held lock reads as held to an increment of its key, and a counter there keeps the lock from being taken", async () => {
     mountStorage("data", memoryDriver())
     const held = await hold("job")

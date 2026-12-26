@@ -351,7 +351,9 @@ export function redisDriver(
     shared: true,
     async acquire(key, holder, expires) {
       const redis = await connection()
-      return (await redis.send("SET", [full(key), holder, "NX", "PXAT", String(expires)])) !== null
+      // The time left, not `PXAT`: the lease then ends no earlier than `expires` here, whatever the server's clock says.
+      const left = expires - Date.now()
+      return left > 0 && (await redis.send("SET", [full(key), holder, "NX", "PX", String(left)])) !== null
     },
     async release(key, holder) {
       return Number(await (await connection()).send("EVAL", [RELEASE, "1", full(key), holder])) === 1

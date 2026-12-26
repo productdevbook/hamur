@@ -4,15 +4,15 @@ const globRegex = (pattern: string) =>
     `^${pattern.replace(/\\(.)|([*?])|([.+^${}()|[\]\\/])/g, (_, escaped, glob, special) => (escaped ? escaped.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : glob ? (glob === "*" ? "[\\s\\S]*" : "[\\s\\S]") : `\\${special}`))}$`,
   )
 
-/** A RESP server (HELLO answers proto 3; replies are RESP2 types, valid in RESP3) for the commands the redis driver sends; expiry follows `Date.now()`, so `setSystemTime` applies. */
-export function fakeRedis() {
+/** A RESP server (HELLO answers proto 3; replies are RESP2 types, valid in RESP3) for the commands the redis driver sends; expiry follows `now`, the server's clock: `Date.now()` unless given, so `setSystemTime` applies. */
+export function fakeRedis(now: () => number = () => Date.now()) {
   /** Commands answered once with an error, as a dropped connection between two commands would leave them. */
   const failing = new Set<string>()
   const data = new Map<string, { value: Uint8Array; expires?: number }>()
   const commands: string[] = []
   const live = (key: string) => {
     const entry = data.get(key)
-    if (entry?.expires !== undefined && entry.expires <= Date.now()) data.delete(key)
+    if (entry?.expires !== undefined && entry.expires <= now()) data.delete(key)
     return data.get(key)
   }
   const encoder = new TextEncoder()
@@ -42,11 +42,14 @@ export function fakeRedis() {
       case "GET":
         return bulk(live(text(rest[0]!))?.value ?? null)
       case "SET": {
-        const at = rest.findIndex((arg, i) => i >= 2 && text(arg).toUpperCase() === "PXAT")
-        if (rest.slice(2).some((arg) => text(arg).toUpperCase() === "NX") && live(text(rest[0]!))) return bulk(null)
+        const options = rest.slice(2).map((arg) => text(arg).toUpperCase())
+        const [at, left] = ["PXAT", "PX"].map((name) => options[options.indexOf(name) + 1 || options.length])
+        if (options.includes("NX") && live(text(rest[0]!))) return bulk(null)
+        if (left !== undefined && !(Number(left) > 0))
+          return encoder.encode("-ERR invalid expire time in 'set' command\r\n")
         data.set(text(rest[0]!), {
           value: rest[1]!.slice(),
-          expires: at === -1 ? undefined : Number(text(rest[at + 1]!)),
+          expires: at !== undefined ? Number(at) : left !== undefined ? now() + Number(left) : undefined,
         })
         return encoder.encode("+OK\r\n")
       }
@@ -87,7 +90,7 @@ export function fakeRedis() {
       }
       case "PTTL": {
         const entry = live(text(rest[0]!))
-        return encoder.encode(`:${!entry ? -2 : entry.expires === undefined ? -1 : entry.expires - Date.now()}\r\n`)
+        return encoder.encode(`:${!entry ? -2 : entry.expires === undefined ? -1 : entry.expires - now()}\r\n`)
       }
       case "HELLO":
         return new Uint8Array([
