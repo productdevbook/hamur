@@ -222,7 +222,6 @@ export class Dismiss {
       return
     }
     if (composingKey(nativeEvent, this.compositionEndPendingRef.current)) {
-
       return
     }
 

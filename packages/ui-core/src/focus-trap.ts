@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from './hotkeys'
 import { createChangeEventDetails, REASONS } from './events'
 import type { ChangeEventDetails } from './events'
 import type { StateAttributesMapping } from './props'
@@ -45,7 +46,6 @@ export function isFocusTrapEscapeKey(
     event.key === 'Escape' &&
     !event.defaultPrevented &&
     !composing &&
-    !event.isComposing &&
-    event.keyCode !== 229
+    !isComposingKeyEvent(event as KeyboardEvent)
   )
 }

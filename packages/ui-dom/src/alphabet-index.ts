@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   ALPHABET_INDEX_DEFAULTS,
   ALPHABET_INDEX_ITEM_CENTER,
   REASONS,
@@ -491,7 +492,7 @@ function createApi(
           doc,
           'keydown',
           batched<KeyboardEvent>((key) => {
-            const isComposing = key.isComposing || key.keyCode === 229
+            const isComposing = isComposingKeyEvent(key)
             if (key.key !== 'Escape' || key.defaultPrevented || isComposing) return
             stopEvent(key)
             cancel(key)

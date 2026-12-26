@@ -1,5 +1,6 @@
 import { DragOwner, followDrag } from './hold-drag'
 import {
+  isComposingKeyEvent,
   BASE_UI_SWIPE_IGNORE_ATTRIBUTE,
   LEGACY_SWIPE_IGNORE_ATTRIBUTE,
   REASONS,
@@ -616,8 +617,7 @@ function createSwipeActionsRuntime(context: {
         event.key !== 'Escape' ||
         state.openSide === null ||
         event.defaultPrevented ||
-        event.isComposing ||
-        event.keyCode === 229 ||
+        isComposingKeyEvent(event) ||
         hasOpenPopup()
       ) {
         return

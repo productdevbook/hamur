@@ -1,3 +1,4 @@
+import { isComposingKeyEvent } from '@hamur/ui-core/hotkeys'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { Frame, Timeout } from './popups/timeout'
@@ -232,7 +233,7 @@ export class HoldDrag<Data extends object = object> {
   private readonly handleKeyDown = (event: KeyboardEvent) => {
     const { gesture } = this
     if (event.key !== 'Escape' || !gesture?.started || gesture.canceled) return
-    if (event.defaultPrevented || event.isComposing) return
+    if (event.defaultPrevented || isComposingKeyEvent(event)) return
     event.preventDefault()
     event.stopPropagation()
     this.cancel()

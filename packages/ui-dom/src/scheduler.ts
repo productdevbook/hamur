@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   EMPTY_SCHEDULER_INTERACTION,
   REASONS,
   applySchedulerGrabKey,
@@ -733,7 +734,7 @@ export class SchedulerController {
   // Keys (rows 48 to 52)
 
   handleKeyDown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+    if (event.defaultPrevented || isComposingKeyEvent(event)) {
       return
     }
     const target = getTarget(event) as Element | null

@@ -290,11 +290,7 @@ export function isPromptInputComposing(event: {
   keyCode?: number | undefined
   key: string
 }) {
-  return isComposingKeyEvent({
-    isComposing: Boolean(event.isComposing),
-    keyCode: event.keyCode ?? 0,
-    key: event.key,
-  } as never)
+  return isComposingKeyEvent(event as KeyboardEvent)
 }
 
 export function getPromptInputKeyAction(input: PromptInputKeyInput): PromptInputKeyAction {

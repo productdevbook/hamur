@@ -1,4 +1,5 @@
 import {
+  isComposingKeyEvent,
   REASONS,
   WHEEL_PICKER_DEFAULT_VISIBLE_COUNT,
   WHEEL_PICKER_DEFAULTS,
@@ -972,7 +973,7 @@ function createColumnApi(context: Context<any, any>): WheelPickerColumnApi {
       const { key } = event
       if (
         event.defaultPrevented ||
-        event.isComposing ||
+        isComposingKeyEvent(event) ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
