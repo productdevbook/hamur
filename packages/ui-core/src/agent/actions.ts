@@ -51,12 +51,32 @@ export function prepare(target:Target,action:Action,args:Record<string,any>,read
  const before=key?state[key]:undefined
  const details=createChangeEventDetails(REASONS.none,undefined,main.el)
  const control=key==='value'&&nativeText.has(kind)?reader.control(main):undefined
+ if(['slider','number-field','rating','image-compare','angle-slider','currency-input'].includes(kind)&&next!==null){
+ const values=Array.isArray(next)?next:[Number(next)]
+ const min=options.min??(kind==='rating'?0:-Infinity)
+ const max=options.max??Infinity
+ const step=Number(options.step??0)
+ if(values.length!==(Array.isArray(before)?before.length:1)||values.some((v,i)=>!Number.isFinite(v)||v<min||v>max||(i>0&&v<values[i-1]+step*(options.minStepsBetweenValues??0))||(step>0&&Math.abs((v-(options.min??0))/step-Math.round((v-(options.min??0))/step))>1e-7)))return
+ }
+ if(kind==='image-cropper'&&(next.width<=0||next.height<=0||next.x<0||next.y<0))return
+ if(kind==='splitter'&&(!before||Object.keys(next).length!==Object.keys(before).length||Object.keys(next).some(k=>!Object.hasOwn(before,k)||next[k]<0)))return
  const execute=()=>{
  const api=instance.api as Record<string,any>
  if(control)return control.write(next)
  if(action.name==='validate')return api.validate(args.fieldName)
  if(kind==='editable')return key?api.change(key,next,details):api.controller[action.name](details.event)
  if(kind==='search-highlight'&&key==='query')return api.changeQuery(next,details)
+ if(kind==='rating')return api.commit(next,details)
+ if(kind==='number-field'){
+ api.hiddenInputChange(details.event,{valueAsNumber:next??NaN})
+ api.syncText()
+ return
+ }
+ if(['slider','angle-slider','image-compare'].includes(kind)){
+ const applied=api['~change']('value',next,{reason:REASONS.inputChange,event:details.event,details:{activeThumbIndex:0}})
+ if(applied)options.onValueCommitted?.(next,details)
+ return applied
+ }
  if(key==='pressed')return before===next||api.toggle(details.event)
  if(key==='open')return api.setOpen(next,details)
  if(key&&instance.primitive.options[key]?.controlled)return api['~change'](key,next,details)

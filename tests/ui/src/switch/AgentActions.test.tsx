@@ -6,6 +6,7 @@ import {Collapsible} from '#controls/collapsible'
 import {createAgent} from '../../../../packages/ui-dom/src/agent/index'
 
 import {Input} from '#controls/input'
+import {Slider} from '#controls/slider'
 describe('agent actions',()=>{
  const {render}=createRenderer()
  async function change(node:React.ReactElement,kind:string,key:string,value:unknown){
@@ -23,4 +24,5 @@ describe('agent actions',()=>{
  it('toggles',()=>change(<Toggle>Pin</Toggle>,'toggle','pressed',true))
  it('discloses',()=>change(<Collapsible.Root><Collapsible.Trigger>More</Collapsible.Trigger><Collapsible.Panel>Content</Collapsible.Panel></Collapsible.Root>,'collapsible','open',true))
  it('changes an input',()=>change(<Input aria-label="Name"/>,'input','value','June'))
+ it('moves a slider',()=>change(<Slider.Root defaultValue={10}><Slider.Control><Slider.Thumb aria-label="Volume"/></Slider.Control></Slider.Root>,'slider','value',30))
 })
