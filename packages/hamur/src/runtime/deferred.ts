@@ -42,8 +42,8 @@ export interface DeferOptions {
 export function deferValues(
   reads: Record<string, Record<string, unknown>>,
   options: DeferOptions,
+  entries = deferredEntries(reads),
 ): DeferredValues | undefined {
-  const entries = deferredEntries(reads)
   if (!entries.length) return undefined
   const values = settleWithin(
     entries.map(({ promise }) => promise),
