@@ -380,3 +380,33 @@ test("an output that holds its build directory restores only there; one that hol
     await rm(shared, { recursive: true, force: true })
   }
 }, 240_000)
+
+test("a changed asset and a new file of a pattern outside the listed directories miss", async () => {
+  const { root, write } = await app()
+  await write("brand/logo.png", "one")
+  await write("brand/icons/a.png", "a")
+  await write("data/posts/a.ts", "export default 1;")
+  await write(
+    "app/pages/brand.ts",
+    [
+      'const name: string = "a"',
+      'const posts = import.meta.glob("../../data/posts/*.ts", { eager: true })',
+      'const logo = new URL("../../brand/logo.png", import.meta.url).pathname',
+      "const icon = new URL(`../../brand/icons/${name}.png`, import.meta.url).pathname",
+      'export default () => "<p>" + logo + icon + Object.keys(posts).length + "</p>"',
+    ].join("\n"),
+  )
+  await run(root)
+  expectHit(await run(root))
+
+  const changes: Array<[string, string, string]> = [
+    ["brand/logo.png", "two", "the input brand/logo.png changed"],
+    ["brand/icons/b.png", "b", "brand/icons/b.png was added"],
+    ["data/posts/b.ts", "export default 2;", "data/posts/b.ts was added"],
+  ]
+  for (const [path, content, miss] of changes) {
+    await write(path, content)
+    expect((await run(root)).miss).toBe(miss)
+    expectHit(await run(root))
+  }
+}, 120_000)
