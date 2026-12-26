@@ -45,6 +45,7 @@ import { createLinkCheck } from "../link-check.ts"
 import { matchRoute, matchRoutePath } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
 import { hasRouteMiddleware, middlewareAdditions, runMiddleware } from "../middleware.ts"
+import { commitOnceNavigation, visitOnceNavigation } from "../once-context.ts"
 import { hasHook, watchHooks } from "../../hooks/index.ts"
 import { noteBlocked } from "../dev-warn.ts"
 import { runtimeConfigOf } from "../app.ts"
@@ -1114,6 +1115,8 @@ export function createNavigator({
     reloadApp,
     createRouteContextValues,
     runMiddleware,
+    commitOnceNavigation,
+    visitOnceNavigation,
     asyncDataKeys,
     functionsOf,
     pastCache,

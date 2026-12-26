@@ -249,8 +249,11 @@ export interface NavigateTarget {
 }
 
 let navigateTarget: NavigateTarget | undefined
-let middlewareRuns = 0
+const steps: { active: boolean }[] = []
 let pageCalls = 0
+
+const inMiddlewareRun = (): boolean => steps.length > 0
+export const middlewareStep = () => steps.at(-1)
 
 /** Set by the client entry before a navigator is used; `undefined` where nothing navigates (the server). */
 export function setNavigateTarget(target: NavigateTarget | undefined): void {
@@ -263,7 +266,7 @@ export function clearNavigateTarget(navigator: Navigator): void {
 
 /** The start trigger's `__<appId>_start()` of a resumed document while no navigator exists. */
 function triggeredStart(): Promise<void> | undefined {
-  if (navigateTarget || middlewareRuns > 0) return undefined
+  if (navigateTarget || inMiddlewareRun()) return undefined
   const start = (globalThis as Record<string, unknown>)[appGlobal("_start")]
   return typeof start === "function" ? (start as () => Promise<void>)() : undefined
 }
@@ -292,19 +295,17 @@ const islandTarget = (href: IslandHref): NavigateTarget => ({
   origin: location.href,
 })
 
-/** Makes the islands' app of an island page, outside a route middleware; `startIslands` sets it. */
-const islandApp = () =>
-  middlewareRuns > 0
-    ? undefined
-    : ((globalThis as Record<string, unknown>)[appGlobal("_islands")] as (() => unknown) | undefined)
+const islandApp = () => (globalThis as Record<string, unknown>)[appGlobal("_islands")] as (() => unknown) | undefined
 
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
-  middlewareRuns++
+  const step = { active: true }
+  steps.push(step)
   try {
     return await run()
   } finally {
-    middlewareRuns--
+    step.active = false
+    steps.splice(steps.indexOf(step), 1)
   }
 }
 
@@ -358,13 +359,15 @@ export function navigateTo(
   const { replace = false, external = false, document, redirectCode = 302, open, block, state } = options
   const current = navigateTarget ?? (islandPageHref && islandTarget(islandPageHref))
   // A page whose islands read no app has not loaded it.
-  const makeApp = current ? undefined : islandApp()
+  const makeApp = current || inMiddlewareRun() ? undefined : islandApp()
   if (makeApp) return Promise.resolve(makeApp()).then(() => navigateTo(to, options))
   if (open && current) return openWindow(to, open, external, current)
   if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
-  if (middlewareRuns > 0 || !current) throw redirect(to, { status: redirectCode, external })
+  if (!current) throw redirect(to, { status: redirectCode, external })
+  if (inMiddlewareRun())
+    throw redirect(to, { status: redirectCode, external, document, ...(replace ? { replace: true } : {}) })
   const { navigator, href, origin } = current
   if (typeof to === "string") assertLinkProtocol(to)
   const target = isQueryLocation(to) ? to : href(to)
@@ -405,7 +408,7 @@ export function navigateToHref(to: string, options: HrefOptions = {}): Promise<u
   const { replace = false, external = false, document, written, ...how } = options
   const starting = triggeredStart()
   if (starting) return starting.then(() => (navigateTarget ? navigateToHref(to, options) : undefined))
-  if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
+  if (!navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
   const flags = { ...how, external, ...(document ? { document } : {}) }
@@ -415,7 +418,7 @@ export function navigateToHref(to: string, options: HrefOptions = {}): Promise<u
 }
 
 /**
- * `navigateToHref` for the redirect of a server function's answer. On an island page, outside a route middleware, it loads the
+ * `navigateToHref` for the redirect of a server function's answer. On an island page it loads the
  * target as a document, under the origin rule of a navigation.
  */
 export function followHref(to: string, options: HrefOptions = {}): Promise<unknown> {

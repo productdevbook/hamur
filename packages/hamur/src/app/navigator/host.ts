@@ -37,6 +37,7 @@ import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import type { createHref, RouteLocation, withBase } from "../location.ts"
 import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
+import type { commitOnceNavigation, visitOnceNavigation } from "../once-context.ts"
 import type { Navigation, setNavigationTiming } from "../navigation.ts"
 import type { EntryState } from "./history.ts"
 import type {
@@ -124,6 +125,8 @@ export interface BaseFunctions {
   reloadApp: typeof reloadApp
   createRouteContextValues: typeof createRouteContextValues
   runMiddleware: typeof runMiddleware
+  commitOnceNavigation: typeof commitOnceNavigation
+  visitOnceNavigation: typeof visitOnceNavigation
   asyncDataKeys: typeof asyncDataKeys
   functionsOf: typeof functionsOf
   pastCache: typeof pastCache

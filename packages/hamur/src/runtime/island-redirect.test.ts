@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
+import { callOnce } from "../app/once.ts"
 import { HamurError } from "../app/error.ts"
 import { setIslandSwap } from "../app/island-page.ts"
 import { inMiddleware, isRedirect, navigateTo, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
@@ -6,7 +7,19 @@ import { setIslandTarget } from "../app/island-target.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { HEADER } from "../app/server-function.ts"
 import { appGlobal } from "../shared/app-id.ts"
-import { islandContext, runIslandPlugins } from "./island-app.ts"
+import { callIslandHook, islandContext, runIslandPlugins } from "./island-app.ts"
+
+test("an island swap starts fresh navigation keys before page hooks run", async () => {
+  const { app, route } = islandContext(null, {})
+  let calls = 0
+  const visit = () => callOnce(app, "seed", () => void calls++, { mode: "navigation" })
+  app.hooks.hook("page:start", visit)
+  await visit()
+  await callIslandHook(app, "page:start", route, "push")
+  expect(calls).toBe(2)
+  await visit()
+  expect(calls).toBe(2)
+})
 
 const restores: Array<() => void> = []
 afterEach(() => {
@@ -57,6 +70,16 @@ test("on an island page a redirect of a handler's answer loads its document, and
   expect([isRedirect(moved), moved.to]).toEqual([true, "/docs/?done=1"])
   expect(loaded).toEqual([["assign", "/docs/?done=1"]])
   expect(logged).not.toHaveBeenCalled()
+})
+
+test("an island handler started before a swap plugin follows its redirect during setup", async () => {
+  const loaded = islandPage()
+  answers({ redirect: "/docs/next" })
+  const pending = go().catch((error) => error)
+  await inMiddleware(async () => {
+    await pending
+  })
+  expect(loaded).toEqual([["assign", "/docs/next"]])
 })
 
 test("a redirect with replace replaces the history entry of the island page", async () => {
