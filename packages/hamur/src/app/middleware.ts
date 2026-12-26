@@ -164,10 +164,12 @@ async function steps(
       for (const fn of metaMiddleware(meta, where))
         list.push({ name: fn.name || "inline", owner: index, load: async () => fn })
     }
-    for (const config of folderConfigsOf(mod)) {
+    const configs = folderConfigsOf(mod)
+    const pageMeta = mod.meta
+    for (const config of configs) {
       if (config.file === undefined || !rootFiles.has(config.file)) append(config.meta, () => config.file ?? page())
     }
-    append(mod.meta, page)
+    append(pageMeta, page)
   }
   return list
 }
