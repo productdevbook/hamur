@@ -776,7 +776,7 @@ function withSubresource(t: HeadTag, subresource: CreateHeadOptions["subresource
 /** A `script` with `src`, a `modulepreload` or a `preload` as `script`: what `script-src` governs. */
 function loadsScript(t: HeadTag): boolean {
   if (t.tag === "script") return !absent(t.attrs.src)
-  const rels = (linkRel(t) ?? "").toLowerCase().split(/\s+/)
+  const rels = linkRel(t)?.toLowerCase().split(/\s+/) ?? []
   return rels.includes("modulepreload") || (rels.includes("preload") && linkAs(t).trim().toLowerCase() === "script")
 }
 
@@ -785,18 +785,16 @@ export function scriptDigestsOf(render: HeadRender): readonly string[] {
   const found = written.get(render)
   if (!found) return []
   const { tags, subresource } = found
-  return [
-    ...new Set(
-      tags.flatMap((t) =>
-        loadsScript(t) &&
-        !absent(t.attrs.integrity) &&
-        (isPageScript(t) ||
-          subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity)
-          ? [`'${String(t.attrs.integrity)}'`]
-          : [],
-      ),
-    ),
-  ]
+  const digests = new Set<string>()
+  for (const t of tags) {
+    if (!loadsScript(t) || absent(t.attrs.integrity)) continue
+    if (
+      isPageScript(t) ||
+      subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity
+    )
+      digests.add(`'${String(t.attrs.integrity)}'`)
+  }
+  return [...digests]
 }
 
 /** The text of each executed inline `script` entry `render()` wrote, as written, for the hash policy. */
