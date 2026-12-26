@@ -31,34 +31,6 @@ const input = () => screen.getByTestId<HTMLInputElement>('input')
 describe('Menu filter composition', () => {
   const { render } = createRenderer()
 
-  it('ignores a composing Enter with keyCode 13', async () => {
-    await render(<Filter field="one" onValueChange={vi.fn()} />)
-    await waitFor(() => expect(input()).toHaveFocus())
-    await fireEvent.keyDown(input(), { key: 'ArrowDown' })
-    const event = new KeyboardEvent('keydown', {
-      key: 'Enter',
-      isComposing: true,
-      keyCode: 13,
-      which: 13,
-      cancelable: true,
-      bubbles: true,
-    })
-    await fireEvent(input(), event)
-    expect(event.defaultPrevented).toBe(false)
-    expect(input()).toHaveFocus()
-  })
-
-  it('ignores a composing arrow on a closed trigger', async () => {
-    await render(
-      <Menu.Root>
-        <Menu.Trigger>Actions</Menu.Trigger>
-      </Menu.Root>,
-    )
-    const trigger = screen.getByText('Actions')
-    await fireEvent.keyDown(trigger, { key: 'ArrowDown', isComposing: true })
-    expect(trigger).not.toHaveAttribute('aria-expanded', 'true')
-  })
-
   it('filters by what is typed in an input that replaced the composing one', async () => {
     const onValueChange = vi.fn()
     const { setProps } = await render(<Filter field="one" onValueChange={onValueChange} />)

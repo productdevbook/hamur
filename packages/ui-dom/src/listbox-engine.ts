@@ -1,4 +1,3 @@
-import { composingKey } from './popups/event'
 import {
   compareItemEquality,
   getListboxRangeValue,
@@ -579,7 +578,6 @@ export class ListboxEngine {
 
   /** The keys of the list (its root, or a virtual-focus owner): selection, moves and typeahead. */
   onKeyDown = (event: ListboxKeyboardEvent) => {
-    if (composingKey(event)) return
     // Space continues a typing session even when an item's press prevented its default, as
     // upstream's typeahead reads every key.
     const continues = event.key === ' ' && this.typeahead.isTyping

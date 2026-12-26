@@ -1,11 +1,6 @@
-import { isComposingKeyEvent, toNativeEvent } from '@hamur/ui-core'
 import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { platform } from '@hamur/ui-utils/platform'
 import type { SyntheticEventLike } from './types'
-
-export function composingKey(event: { key: string }, pending = false) {
-  return pending || isComposingKeyEvent(toNativeEvent(event) as KeyboardEvent)
-}
 
 export function isNativeInputArrow(event: KeyboardEvent) {
   if (!event.key.startsWith('Arrow')) return false

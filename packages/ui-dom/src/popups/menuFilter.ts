@@ -1,4 +1,3 @@
-import { composingKey } from './event'
 import { EMPTY_ARRAY } from '@hamur/ui-utils/empty'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -116,7 +115,7 @@ export function getMenuFilterKeyAction(
   } = context
   const { key } = event
   // Enter that commits an IME composition belongs to the input, not the list.
-  if (composingKey(event)) {
+  if (event.which === 229) {
     return 'ignore'
   }
   if (key === 'Tab') {
@@ -347,7 +346,6 @@ export function getMenuFilterTriggerProps(params: {
       store.context.virtualPress = isVirtualPointerEvent(native(event))
     },
     onKeyDown(event: KeyEventLike) {
-      if (composingKey(event)) return
       const focusOwner = store.context.virtualFocusRef?.current
       if (!store.select('open') || !focusOwner || isInMenubar) {
         return
@@ -575,7 +573,6 @@ export function handleMenuFilterListKeyDown(
     handleInputKeyDown: (event: KeyEventLike) => void
   },
 ) {
-  if (composingKey(event)) return
   const { store, focusOwnerRef, orientation, rtl, loopFocus, allowEscape } = params
   const owner = focusOwnerRef.current
   const target = getTarget(native(event)) as Element
@@ -585,6 +582,7 @@ export function handleMenuFilterListKeyDown(
   // focus, and a nested popup's keys bubble through the component tree from outside the list.
   if (owner == null || ownerFocused || fromNestedPopup) {
     if (
+      event.which !== 229 &&
       !event.shiftKey &&
       !event.ctrlKey &&
       !event.metaKey &&
@@ -961,7 +959,6 @@ export class MenuFilterSubmenu {
   }
 
   handleTriggerKeyDown = (event: KeyEventLike) => {
-    if (composingKey(event)) return
     const { store, orientation, parentOrientation, rtl } = this.getParams()
     const currentTarget = event.currentTarget as HTMLElement
     if (isMainOrientationKey(event.key, parentOrientation)) {
@@ -1004,7 +1001,7 @@ export class MenuFilterSubmenu {
 
   handlePopupKeyDown = (event: KeyEventLike) => {
     // A key that composes text in the input must not close the submenu.
-    if (composingKey(event)) {
+    if (event.which === 229) {
       return
     }
     const { orientation, rtl } = this.getParams()

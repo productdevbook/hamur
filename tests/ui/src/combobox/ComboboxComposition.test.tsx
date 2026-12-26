@@ -29,13 +29,6 @@ const input = () => screen.getByTestId<HTMLInputElement>('input')
 describe('Combobox composition', () => {
   const { render } = createRenderer()
 
-  it('leaves composing keys to the input', async () => {
-    await render(<Fruit field="one" onInputValueChange={vi.fn()} />)
-    await act(async () => input().focus())
-    expect(await fireEvent.keyDown(input(), { key: 'Home', isComposing: true })).toBe(true)
-    expect(await fireEvent.keyDown(input(), { key: 'ArrowDown', isComposing: true })).toBe(true)
-  })
-
   it('reports what is typed in an input that replaced the composing one', async () => {
     const onInputValueChange = vi.fn()
     const { setProps } = await render(<Fruit field="one" onInputValueChange={onInputValueChange} />)

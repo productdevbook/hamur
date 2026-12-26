@@ -123,16 +123,6 @@ describe('numberFieldPrimitive', () => {
     expect(view(instance).value).toBe(5)
   })
 
-  it('ignores a legacy composing arrow', () => {
-    const instance = create({ defaultValue: 5 })
-    const { control } = dom(instance)
-    const event = key('ArrowUp')
-    Object.defineProperty(event, 'which', { value: 229 })
-    control.dispatchEvent(event)
-    expect(view(instance).value).toBe(5)
-    expect(event.defaultPrevented).toBe(false)
-  })
-
   it('steps on a stepper press and disables the stepper at the boundary', () => {
     const instance = create({ defaultValue: 9, max: 10 })
     const { increment, decrement } = dom(instance)

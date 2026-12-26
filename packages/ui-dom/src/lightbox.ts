@@ -1,4 +1,3 @@
-import { composingKey } from './popups/event'
 import {
   BASE_UI_SWIPE_IGNORE_SELECTOR,
   DEFAULT_SWIPE_IGNORE_SELECTOR,
@@ -983,7 +982,6 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   // -------------------------------------------------------------------------------------------
 
   function keydown(event: KeyboardEvent) {
-    if (composingKey(event)) return
     if (event.defaultPrevented || !isOpen()) return
     const target = getTarget(event) as Element | null
     const action = getLightboxKeyAction({
@@ -1034,7 +1032,6 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   }
 
   function thumbnailsKeydown(event: KeyboardEvent, toolbar: Element) {
-    if (composingKey(event)) return
     if (event.defaultPrevented) return
     const vertical = options().orientation === 'vertical'
     const back = vertical ? 'ArrowUp' : rtl() ? 'ArrowRight' : 'ArrowLeft'

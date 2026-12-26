@@ -1,4 +1,3 @@
-import { composingKey } from './event'
 import { contains } from '@hamur/ui-utils/shadowDom'
 
 /** One open popup on the layer stack (01 · Popup layer). */
@@ -33,7 +32,7 @@ const realm: Realm = (scope[KEY] ??= { documents: new WeakMap() })
 
 function onKeyDown(this: Document, event: KeyboardEvent) {
   // Key code 229: an IME is composing, and Escape closes its menu first.
-  if (event.key !== 'Escape' || composingKey(event)) {
+  if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) {
     return
   }
   const stack = realm.documents.get(this)?.stack ?? []

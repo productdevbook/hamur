@@ -1,4 +1,3 @@
-import { composingKey } from './event'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -432,6 +431,14 @@ export class ListNavigation {
     this.isPointerModality = false
     this.forceSyncFocus = true
 
+    // When composing a character, Chrome fires ArrowDown twice. Firefox/Safari
+    // don't appear to suffer from this. `event.isComposing` is avoided due to
+    // Safari not supporting it properly (although it's not needed in the first
+    // place for Safari, just avoiding any possible issues).
+    if (event.which === 229) {
+      return
+    }
+
     // If the floating element is animating out, ignore navigation. Otherwise,
     // the `activeIndex` gets set to 0 despite not being open so the next time
     // the user ArrowDowns, the first item won't be focused.
@@ -621,7 +628,6 @@ export class ListNavigation {
 
   readonly floatingProps = {
     onKeyDown: (event: any) => {
-      if (composingKey(event)) return
       const { open, virtual, store, nestedReturnFocusRef, anchorElement } = this.getParams()
 
       // Close submenu on Shift+Tab
@@ -681,7 +687,6 @@ export class ListNavigation {
 
   readonly triggerProps = {
     onKeyDown: (event: any) => {
-      if (composingKey(event)) return
       const params = this.getParams()
       const { store, rtl, orientation, triggerOrientation, nested, virtual } = params
       const { openOnArrowKeyDown, selectedIndex, listRef, disabledIndices } = params

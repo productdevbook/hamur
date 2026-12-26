@@ -1,4 +1,3 @@
-import { composingKey } from './popups/event'
 import {
   INITIAL_LAST_HIGHLIGHT,
   REASONS,
@@ -341,7 +340,6 @@ export class ComboboxInputController {
   }
 
   handleKeyDown(event: ComboboxKeyEvent) {
-    if (composingKey(event)) return
     const params = this.getParams()
     if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
       return
@@ -423,6 +421,11 @@ export class ComboboxInputController {
           params.focusChip(chipFocus.nextIndex)
         }
       }
+    }
+
+    // event.isComposing
+    if (event.which === 229) {
+      return
     }
 
     // Space types into a non-empty input, and otherwise selects the highlighted item.

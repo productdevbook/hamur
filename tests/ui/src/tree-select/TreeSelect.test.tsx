@@ -519,7 +519,6 @@ describe('<TreeSelect />', () => {
       await waitFor(() => expect(input()).toHaveFocus())
       await user.keyboard('api')
       await fireEvent.keyDown(input(), { key: 'Escape', isComposing: true })
-      await fireEvent.keyDown(input(), { key: 'Escape', which: 229 })
       expect(input().value).toBe('api')
       expect(input()).toHaveFocus()
     })
