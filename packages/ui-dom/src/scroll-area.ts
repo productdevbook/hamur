@@ -1,4 +1,3 @@
-import { DragOwner } from './hold-drag'
 import {
   computeScrollAreaLayout,
   DEFAULT_HIDDEN_STATE,
@@ -145,7 +144,7 @@ export interface ScrollAreaRootParams {
  * hover modality, and the thumb drag, which scrolls the viewport and holds pointer capture.
  */
 export class ScrollAreaRootController {
-  private drag: DragOwner | null = null
+  private activePointerId: number | null = null
   private startY = 0
   private startX = 0
   private startScrollTop = 0
@@ -159,8 +158,6 @@ export class ScrollAreaRootController {
   constructor(private readonly getParams: () => ScrollAreaRootParams) {}
 
   dispose = () => {
-    this.drag?.abort()
-    this.drag = null
     this.scrollYTimeout.clear()
     this.scrollXTimeout.clear()
   }
@@ -212,19 +209,18 @@ export class ScrollAreaRootController {
       return
     }
 
-    if (this.drag) {
+    if (this.activePointerId !== null) {
       const activeThumb = this.getCurrentThumb()
       // A live drag holds capture for the active pointer: ignore other pointers. No capture means
       // the release went missing entirely (silent capture drop with an id that never reappears,
       // e.g. a lost touch contact), so let the new pointer take over the latch instead of leaving
       // dragging dead.
-      if (activeThumb?.hasPointerCapture(this.drag.pointerId)) {
+      if (activeThumb?.hasPointerCapture(this.activePointerId)) {
         return
       }
     }
 
-    this.drag?.abort()
-    this.drag = new DragOwner(event.pointerId)
+    this.activePointerId = event.pointerId
     this.startY = event.clientY
     this.startX = event.clientX
     this.currentOrientation = event.currentTarget.getAttribute(
@@ -238,18 +234,16 @@ export class ScrollAreaRootController {
       this.disableViewportSnap()
     }
 
-    const thumb = this.getCurrentThumb()
-    if (thumb) this.drag.capture(thumb, this.handlePointerUp)
+    this.getCurrentThumb()?.setPointerCapture(event.pointerId)
   }
 
   handlePointerUp = (event: Pick<ScrollAreaPointerEvent, 'pointerId'>) => {
-    if (!this.drag?.owns(event)) {
+    if (event.pointerId !== this.activePointerId) {
       return
     }
 
     const params = this.getParams()
-    this.drag.abort()
-    this.drag = null
+    this.activePointerId = null
     // Clear the drag's scrolling state immediately rather than waiting for the `SCROLL_TIMEOUT`
     // timer armed by the last drag move, so every release path (real, `pointercancel`, or the
     // missed-release fallback) behaves the same.
@@ -262,10 +256,17 @@ export class ScrollAreaRootController {
       }
       this.savedSnapType = null
     }
+
+    const thumb = this.getCurrentThumb()
+    // `pointercancel` releases capture implicitly, so guard against releasing a capture we no
+    // longer hold (which would throw).
+    if (thumb?.hasPointerCapture(event.pointerId)) {
+      thumb.releasePointerCapture(event.pointerId)
+    }
   }
 
   handlePointerMove = (event: ScrollAreaPointerEvent) => {
-    if (!this.drag?.owns(event)) {
+    if (event.pointerId !== this.activePointerId) {
       return
     }
 
@@ -1103,6 +1104,7 @@ export const scrollAreaPrimitive = /* @__PURE__ */ definePrimitive({
       on: {
         pointerdown: (event, { api, el }) => api.root.handlePointerDown(pointerOf(event, el)),
         pointermove: (event, { api, el }) => api.root.handlePointerMove(pointerOf(event, el)),
+        lostpointercapture: (event, { api }) => api.root.handlePointerUp(event),
         pointerup: (event, { api }) => api.root.handlePointerUp(event),
         pointercancel: (event, { api }) => api.root.handlePointerUp(event),
       },

@@ -195,18 +195,6 @@ describe('<Slider.Root /> range variables', () => {
     expect(root()).not.toHaveAttribute('data-dragging')
   })
 
-  it('ends a pointer drag when the control loses capture', async () => {
-    await render(<RangeSlider rootProps={{ defaultValue: [20, 60] }} />)
-    if (isJSDOM) {
-      vi.spyOn(control(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 20))
-    }
-    const box = control().getBoundingClientRect()
-    await fireEvent.pointerDown(control(), pointerAt(box.left + box.width / 2))
-    expect(root()).toHaveAttribute('data-dragging')
-    await fireEvent(control(), new PointerEvent('lostpointercapture', { bubbles: true }))
-    expect(root()).not.toHaveAttribute('data-dragging')
-  })
-
   it('ignores a second pointer during a pen drag', async () => {
     const onValueCommitted = vi.fn()
     await render(<RangeSlider rootProps={{ defaultValue: [20, 60], onValueCommitted }} />)

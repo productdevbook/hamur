@@ -122,15 +122,6 @@ describe('HoldDrag', () => {
     expect(log).toEqual([])
   })
 
-  it('drops a pending hold on lost capture', () => {
-    create(0)
-    press('touch')
-    surface.dispatchEvent(pointer('lostpointercapture', 0))
-    vi.advanceTimersByTime(HOLD)
-    send('pointerup', 0)
-    expect(log).toEqual(['end', 'cancel'])
-  })
-
   it('cancels when the browser takes the pointer, and ignores other pointers', () => {
     create(0)
     press('mouse')

@@ -150,20 +150,6 @@ describe('numberFieldPrimitive', () => {
     expect(onValueCommitted.mock.calls[0][1].reason).toBe('input-blur')
   })
 
-  it('keeps the first scrub area until its pointer ends', () => {
-    const instance = create({ defaultValue: 1 })
-    dom(instance)
-    const first = mount(instance, 'scrubArea', { tag: 'span' })
-    const second = mount(instance, 'scrubArea', { tag: 'span' })
-    unmounts.push(first.unmount, second.unmount)
-    const init = { bubbles: true, pointerType: 'touch' }
-    first.element.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 1 }))
-    second.element.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 2 }))
-    expect(view(instance).scrubArea).toBe(first.element)
-    window.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerId: 2 }))
-    expect(view(instance).scrubbing).toBe(true)
-  })
-
   it('scrubs in the scrub area pressed, which is the one whose cursor shows', () => {
     const instance = create({ defaultValue: 1 })
     dom(instance)

@@ -1,4 +1,3 @@
-import { DragOwner, followDrag } from './hold-drag'
 import {
   IMAGE_CROPPER_MISSING_ALT_WARNING,
   REASONS,
@@ -228,6 +227,8 @@ interface Snapshot {
 
 interface Gesture {
   kind: 'move' | 'resize' | 'pan' | 'place' | 'pinch'
+  pointerId: number
+  element: Element
   start: ImageCropperPoint
   startState: Snapshot
   handle: ImageCropperHandlePosition | null
@@ -313,7 +314,7 @@ export class ImageCropperController {
   private handles = new Map<ImageCropperHandlePosition, HTMLElement>()
   private boundHandles = new Map<HTMLElement, ImageCropperHandlePosition>()
   private listeners: AbortController | null = null
-  private gestureListeners: DragOwner | null = null
+  private gestureListeners: AbortController | null = null
   private resizeObserver: ResizeObserver | null = null
   private connected = false
 
@@ -824,16 +825,8 @@ export class ImageCropperController {
           (params.fixedArea || gesture.kind === 'move' || gesture.kind === 'resize')))
     ) {
       this.pointers.clear()
-      this.endGesture()
+      this.endGesture(false)
       this.restore(gesture.startState, REASONS.none)
-    }
-    if (
-      this.pinch &&
-      (params.disabled || !params.pinchZoom || (params.readOnly && params.fixedArea))
-    ) {
-      const { startState } = this.pinch
-      this.endPinch(false)
-      this.restore(startState, REASONS.none)
     }
     this.warnDuplicateHandles()
     if (this.connected) {
@@ -1254,16 +1247,19 @@ export class ImageCropperController {
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return
     }
-    if (this.pinch || this.pointers.has(event.pointerId)) return
     const point = this.getLocalPoint(event)
-    if (this.gesture) {
-      if (params.pinchZoom && !(params.readOnly && params.fixedArea)) {
+    this.pointers.set(event.pointerId, point)
+
+    if (this.pointers.size === 2 && params.pinchZoom && !(params.readOnly && params.fixedArea)) {
+      if (this.gesture) {
         const { startState } = this.gesture
-        this.pointers.set(event.pointerId, point)
-        this.endGesture()
+        this.endGesture(false)
         this.restore(startState, REASONS.none, event)
-        this.startPinch(event)
       }
+      this.startPinch(event)
+      return
+    }
+    if (this.gesture || this.pinch || this.pointers.size > 1) {
       return
     }
 
@@ -1283,9 +1279,11 @@ export class ImageCropperController {
     }
     const readOnly = params.readOnly
     if (readOnly && (kind === 'move' || kind === 'resize')) {
+      this.pointers.delete(event.pointerId)
       return
     }
     if (readOnly && params.fixedArea) {
+      this.pointers.delete(event.pointerId)
       return
     }
 
@@ -1298,10 +1296,16 @@ export class ImageCropperController {
     }
 
     const element = (handle ? this.handles.get(handle) : onArea ? this.area : viewport) ?? viewport
-    this.pointers.set(event.pointerId, point)
+    try {
+      element.setPointerCapture?.(event.pointerId)
+    } catch {
+      // The pointer is already released.
+    }
     const crop = this.state.crop
     this.gesture = {
       kind,
+      pointerId: event.pointerId,
+      element,
       start: point,
       startState: this.saveState(),
       handle,
@@ -1314,17 +1318,19 @@ export class ImageCropperController {
     if (kind === 'move' || kind === 'resize') {
       this.setState({ gesture: kind, gestureHandle: handle })
     }
-    this.listenToGesture(event).capture(element, this.handlePointerCancel)
+    this.listenToGesture()
   }
 
-  private listenToGesture(event: PointerEvent) {
+  private listenToGesture() {
+    this.gestureListeners?.abort()
     const doc = ownerDocument(this.viewport)
-    const listeners = new DragOwner(event.pointerId)
+    const listeners = new AbortController()
     const { signal } = listeners
     this.gestureListeners = listeners
-    followDrag(doc, signal, this.handlePointerMove, this.handlePointerUp, this.handlePointerCancel)
+    doc.addEventListener('pointermove', this.handlePointerMove, { signal })
+    doc.addEventListener('pointerup', this.handlePointerUp, { signal })
+    doc.addEventListener('pointercancel', this.handlePointerCancel, { signal })
     doc.addEventListener('keydown', this.handleEscape, { signal, capture: true })
-    return listeners
   }
 
   private handlePointerMove = (event: PointerEvent) => {
@@ -1338,7 +1344,7 @@ export class ImageCropperController {
       return
     }
     const gesture = this.gesture
-    if (!gesture) {
+    if (!gesture || gesture.pointerId !== event.pointerId) {
       return
     }
     const dx = point.x - gesture.start.x
@@ -1420,13 +1426,15 @@ export class ImageCropperController {
   }
 
   private handlePointerUp = (event: PointerEvent) => {
-    if (!this.pointers.delete(event.pointerId)) return
+    this.pointers.delete(event.pointerId)
     if (this.pinch) {
-      this.endPinch()
+      if (this.pointers.size < 2) {
+        this.endPinch()
+      }
       return
     }
     const gesture = this.gesture
-    if (!gesture) {
+    if (!gesture || gesture.pointerId !== event.pointerId) {
       return
     }
     if (gesture.kind === 'place' && !gesture.moved) {
@@ -1442,7 +1450,7 @@ export class ImageCropperController {
       }
     }
     const changed = gesture.changed
-    this.endGesture()
+    this.endGesture(true)
     if (changed) {
       this.commit(
         gesture.kind === 'place' && !gesture.moved ? REASONS.trackPress : REASONS.drag,
@@ -1452,7 +1460,7 @@ export class ImageCropperController {
   }
 
   private handlePointerCancel = (event: PointerEvent) => {
-    if (!this.pointers.delete(event.pointerId)) return
+    this.pointers.delete(event.pointerId)
     if (this.pinch) {
       const { startState } = this.pinch
       this.endPinch(false)
@@ -1460,10 +1468,10 @@ export class ImageCropperController {
       return
     }
     const gesture = this.gesture
-    if (!gesture) {
+    if (!gesture || gesture.pointerId !== event.pointerId) {
       return
     }
-    this.endGesture()
+    this.endGesture(false)
     this.restore(gesture.startState, REASONS.none, event)
   }
 
@@ -1480,7 +1488,7 @@ export class ImageCropperController {
     if (this.pinch) {
       this.endPinch(false)
     } else {
-      this.endGesture()
+      this.endGesture(false)
     }
     this.pointers.clear()
     this.restore(startState, REASONS.escapeKey, event)
@@ -1490,10 +1498,22 @@ export class ImageCropperController {
     this.request({ zoom: snapshot.zoom, pan: snapshot.pan, crop: snapshot.crop }, reason, event)
   }
 
-  private endGesture() {
+  private endGesture(keepListeners: boolean) {
+    const gesture = this.gesture
+    if (gesture) {
+      try {
+        if (gesture.element.hasPointerCapture?.(gesture.pointerId)) {
+          gesture.element.releasePointerCapture(gesture.pointerId)
+        }
+      } catch {
+        // The pointer is already released.
+      }
+    }
     this.gesture = null
-    this.gestureListeners?.abort()
-    this.gestureListeners = null
+    if (!keepListeners || this.pointers.size === 0) {
+      this.gestureListeners?.abort()
+      this.gestureListeners = null
+    }
     if (this.state.gesture !== null) {
       this.setState({ gesture: null, gestureHandle: null })
     }
@@ -1515,7 +1535,7 @@ export class ImageCropperController {
       changed: false,
     }
     this.setGesture('pinch')
-    this.listenToGesture(event)
+    this.listenToGesture()
   }
 
   private movePinch(event: PointerEvent) {

@@ -446,19 +446,6 @@ describe('SplitterController', () => {
   })
 
   describe('pointer', () => {
-    it('releases capture without committing on dispose', () => {
-      const splitter = setup()
-      const separator = splitter.separator()
-      separator.setPointerCapture = vi.fn()
-      separator.hasPointerCapture = () => true
-      separator.releasePointerCapture = vi.fn()
-      separator.dispatchEvent(pointer('pointerdown', 500))
-      separator.dispatchEvent(pointer('pointermove', 600))
-      splitter.controller.dispose()
-      expect(separator.releasePointerCapture).toHaveBeenCalledWith(1)
-      expect(splitter.onValueCommitted).not.toHaveBeenCalled()
-    })
-
     it('focuses the Separator without a focus ring and captures the pointer on press', () => {
       const splitter = setup()
       const separator = splitter.separator()

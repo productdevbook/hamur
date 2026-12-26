@@ -1,5 +1,5 @@
-import { DragOwner, followDrag } from './hold-drag'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -169,7 +169,8 @@ export interface NumberFieldScrubParams {
 
 /** The scrub area: click and drag to change the value, with pointer lock and a virtual cursor. */
 export class NumberFieldScrubController {
-  private drag: DragOwner | null = null
+  private isScrubbing = false
+  private pointerId = 0
   private didMove = false
   private pointerDownTarget: EventTarget | null = null
   private nativeClickReceived = false
@@ -249,7 +250,8 @@ export class NumberFieldScrubController {
     const cursor = this.getParams().cursor
     const pointer = this.pendingPointer
     this.pendingPointer = null
-    if (cursor && pointer && this.drag) this.placeCursor(cursor, pointer.clientX, pointer.clientY)
+    if (cursor && pointer && this.isScrubbing)
+      this.placeCursor(cursor, pointer.clientX, pointer.clientY)
   }
 
   /** Starts a scrub on a pointer press in the scrub area. */
@@ -265,7 +267,7 @@ export class NumberFieldScrubController {
       return
     }
 
-    if (this.drag) return
+    if (this.isScrubbing && this.pointerId !== event.nativeEvent.pointerId) return
     const isTouch = event.pointerType === 'touch'
     params.setTouchInput(isTouch)
 
@@ -274,8 +276,8 @@ export class NumberFieldScrubController {
       params.focusInput()
     }
 
-    const drag = new DragOwner(event.nativeEvent.pointerId)
-    this.drag = drag
+    this.pointerId = event.nativeEvent.pointerId
+    this.isScrubbing = true
     this.didMove = false
     this.nativeClickReceived = false
     this.syntheticClickTimeout.clear()
@@ -289,11 +291,12 @@ export class NumberFieldScrubController {
         // appears:
         // "The root document of this element is not valid for pointer lock."
         await ownerDocument(this.getParams().scrubArea).body.requestPointerLock()
-        if (!drag.signal.aborted) this.getParams().setPointerLockDenied(false)
+        this.getParams().setPointerLockDenied(false)
       } catch {
-        if (!drag.signal.aborted) this.getParams().setPointerLockDenied(true)
+        this.getParams().setPointerLockDenied(true)
       } finally {
-        if (!drag.signal.aborted) {
+        // Re-emit the scrubbing state to reflect the resolved pointer-lock result on the cursor.
+        if (this.isScrubbing) {
           this.changeScrubbing(true, event.nativeEvent)
         }
       }
@@ -307,14 +310,14 @@ export class NumberFieldScrubController {
   registerGlobalListeners(): (() => void) | undefined {
     const initial = this.getParams()
     // Only listen while actively scrubbing; avoids unrelated pointerup events committing.
-    if (!initial.input || initial.disabled || !this.drag) {
+    if (!initial.input || initial.disabled) {
       return undefined
     }
 
     let cumulativeDelta = 0
 
     const handlePointerUp = (event: PointerEvent) => {
-      if (!this.drag?.owns(event)) return
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) return
       const handler = () => {
         const params = this.getParams()
         try {
@@ -322,8 +325,7 @@ export class NumberFieldScrubController {
         } catch {
           // Ignore errors.
         } finally {
-          this.drag?.abort()
-          this.drag = null
+          this.isScrubbing = false
           this.changeScrubbing(false, event)
           const canceled = event.type === 'pointercancel'
           if (!canceled) params.commit(event)
@@ -365,7 +367,12 @@ export class NumberFieldScrubController {
     }
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (!this.drag?.owns(event)) return
+      // The listeners can tear down and re-run without unmounting (`<Activity>`), which clears
+      // this flag while scrubbing stays `true`. It is the source of truth for whether a pointer
+      // is actually down.
+      if (!this.isScrubbing || this.pointerId !== event.pointerId) {
+        return
+      }
 
       // Prevent text selection.
       event.preventDefault()
@@ -392,12 +399,15 @@ export class NumberFieldScrubController {
     }
 
     const win = ownerWindow(initial.input)
-    const listeners = new AbortController()
-    followDrag(win, listeners.signal, handlePointerMove, handlePointerUp, handlePointerUp, true)
-    this.drag.signal.onabort = () => listeners.abort()
+    const unsubscribe = mergeCleanups(
+      addEventListener(win, 'pointerup', handlePointerUp, true),
+      addEventListener(win, 'pointercancel', handlePointerUp, true),
+      addEventListener(win, 'pointermove', handlePointerMove, true),
+    )
+
     return () => {
       this.exitPointerLockTimeout.clear()
-      listeners.abort()
+      unsubscribe()
     }
   }
 
@@ -407,11 +417,9 @@ export class NumberFieldScrubController {
    */
   dispose() {
     this.syntheticClickTimeout.clear()
-    this.exitPointerLockTimeout.clear()
-    if (this.drag) {
+    if (this.isScrubbing) {
       const params = this.getParams()
-      this.drag.abort()
-      this.drag = null
+      this.isScrubbing = false
       params.setRootScrubbing(false)
       try {
         ownerDocument(params.scrubArea).exitPointerLock()
@@ -1239,7 +1247,6 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
       else if (event.type === 'touchend') controller?.touchEnd()
     },
     scrubPointerDown(event, el) {
-      if (state.scrubbing) return
       void scrubAreas.get(el)?.scrub.pointerDown({
         defaultPrevented: event.defaultPrevented,
         button: event.button,
