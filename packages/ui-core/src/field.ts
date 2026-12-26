@@ -421,7 +421,7 @@ export interface FieldControlRegistration {
 export interface FieldRegistryParams {
   form: FormRegistry
   change: (value: unknown, cancelPending?: boolean) => void
-  commit: (value: unknown) => void
+  commit: (value: unknown) => Promise<void>
   invalid: boolean
   markedDirtyRef: Ref<boolean>
   name: string | undefined
