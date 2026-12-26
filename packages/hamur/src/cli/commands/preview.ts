@@ -20,8 +20,10 @@ import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
-const localURL = (hostname: string | undefined, port: number, secure = false) =>
-  `${secure ? "https" : "http"}://${!hostname || isWildcardHost(hostname) ? "localhost" : hostname}:${port}/`
+const localURL = (hostname: string | undefined, port: number, secure = false) => {
+  const host = !hostname || isWildcardHost(hostname) ? "localhost" : hostname
+  return `${secure ? "https" : "http"}://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}/`
+}
 
 function announce(out: Output, hostname: string | undefined, port: number, secure: boolean): void {
   out.line(`➜ Local: ${localURL(hostname, port, secure)}`)
@@ -95,11 +97,12 @@ export function staticPreviewHandler(
   }
 }
 
-async function waitFor(url: string, child: Bun.Subprocess, attempts = 400): Promise<boolean> {
-  for (let i = 0; i < attempts; i++) {
+async function waitFor(url: string, child: Bun.Subprocess, ms: number): Promise<boolean> {
+  const signal = AbortSignal.timeout(ms)
+  while (!signal.aborted) {
     if (child.exitCode !== null || child.signalCode !== null) return false
     if (
-      await fetch(url, { method: "HEAD", tls: SELF_SIGNED }).then(
+      await fetch(url, { method: "HEAD", tls: SELF_SIGNED, signal }).then(
         () => true,
         () => false,
       )
@@ -173,7 +176,7 @@ export interface PreviewServer {
   close(): Promise<void>
 }
 
-const START_ATTEMPTS = 400
+const START_MS = 10_000
 
 function inProcess(
   server: { readonly port: number | undefined; stop(closeActiveConnections?: boolean): Promise<void> },
@@ -346,13 +349,13 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       stderr: "inherit",
     },
   )
-  const attempts = check ? CHECK_START_MS / 25 : START_ATTEMPTS
-  const started = waitFor(localURL(hostname, free, secure), child, attempts).then((answered) =>
+  const startMs = check ? CHECK_START_MS : START_MS
+  const started = waitFor(localURL(hostname, free, secure), child, startMs).then((answered) =>
     answered
       ? undefined
       : child.exitCode !== null || child.signalCode !== null
         ? `the server exited (${child.exitCode ?? child.signalCode}) before it answered`
-        : `the server did not answer within ${(attempts * 25) / 1000} s`,
+        : `the server did not answer within ${startMs / 1000} s`,
   )
   let closing: Promise<void> | undefined
   return {
