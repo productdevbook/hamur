@@ -38,3 +38,65 @@ test('matches public input parts to the elements that wrap their controls', () =
   assert.equal(readWeb(ROOT, 'phone-input')!.parts.get('Search')?.tag, 'hamur-phone-input-input')
   assert.equal(readWeb(ROOT, 'otp-field')!.parts.get('Input')?.tag, 'hamur-otp-field-slot')
 })
+
+test('the manifest includes properties installed by element hooks', () => {
+  for (const id of [
+    'field',
+    'form',
+    'save-bar',
+    'color-picker',
+    'date-picker',
+    'date-range-picker',
+    'month-picker',
+    'month-range-picker',
+    'year-picker',
+    'year-range-picker',
+    'time-picker',
+    'time-range-picker',
+    'week-picker',
+    'tree-select',
+    'cascader',
+  ]) {
+    const parts = readWeb(ROOT, id)!.parts
+    const names = parts.get('Root')!.names
+    assert.ok(
+      names.some((n) => n.kind === 'property' && n.name === 'actionsRef'),
+      id,
+    )
+    if (['field', 'form', 'save-bar'].includes(id)) continue
+    for (const name of [
+      'onOpenChange',
+      'onOpenChangeComplete',
+      'openchange',
+      'default-open',
+      'modal',
+    ])
+      assert.ok(
+        names.some((n) => n.name === name),
+        id + '.' + name,
+      )
+  }
+  for (const part of ['AreaThumb', 'ChannelSliderThumb'])
+    assert.ok(
+      readWeb(ROOT, 'color-picker')!
+        .parts.get(part)!
+        .names.some((n) => n.name === 'getAriaValueText'),
+    )
+})
+
+test('the tree and JSON tree groups have separate tags', () => {
+  for (const id of ['tree', 'json-tree-view', 'tree-select'])
+    assert.equal(readWeb(ROOT, id)!.parts.get('Group')?.tag, 'hamur-' + id + '-group')
+})
+
+test('the color channel input exposes its own properties over the number field', () => {
+  const part = readWeb(ROOT, 'color-picker')!.parts.get('ChannelInput')
+  assert.equal(part?.tag, 'hamur-color-picker-channel-input')
+  assert.deepEqual(part.names.map((n) => n.name).sort(), [
+    'channel',
+    'format',
+    'largeStep',
+    'smallStep',
+    'step',
+  ])
+})

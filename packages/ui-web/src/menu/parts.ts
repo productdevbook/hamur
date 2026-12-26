@@ -4,7 +4,7 @@
  * an indicator's item with its exit transition, the menu or menubar a root is nested in, the
  * filter of the provider around a root, and a menubar's roving focus for its triggers.
  */
-import type { MenuParentLink } from '@hamur/ui-dom/menu'
+import { withMenuFilter, type MenuParentLink } from '@hamur/ui-dom/popups/menuRuntime'
 import { awakeApi } from '@hamur/ui-core/primitive/index'
 import { afterAnimations } from '@hamur/ui-dom/popups/animations'
 import type { MenubarApi } from '@hamur/ui-dom/menubar'
@@ -85,7 +85,7 @@ function filterOf(host: Element) {
   const key = JSON.stringify([value, defaultValue, autoHighlight, String(locale)])
   const kept = providers.get(provider)
   if (kept && kept.key === key && kept.value.filter === filter) return kept.value
-  const next = {
+  const next = withMenuFilter({
     filter,
     value,
     defaultValue,
@@ -97,7 +97,7 @@ function filterOf(host: Element) {
         new CustomEvent('valuechange', { detail: { value: text, details }, composed: true }),
       )
     },
-  }
+  })
   providers.set(provider, { key, value: next })
   return next
 }

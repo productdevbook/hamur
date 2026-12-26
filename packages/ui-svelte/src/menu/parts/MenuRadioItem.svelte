@@ -4,7 +4,7 @@
   import { useMenuRadioItem } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuRadioItemProps } from '../types'
 
   let { ref = $bindable(null), label, disabled, closeOnClick, nativeButton, value, ...rest }: MenuRadioItemProps & Partial<Omit<SlotPropsOf<typeof primitive, 'radioItem'>, 'key' | 'filterGroup' | 'group'>> = $props()

@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { contextMenuPrimitive } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive } from '@hamur/ui-dom/menu-base'
 import { usePart } from '../../internals/primitive'
 import { MenuInstanceContext } from '../../menu/root/MenuRoot'
 import type { BaseUIComponentProps } from '../../internals/types'

@@ -626,6 +626,7 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'wheel-picker-column': { root: 'hamur-wheel-picker-column', parts: 'hamur-wheel-picker' },
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
+  'json-tree-view-group': { root: 'hamur-json-tree-view-group', parts: 'hamur-json-tree-view-group' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
   'announcement-banner-item': {
     root: 'hamur-announcement-banner-item',
@@ -11414,7 +11415,8 @@ const SHARED_MODULES: Record<
     // Its root's elements are defined first, in the same module.
     webModule: 'src/accordion/index.ts',
   },
-  'context-menu': { module: 'menu', tags: 'contextMenuTags', types: 'context-menu' },
+  menu: { module: 'menu-base' },
+  'context-menu': { module: 'menu-base', tags: 'contextMenuTags', types: 'context-menu' },
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
@@ -11706,6 +11708,10 @@ const targetOf = (id: string) =>
   (BUILT_IN as readonly string[]).includes(id)
     ? builtIn(id as (typeof BUILT_IN)[number])
     : component(id)
+
+export async function componentTarget(id: string) {
+  return targets.has(id) ? targetOf(id) : undefined
+}
 
 const OXFMT = JSON.parse(readFileSync(resolve(ROOT, 'scripts/ui/oxfmt.config.json'), 'utf8'))
 

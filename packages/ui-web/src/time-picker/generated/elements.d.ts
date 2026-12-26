@@ -4,7 +4,12 @@ import type { timePickerPrimitive as primitive } from '@hamur/ui-dom/time-picker
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-time-picker': RootElement<typeof primitive>
+    'hamur-time-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-time-picker-preset': PartElementOf<typeof primitive, 'preset'>
     'hamur-time-picker-list': PartElementOf<typeof primitive, 'list'>
     'hamur-time-picker-option': PartElementOf<typeof primitive, 'option'>

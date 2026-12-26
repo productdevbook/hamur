@@ -5462,12 +5462,6 @@
   "otherExports": [],
   "parity": [
     {
-      "id": "vue:Popup:initialFocus:extra",
-      "message": "vue Popup declares `initialFocus`, which React does not",
-      "allowed": "The docs read the slot's descriptors; the Vue Popup leaves `initialFocus` out of its declared props (`hiddenPopupProps`), as upstream's type does.",
-      "tracked": null
-    },
-    {
       "id": "web:Popup:initialFocus:extra",
       "message": "web Popup declares `initialFocus`, which React does not",
       "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",

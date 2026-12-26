@@ -4,7 +4,12 @@ import type { timeRangePickerPrimitive as primitive } from '@hamur/ui-dom/time-r
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-time-range-picker': RootElement<typeof primitive>
+    'hamur-time-range-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-time-range-picker-control': PartElementOf<typeof primitive, 'control'>
     'hamur-time-range-picker-separator': PartElementOf<typeof primitive, 'separator'>
     'hamur-time-range-picker-clear': PartElementOf<typeof primitive, 'clear'>

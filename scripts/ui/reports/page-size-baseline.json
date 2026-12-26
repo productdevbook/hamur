@@ -73,8 +73,8 @@
           "gzip": 204834
         },
         "ceiling": {
-          "min": 826431,
-          "gzip": 228787
+          "min": 842789,
+          "gzip": 231520
         }
       }
     },
@@ -137,8 +137,8 @@
           "gzip": 216668
         },
         "ceiling": {
-          "min": 994674,
-          "gzip": 242061
+          "min": 1012509,
+          "gzip": 244879
         }
       }
     },
@@ -169,8 +169,8 @@
           "gzip": 203219
         },
         "ceiling": {
-          "min": 822795,
-          "gzip": 225314
+          "min": 829747,
+          "gzip": 227747
         }
       }
     }
@@ -329,6 +329,27 @@
       "set": "form",
       "from": 112433,
       "to": 114227
+    },
+    {
+      "decision": "819",
+      "column": "vue",
+      "set": "page",
+      "from": 228787,
+      "to": 231520
+    },
+    {
+      "decision": "819",
+      "column": "angular",
+      "set": "page",
+      "from": 242061,
+      "to": 244879
+    },
+    {
+      "decision": "819",
+      "column": "solid",
+      "set": "page",
+      "from": 225314,
+      "to": 227747
     }
   ]
 }

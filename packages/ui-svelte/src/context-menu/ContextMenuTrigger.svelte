@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { contextMenuPrimitive } from '@hamur/ui-dom/menu'
+  import { contextMenuPrimitive } from '@hamur/ui-dom/menu-base'
   import Part from '../internals/Part.svelte'
   import { usePart } from '../internals/primitive.svelte'
   import { requireContextMenu } from '../menu/menuParts.svelte'

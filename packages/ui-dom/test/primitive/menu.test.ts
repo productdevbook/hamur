@@ -28,6 +28,12 @@ describe('Menu through bindPart', () => {
     vi.unstubAllGlobals()
   })
 
+  it('shares both primitive identities with the provider entry', async () => {
+    const base = await import('../../src/menu-base')
+    expect(base.menuPrimitive).toBe(s.menuPrimitive)
+    expect(base.contextMenuPrimitive).toBe(s.contextMenuPrimitive)
+  })
+
   const create = (options: Record<string, unknown> = {}, primitive = s.menuPrimitive) => {
     const instance = s.kernel.createInstance(primitive, { host: s.testHost.host(), options })
     instance.hydrated()

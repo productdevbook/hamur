@@ -4,7 +4,9 @@ import type { saveBarPrimitive as primitive } from '@hamur/ui-dom/save-bar'
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-save-bar': RootElement<typeof primitive>
+    'hamur-save-bar': RootElement<typeof primitive> & {
+      actionsRef?: { current: import('@hamur/ui-core').SaveBarActions | null }
+    }
     'hamur-save-bar-bar': PartElementOf<typeof primitive, 'bar'>
     'hamur-save-bar-status': PartElementOf<typeof primitive, 'status'>
     'hamur-save-bar-save': PartElementOf<typeof primitive, 'save'>

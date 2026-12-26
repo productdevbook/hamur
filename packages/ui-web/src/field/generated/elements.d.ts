@@ -4,7 +4,9 @@ import type { fieldPrimitive as primitive } from '@hamur/ui-dom/field'
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-field': RootElement<typeof primitive>
+    'hamur-field': RootElement<typeof primitive> & {
+      actionsRef?: { current: Pick<import('@hamur/ui-dom/field').FieldApi, 'validate'> | null }
+    }
     'hamur-field-label': PartElementOf<typeof primitive, 'label'>
     'hamur-field-description': PartElementOf<typeof primitive, 'description'>
     'hamur-field-error': PartElementOf<typeof primitive, 'error'>

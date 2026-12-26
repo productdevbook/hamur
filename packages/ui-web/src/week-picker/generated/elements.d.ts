@@ -4,7 +4,12 @@ import type { weekPickerPrimitive as primitive } from '@hamur/ui-dom/week-picker
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-week-picker': RootElement<typeof primitive>
+    'hamur-week-picker': RootElement<typeof primitive> & {
+      open?: boolean
+      onOpenChange?: (open: boolean, details: import('@hamur/ui-core').ChangeEventDetails) => void
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: { current: { close(): void; unmount(): void } | null }
+    }
     'hamur-week-picker-value': PartElementOf<typeof primitive, 'value'>
   }
 }

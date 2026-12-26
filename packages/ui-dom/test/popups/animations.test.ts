@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAnimationsFinished } from '../../src/popups/animations'
+import { afterAnimations, createAnimationsFinished } from '../../src/popups/animations'
 
 const flags = globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,6 +20,16 @@ function animated() {
   play()
   return { element, play, finish: () => finish(), replace: () => replace(new Error('canceled')) }
 }
+
+it('owns only the observer while waiting for the starting style', () => {
+  const { element } = animated()
+  element.setAttribute('data-starting-style', '')
+  const controller = new AbortController()
+  const listen = vi.spyOn(controller.signal, 'addEventListener')
+  afterAnimations(element, true, vi.fn(), controller.signal)
+  controller.abort()
+  expect(listen).toHaveBeenCalledTimes(1)
+})
 
 describe('createAnimationsFinished', () => {
   const disabled = flags.BASE_UI_ANIMATIONS_DISABLED

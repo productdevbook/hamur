@@ -4,7 +4,7 @@
   import { useMenuItem } from '../menuParts.svelte'
   import { usePart } from '../../internals/primitive.svelte'
   import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'
-  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu'
+  import type { menuPrimitive as primitive } from '@hamur/ui-dom/menu-base'
   import type { MenuItemProps } from '../types'
 
   let { ref = $bindable(null), label, disabled, closeOnClick, nativeButton, ...rest }: MenuItemProps & Partial<Omit<SlotPropsOf<typeof primitive, 'item'>, 'key' | 'filterGroup'>> = $props()

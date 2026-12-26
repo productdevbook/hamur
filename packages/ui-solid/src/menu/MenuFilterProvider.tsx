@@ -1,3 +1,4 @@
+import { withMenuFilter } from '@hamur/ui-dom/popups/menuRuntime'
 import { createComponent, createMemo } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
@@ -46,17 +47,7 @@ const same = (a: MenuFilterOptions, b: MenuFilterOptions) =>
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
  */
 export function MenuFilterProvider(props: MenuFilterProviderProps): JSX.Element {
-  const options = createMemo<MenuFilterOptions>(
-    () => ({
-      filter: props.filter,
-      value: props.value,
-      defaultValue: props.defaultValue,
-      onValueChange: props.onValueChange,
-      autoHighlight: props.autoHighlight,
-      locale: props.locale,
-    }),
-    { equals: same },
-  )
+  const options = createMemo<MenuFilterOptions>(() => withMenuFilter(props), { equals: same })
   return createComponent(MenuFilterProviderContext, {
     value: { options },
     get children() {

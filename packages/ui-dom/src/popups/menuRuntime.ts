@@ -86,7 +86,7 @@ import {
 import { getMaxListIndex, getMinListIndex } from './listIndex'
 import { createPopupPositioner } from './popupPositioner'
 import { createPositionerViewport } from './popupPositionerViewport'
-import type { Cleanup, PopupKernel, PopupPart, PopupRenderer } from './popupRuntime'
+import type { Cleanup, Effects, PopupKernel, PopupPart, PopupRenderer } from './popupRuntime'
 import type { AnyInstance } from '@hamur/ui-core'
 import { createClickTriggers } from './popupTrigger'
 import { placeTriggerGuardAfterPortalNode } from './portalOwner'
@@ -380,6 +380,7 @@ export function createMenuRuntime(
     pointerModality: false,
     /** A screen reader's press opened the menu: it focuses the first item (`checkVirtualPointer`). */
     virtualOpen: false,
+    virtualPress: false,
   }
   // `useListNavigation`'s `checkVirtualPointer` and `checkVirtualMouse` on a trigger.
   const checkVirtualPress = (type: string, event: Event) => {
@@ -554,7 +555,7 @@ export function createMenuRuntime(
     const item = itemOf(value)
     if (filterable()) {
       kernel.set('highlightedId', item?.element.id || undefined)
-      syncInputState()
+      filtering!.syncInputState()
       if (cause.reason === 'keyboard') {
         item?.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       }
@@ -599,7 +600,7 @@ export function createMenuRuntime(
     const key = part.props.key as string
     const entry: RegisteredItem = { element, kind: kindOf, props: () => part.props }
     local.items.set(key, entry)
-    const release = registerFilterItem(key, element, part, retain)
+    const release = filtering?.registerFilterItem(key, element, part, retain)
     const unregister = listbox().registerItem(element, () => ({
       value: part.props.key,
       // A disabled item is still highlighted and announced: only its press does nothing. A
@@ -609,8 +610,8 @@ export function createMenuRuntime(
     }))
     // The query ran when the item registered with it, before the engine knew the element: an
     // auto highlight needs the element to land on.
-    if (filterable()) runFilter()
-    filterItemsChanged()
+    filtering?.runFilter()
+    filtering?.filterItemsChanged()
     resyncHighlight()
     // Without a popup there is no focus manager: a keyboard open focuses the first item here.
     if (store.state.keyboardOpen && store.select('open') && !store.state.popupElement) {
@@ -623,11 +624,12 @@ export function createMenuRuntime(
       const highlighted = listbox().highlightedElement === element
       unregister()
       if (local.items.get(key) === entry) local.items.delete(key)
-      release()
-      if (!filterItems.has(key)) childrenTexts.delete(key)
+      release?.()
+      if (!filtering?.filterItems.has(key)) filtering?.childrenTexts.delete(key)
       // The engine forgets an unbound highlighted item without reporting it.
-      if (highlighted && filterable() && !visibleElements().length) clearHighlight()
-      filterItemsChanged()
+      if (highlighted && filterable() && !filtering!.visibleElements().length)
+        filtering!.clearHighlight()
+      filtering?.filterItemsChanged()
     }
   }
   const findItemElement = (target: HTMLElement) => {
@@ -667,7 +669,7 @@ export function createMenuRuntime(
           if (filterable()) {
             // Typing ends pointer modality: a result change that moves the highlighted item out
             // from under a resting pointer keeps the highlight (`useListNavigation`).
-            if (autoHighlight() !== 'always' && local.pointerModality) clearHighlight()
+            if (autoHighlight() !== 'always' && local.pointerModality) filtering!.clearHighlight()
           } else {
             engine.leave({ reason: 'pointer', event })
             store.state.popupElement?.focus({ preventScroll: true })
@@ -705,210 +707,10 @@ export function createMenuRuntime(
     treeRoot().events.emit('close', { domEvent: event, reason: REASONS.itemPress })
   }
 
-  // Filtering (`filter`, `Menu.FilterProvider`): the input holds real focus while the list is
-  // navigated virtually (`aria-activedescendant`), and the query hides the items it does not
-  // match. The filter engine (`FilterDropdownController`) works on positions in the list of the
-  // visible items, which the runtime maps to the listbox engine's highlight.
   const filterOptions = () => options().filter as MenuFilterOptions | undefined
   const filterable = () => filterOptions() != null
   const autoHighlight = () => filterOptions()?.autoHighlight ?? false
   const inputRef = { current: null as HTMLElement | null }
-  const filterItems = new Map<string, FilterEntry>()
-  const filterGroups = new Map<string, { group: () => string | undefined }>()
-  const filterState = {
-    value: filterOptions()?.defaultValue ?? '',
-    closeQuery: null as string | null,
-    composing: null as string | null,
-    pendingIndex: null as number | null,
-    pendingReason: 'none' as ListboxHighlightCause['reason'],
-    previousItems: null as HTMLElement[] | null,
-    inputFocusVisible: false,
-    keyboardModality: false,
-    virtualPress: false,
-    /** Whether the items a popup mounts with have registered (`FilterDropdownEmpty`'s `ready`). */
-    emptyReady: false,
-  }
-  effects.add(
-    () => [store.state.popupElement],
-    () => {
-      if (!store.state.popupElement) {
-        filterState.emptyReady = false
-        return
-      }
-      queueMicrotask(() => {
-        if (filterState.emptyReady || !store.state.popupElement) return
-        filterState.emptyReady = true
-        syncEmpty()
-      })
-    },
-  )
-  if (process.env.NODE_ENV !== 'production') {
-    effects.add(
-      () => [store.select('open'), store.state.popupElement],
-      () => {
-        if (!filterable() || !store.select('open') || !store.state.popupElement) return
-        // The parts inside the popup bind after it.
-        queueMicrotask(() => {
-          if (store.select('open') && store.state.popupElement && !inputRef.current) {
-            warn(MENU_FILTER_MISSING_INPUT_WARNING)
-          }
-        })
-      },
-    )
-  }
-  const visibility = {
-    state: { visibleItemIds: null, registeredItemCount: 0 } as FilterDropdownState,
-    set<K extends keyof FilterDropdownState>(key: K, value: FilterDropdownState[K]) {
-      visibility.state = { ...visibility.state, [key]: value }
-      if (key === 'visibleItemIds') publishHidden()
-    },
-  }
-  const filterController = new FilterDropdownController(visibility)
-  const isHiddenKey = (key: string) => {
-    const ids = visibility.state.visibleItemIds
-    const entry = filterItems.get(key)
-    return ids !== null && entry != null && !ids.has(entry.id)
-  }
-  /** The bound items the query keeps, in document order. */
-  const visibleItems = () =>
-    listbox()
-      .getOrderedItems()
-      .filter((item) => !isHiddenKey(item.getMeta().value as string))
-  const visibleElements = () => visibleItems().map((item) => item.element)
-  const filterValue = () => {
-    const given = filterOptions()?.value
-    return given !== undefined ? given : filterState.value
-  }
-  const filterQuery = () =>
-    FilterDropdownCloseQuery.resolve(
-      Boolean(store.select('open')),
-      filterState.closeQuery,
-      filterValue(),
-    )
-
-  function publishHidden() {
-    const hidden = [...filterItems.keys()].filter(isHiddenKey)
-    const hiddenGroup = (key: string, seen: Set<string>): boolean => {
-      if (visibility.state.visibleItemIds === null || seen.has(key)) return false
-      seen.add(key)
-      let members = 0
-      for (const [itemKey, entry] of filterItems) {
-        if (entry.group() !== key) continue
-        members += 1
-        if (!isHiddenKey(itemKey) || entry.retain()) return false
-      }
-      for (const [groupKey, group] of filterGroups) {
-        if (group.group() !== key) continue
-        members += 1
-        if (!hiddenGroup(groupKey, seen)) return false
-      }
-      return members > 0
-    }
-    kernel.instance.batch(() => {
-      kernel.set('hidden', hidden)
-      kernel.set(
-        'hiddenGroups',
-        [...filterGroups.keys()].filter((key) => hiddenGroup(key, new Set())),
-      )
-    })
-  }
-
-  function syncEmpty() {
-    if (!filterable()) return
-    const { visibleItemIds, registeredItemCount } = visibility.state
-    kernel.set(
-      'empty',
-      filterState.emptyReady &&
-        (visibleItemIds === null ? registeredItemCount === 0 : visibleItemIds.size === 0),
-    )
-  }
-
-  function syncInputState() {
-    const highlightedId = (kernel.instance.state as Props).highlightedId as string | undefined
-    kernel.set(
-      'inputHighlighted',
-      isFilterInputHighlighted(
-        filterState.inputFocusVisible,
-        filterState.keyboardModality,
-        highlightedId,
-      ),
-    )
-  }
-
-  function syncFilterValue() {
-    if (!filterable()) return
-    const query = filterQuery()
-    const text = filterState.composing ?? query
-    kernel.instance.batch(() => {
-      kernel.set('filterValue', query)
-      kernel.set('inputValue', text)
-    })
-    const input = inputRef.current as HTMLInputElement | null
-    if (input && input.value !== text) input.value = text
-  }
-
-  /** The highlighted position among the visible items, `null` when none. */
-  function getActiveIndex() {
-    if (filterState.pendingIndex != null) return filterState.pendingIndex
-    const element = listbox().highlightedElement
-    if (!element) return null
-    const index = visibleElements().indexOf(element)
-    return index === -1 ? null : index
-  }
-
-  function clearHighlight(reason: ListboxHighlightCause['reason'] = 'none', event?: Event) {
-    filterState.pendingIndex = null
-    listbox().leave({ reason, event })
-    if ((kernel.instance.state as Props).highlighted != null) {
-      kernel.set('highlighted', undefined)
-      onHighlight(null, { reason, event })
-    }
-  }
-
-  /**
-   * Highlights the visible item at `index`, `null` clearing the highlight. An item the query
-   * just let through is not bound yet: the move waits until every visible item is.
-   */
-  function highlightAt(
-    index: number | null,
-    reason: ListboxHighlightCause['reason'] = 'none',
-    event?: Event,
-  ) {
-    if (index == null) {
-      clearHighlight(reason, event)
-      return
-    }
-    filterState.pendingIndex = index
-    filterState.pendingReason = reason
-    resolvePending(event)
-  }
-
-  let pendingCheck = false
-  function resolvePending(event?: Event, force = false) {
-    const index = filterState.pendingIndex
-    if (index == null) return
-    const waiting = [...filterItems.entries()].some(
-      ([key, entry]) => entry.element == null && !isHiddenKey(key),
-    )
-    if (waiting && !force) {
-      if (!pendingCheck) {
-        pendingCheck = true
-        queueMicrotask(() => {
-          pendingCheck = false
-          resolvePending(undefined, true)
-        })
-      }
-      return
-    }
-    filterState.pendingIndex = null
-    const target = visibleElements()[index]
-    if (!target) {
-      clearHighlight()
-      return
-    }
-    highlightElement(target, filterState.pendingReason, event)
-  }
-
   function highlightElement(
     element: HTMLElement,
     reason: ListboxHighlightCause['reason'] = 'none',
@@ -919,160 +721,6 @@ export function createMenuRuntime(
     if (index !== -1) engine.highlight(index, reason, event)
   }
 
-  function runFilter(event?: Event) {
-    const filter = filterOptions()
-    if (!filter) return
-    // Resolved once the result is published: an index names a position among the new matches.
-    let pending: [number | null] | undefined
-    filterController.run({
-      open: Boolean(store.select('open')),
-      query: filterQuery(),
-      value: filterValue(),
-      filter: filter.filter,
-      locale: filter.locale,
-      autoHighlight: autoHighlight(),
-      getActiveIndex,
-      setActiveIndex: (index) => {
-        pending = [index]
-      },
-    })
-    publishHidden()
-    if (pending) highlightAt(pending[0], 'none', event)
-    syncEmpty()
-  }
-
-  /** A change of the bound items after they first registered (`MenuFilterItemsTracker`). */
-  function filterItemsChanged() {
-    if (!filterable()) return
-    const items = visibleElements()
-    const previous = filterState.previousItems
-    filterState.previousItems = items
-    resolvePending()
-    if (previous === null || filterState.pendingIndex != null) return
-    if (previous.length === items.length && items.every((item, i) => item === previous[i])) return
-    filterController.handleItemsChange(previous, items, {
-      getActiveIndex,
-      setActiveIndex: (index) => highlightAt(index),
-      autoHighlightEnabled: isAutoHighlightEnabled(
-        Boolean(store.select('open')),
-        autoHighlight(),
-        filterQuery().trim(),
-      ),
-    })
-  }
-
-  /** Registers an item, or a submenu trigger of this menu's list, with the query. */
-  const childrenTexts = new Map<string, string>()
-  function registerFilterItem(
-    key: string,
-    element: HTMLElement,
-    part: PopupPart,
-    retain: () => boolean,
-  ) {
-    if (!filterable()) return () => {}
-    let entry = filterItems.get(key)
-    if (!entry) {
-      const created: FilterEntry = {
-        id: Symbol('menu-filter-item'),
-        element,
-        text: undefined,
-        group: () => part.props.filterGroup as string | undefined,
-        retain,
-        release: () => {},
-      }
-      created.release = filterController.registerItem(created.id, {
-        getText: () => {
-          const label = part.props.label as string | undefined
-          if (label != null) return label
-          if (created.element) created.text = created.element.textContent ?? ''
-          return created.text
-        },
-      })
-      filterItems.set(key, created)
-      entry = created
-    }
-    const current = entry
-    current.element = element
-    current.group = () => part.props.filterGroup as string | undefined
-    current.retain = retain
-    current.text = (part.props.label as string | undefined) ?? element.textContent ?? ''
-    runFilter()
-    const stop = part.watchProps?.(() => {
-      const text = (part.props.label as string | undefined) ?? element.textContent ?? ''
-      if (text !== current.text) {
-        current.text = text
-        runFilter()
-      }
-    })
-    return () => {
-      stop?.()
-      if (filterItems.get(key) !== current) return
-      current.element = null
-      // A query hides the item: it stays registered, with its text, to show again.
-      if (!isHiddenKey(key)) {
-        filterItems.delete(key)
-        current.release()
-        runFilter()
-      }
-    }
-  }
-
-  function bindGroup(_: Element, part: PopupPart) {
-    const key = part.props.key as string
-    const entry = { group: () => part.props.filterGroup as string | undefined }
-    filterGroups.set(key, entry)
-    publishHidden()
-    return () => {
-      if (filterGroups.get(key) === entry) filterGroups.delete(key)
-      publishHidden()
-    }
-  }
-
-  function changeFilterValue(next: string, details: FilterDropdownChangeEventDetails) {
-    const filter = filterOptions()
-    if (!filter) return
-    filter.onValueChange?.(next, details)
-    if (!details.isCanceled && filter.value === undefined) filterState.value = next
-    filterController.handleValueChange(details, autoHighlight(), (index) => highlightAt(index))
-    syncFilterValue()
-    runFilter(details.event)
-  }
-
-  const closeQuery = new FilterDropdownCloseQuery(
-    Boolean(store.select('open')),
-    (query) => {
-      filterState.closeQuery = query
-    },
-    () => filterState.closeQuery,
-  )
-
-  const inputController = new FilterDropdownInputController(
-    () => ({
-      open: Boolean(store.select('open')),
-      autoHighlight: autoHighlight(),
-      focusOwnerRef: inputRef,
-      listRef: {
-        get current() {
-          return visibleElements()
-        },
-      },
-      setInputFocusVisible(visible) {
-        filterState.inputFocusVisible = visible
-        syncInputState()
-      },
-      setKeyboardModality(keyboardModality) {
-        filterState.keyboardModality = keyboardModality
-        syncInputState()
-      },
-      setActiveIndex: (index) => highlightAt(index),
-      onValueChange: changeFilterValue,
-    }),
-    (composing) => {
-      filterState.composing = composing
-      syncFilterValue()
-    },
-  )
-
   /** The menu store as the filter's helpers read it: positions over the visible items. */
   const filterStore: MenuFilterStore = {
     state: {
@@ -1080,7 +728,7 @@ export function createMenuRuntime(
         return listbox().highlightedElement ?? undefined
       },
       get activeIndex() {
-        return getActiveIndex()
+        return filtering ? filtering.getActiveIndex() : listbox().highlightedIndex
       },
       get parent() {
         return parent
@@ -1089,7 +737,7 @@ export function createMenuRuntime(
         return store.state.activeTriggerElement
       },
       inputProps: {
-        onKeyDown: (event: KeyEventLike) => navigateFromInput(event),
+        onKeyDown: (event: KeyEventLike) => filtering?.navigateFromInput(event),
       },
     },
     select: (key: string, ...args: any[]) =>
@@ -1098,7 +746,11 @@ export function createMenuRuntime(
         : (store.select as (key: string, ...args: any[]) => any)(key, ...args),
     set: (key: string, value: unknown) => store.set(key as never, value as never),
     setOpen: (open, details) => store.setOpen(open, details),
-    setActiveIndex: (index, reason, event) => highlightAt(index, causeOf(reason), event),
+    setActiveIndex: (index, reason, event) => {
+      if (filtering) filtering.highlightAt(index, causeOf(reason), event)
+      else if (index == null) listbox().leave({ reason: causeOf(reason), event })
+      else listbox().highlight(index, causeOf(reason), event)
+    },
     highlightItem: (element, reason, event) => {
       if (!element) return
       highlightElement(element as HTMLElement, causeOf(reason), event)
@@ -1106,204 +758,24 @@ export function createMenuRuntime(
     context: {
       itemDomElements: {
         get current() {
-          return visibleElements()
+          return (
+            filtering?.visibleElements() ??
+            listbox()
+              .getOrderedItems()
+              .map((entry) => entry.element)
+          )
         },
       },
       virtualFocusRef: inputRef,
       popupRef: store.context.popupRef,
       triggerElements: store.context.triggerElements,
       get virtualPress() {
-        return filterState.virtualPress
+        return local.virtualPress
       },
       set virtualPress(value: boolean | undefined) {
-        filterState.virtualPress = Boolean(value)
+        local.virtualPress = Boolean(value)
       },
     },
-  }
-
-  /** The keys the input hands to the list (`useListNavigation`'s reference handler). */
-  function navigateFromInput(event: KeyEventLike) {
-    const engine = listbox()
-    const native = (event.nativeEvent ?? event) as unknown as KeyboardEvent
-    if (event.key.length === 1) return
-    engine.onKeyDown(native)
-    const highlighted = engine.highlightedElement
-    if (native.defaultPrevented && highlighted) {
-      highlighted.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    }
-  }
-
-  const filterKeyDown = (event: KeyEventLike) =>
-    handleMenuFilterKeyDown(event, {
-      store: filterStore,
-      orientation: options().orientation ?? 'vertical',
-      rtl: Boolean(renderer().rtl),
-      hasValue: filterQuery() !== '',
-      getSubmenuReturnElement: submenuFilter ? submenuFilter.handleReturnFocus : undefined,
-    })
-
-  const popupInteraction = new MenuFilterPopupInteraction(() => ({
-    open: Boolean(store.select('open')),
-    focusOwnerRef: inputRef,
-    orientation: options().orientation ?? 'vertical',
-    rtl: Boolean(renderer().rtl),
-  }))
-
-  // A filterable submenu: its navigation between the parent's list and its own input.
-  const submenuFilter =
-    parentRuntime && filterable()
-      ? new MenuFilterSubmenu(() => ({
-          store: filterStore,
-          parentStore: parentRuntime.filterStore,
-          parentVirtualFocus: parentRuntime.filterable(),
-          parentAllowEscape:
-            parentRuntime.filterable() && !(parentRuntime.options().filter?.autoHighlight ?? false),
-          parentOrientation: parentRuntime.options().orientation ?? 'vertical',
-          parentLoopFocus: parentRuntime.options().loopFocus ?? true,
-          orientation: options().orientation ?? 'vertical',
-          rtl: Boolean(renderer().rtl),
-        }))
-      : null
-  // A plain submenu of a filterable parent hands focus and the highlight back to its input.
-  const parentHandoff =
-    parentRuntime && !filterable()
-      ? new VirtualFocusParentHandoff(() => ({
-          store: filterStore,
-          parentStore: parentRuntime.filterable() ? parentRuntime.filterStore : null,
-          virtualFocus: false,
-        }))
-      : null
-  const submenuTriggerFilter =
-    parentRuntime != null ? new MenuFilterSubmenuTriggerProps(() => ({ store: filterStore })) : null
-  if (submenuFilter) {
-    const setOpen = store.setOpen
-    store.setOpen = (open: boolean, details: any) => {
-      const was = Boolean(store.select('open'))
-      setOpen(open, details)
-      if (!details.isCanceled && was !== open) submenuFilter.handleOpenChange(open, details)
-    }
-  }
-
-  if (filterable()) {
-    store.context.virtualFocusRef = inputRef
-    effects.add(
-      () => [store.select('open'), store.state.mounted, filterValue()],
-      () => {
-        closeQuery.sync(
-          Boolean(store.select('open')),
-          Boolean(store.state.mounted),
-          filterValue(),
-          changeFilterValue,
-        )
-        syncFilterValue()
-        runFilter()
-      },
-    )
-    effects.add(
-      () => [store.state.keyboardOpen],
-      () => {
-        filterState.inputFocusVisible = Boolean(store.state.keyboardOpen)
-        filterState.keyboardModality = Boolean(store.state.keyboardOpen)
-        syncInputState()
-      },
-    )
-    effects.add(
-      () => [store.select('open')],
-      () => {
-        if (!store.select('open') && store.state.keyboardOpen) store.set('keyboardOpen', false)
-      },
-    )
-    if (submenuFilter) {
-      effects.add(
-        () => [store.state.mounted],
-        () => submenuFilter.syncMounted(Boolean(store.state.mounted)),
-      )
-    }
-    // A controlled query follows the option.
-    const stopValue = kernel.instance.watch((tracker) => {
-      const filter = (kernel.instance.view(tracker).options as Props).filter as
-        | MenuFilterOptions
-        | undefined
-      void filter?.value
-      void filter?.filter
-      void filter?.locale
-      syncFilterValue()
-      runFilter()
-    })
-    effects.add(
-      () => [],
-      () => () => {
-        stopValue()
-        closeQuery.dispose(filterValue(), changeFilterValue)
-      },
-    )
-  }
-  if (parentHandoff) {
-    effects.add(
-      () => [store.select('open')],
-      () => parentHandoff.syncOpen(Boolean(store.select('open'))),
-    )
-  }
-
-  function bindInput(element: HTMLInputElement) {
-    inputRef.current = element
-    inputController.attach(element)
-    kernel.set('inputFocused', activeElement(element.ownerDocument) === element)
-    syncFilterValue()
-    // React's `onChange` also follows a `change` event that carries a new value.
-    const onChange = (event: Event) => {
-      if (filterable() && element.value !== (filterState.composing ?? filterQuery())) {
-        inputController.props.onChange(event)
-      }
-    }
-    element.addEventListener('change', onChange)
-    return () => {
-      element.removeEventListener('change', onChange)
-      // A replacement input bound first (a keyed remount) owns the focus state.
-      if (inputRef.current !== element) return
-      inputRef.current = null
-      kernel.set('inputFocused', false)
-    }
-  }
-
-  function inputEvent(type: string, event: Event) {
-    if (!filterable()) return
-    const handlers = inputController.props
-    switch (type) {
-      case 'keydown':
-        local.pointerModality = false
-        handlers.onKeyDown()
-        filterKeyDown(event as unknown as KeyEventLike)
-        break
-      case 'input':
-        handlers.onChange(event)
-        // A change the popup refused (it is closing) leaves the typed text in the element.
-        syncFilterValue()
-        break
-      case 'compositionstart':
-        handlers.onCompositionStart(event)
-        break
-      case 'compositionend':
-        handlers.onCompositionEnd(event)
-        break
-      case 'pointerdown':
-        handlers.onPointerDown()
-        break
-      case 'mouseenter':
-        handlers.onMouseEnter(event)
-        break
-      case 'focus':
-        kernel.set('inputFocused', true)
-        handlers.onFocus(event)
-        break
-      case 'blur':
-        // A replaced input's blur may arrive after its replacement took the focus.
-        if (inputRef.current && event.target !== inputRef.current) break
-        kernel.set('inputFocused', false)
-        handlers.onBlur()
-        break
-      default:
-    }
   }
 
   let listElement: HTMLElement | null = null
@@ -1314,8 +786,8 @@ export function createMenuRuntime(
     // A reorder moves the bound items without binding or releasing any, which `filterItemsChanged`
     // would not hear of.
     const observer =
-      typeof MutationObserver === 'function'
-        ? new MutationObserver(() => filterItemsChanged())
+      filterable() && typeof MutationObserver === 'function'
+        ? new MutationObserver(() => filtering?.filterItemsChanged())
         : null
     observer?.observe(element, { childList: true, subtree: true })
     return () => {
@@ -1327,81 +799,28 @@ export function createMenuRuntime(
     }
   }
 
-  function setKeyboardModality(value: boolean) {
-    filterState.keyboardModality = value
-    syncInputState()
-  }
-
-  function listEvent(type: string, event: Event) {
-    if (!filterable()) return
-    switch (type) {
-      case 'keydown':
-        if (isNativeInputArrow(event as KeyboardEvent)) return
-        handleMenuFilterListKeyDown(event as unknown as KeyEventLike, {
-          store: filterStore,
-          focusOwnerRef: inputRef,
-          orientation: options().orientation ?? 'vertical',
-          rtl: Boolean(renderer().rtl),
-          loopFocus: options().loopFocus ?? true,
-          allowEscape: !autoHighlight(),
-          handleInputKeyDown: filterKeyDown,
-        })
-        break
-      case 'focus':
-        getFilterDropdownListProps({ focusOwnerRef: inputRef, setKeyboardModality }).onFocus(event)
-        break
-      default:
-        setKeyboardModality(false)
-    }
-  }
-
-  function clearPress(props: Props, event: Event) {
-    if (props.disabled || store.select('disabled')) return
-    changeFilterValue('', createChangeEventDetails(REASONS.clearPress, event) as never)
-    inputRef.current?.focus({ preventScroll: true })
-  }
-
-  /** The popup's handlers while the menu filters (`MenuFilterPopupInteraction`). */
-  function filterPopupEvent(type: string, event: Event) {
-    const props = popupInteraction.props
-    const synthetic = {
-      nativeEvent: event,
-      type: event.type,
-      key: (event as KeyboardEvent).key,
-      currentTarget: store.state.popupElement,
-      relatedTarget: (event as MouseEvent).relatedTarget,
-      pointerType: (event as PointerEvent).pointerType,
-      preventDefault: () => event.preventDefault(),
-      stopPropagation: () => event.stopPropagation(),
-    } as any
-    switch (type) {
-      case 'mousedown':
-        props.onMouseDown(synthetic)
-        break
-      case 'pointerdown':
-        props.onPointerDown(synthetic)
-        break
-      case 'pointerover':
-        props.onPointerOver(synthetic)
-        break
-      case 'pointermove':
-        props.onPointerMove(synthetic)
-        break
-      case 'mousemove':
-        props.onMouseMove(synthetic)
-        break
-      case 'mouseover':
-        props.onMouseOver(synthetic)
-        break
-      case 'focusin':
-        props.onFocus(synthetic)
-        break
-      case 'keydown':
-        props.onKeyDown(synthetic)
-        break
-      default:
-    }
-  }
+  const provider = filterOptions() ?? parentRuntime?.options().filter
+  const factory: typeof createMenuFiltering | undefined =
+    provider && (provider.createFiltering ?? directFilter)
+  const filtering = factory?.({
+    kernel,
+    store,
+    effects,
+    options,
+    renderer,
+    parent,
+    parentRuntime,
+    local,
+    listbox,
+    filterOptions,
+    filterable,
+    autoHighlight,
+    inputRef,
+    filterStore,
+    onHighlight,
+    highlightElement,
+  })
+  const { submenuFilter, parentHandoff, submenuTriggerFilter } = filtering ?? {}
 
   // The checked items: checkbox items by their own value, radio items by their group's.
   const isChecked = (key: string) => {
@@ -1420,21 +839,13 @@ export function createMenuRuntime(
     const all = [...local.checkboxes.keys(), ...local.radios.keys()]
     if (all.some((key) => current?.has(key) !== keys.includes(key))) kernel.set('checked', keys)
   }
-  // An item the query hides keeps its uncontrolled state, as its mounted component would.
-  const hiddenChecked = new Map<string, boolean>()
-  effects.add(
-    () => [store.state.mounted],
-    () => {
-      if (!store.state.mounted) hiddenChecked.clear()
-    },
-  )
   function bindCheckbox(element: HTMLElement, part: PopupPart) {
     const key = part.props.key as string
     const entry = {
       props: () => part.props,
-      checked: hiddenChecked.get(key) ?? Boolean(part.props.defaultChecked),
+      checked: filtering?.hiddenChecked.get(key) ?? Boolean(part.props.defaultChecked),
     }
-    hiddenChecked.delete(key)
+    filtering?.hiddenChecked.delete(key)
     local.checkboxes.set(key, entry)
     syncChecked()
     const stop = part.watchProps?.(syncChecked)
@@ -1442,7 +853,7 @@ export function createMenuRuntime(
     return () => {
       stop?.()
       // The key is the item's own: a query hiding it binds the same item again with its state; a popup that unmounts takes it.
-      if (filterable() && store.state.mounted) hiddenChecked.set(key, entry.checked)
+      if (filterable() && store.state.mounted) filtering?.hiddenChecked.set(key, entry.checked)
       release()
       if (local.checkboxes.get(key) === entry) local.checkboxes.delete(key)
       syncChecked()
@@ -1466,9 +877,9 @@ export function createMenuRuntime(
     syncChecked()
     const stop = part.watchProps?.(syncChecked)
     // A radio group hides with its items, as a group does.
-    const releaseGroup = bindGroup(element, part)
+    const releaseGroup = filtering?.bindGroup(element, part)
     return () => {
-      releaseGroup()
+      releaseGroup?.()
       stop?.()
       if (local.radioGroups.get(key) === entry) local.radioGroups.delete(key)
       syncChecked()
@@ -1705,9 +1116,9 @@ export function createMenuRuntime(
     }
     checkVirtualPress(type, event)
     if (type === 'pointerdown' && filterable()) {
-      filterState.virtualPress = isVirtualPointerEvent(event as PointerEvent)
+      local.virtualPress = isVirtualPointerEvent(event as PointerEvent)
     }
-    if (type === 'keydown' && filterTriggerKey(event as KeyboardEvent)) return
+    if (type === 'keydown' && filtering?.filterTriggerKey(event as KeyboardEvent)) return
     if (type === 'mousedown') mouseUps.get(element)?.onMouseDown(at(event, element))
     if (type === 'keydown' && openFromKeys(event as KeyboardEvent, element)) return
     triggerFocus(type, event, element, props)
@@ -1764,35 +1175,6 @@ export function createMenuRuntime(
     }
   }
 
-  /**
-   * A filterable menu's trigger while open: the input holds focus, so the trigger hands it the
-   * vertical arrows and the typing, and leaves the cross-axis keys to the submenus. True when the
-   * trigger's own handling stops.
-   */
-  function filterTriggerKey(event: KeyboardEvent) {
-    const input = inputRef.current
-    if (!filterable() || !store.select('open') || !input || parent.type === 'menubar') {
-      return false
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      input.focus({ preventScroll: true })
-      filterKeyDown(event as unknown as KeyEventLike)
-      event.preventDefault()
-      return true
-    }
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return true
-    if (
-      event.key.length === 1 &&
-      event.key !== ' ' &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    ) {
-      input.focus({ preventScroll: true })
-    }
-    return false
-  }
-
   /** The trigger's arrows open the menu on its first item (`useListNavigation`'s reference). */
   function openFromKeys(event: KeyboardEvent, element: HTMLElement) {
     // A menubar's trigger opens on the key across the menubar; the keys along it move between
@@ -1816,7 +1198,7 @@ export function createMenuRuntime(
     local.openToLast = event.key === toStart
     if (store.select('open')) {
       if (filterable()) {
-        highlightFromOpen()
+        filtering!.highlightFromOpen()
         inputRef.current?.focus({ preventScroll: true })
         return true
       }
@@ -1826,17 +1208,6 @@ export function createMenuRuntime(
     }
     store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event, element))
     return true
-  }
-
-  /** A keyboard open of a filterable menu highlights its first item, or its last after ArrowUp. */
-  function highlightFromOpen() {
-    const last = local.openToLast
-    local.openToLast = false
-    const list = { current: visibleElements() }
-    if (!list.current.length) return
-    const index = last ? getMaxListIndex(list) : getMinListIndex(list)
-    const count = list.current.length
-    highlightAt(index >= 0 && index < count ? index : last ? count - 1 : 0, 'keyboard')
   }
 
   // Submenu trigger (`MenuSubmenuTrigger`): a trigger of this menu and an item of the parent's.
@@ -2182,20 +1553,7 @@ export function createMenuRuntime(
           nestedFocused.isConnected &&
           activeElement(nestedFocused.ownerDocument) === nestedFocused,
         initialFocus: () => {
-          if (filterable()) {
-            const inputFocus = getMenuFilterPopupInitialFocus({
-              store: filterStore,
-              open: Boolean(store.select('open')),
-              parentType: parent.type,
-              openMethod: store.state.openMethod,
-              lastOpenChangeReason: store.state.openChangeReason,
-            })
-            if (inputFocus === false) return false
-            return () => {
-              if (store.state.keyboardOpen) highlightFromOpen()
-              return inputFocus()
-            }
-          }
+          if (filterable()) return filtering!.initialFocus()
           return (type: string) => {
             // A context menu has no trigger key that opens it on an item (`useListNavigation`).
             if ((store.state.keyboardOpen || local.virtualOpen) && !contextValue) {
@@ -2337,13 +1695,13 @@ export function createMenuRuntime(
     filterable,
     filterStore,
     insideToolbar,
-    bindGroup,
-    bindInput,
-    inputEvent,
+    bindGroup: (element: Element, part: PopupPart) => filtering?.bindGroup(element, part),
+    bindInput: (element: HTMLInputElement) => filtering?.bindInput(element),
+    inputEvent: (type: string, event: Event) => filtering?.inputEvent(type, event),
     bindList,
-    listEvent,
-    clearPress,
-    bindEmpty: (element: HTMLElement) => markInitialLiveRegionText(element),
+    listEvent: (type: string, event: Event) => filtering?.listEvent(type, event),
+    clearPress: (props: Props, event: Event) => filtering?.clearPress(props, event),
+    bindEmpty: (element: HTMLElement) => filtering?.bindEmpty(element),
     itemPress(kindOf: ItemKind, props: Props, event: Event) {
       if (props.disabled || store.select('disabled')) {
         event.preventDefault()
@@ -2364,17 +1722,8 @@ export function createMenuRuntime(
     submenuTriggerEvent,
     /** The role of the portal's `aria-owns` owner: a group inside a parent menu or a menubar. */
     ownerRole: parent.type === 'menu' || parent.type === 'menubar' ? 'group' : undefined,
-    /**
-     * The text an item's children read as, for the item a query hides: it has no element to read,
-     * so a change of its children re-filters it with them (`useFilterDropdownItem`'s fallback).
-     */
     itemChildrenText(key: string, text: string) {
-      const previous = childrenTexts.get(key)
-      childrenTexts.set(key, text)
-      const entry = filterItems.get(key)
-      if (!entry || entry.element || previous === undefined || previous === text) return
-      entry.text = text
-      runFilter()
+      filtering?.itemChildrenText(key, text)
     },
     /** A key the filter input handles itself, which the list's slot leaves to it. */
     ownsKey: (event: KeyboardEvent) =>
@@ -2384,7 +1733,7 @@ export function createMenuRuntime(
     nestedFocus(target: EventTarget | null) {
       nestedFocused = target
       const popup = store.state.popupElement as HTMLElement | null
-      if (filterable() && popup) popupInteraction.trackFocus(target, popup)
+      if (filterable() && popup) filtering!.popupInteraction.trackFocus(target, popup)
       parentRuntime?.nestedFocus(target)
     },
     bindPortal: keep(layer.bindPortal),
@@ -2398,7 +1747,7 @@ export function createMenuRuntime(
         event.stopPropagation()
         return
       }
-      if (filterable()) filterPopupEvent(type, event)
+      if (filterable()) filtering!.filterPopupEvent(type, event)
       if (type === 'focusin') {
         if (parentHandoff) parentHandoff.handleFocus()
         // React's focus event reaches the parents of a portal: the parent menus see it too.
@@ -2467,3 +1816,785 @@ export type MenuRuntime = ReturnType<typeof createMenuRuntime>
 const inToolbar = (element: Element) => element.closest('[role="toolbar"]') != null
 
 const NOOP_RENDERER: MenuRenderer = { flushSync: (fn) => fn() }
+
+let directFilter: typeof createMenuFiltering | undefined
+
+export function enableDirectFiltering<T>(primitive: T) {
+  directFilter = createMenuFiltering
+  return primitive
+}
+
+export function withMenuFilter({
+  filter,
+  value,
+  defaultValue,
+  onValueChange,
+  autoHighlight = false,
+  locale,
+}: MenuFilterOptions) {
+  return {
+    filter,
+    value,
+    defaultValue,
+    onValueChange,
+    autoHighlight,
+    locale,
+    createFiltering: createMenuFiltering,
+  }
+}
+
+function createMenuFiltering({
+  kernel,
+  store,
+  effects,
+  options,
+  renderer,
+  parent,
+  parentRuntime,
+  local,
+  listbox,
+  filterOptions,
+  filterable,
+  autoHighlight,
+  inputRef,
+  filterStore,
+  onHighlight,
+  highlightElement,
+}: {
+  kernel: PopupKernel
+  store: MenuRuntimeStore
+  effects: Effects
+  options(): Props
+  renderer(): MenuRenderer
+  parent: MenuParentState
+  parentRuntime: MenuParentRuntime | null
+  local: { pointerModality: boolean; openToLast: boolean; virtualPress: boolean }
+  listbox(): ListboxEngine
+  filterOptions(): MenuFilterOptions | undefined
+  filterable(): boolean
+  autoHighlight(): boolean | 'always'
+  inputRef: { current: HTMLElement | null }
+  filterStore: MenuFilterStore
+  onHighlight(value: unknown, cause: ListboxHighlightCause): void
+  highlightElement(
+    element: HTMLElement,
+    reason?: ListboxHighlightCause['reason'],
+    event?: Event,
+  ): void
+}) {
+  // Filtering (`filter`, `Menu.FilterProvider`): the input holds real focus while the list is
+  // navigated virtually (`aria-activedescendant`), and the query hides the items it does not
+  // match. The filter engine (`FilterDropdownController`) works on positions in the list of the
+  // visible items, which the runtime maps to the listbox engine's highlight.
+  const filterItems = new Map<string, FilterEntry>()
+  const filterGroups = new Map<string, { group: () => string | undefined }>()
+  const filterState = {
+    value: filterOptions()?.defaultValue ?? '',
+    closeQuery: null as string | null,
+    composing: null as string | null,
+    pendingIndex: null as number | null,
+    pendingReason: 'none' as ListboxHighlightCause['reason'],
+    previousItems: null as HTMLElement[] | null,
+    inputFocusVisible: false,
+    keyboardModality: false,
+
+    /** Whether the items a popup mounts with have registered (`FilterDropdownEmpty`'s `ready`). */
+    emptyReady: false,
+  }
+  effects.add(
+    () => [store.state.popupElement],
+    () => {
+      if (!store.state.popupElement) {
+        filterState.emptyReady = false
+        return
+      }
+      queueMicrotask(() => {
+        if (filterState.emptyReady || !store.state.popupElement) return
+        filterState.emptyReady = true
+        syncEmpty()
+      })
+    },
+  )
+  if (process.env.NODE_ENV !== 'production') {
+    effects.add(
+      () => [store.select('open'), store.state.popupElement],
+      () => {
+        if (!filterable() || !store.select('open') || !store.state.popupElement) return
+        // The parts inside the popup bind after it.
+        queueMicrotask(() => {
+          if (store.select('open') && store.state.popupElement && !inputRef.current) {
+            warn(MENU_FILTER_MISSING_INPUT_WARNING)
+          }
+        })
+      },
+    )
+  }
+  const visibility = {
+    state: { visibleItemIds: null, registeredItemCount: 0 } as FilterDropdownState,
+    set<K extends keyof FilterDropdownState>(key: K, value: FilterDropdownState[K]) {
+      visibility.state = { ...visibility.state, [key]: value }
+      if (key === 'visibleItemIds') publishHidden()
+    },
+  }
+  const filterController = new FilterDropdownController(visibility)
+  const isHiddenKey = (key: string) => {
+    const ids = visibility.state.visibleItemIds
+    const entry = filterItems.get(key)
+    return ids !== null && entry != null && !ids.has(entry.id)
+  }
+  /** The bound items the query keeps, in document order. */
+  const visibleItems = () =>
+    listbox()
+      .getOrderedItems()
+      .filter((item) => !isHiddenKey(item.getMeta().value as string))
+  const visibleElements = () => visibleItems().map((item) => item.element)
+  const filterValue = () => {
+    const given = filterOptions()?.value
+    return given !== undefined ? given : filterState.value
+  }
+  const filterQuery = () =>
+    FilterDropdownCloseQuery.resolve(
+      Boolean(store.select('open')),
+      filterState.closeQuery,
+      filterValue(),
+    )
+
+  function publishHidden() {
+    const hidden = [...filterItems.keys()].filter(isHiddenKey)
+    const hiddenGroup = (key: string, seen: Set<string>): boolean => {
+      if (visibility.state.visibleItemIds === null || seen.has(key)) return false
+      seen.add(key)
+      let members = 0
+      for (const [itemKey, entry] of filterItems) {
+        if (entry.group() !== key) continue
+        members += 1
+        if (!isHiddenKey(itemKey) || entry.retain()) return false
+      }
+      for (const [groupKey, group] of filterGroups) {
+        if (group.group() !== key) continue
+        members += 1
+        if (!hiddenGroup(groupKey, seen)) return false
+      }
+      return members > 0
+    }
+    kernel.instance.batch(() => {
+      kernel.set('hidden', hidden)
+      kernel.set(
+        'hiddenGroups',
+        [...filterGroups.keys()].filter((key) => hiddenGroup(key, new Set())),
+      )
+    })
+  }
+
+  function syncEmpty() {
+    if (!filterable()) return
+    const { visibleItemIds, registeredItemCount } = visibility.state
+    kernel.set(
+      'empty',
+      filterState.emptyReady &&
+        (visibleItemIds === null ? registeredItemCount === 0 : visibleItemIds.size === 0),
+    )
+  }
+
+  function syncInputState() {
+    const highlightedId = (kernel.instance.state as Props).highlightedId as string | undefined
+    kernel.set(
+      'inputHighlighted',
+      isFilterInputHighlighted(
+        filterState.inputFocusVisible,
+        filterState.keyboardModality,
+        highlightedId,
+      ),
+    )
+  }
+
+  function syncFilterValue() {
+    if (!filterable()) return
+    const query = filterQuery()
+    const text = filterState.composing ?? query
+    kernel.instance.batch(() => {
+      kernel.set('filterValue', query)
+      kernel.set('inputValue', text)
+    })
+    const input = inputRef.current as HTMLInputElement | null
+    if (input && input.value !== text) input.value = text
+  }
+
+  /** The highlighted position among the visible items, `null` when none. */
+  function getActiveIndex() {
+    if (filterState.pendingIndex != null) return filterState.pendingIndex
+    const element = listbox().highlightedElement
+    if (!element) return null
+    const index = visibleElements().indexOf(element)
+    return index === -1 ? null : index
+  }
+
+  function clearHighlight(reason: ListboxHighlightCause['reason'] = 'none', event?: Event) {
+    filterState.pendingIndex = null
+    listbox().leave({ reason, event })
+    if ((kernel.instance.state as Props).highlighted != null) {
+      kernel.set('highlighted', undefined)
+      onHighlight(null, { reason, event })
+    }
+  }
+
+  /**
+   * Highlights the visible item at `index`, `null` clearing the highlight. An item the query
+   * just let through is not bound yet: the move waits until every visible item is.
+   */
+  function highlightAt(
+    index: number | null,
+    reason: ListboxHighlightCause['reason'] = 'none',
+    event?: Event,
+  ) {
+    if (index == null) {
+      clearHighlight(reason, event)
+      return
+    }
+    filterState.pendingIndex = index
+    filterState.pendingReason = reason
+    resolvePending(event)
+  }
+
+  let pendingCheck = false
+  function resolvePending(event?: Event, force = false) {
+    const index = filterState.pendingIndex
+    if (index == null) return
+    const waiting = [...filterItems.entries()].some(
+      ([key, entry]) => entry.element == null && !isHiddenKey(key),
+    )
+    if (waiting && !force) {
+      if (!pendingCheck) {
+        pendingCheck = true
+        queueMicrotask(() => {
+          pendingCheck = false
+          resolvePending(undefined, true)
+        })
+      }
+      return
+    }
+    filterState.pendingIndex = null
+    const target = visibleElements()[index]
+    if (!target) {
+      clearHighlight()
+      return
+    }
+    highlightElement(target, filterState.pendingReason, event)
+  }
+
+  function runFilter(event?: Event) {
+    const filter = filterOptions()
+    if (!filter) return
+    // Resolved once the result is published: an index names a position among the new matches.
+    let pending: [number | null] | undefined
+    filterController.run({
+      open: Boolean(store.select('open')),
+      query: filterQuery(),
+      value: filterValue(),
+      filter: filter.filter,
+      locale: filter.locale,
+      autoHighlight: autoHighlight(),
+      getActiveIndex,
+      setActiveIndex: (index) => {
+        pending = [index]
+      },
+    })
+    publishHidden()
+    if (pending) highlightAt(pending[0], 'none', event)
+    syncEmpty()
+  }
+
+  /** A change of the bound items after they first registered (`MenuFilterItemsTracker`). */
+  function filterItemsChanged() {
+    if (!filterable()) return
+    const items = visibleElements()
+    const previous = filterState.previousItems
+    filterState.previousItems = items
+    resolvePending()
+    if (previous === null || filterState.pendingIndex != null) return
+    if (previous.length === items.length && items.every((item, i) => item === previous[i])) return
+    filterController.handleItemsChange(previous, items, {
+      getActiveIndex,
+      setActiveIndex: (index) => highlightAt(index),
+      autoHighlightEnabled: isAutoHighlightEnabled(
+        Boolean(store.select('open')),
+        autoHighlight(),
+        filterQuery().trim(),
+      ),
+    })
+  }
+
+  /** Registers an item, or a submenu trigger of this menu's list, with the query. */
+  const childrenTexts = new Map<string, string>()
+  function registerFilterItem(
+    key: string,
+    element: HTMLElement,
+    part: PopupPart,
+    retain: () => boolean,
+  ) {
+    if (!filterable()) return () => {}
+    let entry = filterItems.get(key)
+    if (!entry) {
+      const created: FilterEntry = {
+        id: Symbol('menu-filter-item'),
+        element,
+        text: undefined,
+        group: () => part.props.filterGroup as string | undefined,
+        retain,
+        release: () => {},
+      }
+      created.release = filterController.registerItem(created.id, {
+        getText: () => {
+          const label = part.props.label as string | undefined
+          if (label != null) return label
+          if (created.element) created.text = created.element.textContent ?? ''
+          return created.text
+        },
+      })
+      filterItems.set(key, created)
+      entry = created
+    }
+    const current = entry
+    current.element = element
+    current.group = () => part.props.filterGroup as string | undefined
+    current.retain = retain
+    current.text = (part.props.label as string | undefined) ?? element.textContent ?? ''
+    runFilter()
+    const stop = part.watchProps?.(() => {
+      const text = (part.props.label as string | undefined) ?? element.textContent ?? ''
+      if (text !== current.text) {
+        current.text = text
+        runFilter()
+      }
+    })
+    return () => {
+      stop?.()
+      if (filterItems.get(key) !== current) return
+      current.element = null
+      // A query hides the item: it stays registered, with its text, to show again.
+      if (!isHiddenKey(key)) {
+        filterItems.delete(key)
+        current.release()
+        runFilter()
+      }
+    }
+  }
+
+  function bindGroup(_: Element, part: PopupPart) {
+    const key = part.props.key as string
+    const entry = { group: () => part.props.filterGroup as string | undefined }
+    filterGroups.set(key, entry)
+    publishHidden()
+    return () => {
+      if (filterGroups.get(key) === entry) filterGroups.delete(key)
+      publishHidden()
+    }
+  }
+
+  function changeFilterValue(next: string, details: FilterDropdownChangeEventDetails) {
+    const filter = filterOptions()
+    if (!filter) return
+    filter.onValueChange?.(next, details)
+    if (!details.isCanceled && filter.value === undefined) filterState.value = next
+    filterController.handleValueChange(details, autoHighlight(), (index) => highlightAt(index))
+    syncFilterValue()
+    runFilter(details.event)
+  }
+
+  const closeQuery = new FilterDropdownCloseQuery(
+    Boolean(store.select('open')),
+    (query) => {
+      filterState.closeQuery = query
+    },
+    () => filterState.closeQuery,
+  )
+
+  const inputController = new FilterDropdownInputController(
+    () => ({
+      open: Boolean(store.select('open')),
+      autoHighlight: autoHighlight(),
+      focusOwnerRef: inputRef,
+      listRef: {
+        get current() {
+          return visibleElements()
+        },
+      },
+      setInputFocusVisible(visible) {
+        filterState.inputFocusVisible = visible
+        syncInputState()
+      },
+      setKeyboardModality(keyboardModality) {
+        filterState.keyboardModality = keyboardModality
+        syncInputState()
+      },
+      setActiveIndex: (index) => highlightAt(index),
+      onValueChange: changeFilterValue,
+    }),
+    (composing) => {
+      filterState.composing = composing
+      syncFilterValue()
+    },
+  )
+
+  /** The keys the input hands to the list (`useListNavigation`'s reference handler). */
+  function navigateFromInput(event: KeyEventLike) {
+    const engine = listbox()
+    const native = (event.nativeEvent ?? event) as unknown as KeyboardEvent
+    if (event.key.length === 1) return
+    engine.onKeyDown(native)
+    const highlighted = engine.highlightedElement
+    if (native.defaultPrevented && highlighted) {
+      highlighted.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+
+  const filterKeyDown = (event: KeyEventLike) =>
+    handleMenuFilterKeyDown(event, {
+      store: filterStore,
+      orientation: options().orientation ?? 'vertical',
+      rtl: Boolean(renderer().rtl),
+      hasValue: filterQuery() !== '',
+      getSubmenuReturnElement: submenuFilter ? submenuFilter.handleReturnFocus : undefined,
+    })
+
+  const popupInteraction = new MenuFilterPopupInteraction(() => ({
+    open: Boolean(store.select('open')),
+    focusOwnerRef: inputRef,
+    orientation: options().orientation ?? 'vertical',
+    rtl: Boolean(renderer().rtl),
+  }))
+
+  // A filterable submenu: its navigation between the parent's list and its own input.
+  const submenuFilter =
+    parentRuntime && filterable()
+      ? new MenuFilterSubmenu(() => ({
+          store: filterStore,
+          parentStore: parentRuntime.filterStore,
+          parentVirtualFocus: parentRuntime.filterable(),
+          parentAllowEscape:
+            parentRuntime.filterable() && !(parentRuntime.options().filter?.autoHighlight ?? false),
+          parentOrientation: parentRuntime.options().orientation ?? 'vertical',
+          parentLoopFocus: parentRuntime.options().loopFocus ?? true,
+          orientation: options().orientation ?? 'vertical',
+          rtl: Boolean(renderer().rtl),
+        }))
+      : null
+  // A plain submenu of a filterable parent hands focus and the highlight back to its input.
+  const parentHandoff =
+    parentRuntime && !filterable()
+      ? new VirtualFocusParentHandoff(() => ({
+          store: filterStore,
+          parentStore: parentRuntime.filterable() ? parentRuntime.filterStore : null,
+          virtualFocus: false,
+        }))
+      : null
+  const submenuTriggerFilter =
+    parentRuntime != null ? new MenuFilterSubmenuTriggerProps(() => ({ store: filterStore })) : null
+  if (submenuFilter) {
+    const setOpen = store.setOpen
+    store.setOpen = (open: boolean, details: any) => {
+      const was = Boolean(store.select('open'))
+      setOpen(open, details)
+      if (!details.isCanceled && was !== open) submenuFilter.handleOpenChange(open, details)
+    }
+  }
+
+  if (filterable()) {
+    store.context.virtualFocusRef = inputRef
+    effects.add(
+      () => [store.select('open'), store.state.mounted, filterValue()],
+      () => {
+        closeQuery.sync(
+          Boolean(store.select('open')),
+          Boolean(store.state.mounted),
+          filterValue(),
+          changeFilterValue,
+        )
+        syncFilterValue()
+        runFilter()
+      },
+    )
+    effects.add(
+      () => [store.state.keyboardOpen],
+      () => {
+        filterState.inputFocusVisible = Boolean(store.state.keyboardOpen)
+        filterState.keyboardModality = Boolean(store.state.keyboardOpen)
+        syncInputState()
+      },
+    )
+    effects.add(
+      () => [store.select('open')],
+      () => {
+        if (!store.select('open') && store.state.keyboardOpen) store.set('keyboardOpen', false)
+      },
+    )
+    if (submenuFilter) {
+      effects.add(
+        () => [store.state.mounted],
+        () => submenuFilter.syncMounted(Boolean(store.state.mounted)),
+      )
+    }
+    // A controlled query follows the option.
+    const stopValue = kernel.instance.watch((tracker) => {
+      const filter = (kernel.instance.view(tracker).options as Props).filter as
+        | MenuFilterOptions
+        | undefined
+      void filter?.value
+      void filter?.filter
+      void filter?.locale
+      syncFilterValue()
+      runFilter()
+    })
+    effects.add(
+      () => [],
+      () => () => {
+        stopValue()
+        closeQuery.dispose(filterValue(), changeFilterValue)
+      },
+    )
+  }
+  if (parentHandoff) {
+    effects.add(
+      () => [store.select('open')],
+      () => parentHandoff.syncOpen(Boolean(store.select('open'))),
+    )
+  }
+
+  function bindInput(element: HTMLInputElement) {
+    inputRef.current = element
+    inputController.attach(element)
+    kernel.set('inputFocused', activeElement(element.ownerDocument) === element)
+    syncFilterValue()
+    // React's `onChange` also follows a `change` event that carries a new value.
+    const onChange = (event: Event) => {
+      if (filterable() && element.value !== (filterState.composing ?? filterQuery())) {
+        inputController.props.onChange(event)
+      }
+    }
+    element.addEventListener('change', onChange)
+    return () => {
+      element.removeEventListener('change', onChange)
+      // A replacement input bound first (a keyed remount) owns the focus state.
+      if (inputRef.current !== element) return
+      inputRef.current = null
+      kernel.set('inputFocused', false)
+    }
+  }
+
+  function inputEvent(type: string, event: Event) {
+    if (!filterable()) return
+    const handlers = inputController.props
+    switch (type) {
+      case 'keydown':
+        local.pointerModality = false
+        handlers.onKeyDown()
+        filterKeyDown(event as unknown as KeyEventLike)
+        break
+      case 'input':
+        handlers.onChange(event)
+        // A change the popup refused (it is closing) leaves the typed text in the element.
+        syncFilterValue()
+        break
+      case 'compositionstart':
+        handlers.onCompositionStart(event)
+        break
+      case 'compositionend':
+        handlers.onCompositionEnd(event)
+        break
+      case 'pointerdown':
+        handlers.onPointerDown()
+        break
+      case 'mouseenter':
+        handlers.onMouseEnter(event)
+        break
+      case 'focus':
+        kernel.set('inputFocused', true)
+        handlers.onFocus(event)
+        break
+      case 'blur':
+        // A replaced input's blur may arrive after its replacement took the focus.
+        if (inputRef.current && event.target !== inputRef.current) break
+        kernel.set('inputFocused', false)
+        handlers.onBlur()
+        break
+      default:
+    }
+  }
+
+  function setKeyboardModality(value: boolean) {
+    filterState.keyboardModality = value
+    syncInputState()
+  }
+
+  function listEvent(type: string, event: Event) {
+    if (!filterable()) return
+    switch (type) {
+      case 'keydown':
+        if (isNativeInputArrow(event as KeyboardEvent)) return
+        handleMenuFilterListKeyDown(event as unknown as KeyEventLike, {
+          store: filterStore,
+          focusOwnerRef: inputRef,
+          orientation: options().orientation ?? 'vertical',
+          rtl: Boolean(renderer().rtl),
+          loopFocus: options().loopFocus ?? true,
+          allowEscape: !autoHighlight(),
+          handleInputKeyDown: filterKeyDown,
+        })
+        break
+      case 'focus':
+        getFilterDropdownListProps({ focusOwnerRef: inputRef, setKeyboardModality }).onFocus(event)
+        break
+      default:
+        setKeyboardModality(false)
+    }
+  }
+
+  function clearPress(props: Props, event: Event) {
+    if (props.disabled || store.select('disabled')) return
+    changeFilterValue('', createChangeEventDetails(REASONS.clearPress, event) as never)
+    inputRef.current?.focus({ preventScroll: true })
+  }
+
+  /** The popup's handlers while the menu filters (`MenuFilterPopupInteraction`). */
+  function filterPopupEvent(type: string, event: Event) {
+    const props = popupInteraction.props
+    const synthetic = {
+      nativeEvent: event,
+      type: event.type,
+      key: (event as KeyboardEvent).key,
+      currentTarget: store.state.popupElement,
+      relatedTarget: (event as MouseEvent).relatedTarget,
+      pointerType: (event as PointerEvent).pointerType,
+      preventDefault: () => event.preventDefault(),
+      stopPropagation: () => event.stopPropagation(),
+    } as any
+    switch (type) {
+      case 'mousedown':
+        props.onMouseDown(synthetic)
+        break
+      case 'pointerdown':
+        props.onPointerDown(synthetic)
+        break
+      case 'pointerover':
+        props.onPointerOver(synthetic)
+        break
+      case 'pointermove':
+        props.onPointerMove(synthetic)
+        break
+      case 'mousemove':
+        props.onMouseMove(synthetic)
+        break
+      case 'mouseover':
+        props.onMouseOver(synthetic)
+        break
+      case 'focusin':
+        props.onFocus(synthetic)
+        break
+      case 'keydown':
+        props.onKeyDown(synthetic)
+        break
+      default:
+    }
+  }
+
+  // An item the query hides keeps its uncontrolled state, as its mounted component would.
+  const hiddenChecked = new Map<string, boolean>()
+  effects.add(
+    () => [store.state.mounted],
+    () => {
+      if (!store.state.mounted) hiddenChecked.clear()
+    },
+  )
+  /**
+   * A filterable menu's trigger while open: the input holds focus, so the trigger hands it the
+   * vertical arrows and the typing, and leaves the cross-axis keys to the submenus. True when the
+   * trigger's own handling stops.
+   */
+  function filterTriggerKey(event: KeyboardEvent) {
+    const input = inputRef.current
+    if (!filterable() || !store.select('open') || !input || parent.type === 'menubar') {
+      return false
+    }
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      input.focus({ preventScroll: true })
+      filterKeyDown(event as unknown as KeyEventLike)
+      event.preventDefault()
+      return true
+    }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return true
+    if (
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      input.focus({ preventScroll: true })
+    }
+    return false
+  }
+
+  /** A keyboard open of a filterable menu highlights its first item, or its last after ArrowUp. */
+  function highlightFromOpen() {
+    const last = local.openToLast
+    local.openToLast = false
+    const list = { current: visibleElements() }
+    if (!list.current.length) return
+    const index = last ? getMaxListIndex(list) : getMinListIndex(list)
+    const count = list.current.length
+    highlightAt(index >= 0 && index < count ? index : last ? count - 1 : 0, 'keyboard')
+  }
+
+  function initialFocus() {
+    const inputFocus = getMenuFilterPopupInitialFocus({
+      store: filterStore,
+      open: Boolean(store.select('open')),
+      parentType: parent.type,
+      openMethod: store.state.openMethod,
+      lastOpenChangeReason: store.state.openChangeReason,
+    })
+    if (inputFocus === false) return false
+    return () => {
+      if (store.state.keyboardOpen) highlightFromOpen()
+      return inputFocus()
+    }
+  }
+  function itemChildrenText(key: string, text: string) {
+    const previous = childrenTexts.get(key)
+    childrenTexts.set(key, text)
+    const entry = filterItems.get(key)
+    if (!entry || entry.element || previous === undefined || previous === text) return
+    entry.text = text
+    runFilter()
+  }
+
+  return {
+    filterItems,
+    childrenTexts,
+    hiddenChecked,
+    submenuFilter,
+    parentHandoff,
+    submenuTriggerFilter,
+    popupInteraction,
+    filterPopupEvent,
+    filterTriggerKey,
+    highlightFromOpen,
+    initialFocus,
+    itemChildrenText,
+    filterItemsChanged,
+    registerFilterItem,
+    runFilter,
+    syncInputState,
+    clearHighlight,
+    visibleElements,
+    navigateFromInput,
+    getActiveIndex,
+    highlightAt,
+    bindGroup,
+    bindInput,
+    bindEmpty: markInitialLiveRegionText,
+    inputEvent,
+    listEvent,
+    clearPress,
+  }
+}

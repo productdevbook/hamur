@@ -379,7 +379,7 @@
           }
         ]
       },
-      "element": "hamur-tree-group",
+      "element": "hamur-json-tree-view-group",
       "dataAttributes": [
         {
           "name": "data-slot",

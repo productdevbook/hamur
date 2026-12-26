@@ -4,6 +4,8 @@ import type { primitive } from '@hamur/ui-core/form/primitive'
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hamur-form': RootElement<typeof primitive>
+    'hamur-form': RootElement<typeof primitive> & {
+      actionsRef?: { current: Pick<import('@hamur/ui-core/form').FormApi, 'validate'> | null }
+    }
   }
 }

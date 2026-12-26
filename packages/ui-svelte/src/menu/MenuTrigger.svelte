@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { menuPrimitive } from '@hamur/ui-dom/menu'
+  import { menuPrimitive } from '@hamur/ui-dom/menu-base'
   import Part from '../internals/Part.svelte'
   import { usePopupTrigger } from '../internals/primitive-popup.svelte'
   import { useMenuTrigger } from './menuParts.svelte'

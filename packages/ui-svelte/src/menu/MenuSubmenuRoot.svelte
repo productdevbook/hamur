@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { menuPrimitive } from '@hamur/ui-dom/menu'
+  import { menuPrimitive } from '@hamur/ui-dom/menu-base'
   import { useAnchoredPopupRoot } from '../internals/primitive-popup-anchored.svelte'
   import { useSubmenuRootOptions } from './menuParts.svelte'
   import type { MenuSubmenuRootProps } from './types'

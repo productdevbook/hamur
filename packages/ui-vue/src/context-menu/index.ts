@@ -1,5 +1,5 @@
 import { defineComponent } from 'vue'
-import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu'
+import { contextMenuPrimitive, contextMenuTags } from '@hamur/ui-dom/menu-base'
 import type { ContextMenuRootContextValue } from '@hamur/ui-dom/popups/contextMenu'
 import { anchoredPopupParts } from '../primitive-popup-anchored'
 import type { PartLife } from '../primitive'
