@@ -102,6 +102,7 @@ const baseUiOnly = [
   'camera-capture',
   'citation',
   'inline-completion',
+  'log',
   'infinite-scroll',
   'autocomplete',
   'spotlight',

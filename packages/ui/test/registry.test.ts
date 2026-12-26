@@ -238,6 +238,7 @@ describe('build-registry', () => {
       'camera-capture',
       'citation',
       'inline-completion',
+      'log',
       'infinite-scroll',
       'json-tree-view',
       'lightbox',

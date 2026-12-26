@@ -91,6 +91,7 @@ const hamurUiOnly = [
   'camera-capture',
   'citation',
   'inline-completion',
+  'log',
   'infinite-scroll',
   'autocomplete',
   'spotlight',
@@ -1563,6 +1564,10 @@ describe('Angular names', () => {
     {
       file: 'angular/inline-completion/inline-completion.ts',
       selectors: ['[uiInlineCompletion]', '[uiInlineCompletionInput]', '[uiInlineCompletionGhost]', '[uiInlineCompletionAccept]'],
+    },
+    {
+      file: 'angular/log/log.ts',
+      selectors: ['[uiLog]', '[uiLogViewport]', '[uiLogContent]', '[uiLogItem]', '[uiLogJumpToEnd]', '[uiLogStatus]'],
     },
     {
       file: 'angular/infinite-scroll/infinite-scroll.ts',

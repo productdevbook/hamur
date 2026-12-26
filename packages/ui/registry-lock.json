@@ -598,6 +598,13 @@
         "0.1.2": "4916f6be108904b3ce4a85d8d2cc31a98d685f2de9cfaabe39e5d9277df2f362"
       }
     },
+    "log": {
+      "version": "0.1.0",
+      "hash": "32416559cef3f16eacde7d119ccb87a5b2217d72d80f984f2f04e96cad051cd8",
+      "versions": {
+        "0.1.0": "32416559cef3f16eacde7d119ccb87a5b2217d72d80f984f2f04e96cad051cd8"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "b49c2ecf53a11e11dc7218a286b769655fd29dbdef3f8e4639b668b6a453b8c2",
@@ -1935,6 +1942,13 @@
         "0.1.0": "656b8fe28ee88dfe86513a0eb074bb9703af91816d06a044199a1e5f2eb7d808",
         "0.1.1": "0c0d918316666ddd4eb5e6d7d4bed4f4e0e828a2f3cca819b8945d225dbaefce",
         "0.1.2": "05ea3e0c7d41053e1a36e866343a6bd4b9846e4dce9b85bd89ed73e6ed0606f6"
+      }
+    },
+    "log": {
+      "version": "0.1.0",
+      "hash": "3be02375ce15e44e0b72c6ac27bbd478bafc242de23b246441460e43304556bf",
+      "versions": {
+        "0.1.0": "3be02375ce15e44e0b72c6ac27bbd478bafc242de23b246441460e43304556bf"
       }
     },
     "marquee": {
@@ -3276,6 +3290,13 @@
         "0.1.2": "09db76d29806b7003851e1da348f6054dce0b2cea61477cbc1b48e60c0afcda4"
       }
     },
+    "log": {
+      "version": "0.1.0",
+      "hash": "c894aebfb0078f86d3a801088316551e2aed9c1a8342ce80ff43cd20bf1f7307",
+      "versions": {
+        "0.1.0": "c894aebfb0078f86d3a801088316551e2aed9c1a8342ce80ff43cd20bf1f7307"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "9b97dc45a7273f1ea6c9dbf7baccff607141e4258917e196c9ea5cf87bd1feca",
@@ -4615,6 +4636,13 @@
         "0.1.2": "e6dc33522600ed50722b3290ee8e94141e223783aaee68893b26d25b65f885cc"
       }
     },
+    "log": {
+      "version": "0.1.0",
+      "hash": "2a4829a2aab05de650399b3f045da30ea29229f2ca069227d067cc71ccd47d81",
+      "versions": {
+        "0.1.0": "2a4829a2aab05de650399b3f045da30ea29229f2ca069227d067cc71ccd47d81"
+      }
+    },
     "marquee": {
       "version": "0.1.4",
       "hash": "f9a6f7ec708e9312da2c96b8c0ea0b57a1aed0dfc653b8643cdcef1b3bddfee9",
@@ -5952,6 +5980,13 @@
         "0.1.0": "632584a6668b10e86356a6f7493f11b9728b06c8fef57be656238464aec4c83a",
         "0.1.1": "def5fdb65d00483a1c5638d30c0953b0f1fb451c422a891d6abb901953f2192e",
         "0.1.2": "8ecf315067d9f49a704519a77b2e9ad9a8b4ed07ba1a7fff5a669baeb4a50c85"
+      }
+    },
+    "log": {
+      "version": "0.1.0",
+      "hash": "1a7469209c4629bfa6f36014a7357c403914a60916085be31c6da69b30ce4012",
+      "versions": {
+        "0.1.0": "1a7469209c4629bfa6f36014a7357c403914a60916085be31c6da69b30ce4012"
       }
     },
     "marquee": {
