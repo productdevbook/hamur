@@ -1,5 +1,11 @@
 import { afterEach, expect, it } from 'vitest'
-import { PaymentCard, PaymentCardBrand, PaymentCardCvc, PaymentCardExpiry, PaymentCardNumber } from '../../react/payment-card.tsx'
+import {
+  PaymentCard,
+  PaymentCardBrand,
+  PaymentCardCvc,
+  PaymentCardExpiry,
+  PaymentCardNumber,
+} from '../../react/payment-card.tsx'
 import { slot } from './parts.tsx'
 import { cleanup, render } from './render.tsx'
 

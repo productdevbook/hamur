@@ -1,5 +1,9 @@
 import { afterEach, expect, it } from 'vitest'
-import { LoadingOverlay, LoadingOverlayContent, LoadingOverlayOverlay } from '../../react/loading-overlay.tsx'
+import {
+  LoadingOverlay,
+  LoadingOverlayContent,
+  LoadingOverlayOverlay,
+} from '../../react/loading-overlay.tsx'
 import { slot } from './parts.tsx'
 import { cleanup, render } from './render.tsx'
 

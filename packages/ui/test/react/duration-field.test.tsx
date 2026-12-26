@@ -1,5 +1,9 @@
 import { afterEach, expect, it } from 'vitest'
-import { DurationField, DurationFieldClear, DurationFieldInput } from '../../react/duration-field.tsx'
+import {
+  DurationField,
+  DurationFieldClear,
+  DurationFieldInput,
+} from '../../react/duration-field.tsx'
 import { durationFieldSegmentClassName } from '../../styles/duration-field.ts'
 import { slot } from './parts.tsx'
 import { cleanup, interact, render } from './render.tsx'
