@@ -51,6 +51,8 @@ export async function retryOffline<T>(
       const left = failedAt + OFFLINE_RETRY.giveUp - now
       if (left <= 0) throw error
       await waitOnline(Math.min(delay, left), signal)
+      signal?.throwIfAborted()
+      if (Date.now() - failedAt >= OFFLINE_RETRY.giveUp) throw error
       delay = Math.min(delay * 2, OFFLINE_RETRY.max)
     }
   }
