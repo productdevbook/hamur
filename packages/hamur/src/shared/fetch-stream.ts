@@ -1,7 +1,9 @@
 import { toHamurError } from "../app/error.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
 import {
   abortable,
   FetchError,
+  hookList,
   sleep,
   type $Fetch,
   type FetchOptions,
@@ -9,6 +11,8 @@ import {
   type ServerSentEvent,
 } from "./fetch.ts"
 import { EventStreamParser } from "./sse.ts"
+
+const overLimit = (error: unknown) => error instanceof DiagnosticError && error.code === "HAMUR_E3076"
 
 const DEFAULT_RECONNECT = 3000
 const MIN_FAILED_DELAY = 1000
@@ -59,13 +63,20 @@ export async function* readStream(
     for (let first = true; ; first = false) {
       const headers = new Headers(options.headers)
       headers.set("accept", EVENT_STREAM)
-      if (!first && parser.lastId) headers.set("last-event-id", parser.lastId)
       let opened: FetchResult<ReadableStream<Uint8Array<ArrayBuffer>> | undefined>
       try {
         opened = await abortable(
           raw<ReadableStream<Uint8Array<ArrayBuffer>> | undefined>(url, {
             ...options,
             headers,
+            onRequest: [
+              ...hookList(options.onRequest),
+              ({ options: { headers } }) => {
+                if (first) parser.lastId = headers.get("last-event-id") ?? ""
+                else if (parser.lastId) headers.set("last-event-id", parser.lastId)
+                else headers.delete("last-event-id")
+              },
+            ],
             signal: linked,
             responseType: "stream",
             ignoreResponseError: false,
@@ -76,7 +87,7 @@ export async function* readStream(
         if (signal?.aborted) throw signal.reason
         if (error instanceof FetchError && error.data instanceof ReadableStream)
           throw new FetchError(error.url, method, error.status, error.statusText, await bodyData(error.data))
-        if (error instanceof FetchError || !delivered) throw error
+        if (error instanceof FetchError || overLimit(error) || !delivered) throw error
         await reconnect(true)
         continue
       }
@@ -99,7 +110,7 @@ export async function* readStream(
           step = await abortable(reader.read(), signal)
         } catch (error) {
           if (signal?.aborted) throw signal.reason
-          if (!received && !delivered) throw error
+          if (overLimit(error) || (!received && !delivered)) throw error
           break
         }
         if (step.done) break
