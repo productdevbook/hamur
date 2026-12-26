@@ -226,8 +226,7 @@ export async function report(
 ): Promise<void> {
   const { hooks, log, shownErrors, maskLogged, routeOf } = errors
   if (leftOut(errors, raw, event) || shownErrors.has(raw as object)) return
-  const error = normalizeError(errors, raw)
-  const masked = answered ?? { status: error.status, message: error.message }
+  const masked = answered ?? maskedOf(normalizeError(errors, raw))
   const route = routeOf(inputOf(event))
   const span = eventTrace(event)?.span
   const context: ErrorContext = {
