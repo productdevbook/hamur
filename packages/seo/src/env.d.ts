@@ -29,8 +29,6 @@ declare module "#hamur/seo/schema-org" {
 }
 
 declare module "#hamur/seo/llms" {
-  /** Whether `seo.llms` is on; the middleware and the plugin do nothing while it is not. */
-  export const enabled: boolean
   /** `seo.llms.title`, `null` for `site.name`. */
   export const title: string | null
   /** `seo.llms.description`, `null` for `site.description`. */

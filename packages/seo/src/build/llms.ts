@@ -26,7 +26,7 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
     addTemplate({
       filename: "seo/llms",
       getContents: () =>
-        'export const enabled = false;\nexport const title = null;\nexport const description = null;\nexport const exclude = [];\nexport const baseURL = "/";\nexport const trailingSlash = "ignore";\nexport const rootId = "";\nexport const caseSensitive = true;\n',
+        'export const title = null;\nexport const description = null;\nexport const exclude = [];\nexport const baseURL = "/";\nexport const trailingSlash = "ignore";\nexport const rootId = "";\nexport const caseSensitive = true;\n',
     })
     return
   }
@@ -34,7 +34,6 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
     filename: "seo/llms",
     getContents: () =>
       `${Object.entries({
-        enabled: true,
         title: llms.title ?? null,
         description: llms.description ?? null,
         exclude: llms.exclude,
