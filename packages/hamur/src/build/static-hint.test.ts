@@ -23,11 +23,11 @@ const handler = {
   "server/ping.ts": `export const ping = defineHandler({ route: "/api/ping", handler: () => "pong" });`,
 }
 
-async function built(files: Record<string, string>, rules: Record<string, unknown> = {}) {
+async function built(files: Record<string, string>, rules: Record<string, unknown> = {}, extra = "") {
   const routeRules = { "/": { prerender: true }, "/about": { prerender: true }, ...rules }
   const app = await createApp(
     files,
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: ${JSON.stringify(routeRules)} }));`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: ${JSON.stringify(routeRules)}, ${extra} }));`,
   )
   apps.push(app)
   const lines: string[] = []
@@ -62,6 +62,14 @@ test("a handler with a route removes the hint and leaves the pages unchanged", a
   expect(withHandler.hints).toBe(0)
   expect(withHandler.html).toEqual(without.html)
 })
+
+test("an app with scheduled tasks or tasks that run at startup gets no hint", async () => {
+  const task = {
+    "server/tasks/echo.ts": `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`,
+  }
+  expect((await built({ ...pages, ...task }, {}, `scheduledTasks: { "@daily": "echo" }`)).hints).toBe(0)
+  expect((await built({ ...pages, ...task }, {}, `tasks: { runOnStart: ["echo"] }`)).hints).toBe(0)
+}, 60_000)
 
 test("a cache rule, a headers rule alone, and an unprerendered dynamic page", async () => {
   expect((await built(pages, { "/about": { cache: { maxAge: 60 } } })).hints).toBe(0)

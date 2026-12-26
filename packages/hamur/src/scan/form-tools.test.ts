@@ -92,3 +92,15 @@ test("a toolname equal to an app/tools tool name is a warning", async () => {
     'Form toolname "search" (app/components/Search.tsx:4) has the name of the WebMCP tool app/tools/search.ts; the browser keeps whichever registers first',
   ])
 })
+
+test("a toolname in a comment or as data-toolname is no form, and two forms on one line are two", async () => {
+  const { dir, route } = await app({
+    "app/pages/a.tsx": `// <form toolname="search" />\nexport default () => (<>{/* <form toolname="search" /> */}<div data-toolname="search" /></>);\nexport const old = '<!-- <form toolname="search"> -->';\n`,
+    "app/pages/b.tsx": `export default () => (<><form toolname="search" /><form toolname="search" /></>);\n`,
+  })
+  const tools = [{ name: "search", path: join(dir, "app/tools/search.ts") }]
+  expect(checkFormTools({ rootDir: dir, routes: [route("a", "/a")], layouts: [], tools })).toEqual([])
+  expect(() => checkFormTools({ rootDir: dir, routes: [route("b", "/b")], layouts: [], tools: [] })).toThrow(
+    'Two forms with toolname "search" on /b: app/pages/b.tsx:1 and app/pages/b.tsx:1',
+  )
+})

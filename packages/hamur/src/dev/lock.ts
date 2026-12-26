@@ -82,13 +82,13 @@ export function isLive(lock: DevLock): boolean {
 function parseLock(text: string): DevLock | undefined {
   try {
     const lock = JSON.parse(text) as DevLock
-    return typeof lock === "object" && lock !== null && Number.isInteger(lock.pid) && lock.pid > 1 ? lock : undefined
+    return typeof lock === "object" && lock !== null && Number.isInteger(lock.pid) && lock.pid > 0 ? lock : undefined
   } catch {
     return undefined
   }
 }
 
-/** The lock in `buildDir`, or `undefined` when there is none, it does not parse, or its `pid` is not one a signal may go to. */
+/** The lock in `buildDir`, or `undefined` when there is none, it does not parse, or its `pid` is not one of a single process. */
 export async function readDevLock(buildDir: string): Promise<DevLock | undefined> {
   const text = await readFile(join(buildDir, DEV_LOCK), "utf8").catch(() => undefined)
   return text === undefined ? undefined : parseLock(text)

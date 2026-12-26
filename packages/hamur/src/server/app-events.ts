@@ -24,11 +24,25 @@ export type AppEventPayloads<A extends AppEvents> = {
   [K in keyof A["events"] & string]: StandardSchemaV1.InferOutput<A["events"][K]>
 }
 
+/** What `emitAppEvent` takes for the events of one `defineAppEvents`, by name. */
+export type AppEventInputs<A extends AppEvents> = {
+  [K in keyof A["events"] & string]: StandardSchemaV1.InferInput<A["events"][K]>
+}
+
 /** Event name → payload type, filled by typegen. */
 export interface HamurAppEvents {}
 
+/** Event name → input type of its schema, filled by typegen. */
+export interface HamurAppEventInputs {}
+
 export type AppEventName = keyof HamurAppEvents extends never ? string : keyof HamurAppEvents & string
 export type AppEventPayload<N> = N extends keyof HamurAppEvents ? HamurAppEvents[N] : unknown
+/** The input type of the event's schema; its payload type where the schema does not say what it takes. */
+export type AppEventInput<N> = N extends keyof HamurAppEventInputs
+  ? unknown extends HamurAppEventInputs[N]
+    ? AppEventPayload<N>
+    : HamurAppEventInputs[N]
+  : AppEventPayload<N>
 
 /** The default export of a file of `server/listeners/**`. */
 export interface Listener<N extends string = string> {
@@ -112,7 +126,9 @@ function at(path: StandardSchemaV1.Issue["path"]): string {
  * enqueues each queued listener as the task `listener:<name>`. When a synchronous listener threw, it rejects after all
  * settled, with that error or an `AggregateError` of them, and enqueues nothing.
  */
-export async function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void> {
+export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void>
+export function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventInput<N>): Promise<void>
+export async function emitAppEvent(name: string, payload: unknown): Promise<void> {
   const label = `emitAppEvent(${JSON.stringify(name)})`
   const schema = (await loadSchemas()).get(name)
   if (!schema) throw new DiagnosticError(HAMUR_E2416, { label })

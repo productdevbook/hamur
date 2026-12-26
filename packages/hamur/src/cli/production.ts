@@ -32,6 +32,11 @@ const VALUE_OPTIONS = new Set([
   "--collection",
   "--map",
   "--path",
+  "--routes",
+  "--insights",
+  "--openapi",
+  "--from",
+  "--format",
 ])
 /** Options whose value is never a flag, so a following flag means the value is missing. */
 const FLAG_FREE = new Set([
@@ -46,7 +51,16 @@ const FLAG_FREE = new Set([
   "--collection",
   "--map",
   "--path",
+  "--routes",
+  "--insights",
+  "--openapi",
+  "--from",
+  "--format",
 ])
+/** Files named from where the command was typed. */
+const CWD_PATHS = new Set(["--to", "--insights", "--from"])
+/** The values `--analyze` also takes as the next argument. */
+export const ANALYZE_MODES = ["text", "html", "json", "pdf"]
 
 /** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import <format> <file> [root]`, `hamur polar <command> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
@@ -58,7 +72,7 @@ function leading(command: string, first: string | undefined): number {
 }
 
 interface RootArgs {
-  /** The arguments with the root replaced by `.`, and `--dotenv`, the file of `--to` and the one an import reads made absolute. */
+  /** The arguments with the root replaced by `.`, and the files of `--dotenv`, `--to`, `--insights`, `--from` and an import made absolute. */
   argv: string[]
   root: string
 }
@@ -84,8 +98,9 @@ function rootArgs(argv: string[]): RootArgs {
     }
     const equals = arg.indexOf("=")
     const name = equals < 0 ? arg : arg.slice(0, equals)
-    const isPath = name === "--dotenv" || name === "--to"
-    if (isPath && equals >= 0) paths.push({ at: i, name, prefix: `${name}=` })
+    const isPath = name === "--dotenv" || CWD_PATHS.has(name)
+    if (name === "--analyze" && equals < 0 && ANALYZE_MODES.includes(argv[i + 1] ?? "")) i++
+    else if (isPath && equals >= 0) paths.push({ at: i, name, prefix: `${name}=` })
     else if (
       VALUE_OPTIONS.has(name) &&
       equals < 0 &&
@@ -96,7 +111,7 @@ function rootArgs(argv: string[]): RootArgs {
       if (isPath) paths.push({ at: i, name, prefix: "" })
     }
   }
-  // a dotenv file is named from the root, a file to write from where the command was typed
+  // a dotenv file is named from the root, any other file from where the command was typed
   for (const { at, name, prefix } of paths) {
     const value = prefix ? argv[at]!.slice(prefix.length) : argv[at]!
     if (name === "--dotenv") result[at] = `${prefix}${resolve(root, value)}`

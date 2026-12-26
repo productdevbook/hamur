@@ -19,6 +19,7 @@ import startSwaps, {
   regionsOf,
   sameBuild,
   stylesheetKey,
+  orderSheets,
   swapHost,
   swapSubmit,
   swapTarget,
@@ -722,4 +723,30 @@ describe("the announcement of a swap", () => {
   test("app.routeAnnouncer: false announces nothing", () => {
     expect(hostOf({ routeAnnouncer: false }).announce!()).toBeUndefined()
   })
+})
+
+test("kept stylesheets take the order of the next page, moving only those that are out of order", () => {
+  interface Sheet {
+    name: string
+    compareDocumentPosition(other: Sheet): number
+    before(sheet: Sheet): void
+  }
+  const head: Sheet[] = []
+  const moved: string[] = []
+  const make = (name: string): Sheet => ({
+    name,
+    compareDocumentPosition(other) {
+      return head.indexOf(other) < head.indexOf(this) ? 2 : 4
+    },
+    before(sheet) {
+      moved.push(sheet.name)
+      head.splice(head.indexOf(sheet), 1)
+      head.splice(head.indexOf(this), 0, sheet)
+    },
+  })
+  const [a, b, c] = [make("a"), make("b"), make("c")]
+  head.push(c, b, a)
+  orderSheets([a, c, b])
+  expect(head.map(({ name }) => name)).toEqual(["a", "c", "b"])
+  expect(moved).toEqual(["a"])
 })

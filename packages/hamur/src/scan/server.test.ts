@@ -71,3 +71,12 @@ test("server.revalidate.path on the exact path of a server route or a page fails
   expect(revalidatePathClash("/api/other", pages, serverRoutes, "/app", true)).toBeUndefined()
   expect(revalidatePathClash("/_hamur/revalidate", pages, serverRoutes, "/app", true)).toBeUndefined()
 })
+
+test("an alias of a page is compared as its path is", () => {
+  const pages = [
+    { name: "about", path: "/about", aliases: ["/company"], file: "/app/app/pages/about.tsx", children: [] },
+  ]
+  const route = { name: "company", path: "/company", file: "/app/server/company.ts" } as ServerRouteRecord
+  expect(ambiguousRoutes(pages, [route], "/app")).toHaveLength(1)
+  expect(revalidatePathClash("/company", pages, [], "/app", true)).toContain("app/pages/about.tsx")
+})

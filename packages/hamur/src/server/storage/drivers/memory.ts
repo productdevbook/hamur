@@ -98,7 +98,8 @@ export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
       return entry && entry.value.slice()
     },
     async setItem(key, value, expires) {
-      store(key, value.slice(), expires)
+      // `slice()` of a Node `Buffer` shares its memory; the constructor copies.
+      store(key, new Uint8Array(value), expires)
     },
     async hasItem(key) {
       return live(key) !== undefined

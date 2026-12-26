@@ -219,7 +219,7 @@ export async function planReads(
         .map((name) => at(places.serverDir, name))
         .find((path) => texts.has(path)) ?? at(places.serverDir, "index.ts"),
   }
-  const outside = await outsideOf(dir, places, texts)
+  const outside = await outsideOf(app, dir, places, texts)
   const handlers = readHandlers(dir, app.door, texts.get(app.door))
   const now = new Map(texts)
   const levels = levelsOf(dir, places, texts)
@@ -239,6 +239,8 @@ export async function planReads(
       for (const [from, text] of outside)
         if (importsLoad(app, from, text, level.path)) throw new LeftError(`${from} imports it`)
       for (const [from, text] of [...now, ...outside, ...layered]) {
+        if (from !== level.path && aliasedLoads(app, from, text).includes(level.path))
+          throw new LeftError(`${from} imports it`)
         const specifier = from === level.path ? undefined : mayImportLoad(app, from, text, level.path)
         if (specifier) throw new LeftError(`${from} may import it as ${specifier}`)
       }
@@ -353,6 +355,7 @@ const NAMES_DATA = /\.load|\b(?:useRouteData|injectRouteData|useMatches|injectMa
 
 /** The files of the app outside the folders read that name a load file, take the data of a level or add middleware. */
 async function outsideOf(
+  app: AppFiles,
   dir: string,
   places: AppPlaces,
   texts: ReadonlyMap<string, string>,
@@ -362,11 +365,24 @@ async function outsideOf(
   for (const path of files) {
     if (texts.has(path)) continue
     const text = await Bun.file(join(dir, path)).text()
-    if (NAMES_DATA.test(text) || (text.includes("addRouteMiddleware") && !/\.(?:test|spec)\./.test(path)))
+    if (
+      NAMES_DATA.test(text) ||
+      aliasedLoads(app, path, text).length ||
+      (text.includes("addRouteMiddleware") && !/\.(?:test|spec)\./.test(path))
+    )
       found.set(path, text)
   }
   return found
 }
+
+const IMPORTED = /(?<![\w$.])(?:from|import(?:\s*\()?)\s*(["'`])([^"'`\n]+)\1/g
+
+/** The load files `text` imports by an alias of `imports` or of `paths`, which need not say `.load`. */
+const aliasedLoads = (app: AppFiles, from: string, text: string): string[] =>
+  [...text.matchAll(IMPORTED)].flatMap(({ 2: specifier }) => {
+    const path = /\.load(?:\.m?[jt]s)?$/.test(specifier!) ? undefined : app.resolve(from, specifier!)
+    return path !== undefined && isLoadFile(path) ? [path] : []
+  })
 
 const importsLoad = (app: AppFiles, from: string, text: string, load: string): boolean =>
   [...text.matchAll(LOAD_SPECIFIER)].some((match) => app.resolve(from, match[2]!) === load)

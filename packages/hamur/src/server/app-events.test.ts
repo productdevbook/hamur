@@ -327,6 +327,45 @@ test("emitAppEvent and a listener are typed by HamurAppEvents; a wrong payload, 
   }
 }, 120_000)
 
+const transforming = `
+import { defineAppEvents, defineListener, emitAppEvent } from "hamur/server";
+import type { AppEventInputs, AppEventPayloads, StandardSchemaV1 } from "hamur/server";
+
+declare const paid: StandardSchemaV1<{ total: string }, { total: number }>;
+declare const added: StandardSchemaV1<unknown, { count: number }>;
+export const events = defineAppEvents({ "order.paid": paid, "cart.added": added });
+
+declare module "hamur/server" {
+  interface HamurAppEvents extends AppEventPayloads<typeof events> {}
+  interface HamurAppEventInputs extends AppEventInputs<typeof events> {}
+}
+
+export const listener = defineListener({
+  on: "order.paid",
+  run: (payload) => {
+    const total: number = payload.total;
+    return total;
+  },
+});
+`
+
+test("emitAppEvent takes the input of a schema that transforms, its listener the output", async () => {
+  const ok = await typecheck(
+    `${transforming}\nexport const sent = [emitAppEvent("order.paid", { total: "2" }), emitAppEvent("cart.added", { count: 1 })];\n`,
+  )
+  expect(ok.output).toBe("")
+  expect(ok.code).toBe(0)
+  for (const bad of [
+    `emitAppEvent("order.paid", { total: true })`,
+    `emitAppEvent("cart.added", { count: "1" })`,
+    `defineListener({ on: "order.paid", run: (payload) => payload.total.length })`,
+  ]) {
+    const wrong = await typecheck(`${transforming}\nexport const bad = ${bad};\n`)
+    expect(wrong.code).not.toBe(0)
+    expect(wrong.output).toContain("check.ts")
+  }
+}, 120_000)
+
 test("a schema that is no Standard Schema and a listener without an event name are refused with their codes", () => {
   expect(() => defineAppEvents({ x: {} as never })).toThrow(
     diagnostic("HAMUR_E2409", 'the schema of app event "x" must be a Standard Schema'),

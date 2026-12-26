@@ -374,6 +374,20 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost,
     )
   }, 60_000)
 
+  test("a query key that clashes with a page param names the layout reading it", async () => {
+    expect(
+      await failure({
+        [POST]: page('[{ id: "a" }]'),
+        "app/layouts/default.ts": `import { read, searchParam } from "hamur/app";
+import { getPost } from "#server";
+export const reads = { post: read(getPost, { q: searchParam("id") }) };
+export default () => "layout";`,
+      }),
+    ).toBe(
+      'HAMUR_E1361 app/layouts/default.ts: reads take param("id") and searchParam("id"), and an entry cannot tell them apart; rename the query key',
+    )
+  }, 60_000)
+
   test("a page with nothing to list, dynamicParams: false without entries, and a query key named as a param", async () => {
     expect(await failure({ "app/pages/about.ts": page("[]") })).toBe(
       "HAMUR_E1048 app/pages/about.ts exports entries, but /about has no params and none of its reads takes a searchParam",

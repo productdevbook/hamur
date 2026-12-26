@@ -16,7 +16,7 @@ import { fileAddress, guardedApart } from "./guarded-apart.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
 import { CODE, excludeMatcher, listFiles } from "./precache-exclude.ts"
 import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
-import { assetsPath, publicPath } from "./asset-name.ts"
+import { assetsBase, assetsPath, publicPath } from "./asset-name.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
 
 function digest(...parts: Array<string | Uint8Array>): string {
@@ -114,6 +114,7 @@ export async function serviceWorkerManifest(
   const base = baseURL.replace(/\/+$/, "")
   const outDir = join(options.outputDir, "public")
   const assets = assetsPath(hamur)
+  const ownFiles = assetsBase(hamur)
   const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
 
   const apart = guardedApart(hamur)
@@ -221,5 +222,6 @@ export async function serviceWorkerManifest(
     ...(fallback ? { fallback } : {}),
     ...(staticOutput ? { staticOutput } : {}),
     ...(webManifest ? { webManifest } : {}),
+    ...(ownFiles ? { assets: ownFiles } : {}),
   }
 }

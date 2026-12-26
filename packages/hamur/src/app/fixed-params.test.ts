@@ -17,7 +17,7 @@ const route = (name: string, path: string, fixedParams = true): LazyRoute => ({
 })
 const match = (chain: LazyRoute[], params: Record<string, string | string[]>) => ({ chain, params, path: "/blog/c" })
 
-test("the params file sits below buildAssetsDir and the build id", () => {
+test("the params file sits below buildAssetsDir and the params hash", () => {
   expect(fixedParamsURL("/", "/_hamur/", "b1", "blog-slug")).toBe("/_hamur/params/b1/blog-slug.json")
   expect(fixedParamsURL("/app/", "assets", "b 1", "blog-slug")).toBe("/app/assets/params/b%201/blog-slug.json")
   expect(fixedParamsURL("/", "/", "b1", "x")).toBe("/params/b1/x.json")

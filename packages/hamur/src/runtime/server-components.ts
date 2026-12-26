@@ -88,17 +88,29 @@ export async function validatedProps(
 
 /** A head that keeps what the component pushed, so the answer can carry it beside the HTML. */
 export function recordingHead(head: Head): { head: Head; input(): HeadInput | undefined } {
-  const inputs: HeadInput[] = []
+  const pushed: Array<{ input: HeadInput }> = []
   return {
     head: {
       push(input, options) {
-        inputs.push(input)
-        return head.push(input, options)
+        const slot = { input }
+        pushed.push(slot)
+        const entry = head.push(input, options)
+        return {
+          patch(next) {
+            slot.input = next
+            entry.patch(next)
+          },
+          dispose() {
+            const at = pushed.indexOf(slot)
+            if (at !== -1) pushed.splice(at, 1)
+            entry.dispose()
+          },
+        }
       },
       render: () => head.render(),
       apply: () => head.apply(),
     },
-    input: () => mergeHeadInputs(inputs),
+    input: () => mergeHeadInputs(pushed.map(({ input }) => input)),
   }
 }
 

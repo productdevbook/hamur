@@ -45,6 +45,7 @@ function pagesPrerendered(hamur: HamurContext, written: string[]): boolean {
 /** Whether a server-preset build served nothing dynamic, reading the scan, the rule table and the paths the prerender wrote. */
 export function staticWouldDo(hamur: HamurContext, written: string[]): boolean {
   if (hamur.serverRoutes.length) return false
+  if (Object.keys(hamur.options.scheduledTasks).length || hamur.options.tasks.runOnStart.length) return false
   if (serverRootOrder(doorTable(hamur)).some(({ root }) => root.middleware.length)) return false
   if (ruleServes(hamur)) return false
   return pagesPrerendered(hamur, written)
