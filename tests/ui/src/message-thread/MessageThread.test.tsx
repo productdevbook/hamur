@@ -131,6 +131,26 @@ describe.skipIf(!ported)('<MessageThread />', () => {
       expect(screen.getByTestId('formatted')).not.toHaveTextContent('Today')
     })
 
+    it('updates Today when switching time zones after local midnight', async () => {
+      const morning = Date.UTC(2026, 0, 5, 7)
+      const now = vi.spyOn(Date, 'now').mockReturnValue(morning)
+      try {
+        const { setProps } = await render(
+          <MessageThread.Root locale="en-US" timeZone="UTC">
+            <MessageThread.DateSeparator data-testid="day" date={morning} />
+          </MessageThread.Root>,
+        )
+        await flush()
+        expect(screen.getByTestId('day')).toHaveTextContent('Today')
+        now.mockReturnValue(morning + 2 * 60 * 60 * 1000)
+        await setProps({ timeZone: 'America/Los_Angeles' })
+        await flush()
+        expect(screen.getByTestId('day')).toHaveTextContent('Yesterday')
+      } finally {
+        now.mockRestore()
+      }
+    })
+
     it('uses the labels given', async () => {
       await render(
         <Thread

@@ -622,8 +622,15 @@ function createThreadApi(context: Context<any, any>): MessageThreadApi {
       schedule()
       const detach = base.attachRoot(...args)
       const stopVisibility = addEventListener(ownerDocument(viewport), 'visibilitychange', readDay)
+      let zone = options.timeZone
       const stop = instance.watch((tracker) => {
-        const { following } = instance.view(tracker).state as unknown as MessageThreadView
+        const view = instance.view(tracker)
+        const { timeZone } = view.options as MessageThreadOptions
+        if (timeZone !== zone) {
+          zone = timeZone
+          readDay()
+        }
+        const { following } = view.state as unknown as MessageThreadView
         if (following || !openWhenReleased) return
         openWhenReleased = false
         scrollToUnread()
