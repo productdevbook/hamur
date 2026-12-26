@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
 import { isAbsolute, join, relative, sep } from "node:path"
-import { closing, findCalls, jsxOf, mask, members } from "../build/source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members, stringLiteral } from "../build/source-scan.ts"
 import { ScanError } from "./pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -37,21 +37,6 @@ export function badTaskSegment(name: string): string | undefined {
   return name.split(":").find((segment) => !TASK_SEGMENT.test(segment))
 }
 
-const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0", "\n": "" }
-
-/** The value of a string literal (or a template without `${}`) between `start` and `end`; `undefined` for any other expression. */
-function literal(code: string, masked: string, start: number, end: number): string | undefined {
-  if (!/^\s*(["'`])\s*\1\s*$/.test(masked.slice(start, end))) return undefined
-  const text = code.slice(start, end).trim()
-  return text
-    .slice(1, -1)
-    .replace(
-      /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
-      (_, long: string, unicode: string, hex: string, char: string) =>
-        long || unicode || hex ? String.fromCodePoint(parseInt(long || unicode || hex, 16)) : (ESCAPES[char] ?? char),
-    )
-}
-
 /** The `description` of `export default defineTask({ … })`, read from the file's text; the build errors name the file as `shown`. */
 export function readTaskDescription(code: string, shown: string): string | undefined {
   const masked = mask(code, { jsx: jsxOf(shown) })
@@ -73,7 +58,7 @@ export function readTaskDescription(code: string, shown: string): string | undef
     const field = FIELD.exec(code.slice(key, part.end))
     if ((field?.[1] ?? field?.[3]) !== "description") continue
     const colon = key + field![0].length
-    const value = masked[colon] === ":" ? literal(code, masked, colon + 1, part.end) : undefined
+    const value = masked[colon] === ":" ? stringLiteral(code, masked, colon + 1, part.end) : undefined
     if (value === undefined) throw new ScanError("HAMUR_E1093", diagnostic("HAMUR_E1093", {}), { at: shown })
     description = value
   }
