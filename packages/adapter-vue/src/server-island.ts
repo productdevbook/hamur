@@ -38,8 +38,10 @@ export const ServerIsland = defineComponent({
       )
     // While hydrating, the server's element keeps its attributes and nodes: Vue patches every prop of a custom element, so it has none, and no children to compare.
     if (asyncDataOf(app).hydrating) return () => h(SERVER_ISLAND_ELEMENT)
-    const given =
-      props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
-    return () => h(SERVER_ISLAND_ELEMENT, { name: props.name, ...given }, slots.fallback?.())
+    return () => {
+      const given =
+        props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
+      return h(SERVER_ISLAND_ELEMENT, { name: props.name, ...given }, slots.fallback?.())
+    }
   },
 })
